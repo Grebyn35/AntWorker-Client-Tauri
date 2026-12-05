@@ -15,8 +15,8 @@ The alternatives were:
 What the client guarantees is written before it is built, and a piece of it is done when what is written about it holds:
 
 - **Rules and behaviors have IDs.** A rule every area follows is in `docs/standards/`, and what an area guarantees is a behavior in its spec, in `docs/spec/`. Each has an ID, and a statement that a reviewer answers yes or no.
-- **A test is named by the ID it proves,** and each behavior has one (DOC-09).
-- **A finding cites a statement.** A review checks a change against the rules, the specs, the plan and the architecture. A finding that cites none of them is a proposal, which is decided as "Changing a rule" in the [standards README](../standards/README.md#changing-a-rule) says.
+- **A test's name starts with the ID of what it proves,** in the form that DOC-09 gives, and each behavior has such a test.
+- **A finding cites a statement.** A review checks a change against what is written: the rules, the specs, and the other documents of the set. A finding that cites no statement of theirs is a proposal, which is decided as "Changing a rule" in the [standards README](../standards/README.md#changing-a-rule) says.
 - **A review ends by a rule.** It runs in passes of two independent reviewers, and stops at the first of a pass without `must-fix` findings, a pass whose `must-fix` findings are more regressions than defects that were there before, and its sixth pass ([When the review stops](../standards/README.md#when-the-review-stops)). Each part is reviewed once it is built, and no review's scope is the whole codebase.
 - **Each fact has one home,** in a closed set of documents that describe the client as it is (DOC-01, DOC-05, DOC-07).
 - **The repository's owner decides what the client guarantees,** and the developer who makes a change decides the rest, with the reason in the commit message.

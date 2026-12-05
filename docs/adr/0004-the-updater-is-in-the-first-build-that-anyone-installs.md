@@ -8,7 +8,7 @@ Tauri's updater installs a new version only when its signature matches a public 
 
 So an app that was installed without the updater never updates itself, and an app that was installed with one key accepts no update signed with another. Whatever the first installed build holds, every later version has to live with.
 
-The design draws what a person sees of an update, on its board Updating the app.
+The design draws what a person sees of an update, on the board `Desk-04-Update.dc.html`.
 
 The alternative was to add the updater once the screens are built, which leaves every build installed before then to be replaced by hand, and puts the part that can't be changed afterwards at the end of the work.
 
@@ -16,9 +16,9 @@ The alternative was to add the updater once the screens are built, which leaves 
 
 The first build of the client that is installed anywhere holds the updater, and the public key that the releases after it are signed for.
 
-- **The plan's third step shows an update from end to end:** one version installed, a newer one released, and the installed app updating to it ([the plan](../plan.md#the-steps)).
-- **No installer is given to anyone before that step is done.**
-- **What a person sees of an update is what the design's board draws,** and the behaviors that state it enter the spec of the area that holds the updater in that step.
+- **The plan's third step shows an update from end to end:** a build installed, a newer one offered to it, and the installed app updating to it, first in CI on each system, and then on the owner's machine, from the repository's releases ([the plan](../plan.md#the-steps)).
+- **No installer is given to anyone before that step has shown an update working in CI.** The owner's own install, which the step ends with, is the first.
+- **What a person sees of an update is what that board draws,** and the behaviors that state it enter the spec of the `shell` area in that step.
 
 ## Consequences
 

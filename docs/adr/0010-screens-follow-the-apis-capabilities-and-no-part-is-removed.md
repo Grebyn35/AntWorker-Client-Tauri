@@ -4,7 +4,7 @@
 
 A deployment of the API may be without some of what the contract documents: uploads of files, invitations, superadmins, the clients' telemetry, the sending of email, and users creating workspaces. The contract's operation `GET /v1/capabilities` answers which of those six features a deployment has.
 
-The client works with every API that serves the contract (ADR-0002), also one where a feature is off. So it has to follow that answer while it runs, whatever else is decided. The design is drawn so: its inventory marks what belongs to a feature, and says that it "exists only while the deployment has it on".
+The client works with every API that serves the contract (ADR-0002), also one where a feature is off. So it has to follow that answer while it runs, whatever else is decided. The design is drawn so: its inventory marks what belongs to a feature, and `Inv-12-Checks.dc.html` says of a row with such a mark that it "exists only while the deployment has it on".
 
 A product could also want its client built without the screens of a feature it never has. The API's own repository does that for its parts, with a task that deletes a part's marked lines. When this was decided, that machinery marked 2,451 lines in 210 of its files, and 297 of its 1,161 commits named it.
 

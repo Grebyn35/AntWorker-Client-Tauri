@@ -2,7 +2,7 @@
 
 ## Context
 
-The client's screens are drawn. The design holds 134 boards: the screens before the app, of a workspace and of the account, the dialogs, the flows, the motion, the navigation, and what the desktop app itself does, 51 of them the dark theme's. Its inventory boards give each operation and each frame of the contract a screen or an action.
+The client's screens are drawn. The design holds 134 boards: the screens before the app, of a workspace and of the account, the dialogs, the flows, the motion, the navigation, and what the desktop app itself does, 52 of them in the dark theme. Its inventory boards give each operation and each frame of the contract a screen or an action.
 
 The boards are built from a kit of components. The kit exists as its tokens, a stylesheet, a file of every component's properties, and a README and a preview for each of 107 components. The components' code exists only as one compiled script, and no source of it exists. The boards mount 31 of the components by name, and draw more of them in plain markup.
 
@@ -18,8 +18,8 @@ The alternatives were:
 The design and the kit are a reference, and the client's code is written new, its components included.
 
 - **The design says what the client shows:** its screens and their states, its flows, its words and its motion. An area's spec is written from the boards that draw the area ([spec README](../spec/README.md#what-a-spec-is-written-from)).
-- **The kit says how a component looks and which properties it has.** Each component that the boards use is written as source in the repository, and checked against the kit's preview of it. A component that no board uses isn't built.
-- **The kit's values are taken as they are:** its tokens, and its two typefaces.
+- **The kit says how a component looks and which properties it has.** Each component that the boards use is written as source in the repository, and a test compares it with the kit's preview of it. A component that no board uses isn't built.
+- **The kit's values are taken as they are:** the values of its tokens, and the files of its two typefaces, each copied into the client's own source.
 - **No file of the design's export or of the kit's compiled script is the client's code.**
 
 ## Consequences

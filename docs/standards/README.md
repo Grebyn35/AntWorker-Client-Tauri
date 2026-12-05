@@ -2,7 +2,7 @@
 
 The rules every area follows. Each rule has an ID, a statement a reviewer can answer yes or no, the reason for it, and how it is checked.
 
-A review finding cites a rule ID from these files, a behavior ID from an area's spec, or the section that it contradicts of [the plan](../plan.md) or of the architecture document (DOC-05). A finding that cites none of them is a proposal, not a defect.
+A review finding cites the statement that its scope breaks: a rule of these files, by its ID, a behavior of an area's spec, by its ID, or the section that it contradicts of another document of DOC-05's list, such as [the plan](../plan.md). A finding that cites none of them is a proposal, not a defect.
 
 ## Files
 
@@ -15,7 +15,7 @@ A review finding cites a rule ID from these files, a behavior ID from an area's 
 ```
 ### DOC-03 Inline comments say only what the code can't show
 The rule, stated so a reviewer can answer yes or no.
-- Why: the reason, in one line, with the decision it comes from.
+- Why: the reason, in one line, with the decision it comes from where an ADR records one.
 - Check: how it is enforced.
 ```
 
@@ -39,7 +39,7 @@ A review checks a change or an area against these rules. It never asks for open-
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
 - any other change, when the repository's owner asks for its review.
 
-A review judges no screen's look. What a reviewer checks of a screen is what a statement says of it: its states and its words (DOC-14), and the rules. Whether a screen looks as its boards draw it is the owner's to say, once for each area: the area reaches the owner's installed app as an update, the owner looks at it beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the area's issue (ADR-0006).
+A review judges no screen's look. What a reviewer checks of a screen is what a statement says of it: its states and its words (DOC-14), and the rules. Whether a screen looks as its boards draw it is the owner's to say, once for what a step or an area built: what was built reaches the owner's installed app as an update, the owner looks at it beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the issue of that step or area (ADR-0006).
 
 ### Passes
 
@@ -68,15 +68,15 @@ The review stops at the first of these:
 2. **A pass finds more regressions than other defects.** Of its `must-fix` findings, more are tagged `regression` than `found`.
 3. **Six passes have run.**
 
-The second condition ends a review whose fixes bring in more defects than its reviewers still find, since another round of fixes would do the same; a pass with as many findings of the one tag as of the other goes on. How many `must-fix` findings a pass reports, against the pass before, ends nothing: two reviewers find different defects, so a count can rise while every fix holds. The third condition is the one that ends every review: a scope that still yields new `must-fix` findings after five rounds of fixes points at loose rules more than at its code, and the resolutions below settle what remains.
+The second condition ends a review whose fixes bring in more defects than its reviewers still find, since another round of fixes would do the same; a pass with as many findings of the one tag as of the other goes on. How many `must-fix` findings a pass reports, against the pass before, ends nothing: two reviewers find different defects, so a count can rise while every fix holds. The third condition bounds every review: a scope that still yields new `must-fix` findings after five rounds of fixes points at loose rules more than at its code, and the resolutions below settle what remains.
 
 A review that reads its scope in groups, since no one reviewer's agent holds the scope, applies the three conditions to each group by itself. The groups are sets of the scope's files, set before the first pass, each file in one group. A finding counts in the group that holds the file its defect is in: the code that breaks a statement, or the document whose statement says other than code that is right. After each pass, a group whose findings hold no `must-fix` one is complete, a group whose `must-fix` findings are more regressions than other defects stops, with the resolutions below for them, and the next pass reads the groups that are left, each to its sixth pass at most. A fix that changes a file of a group that has ended is checked as a changed item, as the last step below checks one. The review is complete once every group has ended.
 
 If the review stops under 2 or 3, each remaining `must-fix` finding gets exactly one resolution. No further full pass runs.
-- **Fix.** A defect in code is fixed, with a test that fails before the fix wherever a test can show it.
+- **Fix.** A defect is fixed: one in code with a test that fails before the fix wherever a test can show it, and one in a document by rewriting the statements that it touches.
 - **Decide.** A choice between valid designs is written up with its options and a recommendation, and decided as in [Changing a rule](#changing-a-rule). The decision becomes an ADR.
 - **Prove.** A question about how something behaves is settled by a small throwaway test, and the rule is written from the result.
-- **Defer.** A question that only building can settle is removed from the rule, which keeps only what is certain. The question goes into the open design questions of the spec it concerns, together with what will settle it.
+- **Defer.** A question that only building can settle is removed from the rule, which keeps only what is certain. The question goes into the open design questions of the spec it concerns, or into an issue where it concerns no spec, together with what will settle it.
 
 The changed items are then checked one by one. The documents never state something known to be wrong: what is known to be wrong is fixed, decided, or listed as an open question with what will settle it.
 
@@ -95,7 +95,7 @@ Rule IDs are never reused, so a retired rule leaves a gap in the numbering.
 
 ## A gap in the design
 
-While an area is built, its session may meet a state or an answer that no board of the area draws. Nobody searches the design for such gaps beforehand (ADR-0007). The session handles one in one of two ways:
+While an area is built, its working session may meet a state or an answer that no board of the area draws. Nobody searches the design for such gaps beforehand (ADR-0007). The working session handles one in one of two ways:
 
-- **A general board of the design answers it,** such as the board that says how every page loads or fails to. The session builds it from that board, and states it as a behavior of the area's spec, whose Boards section names the general board. Its report at the session's end lists each gap that it filled so, with the board.
-- **It needs a look or a behavior that no board gives.** That piece waits: the session opens an issue for the owner that says what is missing, and builds the rest of the area.
+- **A general board of the design answers it,** such as `Dlg-11-Pages-that-load.dc.html`, which says how every page loads or fails to. The working session builds it from that board, and states it as a behavior of the area's spec, whose Boards section names the general board. Its report at its end lists each gap that it filled so, with the board.
+- **It needs a look or a behavior that no board gives.** That piece waits: the working session opens an issue for the owner that says what is missing, and builds the rest of the area.

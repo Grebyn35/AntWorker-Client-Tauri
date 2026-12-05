@@ -2,13 +2,13 @@
 
 ## Current state only
 
-### DOC-01 Docs and comments describe the system as it is
-A document or a comment says nothing of the system that it doesn't do, but of what is not yet built: [the plan](../plan.md) says what each step builds, and until a part is built, what the architecture document and the rules say of it is its intended design. No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
+### DOC-01 Docs and comments describe the client as it is
+A document or a comment says nothing of the client that it doesn't do, but of what is not yet built: [the plan](../plan.md) says what each step builds, and until a part is built, what the architecture document and the rules say of it is its intended design. No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
 - Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (ADR-0001).
 - Check: `review`.
 
 ### DOC-13 Docs describe only this codebase
-Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, and the design's boards, each by its file in `design/export/`, and nothing of how an API that serves the contract is built, or of any other client.
+Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, and the design's boards, a single board by its file in `design/export/`, and nothing of how an API that serves the contract is built, or of any other client. An ADR is the exception, as DOC-10 says.
 - Why: a fork's developers never saw any other codebase, and the client works with every API that serves the contract (ADR-0002).
 - Check: `review`.
 
@@ -45,12 +45,12 @@ These are the only documents:
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/` and `design/kit/` are a reference, which the other rules of this file don't bind. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 
 ### DOC-06 Docs are written for a developer new to the codebase
-Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS, UI and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
+Each technical term is defined in the glossary or in the sentence where a document first uses it. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS, UI and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
 - Why: the reader is often someone who forked the template yesterday.
 - Check: `review`.
 
@@ -63,7 +63,9 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What an area guarantees | a behavior in the area's spec |
 | How an area meets its behaviors | the Design section of the area's spec |
 | A question only building can settle | the Open design questions of the area's spec |
-| The steps in which the client is built, what each ends with, and what an area not yet built holds | `docs/plan.md` |
+| The steps in which the client is built, and what each ends with | `docs/plan.md` |
+| Which area an operation or a frame of the contract belongs to | the Contract section of the area's spec, once a behavior names it, and until then the area's row in `docs/plan.md` (DOC-14) |
+| What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
@@ -75,6 +77,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What the code can't show | an inline comment (DOC-03) |
 | Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
 | A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
+| The owner's yes to how what a step or an area built looks | the issue of that step or area (ADR-0006) |
 | A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it. An ADR may record what such a number was when its decision was made (DOC-10) |
 
 - Why: a fact written in two places drifts apart, and a reader can't tell which copy is true. A fact written anywhere but its home is missed by whoever reads the home (ADR-0001).
@@ -97,12 +100,14 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 - Check: `review`.
 
 ### DOC-14 A spec covers what its area is built from
-Once an area is built whole, its spec has a behavior for each operation and each frame that the area holds of the contract, for each answer that the contract documents for those operations, and for each state that a board of the area draws. One behavior may cover several answers that the app treats alike, and says which. The words that a board gives a screen are the screen's words: a behavior that shows them is proven by a test that reads them. Until an area is built whole, [the plan](../plan.md#the-areas) says what it holds.
-- Why: a screen is done when what its boards draw exists and is tested, which a second reader can count, and not when it looks finished to a reviewer (ADR-0006).
+[The plan](../plan.md#the-steps) says in which step an area is built whole: `components` in the fourth, and each other area under an issue of its own in the seventh. The review of that step or issue holds the area's spec to this: it has a behavior for each operation and each frame that the plan's row gave the area, for each answer that the contract documents for those operations, and for each state that a board of its Boards section draws. One behavior may cover several answers that the app treats alike, and says which. The words that a board gives a screen are the screen's words: a behavior that shows them is proven by a test that reads them.
+
+Before that, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior names it, and the change that brings that behavior moves it from the row to the spec's Contract section (ADR-0002).
+- Why: what a reviewer checks of a screen is what the contract and its boards give it, which a second reader can count, and how it looks is the owner's to accept (ADR-0006).
 - Check: `review`.
 
 ### DOC-10 ADRs are immutable once accepted
-An ADR records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its Context may say what held before the decision, and what the decision was made from, such as a measurement or another system that was read for it, which DOC-01 and DOC-13 keep out of every other document.
+An ADR records one decision between valid designs, which may settle several points that were decided together: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. An ADR may say what held before its decision, and what the decision was made from, such as a measurement or another system that was read for it, which DOC-01 and DOC-13 keep out of every other document.
 
 Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR that replaces it is accepted, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since.
 - Why: the decision record stays a true record of what was decided and why. Its status is in its file, so a repository made from the template, which holds none of its history, reads the same records as accepted as the template does.

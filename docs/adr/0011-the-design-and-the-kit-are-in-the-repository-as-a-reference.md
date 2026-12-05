@@ -2,7 +2,7 @@
 
 ## Context
 
-The design and the kit are what the client's screens and components are written from (ADR-0003). A spec names the boards that draw its area, a reviewer opens them to check a screen's states (DOC-14), and a component is checked against the kit's preview of it. A product that starts from the template wants to see what each screen was built from.
+The design and the kit are what the client's screens and components are written from (ADR-0003). A spec names the boards that draw its area, a reviewer opens them to check a screen's states (DOC-14), and a test compares a component with the kit's preview of it. A product that starts from the template wants to see what each screen was built from.
 
 Both existed as files that the repository's owner held, outside the repository: an export of the design, of 5.6 megabytes (MB), and the kit, of 9.9 MB.
 
@@ -12,7 +12,7 @@ One file of the export is neither: `_runtime/support.js`, the design tool's own 
 
 The repository is public. What is pushed to it can be copied by anyone before it is ever taken back.
 
-The alternative was to keep both outside, in a private place. Then no check in CI could compare a component with the kit, and nobody but a session on the one machine that holds the files could follow a spec to its board.
+The alternative was to keep both outside, in a private place. Then no check in CI could compare a component with the kit, and nobody but a working session on the one machine that holds the files could follow a spec to its board.
 
 ## Decision
 
@@ -23,7 +23,7 @@ The design's export and the kit are in the repository, under `design/` (DOC-05):
 - `design/licenses/`: the license texts of what the kit is made of.
 - `design/README.md`: what each of these is, what the export lacks, and which license covers which part.
 
-They are a reference (ADR-0003). The app's build takes no file from `design/`, and a working session changes no file of the export or the kit: a newer export replaces its directory whole.
+They are a reference (ADR-0003). The app's build reads no file of `design/`: what the client takes of the kit as it is, the files of its two typefaces and the values of its tokens, is copied into the client's own source. A working session changes no file of the export or the kit: a newer export replaces its directory whole, again without `_runtime/support.js`.
 
 ## Consequences
 

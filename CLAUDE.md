@@ -1,6 +1,6 @@
 # Working in this repository
 
-This is a desktop client, a Tauri app, built as a template to fork. It is built in the steps of the plan. Read these before changing anything:
+This repository is where a desktop client is built, in the steps of its plan: a Tauri app, as a template to fork. Read these before changing anything:
 
 1. [docs/plan.md](docs/plan.md): what the client is built from, the steps, and the areas.
 2. [docs/standards/README.md](docs/standards/README.md): how rules work, and how reviews run.
@@ -14,12 +14,12 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 - **One session takes one step of the plan,** or one area of the step that builds the areas one at a time. The step's issue holds what its session needs beyond the plan.
 - **Every fact has one home** (DOC-07). A rule change, a decision or a design choice is written into its home in the commit that makes it, never parked in an issue. The reasons and the evidence go in the commit message.
 - **Spec first.** A change to behavior writes the area's spec first, and brings the spec, the tests and the code in one change.
-- **What isn't built yet is the plan.** The plan states what a part must do and guarantee; the tools and libraries it uses are chosen when the part is built. When building shows the plan is wrong, correct the plan in the same change as the code. A rule changes through "Changing a rule" in the standards README. A behavior is proven only when a test named by its ID passes, and it enters its spec in the change that brings that test (DOC-09).
-- **Tests prove IDs.** Every test name starts with the test prefix of the behavior, or with the ID of the rule, that it proves (DOC-09).
+- **What isn't built yet is the plan.** The plan states what a part must do and guarantee; the tools and libraries it uses are chosen when the part is built. When building shows the plan is wrong, correct the plan in the same change as the code. A rule changes through "Changing a rule" in the standards README. A behavior is proven only when a test whose name starts with its test prefix passes, and it enters its spec in the change that brings that test (DOC-09).
+- **Tests prove IDs.** Every test name starts as DOC-09 says: with the test prefix of the behavior that it proves, or with the ID of the rule that it proves, in that form.
 - **The client knows an API by its contract alone** (ADR-0002). A session decides what the client does from the copy of the contract, and reads no API's code to fill a gap in it: the gap becomes an issue for the API.
-- **The design is a reference** (ADR-0003, ADR-0011). A session reads the boards and the kit, in `design/`, to write a spec and to check a component. It copies no file of the design's export, or of the kit's compiled script, into the client's code, and changes no file of `design/export/` or `design/kit/`: a newer export replaces its directory whole.
+- **The design is a reference** (ADR-0003, ADR-0011). A session reads the boards and the kit, in `design/`, to write a spec and to check a component. It copies no file of the design's export, or of the kit's compiled script, into the client's code: of the kit, the client's source holds copies of the two typefaces' files and of the tokens' values alone (ADR-0003). It changes no file of `design/export/` or `design/kit/`: a newer export replaces its directory whole, again without `_runtime/support.js`, which states no license.
 - **A gap in the design is built from a general board, or waits for the owner** (ADR-0007). "A gap in the design" in the standards README says which, and the session's report lists each gap that it filled.
-- **A review judges no screen's look** (ADR-0006). A screen is checked against its states and its words (DOC-14), and how it looks is the owner's to accept, once for each area.
+- **A review judges no screen's look** (ADR-0006). A screen is checked against its states and its words (DOC-14), and how it looks is the owner's to accept, once for what a step or an area built.
 - **The key that signs updates is the owner's** (ADR-0009). No session makes, reads or prints its private half, and a check that needs a signature makes a key of its own where it runs.
 - **A sentence about the code holds for all the code it names.** Before a commit says that every function, screen or line of a kind does something, list each one that the change wrote or calls, and check it against the sentence: a reviewer reads the sentence against every one of them.
   - A sentence that says what a task or a function does is written with that code open, and a change of where something is, or of what it is called, searches the documents and comments for every name they give it.

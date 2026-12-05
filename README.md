@@ -1,8 +1,8 @@
 # AntWorker Client
 
-A desktop client for workspace-based products, built as a template: a product starts from a repository made from it, and adds its own screens. It is a Tauri app for an API that serves the contract of the AntWorker API, and it knows that API by its contract alone, so it works with every API that serves the contract.
+The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client isn't built yet. The repository holds the plan that it is built by, the rules of the work, and the design that it is written from.
 
-The client isn't built yet. The repository holds the plan that it is built by, and the rules of the work.
+[The plan](docs/plan.md) says what the client is: a Tauri app for every API that serves the contract of the AntWorker API, which it knows by that contract alone.
 
 ## What the repository holds
 

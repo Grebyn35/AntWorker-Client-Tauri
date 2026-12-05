@@ -11,7 +11,7 @@ Whoever holds the private key can make every installed app install what they sig
 The alternatives were:
 - a server of the owner's own for the updates, which is one more thing to run and to keep up, with nothing gained while the repository is public;
 - the API serving the updates, which ties the client to one API (ADR-0002);
-- a working session making the key on the development machine, after which the key has been on a server, and in a session's hands.
+- a working session making the key on the development machine, after which the key has been on a server, and in a working session's hands.
 
 ## Decision
 
