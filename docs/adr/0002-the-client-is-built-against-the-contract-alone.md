@@ -17,7 +17,7 @@ The alternatives were:
 The repository keeps a copy of the contract, and the client uses what that copy documents, and nothing else of an API.
 
 - **Every operation and every frame has an area.** [The plan](../plan.md#the-areas) gives each one to one area, and that area's spec says, in behaviors, what the client does with it, unless the client leaves it unused.
-- **Coverage is a check.** Each operation and each frame of the copy stands in one of three places: the Contract section of its area's spec, once a behavior of that spec names it; the plan's row of its area, until then; or a list of what the client leaves unused, each with the reason. A check fails on one that stands in none of the three, or in two.
+- **Coverage is a check.** Each operation and each frame of the copy stands in one of three places: the plan's row of its area, at first; the Contract section of its area's spec, from the change that brings a behavior of that spec that names it; or a list of what the client leaves unused, each with the reason, from the change that leaves it unused. A check fails on one that stands in none of the three, or in two.
 - **A newer contract comes in as a change.** Replacing the copy makes the check name what the API added, and the change gives each one of those places.
 - **A gap in the contract is the API's.** Where the contract doesn't say what the client needs, or building the client shows that the API lacks something, that becomes an issue for the API. A change of the client changes no API, and reads no API's code to fill the gap.
 
@@ -26,7 +26,7 @@ The repository keeps a copy of the contract, and the client uses what that copy 
 - The client's documents name operations, frames and schemas of the contract, and nothing of how an API is built (DOC-13).
 - Which contract a build of the client was written against is read from the copy.
 - A screen offers only what the copy documents, so what an API adds reaches no person until a change of the client takes the newer contract.
-- The check exists from the plan's third step on, when the copy comes into the repository. It then finds each operation and each frame in the plan's rows, and passes. A behavior of its area's spec that names one moves it to that spec, and the plan's seventh step ends when the rows hold none. A behavior of another area may use an operation, and names it without moving it.
+- The check exists from the plan's third step on, when the copy comes into the repository. It then finds each operation and each frame in the plan's rows, and passes. A behavior of its area's spec that names one moves it to that spec, and the plan's seventh step ends when the rows hold none. A behavior of another area may use an operation or a frame, and names it without moving it.
 
 ## Status
 

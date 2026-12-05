@@ -33,7 +33,7 @@ A `Check` line that names several kinds of check, or a check that covers part of
 
 ## Reviews
 
-A review checks a change or an area against these rules. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with its test (ADR-0001). A review is due for:
+A review checks a change or an area against what is written: these rules, the specs, and the other documents of DOC-05's list. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with its test (ADR-0001). A review is due for:
 
 - what a step of [the plan](../plan.md) built, once it is built, which in the step that builds the areas one at a time is each area;
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
@@ -51,7 +51,7 @@ A review is recorded in an issue, which it opens with its scope, and with its gr
 
 - Each finding falls into a fixed category: a broken rule, a contradiction, a rule that can't be checked, a missing rule, or a reference that doesn't resolve.
 - Each finding cites the statements involved, as above, and may name the decisions behind them.
-- Each finding is marked `must-fix` or `should-fix`. A finding is `must-fix` when an implementer following the documents would build the wrong thing, or would find two rules impossible to satisfy together. In a review of code, a finding is `must-fix` when the code breaks a cited statement, or when two statements can't both hold for it.
+- Each finding is marked `must-fix` or `should-fix`. A finding is `must-fix` when an implementer following the documents would build the wrong thing, or would find two rules impossible to satisfy together. In a review of code, a finding is `must-fix` when the code breaks a cited statement, or when two statements can't both hold for it. Every other finding is `should-fix`.
 - Each finding is tagged `regression` if a commit since the previous pass, such as its fixes, brought its defect in, or `found` if the defect was there before them, even where those commits changed the text or code around it.
 
 ### Fixing
@@ -86,7 +86,7 @@ The changed items are then checked one by one. The documents never state somethi
 2. Decide it:
    - The repository's owner decides a change to what the client guarantees: a capability, a guarantee that a rule or a behavior states, the security bar, the handling of personal data, or the licenses dependencies may use. They decide what a screen shows or does where no board of the design answers, too ([A gap in the design](#a-gap-in-the-design)).
    - The developer making the change decides any other change, such as how code is written, tested, checked or documented, or new wording that keeps a rule's meaning. The commit message gives the reason.
-3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as an issue (DOC-07). No document goes on stating a rule that has been replaced.
+3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as an issue (DOC-07). No document goes on stating a rule that has been replaced, but an accepted ADR, which keeps its text (DOC-10).
 4. A change that reverses a decision gets a new ADR that supersedes the old one. A change of one point of a decision, which leaves the rest of it standing, gets a new ADR that names the old one and the point in its Context, and supersedes none: an ADR is superseded by one that replaces it (DOC-10).
 
 A proposal that isn't decided at once waits as an issue for the next change that builds or changes code the rule covers, because that change has the evidence.

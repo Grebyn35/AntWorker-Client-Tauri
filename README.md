@@ -6,7 +6,7 @@ The repository in which a desktop client for workspace-based products is built, 
 
 ## What the repository holds
 
-- [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, and what the app does on the device.
+- [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, and what the app does on the device.
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.

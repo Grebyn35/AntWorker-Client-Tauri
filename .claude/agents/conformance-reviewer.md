@@ -20,7 +20,7 @@ You carry out one of the two reviews of one pass. "Reviews" in `docs/standards/R
 
 1. The rules in `docs/standards/` that apply to the scope. Each has an ID, such as `DOC-07`.
 2. The spec of each area in scope, in `docs/spec/`. Each behavior has an ID, such as `MEMBERS-005`.
-3. What `docs/plan.md` says of the scope, and what `docs/architecture.md` says of it once the repository holds that file.
+3. What the other documents of DOC-05's list say of the scope, among them `docs/plan.md`, `CLAUDE.md`, the ADRs, and `docs/architecture.md` once the repository holds that file.
 
 A scope of documents is checked against each other too: a document that contradicts another, a rule that no reviewer or check can answer, and a reference that doesn't resolve are each a finding, in the categories that "Findings" in the standards README lists.
 

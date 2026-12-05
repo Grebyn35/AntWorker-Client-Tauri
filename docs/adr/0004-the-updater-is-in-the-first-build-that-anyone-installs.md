@@ -19,7 +19,7 @@ The first build of the client that a person installs holds the updater, and the 
 - **The plan's third step shows an update from end to end:** a build installed, a newer one offered to it, and the installed app updating to it, first in CI on each system, and then on the owner's machine, from the repository's releases ([the plan](../plan.md#the-steps)).
 - **No installer is given to anyone before that step has shown an update working in CI.** The owner's own install, which the step ends with, is the first.
 - **What the app does to update is built in that step,** as behaviors of the `shell` area: when it asks for a newer version, that it downloads one without asking, checks its signature, and installs it only when the person restarts.
-- **What a person sees of an update is what that board draws,** in the sidebar, in the account menu and on the screens before the app, and it is built with them, in the plan's later steps. Until then a plain line in the window says that an update is ready.
+- **What a person sees of an update is what that board draws,** and each part of it is built with the part of the app that the board draws it in, in the plan's later steps. Until then a plain line in the window says that an update is ready, in the words that the board gives its line before the app.
 
 ## Consequences
 
