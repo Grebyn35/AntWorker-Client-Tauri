@@ -1,0 +1,48 @@
+# Working in this repository
+
+This is a desktop client, a Tauri app, built as a template to fork. It is built in the steps of the plan. Read these before changing anything:
+
+1. [docs/plan.md](docs/plan.md): what the client is built from, the steps, and the areas.
+2. [docs/standards/README.md](docs/standards/README.md): how rules work, and how reviews run.
+3. The rules in [docs/standards/](docs/standards/) that your change touches.
+4. The spec in [docs/spec/](docs/spec/README.md) for the area you are changing.
+
+What is left to do is in the repository's issues (DOC-07). Each step of the plan has an issue, open until the step is done.
+
+## Rules for every change
+
+- **One session takes one step of the plan,** or one area of the step that builds the areas one at a time. The step's issue holds what its session needs beyond the plan.
+- **Every fact has one home** (DOC-07). A rule change, a decision or a design choice is written into its home in the commit that makes it, never parked in an issue. The reasons and the evidence go in the commit message.
+- **Spec first.** A change to behavior writes the area's spec first, and brings the spec, the tests and the code in one change.
+- **What isn't built yet is the plan.** The plan states what a part must do and guarantee; the tools and libraries it uses are chosen when the part is built. When building shows the plan is wrong, correct the plan in the same change as the code. A rule changes through "Changing a rule" in the standards README. A behavior is proven only when a test named by its ID passes, and it enters its spec in the change that brings that test (DOC-09).
+- **Tests prove IDs.** Every test name starts with the test prefix of the behavior, or with the ID of the rule, that it proves (DOC-09).
+- **The client knows an API by its contract alone** (ADR-0002). A session decides what the client does from the copy of the contract, and reads no API's code to fill a gap in it: the gap becomes an issue for the API.
+- **The design is a reference** (ADR-0003). A session reads the boards and the kit to write a spec and to check a component, and copies no file of the design's export, or of the kit's compiled script, into the client.
+- **A sentence about the code holds for all the code it names.** Before a commit says that every function, screen or line of a kind does something, list each one that the change wrote or calls, and check it against the sentence: a reviewer reads the sentence against every one of them.
+  - A sentence that says what a task or a function does is written with that code open, and a change of where something is, or of what it is called, searches the documents and comments for every name they give it.
+  - A sentence that says what a check fails on is tried first against an input built to break the sentence and pass the check; the sentence then says only what the check refuses.
+  - What a check reads of the code is said in the check's own terms, such as the text it matches, in one place, which every other mention points to.
+  - A fix of a review's finding states the case it fixes, not a rule about all of a kind: its sentences are the ones the next pass reads first.
+  - A fix of a claim that a finding shows false searches the documents and the comments for the same claim in other words before its commit, and prints what stands around each match: the next pass finds each one that stays.
+  - A fix that gives a thing a second instance, such as a second list of what one list already names, first searches for every statement that names the first, and derives the second from the first where it can.
+  - Before a change's first review, each sentence that it adds with a word such as "no", "nothing", "every" or "each" is read against its exceptions, in every document that says it, and each side of a condition where the code reads it.
+- **What the app reads from outside itself is tried against what its format forbids.** Before the commit of code that reads an API's answer, a frame of the stream, a request to a listener that the app opens, or a file that the app stored, that code is tried against input that the format forbids and a reader takes, such as a field named twice, a value of another type, or a frame cut short.
+- **A guarantee is checked on the value that the program acts on.** A check that guards a guarantee reads what the program holds when it acts, and not a form of it in the source that the program could reach another way.
+- **What a document says of a component is run first.** A sentence about what Tauri, one of its plugins, a system's webview, a system's store of secrets or an installer does is written once a run has shown it, on the system that the sentence names. Its documentation says what it is meant to do.
+- **A probe leaves the tree as it found it.** A throwaway test or script that shows what the code does goes outside the repository, or in a file that holds no other change, and is removed by deleting its own lines: `git checkout` of a file takes the session's other edits of it with the probe. Before a commit, `git status` is read against the files that the change was meant to touch.
+- **A number that a session writes is one that a command printed.** A count in a commit message, an issue or a report to the owner comes from a command's output, and a claim about what a set of logs shows is read from each log it covers.
+- **Findings cite what they break.** A review finding cites a statement, as the standards README says. Anything else is a proposal, decided as "Changing a rule" in the same README says.
+- **Ask the owner only what the work at hand needs.** The owner decides what the client guarantees, as "Changing a rule" in the standards README says. A session puts to the owner only a decision that blocks the work at hand, in plain words, with an example and a recommendation, and decides the rest itself, with its reasons in the commit message. A question that blocks nothing waits as an issue for the change that decides it.
+- **An open decision's state is in its issue as soon as it changes.** When a discussion changes a recommendation, or the owner settles part of a decision, the session writes that into the decision's issue then, not at its end, even when it changed no code: another session may start meanwhile, and it reads the repository and its issues, not this session. A session checks `git log` before its first edit, since another may have committed since it started.
+- **No open-ended evaluations.** Reviews follow the procedure and the stopping rule in the standards README. A conformance review runs through the `conformance-review` skill in `.claude/skills/`, which launches the `conformance-reviewer` agent in `.claude/agents/`, whose prompt is fixed.
+- **Docs and comments describe the current state only** (DOC-01, DOC-13). Edits rewrite in place. History belongs in git, architecture decision records (ADRs) and `CHANGELOG.md`.
+- **End every session with the `handoff` skill** in `.claude/skills/`, so the next session, on any machine, starts from the repository and its issues alone.
+- **A session pushes `main` once its commits are ready.** The owner allows it without asking, in the middle of a session as at its end. A release still waits for the owner (below).
+- **No `TODO` or `FIXME`.** Known work is tracked as an issue (DOC-04, DOC-07).
+- **Releases are the owner's to start.** A release reaches every installed app as an update (ADR-0004), and nothing takes it back from a device that installed it, so a session releases a version only when the owner asks for that release.
+- **A session removes what it starts by hand.** A container, a process or a file outside the repository that a session starts or creates for a measurement or an experiment goes before the session ends.
+- **Agents send no personal data.** An agent that may make web requests is told to put no email address, name or other personal information in any request, header or URL.
+
+## Commands
+
+None yet: the repository holds documents alone, and [the plan](docs/plan.md#the-steps)'s third step brings the tasks that build, check and test the client. From then on this section lists them, and the handoff and the review run the checks among them.

@@ -1,0 +1,113 @@
+# Documentation and comment rules (`DOC`)
+
+## Current state only
+
+### DOC-01 Docs and comments describe the system as it is
+A document or a comment says nothing of the system that it doesn't do, but of what is not yet built: [the plan](../plan.md) says what each step builds, and until a part is built, what the architecture document and the rules say of it is its intended design. No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
+- Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (ADR-0001).
+- Check: `review`.
+
+### DOC-13 Docs describe only this codebase
+Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, and the design's boards, and nothing of how an API that serves the contract is built, or of any other client.
+- Why: a fork's developers never saw any other codebase, and the client works with every API that serves the contract (ADR-0002).
+- Check: `review`.
+
+## The documentation set
+
+### DOC-02 Doc comments state what and the contract
+A doc comment on an item that other files use states what the item does and its contract: inputs, outputs, errors and invariants. It doesn't describe how the item is implemented.
+- Why: callers need the contract. The implementation can change without the comment going stale.
+- Check: `review`.
+
+### DOC-03 Inline comments say only what the code can't show
+An inline comment exists only where the reader needs something the code can't express, such as an invariant, a non-obvious constraint, or why the obvious approach is wrong. A comment that restates the code is deleted.
+- Why: every comment that restates code is a second copy that drifts out of date.
+- Check: `review`.
+
+### DOC-04 No reviewer voice and no to-do markers
+Comments don't appeal to authority ("industry standard", "best practice"), don't label fixes ("security fix"), and don't contain `TODO`, `FIXME` or `XXX`. Known work is tracked as an issue (DOC-07).
+- Why: a comment explains the code. It doesn't argue for it or hold a backlog.
+- Check: `review`.
+
+### DOC-05 The documentation set is closed
+These are the only documents:
+- `README.md`: what the template is and holds, how a product starts, where each document is, the template's license, and what a suggested change gets.
+- `CLAUDE.md`: the working rules for Claude Code.
+- `SECURITY.md`: the disclosure policy.
+- `CHANGELOG.md`: the release notes for forks.
+- `docs/plan.md`: the steps in which the client is built, what each ends with, and the areas.
+- `docs/architecture.md`: the design, including the glossary.
+- `docs/standards/`: these rules.
+- `docs/spec/`: one file per area.
+- `docs/adr/`: decision records.
+- `docs/operations/`: CI, releases, and how an installed app updates.
+- `docs/guides/`: starting a product from the template, and adding an area.
+- `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
+
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. A new kind of document needs a rule change.
+- Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
+- Check: `review`.
+
+### DOC-06 Docs are written for a developer new to the codebase
+Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS and URL. An ID, such as `DOC-07` or `ADR-0002`, and a file's name, such as `README.md`, use no acronym. The same term is used throughout.
+- Why: the reader is often someone who forked the template yesterday.
+- Check: `review`.
+
+### DOC-07 A fact lives in one place
+Each kind of fact has one home, listed below. A fact is written in its home as soon as it is known, and every other mention links to it or cites its ID instead of restating it. The README says in a line what each document is for, beside the link to it.
+
+| Fact | Home |
+|---|---|
+| A rule every area follows | its rule in `docs/standards/` |
+| What an area guarantees | a behavior in the area's spec |
+| How an area meets its behaviors | the Design section of the area's spec |
+| A question only building can settle | the Open design questions of the area's spec |
+| The steps in which the client is built, what each ends with, and what an area not yet built holds | `docs/plan.md` |
+| How the parts fit together, and what a term means | `docs/architecture.md` |
+| A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
+| Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
+| What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
+| A working rule for Claude Code sessions | `CLAUDE.md` |
+| How to operate the project: CI, releases and updates | `docs/operations/` |
+| How to carry out a task, such as adding an area | `docs/guides/` |
+| What an item that other files use does | its doc comment (DOC-02) |
+| What the code can't show | an inline comment (DOC-03) |
+| Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
+| A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
+| A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it. An ADR may record what such a number was when its decision was made (DOC-10) |
+
+- Why: a fact written in two places drifts apart, and a reader can't tell which copy is true. A fact written anywhere but its home is missed by whoever reads the home (ADR-0001).
+- Check: `review`.
+
+### DOC-08 Documents keep their format
+- A spec has the sections that the [spec README](../spec/README.md#sections) lists, in that order, and no others, and none of them is empty: one with nothing in it reads "None.".
+- Every table of behaviors has the columns `ID`, `Behavior`, `Rules` and `Test prefix`. A behavior's ID starts with its area's name in capitals, and its test prefix is the ID in lowercase, with `_` in place of `-` and after the number, such as `members_005_` for `MEMBERS-005`.
+- A spec's retired IDs are named in one line at the top of its Behaviors, `ID 009 is retired.` or `IDs 014 and 015 are retired.`, which no behavior of the spec takes, and every number from 001 to the highest that the spec names is a behavior's or retired ([spec README](../spec/README.md#ids)).
+- The spec README's index links every spec.
+- A rule follows the format in the [standards README](README.md#rule-format): a heading with its ID and its name, the statement, a `Why` line, and a `Check` line that starts with one of the kinds of check the README lists. Its ID starts with the prefix the README gives its file.
+- Why: every document of a kind reads the same way (ADR-0001).
+- Check: `review`.
+
+## Specs, ADRs and the changelog
+
+### DOC-09 Every spec behavior has an ID and a test
+Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a statement, and at least one test whose name starts with the behavior's test prefix (DOC-08). Every test's name starts with the test prefix of a behavior that exists, or with a rule's ID in that form, such as `doc_12_`, where the test proves a rule.
+- Why: the spec, the tests and the review findings all refer to the same IDs, so what is proven is read from the names of the tests, not from a reviewer's sense of what is missing (ADR-0001).
+- Check: `review`.
+
+### DOC-10 ADRs are immutable once accepted
+An ADR records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its Context may say what held before the decision, and what the decision was made from, such as a measurement or another system that was read for it, which DOC-01 and DOC-13 keep out of every other document.
+
+Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR that replaces it is accepted, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since.
+- Why: the decision record stays a true record of what was decided and why. Its status is in its file, so a repository made from the template, which holds none of its history, reads the same records as accepted as the template does.
+- Check: `review`.
+
+### DOC-11 The changelog serves forks
+`CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number.
+- Why: forks diverge, and porting by hand is how they receive fixes.
+- Check: `review`.
+
+### DOC-12 Links and IDs resolve
+Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID cited in a document, comment or test exists, and so does the ID whose test prefix a document or comment cites, such as `members_005_`. An ID that a document gives as an example of a format, as this file gives `MEMBERS-005`, cites nothing. An accepted ADR is exempt, as DOC-10 says.
+- Why: a broken reference is a silent lie.
+- Check: `review`.
