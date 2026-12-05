@@ -20,7 +20,7 @@ What the client guarantees is written before it is built, and a piece of it is d
 - **A review ends by a rule.** It runs in passes of two independent reviewers, and stops at the first of a pass without `must-fix` findings, a pass whose `must-fix` findings are more regressions than defects that were there before, and its sixth pass ([When the review stops](../standards/README.md#when-the-review-stops)). Each part is reviewed once it is built, and no review's scope is the whole codebase.
 - **Each fact has one home,** in a closed set of documents that describe the client as it is (DOC-01, DOC-05, DOC-07).
 - **The repository's owner decides what the client guarantees,** and the developer who makes a change decides the rest, with the reason in the commit message.
-- **What is left to do is in the repository's issues,** and the client is built in the steps of [the plan](../plan.md), one step to a working session, each of which ends by writing what it learned into its home.
+- **What is left to do is in the repository's issues,** and the client is built in the steps of [the plan](../plan.md). A working session takes one step, or one area of the step that builds the areas one at a time, and ends by writing what it learned into its home.
 
 ## Consequences
 

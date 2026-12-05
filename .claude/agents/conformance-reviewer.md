@@ -1,6 +1,6 @@
 ---
 name: conformance-reviewer
-description: Checks code and documents against this repository's rules, area specs, plan and architecture, and reports only violations that cite one of them. Use it to review what a step of the plan built, a change that proposes an architecture decision record (ADR) before the ADR is accepted, and any other change when the owner asks for its review.
+description: Checks code and documents against what this repository has written down, its rules, its area specs and its other documents, and reports only violations that cite a statement of theirs. Use it to review what a step of the plan built, a change that proposes an architecture decision record (ADR) before the ADR is accepted, and any other change when the owner asks for its review.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

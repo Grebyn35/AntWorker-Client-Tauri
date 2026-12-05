@@ -4,7 +4,7 @@
 
 The design says what the client shows (ADR-0003). While an area is built from the contract and its boards, a working session meets something that no board of the area draws: a list while it loads, an answer of an operation that no screen has a place for.
 
-Some of the design's boards are general: `Dlg-11-Pages-that-load.dc.html` says how any page loads or fails to, `Dlg-12-Failures-and-answers.dc.html` how a failure with nothing to fix is shown, `Dlg-06-Confirmations.dc.html` how a confirmation looks, `Dlg-10-Filters.dc.html` how filters work, and `Motion-01-Rules.dc.html` how things move.
+Some of the design's boards are general: `Dlg-11-Pages-that-load.dc.html` says how a page that is made of sections loads or fails to, `App-02-Members-states.dc.html` that every list loads, fails and comes up empty as the one it draws, `Dlg-12-Failures-and-answers.dc.html` how a failure with nothing to fix is shown, `Dlg-06-Confirmations.dc.html` when a confirmation is asked and what it says, and `Motion-01-Rules.dc.html` how things move.
 
 The alternatives were:
 - to stop at every gap and ask the owner, which holds each area up for what a general board mostly answers already;

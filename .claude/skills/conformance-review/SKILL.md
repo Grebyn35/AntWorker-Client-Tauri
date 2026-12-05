@@ -21,7 +21,7 @@ The caller states the scope. Without one, ask the owner.
 
 ## Each pass
 
-1. **Launch two reviewers at once,** as background agents, each with its model passed explicitly. Use the `conformance-reviewer` agent type when it is listed. A session started outside the repository doesn't list it; then use a general-purpose agent told to read and follow `.claude/agents/conformance-reviewer.md`. Never use a fork: a fork inherits this conversation, and the reviewers must be independent.
+1. **Launch two reviewers at once,** as background agents, each with its model passed explicitly. Use the `conformance-reviewer` agent type when it is listed. A working session started outside the repository doesn't list it; then use a general-purpose agent told to read and follow `.claude/agents/conformance-reviewer.md`. Never use a fork: a fork inherits this conversation, and the reviewers must be independent.
    - Reviewer A: model `opus`, reading rule by rule.
    - Reviewer B: model `sonnet`, reading file by file.
 
@@ -32,7 +32,7 @@ The caller states the scope. Without one, ask the owner.
 5. **Act on the outcome:**
    - `next pass`: fix each finding, or turn it into a proposal as the README says. A code fix comes with a test that fails before it and passes after it, wherever a test can show the defect. Run the checks, commit, push, and start the next pass with those commits as its baseline.
 
-   A commit that acts on a pass names in its message each test it deletes or renames, with the test that proves its behavior now, since no check sees a clause lose its only test.
+   A commit that acts on a pass names in its message each test it deletes or renames, with the test that proves its behavior now, since no check sees a part of a behavior's statement lose its only test.
    - `clean`: apply the `should-fix` findings one by one, and check each. The review is complete.
    - `stopped: regressions` or `stopped: six passes`: give each remaining `must-fix` finding exactly one of the README's resolutions, and check each. The review is complete.
 
@@ -51,7 +51,7 @@ The review is complete once every group has ended. Its last comment then reads `
 ## When the review is complete
 
 1. The last pass's comment reads `clean` or `stopped`. A review never ends on `next pass`.
-2. For a change that proposes an architecture decision record (ADR), set the ADR's status to `Accepted.`, and the status of each ADR that it replaces to `Superseded by` it, in one commit (DOC-10).
+2. Where the scope proposes architecture decision records (ADRs), set each one's status to `Accepted.`, and the status of each ADR that one of them replaces to `Superseded by` it, in one commit (DOC-10).
 3. Report to the owner:
    - each pass's counts;
    - each `must-fix` finding and its resolution;

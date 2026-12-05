@@ -1,6 +1,6 @@
 # The design
 
-What the client is written from: the design's boards, and the kit of components that the boards are built with (ADR-0003). Both are a reference. The app's build reads no file of this directory: what the client takes of the kit as it is, the files of its two typefaces and the values of its tokens, the client's own source holds copies of (ADR-0003). Nobody changes a file of `export/` or `kit/`: a newer export replaces its directory whole, again without the one file that [Reading a board](#reading-a-board) names (ADR-0011).
+What the client is written from: the design's boards, and the kit of components that the boards are built with (ADR-0003). Both are a reference. The app's build reads no file of this directory, and [the plan](../docs/plan.md#what-the-client-is-built-from) says what of the kit the client's own source holds copies of. Nobody changes a file of `export/` or `kit/`: a newer export replaces its directory whole, again without the one file that [Reading a board](#reading-a-board) names (ADR-0011).
 
 ## What is here
 

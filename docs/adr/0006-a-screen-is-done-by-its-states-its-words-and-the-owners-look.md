@@ -13,7 +13,7 @@ The alternative was a program that compares each screen with its board, pixel by
 A screen is done when three things hold:
 
 - **Every state that a board draws for it exists in the app, and has a test.** Each such state is a behavior of the area's spec (DOC-14, DOC-09).
-- **Its words are the board's words,** which the tests of those behaviors read (DOC-14).
+- **Its words are the board's words,** the board's made-up data apart, which the tests of those behaviors read (DOC-14).
 - **The owner has accepted how it looks.** They look once at what a step or an area built: the slice when the plan's fifth step ends, and each area when it is built whole. What was built reaches the owner's installed app as an update. The owner looks at it beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the issue of that step or area.
 
 A review judges no screen's look ([Reviews](../standards/README.md#reviews)).

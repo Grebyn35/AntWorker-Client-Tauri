@@ -2,7 +2,7 @@
 
 The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client isn't built yet. The repository holds the plan that it is built by, the rules of the work, and the design that it is written from.
 
-[The plan](docs/plan.md) says what the client is: a Tauri app for every API that serves the contract of the AntWorker API, which it knows by that contract alone.
+[The plan](docs/plan.md) says what the client is built from, and in which steps: a Tauri app, written against the contract of the AntWorker API and nothing else of an API.
 
 ## What the repository holds
 
@@ -11,7 +11,7 @@ The repository in which a desktop client for workspace-based products is built, 
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
 - [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
-- [CLAUDE.md](CLAUDE.md): the working rules for Claude Code sessions.
+- [CLAUDE.md](CLAUDE.md): the rules of how a working session works, for Claude Code.
 - [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.
 
 ## Starting a product

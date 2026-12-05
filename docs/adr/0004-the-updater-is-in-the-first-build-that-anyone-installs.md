@@ -4,9 +4,9 @@
 
 A desktop app stays on the version that was installed until something replaces it. The client that came before this one had no updater, so each new version would have been installed by hand.
 
-Tauri's updater installs a new version only when its signature matches a public key that is built into the installed app. Its documentation says of the signature: "Tauri's updater needs a signature to verify that the update is from a trusted source. This cannot be disabled." It says of the key pair's private half: "if you lose this key you will NOT be able to publish new updates to the users that have the app already installed."
+By its documentation, Tauri's updater installs a new version only when its signature matches a public key that is built into the installed app. The documentation says of the signature: "Tauri's updater needs a signature to verify that the update is from a trusted source. This cannot be disabled." It says of the key pair's private half: "if you lose this key you will NOT be able to publish new updates to the users that have the app already installed."
 
-So an app that was installed without the updater never updates itself, and an app that was installed with one key accepts no update signed with another. Whatever the first installed build holds, every later version has to live with.
+So, by that documentation, an app that was installed without the updater never updates itself, and an app that was installed with one key accepts no update signed with another. Whatever the first installed build holds, every later version has to live with.
 
 The design draws what a person sees of an update, on the board `Desk-04-Update.dc.html`.
 
@@ -14,11 +14,12 @@ The alternative was to add the updater once the screens are built, which leaves 
 
 ## Decision
 
-The first build of the client that is installed anywhere holds the updater, and the public key that the releases after it are signed for.
+The first build of the client that a person installs holds the updater, and the public key that the releases after it are signed for. A build that a check installs where it runs is no person's: it holds the public half of the check's own key (ADR-0009).
 
 - **The plan's third step shows an update from end to end:** a build installed, a newer one offered to it, and the installed app updating to it, first in CI on each system, and then on the owner's machine, from the repository's releases ([the plan](../plan.md#the-steps)).
 - **No installer is given to anyone before that step has shown an update working in CI.** The owner's own install, which the step ends with, is the first.
-- **What a person sees of an update is what that board draws,** and the behaviors that state it enter the spec of the `shell` area in that step.
+- **What the app does to update is built in that step,** as behaviors of the `shell` area: when it asks for a newer version, that it downloads one without asking, checks its signature, and installs it only when the person restarts.
+- **What a person sees of an update is what that board draws,** in the sidebar, in the account menu and on the screens before the app, and it is built with them, in the plan's later steps. Until then a plain line in the window says that an update is ready.
 
 ## Consequences
 

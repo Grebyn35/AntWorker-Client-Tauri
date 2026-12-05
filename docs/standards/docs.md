@@ -45,7 +45,7 @@ These are the only documents:
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind. A file that code or a check reads as data, such as the copy of the contract and the list of what the client leaves unused of it (ADR-0002), is no document, and these rules don't bind it either. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 
@@ -62,15 +62,15 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | A rule every area follows | its rule in `docs/standards/` |
 | What an area guarantees | a behavior in the area's spec |
 | How an area meets its behaviors | the Design section of the area's spec |
-| A question only building can settle | the Open design questions of the area's spec |
+| A question only building can settle | the Open design questions of the spec it concerns, or an issue where it concerns no spec |
 | The steps in which the client is built, and what each ends with | `docs/plan.md` |
-| Which area an operation or a frame of the contract belongs to | the Contract section of the area's spec, once a behavior names it, and until then the area's row in `docs/plan.md` (DOC-14) |
+| Which area an operation or a frame of the contract belongs to | the Contract section of the area's spec, once a behavior of that spec names it, and until then the area's row in `docs/plan.md` (DOC-14) |
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
-| A working rule for Claude Code sessions | `CLAUDE.md` |
+| A rule of how a working session works | `CLAUDE.md` |
 | How to operate the project: CI, releases and updates | `docs/operations/` |
 | How to carry out a task, such as adding an area | `docs/guides/` |
 | What an item that other files use does | its doc comment (DOC-02) |
@@ -100,9 +100,13 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 - Check: `review`.
 
 ### DOC-14 A spec covers what its area is built from
-[The plan](../plan.md#the-steps) says in which step an area is built whole: `components` in the fourth, and each other area under an issue of its own in the seventh. The review of that step or issue holds the area's spec to this: it has a behavior for each operation and each frame that the plan's row gave the area, for each answer that the contract documents for those operations, and for each state that a board of its Boards section draws. One behavior may cover several answers that the app treats alike, and says which. The words that a board gives a screen are the screen's words: a behavior that shows them is proven by a test that reads them.
+[The plan](../plan.md#the-steps) gives each area but `components` an issue of its own in its seventh step, under which the area is built whole. The review of that issue holds the area's spec to this:
 
-Before that, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior names it, and the change that brings that behavior moves it from the row to the spec's Contract section (ADR-0002).
+- It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. An operation or a frame that the list of what the client leaves unused names is the exception, and has no behavior (ADR-0002).
+- It has a behavior for each state that a board draws of the area: of its screens, of its dialogs, and of the actions that its operations serve. A board that several areas share, such as `Dlg-06-Confirmations.dc.html`, gives each area the states that are its own. A general board from which a gap was filled gives an area the behaviors that were built from it, and no other state that it draws ([A gap in the design](README.md#a-gap-in-the-design)).
+- The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.
+
+Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, and the change that brings that behavior moves it from the row to that spec's Contract section (ADR-0002). A behavior of another area that uses the operation names it, and moves nothing.
 - Why: what a reviewer checks of a screen is what the contract and its boards give it, which a second reader can count, and how it looks is the owner's to accept (ADR-0006).
 - Check: `review`.
 

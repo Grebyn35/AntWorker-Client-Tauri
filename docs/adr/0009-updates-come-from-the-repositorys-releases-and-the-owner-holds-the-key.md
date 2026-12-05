@@ -4,7 +4,7 @@
 
 An installed app asks one address whether a newer version exists, and installs only what is signed with the private half of the key whose public half it holds (ADR-0004).
 
-Tauri's updater takes the address of a file that names the newest version, with where each system's package is and its signature, or the address of a server that answers the same. Its documentation gives a release's file on GitHub as an example of the first, and says of the address: "TLS is enforced in production mode."
+By its documentation, Tauri's updater takes the address of a file that names the newest version, with where each system's package is and its signature, or the address of a server that answers the same. The documentation gives a release's file on GitHub as an example of the first, and says of the address: "TLS is enforced in production mode."
 
 Whoever holds the private key can make every installed app install what they sign. A key that is lost ends the updates of every installed app.
 

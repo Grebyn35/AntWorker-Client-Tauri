@@ -21,8 +21,8 @@ An area with no part of the contract has only the third list, and what the plan 
 A spec has these sections, in this order:
 
 1. **Purpose.** What the area is for, which may say what the spec covers of it.
-2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that a behavior of the spec names, with those behaviors (DOC-14).
-3. **Boards.** Each board that draws the area, by its file in `design/export/`, with the behaviors that it draws, and each general board from which a gap was filled, with the behaviors that were built from it.
+2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that the plan's row gave the area and a behavior of the spec names, with those behaviors (DOC-14). An operation of another area that a behavior uses is named in that behavior alone.
+3. **Boards.** Each board that draws something of the area, by its file in `design/export/`, with the behaviors that state what it draws of the area, and each general board from which a gap was filled, with the behaviors that were built from it (DOC-14).
 4. **Behaviors.** One entry per behavior, each with:
    - an ID, using the area's prefix (for example `MEMBERS-005`)
    - one statement a test can prove
