@@ -1,0 +1,175 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--page:#fafafb;--canvas:#f1f2f3;--surface:#ffffff;--inset:#f7f8f9;--hover:#f4f5f6;--hover-2:#e7e9eb;--ink:#1f2124;--ink-2:#62656b;--ink-3:#9a9da3;--line:#ecedef;--line-strong:#e0e2e5;--line-soft:#f3f4f5;--field:#f2f2f3;--accent:#0285ff;--accent-ink:#0070dd;--accent-tint:#e9f3ff;--green:#199a4d;--green-tint:#e8f5ed;--orange:#ef720d;--orange-tint:#fdf1e5;--red:#e3474c;--red-tint:#fcecec;--tooltip-bg:#25272b;--tooltip-fg:#f6f7f8;--tooltip-muted:#a5a8ad;--tooltip-border:#3a3c40;--shadow-hairline:0 0 0 1px oklch(0.946 0.003 264.542);--shadow-btn:0 0 0 1px oklch(0.912 0.005 258.326), 0 0 4px 0 rgba(0, 0, 0, 0.04);--shadow-card:0 0 0 1px oklch(0.946 0.003 264.542), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(0, 0, 0, 0.02), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);--shadow-raised:0 0 0 1px oklch(0.946 0.003 264.542), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);--shadow-overlay:0 0 0 1px oklch(0.946 0.003 264.542), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(0, 0, 0, 0.04), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);--shadow-inset-field:inset 0 1px 2px oklch(0 0 0 / 0.12);--spacing:4px;--control-height:36px;--radius-chip:6px;--radius-control:8px;--radius-card:10px;--radius-window:14px;--radius-pill:9999px;--z-index-overlay:100000;--font-sans:Inter, ui-sans-serif, system-ui, sans-serif;--font-mono:"JetBrains Mono", ui-monospace, "SF Mono", monospace;--text-type-title:400 26px/32px var(--font-sans);--text-type-heading:600 20px/26px var(--font-sans);--text-type-subheading:600 17px/24px var(--font-sans);--text-type-label-strong:600 14px/20px var(--font-sans);--text-type-body:400 14px/21px var(--font-sans);--text-type-ui:400 13px/18px var(--font-sans);--text-type-table:400 12.5px/18px var(--font-sans);--text-type-meta:400 12px/16px var(--font-sans);--text-type-caption:500 11.5px/16px var(--font-sans);--text-type-micro:500 11px/14px var(--font-sans);--text-type-code:400 12px/18px var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion: a workspace, live</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/beautifului/components/bundle.css">
+<script src="ds/beautifului/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+/* The live boards move with the design system's own classes (motion-fade-in, motion-rise-in, motion-row-in, motion-row-out, motion-open, motion-turn).
+   What is left here is the board's own: the reduce motion switch, a row's fixed height, the dialog's step frame and the stand-in menu. */
+.m-reduce *, .m-reduce *::before, .m-reduce *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+.m-row { height: 35px; overflow: hidden; }
+.m-steps { box-sizing: content-box; overflow: hidden; padding: 4px; margin: -4px; transition: height 260ms var(--bui-ease); }
+.m-menu .popover__dialog { padding: 6px; }
+.m-item { height: 32px; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13.5px; line-height: 20px; color: var(--ink); text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
+.m-item:hover { background: var(--hover); }
+</style>
+</helmet>
+<div style="width: 1280px; height: 856px; display: flex; flex-direction: column; background: var(--canvas)">
+<div style="height: 56px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; gap: 14px; background: var(--page); border-bottom: 1px solid var(--line); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2)">Step 5 · Motion · 03 of 04</span>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink)">Press Play, then try the workspace switcher, a row's menu, the role filter and the collapse button.</span>
+<span style="font-size: 12.5px; line-height: 18px; color: var(--ink-2)">What the API would send:</span>
+<x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" size="sm" on-press="{{ join }}" is-disabled="{{ noMore }}">Someone joins</x-import>
+<span aria-hidden="true" style="width: 1px; height: 20px; background: var(--line)"></span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--ink)">Reduce motion<x-import component-from-global-scope="BeautifulUI.Switch" checked="{{ reduce }}" on-change="{{ setReduce }}" label="Reduce motion"></x-import></span>
+</div>
+<div style="position: relative; box-sizing: border-box; height: 800px; display: flex; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Popover" is-open="{{ wsOpen }}" on-open-change="{{ setWsOpen }}"><x-import component-from-global-scope="BeautifulUI.Popover.Trigger" class-name="sidebar__workspace sidebar__copy" aria-label="{{ wsLabel }}"><x-import component-from-global-scope="BeautifulUI.Sidebar.WorkspaceLabel" name="{{ wsName }}"></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Popover.Content" placement="bottom start" class-name="m-menu"><x-import component-from-global-scope="BeautifulUI.Popover.Dialog" aria-label="Switch workspace"><div style="width: 244px; display: flex; flex-direction: column; gap: 1px">
+<x-import component-from-global-scope="BeautifulUI.SearchField" aria-label="Search workspaces" value="{{ q }}" on-change="{{ setQ }}" style="margin-bottom: 4px"><x-import component-from-global-scope="BeautifulUI.SearchField.Group"><x-import component-from-global-scope="BeautifulUI.SearchField.SearchIcon"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.Input" placeholder="Search workspaces"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.ClearButton"></x-import></x-import></x-import>
+<div style="padding: 6px 8px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2)">Workspaces</div>
+<sc-for list="{{ found }}" as="w" hint-placeholder-count="3">
+<button type="button" class="m-item" style="height: 40px" onClick="{{ w.pick }}"><span aria-hidden="true" style="width: 24px; height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--ink); color: var(--surface); font-size: 11px; line-height: 1; font-weight: 600">{{ w.letter }}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{ w.name }}</span><sc-if value="{{ w.current }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display: flex; color: var(--ink)"><x-import component-from-global-scope="BeautifulUI.Icons.Check"></x-import></span></sc-if></button>
+</sc-for>
+<sc-if value="{{ noneFound }}" hint-placeholder-val="{{ false }}"><div style="padding: 8px; font-size: 13px; line-height: 20px; color: var(--ink-2)">No workspace by that name.</div></sc-if>
+<div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div>
+<button type="button" class="m-item" style="height: 36px; gap: 6px" onClick="{{ closeWs }}"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.Plus" width="15" height="15"></x-import></span>Create workspace</button>
+</div></x-import></x-import></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+<main style="flex: 1; min-width: 0; box-sizing: border-box; margin: 8px 8px 8px 0; padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-hairline); overflow: hidden">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px">
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Members</h1>
+<div style="display: flex; align-items: center; gap: 8px"></div>
+</header>
+<div role="tablist" style="display: flex; gap: 20px; border-bottom: 1px solid var(--line)">
+<a role="tab" href="#" aria-selected="true" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid var(--ink); font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink); text-decoration: none">Members</a>
+<a role="tab" href="#" aria-selected="false" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink-2); text-decoration: none">Invitations <span style="font-variant-numeric: tabular-nums; color: var(--ink-2)">2</span></a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="width: 280px"><x-import component-from-global-scope="BeautifulUI.SearchField" aria-label="Search members"><x-import component-from-global-scope="BeautifulUI.SearchField.Group"><x-import component-from-global-scope="BeautifulUI.SearchField.SearchIcon"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.Input" placeholder="Search members"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.ClearButton"></x-import></x-import></x-import></div><x-import component-from-global-scope="BeautifulUI.SegmentedControl" options="{{ roles }}" value="{{ role }}" on-change="{{ setRole }}"></x-import></div>
+<div role="table" aria-label="Members" style="display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden">
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px"><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Name</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Email</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Role</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Joined</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap"></div></div>
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+<div role="row" class="{{ row.cls }}" style="box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line)">
+<div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">{{ row.initials }}</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{ row.name }}</span><sc-if value="{{ row.you }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="BeautifulUI.Chip">You</x-import></sc-if></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="color: var(--ink-2)">{{ row.email }}</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;">{{ row.role }}</div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="color: var(--ink-2)">{{ row.joined }}</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><sc-if value="{{ row.canAct }}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="BeautifulUI.Popover" is-open="{{ row.menuOpen }}" on-open-change="{{ row.setMenu }}"><x-import component-from-global-scope="BeautifulUI.Popover.Trigger" class-name="{{ iconBtn }}" aria-label="Actions for this member"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Popover.Content" placement="bottom end" class-name="m-menu"><x-import component-from-global-scope="BeautifulUI.Popover.Dialog"><div role="menu" style="width: 196px; display: flex; flex-direction: column; gap: 1px"><sc-if value="{{ row.canOwn }}" hint-placeholder-val="{{ true }}"><button type="button" role="menuitem" class="m-item" onClick="{{ row.closeMenu }}"><span aria-hidden="true" style="display: flex; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.UserBadgeCheck" width="15" height="15"></x-import></span>Make owner</button><div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div></sc-if><button type="button" role="menuitem" class="m-item" style="color: var(--red)" onClick="{{ row.askRemove }}"><span aria-hidden="true" style="display: flex"><x-import component-from-global-scope="BeautifulUI.Icons.UserXmark" width="15" height="15"></x-import></span>Remove</button></div></x-import></x-import></x-import></sc-if></div>
+</div>
+</sc-for>
+</div>
+</main>
+</div>
+<x-import component-from-global-scope="BeautifulUI.AlertDialog" is-open="{{ confirmOpen }}" on-open-change="{{ setConfirm }}"><x-import component-from-global-scope="BeautifulUI.AlertDialog.Backdrop"><x-import component-from-global-scope="BeautifulUI.AlertDialog.Container"><x-import component-from-global-scope="BeautifulUI.AlertDialog.Dialog" size="sm"><x-import component-from-global-scope="BeautifulUI.AlertDialog.Header"><x-import component-from-global-scope="BeautifulUI.AlertDialog.Icon" status="danger"></x-import><x-import component-from-global-scope="BeautifulUI.AlertDialog.Heading">Remove {{ targetName }} from {{ wsName }}?</x-import></x-import><x-import component-from-global-scope="BeautifulUI.AlertDialog.Body"><p>{{ targetFirst }} loses access at once. Someone would have to invite them again.</p></x-import><x-import component-from-global-scope="BeautifulUI.AlertDialog.Footer"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ cancel }}">Cancel</x-import><x-import component-from-global-scope="BeautifulUI.Button" variant="danger" on-press="{{ doRemove }}">Remove</x-import></x-import></x-import></x-import></x-import></x-import>
+<x-import component-from-global-scope="BeautifulUI.Toast.Provider" placement="bottom end"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":856}}'>
+class Component extends DCLogic {
+renderVals() {
+
+const B = window.BeautifulUI;
+const spaces = [{ id: 'acme', name: 'Acme' }, { id: 'side', name: 'Side Project' }, { id: 'labs', name: 'Acme Labs' }];
+const lists0 = {
+ acme: [
+  { id: 'olivia', name: 'Olivia Owner', email: 'owner@example.com', role: 'Owner', joined: '12 Mar 2026', you: true },
+  { id: 'adam', name: 'Adam Admin', email: 'admin@example.com', role: 'Admin', joined: '12 Mar 2026' },
+  { id: 'mia', name: 'Mia Member', email: 'member@example.com', role: 'Member', joined: '2 Apr 2026' },
+  { id: 'priya', name: 'Priya Patel', email: 'priya@example.com', role: 'Member', joined: '30 Apr 2026' },
+  { id: 'tom', name: 'Tom Becker', email: 'tom@example.com', role: 'Member', joined: '18 Jun 2026' }
+ ],
+ side: [
+  { id: 'nora', name: 'Nora Lind', email: 'nora@example.com', role: 'Owner', joined: '4 May 2026' },
+  { id: 'olivia', name: 'Olivia Owner', email: 'owner@example.com', role: 'Admin', joined: '4 May 2026', you: true },
+  { id: 'tom', name: 'Tom Becker', email: 'tom@example.com', role: 'Member', joined: '18 Jun 2026' }
+ ],
+ labs: [
+  { id: 'olivia', name: 'Olivia Owner', email: 'owner@example.com', role: 'Owner', joined: '9 Sep 2026', you: true },
+  { id: 'adam', name: 'Adam Admin', email: 'admin@example.com', role: 'Admin', joined: '9 Sep 2026' },
+  { id: 'priya', name: 'Priya Patel', email: 'priya@example.com', role: 'Member', joined: '21 Oct 2026' }
+ ]
+};
+const newcomers = [
+ { id: 'zoe', name: 'Zoe Novak', email: 'zoe@example.com', role: 'Member', joined: 'Today' },
+ { id: 'li', name: 'Li Wei', email: 'li@example.com', role: 'Member', joined: 'Today' },
+ { id: 'sam', name: 'Sam Okafor', email: 'sam@example.com', role: 'Admin', joined: 'Today' }
+];
+const fresh = { lists: lists0, ws: 'acme', wsOpen: false, q: '', role: 'All', menu: null, target: null, reduce: false };
+const st = Object.assign({}, fresh, this.state || {});
+const set = (o) => this.setState(o);
+// The lists as they are when a timer fires, with one workspace's list changed.
+const change = (id, how) => { const lists = Object.assign({}, fresh, this.state || {}).lists; return Object.assign({}, lists, { [id]: how(lists[id]) }); };
+const space = spaces.find((s) => s.id === st.ws);
+const mine = st.lists[st.ws];
+const me = mine.find((r) => r.you);
+const manages = me.role === 'Owner' || me.role === 'Admin';
+const initials = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2);
+const next = newcomers.find((p) => !mine.some((r) => r.id === p.id));
+const rows = mine.filter((r) => st.role === 'All' || r.role === st.role).map((r) => Object.assign({}, r, {
+ initials: initials(r.name), you: !!r.you, canAct: manages && r.role !== 'Owner' && !r.you, canOwn: me.role === 'Owner', cls: 'm-row ' + (r.anim || ''),
+ menuOpen: st.menu === r.id,
+ setMenu: (v) => set({ menu: v ? r.id : null }),
+ askRemove: () => set({ menu: null, target: r }),
+ closeMenu: () => set({ menu: null })
+}));
+const q = (st.q || '').trim().toLowerCase();
+const found = spaces.filter((s) => !q || s.name.toLowerCase().indexOf(q) >= 0).map((s) => ({
+ id: s.id, name: s.name, letter: s.name[0], current: s.id === st.ws,
+ pick: () => set({ ws: s.id, wsOpen: false, role: 'All', menu: null })
+}));
+return {
+ rows: rows,
+ roles: ['All', 'Owner', 'Admin', 'Member'], role: st.role, setRole: (v) => set({ role: v }),
+ reduce: st.reduce,
+ setReduce: (v) => { document.documentElement.classList.toggle('m-reduce', !!v); set({ reduce: !!v }); },
+ wsName: space.name, wsLabel: space.name + ', switch workspace',
+ wsOpen: !!st.wsOpen, setWsOpen: (v) => set(v ? { wsOpen: true, q: '' } : { wsOpen: false }),
+ q: st.q || '', setQ: (v) => set({ q: v || '' }),
+ found: found, noneFound: found.length === 0, closeWs: () => set({ wsOpen: false }),
+ confirmOpen: !!st.target, targetName: st.target ? st.target.name : '', targetFirst: st.target ? st.target.name.split(' ')[0] : '',
+ setConfirm: (v) => { if (!v) set({ target: null }); },
+ cancel: () => set({ target: null }),
+ doRemove: () => {
+  const t = st.target; if (!t) return;
+  const id = st.ws, where = space.name;
+  set({ target: null, lists: change(id, (l) => l.map((r) => r.id === t.id ? Object.assign({}, r, { anim: 'motion-row-out' }) : r)) });
+  setTimeout(() => {
+   this.setState({ lists: change(id, (l) => l.filter((r) => r.id !== t.id)) });
+   B.toast.success(t.name + ' removed', { description: 'They no longer have access to ' + where + '.' });
+  }, st.reduce ? 0 : 420);
+ },
+ join: () => {
+  if (!next) return;
+  const id = st.ws;
+  set({ role: 'All', lists: change(id, (l) => l.concat([Object.assign({}, next, { anim: 'motion-row-in' })])) });
+  setTimeout(() => this.setState({ lists: change(id, (l) => l.map((r) => r.id === next.id ? Object.assign({}, r, { anim: '' }) : r)) }), 320);
+ },
+ noMore: !next,
+ iconBtn: B.buttonVariants({ variant: 'quiet', size: 'sm' })
+};
+
+}
+}
+</script>
+</body>
+</html>

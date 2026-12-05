@@ -1,0 +1,699 @@
+{
+  "manifestVersion": 3,
+  "name": "Beautiful UI",
+  "namespace": "BeautifulUI",
+  "files": [
+    "assets/Logos/README.md",
+    "components/Accordion/README.md",
+    "components/AgentScreen/README.md",
+    "components/Alert/README.md",
+    "components/AlertDialog/README.md",
+    "components/ApprovalCard/README.md",
+    "components/Autocomplete/README.md",
+    "components/Avatar/README.md",
+    "components/AvatarGroup/README.md",
+    "components/Badge/README.md",
+    "components/Breadcrumbs/README.md",
+    "components/Button/README.md",
+    "components/ButtonGroup/README.md",
+    "components/Calendar/README.md",
+    "components/Card/README.md",
+    "components/ChatComposer/README.md",
+    "components/Checkbox/README.md",
+    "components/CheckboxGroup/README.md",
+    "components/Chip/README.md",
+    "components/CloseButton/README.md",
+    "components/CodeBlock/README.md",
+    "components/ColorArea/README.md",
+    "components/ColorField/README.md",
+    "components/ColorPicker/README.md",
+    "components/ColorSlider/README.md",
+    "components/ColorSwatch/README.md",
+    "components/ColorSwatchPicker/README.md",
+    "components/ComboBox/README.md",
+    "components/ContextCards/README.md",
+    "components/DateField/README.md",
+    "components/DatePicker/README.md",
+    "components/DateRangePicker/README.md",
+    "components/Description/README.md",
+    "components/DiffTable/README.md",
+    "components/Disclosure/README.md",
+    "components/DisclosureGroup/README.md",
+    "components/Drawer/README.md",
+    "components/Dropdown/README.md",
+    "components/EmptyState/README.md",
+    "components/EntityChip/README.md",
+    "components/ErrorMessage/README.md",
+    "components/FieldError/README.md",
+    "components/Fieldset/README.md",
+    "components/FilterTable/README.md",
+    "components/FineTuneCard/README.md",
+    "components/Flowchart/README.md",
+    "components/Form/README.md",
+    "components/GlideMenu/README.md",
+    "components/Icons/README.md",
+    "components/Input/README.md",
+    "components/InputGroup/README.md",
+    "components/InputOTP/README.md",
+    "components/InsightCards/README.md",
+    "components/Kbd/README.md",
+    "components/Label/README.md",
+    "components/Link/README.md",
+    "components/ListBox/README.md",
+    "components/LoadingState/README.md",
+    "components/Meter/README.md",
+    "components/Modal/README.md",
+    "components/NumberField/README.md",
+    "components/Pagination/README.md",
+    "components/Popover/README.md",
+    "components/ProgressBar/README.md",
+    "components/ProgressCircle/README.md",
+    "components/ProgressRing/README.md",
+    "components/PromptBar/README.md",
+    "components/QrCode/README.md",
+    "components/RadioGroup/README.md",
+    "components/RangeCalendar/README.md",
+    "components/RecommendationCard/README.md",
+    "components/RecordsTable/README.md",
+    "components/ScrollShadow/README.md",
+    "components/SearchField/README.md",
+    "components/SearchList/README.md",
+    "components/SegmentedControl/README.md",
+    "components/Select/README.md",
+    "components/SelectionActions/README.md",
+    "components/Separator/README.md",
+    "components/Sheet/README.md",
+    "components/Shimmer/README.md",
+    "components/Sidebar/README.md",
+    "components/SidebarNav/README.md",
+    "components/Skeleton/README.md",
+    "components/Slider/README.md",
+    "components/Spinner/README.md",
+    "components/StatusPill/README.md",
+    "components/StreamText/README.md",
+    "components/StreamingText/README.md",
+    "components/Surface/README.md",
+    "components/Switch/README.md",
+    "components/Table/README.md",
+    "components/Tabs/README.md",
+    "components/TagGroup/README.md",
+    "components/TaskRows/README.md",
+    "components/TextArea/README.md",
+    "components/TextField/README.md",
+    "components/TextRow/README.md",
+    "components/ThinkingState/README.md",
+    "components/TimeField/README.md",
+    "components/Toast/README.md",
+    "components/ToggleButton/README.md",
+    "components/ToggleButtonGroup/README.md",
+    "components/ToolChips/README.md",
+    "components/Toolbar/README.md",
+    "components/Tooltip/README.md",
+    "components/Typography/README.md",
+    "components/ValuePill/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "components/lib/react-dom.production.min.js",
+    "components/lib/react.production.min.js",
+    "fonts/InterVariable.woff2",
+    "fonts/JetBrainsMono-latin.woff2",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "global": "React",
+      "file": "components/lib/react.production.min.js"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "global": "ReactDOM",
+      "file": "components/lib/react-dom.production.min.js"
+    }
+  ],
+  "components": [
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Beautiful UI's pill button: one filled primary per view, everything else quieter."
+    },
+    {
+      "name": "ButtonGroup",
+      "group": "Actions",
+      "summary": "Joins related Buttons into one pill with hairline dividers, for split actions like Export + more."
+    },
+    {
+      "name": "ToggleButton",
+      "group": "Actions",
+      "summary": "A button that stays on or off, for formatting toggles, 'notify me' and pinned states."
+    },
+    {
+      "name": "ToggleButtonGroup",
+      "group": "Actions",
+      "summary": "A set of toggle buttons drawn as Beautiful UI's segmented track, single or multiple selection."
+    },
+    {
+      "name": "CloseButton",
+      "group": "Actions",
+      "summary": "The quiet 28px close control used in dialogs, drawers, sheets and toasts."
+    },
+    {
+      "name": "Toolbar",
+      "group": "Actions",
+      "summary": "A floating row of related actions, like a text-formatting bar or a selection bar."
+    },
+    {
+      "name": "TextField",
+      "group": "Forms",
+      "summary": "A labelled single-line text input with description and error slots."
+    },
+    {
+      "name": "Input",
+      "group": "Forms",
+      "summary": "The bare text input, for use inside TextField or on its own with an aria-label."
+    },
+    {
+      "name": "TextArea",
+      "group": "Forms",
+      "summary": "A multi-line text input for notes, descriptions and messages."
+    },
+    {
+      "name": "InputGroup",
+      "group": "Forms",
+      "summary": "A field with fixed prefix or suffix text or icons, such as https:// or .app."
+    },
+    {
+      "name": "NumberField",
+      "group": "Forms",
+      "summary": "A numeric input with stepper buttons, for seats, quantities and limits."
+    },
+    {
+      "name": "SearchField",
+      "group": "Forms",
+      "summary": "A search input with a leading magnifier and a clear button."
+    },
+    {
+      "name": "InputOTP",
+      "group": "Forms",
+      "summary": "Separate slots for a one-time code, with optional grouping."
+    },
+    {
+      "name": "Label",
+      "group": "Forms",
+      "summary": "The text label for a field."
+    },
+    {
+      "name": "Description",
+      "group": "Forms",
+      "summary": "Helper text under a field."
+    },
+    {
+      "name": "FieldError",
+      "group": "Forms",
+      "summary": "The validation message shown under an invalid field."
+    },
+    {
+      "name": "ErrorMessage",
+      "group": "Forms",
+      "summary": "A standalone error line for form-level problems."
+    },
+    {
+      "name": "Form",
+      "group": "Forms",
+      "summary": "A form that wires validation and submit for the fields inside it."
+    },
+    {
+      "name": "Fieldset",
+      "group": "Forms",
+      "summary": "Groups related fields under a legend and description, with an actions row."
+    },
+    {
+      "name": "Checkbox",
+      "group": "Forms",
+      "summary": "A checkbox with label, for independent on/off choices."
+    },
+    {
+      "name": "CheckboxGroup",
+      "group": "Forms",
+      "summary": "A labelled group of checkboxes for picking several options."
+    },
+    {
+      "name": "RadioGroup",
+      "group": "Forms",
+      "summary": "A labelled group of radios for choosing exactly one option."
+    },
+    {
+      "name": "Switch",
+      "group": "Forms",
+      "summary": "Beautiful UI's on/off switch for settings that apply immediately."
+    },
+    {
+      "name": "Slider",
+      "group": "Forms",
+      "summary": "A slider for a value or range, with label and live output."
+    },
+    {
+      "name": "Select",
+      "group": "Pickers",
+      "summary": "A dropdown for choosing one option from a list."
+    },
+    {
+      "name": "ComboBox",
+      "group": "Pickers",
+      "summary": "A text input with a filtered dropdown, for long lists the person can type into."
+    },
+    {
+      "name": "Autocomplete",
+      "group": "Pickers",
+      "summary": "A select whose popover has a search field, for picking people or records."
+    },
+    {
+      "name": "ListBox",
+      "group": "Pickers",
+      "summary": "A list of selectable options, used inside pickers or on its own in a card."
+    },
+    {
+      "name": "TagGroup",
+      "group": "Pickers",
+      "summary": "A set of tags for filters or removable labels."
+    },
+    {
+      "name": "DateField",
+      "group": "Date and time",
+      "summary": "A segmented date input typed part by part."
+    },
+    {
+      "name": "TimeField",
+      "group": "Date and time",
+      "summary": "A segmented time input."
+    },
+    {
+      "name": "DatePicker",
+      "group": "Date and time",
+      "summary": "A date field with a calendar popover."
+    },
+    {
+      "name": "DateRangePicker",
+      "group": "Date and time",
+      "summary": "Two date fields and a range calendar, for report periods and bookings."
+    },
+    {
+      "name": "Calendar",
+      "group": "Date and time",
+      "summary": "A month grid for picking a date."
+    },
+    {
+      "name": "RangeCalendar",
+      "group": "Date and time",
+      "summary": "A month grid for picking a date range."
+    },
+    {
+      "name": "ColorSwatch",
+      "group": "Colour",
+      "summary": "A circle showing a colour value."
+    },
+    {
+      "name": "ColorSwatchPicker",
+      "group": "Colour",
+      "summary": "A row of swatches to pick one colour from a fixed palette."
+    },
+    {
+      "name": "ColorArea",
+      "group": "Colour",
+      "summary": "A 2D saturation/brightness field for picking a colour."
+    },
+    {
+      "name": "ColorSlider",
+      "group": "Colour",
+      "summary": "A slider for one colour channel, such as hue or alpha."
+    },
+    {
+      "name": "ColorField",
+      "group": "Colour",
+      "summary": "A text input for a hex or channel value."
+    },
+    {
+      "name": "ColorPicker",
+      "group": "Colour",
+      "summary": "A swatch trigger that opens a full colour picker."
+    },
+    {
+      "name": "Modal",
+      "group": "Overlays",
+      "summary": "A centred dialog for focused tasks like inviting people or editing a record."
+    },
+    {
+      "name": "AlertDialog",
+      "group": "Overlays",
+      "summary": "A confirmation dialog for destructive or irreversible actions."
+    },
+    {
+      "name": "Drawer",
+      "group": "Overlays",
+      "summary": "A panel that slides in from an edge for settings or details without leaving the page."
+    },
+    {
+      "name": "Sheet",
+      "group": "Overlays",
+      "summary": "A bottom sheet with a drag handle, for quick share or action panels."
+    },
+    {
+      "name": "Popover",
+      "group": "Overlays",
+      "summary": "A small floating panel anchored to a trigger, for details and light forms."
+    },
+    {
+      "name": "Tooltip",
+      "group": "Overlays",
+      "summary": "A short label on hover or focus, for icon buttons and truncated text."
+    },
+    {
+      "name": "Dropdown",
+      "group": "Overlays",
+      "summary": "A menu of actions opened from a button, such as row or account actions."
+    },
+    {
+      "name": "Toast",
+      "group": "Overlays",
+      "summary": "Brief, non-blocking notifications that stack in a corner."
+    },
+    {
+      "name": "Tabs",
+      "group": "Navigation",
+      "summary": "Switches between views within a page."
+    },
+    {
+      "name": "SegmentedControl",
+      "group": "Navigation",
+      "summary": "Beautiful UI's segmented switch for 2-4 short options."
+    },
+    {
+      "name": "Breadcrumbs",
+      "group": "Navigation",
+      "summary": "Shows where a page sits in the hierarchy."
+    },
+    {
+      "name": "Pagination",
+      "group": "Navigation",
+      "summary": "Moves through pages of a table or list."
+    },
+    {
+      "name": "Link",
+      "group": "Navigation",
+      "summary": "An inline text link."
+    },
+    {
+      "name": "Accordion",
+      "group": "Navigation",
+      "summary": "Stacked sections that expand one at a time or several, for FAQs and grouped settings."
+    },
+    {
+      "name": "Disclosure",
+      "group": "Navigation",
+      "summary": "A single section that expands and collapses."
+    },
+    {
+      "name": "DisclosureGroup",
+      "group": "Navigation",
+      "summary": "A set of Disclosures that can open independently."
+    },
+    {
+      "name": "Sidebar",
+      "group": "Navigation",
+      "summary": "An app sidebar that takes your own entries: a workspace control, sections of items, a footer with the account and an action, and a collapse to an icon rail."
+    },
+    {
+      "name": "SidebarNav",
+      "group": "Navigation",
+      "summary": "Beautiful UI's app sidebar: workspace switcher, primary nav, a searchable list of recent items and an upgrade footer."
+    },
+    {
+      "name": "SearchList",
+      "group": "Navigation",
+      "summary": "A search box over a list of results with keyboard selection."
+    },
+    {
+      "name": "GlideMenu",
+      "group": "Navigation",
+      "summary": "The gliding hover highlight behind a list of rows, used by Beautiful UI's menus."
+    },
+    {
+      "name": "Card",
+      "group": "Layout",
+      "summary": "A content container with header, body and footer."
+    },
+    {
+      "name": "Surface",
+      "group": "Layout",
+      "summary": "A plain background panel in one of three levels."
+    },
+    {
+      "name": "Separator",
+      "group": "Layout",
+      "summary": "A 1px rule between groups of content."
+    },
+    {
+      "name": "ScrollShadow",
+      "group": "Layout",
+      "summary": "A scroll container that fades its edges when there is more to scroll."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Layout",
+      "summary": "What a list or page shows when there is nothing yet."
+    },
+    {
+      "name": "Typography",
+      "group": "Layout",
+      "summary": "Text styles from the type scale as a component."
+    },
+    {
+      "name": "Kbd",
+      "group": "Layout",
+      "summary": "A keyboard key or shortcut."
+    },
+    {
+      "name": "Table",
+      "group": "Data display",
+      "summary": "An accessible data table with sorting and selection, in Beautiful UI's records style."
+    },
+    {
+      "name": "Avatar",
+      "group": "Data display",
+      "summary": "A person's picture or initials."
+    },
+    {
+      "name": "AvatarGroup",
+      "group": "Data display",
+      "summary": "Overlapping avatars with a +N count."
+    },
+    {
+      "name": "Badge",
+      "group": "Data display",
+      "summary": "A count or dot pinned to an avatar or icon."
+    },
+    {
+      "name": "QrCode",
+      "group": "Data display",
+      "summary": "A QR code drawn from a string, such as the address an authenticator app scans."
+    },
+    {
+      "name": "Chip",
+      "group": "Data display",
+      "summary": "Beautiful UI's inline chip for code-like tokens and references in text."
+    },
+    {
+      "name": "StatusPill",
+      "group": "Data display",
+      "summary": "A rounded status label with a coloured dot."
+    },
+    {
+      "name": "EntityChip",
+      "group": "Data display",
+      "summary": "A person or object reference shown inline as a monogram and name."
+    },
+    {
+      "name": "ValuePill",
+      "group": "Data display",
+      "summary": "A small pill for a value inside text, like a date, amount or delta."
+    },
+    {
+      "name": "TextRow",
+      "group": "Data display",
+      "summary": "A label-value row for key facts in a card."
+    },
+    {
+      "name": "RecordsTable",
+      "group": "Data display",
+      "summary": "Beautiful UI's spreadsheet-style records table with tags, selection and a calculation footer."
+    },
+    {
+      "name": "FilterTable",
+      "group": "Data display",
+      "summary": "A table with status filter tabs and counts."
+    },
+    {
+      "name": "DiffTable",
+      "group": "Data display",
+      "summary": "A before/after table where changes are toggled row by row."
+    },
+    {
+      "name": "Alert",
+      "group": "Feedback",
+      "summary": "An inline message about the state of something, with optional action."
+    },
+    {
+      "name": "Meter",
+      "group": "Feedback",
+      "summary": "Shows a known amount within a range, like storage or seats used."
+    },
+    {
+      "name": "ProgressBar",
+      "group": "Feedback",
+      "summary": "Shows progress of a task, determinate or not."
+    },
+    {
+      "name": "ProgressCircle",
+      "group": "Feedback",
+      "summary": "A circular progress indicator."
+    },
+    {
+      "name": "ProgressRing",
+      "group": "Feedback",
+      "summary": "Beautiful UI's small progress ring with a number in the middle."
+    },
+    {
+      "name": "Spinner",
+      "group": "Feedback",
+      "summary": "An indeterminate loading spinner."
+    },
+    {
+      "name": "Skeleton",
+      "group": "Feedback",
+      "summary": "Placeholder shapes while content loads."
+    },
+    {
+      "name": "Shimmer",
+      "group": "Feedback",
+      "summary": "Beautiful UI's text shimmer for 'working on it' labels."
+    },
+    {
+      "name": "LoadingState",
+      "group": "AI primitives",
+      "summary": "Pixel-grid loader with shimmer and elapsed time."
+    },
+    {
+      "name": "ThinkingState",
+      "group": "AI primitives",
+      "summary": "Expandable traces: steps, reasoning, search, coding."
+    },
+    {
+      "name": "StreamingText",
+      "group": "AI primitives",
+      "summary": "Streamed answer with inline sources, actions and follow-ups."
+    },
+    {
+      "name": "StreamText",
+      "group": "AI primitives",
+      "summary": "Text that streams in character by character with a soft blurred tail."
+    },
+    {
+      "name": "ChatComposer",
+      "group": "AI primitives",
+      "summary": "A chat panel with tabs, tool traces and a composer."
+    },
+    {
+      "name": "PromptBar",
+      "group": "AI primitives",
+      "summary": "A prompt input with attachments, model picker and voice."
+    },
+    {
+      "name": "ApprovalCard",
+      "group": "AI primitives",
+      "summary": "Human-in-the-loop questions the agent asks before acting."
+    },
+    {
+      "name": "TaskRows",
+      "group": "AI primitives",
+      "summary": "Agent tasks as expandable rows with status and counts."
+    },
+    {
+      "name": "RecommendationCard",
+      "group": "AI primitives",
+      "summary": "A proposed action with confidence and accept/alternatives."
+    },
+    {
+      "name": "ContextCards",
+      "group": "AI primitives",
+      "summary": "Knowledge chunks with sizes and source files."
+    },
+    {
+      "name": "FineTuneCard",
+      "group": "AI primitives",
+      "summary": "A compact properties panel: layout, size, radius, opacity."
+    },
+    {
+      "name": "Flowchart",
+      "group": "AI primitives",
+      "summary": "An automation flow of triggers and conditions on a dotted canvas."
+    },
+    {
+      "name": "InsightCards",
+      "group": "AI primitives",
+      "summary": "Metric cards with live charts and deltas."
+    },
+    {
+      "name": "CodeBlock",
+      "group": "AI primitives",
+      "summary": "A code or diff block with line numbers and copy."
+    },
+    {
+      "name": "ToolChips",
+      "group": "AI primitives",
+      "summary": "Code edits and tool calls as compact chips."
+    },
+    {
+      "name": "SelectionActions",
+      "group": "AI primitives",
+      "summary": "A floating bar of actions for a text or row selection."
+    },
+    {
+      "name": "AgentScreen",
+      "group": "AI primitives",
+      "summary": "A live view of an agent's screen with controls and timer."
+    },
+    {
+      "name": "Icons",
+      "group": "Icons",
+      "summary": "The icon set: 256 iconoir icons drawn at Beautiful UI's 16px and 1.8 stroke."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "order": [
+        "beautiful-ui-mark.png"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/beautiful-ui-mark.png",
+          "id": "814e8f8a858907e86b3ae62fc2033c79"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Logos/beautiful-ui-mark.png": {
+        "store": "blob",
+        "id": "814e8f8a858907e86b3ae62fc2033c79",
+        "bytes": 15391,
+        "type": "image/png"
+      }
+    },
+    "blobBytesUsed": 15391
+  }
+}

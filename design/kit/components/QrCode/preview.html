@@ -1,0 +1,27 @@
+<!-- @dsCard group="Data display" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>QrCode — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  var React = window.React;
+  var B = window.BeautifulUI;
+  var h = React.createElement;
+  var uri = 'otpauth://totp/Northwind:ava%40northwind.io?secret=JBSWY3DPEHPK3PXP&issuer=Northwind';
+
+  function Demo() {
+    return h('div', { className: 'bui-preview', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24 } },
+      h(B.QrCode, { value: uri, 'aria-label': 'Scan to add Northwind to your authenticator app' }),
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+        h('span', { style: { fontSize: 13, lineHeight: '18px', color: 'var(--ink-2)' } }, 'Or enter this key'),
+        h(B.Typography, { type: 'code' }, 'JBSW Y3DP EHPK 3PXP')),
+      h(B.QrCode, { value: 'https://northwind.io', size: 96, level: 'H', 'aria-label': 'Link to northwind.io' }));
+  }
+
+  window.ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+})();
+</script>
+</body>
+</html>

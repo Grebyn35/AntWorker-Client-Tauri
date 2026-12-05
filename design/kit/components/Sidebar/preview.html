@@ -1,0 +1,57 @@
+<!-- @dsCard group="Navigation" height=600 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sidebar — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  var React = window.React;
+  var B = window.BeautifulUI;
+  var h = React.createElement;
+  var Sidebar = B.Sidebar;
+
+  function Example(props) {
+    return h('div', { style: { display: 'flex', height: 520, borderRadius: 10, overflow: 'hidden', boxShadow: 'var(--shadow-hairline)' } },
+      h(Sidebar, { defaultCollapsed: props.collapsed },
+        h(Sidebar.Header, null,
+          h(Sidebar.Workspace, { name: 'Northwind' }),
+          h(Sidebar.CollapseButton)),
+        h(Sidebar.Section, { 'aria-label': 'Workspace' },
+          h(Sidebar.Item, { icon: 'Group', href: '#members', current: true }, 'Members'),
+          h(Sidebar.Item, { icon: 'Folder', href: '#files' }, 'Files'),
+          h(Sidebar.Item, { icon: 'ClipboardCheck', href: '#audit' }, 'Audit log'),
+          h(Sidebar.Item, { icon: 'Settings', href: '#settings' }, 'Settings')),
+        h(Sidebar.Spacer),
+        h(Sidebar.Footer, null,
+          h(Sidebar.Account, { name: 'Ava Lindqvist', chevron: false }),
+          h(Sidebar.Action, { icon: 'Bell', count: 2, 'aria-label': 'Notifications, 2 waiting' }))));
+  }
+
+  function Labelled() {
+    return h('div', { style: { display: 'flex', height: 520, borderRadius: 10, overflow: 'hidden', boxShadow: 'var(--shadow-hairline)' } },
+      h(Sidebar, { 'aria-label': 'Account' },
+        h(Sidebar.Section, null,
+          h(Sidebar.Item, { icon: 'ArrowLeft', href: '#back' }, 'Back to Northwind')),
+        h(Sidebar.Section, { label: 'Account' },
+          h(Sidebar.Item, { icon: 'User', href: '#profile', current: true }, 'Profile'),
+          h(Sidebar.Item, { icon: 'Lock', href: '#security' }, 'Security'),
+          h(Sidebar.Item, { icon: 'Laptop', href: '#devices' }, 'Devices')),
+        h(Sidebar.Spacer),
+        h(Sidebar.Footer, null,
+          h(Sidebar.Account, { name: 'Ava Lindqvist', chevron: false }),
+          h(Sidebar.Action, { icon: 'Bell', count: 2, 'aria-label': 'Notifications, 2 waiting' }))));
+  }
+
+  function Demo() {
+    return h('div', { className: 'bui-preview', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 } },
+      h(Example, { collapsed: false }),
+      h(Example, { collapsed: true }),
+      h(Labelled));
+  }
+
+  window.ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+})();
+</script>
+</body>
+</html>

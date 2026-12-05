@@ -1,0 +1,224 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--page:#fafafb;--canvas:#f1f2f3;--surface:#ffffff;--inset:#f7f8f9;--hover:#f4f5f6;--hover-2:#e7e9eb;--ink:#1f2124;--ink-2:#62656b;--ink-3:#9a9da3;--line:#ecedef;--line-strong:#e0e2e5;--line-soft:#f3f4f5;--field:#f2f2f3;--accent:#0285ff;--accent-ink:#0070dd;--accent-tint:#e9f3ff;--green:#199a4d;--green-tint:#e8f5ed;--orange:#ef720d;--orange-tint:#fdf1e5;--red:#e3474c;--red-tint:#fcecec;--tooltip-bg:#25272b;--tooltip-fg:#f6f7f8;--tooltip-muted:#a5a8ad;--tooltip-border:#3a3c40;--shadow-hairline:0 0 0 1px oklch(0.946 0.003 264.542);--shadow-btn:0 0 0 1px oklch(0.912 0.005 258.326), 0 0 4px 0 rgba(0, 0, 0, 0.04);--shadow-card:0 0 0 1px oklch(0.946 0.003 264.542), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(0, 0, 0, 0.02), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);--shadow-raised:0 0 0 1px oklch(0.946 0.003 264.542), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);--shadow-overlay:0 0 0 1px oklch(0.946 0.003 264.542), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(0, 0, 0, 0.04), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);--shadow-inset-field:inset 0 1px 2px oklch(0 0 0 / 0.12);--spacing:4px;--control-height:36px;--radius-chip:6px;--radius-control:8px;--radius-card:10px;--radius-window:14px;--radius-pill:9999px;--z-index-overlay:100000;--font-sans:Inter, ui-sans-serif, system-ui, sans-serif;--font-mono:"JetBrains Mono", ui-monospace, "SF Mono", monospace;--text-type-title:400 26px/32px var(--font-sans);--text-type-heading:600 20px/26px var(--font-sans);--text-type-subheading:600 17px/24px var(--font-sans);--text-type-label-strong:600 14px/20px var(--font-sans);--text-type-body:400 14px/21px var(--font-sans);--text-type-ui:400 13px/18px var(--font-sans);--text-type-table:400 12.5px/18px var(--font-sans);--text-type-meta:400 12px/16px var(--font-sans);--text-type-caption:500 11.5px/16px var(--font-sans);--text-type-micro:500 11px/14px var(--font-sans);--text-type-code:400 12px/18px var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion: the account, live</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/beautifului/components/bundle.css">
+<script src="ds/beautifului/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+/* The live boards move with the design system's own classes (motion-fade-in, motion-rise-in, motion-row-in, motion-row-out, motion-open, motion-turn).
+   What is left here is the board's own: the reduce motion switch, a row's fixed height, the dialog's step frame and the stand-in menu. */
+.m-reduce *, .m-reduce *::before, .m-reduce *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+.m-row { height: 35px; overflow: hidden; }
+.m-steps { box-sizing: content-box; overflow: hidden; padding: 4px; margin: -4px; transition: height 260ms var(--bui-ease); }
+.m-menu .popover__dialog { padding: 6px; }
+.m-item { height: 32px; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13.5px; line-height: 20px; color: var(--ink); text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
+.m-item:hover { background: var(--hover); }
+</style>
+</helmet>
+<div style="width: 1280px; height: 856px; display: flex; flex-direction: column; background: var(--canvas)">
+<div style="height: 56px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; gap: 14px; background: var(--page); border-bottom: 1px solid var(--line); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2)">Step 5 · Motion · 04 of 04</span>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink)">Press Play, then try Change, Save, Activity, a row's arrow and the time filter.</span>
+<span style="font-size: 12.5px; line-height: 18px; color: var(--ink-2)">Sidebar shows:</span>
+<x-import component-from-global-scope="BeautifulUI.SegmentedControl" options="{{ sides }}" value="{{ side }}" on-change="{{ setSide }}"></x-import>
+<span aria-hidden="true" style="width: 1px; height: 20px; background: var(--line)"></span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--ink)">Reduce motion<x-import component-from-global-scope="BeautifulUI.Switch" checked="{{ reduce }}" on-change="{{ setReduce }}" label="Reduce motion"></x-import></span>
+</div>
+<div style="position: relative; box-sizing: border-box; height: 800px; display: flex; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<sc-if value="{{ sideAccount }}" hint-placeholder-val="{{ true }}"><div class="motion-fade-in" style="display: flex">
+<x-import component-from-global-scope="BeautifulUI.Sidebar" aria-label="Account sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ArrowLeft" on-press="{{ toWorkspace }}">Back to Acme</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Account">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="User" current="{{ onProfile }}" on-press="{{ goProfile }}">Profile</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Lock">Security</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Laptop">Devices</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder">Your files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Database">Your data</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClockRotateRight" current="{{ onActivity }}" on-press="{{ goActivity }}">Activity</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div></sc-if>
+<sc-if value="{{ sideWorkspace }}" hint-placeholder-val="{{ false }}"><div class="motion-fade-in" style="display: flex">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div></sc-if>
+<main style="flex: 1; min-width: 0; box-sizing: border-box; margin: 8px 8px 8px 0; padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-hairline); overflow: hidden">
+<sc-if value="{{ viewProfile }}" hint-placeholder-val="{{ true }}">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px">
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Profile</h1>
+<div style="display: flex; align-items: center; gap: 8px"></div>
+</header>
+<div style="display: flex; flex-direction: column; margin-top: -4px">
+<section style="display: flex; flex-direction: column; gap: 10px; padding: 20px 0; border-top: 1px solid var(--line)">
+<h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Name</h2>
+<div style="display: flex; align-items: flex-start; gap: 8px"><div style="width: 320px"><x-import component-from-global-scope="BeautifulUI.TextField" name="name" default-value="Olivia Owner"><x-import component-from-global-scope="BeautifulUI.Label">Your name</x-import><x-import component-from-global-scope="BeautifulUI.Input"></x-import></x-import>
+</div><div style="margin-top: 26px"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ saveName }}">Save</x-import></div></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; padding: 20px 0; border-top: 1px solid var(--line)">
+<h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Email</h2>
+<p style="margin: 0; max-width: 520px; font-size: 13px; line-height: 20px; color: var(--ink-2)">Where codes and notices about your account are sent, and what you sign in with.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><span style="font-size: 14px; line-height: 20px; color: var(--ink)">{{ email }}</span><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ openEmail }}" size="sm">Change</x-import></div>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{ viewActivity }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px">
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Activity</h1>
+<div style="display: flex; align-items: center; gap: 8px"></div>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<x-import component-from-global-scope="BeautifulUI.Popover" is-open="{{ filterOpen }}" on-open-change="{{ setFilterOpen }}"><x-import component-from-global-scope="BeautifulUI.Popover.Trigger" class-name="{{ btnSm }}">{{ whenLabel }}<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Popover.Content" placement="bottom start"><x-import component-from-global-scope="BeautifulUI.Popover.Dialog"><div style="width: 200px"><x-import component-from-global-scope="BeautifulUI.RadioGroup" value="{{ when }}" on-change="{{ setWhen }}" name="when"><x-import component-from-global-scope="BeautifulUI.Label">When</x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="any"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Any time</x-import></x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="today"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Today</x-import></x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="week"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Last 7 days</x-import></x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="month"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Last 30 days</x-import></x-import></x-import></div></x-import></x-import></x-import></div>
+<div role="table" aria-label="Activity" style="display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden">
+<div role="row" style="display: grid; grid-template-columns: 172px minmax(0, 1.6fr) minmax(0, 1.2fr) 52px"><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">When</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">What</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">From</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap"></div></div>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div aria-busy="true">
+<div aria-hidden="true" style="height: 52px; display: grid; grid-template-columns: 172px minmax(0, 1.6fr) minmax(0, 1.2fr) 52px; align-items: center; border-top: 1px solid var(--line)"><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 112px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 220px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 180px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div></div></div>
+<div aria-hidden="true" style="height: 52px; display: grid; grid-template-columns: 172px minmax(0, 1.6fr) minmax(0, 1.2fr) 52px; align-items: center; border-top: 1px solid var(--line)"><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 104px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 150px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 190px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div></div></div>
+<div aria-hidden="true" style="height: 52px; display: grid; grid-template-columns: 172px minmax(0, 1.6fr) minmax(0, 1.2fr) 52px; align-items: center; border-top: 1px solid var(--line)"><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 118px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 240px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div style="padding: 0 10px"><span aria-hidden="true" style="display: block; width: 170px; height: 10px; border-radius: 999px; background: var(--hover-2)"></span></div><div></div></div>
+</div></sc-if>
+<sc-if value="{{ loaded }}" hint-placeholder-val="{{ true }}"><div class="motion-fade-in">
+<sc-for list="{{ acts }}" as="row" hint-placeholder-count="5">
+<div role="row" style="box-sizing: border-box; min-height: 35px; display: grid; grid-template-columns: 172px minmax(0, 1.6fr) minmax(0, 1.2fr) 52px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line)">
+<div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="color: var(--ink-2)">{{ row.when }}</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="display: flex; flex-direction: column; padding: 8px 0; min-width: 0"><span>{{ row.what }}</span><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--ink-2)">{{ row.code }}</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><span style="color: var(--ink-2)">{{ row.from }}</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center;"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Show everything this entry holds" on-press="{{ row.toggle }}"><span class="motion-turn" data-open="{{ row.openFlag }}"><x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown"></x-import></span></x-import></div>
+</div>
+<div class="motion-open" data-open="{{ row.openFlag }}"><div>
+<dl style="margin: 0; box-sizing: border-box; padding: 14px 10px 16px 182px; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 16px; align-content: start; border-top: 1px solid var(--line); background: var(--inset); font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink)">
+<dt style="color: var(--ink-2)">Action</dt><dd style="margin: 0; min-width: 0; overflow-wrap: anywhere"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0">{{ row.code }}</span> <span style="color: var(--ink-2)">{{ row.says }}</span></dd>
+<dt style="color: var(--ink-2)">Recorded</dt><dd style="margin: 0; min-width: 0; overflow-wrap: anywhere">{{ row.when }}</dd>
+<dt style="color: var(--ink-2)">From</dt><dd style="margin: 0; min-width: 0; overflow-wrap: anywhere">{{ row.from }}</dd>
+<dt style="color: var(--ink-2)">Trace ID</dt><dd style="margin: 0; min-width: 0; overflow-wrap: anywhere"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0">{{ row.trace }}</span></dd>
+</dl>
+</div></div>
+</sc-for>
+</div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ sideWorkspace }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px">
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Members</h1>
+<div style="display: flex; align-items: center; gap: 8px"></div>
+</header>
+<div role="tablist" style="display: flex; gap: 20px; border-bottom: 1px solid var(--line)">
+<a role="tab" href="#" aria-selected="true" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid var(--ink); font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink); text-decoration: none">Members</a>
+<a role="tab" href="#" aria-selected="false" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink-2); text-decoration: none">Invitations <span style="font-variant-numeric: tabular-nums; color: var(--ink-2)">2</span></a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="width: 280px"><x-import component-from-global-scope="BeautifulUI.SearchField" aria-label="Search members"><x-import component-from-global-scope="BeautifulUI.SearchField.Group"><x-import component-from-global-scope="BeautifulUI.SearchField.SearchIcon"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.Input" placeholder="Search members"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.ClearButton"></x-import></x-import></x-import></div><x-import component-from-global-scope="BeautifulUI.SegmentedControl" options="{{ roles }}" value="All"></x-import></div>
+<div role="table" aria-label="Members" style="display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden">
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; border-bottom: 1px solid var(--line-strong)"><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Name</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Email</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Role</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Joined</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap"></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">OO</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Olivia Owner</span><x-import component-from-global-scope="BeautifulUI.Chip">You</x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">owner@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center">Owner</div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">12 Mar 2026</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">AA</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Adam Admin</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">admin@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role of Adam Admin">Admin<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">12 Mar 2026</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for Adam Admin"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">MM</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Mia Member</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">member@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role of Mia Member">Member<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">2 Apr 2026</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for Mia Member"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">PP</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Priya Patel</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">priya@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role of Priya Patel">Member<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">19 May 2026</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for Priya Patel"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) 150px 130px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">TB</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Tom Becker</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">tom@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role of Tom Becker">Member<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">3 Nov 2026</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for Tom Becker"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+</div>
+</sc-if>
+</main>
+</div>
+<x-import component-from-global-scope="BeautifulUI.Modal" is-open="{{ emailOpen }}" on-open-change="{{ setEmailOpen }}"><x-import component-from-global-scope="BeautifulUI.Modal.Backdrop"><x-import component-from-global-scope="BeautifulUI.Modal.Container"><x-import component-from-global-scope="BeautifulUI.Modal.Dialog" size="md"><x-import component-from-global-scope="BeautifulUI.Modal.Header"><x-import component-from-global-scope="BeautifulUI.Modal.Icon"><x-import component-from-global-scope="BeautifulUI.Icons.Mail"></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Modal.Heading">{{ stepTitle }}</x-import></x-import><x-import component-from-global-scope="BeautifulUI.Modal.Body"><div class="m-steps" style="height: {{ stepH }}px">
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ true }}">
+<div class="{{ stepCls }}" style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: var(--ink-2)">Enter your password to continue.</p>
+<x-import component-from-global-scope="BeautifulUI.TextField" name="password" type="password"><x-import component-from-global-scope="BeautifulUI.Label">Password</x-import><x-import component-from-global-scope="BeautifulUI.InputGroup"><x-import component-from-global-scope="BeautifulUI.InputGroup.Input"></x-import><x-import component-from-global-scope="BeautifulUI.InputGroup.Suffix"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" is-icon-only="{{ true }}" aria-label="Show password"><x-import component-from-global-scope="BeautifulUI.Icons.Eye"></x-import></x-import></x-import></x-import></x-import>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ closeEmail }}">Cancel</x-import><x-import component-from-global-scope="BeautifulUI.Button" variant="primary" on-press="{{ toAddress }}">Continue</x-import></div>
+</div>
+</sc-if>
+<sc-if value="{{ isAddress }}" hint-placeholder-val="{{ false }}">
+<div class="{{ stepCls }}" style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: var(--ink-2)">A code is sent to the new address. Your address changes once you enter it here.</p>
+<x-import component-from-global-scope="BeautifulUI.TextField" name="email" type="email" default-value="olivia@newmail.example"><x-import component-from-global-scope="BeautifulUI.Label">New email address</x-import><x-import component-from-global-scope="BeautifulUI.Input"></x-import></x-import>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ closeEmail }}">Cancel</x-import><x-import component-from-global-scope="BeautifulUI.Button" variant="primary" on-press="{{ toCode }}">Send code</x-import></div>
+</div>
+</sc-if>
+<sc-if value="{{ isCode }}" hint-placeholder-val="{{ false }}">
+<div class="{{ stepCls }}" style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: var(--ink-2)">A code was sent to olivia@newmail.example. It works once, for 10 minutes.</p>
+<x-import component-from-global-scope="BeautifulUI.TextField" name="code" default-value="K7QM 2XHD 9T4R NV3W"><x-import component-from-global-scope="BeautifulUI.Label">Code from the email</x-import><x-import component-from-global-scope="BeautifulUI.Input"></x-import></x-import>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><x-import component-from-global-scope="BeautifulUI.Link" href="#">Send another code</x-import><x-import component-from-global-scope="BeautifulUI.Link" href="#" on-press="{{ backToAddress }}">Use a different address</x-import></div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" on-press="{{ closeEmail }}">Cancel</x-import><x-import component-from-global-scope="BeautifulUI.Button" variant="primary" on-press="{{ finish }}">Change email</x-import></div>
+</div>
+</sc-if>
+</div></x-import></x-import></x-import></x-import></x-import>
+<x-import component-from-global-scope="BeautifulUI.Toast.Provider" placement="bottom end"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":856}}'>
+class Component extends DCLogic {
+renderVals() {
+
+const B = window.BeautifulUI;
+const st = Object.assign({ side: 'Account', view: 'profile', reduce: false, emailOpen: false, step: 'confirm', leaving: false, email: 'owner@example.com',
+ when: 'any', filterOpen: false, loading: false, open: null }, this.state || {});
+const set = (o) => this.setState(o);
+const titles = { confirm: "Confirm it's you", address: 'Change email address', code: 'Change email address' };
+const heights = { confirm: 148, address: 168, code: 204 };
+const go = (step) => { set({ leaving: true }); setTimeout(() => this.setState({ step: step, leaving: false }), st.reduce ? 0 : 140); };
+const acts = [
+ { id: 'a1', when: '3 Dec 2026, 14:10', what: 'Requested an export of your data', code: 'export.requested', from: '203.0.113.7 · Desktop app, macOS', says: 'The user asked for an export of their data.', trace: '4bf92f3577b34da6a3ce929d0e0e4736' },
+ { id: 'a2', when: '3 Dec 2026, 09:02', what: 'Signed in', code: 'session.created', from: '203.0.113.7 · Desktop app, macOS', says: 'The user signed in, which began a session.', trace: '9c1e7a40d2b84f6e8a3157c0be42d911' },
+ { id: 'a3', when: '28 Nov 2026, 22:41', what: 'A sign-in gave a wrong password', code: 'sign_in.failed', from: '198.51.100.77 · Chrome, Windows', says: 'A sign-in to the account gave a wrong password.', trace: '1d7b0c2e93aa4f518c6e2b7f40a9d3c5' },
+ { id: 'a4', when: '12 Nov 2026, 08:15', what: 'Accepted the Terms of Service', code: 'terms.accepted', from: '203.0.113.7 · Desktop app, macOS', says: "The user accepted a version of the deployment's terms of service.", trace: '7a2f51c8e04b4d39b1c6f8e2a5d09b74' },
+ { id: 'a5', when: '2 Nov 2026, 17:30', what: 'Changed the password', code: 'password.changed', from: '203.0.113.7 · Desktop app, macOS', says: 'The user changed their password.', trace: 'c30e9b7d6f124a85a2d1e7c4b8f60a13' }
+];
+const counts = { any: 5, today: 2, week: 3, month: 4 };
+const labels = { any: 'Any time', today: 'Today', week: 'Last 7 days', month: 'Last 30 days' };
+const rows = acts.slice(0, counts[st.when]).map((r) => Object.assign({}, r, {
+ openFlag: st.open === r.id ? 'true' : 'false',
+ toggle: () => set({ open: st.open === r.id ? null : r.id })
+}));
+return {
+ reduce: st.reduce,
+ setReduce: (v) => { document.documentElement.classList.toggle('m-reduce', !!v); set({ reduce: !!v }); },
+ sides: ['Account', 'Workspace'], side: st.side, setSide: (v) => set({ side: v }),
+ roles: ['All', 'Owner', 'Admin', 'Member'],
+ sideAccount: st.side === 'Account', sideWorkspace: st.side === 'Workspace',
+ toWorkspace: () => set({ side: 'Workspace' }),
+ viewProfile: st.side === 'Account' && st.view === 'profile', viewActivity: st.side === 'Account' && st.view === 'activity',
+ onProfile: st.view === 'profile', onActivity: st.view === 'activity',
+ goProfile: () => set({ view: 'profile' }), goActivity: () => set({ view: 'activity' }),
+ saveName: () => B.toast.success('Name changed', { description: 'The people you work with see the new name.' }),
+ email: st.email,
+ emailOpen: st.emailOpen, openEmail: () => set({ emailOpen: true, step: 'confirm', leaving: false }),
+ setEmailOpen: (v) => { if (!v) set({ emailOpen: false }); }, closeEmail: () => set({ emailOpen: false }),
+ stepTitle: titles[st.step], stepH: heights[st.step], stepCls: st.leaving ? 'motion-fade-out' : 'motion-rise-in',
+ isConfirm: st.step === 'confirm', isAddress: st.step === 'address', isCode: st.step === 'code',
+ toAddress: () => go('address'), toCode: () => go('code'), backToAddress: () => go('address'),
+ finish: () => { set({ emailOpen: false, email: 'olivia@newmail.example' }); B.toast.success('Email address changed', { description: 'You now sign in with olivia@newmail.example.' }); },
+ when: st.when, whenLabel: labels[st.when], filterOpen: st.filterOpen, setFilterOpen: (v) => set({ filterOpen: !!v }),
+ setWhen: (v) => { set({ when: v, filterOpen: false, loading: true, open: null }); setTimeout(() => this.setState({ loading: false }), 700); },
+ loading: st.loading, loaded: !st.loading,
+ acts: rows,
+ btnSm: B.buttonVariants({ variant: 'secondary', size: 'sm' })
+};
+
+}
+}
+</script>
+</body>
+</html>

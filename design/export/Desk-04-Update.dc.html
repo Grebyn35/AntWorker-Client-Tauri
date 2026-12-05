@@ -1,0 +1,253 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--page:#fafafb;--canvas:#f1f2f3;--surface:#ffffff;--inset:#f7f8f9;--hover:#f4f5f6;--hover-2:#e7e9eb;--ink:#1f2124;--ink-2:#62656b;--ink-3:#9a9da3;--line:#ecedef;--line-strong:#e0e2e5;--line-soft:#f3f4f5;--field:#f2f2f3;--accent:#0285ff;--accent-ink:#0070dd;--accent-tint:#e9f3ff;--green:#199a4d;--green-tint:#e8f5ed;--orange:#ef720d;--orange-tint:#fdf1e5;--red:#e3474c;--red-tint:#fcecec;--tooltip-bg:#25272b;--tooltip-fg:#f6f7f8;--tooltip-muted:#a5a8ad;--tooltip-border:#3a3c40;--shadow-hairline:0 0 0 1px oklch(0.946 0.003 264.542);--shadow-btn:0 0 0 1px oklch(0.912 0.005 258.326), 0 0 4px 0 rgba(0, 0, 0, 0.04);--shadow-card:0 0 0 1px oklch(0.946 0.003 264.542), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(0, 0, 0, 0.02), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);--shadow-raised:0 0 0 1px oklch(0.946 0.003 264.542), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);--shadow-overlay:0 0 0 1px oklch(0.946 0.003 264.542), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(0, 0, 0, 0.04), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);--shadow-inset-field:inset 0 1px 2px oklch(0 0 0 / 0.12);--spacing:4px;--control-height:36px;--radius-chip:6px;--radius-control:8px;--radius-card:10px;--radius-window:14px;--radius-pill:9999px;--z-index-overlay:100000;--font-sans:Inter, ui-sans-serif, system-ui, sans-serif;--font-mono:"JetBrains Mono", ui-monospace, "SF Mono", monospace;--text-type-title:400 26px/32px var(--font-sans);--text-type-heading:600 20px/26px var(--font-sans);--text-type-subheading:600 17px/24px var(--font-sans);--text-type-label-strong:600 14px/20px var(--font-sans);--text-type-body:400 14px/21px var(--font-sans);--text-type-ui:400 13px/18px var(--font-sans);--text-type-table:400 12.5px/18px var(--font-sans);--text-type-meta:400 12px/16px var(--font-sans);--text-type-caption:500 11.5px/16px var(--font-sans);--text-type-micro:500 11px/14px var(--font-sans);--text-type-code:400 12px/18px var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop and build: updating the app</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/beautifului/components/bundle.css">
+<script src="ds/beautifului/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 1520px; min-height: 1602px; box-sizing: border-box; padding: 48px 40px; display: flex; flex-direction: column; gap: 24px; background: var(--page); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<header style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2)">Step 7 · Desktop and build · 04 of 04</div>
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Updating the app</h1>
+<p style="margin: 0; max-width: 1100px; font-size: 14px; line-height: 21px; color: var(--ink-2)">How a new version of the desktop app reaches a person. Tauri's updater checks, downloads and installs only when the app asks it to, and draws nothing itself. This board says when the app asks, and what a person sees. None of it comes from the API.</p>
+</header>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">How an update arrives</h2></div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The app checks by itself.</span> <span style="color: var(--ink-2)">When it starts, and every four hours while it stays open. Nothing shows while it checks. A check that fails is silent, and the next one tries again.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">It downloads without asking.</span> <span style="color: var(--ink-2)">A new version is fetched in the background, and Tauri checks its signature. Still nothing shows.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Then one line says so.</span> <span style="color: var(--ink-2)">Update ready, at the foot of the sidebar, with a Restart button. It stays until used and has no close button. It fades in, as Reconnecting does.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Restarting is the person's choice.</span> <span style="color: var(--ink-2)">The app never restarts by itself, because installing closes the window. Restart installs the update and opens the app again, signed in and on the same workspace.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Closed without restarting.</span> <span style="color: var(--ink-2)">Nothing was installed. The next start finds the version again, downloads it and offers it again.</span></div>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">What the app asks of Tauri</h2></div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--ink)">check()</span> <span style="color: var(--ink-2)">When it checks. Answers nothing, or the new version with its number, date and notes.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--ink)">download()</span> <span style="color: var(--ink-2)">Right after a check that found one. Fetches the package and verifies its signature. It reports size and progress, which the app does not show.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--ink)">install()</span> <span style="color: var(--ink-2)">When Restart is pressed. On macOS and Linux the app is replaced in place. On Windows the app closes, and the installer shows its own small progress window.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-family: var(--font-mono); font-size: 12px; letter-spacing: 0; color: var(--ink)">relaunch()</span> <span style="color: var(--ink-2)">Straight after, on macOS and Linux. On Windows the installer opens the app again, through the install option that asks for it.</span></div>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Decisions</h2></div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The line is the only announcement.</span> <span style="color: var(--ink-2)">No dialog and no toast. An update is never urgent, since the API refuses no version of the app, and a line that waits interrupts nobody.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Restart asks nothing more.</span> <span style="color: var(--ink-2)">The app restarts at once. An upload still running stops with the window, and the person starts it again.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">No progress.</span> <span style="color: var(--ink-2)">The download is over before the line appears, so there is nothing to wait for.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">No release notes.</span> <span style="color: var(--ink-2)">The app has no place for them. A fork that writes notes adds its own link.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">No check by hand.</span> <span style="color: var(--ink-2)">The app checks often enough. The account menu shows the running version, and nothing else.</span></div>
+</div>
+</section>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 48px">
+<section style="width: 224px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 76px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">Update ready</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">The line sits just above the account. Restart is the system's small secondary Button.</p>
+</div>
+<div style="width: fit-content; height: 440px; display: flex; overflow: hidden; border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<div role="status" aria-label="Version 1.5.0 is ready" style="box-sizing: border-box; height: 36px; margin: 0 8px; padding: 0 2px 0 8px; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ink); white-space: nowrap"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.ArrowUpCircle"></x-import></span><span style="flex: 1; min-width: 0; font-weight: 500">Update ready</span><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" size="sm">Restart</x-import></div>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div>
+</section>
+<section style="width: 224px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 76px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">On the rail</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">Only the icon, as a button. Its tooltip says Restart to update.</p>
+</div>
+<div style="width: fit-content; height: 440px; display: flex; overflow: hidden; border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<x-import component-from-global-scope="BeautifulUI.Sidebar" default-collapsed="{{ true }}">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<div style="box-sizing: border-box; height: 36px; margin: 0 8px; display: flex; align-items: center"><button type="button" aria-label="Restart to update to version 1.5.0" title="Restart to update" style="width: 36px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer"><x-import component-from-global-scope="BeautifulUI.Icons.ArrowUpCircle"></x-import></button></div>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div>
+</section>
+<section style="width: 224px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 76px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">While reconnecting</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">Reconnecting shows above it, so Restart never moves under the pointer.</p>
+</div>
+<div style="width: fit-content; height: 440px; display: flex; overflow: hidden; border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<div role="status" style="box-sizing: border-box; height: 32px; margin: 0 8px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--ink-2); white-space: nowrap"><x-import component-from-global-scope="BeautifulUI.Spinner" size="sm"></x-import>Reconnecting</div>
+<div role="status" aria-label="Version 1.5.0 is ready" style="box-sizing: border-box; height: 36px; margin: 0 8px; padding: 0 2px 0 8px; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--ink); white-space: nowrap"><span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.ArrowUpCircle"></x-import></span><span style="flex: 1; min-width: 0; font-weight: 500">Update ready</span><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary" size="sm">Restart</x-import></div>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div>
+</section>
+<section style="width: 224px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 76px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">Restarting</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">Restart was pressed. The line waits in its place, and the window closes a moment later.</p>
+</div>
+<div style="width: fit-content; height: 440px; display: flex; overflow: hidden; border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<div role="status" style="box-sizing: border-box; height: 36px; margin: 0 8px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--ink-2); white-space: nowrap"><x-import component-from-global-scope="BeautifulUI.Spinner" size="sm"></x-import>Restarting to update</div>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+</div>
+</section>
+<section style="width: 288px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 76px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">Account menu</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">The running version, in the last row. Plain text, not a button.</p>
+</div>
+<div style="width: 288px; height: 440px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; background: var(--canvas); border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<div style="width: 256px; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 1px; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-overlay)">
+<div style="padding: 6px 8px; display: flex; flex-direction: column">
+<span style="font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink)">Olivia Owner</span>
+<span style="font-size: 12px; line-height: 16px; color: var(--ink-2)">owner@example.com</span>
+</div>
+<div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div>
+<button type="button" style="height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.UserCircle" width="15" height="15"></x-import></span>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; line-height: 20px">Account</span>
+</button>
+<div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div>
+<div role="group" aria-label="Theme" style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 10px">
+<div style="display: flex; align-items: center; gap: 6px">
+<span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.HalfMoon" width="15" height="15"></x-import></span>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; line-height: 20px; color: var(--ink)">Theme</span>
+</div>
+<x-import component-from-global-scope="BeautifulUI.SegmentedControl" options="{{ themes }}" value="{{ theme }}" on-change="{{ setTheme }}" class="w-full"></x-import>
+</div>
+<div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div>
+<button type="button" style="height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-2)"><x-import component-from-global-scope="BeautifulUI.Icons.LogOut" width="15" height="15"></x-import></span>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; line-height: 20px">Sign out</span>
+</button>
+<div aria-hidden="true" style="margin: 4px 0; height: 1px; background: var(--line)"></div>
+<div style="padding: 4px 8px 6px; font-size: 12px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums">Version 1.4.2</div>
+</div>
+<div style="width: 208px; display: flex; align-items: flex-end; gap: 4px"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}" aria-expanded="true"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></div>
+</div>
+</section>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 48px">
+<section style="width: 448px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 58px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">Before the app</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">No sidebar there, so the line sits under the panel, on every screen before the app. Drawn on Can't reach the server.</p>
+</div>
+<div style="width: 448px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; background: var(--canvas); border-radius: var(--radius-card); box-shadow: var(--shadow-hairline)">
+<div style="width: 400px; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-card)">
+<h3 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Can't reach the server</h3>
+<p style="margin: 0; font-size: 13.5px; line-height: 20px; color: var(--ink-2)">Check your connection, then try again.</p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<x-import component-from-global-scope="BeautifulUI.Button" variant="primary">Try again</x-import>
+</div>
+</div>
+<p role="status" style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); text-align: center">A new version is ready. <x-import component-from-global-scope="BeautifulUI.Link" href="#">Restart to update</x-import></p>
+</div>
+</section>
+<section style="width: 460px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 58px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">Installing failed</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">On macOS and Linux, when the update can't be put in place. A toast that stays, as for every failure with nothing to fix. The line stays too. On Windows the installer reports its own errors.</p>
+</div>
+<div style="width: 460px; height: 220px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-card)">
+<div role="alert" style="width: 360px; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: var(--surface); border-radius: 12px; box-shadow: var(--shadow-overlay)">
+<span aria-hidden="true" style="display: flex; padding-top: 1px; color: var(--red)"><x-import component-from-global-scope="BeautifulUI.Icons.WarningCircle"></x-import></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink)">Couldn't install the update</span>
+<span style="font-size: 12.5px; line-height: 18px; color: var(--ink-2)">The app is still on version 1.4.2. Press Restart to try again.</span>
+</div>
+<button type="button" aria-label="Close" style="display: flex; padding: 2px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer"><x-import component-from-global-scope="BeautifulUI.Icons.Xmark" width="14" height="14"></x-import></button>
+</div>
+</div>
+</section>
+<section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="min-height: 58px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">The words</h2>
+<p style="margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2)">Everything a person reads about an update. 1.5.0 stands for the new version, and 1.4.2 for the running one.</p>
+</div>
+<div style="display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">The line</span><span style="color: var(--ink); font-weight: 500; text-align: right">Update ready</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">Its button</span><span style="color: var(--ink); font-weight: 500; text-align: right">Restart</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">The line, once Restart is pressed</span><span style="color: var(--ink); font-weight: 500; text-align: right">Restarting to update</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">The rail's tooltip</span><span style="color: var(--ink); font-weight: 500; text-align: right">Restart to update</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">What a screen reader hears</span><span style="color: var(--ink); font-weight: 500; text-align: right">Version 1.5.0 is ready</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">Before the app</span><span style="color: var(--ink); font-weight: 500; text-align: right">A new version is ready. Restart to update</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">Account menu</span><span style="color: var(--ink); font-weight: 500; text-align: right">Version 1.4.2</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px"><span style="color: var(--ink-2)">Installing failed</span><span style="color: var(--ink); font-weight: 500; text-align: right">Couldn't install the update</span></div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1520,"height":1602}}'>
+class Component extends DCLogic {
+renderVals() {
+const theme = (this.state && this.state.theme) || 'System';
+return {
+themes: ['System', 'Light', 'Dark'],
+theme: theme,
+setTheme: (value) => this.setState({ theme: value })
+};
+}
+}
+</script>
+</body>
+</html>

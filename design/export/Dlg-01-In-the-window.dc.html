@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--page:#fafafb;--canvas:#f1f2f3;--surface:#ffffff;--inset:#f7f8f9;--hover:#f4f5f6;--hover-2:#e7e9eb;--ink:#1f2124;--ink-2:#62656b;--ink-3:#9a9da3;--line:#ecedef;--line-strong:#e0e2e5;--line-soft:#f3f4f5;--field:#f2f2f3;--accent:#0285ff;--accent-ink:#0070dd;--accent-tint:#e9f3ff;--green:#199a4d;--green-tint:#e8f5ed;--orange:#ef720d;--orange-tint:#fdf1e5;--red:#e3474c;--red-tint:#fcecec;--tooltip-bg:#25272b;--tooltip-fg:#f6f7f8;--tooltip-muted:#a5a8ad;--tooltip-border:#3a3c40;--shadow-hairline:0 0 0 1px oklch(0.946 0.003 264.542);--shadow-btn:0 0 0 1px oklch(0.912 0.005 258.326), 0 0 4px 0 rgba(0, 0, 0, 0.04);--shadow-card:0 0 0 1px oklch(0.946 0.003 264.542), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(0, 0, 0, 0.02), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);--shadow-raised:0 0 0 1px oklch(0.946 0.003 264.542), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);--shadow-overlay:0 0 0 1px oklch(0.946 0.003 264.542), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(0, 0, 0, 0.04), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);--shadow-inset-field:inset 0 1px 2px oklch(0 0 0 / 0.12);--spacing:4px;--control-height:36px;--radius-chip:6px;--radius-control:8px;--radius-card:10px;--radius-window:14px;--radius-pill:9999px;--z-index-overlay:100000;--font-sans:Inter, ui-sans-serif, system-ui, sans-serif;--font-mono:"JetBrains Mono", ui-monospace, "SF Mono", monospace;--text-type-title:400 26px/32px var(--font-sans);--text-type-heading:600 20px/26px var(--font-sans);--text-type-subheading:600 17px/24px var(--font-sans);--text-type-label-strong:600 14px/20px var(--font-sans);--text-type-body:400 14px/21px var(--font-sans);--text-type-ui:400 13px/18px var(--font-sans);--text-type-table:400 12.5px/18px var(--font-sans);--text-type-meta:400 12px/16px var(--font-sans);--text-type-caption:500 11.5px/16px var(--font-sans);--text-type-micro:500 11px/14px var(--font-sans);--text-type-code:400 12px/18px var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen: a dialog in the window</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/beautifului/components/bundle.css">
+<script src="ds/beautifului/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<x-import component-from-global-scope="BeautifulUI.Sidebar">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Header">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Workspace" name="Acme" aria-haspopup="menu" aria-label="Acme, switch workspace"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.CollapseButton"></x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Section" label="Workspace" aria-label="This workspace">
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Group" href="#" current="{{ true }}">Members</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Folder" href="#">Files</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="ClipboardCheck" href="#">Audit log</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Item" icon="Settings" href="#">Settings</x-import>
+</x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Spacer"></x-import>
+<x-import component-from-global-scope="BeautifulUI.Sidebar.Footer"><x-import component-from-global-scope="BeautifulUI.Sidebar.Account" name="Olivia Owner" aria-haspopup="menu" aria-label="Olivia Owner, account menu" chevron="{{ false }}"></x-import><x-import component-from-global-scope="BeautifulUI.Sidebar.Action" icon="Bell" aria-haspopup="dialog" aria-label="Notifications, 2 waiting" count="2"></x-import></x-import>
+</x-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; margin: 8px 8px 8px 0; padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); border-radius: var(--radius-window); box-shadow: var(--shadow-hairline)">
+<div style="flex: 1 1 auto; align-self: center; width: 100%; max-width: 1200px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px">
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">Members</h1>
+<div style="display: flex; align-items: center; gap: 8px"><x-import component-from-global-scope="BeautifulUI.Button" variant="primary" size="md">Invite people</x-import></div>
+</header>
+<div role="tablist" style="display: flex; gap: 20px; border-bottom: 1px solid var(--line)">
+<a role="tab" href="#" aria-selected="false" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink-2); text-decoration: none">Members</a>
+<a role="tab" href="#" aria-selected="true" style="padding: 8px 0 9px; margin-bottom: -1px; border-bottom: 2px solid var(--ink); font-size: 13.5px; line-height: 20px; font-weight: 500; color: var(--ink); text-decoration: none">Invitations <span style="font-variant-numeric: tabular-nums; color: var(--ink-2)">2</span></a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="width: 280px"><x-import component-from-global-scope="BeautifulUI.SearchField" aria-label="Search invitations"><x-import component-from-global-scope="BeautifulUI.SearchField.Group"><x-import component-from-global-scope="BeautifulUI.SearchField.SearchIcon"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.Input" placeholder="Search invitations"></x-import><x-import component-from-global-scope="BeautifulUI.SearchField.ClearButton"></x-import></x-import></x-import></div></div>
+<div role="table" aria-label="Invitations" style="display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden">
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1fr) 140px 56px; border-bottom: 1px solid var(--line-strong)"><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Email</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Role</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Invited by</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap">Expires</div><div role="columnheader" style="box-sizing: border-box; height: 35px; padding: 0 10px; display: flex; align-items: center; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink-2); white-space: nowrap"></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1fr) 140px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="font-weight: 500">zoe@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role offered to zoe@example.com">Member<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">AA</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Adam Admin</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">in 6 days</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for the invitation to zoe@example.com"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+<div role="row" style="display: grid; grid-template-columns: minmax(0, 1.5fr) 150px minmax(0, 1fr) 140px 56px; min-height: 35px; font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line);"><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="font-weight: 500">invitee@example.com</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; margin-left: -11px"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Role offered to invitee@example.com">Admin<x-import component-from-global-scope="BeautifulUI.Icons.NavArrowDown" width="14" height="14"></x-import></x-import></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><x-import component-from-global-scope="BeautifulUI.Avatar" size="sm" variant="soft"><x-import component-from-global-scope="BeautifulUI.Avatar.Fallback">OO</x-import></x-import><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink)">Olivia Owner</span></span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><span style="color: var(--ink-2)">in 2 days</span></div><div role="cell" style="min-width: 0; padding: 0 10px; display: flex; align-items: center"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm" aria-label="Actions for the invitation to invitee@example.com"><x-import component-from-global-scope="BeautifulUI.Icons.MoreHoriz"></x-import></x-import></div></div>
+<div style="display: flex; justify-content: center; padding: 8px 10px; border-top: 1px solid var(--line)"><x-import component-from-global-scope="BeautifulUI.Button" variant="quiet" size="sm">Load more</x-import></div>
+</div>
+</div>
+</main>
+<x-import component-from-global-scope="BeautifulUI.Modal" is-open="{{ yes }}"><x-import component-from-global-scope="BeautifulUI.Modal.Backdrop"><x-import component-from-global-scope="BeautifulUI.Modal.Container"><x-import component-from-global-scope="BeautifulUI.Modal.Dialog" size="md"><x-import component-from-global-scope="BeautifulUI.Modal.Header"><x-import component-from-global-scope="BeautifulUI.Modal.Icon"><x-import component-from-global-scope="BeautifulUI.Icons.UserPlus"></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Modal.Heading">Invite someone to Acme</x-import></x-import><x-import component-from-global-scope="BeautifulUI.Modal.Body"><div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: var(--ink-2)">They get an email with the invitation.</p>
+<x-import component-from-global-scope="BeautifulUI.TextField" name="email" type="email"><x-import component-from-global-scope="BeautifulUI.Label">Email</x-import><x-import component-from-global-scope="BeautifulUI.Input" placeholder="name@example.com"></x-import></x-import>
+<x-import component-from-global-scope="BeautifulUI.RadioGroup" default-value="member" name="role"><x-import component-from-global-scope="BeautifulUI.Label">Role</x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="admin"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Admin</x-import><x-import component-from-global-scope="BeautifulUI.Description"><span style="display: block; padding-left: 26px">Can manage members, invitations and settings.</span></x-import></x-import><x-import component-from-global-scope="BeautifulUI.Radio" value="member"><x-import component-from-global-scope="BeautifulUI.Radio.Content"><x-import component-from-global-scope="BeautifulUI.Radio.Control"><x-import component-from-global-scope="BeautifulUI.Radio.Indicator"></x-import></x-import>Member</x-import><x-import component-from-global-scope="BeautifulUI.Description"><span style="display: block; padding-left: 26px">Can take part, without managing anything.</span></x-import></x-import></x-import>
+</div>
+</x-import><x-import component-from-global-scope="BeautifulUI.Modal.Footer"><div style="display: flex; gap: 8px; margin-top: 20px"><x-import component-from-global-scope="BeautifulUI.Button" variant="secondary">Cancel</x-import><x-import component-from-global-scope="BeautifulUI.Button" variant="primary">Send invitation</x-import></div></x-import></x-import></x-import></x-import></x-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const B = window.BeautifulUI; const R = window.React;
+return {
+ yes: true,
+ roles: ['All', 'Owner', 'Admin', 'Member'],
+ from: B.parseDate('2026-11-01'),
+ to: B.parseDate('2026-11-30'),
+ seg: (s) => R.createElement(B.DateField.Segment, { segment: s })
+};
+}
+}
+</script>
+</body>
+</html>

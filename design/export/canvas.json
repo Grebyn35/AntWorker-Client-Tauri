@@ -1,0 +1,1438 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1520,
+      "h": 760,
+      "title": "01 Start-up and live updates",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-02-Signing-in.dc.html",
+      "x": 1600,
+      "y": 0,
+      "w": 1520,
+      "h": 1184,
+      "title": "02 Signing up and in",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-03-Profile.dc.html",
+      "x": 3200,
+      "y": 0,
+      "w": 1520,
+      "h": 816,
+      "title": "03 Account: profile",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-04-Security.dc.html",
+      "x": 0,
+      "y": 1304,
+      "w": 1520,
+      "h": 1551,
+      "title": "04 Account: security and devices",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-05-Your-data.dc.html",
+      "x": 1600,
+      "y": 1304,
+      "w": 1520,
+      "h": 1245,
+      "title": "05 Account: your data",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-06-Your-files.dc.html",
+      "x": 3200,
+      "y": 1304,
+      "w": 1520,
+      "h": 816,
+      "title": "06 Account: your files",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-07-Workspaces.dc.html",
+      "x": 0,
+      "y": 2975,
+      "w": 1520,
+      "h": 1224,
+      "title": "07 Workspaces",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-08-Members.dc.html",
+      "x": 1600,
+      "y": 2975,
+      "w": 1520,
+      "h": 880,
+      "title": "08 Members",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-09-Invitations.dc.html",
+      "x": 3200,
+      "y": 2975,
+      "w": 1520,
+      "h": 1448,
+      "title": "09 Invitations",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-10-Workspace-files.dc.html",
+      "x": 0,
+      "y": 4543,
+      "w": 1520,
+      "h": 912,
+      "title": "10 Workspace files",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-11-Superadmin.dc.html",
+      "x": 1600,
+      "y": 4543,
+      "w": 1520,
+      "h": 828,
+      "title": "11 Superadmin",
+      "page": "inventory"
+    },
+    {
+      "file": "Inv-12-Checks.dc.html",
+      "x": 3200,
+      "y": 4543,
+      "w": 1520,
+      "h": 940,
+      "title": "12 The two lists",
+      "page": "inventory"
+    },
+    {
+      "file": "Nav-01-Map.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 2688,
+      "h": 1024,
+      "title": "01 How the screens connect",
+      "page": "navigation"
+    },
+    {
+      "file": "Nav-02-Window.dc.html",
+      "x": 0,
+      "y": 1144,
+      "w": 1280,
+      "h": 800,
+      "title": "02 The app window",
+      "expand": "fill",
+      "page": "navigation",
+      "is_interactive": true
+    },
+    {
+      "file": "Nav-03-Sidebar.dc.html",
+      "x": 1360,
+      "y": 1144,
+      "w": 2496,
+      "h": 856,
+      "title": "03 The sidebar, and what changes it",
+      "page": "navigation",
+      "is_interactive": true
+    },
+    {
+      "file": "Nav-04-Menus.dc.html",
+      "x": 3936,
+      "y": 1144,
+      "w": 1888,
+      "h": 672,
+      "title": "04 What opens from the sidebar",
+      "page": "navigation",
+      "is_interactive": true
+    },
+    {
+      "file": "Nav-05-Screens.dc.html",
+      "x": 0,
+      "y": 2120,
+      "w": 1520,
+      "h": 2208,
+      "title": "05 Every screen",
+      "page": "navigation"
+    },
+    {
+      "file": "Nav-06-Dark.dc.html",
+      "x": 1600,
+      "y": 2120,
+      "w": 1280,
+      "h": 800,
+      "title": "06 The app window, dark",
+      "expand": "fill",
+      "page": "navigation",
+      "is_interactive": true
+    },
+    {
+      "file": "Flow-01-Sign-up.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 2636,
+      "h": 1072,
+      "title": "01 Creating an account",
+      "page": "flows"
+    },
+    {
+      "file": "Flow-02-Sign-in.dc.html",
+      "x": 2756,
+      "y": 0,
+      "w": 1964,
+      "h": 1704,
+      "title": "02 Signing in",
+      "page": "flows"
+    },
+    {
+      "file": "Flow-03-Workspace.dc.html",
+      "x": 0,
+      "y": 1824,
+      "w": 1640,
+      "h": 1672,
+      "title": "03 A workspace",
+      "page": "flows"
+    },
+    {
+      "file": "Flow-04-Members.dc.html",
+      "x": 2756,
+      "y": 1824,
+      "w": 1640,
+      "h": 1248,
+      "title": "04 Members",
+      "page": "flows"
+    },
+    {
+      "file": "Flow-05-Invitations.dc.html",
+      "x": 0,
+      "y": 3616,
+      "w": 1640,
+      "h": 1304,
+      "title": "05 Invitations",
+      "page": "flows"
+    },
+    {
+      "file": "Flow-06-Account.dc.html",
+      "x": 2756,
+      "y": 3616,
+      "w": 1640,
+      "h": 1936,
+      "title": "06 Account settings",
+      "page": "flows"
+    },
+    {
+      "file": "Screen-01-Window.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 The window before the app",
+      "expand": "fill",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-02-Start-up.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1040,
+      "h": 536,
+      "title": "02 Start-up",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-03-Sign-in.dc.html",
+      "x": 2560,
+      "y": 0,
+      "w": 1840,
+      "h": 1696,
+      "title": "03 Sign in",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-04-Create-account.dc.html",
+      "x": 4520,
+      "y": 0,
+      "w": 1840,
+      "h": 1720,
+      "title": "04 Create account",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-05-Two-step-code.dc.html",
+      "x": 0,
+      "y": 1840,
+      "w": 1392,
+      "h": 608,
+      "title": "05 Two-step code",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-06-Forgot-password.dc.html",
+      "x": 1512,
+      "y": 1840,
+      "w": 1040,
+      "h": 632,
+      "title": "06 Forgot password",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-07-Reset-password.dc.html",
+      "x": 2672,
+      "y": 1840,
+      "w": 1840,
+      "h": 840,
+      "title": "07 Reset password",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-08-Verify-email.dc.html",
+      "x": 0,
+      "y": 2800,
+      "w": 1840,
+      "h": 1208,
+      "title": "08 Verify your email",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-09-Set-up-authenticator.dc.html",
+      "x": 1960,
+      "y": 2800,
+      "w": 1840,
+      "h": 832,
+      "title": "09 Set up authenticator",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-10-Accept-terms.dc.html",
+      "x": 3920,
+      "y": 2800,
+      "w": 1040,
+      "h": 592,
+      "title": "10 Accept terms",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-11-Leave-instead.dc.html",
+      "x": 5080,
+      "y": 2800,
+      "w": 1840,
+      "h": 1664,
+      "title": "11 Leave instead",
+      "page": "screens-before"
+    },
+    {
+      "file": "Screen-12-Provider.dc.html",
+      "x": 0,
+      "y": 4584,
+      "w": 1840,
+      "h": 1008,
+      "title": "12 Continue with a provider",
+      "page": "screens-before"
+    },
+    {
+      "file": "App-01-Members.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 Members",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-02-Members-states.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1904,
+      "h": 1920,
+      "title": "02 Members, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-03-Invitations.dc.html",
+      "x": 0,
+      "y": 2040,
+      "w": 1280,
+      "h": 800,
+      "title": "03 Members › Invitations",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-04-Invitations-states.dc.html",
+      "x": 1400,
+      "y": 2040,
+      "w": 1904,
+      "h": 1208,
+      "title": "04 Invitations, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-05-Files.dc.html",
+      "x": 0,
+      "y": 3368,
+      "w": 1280,
+      "h": 800,
+      "title": "05 Files",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-06-Files-states.dc.html",
+      "x": 1400,
+      "y": 3368,
+      "w": 1904,
+      "h": 1360,
+      "title": "06 Files, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-07-Audit-log.dc.html",
+      "x": 0,
+      "y": 4848,
+      "w": 1280,
+      "h": 800,
+      "title": "07 Audit log",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-08-Audit-log-states.dc.html",
+      "x": 1400,
+      "y": 4848,
+      "w": 1904,
+      "h": 1400,
+      "title": "08 Audit log, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-09-Settings.dc.html",
+      "x": 0,
+      "y": 6368,
+      "w": 1280,
+      "h": 800,
+      "title": "09 Workspace settings",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-10-Settings-states.dc.html",
+      "x": 1400,
+      "y": 6368,
+      "w": 1992,
+      "h": 1072,
+      "title": "10 Workspace settings, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-11-No-workspace.dc.html",
+      "x": 0,
+      "y": 7560,
+      "w": 1280,
+      "h": 800,
+      "title": "11 No workspace",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-12-No-workspace-states.dc.html",
+      "x": 1400,
+      "y": 7560,
+      "w": 1264,
+      "h": 1096,
+      "title": "12 No workspace, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-13-All-workspaces.dc.html",
+      "x": 0,
+      "y": 8776,
+      "w": 1280,
+      "h": 800,
+      "title": "13 All workspaces",
+      "expand": "fill",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-14-All-workspaces-states.dc.html",
+      "x": 1400,
+      "y": 8776,
+      "w": 1904,
+      "h": 520,
+      "title": "14 All workspaces, other states",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "App-15-Transfer-ownership.dc.html",
+      "x": 0,
+      "y": 9696,
+      "w": 1632,
+      "h": 1152,
+      "title": "15 Transfer ownership, the dialog",
+      "page": "screens-workspace"
+    },
+    {
+      "file": "Acct-01-Profile.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 Profile",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-02-Profile-states.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1992,
+      "h": 928,
+      "title": "02 Profile, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-03-Security.dc.html",
+      "x": 0,
+      "y": 1048,
+      "w": 1280,
+      "h": 800,
+      "title": "03 Security",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-04-Security-states.dc.html",
+      "x": 1400,
+      "y": 1048,
+      "w": 2052,
+      "h": 1288,
+      "title": "04 Security, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-05-Devices.dc.html",
+      "x": 0,
+      "y": 2456,
+      "w": 1280,
+      "h": 800,
+      "title": "05 Devices",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-06-Devices-states.dc.html",
+      "x": 1400,
+      "y": 2456,
+      "w": 1904,
+      "h": 720,
+      "title": "06 Devices, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-07-Your-files.dc.html",
+      "x": 0,
+      "y": 3376,
+      "w": 1280,
+      "h": 800,
+      "title": "07 Your files",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-08-Your-files-states.dc.html",
+      "x": 1400,
+      "y": 3376,
+      "w": 1904,
+      "h": 800,
+      "title": "08 Your files, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-09-Your-data.dc.html",
+      "x": 0,
+      "y": 4296,
+      "w": 1280,
+      "h": 800,
+      "title": "09 Your data",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-10-Your-data-states.dc.html",
+      "x": 1400,
+      "y": 4296,
+      "w": 1584,
+      "h": 1688,
+      "title": "10 Your data, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-11-Activity.dc.html",
+      "x": 0,
+      "y": 6104,
+      "w": 1280,
+      "h": 800,
+      "title": "11 Activity",
+      "expand": "fill",
+      "page": "screens-account"
+    },
+    {
+      "file": "Acct-12-Activity-states.dc.html",
+      "x": 1400,
+      "y": 6104,
+      "w": 1904,
+      "h": 968,
+      "title": "12 Activity, other states",
+      "page": "screens-account"
+    },
+    {
+      "file": "Dlg-01-In-the-window.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 A dialog in the window",
+      "expand": "fill",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-02-Confirm-its-you.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1572,
+      "h": 1584,
+      "title": "02 Confirm it's you",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-03-Change-email.dc.html",
+      "x": 0,
+      "y": 1704,
+      "w": 1572,
+      "h": 1496,
+      "title": "03 Change email address",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-04-Passwords.dc.html",
+      "x": 1692,
+      "y": 1704,
+      "w": 1572,
+      "h": 1424,
+      "title": "04 Change password, Add a password",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-05-Authenticator-app.dc.html",
+      "x": 0,
+      "y": 3320,
+      "w": 1572,
+      "h": 1552,
+      "title": "05 Authenticator app",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-06-Confirmations.dc.html",
+      "x": 1692,
+      "y": 3320,
+      "w": 2056,
+      "h": 1648,
+      "title": "06 Confirmations",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-07-Workspace-and-invitations.dc.html",
+      "x": 0,
+      "y": 5088,
+      "w": 1572,
+      "h": 1752,
+      "title": "07 Create a workspace, Invite someone",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-08-Upload.dc.html",
+      "x": 1692,
+      "y": 5088,
+      "w": 1572,
+      "h": 680,
+      "title": "08 Upload a file",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-09-Notifications.dc.html",
+      "x": 0,
+      "y": 6960,
+      "w": 1624,
+      "h": 960,
+      "title": "09 Notifications, other states",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-10-Filters.dc.html",
+      "x": 1744,
+      "y": 6960,
+      "w": 1496,
+      "h": 696,
+      "title": "10 Filters on the audit log and Activity",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-11-Pages-that-load.dc.html",
+      "x": 0,
+      "y": 8040,
+      "w": 2052,
+      "h": 672,
+      "title": "11 A page that loads, or can't",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Dlg-12-Failures-and-answers.dc.html",
+      "x": 0,
+      "y": 8832,
+      "w": 2052,
+      "h": 1420,
+      "title": "12 When an action fails, and other answers",
+      "page": "screens-dialogs"
+    },
+    {
+      "file": "Motion-01-Rules.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1520,
+      "h": 1144,
+      "title": "01 How things move",
+      "page": "motion"
+    },
+    {
+      "file": "Motion-02-Moments.dc.html",
+      "x": 1640,
+      "y": 0,
+      "w": 1520,
+      "h": 1592,
+      "title": "02 Every moment that moves",
+      "page": "motion"
+    },
+    {
+      "file": "Motion-03-Workspace-live.dc.html",
+      "x": 0,
+      "y": 1712,
+      "w": 1280,
+      "h": 856,
+      "title": "03 Try it: a workspace",
+      "page": "motion",
+      "is_interactive": true
+    },
+    {
+      "file": "Motion-04-Account-live.dc.html",
+      "x": 1400,
+      "y": 1712,
+      "w": 1280,
+      "h": 856,
+      "title": "04 Try it: the account",
+      "page": "motion",
+      "is_interactive": true
+    },
+    {
+      "file": "Desk-01-Window.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1520,
+      "h": 1008,
+      "title": "01 The window",
+      "page": "desktop-build"
+    },
+    {
+      "file": "Desk-02-Keyboard.dc.html",
+      "x": 1600,
+      "y": 0,
+      "w": 1520,
+      "h": 1160,
+      "title": "02 Keyboard and focus",
+      "page": "desktop-build"
+    },
+    {
+      "file": "Desk-03-Built-from.dc.html",
+      "x": 3200,
+      "y": 0,
+      "w": 1520,
+      "h": 1328,
+      "title": "03 What the screens are built from",
+      "page": "desktop-build"
+    },
+    {
+      "file": "Desk-04-Update.dc.html",
+      "x": 4800,
+      "y": 0,
+      "w": 1520,
+      "h": 1602,
+      "title": "04 Updating the app",
+      "page": "desktop-build"
+    },
+    {
+      "file": "Dark-Screen-01-Window.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 The window before the app",
+      "expand": "fill",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-02-Start-up.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1040,
+      "h": 536,
+      "title": "02 Start-up",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-03-Sign-in.dc.html",
+      "x": 2560,
+      "y": 0,
+      "w": 1840,
+      "h": 1696,
+      "title": "03 Sign in",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-04-Create-account.dc.html",
+      "x": 4520,
+      "y": 0,
+      "w": 1840,
+      "h": 1720,
+      "title": "04 Create account",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-05-Two-step-code.dc.html",
+      "x": 0,
+      "y": 1840,
+      "w": 1392,
+      "h": 608,
+      "title": "05 Two-step code",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-06-Forgot-password.dc.html",
+      "x": 1512,
+      "y": 1840,
+      "w": 1040,
+      "h": 632,
+      "title": "06 Forgot password",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-07-Reset-password.dc.html",
+      "x": 2672,
+      "y": 1840,
+      "w": 1840,
+      "h": 840,
+      "title": "07 Reset password",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-08-Verify-email.dc.html",
+      "x": 0,
+      "y": 2800,
+      "w": 1840,
+      "h": 1208,
+      "title": "08 Verify your email",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-09-Set-up-authenticator.dc.html",
+      "x": 1960,
+      "y": 2800,
+      "w": 1840,
+      "h": 832,
+      "title": "09 Set up authenticator",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-10-Accept-terms.dc.html",
+      "x": 3920,
+      "y": 2800,
+      "w": 1040,
+      "h": 592,
+      "title": "10 Accept terms",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-11-Leave-instead.dc.html",
+      "x": 5080,
+      "y": 2800,
+      "w": 1840,
+      "h": 1664,
+      "title": "11 Leave instead",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-Screen-12-Provider.dc.html",
+      "x": 0,
+      "y": 4584,
+      "w": 1840,
+      "h": 1008,
+      "title": "12 Continue with a provider",
+      "page": "dark-before"
+    },
+    {
+      "file": "Dark-App-01-Members.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 Members",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-02-Members-states.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1904,
+      "h": 1920,
+      "title": "02 Members, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-03-Invitations.dc.html",
+      "x": 0,
+      "y": 2040,
+      "w": 1280,
+      "h": 800,
+      "title": "03 Members › Invitations",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-04-Invitations-states.dc.html",
+      "x": 1400,
+      "y": 2040,
+      "w": 1904,
+      "h": 1208,
+      "title": "04 Invitations, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-05-Files.dc.html",
+      "x": 0,
+      "y": 3368,
+      "w": 1280,
+      "h": 800,
+      "title": "05 Files",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-06-Files-states.dc.html",
+      "x": 1400,
+      "y": 3368,
+      "w": 1904,
+      "h": 1360,
+      "title": "06 Files, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-07-Audit-log.dc.html",
+      "x": 0,
+      "y": 4848,
+      "w": 1280,
+      "h": 800,
+      "title": "07 Audit log",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-08-Audit-log-states.dc.html",
+      "x": 1400,
+      "y": 4848,
+      "w": 1904,
+      "h": 1400,
+      "title": "08 Audit log, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-09-Settings.dc.html",
+      "x": 0,
+      "y": 6368,
+      "w": 1280,
+      "h": 800,
+      "title": "09 Workspace settings",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-10-Settings-states.dc.html",
+      "x": 1400,
+      "y": 6368,
+      "w": 1992,
+      "h": 1072,
+      "title": "10 Workspace settings, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-11-No-workspace.dc.html",
+      "x": 0,
+      "y": 7560,
+      "w": 1280,
+      "h": 800,
+      "title": "11 No workspace",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-12-No-workspace-states.dc.html",
+      "x": 1400,
+      "y": 7560,
+      "w": 1264,
+      "h": 1096,
+      "title": "12 No workspace, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-13-All-workspaces.dc.html",
+      "x": 0,
+      "y": 8776,
+      "w": 1280,
+      "h": 800,
+      "title": "13 All workspaces",
+      "expand": "fill",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-14-All-workspaces-states.dc.html",
+      "x": 1400,
+      "y": 8776,
+      "w": 1904,
+      "h": 520,
+      "title": "14 All workspaces, other states",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-App-15-Transfer-ownership.dc.html",
+      "x": 0,
+      "y": 9696,
+      "w": 1632,
+      "h": 1152,
+      "title": "15 Transfer ownership, the dialog",
+      "page": "dark-workspace"
+    },
+    {
+      "file": "Dark-Acct-01-Profile.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 Profile",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-02-Profile-states.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1992,
+      "h": 928,
+      "title": "02 Profile, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-03-Security.dc.html",
+      "x": 0,
+      "y": 1048,
+      "w": 1280,
+      "h": 800,
+      "title": "03 Security",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-04-Security-states.dc.html",
+      "x": 1400,
+      "y": 1048,
+      "w": 2052,
+      "h": 1288,
+      "title": "04 Security, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-05-Devices.dc.html",
+      "x": 0,
+      "y": 2456,
+      "w": 1280,
+      "h": 800,
+      "title": "05 Devices",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-06-Devices-states.dc.html",
+      "x": 1400,
+      "y": 2456,
+      "w": 1904,
+      "h": 720,
+      "title": "06 Devices, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-07-Your-files.dc.html",
+      "x": 0,
+      "y": 3376,
+      "w": 1280,
+      "h": 800,
+      "title": "07 Your files",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-08-Your-files-states.dc.html",
+      "x": 1400,
+      "y": 3376,
+      "w": 1904,
+      "h": 800,
+      "title": "08 Your files, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-09-Your-data.dc.html",
+      "x": 0,
+      "y": 4296,
+      "w": 1280,
+      "h": 800,
+      "title": "09 Your data",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-10-Your-data-states.dc.html",
+      "x": 1400,
+      "y": 4296,
+      "w": 1584,
+      "h": 1688,
+      "title": "10 Your data, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-11-Activity.dc.html",
+      "x": 0,
+      "y": 6104,
+      "w": 1280,
+      "h": 800,
+      "title": "11 Activity",
+      "expand": "fill",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Acct-12-Activity-states.dc.html",
+      "x": 1400,
+      "y": 6104,
+      "w": 1904,
+      "h": 968,
+      "title": "12 Activity, other states",
+      "page": "dark-account"
+    },
+    {
+      "file": "Dark-Dlg-01-In-the-window.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 A dialog in the window",
+      "expand": "fill",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-02-Confirm-its-you.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1572,
+      "h": 1584,
+      "title": "02 Confirm it's you",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-03-Change-email.dc.html",
+      "x": 0,
+      "y": 1704,
+      "w": 1572,
+      "h": 1496,
+      "title": "03 Change email address",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-04-Passwords.dc.html",
+      "x": 1692,
+      "y": 1704,
+      "w": 1572,
+      "h": 1424,
+      "title": "04 Change password, Add a password",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-05-Authenticator-app.dc.html",
+      "x": 0,
+      "y": 3320,
+      "w": 1572,
+      "h": 1552,
+      "title": "05 Authenticator app",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-06-Confirmations.dc.html",
+      "x": 1692,
+      "y": 3320,
+      "w": 2056,
+      "h": 1648,
+      "title": "06 Confirmations",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-07-Workspace-and-invitations.dc.html",
+      "x": 0,
+      "y": 5088,
+      "w": 1572,
+      "h": 1752,
+      "title": "07 Create a workspace, Invite someone",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-08-Upload.dc.html",
+      "x": 1692,
+      "y": 5088,
+      "w": 1572,
+      "h": 680,
+      "title": "08 Upload a file",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-09-Notifications.dc.html",
+      "x": 0,
+      "y": 6960,
+      "w": 1624,
+      "h": 960,
+      "title": "09 Notifications, other states",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-10-Filters.dc.html",
+      "x": 1744,
+      "y": 6960,
+      "w": 1496,
+      "h": 696,
+      "title": "10 Filters on the audit log and Activity",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-11-Pages-that-load.dc.html",
+      "x": 0,
+      "y": 8040,
+      "w": 2052,
+      "h": 672,
+      "title": "11 A page that loads, or can't",
+      "page": "dark-dialogs"
+    },
+    {
+      "file": "Dark-Dlg-12-Failures-and-answers.dc.html",
+      "x": 0,
+      "y": 8832,
+      "w": 2052,
+      "h": 1420,
+      "title": "12 When an action fails, and other answers",
+      "page": "dark-dialogs"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "dark-account-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3452,
+      "text": "Step 4 in dark · Account",
+      "kind": "title1",
+      "page": "dark-account"
+    },
+    {
+      "id": "dark-before-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6920,
+      "text": "Step 4 in dark · Before the app",
+      "kind": "title1",
+      "page": "dark-before"
+    },
+    {
+      "id": "dark-dialogs-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3748,
+      "text": "Step 4 in dark · Dialogs and popovers",
+      "kind": "title1",
+      "page": "dark-dialogs"
+    },
+    {
+      "id": "dark-workspace-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3392,
+      "text": "Step 4 in dark · Workspace",
+      "kind": "title1",
+      "page": "dark-workspace"
+    },
+    {
+      "id": "flows-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4720,
+      "text": "Step 3 · Flows",
+      "kind": "title1",
+      "page": "flows"
+    },
+    {
+      "id": "inventory-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4720,
+      "text": "Step 1 · Inventory",
+      "kind": "title1",
+      "page": "inventory"
+    },
+    {
+      "id": "motion-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3160,
+      "text": "Step 5 · Motion",
+      "kind": "title1",
+      "page": "motion"
+    },
+    {
+      "id": "navigation-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 5824,
+      "text": "Step 2 · Navigation",
+      "kind": "title1",
+      "page": "navigation"
+    },
+    {
+      "id": "screens-account-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3452,
+      "text": "Step 4 · Screens · Account",
+      "kind": "title1",
+      "page": "screens-account"
+    },
+    {
+      "id": "screens-before-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6920,
+      "text": "Step 4 · Screens · Before the app",
+      "kind": "title1",
+      "page": "screens-before"
+    },
+    {
+      "id": "screens-dialogs-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3748,
+      "text": "Step 4 · Screens · Dialogs and popovers",
+      "kind": "title1",
+      "page": "screens-dialogs"
+    },
+    {
+      "id": "screens-workspace-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3392,
+      "text": "Step 4 · Screens · Workspace",
+      "kind": "title1",
+      "page": "screens-workspace"
+    },
+    {
+      "id": "desktop-build-title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6320,
+      "text": "Step 7 · Desktop and build",
+      "kind": "title1",
+      "page": "desktop-build"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "dark-workspace"
+  },
+  "pages": [
+    {
+      "id": "inventory",
+      "name": "1 Inventory"
+    },
+    {
+      "id": "navigation",
+      "name": "2 Navigation"
+    },
+    {
+      "id": "flows",
+      "name": "3 Flows"
+    },
+    {
+      "id": "screens-before",
+      "name": "4 Screens · before the app"
+    },
+    {
+      "id": "screens-workspace",
+      "name": "4 Screens · workspace"
+    },
+    {
+      "id": "screens-account",
+      "name": "4 Screens · account"
+    },
+    {
+      "id": "screens-dialogs",
+      "name": "4 Screens · dialogs"
+    },
+    {
+      "id": "motion",
+      "name": "5 Motion"
+    },
+    {
+      "id": "dark-before",
+      "name": "6 Dark · before the app"
+    },
+    {
+      "id": "dark-workspace",
+      "name": "6 Dark · workspace"
+    },
+    {
+      "id": "dark-account",
+      "name": "6 Dark · account"
+    },
+    {
+      "id": "dark-dialogs",
+      "name": "6 Dark · dialogs"
+    },
+    {
+      "id": "desktop-build",
+      "name": "7 Desktop and build"
+    }
+  ]
+}

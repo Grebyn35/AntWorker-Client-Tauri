@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--page:#fafafb;--canvas:#f1f2f3;--surface:#ffffff;--inset:#f7f8f9;--hover:#f4f5f6;--hover-2:#e7e9eb;--ink:#1f2124;--ink-2:#62656b;--ink-3:#9a9da3;--line:#ecedef;--line-strong:#e0e2e5;--line-soft:#f3f4f5;--field:#f2f2f3;--accent:#0285ff;--accent-ink:#0070dd;--accent-tint:#e9f3ff;--green:#199a4d;--green-tint:#e8f5ed;--orange:#ef720d;--orange-tint:#fdf1e5;--red:#e3474c;--red-tint:#fcecec;--tooltip-bg:#25272b;--tooltip-fg:#f6f7f8;--tooltip-muted:#a5a8ad;--tooltip-border:#3a3c40;--shadow-hairline:0 0 0 1px oklch(0.946 0.003 264.542);--shadow-btn:0 0 0 1px oklch(0.912 0.005 258.326), 0 0 4px 0 rgba(0, 0, 0, 0.04);--shadow-card:0 0 0 1px oklch(0.946 0.003 264.542), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(0, 0, 0, 0.02), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(0, 0, 0, 0.01), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);--shadow-raised:0 0 0 1px oklch(0.946 0.003 264.542), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(0, 0, 0, 0.03), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(0, 0, 0, 0.01);--shadow-overlay:0 0 0 1px oklch(0.946 0.003 264.542), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(0, 0, 0, 0.04), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);--shadow-inset-field:inset 0 1px 2px oklch(0 0 0 / 0.12);--spacing:4px;--control-height:36px;--radius-chip:6px;--radius-control:8px;--radius-card:10px;--radius-window:14px;--radius-pill:9999px;--z-index-overlay:100000;--font-sans:Inter, ui-sans-serif, system-ui, sans-serif;--font-mono:"JetBrains Mono", ui-monospace, "SF Mono", monospace;--text-type-title:400 26px/32px var(--font-sans);--text-type-heading:600 20px/26px var(--font-sans);--text-type-subheading:600 17px/24px var(--font-sans);--text-type-label-strong:600 14px/20px var(--font-sans);--text-type-body:400 14px/21px var(--font-sans);--text-type-ui:400 13px/18px var(--font-sans);--text-type-table:400 12.5px/18px var(--font-sans);--text-type-meta:400 12px/16px var(--font-sans);--text-type-caption:500 11.5px/16px var(--font-sans);--text-type-micro:500 11px/14px var(--font-sans);--text-type-code:400 12px/18px var(--font-mono);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop and build: The window</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="ds/beautifului/components/bundle.css">
+<script src="ds/beautifului/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 1520px; min-height: 1008px; box-sizing: border-box; padding: 48px 40px; display: flex; flex-direction: column; gap: 24px; background: var(--page); color: var(--ink); font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; letter-spacing: -0.01em">
+<header style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2)">Step 7 · Desktop and build · 01 of 04</div>
+<h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 400; letter-spacing: -0.02em">The window</h1>
+<p style="margin: 0; max-width: 1100px; font-size: 14px; line-height: 21px; color: var(--ink-2)">What the window itself decides, and what it takes from the device. None of this comes from the API, so none of it is on the inventory.</p>
+</header>
+<div style="display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">The frame</h2></div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The system&#x27;s own title bar.</span> <span style="color: var(--ink-2)">On every platform, with the product&#x27;s name in it. The app draws nothing there, so there is nothing to design per system.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Opens at 1280 × 800.</span> <span style="color: var(--ink-2)">The size the screens are drawn at.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Never smaller than 1100 × 600.</span> <span style="color: var(--ink-2)">The window stops shrinking there, so no screen needs a narrow layout.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">One window.</span> <span style="color: var(--ink-2)">Dialogs, menus and toasts open inside it. Only a provider&#x27;s page and the Terms of Service open elsewhere, in the system browser.</span></div>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">What scrolls</h2></div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The page.</span> <span style="color: var(--ink-2)">It scrolls as one inside the white panel: title, filters and list together. Lists grow by Load more, so nothing needs to stick.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The sidebar.</span> <span style="color: var(--ink-2)">It stays put. Its own list scrolls only when it is taller than the window.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">A dialog.</span> <span style="color: var(--ink-2)">When it is taller than the window, its body scrolls between its title and its buttons.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">A menu or popover.</span> <span style="color: var(--ink-2)">It scrolls inside itself, as Notifications does once it holds more than fit.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Toasts.</span> <span style="color: var(--ink-2)">Bottom right of the window, over everything else.</span></div>
+</div>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Width</h2></div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; padding: 16px; background: var(--inset); border-radius: var(--radius-control); box-shadow: var(--shadow-hairline)">
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+<div aria-hidden="true" style="width: 183px; height: 100px; box-sizing: border-box; display: flex; background: var(--canvas); border-radius: 6px; box-shadow: var(--shadow-card); overflow: hidden">
+<div style="width: 37px; flex-shrink: 0"></div>
+<div style="flex: 1; min-width: 0; margin: 2px 2px 2px 0; padding: 5px; display: flex; justify-content: center; background: var(--surface); border-radius: 4px; box-shadow: var(--shadow-hairline)"><div style="width: 100%; max-width: 200px; background: var(--accent-tint); border-radius: 2px"></div></div>
+</div>
+<figcaption style="display: flex; flex-direction: column; font-size: 12.5px; line-height: 18px"><span style="font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink)">1100 × 600</span><span style="color: var(--ink-2)">The smallest</span></figcaption>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+<div aria-hidden="true" style="width: 213px; height: 133px; box-sizing: border-box; display: flex; background: var(--canvas); border-radius: 6px; box-shadow: var(--shadow-card); overflow: hidden">
+<div style="width: 37px; flex-shrink: 0"></div>
+<div style="flex: 1; min-width: 0; margin: 2px 2px 2px 0; padding: 5px; display: flex; justify-content: center; background: var(--surface); border-radius: 4px; box-shadow: var(--shadow-hairline)"><div style="width: 100%; max-width: 200px; background: var(--accent-tint); border-radius: 2px"></div></div>
+</div>
+<figcaption style="display: flex; flex-direction: column; font-size: 12.5px; line-height: 18px"><span style="font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink)">1280 × 800</span><span style="color: var(--ink-2)">As the screens are drawn</span></figcaption>
+</figure>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+<div aria-hidden="true" style="width: 320px; height: 180px; box-sizing: border-box; display: flex; background: var(--canvas); border-radius: 6px; box-shadow: var(--shadow-card); overflow: hidden">
+<div style="width: 37px; flex-shrink: 0"></div>
+<div style="flex: 1; min-width: 0; margin: 2px 2px 2px 0; padding: 5px; display: flex; justify-content: center; background: var(--surface); border-radius: 4px; box-shadow: var(--shadow-hairline)"><div style="width: 100%; max-width: 200px; background: var(--accent-tint); border-radius: 2px"></div></div>
+</div>
+<figcaption style="display: flex; flex-direction: column; font-size: 12.5px; line-height: 18px"><span style="font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink)">1920 × 1080</span><span style="color: var(--ink-2)">The column stops at 1200 and sits in the middle</span></figcaption>
+</figure>
+</div>
+<div style="display: flex; flex-direction: column">
+<div style="padding: 10px 0; font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The sidebar.</span> <span style="color: var(--ink-2)">224 wide, or a 52 rail once the person folds it. It never folds by itself.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">The page.</span> <span style="color: var(--ink-2)">One column for every page, up to 1200 wide and centred in the white panel, so a list does not stretch across a large display. Settings sections keep their narrower measure, from the column&#x27;s left edge.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Before the app.</span> <span style="color: var(--ink-2)">The 400 panel, centred in the window at any size.</span></div>
+<div style="padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px"><span style="font-weight: 500; color: var(--ink)">Dialogs.</span> <span style="color: var(--ink-2)">The width drawn on the Dialogs boards, centred in the window, over a backdrop that covers the sidebar too.</span></div>
+</div>
+</section>
+<section style="display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card)">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Taken from the device</h2></div>
+<div role="table" style="display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 2fr); font-size: 13px; line-height: 20px">
+<div role="columnheader" style="padding: 0 16px 8px 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); border-bottom: 1px solid var(--line-strong)">What</div><div role="columnheader" style="padding: 0 16px 8px 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); border-bottom: 1px solid var(--line-strong)">Follows</div><div role="columnheader" style="padding: 0 16px 8px 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); border-bottom: 1px solid var(--line-strong)">How</div>
+<div role="cell" style="min-width: 0; padding: 9px 16px 9px 0;"><span style="font-weight: 500; color: var(--ink)">Theme</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0;"><span style="color: var(--ink)">The system&#x27;s light or dark</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0;"><span style="color: var(--ink-2)">Until the person picks Light or Dark in the account menu. System puts it back.</span></div>
+<div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="font-weight: 500; color: var(--ink)">Dates and times</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="color: var(--ink)">The device&#x27;s region</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="color: var(--ink-2)">One format everywhere: lists, details and date fields alike. The boards show a day-first region, as in 3 Dec 2026, 14:02.</span></div>
+<div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="font-weight: 500; color: var(--ink)">Reduce motion</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="color: var(--ink)">The system setting</span></div><div role="cell" style="min-width: 0; padding: 9px 16px 9px 0; border-top: 1px solid var(--line);"><span style="color: var(--ink-2)">With it on, every change happens at once, as Motion 01 says.</span></div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1520,"height":1008}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
