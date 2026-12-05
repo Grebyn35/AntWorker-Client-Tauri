@@ -39,6 +39,8 @@ A review checks a change or an area against these rules. It never asks for open-
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
 - any other change, when the repository's owner asks for its review.
 
+A review judges no screen's look. What a reviewer checks of a screen is what a statement says of it: its states and its words (DOC-14), and the rules. Whether a screen looks as its boards draw it is the owner's to say, once for each area: the area reaches the owner's installed app as an update, the owner looks at it beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the area's issue (ADR-0006).
+
 ### Passes
 
 A review runs in passes over its whole scope, or, where it reads the scope in groups, over the groups that haven't ended ([When the review stops](#when-the-review-stops)). Each pass is two independent reviews, by reviewers that use different models, read in different orders (one rule by rule, the other file by file), and don't see each other's findings. A pass's findings are the union of the two, with duplicates merged, and a finding is `must-fix` if either reviewer marks it so. The pass records how many findings each reviewer made and how many both made: when they share few, each one misses much, and more probably remains to find.
@@ -82,7 +84,7 @@ The changed items are then checked one by one. The documents never state somethi
 
 1. Write a proposal: the rule, the reason, and the areas it affects.
 2. Decide it:
-   - The repository's owner decides a change to what the client guarantees: a capability, a guarantee that a rule or a behavior states, the security bar, the handling of personal data, or the licenses dependencies may use.
+   - The repository's owner decides a change to what the client guarantees: a capability, a guarantee that a rule or a behavior states, the security bar, the handling of personal data, or the licenses dependencies may use. They decide what a screen shows or does where no board of the design answers, too ([A gap in the design](#a-gap-in-the-design)).
    - The developer making the change decides any other change, such as how code is written, tested, checked or documented, or new wording that keeps a rule's meaning. The commit message gives the reason.
 3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as an issue (DOC-07). No document goes on stating a rule that has been replaced.
 4. A change that reverses a decision gets a new ADR that supersedes the old one. A change of one point of a decision, which leaves the rest of it standing, gets a new ADR that names the old one and the point in its Context, and supersedes none: an ADR is superseded by one that replaces it (DOC-10).
@@ -90,3 +92,10 @@ The changed items are then checked one by one. The documents never state somethi
 A proposal that isn't decided at once waits as an issue for the next change that builds or changes code the rule covers, because that change has the evidence.
 
 Rule IDs are never reused, so a retired rule leaves a gap in the numbering.
+
+## A gap in the design
+
+While an area is built, its session may meet a state or an answer that no board of the area draws. Nobody searches the design for such gaps beforehand (ADR-0007). The session handles one in one of two ways:
+
+- **A general board of the design answers it,** such as the board that says how every page loads or fails to. The session builds it from that board, and states it as a behavior of the area's spec, whose Boards section names the general board. Its report at the session's end lists each gap that it filled so, with the board.
+- **It needs a look or a behavior that no board gives.** That piece waits: the session opens an issue for the owner that says what is missing, and builds the rest of the area.

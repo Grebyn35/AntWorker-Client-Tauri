@@ -8,7 +8,7 @@ A document or a comment says nothing of the system that it doesn't do, but of wh
 - Check: `review`.
 
 ### DOC-13 Docs describe only this codebase
-Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, and the design's boards, and nothing of how an API that serves the contract is built, or of any other client.
+Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, and the design's boards, each by its file in `design/export/`, and nothing of how an API that serves the contract is built, or of any other client.
 - Why: a fork's developers never saw any other codebase, and the client works with every API that serves the contract (ADR-0002).
 - Check: `review`.
 
@@ -43,13 +43,14 @@ These are the only documents:
 - `docs/operations/`: CI, releases, and how an installed app updates.
 - `docs/guides/`: starting a product from the template, and adding an area.
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
+- `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/` and `design/kit/` are a reference, which the other rules of this file don't bind. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 
 ### DOC-06 Docs are written for a developer new to the codebase
-Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS and URL. An ID, such as `DOC-07` or `ADR-0002`, and a file's name, such as `README.md`, use no acronym. The same term is used throughout.
+Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
 - Why: the reader is often someone who forked the template yesterday.
 - Check: `review`.
 
@@ -93,6 +94,11 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 ### DOC-09 Every spec behavior has an ID and a test
 Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a statement, and at least one test whose name starts with the behavior's test prefix (DOC-08). Every test's name starts with the test prefix of a behavior that exists, or with a rule's ID in that form, such as `doc_12_`, where the test proves a rule.
 - Why: the spec, the tests and the review findings all refer to the same IDs, so what is proven is read from the names of the tests, not from a reviewer's sense of what is missing (ADR-0001).
+- Check: `review`.
+
+### DOC-14 A spec covers what its area is built from
+Once an area is built whole, its spec has a behavior for each operation and each frame that the area holds of the contract, for each answer that the contract documents for those operations, and for each state that a board of the area draws. One behavior may cover several answers that the app treats alike, and says which. The words that a board gives a screen are the screen's words: a behavior that shows them is proven by a test that reads them. Until an area is built whole, [the plan](../plan.md#the-areas) says what it holds.
+- Why: a screen is done when what its boards draw exists and is tested, which a second reader can count, and not when it looks finished to a reviewer (ADR-0006).
 - Check: `review`.
 
 ### DOC-10 ADRs are immutable once accepted

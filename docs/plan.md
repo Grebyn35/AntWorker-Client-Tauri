@@ -1,17 +1,17 @@
 # The plan
 
-How the client gets built: what it is built from, the steps and what each ends with, its areas, and what the app does on the device. Each step has an issue, open until the step is done, which holds what the step's session needs beyond this file (DOC-07). The last step deletes this file, and from then on what is left to do is in the issues alone.
+How the client gets built: what it is built from, the steps and what each ends with, its areas, the systems it is built for, and what the app does on the device. Each step has an issue, open until the step is done, which holds what the step's session needs beyond this file (DOC-07). The last step deletes this file, and from then on what is left to do is in the issues alone.
 
 ## What the client is built from
 
 | For | Source |
 |---|---|
 | What the client does with an API | The contract of the AntWorker API, `openapi.json`, and nothing else of an API (ADR-0002) |
-| The screens, the flows, the words and the motion | The design's boards (ADR-0003) |
-| How a component looks, and which properties it has | The kit that the boards are built from (ADR-0003) |
+| The screens, the flows, the words and the motion | The design's boards, in `design/export/` (ADR-0003) |
+| How a component looks, and which properties it has | The kit that the boards are built from, in `design/kit/` (ADR-0003) |
 | What the app does on the device | [On the device](#on-the-device), and the design's boards of the desktop app |
 
-The design and the kit are files that the repository's owner holds, and the repository holds neither. A copy of the contract comes into the repository in the third step.
+The design's export and the kit are in the repository as a reference, and the app's build takes no file of theirs (ADR-0011). A copy of the contract comes into the repository in the third step.
 
 ## The steps
 
@@ -19,18 +19,18 @@ One working session takes one step, or one area of the seventh. A step is done w
 
 1. **Plan.** This file, the rules of how the work is done ([standards README](standards/README.md), the `DOC` rules, the skills in `.claude/`), and the decisions that the client starts from, as architecture decision records (ADRs).
    - Ends with: these documents, reviewed, and the ADRs that they propose accepted.
-2. **Architecture and rules.** `docs/architecture.md`, with the glossary: the two halves of a Tauri app, the shell that runs on the device and the window that draws the screens, and what crosses between them; where each line of [On the device](#on-the-device) lives; how an area is laid out in the code; how a screen follows what the API's capabilities and a workspace's permissions answer. The rule files of the code, each with its prefix in the standards README, among them the rules of the tests: their levels, what stands in for an API in a test, and what a test of a clause holds. The general boards of the design get their homes: which become rules that every screen follows, such as how a failure is shown and how things move, and which become behaviors of an area.
+2. **Architecture and rules.** `docs/architecture.md`, with the glossary: the two halves of a Tauri app, the shell that runs on the device and the window that draws the screens, and what crosses between them; where each line of [On the device](#on-the-device) lives; how an area is laid out in the code, in a directory of its own; how a screen follows what the API's capabilities and a workspace's permissions answer (ADR-0010). The rule files of the code, each with its prefix in the standards README, among them the rules of the tests: their levels, what stands in for an API in a test, and what a test of a clause holds. The general boards of the design get their homes: which become rules that every screen follows, such as how a failure is shown and how things move, and which become behaviors of an area.
    - Ends with: those documents, reviewed. The bars that the owner sets, among them the security bar, are decided in this step.
-3. **Walking skeleton.** A window that opens. The repository's tasks and CI, with the checks of the documents, of the map from behaviors to tests (DOC-09), and of the contract's coverage (ADR-0002), and the copy of the contract. An installer for each system that the client is built for. The updater, shown to work from end to end: one version installed, a newer one released, and the installed app updating to it (ADR-0004). `SECURITY.md`, `CHANGELOG.md`, and `docs/operations/` for CI, releases and updates.
-   - Ends with: an installed app that has updated itself, on each system that an installer exists for, and `CLAUDE.md` listing the tasks.
+3. **Walking skeleton.** A window that opens. The repository's tasks and CI, with the checks of the documents, of the map from behaviors to tests (DOC-09), and of the contract's coverage (ADR-0002), and the copy of the contract. An installer for each of [the systems](#the-systems). The updater, shown to work from end to end: one version installed, a newer one released from the repository's releases, and the installed app updating to it (ADR-0004, ADR-0009). The owner makes the key that signs the releases when this step asks for it, and no session makes or reads it. `SECURITY.md`, `CHANGELOG.md`, and `docs/operations/` for CI, releases and updates.
+   - Ends with: an installed app that has updated itself, shown in CI on each of the systems, the owner's own installed app, which every later step reaches as an update, and `CLAUDE.md` listing the tasks.
 4. **Components.** The components that the boards use, written as source, with the kit's tokens and typefaces, in the light and the dark theme, each checked against the kit's preview of it (ADR-0003).
    - Ends with: each such component, with its tests.
 5. **Thin slice.** Signing in, the sidebar, and the list of a workspace's members changing as the stream's frames arrive, against a running API that serves the contract. It is the first code of four areas, `startup`, `sign_in`, `navigation` and `members`, and each one's spec begins with the behaviors that the slice builds.
-   - Ends with: those behaviors, each with its test, in an app that the updater delivers.
+   - Ends with: those behaviors, each with its test, in an app that the updater delivers, and the owner's yes to how the slice looks (ADR-0006).
 6. **Rule fixes.** What the slice showed to be wrong or missing in the architecture and the rules is corrected, before the other areas repeat it, and `docs/guides/` says how an area is added.
    - Ends with: the corrected documents, and the slice's code following them.
 7. **The remaining areas,** one at a time. Each area's spec is written from its three lists ([spec README](spec/README.md#what-a-spec-is-written-from)), and brought with its tests and its code. An area gets an issue of its own when this step begins.
-   - Ends with: every area of [The areas](#the-areas) built and reviewed, and each operation and each frame of the contract named by a behavior, or by the list of what the client leaves unused (ADR-0002).
+   - Ends with: every area of [The areas](#the-areas) built and reviewed, the owner's yes to how each looks (ADR-0006), and each operation and each frame of the contract named by a behavior, or by the list of what the client leaves unused (ADR-0002).
 8. **Release candidate.** `docs/guides/` says how a product starts from the template. The changelog and the README describe the client as built. A release candidate is released, and this file is deleted.
    - Ends with: a release candidate that an installed app updates to.
 
@@ -60,6 +60,18 @@ Three areas use nothing of the contract:
 | `navigation` | The window's frame around every screen: the sidebar, what opens from it, and how the screens connect |
 | `components` | The components that the screens are built from (ADR-0003) |
 
+## The systems
+
+The client is built for three systems, as one kind of installer for each (ADR-0008):
+
+| System | Built for | Installer |
+|---|---|---|
+| Windows | x86-64 | A setup program, `-setup.exe` |
+| macOS | Apple's chips, and Intel's | A disk image, `.dmg` |
+| Linux | x86-64 | An `.AppImage` |
+
+An installer carries a system's code signature only when a product has supplied its certificate, and the template's own installers carry none. The signature that the updater checks is on every release (ADR-0004).
+
 ## On the device
 
 What the app does that is neither a call to the API nor a screen. Each line is a duty of the `shell` area, or of the area that the line names. The second step says where each lives in the code, and the spec of its area states it as behaviors when it is built.
@@ -84,5 +96,5 @@ What the app does that is neither a call to the API nor a screen. Each line is a
 | Files | Lets the person pick a file or a picture to upload in the system's file picker, and saves a download where the person chooses in the system's save panel, taking a download that broke up again where it stopped |
 | The clipboard | Copies a value where a screen offers it |
 | Pages elsewhere | Opens a provider's page, and the deployment's terms of service, in the system's browser |
-| Updates | Checks for a newer version, downloads it, and installs it when the person restarts, as the design's board of updating the app draws (ADR-0004) |
-| Installers | Is built as an installer for each system that the client is built for |
+| Updates | Asks the repository's releases for a newer version, downloads it, checks its signature, and installs it when the person restarts, as the design's board of updating the app draws (ADR-0004, ADR-0009) |
+| Installers | Is built as one installer for each of [the systems](#the-systems) |

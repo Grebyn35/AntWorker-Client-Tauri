@@ -10,9 +10,9 @@ An area's spec is written from three lists, each read whole before the first beh
 
 1. **The contract's operations and frames that the area uses.** [The plan](../plan.md#the-areas) gives each operation and each frame of the contract to one area.
 2. **Every answer that those operations can give.** The contract documents each operation's statuses, and under each status of a refusal its error codes.
-3. **The boards of the design that draw the area:** its screens and their other states, its dialogs, and the flows and the motion that pass through it.
+3. **The boards of the design that draw the area,** in `design/export/`: its screens and their other states, its dialogs, and the flows and the motion that pass through it.
 
-The behaviors then say what a person sees, and what the app does, for each operation and each frame of the first list, for each answer of the second, and for each state that a board of the third draws. One behavior may cover several answers that the app treats alike, and says which.
+The behaviors then say what a person sees, and what the app does, for each operation and each frame of the first list, for each answer of the second, and for each state that a board of the third draws, in the board's words (DOC-14). Where no board of the area draws a state or an answer, the standards README says what the session does ([A gap in the design](../standards/README.md#a-gap-in-the-design)).
 
 An area with no part of the contract has only the third list, and what the plan says of it.
 
@@ -22,7 +22,7 @@ A spec has these sections, in this order:
 
 1. **Purpose.** What the area is for, which may say what the spec covers of it.
 2. **Contract.** Only in a spec whose area uses the contract. Each operation, by its method and path, and each frame, by its event's name, with the behaviors that use it.
-3. **Boards.** Each board that draws the area, by its name in the design, with the behaviors that it draws.
+3. **Boards.** Each board that draws the area, by its file in `design/export/`, with the behaviors that it draws, and each general board from which a gap was filled, with the behaviors that were built from it.
 4. **Behaviors.** One entry per behavior, each with:
    - an ID, using the area's prefix (for example `MEMBERS-005`)
    - one statement a test can prove
