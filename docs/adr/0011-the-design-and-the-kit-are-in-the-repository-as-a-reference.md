@@ -34,4 +34,4 @@ They are a reference (ADR-0003). The app's build reads no file of `design/`: wha
 
 ## Status
 
-Proposed.
+Accepted.

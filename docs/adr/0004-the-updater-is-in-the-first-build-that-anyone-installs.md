@@ -29,4 +29,4 @@ The first build of the client that a person installs holds the updater, and the 
 
 ## Status
 
-Proposed.
+Accepted.

@@ -31,4 +31,4 @@ What the client guarantees is written before it is built, and a piece of it is d
 
 ## Status
 
-Proposed.
+Accepted.

@@ -31,4 +31,4 @@ The design and the kit are a reference, and the client's code is source in the r
 
 ## Status
 
-Proposed.
+Accepted.

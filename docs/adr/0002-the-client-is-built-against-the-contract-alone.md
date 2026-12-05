@@ -30,4 +30,4 @@ The repository keeps a copy of the contract, and the client uses what that copy 
 
 ## Status
 
-Proposed.
+Accepted.

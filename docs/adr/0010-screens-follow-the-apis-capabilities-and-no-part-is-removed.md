@@ -25,4 +25,4 @@ The alternative was the same machinery in the client: marked lines, a task that 
 
 ## Status
 
-Proposed.
+Accepted.

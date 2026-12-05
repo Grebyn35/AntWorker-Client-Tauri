@@ -28,4 +28,4 @@ A certificate names a legal person, and costs money each year. A template has no
 
 ## Status
 
-Proposed.
+Accepted.

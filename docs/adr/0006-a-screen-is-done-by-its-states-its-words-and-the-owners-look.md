@@ -28,4 +28,4 @@ This decision is about screens. While the plan runs, a test compares a component
 
 ## Status
 
-Proposed.
+Accepted.

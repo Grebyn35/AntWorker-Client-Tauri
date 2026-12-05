@@ -53,4 +53,4 @@ The earlier client was built as installers for Windows, macOS and Linux. Which s
 
 ## Status
 
-Proposed.
+Accepted.

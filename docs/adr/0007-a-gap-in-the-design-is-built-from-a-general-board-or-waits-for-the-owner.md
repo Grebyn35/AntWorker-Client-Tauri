@@ -26,4 +26,4 @@ Nobody searches the design for gaps beforehand. A gap that building shows is han
 
 ## Status
 
-Proposed.
+Accepted.
