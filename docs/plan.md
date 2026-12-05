@@ -36,7 +36,7 @@ One working session takes one step, or one area of the seventh. A step is done w
 
 ## The areas
 
-An area is the unit that a spec covers ([spec README](spec/README.md)). The areas below hold the contract between them: each operation and each frame belongs to the one area that names it here, until that area's spec is written, whose Contract section is its home from then on.
+An area is the unit that a spec covers ([spec README](spec/README.md)). The areas below hold the contract between them: each operation and each frame belongs to the one area that names it here, until that area is built whole, when its spec's Contract section is their home (DOC-14).
 
 | Area | Holds | Operations | Frames |
 |---|---|---|---|
@@ -52,11 +52,11 @@ An area is the unit that a spec covers ([spec README](spec/README.md)). The area
 | `workspace_files` | Workspace files | `GET /v1/public/workspace-files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files`<br>`POST /v1/workspaces/{workspace_id}/files`<br>`DELETE /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}/content` | `file.deleted`<br>`file.uploaded` |
 | `superadmin` | Superadmin | `GET /v1/superadmin/workspaces`<br>`POST /v1/superadmin/workspaces`<br>`DELETE /v1/superadmin/workspaces/{workspace_id}`<br>`POST /v1/superadmin/workspaces/{workspace_id}/transfer`<br>`GET /v1/users/me/superadmin` | `superadmin.added`<br>`superadmin.removed` |
 
-Three areas use nothing of the contract:
+Three areas hold no operation and no frame of the contract:
 
 | Area | Holds |
 |---|---|
-| `shell` | What the app does on the device: [On the device](#on-the-device), and the design's boards of the window and of updating the app |
+| `shell` | What the app does on the device that belongs to no screen, such as its window, its one instance and its updates: the lines of [On the device](#on-the-device) that no other area's spec states |
 | `navigation` | The window's frame around every screen: the sidebar, what opens from it, and how the screens connect |
 | `components` | The components that the screens are built from (ADR-0003) |
 
@@ -74,7 +74,7 @@ An installer carries a system's code signature only when a product has supplied 
 
 ## On the device
 
-What the app does that is neither a call to the API nor a screen. Each line is a duty of the `shell` area, or of the area that the line names. The second step says where each lives in the code, and the spec of its area states it as behaviors when it is built.
+What the app does that is neither a call to the API nor a screen. The second step says where each line lives in the code, and which area's spec states it as behaviors when it is built: the area that holds the operations it serves, or `shell`.
 
 | Duty | What the app does |
 |---|---|
@@ -87,12 +87,12 @@ What the app does that is neither a call to the API nor a screen. Each line is a
 | The stream | Holds one stream of server-sent events (SSE) open while a session lasts, takes it up again from the last frame's ID when it breaks, and passes each frame to the window |
 | A provider's sign-in | Opens the provider's page in the system's browser, and takes the answer on a loopback address that it listens on for that sign-in alone. Adding a provider to an account, and proving who the person is through one, go the same way |
 | The device's name and ID | Sends the device's name, as the system gives it, and an ID that the app makes for its installation and keeps, with a registration and with a sign-in, as the contract's `device_name` and `device_id`. It reads no ID of the machine's own |
-| Telemetry | Sends its logs, metrics and traces to the API's telemetry operations, only while the deployment offers that and the person has agreed (`your_data`) |
+| Telemetry | Sends its logs, metrics and traces to the API's telemetry operations, only while the deployment offers that and the person has agreed |
 | Logs | Writes a log to the standard output, in which a panic of the shell, and an error that nothing in the window caught, each stand |
 | One instance | Runs once: a second start brings the running window to the front |
 | The window | One window, with the system's title bar, at the sizes that the design's window board gives |
 | The window's limits | The window loads no code but the app's own, and reaches the shell only through the commands that it is granted one by one |
-| What the person chose on this device | Keeps the theme, whether the sidebar is folded, and the workspace that was open last, on the device alone (`navigation`) |
+| What the person chose on this device | Keeps the theme, whether the sidebar is folded, and the workspace that was open last, on the device alone |
 | Files | Lets the person pick a file or a picture to upload in the system's file picker, and saves a download where the person chooses in the system's save panel, taking a download that broke up again where it stopped |
 | The clipboard | Copies a value where a screen offers it |
 | Pages elsewhere | Opens a provider's page, and the deployment's terms of service, in the system's browser |

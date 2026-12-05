@@ -43,14 +43,14 @@ These are the only documents:
 - `docs/operations/`: CI, releases, and how an installed app updates.
 - `docs/guides/`: starting a product from the template, and adding an area.
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
-- `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
+- `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
 [The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/` and `design/kit/` are a reference, which the other rules of this file don't bind. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 
 ### DOC-06 Docs are written for a developer new to the codebase
-Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
+Each technical term is defined in the glossary or in the sentence where it first appears. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS, UI and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
 - Why: the reader is often someone who forked the template yesterday.
 - Check: `review`.
 

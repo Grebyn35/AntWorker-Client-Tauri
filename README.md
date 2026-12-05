@@ -10,7 +10,7 @@ The client isn't built yet. The repository holds the plan that it is built by, a
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
-- [design/](design/README.md): the design's boards and the kit of components, which the client is written from and holds no file of.
+- [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
 - [CLAUDE.md](CLAUDE.md): the working rules for Claude Code sessions.
 - [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.
 
