@@ -1,6 +1,6 @@
 # The design
 
-What the client is written from: the design's boards, and the kit of components that the boards are built with (ADR-0003). Both are a reference. The app's build reads no file of this directory, and [the plan](../docs/plan.md#what-the-client-is-built-from) says what of the kit the client's own source holds copies of. Nobody changes a file of `export/` or `kit/`: a newer export replaces its directory whole, again without the one file that [Reading a board](#reading-a-board) names (ADR-0011).
+What the client is written from: the design's boards, and the kit of components that the boards are built with (ADR-0003). Both are a reference. The app's build reads no file of this directory, and [the plan](../docs/plan.md#what-the-client-is-built-from) says what of the kit the client takes. Nobody changes a file of `export/` or `kit/`: a newer export or a newer kit replaces its directory whole, a newer export again without the one file that [Reading a board](#reading-a-board) names (ADR-0011).
 
 ## What is here
 
@@ -14,7 +14,7 @@ What the client is written from: the design's boards, and the kit of components 
 
 A board's file holds its markup, and, in a script element at its end, the data that the markup shows.
 
-The export's README names a directory `_runtime/`, which runs a board in a browser. One file of it is not here: `support.js`, the design tool's own program, which states no license and so is not passed on. Without it a browser draws no board from this directory, and the way of viewing that the export's README gives does not work. A board is read as text.
+The export's README names a directory `_runtime/` as what runs its pages in a browser. One file of it is not here: `support.js`, the design tool's own program, which states no license and so is not passed on. The way of viewing that the export's README gives counts on that file, and no run here has shown what a browser draws without it. A board is read as text.
 
 ## Licenses
 

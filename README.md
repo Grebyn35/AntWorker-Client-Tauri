@@ -20,4 +20,4 @@ No product can start from the template yet. The plan's last step ends with a rel
 
 ## License and suggestions
 
-The template has no license: anyone may read it, and nobody but its owner may build on it. What `design/` holds of others' work keeps the license it came under, as [design/README.md](design/README.md) lists. An issue or a pull request that suggests a change is read as time allows, and none is promised an answer or a merge.
+The template has no license: anyone may read it, and nobody but its owner may build on it. What `design/` holds of others' work keeps the license it came under, and [design/README.md](design/README.md) lists what the kit's README names of it. An issue or a pull request that suggests a change is read as time allows, and none is promised an answer or a merge.

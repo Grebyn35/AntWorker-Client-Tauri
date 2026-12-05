@@ -15,7 +15,7 @@ The caller states the scope. Without one, ask the owner.
 1. Pin the scope: the files in it, and each file left out with its reason, such as code that a change under way rewrites.
 2. Make the checks pass: the ones that `CLAUDE.md` lists under Commands before the pass starts, and the CI run of the pushed commit, which may end while the reviewers read. Reviewers skip what a check enforces, so it has to hold: a failure it reports is fixed once both reviewers have reported, before the pass is recorded.
 3. Fix the defects already known in the scope, so the reviewers see fixed code.
-4. List what reviewers don't report again: each open issue of built code that doesn't follow a rule yet, of a proposal that waits, and of a decision that is open, with the findings it covers.
+4. List what reviewers don't report again: each open issue of known work, of built code that doesn't follow a rule yet, of a proposal that waits, and of a decision that is open, with the findings it covers.
 5. For a scope that no one agent holds, set its groups: sets of its files, each file in one group, each of a size that one agent reads whole. Check with a script over the tracked files that each file of the scope is in one group. The README's "When the review stops" then applies to each group by itself.
 6. Open the review's issue, as the README's "Passes" says: the scope, each file left out with its reason, and the groups that step 5 set, each with its files.
 
@@ -34,7 +34,7 @@ The caller states the scope. Without one, ask the owner.
 
    A commit that acts on a pass names in its message each test it deletes or renames, with the test that proves its behavior now, since no check sees a part of a behavior's statement lose its only test.
    - `clean`: apply the `should-fix` findings one by one, and check each. The review is complete.
-   - `stopped: regressions` or `stopped: six passes`: give each remaining `must-fix` finding exactly one of the README's resolutions, and check each. The review is complete.
+   - `stopped: regressions` or `stopped: six passes`: give each remaining `must-fix` finding exactly one of the README's resolutions, and check each. Apply that pass's `should-fix` findings as after `clean`. The review is complete.
 
 ## A review in groups
 

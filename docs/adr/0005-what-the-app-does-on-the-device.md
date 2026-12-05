@@ -41,7 +41,7 @@ Three things it did were weighed against keeping them:
 | One window, at 800 by 600, whose content policy allowed inline scripts and a development server's addresses in every build, and which could call every command | Changed: the design's sizes, a policy that allows the app's own code alone, and commands granted one by one | `Desk-01-Window.dc.html`, and a window that can do no more than its screens need |
 | Opened the system's file picker for a picture, copied values to the clipboard, and opened pages in the system's browser | Kept | |
 
-What the design adds on the device, which the earlier client lacked, is in the plan's list too: the updater (ADR-0004), the theme, the folded sidebar and the last workspace kept on the device, and a download saved where the person chooses.
+What the design adds on the device, which the earlier client lacked, is in the plan's list too: the updater (ADR-0004), the theme, the folded sidebar and the last workspace kept on the device, a file picked for an upload, and a download saved where the person chooses and taken up again where it broke.
 
 The earlier client was built as installers for Windows, macOS and Linux. Which systems the client is built for, and as which kinds of installer, is a decision of its own, and no part of this one.
 

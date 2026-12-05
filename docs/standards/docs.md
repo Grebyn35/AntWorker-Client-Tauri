@@ -8,7 +8,7 @@ A document or a comment says nothing of the client that it doesn't do, but of wh
 - Check: `review`.
 
 ### DOC-13 Docs describe only this codebase
-Documents and comments describe only this codebase. Of what the client is built from, they name what the contract holds, such as its operations, frames and schemas, the kit's components and tokens, and the design's boards, a single board by its file in `design/export/`, and nothing of how an API that serves the contract is built, or of any other client. An ADR is the exception, as DOC-10 says.
+Documents and comments describe only this codebase. Of what the client is built from, they may name what the contract holds, and what `design/` holds, a single board by its file in `design/export/`. They say nothing of how an API that serves the contract is built, or of any other client. An ADR is the exception, as DOC-10 says.
 - Why: a fork's developers never saw any other codebase, and the client works with every API that serves the contract (ADR-0002).
 - Check: `review`.
 
@@ -64,8 +64,9 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | How an area meets its behaviors | the Design section of the area's spec |
 | A question only building can settle | the Open design questions of the spec it concerns, or an issue where it concerns no spec |
 | The steps in which the client is built, and what each ends with | `docs/plan.md` |
-| What the client is built from, the systems it is built for, and what the app does on the device, until the architecture document and the specs hold them | `docs/plan.md` |
-| Which area an operation or a frame of the contract belongs to | the Contract section of the area's spec, once a behavior of that spec names it, and the area's row in `docs/plan.md` while neither a behavior nor the list of what is left unused names it (DOC-14) |
+| What the client is built from, which areas it has, and the systems it is built for | `docs/plan.md` |
+| What the app does on the device | a behavior of an area's spec, and its line of `docs/plan.md` until a spec states it |
+| Which area an operation or a frame of the contract belongs to | the area's row in `docs/plan.md`, and the Contract section of the area's spec from the change that DOC-14 names |
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
@@ -73,7 +74,11 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
 | A rule of how a working session works | `CLAUDE.md` |
 | How to operate the project: CI, releases and updates | `docs/operations/` |
-| How to carry out a task, such as adding an area | `docs/guides/` |
+| How a developer carries out a task, such as adding an area | `docs/guides/` |
+| How a working session carries out a review or a handoff | the skills in `.claude/` |
+| The template's license, and what a suggested change gets | `README.md` |
+| How a vulnerability is reported | `SECURITY.md` |
+| What `design/` holds, and which license covers which part of it | `design/README.md` |
 | What an item that other files use does | its doc comment (DOC-02) |
 | What the code can't show | an inline comment (DOC-03) |
 | Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
@@ -104,7 +109,8 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 [The plan](../plan.md#the-steps) gives each area but `components` an issue of its own in its seventh step, under which the area is built whole. The review of that issue holds the area's spec to this:
 
 - It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. An operation or a frame that the list of what the client leaves unused names is the exception, and has no behavior (ADR-0002).
-- It has a behavior for each state that a board draws of the area: of its screens, of its dialogs, and of the actions that its operations serve. Of the other states that a board draws, which are another area's or no one area's, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
+- It has a behavior for each state that a board draws of the area. Of the states that a board draws of another area, or of no one area, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
+- A behavior of what belongs to a feature of the API's capabilities says what shows while the feature is on, and what while it is off (ADR-0010).
 - The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.
 
 Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings that behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (ADR-0002). A behavior of another area that uses the operation or the frame names it, and moves nothing.

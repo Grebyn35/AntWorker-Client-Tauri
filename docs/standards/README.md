@@ -33,7 +33,7 @@ A `Check` line that names several kinds of check, or a check that covers part of
 
 ## Reviews
 
-A review checks a change or an area against what is written: these rules, the specs, and the other documents of DOC-05's list. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with its test (ADR-0001). A review is due for:
+A review checks a change or an area against what is written: these rules, the specs, and the other documents of DOC-05's list. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with a test wherever a test can show it (ADR-0001). A review is due for:
 
 - what a step of [the plan](../plan.md) built, once it is built, which in the step that builds the areas one at a time is each area;
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
@@ -72,7 +72,7 @@ The second condition ends a review whose fixes bring in more defects than its re
 
 A review that reads its scope in groups, since no one reviewer's agent holds the scope, applies the three conditions to each group by itself. The groups are sets of the scope's files, set before the first pass, each file in one group. A finding counts in the group that holds the file its defect is in: the code that breaks a statement, or the document whose statement says other than code that is right. After each pass, a group whose findings hold no `must-fix` one is complete, a group whose `must-fix` findings are more regressions than other defects stops, with the resolutions below for them, and the next pass reads the groups that are left, each to its sixth pass at most. A fix that changes a file of a group that has ended is checked as a changed item, as the last step below checks one. The review is complete once every group has ended.
 
-If the review stops under 2 or 3, each remaining `must-fix` finding gets exactly one resolution. No further full pass runs.
+If the review stops under 2 or 3, each remaining `must-fix` finding gets exactly one resolution. No further full pass runs, and that pass's `should-fix` findings are applied and checked one by one, as after a pass without `must-fix` findings.
 - **Fix.** A defect is fixed: one in code with a test that fails before the fix wherever a test can show it, and one in a document by rewriting the statements that it touches.
 - **Decide.** A choice between valid designs is written up with its options and a recommendation, and decided as in [Changing a rule](#changing-a-rule). The decision becomes an ADR.
 - **Prove.** A question about how something behaves is settled by a small throwaway test, and the rule is written from the result.
