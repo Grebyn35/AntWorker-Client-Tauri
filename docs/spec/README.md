@@ -10,7 +10,7 @@ An area's spec is written from three lists, each read whole before the first beh
 
 1. **The operations and the frames of the contract that [the plan](../plan.md#the-areas) gives the area.**
 2. **Every answer that those operations can give.** The contract documents each operation's statuses, and under each status of a refusal its error codes.
-3. **The boards of the design that draw something of the area,** in `design/export/`: its screens and their other states, its dialogs, and the flows and the motion that pass through it.
+3. **The boards of the design that draw something of the area,** in `design/export/`.
 
 DOC-14 says which behaviors a spec has from each list. Where no board draws a state or an answer of the area, the standards README says what the working session does ([A gap in the design](../standards/README.md#a-gap-in-the-design)).
 

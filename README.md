@@ -16,7 +16,7 @@ The repository in which a desktop client for workspace-based products is built, 
 
 ## Starting a product
 
-No product can start from the template yet. The plan's last step ends with a release candidate, and with the guide to starting a product from it.
+No product can start from the template yet. The plan's last step brings the guide to starting a product from it, and ends with a release candidate.
 
 ## License and suggestions
 

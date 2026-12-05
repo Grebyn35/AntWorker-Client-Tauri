@@ -19,7 +19,7 @@ Three things it did were weighed against keeping them:
 | The earlier client | The client | Why |
 |---|---|---|
 | Kept the session's tokens in the system's store of secrets, on Windows, macOS and Linux, and never gave the window a token | Kept | |
-| Kept the user's email address, name, workspace and permissions in that entry too | Changed: the entry holds the tokens and the device token alone | The store holds what the app can't read again. The rest is read from the API at each start, and the copy in the store went stale when the workspace changed |
+| Kept the user's email address, name, workspace and permissions in that entry too | Changed: the store holds the session's tokens and the device tokens, and no copy of what the API gives again at each start, such as the name, the workspace and the permissions | The store holds what the app can't read again. The rest is read from the API at each start, and the copy in the store went stale when the workspace changed |
 | Took up a stored session at its start, refreshed its tokens before they expired, and removed them when the session ended | Kept | |
 | Showed the sign-in screen when the API couldn't be reached at its start, though the store held a session | Changed: says that the API can't be reached, and offers to try again | `Screen-02-Start-up.dc.html` draws it |
 | Made every call to the API from the shell, over HTTPS alone but for a loopback address in a development build | Kept | |

@@ -18,7 +18,7 @@ A screen is done when three things hold:
 
 A review judges no screen's look ([Reviews](../standards/README.md#reviews)).
 
-This decision is about screens. A test compares a component with the kit's preview of it (ADR-0003).
+This decision is about screens. While the plan runs, a test compares a component with the kit's preview of it (ADR-0003).
 
 ## Consequences
 

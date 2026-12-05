@@ -2,7 +2,7 @@
 
 ## Context
 
-The design and the kit are what the client's screens and components are written from (ADR-0003). A spec names the boards that draw its area, a reviewer opens them to check a screen's states (DOC-14), and a test compares a component with the kit's preview of it. A product that starts from the template wants to see what each screen was built from.
+The design and the kit are what the client's screens and components are written from (ADR-0003). A spec names the boards that draw its area, a reviewer opens them to check a screen's states (DOC-14), and while the plan runs a test compares a component with the kit's preview of it. A product that starts from the template wants to see what each screen was built from.
 
 Both existed as files that the repository's owner held, outside the repository: an export of the design, whose 144 files hold 5.6 megabytes (MB), and the kit, whose 337 files hold 8.9 MB.
 
@@ -23,7 +23,7 @@ The design's export and the kit are in the repository, under `design/` (DOC-05):
 - `design/licenses/`: the license texts of what the kit is made of.
 - `design/README.md`: what each of these is, what the export lacks, and which license covers which part.
 
-They are a reference (ADR-0003). The app's build reads no file of `design/`: what the client takes of the kit as it is (ADR-0003) is in the client's own source, or comes to it as a package. A working session changes no file of the export or the kit: a newer export replaces its directory whole, again without `_runtime/support.js`.
+They are a reference (ADR-0003). The app's build reads no file of `design/`: what the client takes of the kit as it is (ADR-0003) is in the client's own source, or comes to it as a package. A working session changes no file of the export or the kit: a newer export or a newer kit replaces its directory whole, a newer export again without `_runtime/support.js`.
 
 ## Consequences
 

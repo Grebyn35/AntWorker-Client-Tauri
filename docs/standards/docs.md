@@ -75,7 +75,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | A rule of how a working session works | `CLAUDE.md` |
 | How to operate the project: CI, releases and updates | `docs/operations/` |
 | How a developer carries out a task, such as adding an area | `docs/guides/` |
-| How a working session carries out a review or a handoff | the skills in `.claude/` |
+| How a working session carries out a review or a handoff, and what a reviewer is given, checks and reports | the skills and the agent in `.claude/` |
 | The template's license, and what a suggested change gets | `README.md` |
 | How a vulnerability is reported | `SECURITY.md` |
 | What `design/` holds, and which license covers which part of it | `design/README.md` |
@@ -110,7 +110,7 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 
 - It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. An operation or a frame that the list of what the client leaves unused names is the exception, and has no behavior (ADR-0002).
 - It has a behavior for each state that a board draws of the area. Of the states that a board draws of another area, or of no one area, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
-- A behavior of what belongs to a feature of the API's capabilities says what shows while the feature is on, and what while it is off (ADR-0010).
+- Where a screen depends on a feature of the API's capabilities, the spec has a behavior for what the screen shows while the feature is off, beside those for what it shows while it is on (ADR-0010).
 - The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.
 
 Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings that behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (ADR-0002). A behavior of another area that uses the operation or the frame names it, and moves nothing.
