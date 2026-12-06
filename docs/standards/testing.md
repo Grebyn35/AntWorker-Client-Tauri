@@ -1,0 +1,70 @@
+# Testing rules (`TEST`)
+
+A test exists to prove a behavior of an area's spec, or a rule of these standards (DOC-09). What is proven is read from the map of those IDs to the tests, and no share of the code's lines measures it (ADR-0001).
+
+## What a test proves
+
+### TEST-01 The tests of a behavior prove every part of its statement
+The tests whose names start with a behavior's test prefix (DOC-09) together prove each part of its statement. A test proves a part when it brings about what the part names, reads the outcome, and fails on another outcome. For a part of one of these kinds, the tests have this form:
+
+| The part names | The tests |
+|---|---|
+| A state of a screen | One brings the screen into the state, and reads what the statement says that it shows |
+| Words that a person reads | One reads those words on the screen |
+| An answer of the API, or a frame | One in which the stand-in gives that answer or sends that frame (TEST-04) |
+| A condition, such as a feature that is on or a permission that is held | One on each side of it |
+| A number, such as 4 seconds or 100 characters | One at the number and one just past it, or one that moves the clock by it |
+| Every one of a kind, such as each row of a list | One that holds two of the kind |
+| An order, or which of two sources is read | One in which the other order, or the other source, would show |
+| Something that the app does not do, such as a request that it does not send | One that fails if it did |
+| A key, or where focus is | One that presses the key, and reads where focus is |
+
+The list is closed: a review asks no other form of a test. A part that a statement takes from a rule or another behavior by citing it is proven by the cited statement's own tests.
+- Why: what a behavior's tests must hold is read from its statement, and not from a reviewer's sense of what is missing (ADR-0001, ADR-0018).
+- Check: `review`.
+
+## Levels
+
+### TEST-02 Three levels, each with what is real in it
+| Level | What is real | What it proves |
+|---|---|---|
+| Shell test | The shell's code, with no window | What the shell does by itself: a request and its tries, the session, the stream, a duty on the device |
+| Window test | The window's code, drawn as a page | What a screen shows and does: its states, its words, its keys and its focus |
+| App test | The built app, with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
+
+A behavior is proven at the first of these levels that holds everything that its statement names.
+- Why: each behavior is proven where it is cheapest to prove for real, and the levels above stay few (ADR-0018).
+- Check: `review`.
+
+### TEST-03 A test stands in only for what is outside the code under test
+A test replaces nothing of the code that its level names as real. What stands in is outside that code:
+
+- an API, for which the stand-in API answers on a loopback address (TEST-04);
+- the shell, in a window test, for which a stand-in answers the bridge's commands and sends its messages;
+- the device: the system's store of secrets, its browser, its file picker and its clipboard, each behind the one module of the shell that reaches it;
+- a provider, for which a stand-in answers on a loopback address;
+- the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009).
+- Why: a test that replaces the code under test proves the replacement (ADR-0018).
+- Check: `review`.
+
+### TEST-04 What a test gives as an API's answer is what the copy of the contract documents
+An answer or a frame that a test gives the client's code in an API's place, from the stand-in API or from the stand-in for the shell, is checked against the copy of the contract: its status and its body are ones that the copy documents for the operation, and a frame is one of its event catalog. A request that the code under test sends the stand-in API is checked the same way, and one that the copy doesn't take fails the test. The exception is a test that proves what the client does with an answer that the contract doesn't document, which says so.
+- Why: the client is built against the contract alone, so its tests may assume of an API only what the contract says (ADR-0002, ADR-0018).
+- Check: `review`.
+
+## How tests are written
+
+### TEST-05 Tests are deterministic
+A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's.
+- Why: a test that fails without a defect teaches people to run it again.
+- Check: `review`.
+
+### TEST-06 A test reads what a person, or the API, would meet
+A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent the stand-in API, and what it told the window. No test reads a value that is private to the code.
+- Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong.
+- Check: `review`.
+
+### TEST-07 Test support is written once
+What several tests need, such as the stand-ins and the making of an answer that the copy of the contract documents, is test support that they share. No test copies another's setup.
+- Why: a copied setup drifts from its original, and a fix to one copy misses the others.
+- Check: `review`.

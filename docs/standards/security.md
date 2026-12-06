@@ -1,0 +1,103 @@
+# Security rules (`SEC`)
+
+The security bar is Level 2 of version 5.0.2 of the Thick Client Application Security Verification Standard (TCASVS) of the Open Worldwide Application Security Project (OWASP), but for the requirements that it leaves out (ADR-0015). That standard is written for a program that is installed on a device, and it says nothing of a window that draws web content, or of signing in through a provider. SEC-03 to SEC-05 hold the window, and SEC-08 holds a provider's sign-in to RFC 8252, the best current practice for an app that is installed on a device.
+
+These rules cover what every area relies on. The threat model, and the map of each requirement of the bar to the rules and the behaviors that meet it, are in `docs/operations/`, and the map says which requirements the bar leaves out, each with its reason.
+
+## Secrets
+
+### SEC-01 Secrets are kept in the system's store of secrets alone
+The session's tokens and the device tokens are kept in the system's store of secrets, and in no file of the app's. In the shell's memory a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
+- Why: the system's store is where a system keeps what must stay secret, and a copy of the app's files holds none (ADR-0005, ADR-0015).
+- Check: `review`.
+
+### SEC-02 No secret reaches the window
+No answer of a command and no message carries a session's token or a device token. The shell takes them out of an answer of the API before it passes the answer on.
+- Why: the window draws what the API gives, so code that got into it must find nothing that outlasts the window (ADR-0005).
+- Check: `review`.
+
+## The window
+
+### SEC-03 The window loads the app's own code alone
+The window's content policy allows scripts from the app's own files alone: no inline script, and no text that is run as code. It allows styles and typefaces from the app's own files, and pictures from those files and from the shell. It names no host. The one exception is a development build, whose policy may also name the development server's loopback address.
+- Why: text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
+- Check: `review`.
+
+### SEC-04 Commands are granted by name, and check what they are sent
+The window is granted each command by its name, and no group of commands under one grant. The shell holds no command that no code of the window sends. A command treats what the window sends it as input from outside (SEC-09).
+- Why: a window can do no more than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
+- Check: `review`.
+
+### SEC-05 What the API gave is put into the page as text
+A screen puts what the API gave into the page as text. No code of the window sets an element's markup from a string, and none runs a string as code.
+- Why: a name or a file's name that holds markup is shown, and not run (ADR-0015).
+- Check: `review`.
+
+## The network
+
+### SEC-06 Secrets go to the API's address alone, over a checked connection
+The shell sends the session's tokens, the device tokens and what a person types to prove who they are to the address that the app was built for, and to no other. It follows no redirect to another host with any of them. No code turns off or loosens the check of a server's certificate.
+- Why: a secret leaves the device only for the API that it belongs to, over a connection that nobody else can read ([On the device](../plan.md#on-the-device), ADR-0015).
+- Check: `review`.
+
+### SEC-07 The shell opens only the pages that the capabilities gave
+The shell opens in the system's browser only an address that the capabilities gave: a provider's authorization endpoint, with what that sign-in adds to it, and the terms of service. It opens no address that the window, another answer or a frame gave it, and none that is not HTTPS, but a loopback address in a development build.
+- Why: nothing that reaches the window can make the app open a page of someone else's choosing.
+- Check: `review`.
+
+### SEC-08 A provider's sign-in follows RFC 8252
+A provider's sign-in opens the provider's page in the system's browser, and never inside the app. With its request to the provider it sends the two values that RFC 8252 names for an installed app: a code challenge of the method `S256`, made from a random verifier, and a random `state`, each made for that one sign-in. It listens on a loopback address alone, for that sign-in alone, takes only the one request whose path and `state` are its own, and stops listening when that request has come, when the person gives up, or when its time runs out.
+- Why: the listener is open to every program on the device while it listens (ADR-0005), and RFC 8252 says what an installed app does about that.
+- Check: `review`.
+
+## What comes from outside
+
+### SEC-09 What comes from outside is parsed into a type before it is used
+Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place.
+- Why: the app acts on nothing that it hasn't read as what it expects (ADR-0015).
+- Check: `review`.
+
+## Updates
+
+### SEC-10 An update is installed only when its signature is checked
+The app installs an update only after it has checked the update's signature against the public key that it was built with, and asks for updates over HTTPS alone. No setting of a build and no code path skips the check.
+- Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
+- Check: `review`.
+
+## Privacy
+
+### SEC-11 The log and telemetry carry no secret and no personal data
+A line of the log and a record of telemetry hold no secret, nothing that a person typed to prove who they are, and no personal data, such as a name, an email address or a file's name. They may hold an ID that the API gave, and a trace ID.
+- Why: a log is read by people who should learn nothing of a person from it, and telemetry leaves the device ([On the device](../plan.md#on-the-device)).
+- Check: `review`.
+
+## Dependencies and the build
+
+### SEC-12 A known vulnerability blocks the build
+CI fails while a dependency of either half has a vulnerability that an advisory database lists, until the dependency is updated, or the advisory is listed in the repository as one that doesn't touch the app, with the reason.
+- Why: an installed app keeps what it was built from until its next update (ADR-0015).
+- Check: `review`.
+
+### SEC-13 Only vetted cryptography
+The code holds no cryptography of its own. A value that must not be guessed comes from the system's generator of random numbers, and hashes, signatures and TLS come from libraries that are widely reviewed.
+- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015).
+- Check: `review`.
+
+### SEC-14 The repository's files and the built app hold no secret
+The repository's files and the built app hold no key, password or token that must stay private. The private half of the key that signs updates is where ADR-0009 says. What a build holds of its settings, such as the API's address and the public half of that key, is public.
+- Why: everyone who installs the app holds everything that is in it.
+- Check: `review`.
+
+## Disclosure
+
+### SEC-15 Vulnerabilities have a reporting path
+`SECURITY.md` says how to report a vulnerability in private.
+- Why: whoever finds a flaw needs a way to report it that isn't a public issue.
+- Check: `review`.
+
+## The bar
+
+### SEC-16 The threat model and the map of the bar follow the code
+A change that builds or changes something that a requirement of the bar speaks of brings the threat model and the map up to date in the same change. The map gives each requirement of the bar's two levels one of three: the rules and the behaviors that meet it, that it speaks of nothing that the client has, with the reason, or the decision that leaves it out.
+- Why: what the bar asks and what the client does are compared in one place, which a reviewer reads (ADR-0015).
+- Check: `review`.

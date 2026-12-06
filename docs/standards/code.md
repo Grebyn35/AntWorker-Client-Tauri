@@ -1,0 +1,88 @@
+# Code rules (`CODE`)
+
+These rules cover how the code of both halves is written, built and kept. Where a rule names one half, it says so. A file that a tool generates, such as the types that are made from the copy of the contract, is held to no rule of this file.
+
+## Toolchains and formatting
+
+### CODE-01 Each half has one toolchain, pinned
+The repository pins what builds each half: the Rust toolchain for the shell, and for the window the runtime and the package manager that build it. Each half's dependencies resolve from a lock file in the repository, and a build in CI fails where the lock file would change.
+- Why: every developer and CI build the same code with the same tools.
+- Check: `review`.
+
+### CODE-02 Code is formatted by a formatter
+The shell's code is formatted by `rustfmt`, and the window's code by the one formatter that the repository sets up for it. Neither has a style rule that its formatter doesn't apply.
+- Why: nobody reviews or argues formatting.
+- Check: `review`.
+
+### CODE-03 CI runs the repository's tasks
+Each check that CI runs is a task of the repository that a developer runs under the same name, and CI holds no step of its own that checks the code.
+- Why: a change that passes on a developer's machine passes in CI for the same reason.
+- Check: `review`.
+
+## Lints
+
+### CODE-04 Warnings are errors
+The shell's code passes Clippy with no warning. The window's code passes the TypeScript compiler's strict checks and the repository's linter with no warning.
+- Why: a warning that is let through hides the next one.
+- Check: `review`.
+
+### CODE-05 A check is silenced on one line, with its reason
+A lint or a compiler's check is silenced only for the one item or line that needs it, with the reason beside it. The window's code uses no `any`, and no comment that turns the compiler's checks off for a file.
+- Why: the type checks are what holds a screen to the contract (ARCH-04), and a silenced check with no reason can't be reviewed.
+- Check: `review`.
+
+### CODE-06 No `unsafe` in the shell
+The shell's code holds no `unsafe` block, function or trait.
+- Why: the shell holds the session's secrets, and nothing that it does needs to give up the compiler's guarantees.
+- Check: `review`.
+
+### CODE-07 No blocking call in the shell's async code
+Async code of the shell makes no call that blocks its thread, such as reading a file with the standard library. A call that blocks runs where the async runtime puts blocking work.
+- Why: a blocked thread stalls every command and the stream with it.
+- Check: `review`.
+
+## Size and names
+
+### CODE-08 Files stay under 500 lines
+A file of code or of tests has fewer than 500 lines.
+- Why: a file that one screen of an editor can't summarize is doing more than one thing.
+- Check: `review`.
+
+### CODE-09 One name for one thing
+Code names a thing as the [glossary](../architecture.md#glossary) does, and names what the contract names, such as a field or an error code, as the contract does. One thing has one name in both halves.
+- Why: a reader who knows the contract and the glossary can search for anything.
+- Check: `review`.
+
+## Dependencies
+
+### CODE-10 Dependencies are few, and each states its purpose
+A dependency is declared once in its half. The commit that adds one says, in its message, what it is for, and why the language's standard library or a dependency that the half already has doesn't cover it.
+- Why: every dependency is code that the template's products maintain and didn't write.
+- Check: `review`.
+
+### CODE-11 Dependencies use the licenses of the list
+Each crate that a build of the shell compiles, and each package whose code the window's bundle holds, is under a license of this list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0. A typeface that the app ships may also be under OFL-1.1. A dependency that offers a choice of licenses needs one of them on the list. Any other license needs a rule change, which is the owner's.
+- Why: a product may be closed, so a dependency must ask nothing of the product's own code. Each license of the list asks at most that its own text and notices go with the app, and MPL-2.0 that changes to its own files stay open (ADR-0017).
+- Check: `review`.
+
+### CODE-12 The installed app holds the license notices of what it ships
+Each installer holds, in the app that it installs, the license text and the notices of every third-party part that the app is built from or carries: each dependency of either half that reaches the app, the two typefaces, the icons, and the kit that the tokens and the components come from.
+- Why: each of those licenses lets the part be passed on only with its text and its notices (ADR-0017).
+- Check: `review`.
+
+## Shape
+
+### CODE-13 No dead code, and no code in comments
+Neither half holds code that nothing uses, or code that is commented out.
+- Why: unused code is read, kept up and misunderstood like any other.
+- Check: `review`.
+
+### CODE-14 No failure is dropped
+A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty.
+- Why: a failure that vanishes shows up later as a screen that does nothing.
+- Check: `review`.
+
+### CODE-15 Each half writes its log through one logger
+Code writes to the log through its half's one logger. No code writes to the standard output, or to the webview's console, by itself.
+- Why: what goes into the log is decided in one place, where SEC-11 holds it to what a log may carry.
+- Check: `review`.

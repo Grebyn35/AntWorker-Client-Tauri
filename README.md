@@ -1,12 +1,13 @@
 # AntWorker Client
 
-The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client isn't built yet. The repository holds the plan that it is built by, the rules of the work, and the design that it is written from.
+The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client isn't built yet. The repository holds the plan that it is built by, its architecture, the rules of the work, and the design that it is written from.
 
 [The plan](docs/plan.md) says what the client is built from, and in which steps: a Tauri app, written against the contract of the AntWorker API and nothing else of an API.
 
 ## What the repository holds
 
 - [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, and what the app does on the device.
+- [docs/architecture.md](docs/architecture.md): how the client is put together, which is its two halves, its areas in the code and what decides what a screen offers, with the glossary.
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.

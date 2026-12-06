@@ -1,0 +1,79 @@
+# Architecture rules (`ARCH`)
+
+[docs/architecture.md](../architecture.md) describes the two halves, the areas and how they fit together. These rules are what a reviewer holds the code to.
+
+## The two halves
+
+### ARCH-01 The window reaches the shell through the bridge alone
+One module of the window, the bridge, in `src/shell/`, sends commands to the shell and takes its messages. No other code of the window calls the shell or listens to it.
+- Why: what passes between the halves is read, typed and stood in for in one place (ADR-0013).
+- Check: `review`.
+
+### ARCH-02 The window asks the network for nothing
+The window's code makes no request to any host, and loads no script, style, typeface or picture from one. What a screen shows of the API's, a picture among it, comes through the shell. The one exception is a development build, whose window may load the window's own code from a development server on a loopback address.
+- Why: one place holds the API's address, the session's tokens and the network's settings, and the window can be refused every address (ADR-0005).
+- Check: `review`.
+
+### ARCH-03 One client of the shell sends every request to the API
+One module of the shell, in `src-tauri/src/shell/`, sends every request to the API. No other code of the shell builds a request to the API, or holds the API's address.
+- Why: the address, the session's token on a request and the tries of a request that fails on its way are each in one place (ADR-0013).
+- Check: `review`.
+
+### ARCH-04 A request names an operation of the copy of the contract
+The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the shell's client sends no request to the API that is not an operation of the copy.
+- Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check.
+- Check: `review`.
+
+### ARCH-05 A request ends for the window as an answer or as one failure value
+A command that sends an operation gives the window the answer of a success, or a failure value of one type, whose kinds are a refusal, no answer, and an answer that the copy of the contract doesn't document for the operation, which an answer with a field more than the copy documents is not (ARCH-07). A refusal holds the problem's status, its code, its trace ID, and its field errors where the problem has them. No failure reaches the window as a text to be read apart.
+- Why: every screen meets the same three kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013).
+- Check: `review`.
+
+### ARCH-06 Code decides by a refusal's code
+Code that decides what to do with a refusal reads its `code`, and its status where the code is one that the copy of the contract doesn't list. It never reads a problem's `title` or `detail`, or a field error's `message`.
+- Why: the contract says of those texts that they are for humans, and that clients act on the code.
+- Check: `review`.
+
+### ARCH-07 What the copy of the contract doesn't hold is passed over
+A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy doesn't list is treated as its status alone says.
+- Why: the client works with every API that serves the contract, also one that serves a newer contract with more in it, and what an API adds reaches no person until a change of the client takes the newer contract (ADR-0002).
+- Check: `review`.
+
+### ARCH-08 One part of the shell keeps the session's time, and the device's clock ends no session
+The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person, and a request that the API refuses as `request.access_token_expired` is sent again, once, after a refresh.
+- Why: a device whose clock is wrong keeps its session, and the timing is where the tokens are (ADR-0013).
+- Check: `review`.
+
+## Areas
+
+### ARCH-09 An area's code is in the directory named for it
+The code of an area is in `src-tauri/src/<area>/` and in `src/<area>/`, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), and what a tool generates or the build needs, such as the types that are made from the copy of the contract.
+- Why: a spec, its code and its tests are found by one name, and a product may delete an area by hand (ADR-0010).
+- Check: `review`.
+
+### ARCH-10 An area is used through its index file alone
+Code outside an area's directory uses the area only through the directory's index file, and reaches no other file of it.
+- Why: what an area offers the others is read in one file, and the rest of it changes freely.
+- Check: `review`.
+
+### ARCH-11 Uses between areas follow the list
+An area uses another area only as the list in [The code, by area](../architecture.md#the-code-by-area) allows. A use that the list lacks comes with a change of the list.
+- Why: the areas that every screen stands on use no screen's area, so that one of those can be deleted or added without them (ADR-0010, ADR-0013).
+- Check: `review`.
+
+### ARCH-12 One composition file in each half names the areas
+Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows.
+- Why: `navigation` names no screen's area, and taking an area out is one directory and one place in one file (ADR-0010).
+- Check: `review`.
+
+## What the window holds
+
+### ARCH-13 What the API gave is held in one place
+Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Only an answer or a frame changes it there, a screen that shows it reads it from there and keeps no copy of its own, and all of it is dropped when the session ends.
+- Why: two screens that show one thing never disagree, a frame changes every one of them at once, and the next person to sign in on the device meets nothing of the last one's.
+- Check: `review`.
+
+### ARCH-14 The product's name is in one place
+The product's name, and the identifier that the systems know the app by, are settings of the build, each written once. No screen and no other code spells either out.
+- Why: every product that starts from the template renames it.
+- Check: `review`.

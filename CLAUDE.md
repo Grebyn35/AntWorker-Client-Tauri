@@ -3,9 +3,10 @@
 This repository is where a desktop client is built, in the steps of its plan: a Tauri app, as a template to fork. Read these before changing anything:
 
 1. [docs/plan.md](docs/plan.md).
-2. [docs/standards/README.md](docs/standards/README.md).
-3. The rules in [docs/standards/](docs/standards/) that your change touches.
-4. The spec in [docs/spec/](docs/spec/README.md) for the area you are changing.
+2. [docs/architecture.md](docs/architecture.md).
+3. [docs/standards/README.md](docs/standards/README.md).
+4. The rules in [docs/standards/](docs/standards/) that your change touches.
+5. The spec in [docs/spec/](docs/spec/README.md) for the area you are changing.
 
 The [README](README.md#what-the-repository-holds) says what each of them holds.
 

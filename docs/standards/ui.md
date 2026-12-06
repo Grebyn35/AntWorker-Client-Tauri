@@ -1,0 +1,100 @@
+# Screen rules (`UI`)
+
+What holds for every screen: where its look comes from, what it offers, how it answers, how it moves, and how it is used without a pointer. Most of these rules come from the design's general boards, and [What a screen is built from](../architecture.md#what-a-screen-is-built-from) lists which board has its home in which rule. A rule that names a board takes from the board what the rule's own text says, and how a screen looks beside its boards stays the owner's to accept (ADR-0006).
+
+## Look and words
+
+### UI-01 The look is in the tokens and the components
+Outside `src/components/`, no code gives a color, a typeface, a type size, a weight, a radius, a shadow, a duration or a curve as a value: it uses a component, or names a token of the kit. The tokens' values are written once, in `src/components/`, for the light and the dark theme, and no code outside it reads which theme is on, but the `navigation` area's code that lets the person choose one. A screen's own measures, such as the width of a column, may be in the screen's code.
+- Why: the design that ships is the default, and a product changes the look in the tokens and the components' source, and in no screen (ADR-0014).
+- Check: `review`.
+
+### UI-02 A screen is built from the components
+A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's frame, its title row, its sections, and the panel before the app, is plain elements.
+- Why: nothing is built twice, and what a product changes in a component changes on every screen (ADR-0003, `Desk-03-Built-from.dc.html`).
+- Check: `review`.
+
+### UI-03 What a person reads is the client's own words
+The words of a screen are written in the client's code. What a screen shows beside them is data: what the API gave, such as a person's name or a provider's name, and what the device or the build gave, such as a file's name or the product's name. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
+- Why: a screen's words are its boards' words (DOC-14), and the contract says of those texts of a problem that clients act on the code.
+- Check: `review`.
+
+### UI-04 A screen offers only what the person may do
+A page, a row of a menu or a control is in the window only while the API's answers allow what it does, as [What a screen offers](../architecture.md#what-a-screen-offers) says of a feature, a permission and a superadmin. What they don't allow is left out, and is not shown as something that can't be pressed. A screen of a workspace asks the one function for it whether the person may send an operation there, and names no permission itself.
+- Why: one build serves deployments with different features (ADR-0010), and a person is shown nothing that the API would refuse them.
+- Check: `review`.
+
+## Answers
+
+### UI-05 Each answer has its surface
+What the app tells a person about something that happened is said on the surface of its kind, as `Dlg-12-Failures-and-answers.dc.html` draws each:
+
+| What happened | Where it is said |
+|---|---|
+| The person can fix it, such as a field that the API refused | Beside the field, or under the button where no field is at fault |
+| An action is done, and nothing is left to do | A toast, which leaves by itself after 4 seconds |
+| An action failed, and the person can fix nothing | A toast that stays until it is closed. It names what was tried, in the words of the control that was pressed, and carries the reference where a refusal gave one |
+| The same, while a dialog is open | A line above the dialog's buttons. The dialog stays open, with what was typed |
+| A request got no answer | One toast that stays, which says that there is no connection, however many requests fail. It carries no reference |
+| Something happened to the person, such as being removed from a workspace | A toast that stays until it is closed |
+| A button copied a value | The button itself says so, for 2 seconds, and no toast does |
+| Someone else changed something that the screen shows, and nothing happened to the person | Nothing is said. What the screen shows changes |
+
+The reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, and an action that can't be put back in one step is UI-07's.
+- Why: a person learns once where to look for each kind of answer (`Dlg-12-Failures-and-answers.dc.html`).
+- Check: `review`.
+
+### UI-06 A general refusal has one answer wherever it comes
+Each general refusal of the contract is answered the same way for every operation that documents it:
+
+| Refusal | Answered by | What the app does |
+|---|---|---|
+| `request.access_token_expired` | `startup` | The shell refreshes the session's tokens and sends the request again, once (ARCH-08). No screen learns of it |
+| `request.unauthenticated` | `startup` | The session has ended. The shell removes its tokens, and Sign in opens with a line that says why |
+| `request.email_unverified`, `request.second_factor_setup_required` | `startup` | The session is read again, and where the account owes a step, that step opens |
+| `request.reauthentication_required` | `sign_in` | The dialog that proves who the person is opens. Once it passes, the request is sent again by itself |
+| `request.permission_denied` | `workspaces`, and `superadmin` for a superadmin's operation | The workspace is read again, with its permissions, and what the person may no longer do goes (UI-04). For a superadmin's operation, whether the person is a superadmin is read again |
+| `request.not_found` | `workspaces` | The person's workspaces are read again. Where the open one is gone, the next one opens, with a toast that stays |
+| `request.feature_disabled` | `startup` | The capabilities are read again, and what belongs to a feature that is off goes (UI-04) |
+| `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed address that has not expired, or with the session's access token |
+| `request.rate_limited` | `shell`, then the screen | The shell tries the request again as [On the device](../plan.md#on-the-device) says of a request that fails on its way. Where its tries end, a line under the button that sent the request says when the person can try again, and the button waits until then |
+| `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell`, then the screen | The shell tries the request again in the same way. Where its tries end, the screen shows a failure with nothing to fix (UI-05) |
+| `request.invalid_fields` | The screen | Something to fix (UI-05): each field error is said beside the field that it names |
+| `request.precondition_failed` | The screen | The thing that the request would have changed is read again, and shows what it holds now |
+| `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large` | The screen | A failure with nothing to fix (UI-05) |
+
+A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area.
+- Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (`Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
+- Check: `review`.
+
+### UI-07 A confirmation is asked only where one step can't put things back
+A confirmation is asked before an action that the person can't undo themselves in one step, and before no other action. Its title names the thing, and its line says what is lost. Its button that acts is red only where something is lost for good. Its button that backs out says Cancel, or names what is kept where the action's own name is Cancel. It ends with the dialog closed, the thing gone from where it was listed, and one toast that names what was done.
+- Why: a question that is asked every time is answered without reading (`Dlg-06-Confirmations.dc.html`).
+- Check: `review`.
+
+### UI-08 A page that loads, or can't, says so in one way
+While a page's content is read, the page shows its title, and still bars in the shape of what will come, and nothing on it can be pressed. A page whose content couldn't be read shows a note in the content's place, with a way to try again, and the reference where a refusal gave one. A page that reads several things shows those that came, and the section that failed says so in its own place. A list loads, fails, comes up empty and takes its next page as `App-02-Members-states.dc.html` draws the list of members doing.
+- Why: every page waits and fails alike, so a person reads the state at once (`Dlg-11-Pages-that-load.dc.html`).
+- Check: `review`.
+
+## Motion, keys and the device
+
+### UI-09 Only the listed moments move, and reduce motion means none
+What moves in the window is a moment that `Motion-02-Moments.dc.html` lists, moved by a component or by a motion class of `src/components/`, with the setting that the board gives the moment. What the board lists as not moving happens at once. Nothing repeats but the spinner, which turns only while the app waits on the API, beside words that say what it waits for. While the system's setting that reduces motion is on, every change happens at once, the spinner stands still, and nothing is hidden, delayed or lost by it.
+- Why: motion says where something came from, where it went, or whether it worked, and nothing else (`Motion-01-Rules.dc.html`).
+- Check: `review`.
+
+### UI-10 Everything works from the keyboard, and focus is where the person acts next
+Nothing in the window works by pointer alone: Tab walks it in reading order, the sidebar first and then the page from its title down. The focus ring shows on keyboard focus, and never after a click. Focus starts where `Desk-02-Keyboard.dc.html` says for each kind of surface, and a confirmation's focus starts on the button that backs out. Closing a dialog, a menu or a popover returns focus to what opened it, or, where that is gone, to the first control of its list. What appears by itself is announced: a line that names an error as an alert, and a toast, a line that says the app waits, and the line that says the app is reconnecting as a status. A control with no words carries a tooltip and an accessible name. The app has no shortcuts of its own: the keys are those that the board lists, and the system's own.
+- Why: the app is used without a pointer as it is with one (`Desk-02-Keyboard.dc.html`, ADR-0016).
+- Check: `review`.
+
+### UI-11 The window meets the accessibility bar
+The accessibility bar is Levels A and AA of version 2.2 of the Web Content Accessibility Guidelines (WCAG), as clause 11 of the European standard EN 301 549, version 4.1.1, applies them to software that is no web page, but for success criterion 1.4.10, Reflow, which the bar leaves out (ADR-0016). A screen breaks no success criterion of the bar. Each state of a screen that a window test draws passes the automated accessibility check that the repository sets up, and a rule of that check is turned off only on a line that says why. The repository claims no conformance to the bar: no person has tested the client with a screen reader.
+- Why: the owner set this bar, to be built to and checked by tests, and an automated check finds only a part of what the criteria ask (ADR-0016).
+- Check: `review`.
+
+### UI-12 Dates and times follow the device's region, in one format
+A screen shows a date or a time through the one function for it, which formats it as the device's region does, in the same form in a list, in details and in a field.
+- Why: a date reads the same wherever it stands (`Desk-01-Window.dc.html`).
+- Check: `review`.
