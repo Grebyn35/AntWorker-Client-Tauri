@@ -10,7 +10,7 @@ The standards of the Open Worldwide Application Security Project (OWASP) were re
 
 - **The Application Security Verification Standard (ASVS), version 5.0.0,** "defines security requirements for web applications and services". It has no requirement about an installer, the signature of an update, a system's store of secrets, or what passes between a program and its window.
 - **The Mobile Application Security Verification Standard (MASVS), version 2.1.0,** "is designed to evaluate the security of mobile apps".
-- **The Thick Client Application Security Verification Standard (TCASVS), version 5.0.2,** "covers security requirements specific to thick client applications — software that executes locally on user-controlled endpoints", and names desktop applications on Windows, macOS and Linux among them. Its tables hold 132 requirements: 71 at Level 1, 50 at Level 2 and 11 at Level 3. It calls Level 1 "the minimum security standard that all thick client applications should achieve", and Level 2 "appropriate for applications that handle sensitive data (PII, financial data, health records), operate in enterprise environments, or face a moderately capable adversary". Level 3 is for an app on a device whose system can't be trusted. The standard is an incubator project of OWASP, and 73 of its requirements are marked as new in this version. None of its requirements names a webview, or a sign-in through a provider.
+- **The Thick Client Application Security Verification Standard (TCASVS), version 5.0.2,** "covers security requirements specific to thick client applications — software that executes locally on user-controlled endpoints", and names desktop applications on Windows, macOS and Linux among them. Its tables hold 132 requirements: 71 at Level 1, 50 at Level 2 and 11 at Level 3. It calls Level 1 "the minimum security standard that all thick client applications should achieve", and Level 2 appropriate for applications that "handle sensitive data", such as personal, financial or health data, "operate in enterprise environments, or face a moderately capable adversary". Level 3 is for an app on a device whose system can't be trusted. The standard is an incubator project of OWASP, and 73 of its requirements are marked as new in this version. None of its requirements names a webview, or a sign-in through a provider.
 
 RFC 8252, a best current practice of the Internet Engineering Task Force (IETF), says how an app that is installed on a device signs in through a provider: in the system's browser, with the answer taken on a loopback address, and with a proof key for the code exchange.
 
@@ -32,7 +32,7 @@ The alternatives were:
 
 - The bar is one version of the standard. Taking a newer version is a change of the bar, and the owner's.
 - The standard is young. If it changes or ends, the version that the bar names stays the list.
-- The steps of the plan carry what Level 2 asks beyond the rules: a threat model that is kept current, a list of what each release is built from, static analysis in CI, and tests that feed random input to the code that reads what comes from outside.
+- Level 2 asks for more than the rules of the code hold: among it a threat model that is kept current, a list of what each release is built from, static analysis in CI, and tests that feed random input to the code that reads what comes from outside. Each is a requirement with its place in the map (SEC-16).
 - A product that supplies a certificate meets the requirements that the template leaves out for the lack of one.
 
 ## Status

@@ -17,7 +17,7 @@ The alternative was to keep `design/` in the release candidate, so that a produc
 The plan's last step deletes `design/` whole: the export, the kit, the license texts and its README. It does so in the change that deletes the plan and the comparison with the kit's previews.
 
 - **Until that step, everything that reads `design/` keeps it:** the specs, the rules that name a board, the reviews, and the comparison with the kit's previews.
-- **The same change rewrites what names `design/`.** Each spec loses its Boards section. The rules and the documents that name a board, or say how a gap in the design is handled, are rewritten so that they say in their own text what the board gave them, but for the ADRs, which keep their text once they are accepted (DOC-10).
+- **The same change rewrites what names `design/`.** Each spec loses its Boards section. The rules and the documents that name a board, or say how a gap in the design is handled, are rewritten so that they say in their own text what the board gave them, but for the architecture decision records (ADRs), which keep their text once they are accepted (DOC-10).
 - **What the app ships of the kit stays.** The tokens' values, the typefaces and the license notices of what the app is built from are in the client's own source and in its installers (ADR-0011, ADR-0017), and no part of `design/`.
 
 ## Consequences

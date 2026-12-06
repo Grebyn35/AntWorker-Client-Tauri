@@ -22,22 +22,22 @@ The alternatives were:
 
 ## Decision
 
-- **One command sends any operation of the copy of the contract.** The window names the operation, with parameters and a body in types that are made from the copy. The shell's one client sends it, and sends nothing that is not an operation of the copy (ARCH-03, ARCH-04).
-- **The shell adds what it alone holds to a request, and keeps what it alone may hold of an answer:** the session's tokens, the device's name and ID, and the device tokens (SEC-01, SEC-02).
-- **A request ends for the window as an answer or as one failure value,** of three kinds: a refusal, no answer, and an answer that the copy doesn't document (ARCH-05). What the copy doesn't hold is passed over (ARCH-07).
+- **One command sends any operation of the copy of the contract.** The window names the operation, with parameters and a body in types that are made from the copy. One module of the shell sends it, and sends the API nothing that is not an operation of the copy (ARCH-03, ARCH-04).
+- **The shell adds what it alone holds to a request:** the session's access token, the device's name and ID, and the device tokens. **It keeps what it alone may hold of an answer:** the session's tokens and a device token (SEC-01, SEC-02).
+- **A request ends for the window as an answer or as one failure value,** of three kinds: a refusal, no answer, and an answer that is no problem and that the copy doesn't document (ARCH-05). What the copy doesn't hold is passed over (ARCH-07).
 - **The session's time is the shell's.** One part of the shell decides when the tokens are refreshed. The device's clock ends no session, and a refresh that comes late is made good when the API refuses the request, by a refresh and one more try (ARCH-08).
-- **The window asks the network for nothing,** its pictures included (ARCH-02), loads its own code alone (SEC-03), and is granted each command by its name (SEC-04).
+- **The window asks the network for nothing.** A picture that the API serves comes to it as the answer of a command (ARCH-02). It loads its own code alone (SEC-03), and no command is granted to it in a group (SEC-04).
 - **The code is laid out by area in both halves:** `src-tauri/src/<area>/` and `src/<area>/`. An area is used through its index file, the uses between areas follow a short list, and one composition file in each half names the areas (ARCH-09 to ARCH-12).
-- **What a screen offers is read from the contract's own marks.** One function says whether the person may send an operation, from the operation's `x-access` and `x-permission` in the copy, and no screen names a permission (UI-04).
-- **A general refusal is answered once.** The refusals that many operations can give are answered by the shell, or by one area, for every operation (UI-06), and an area's spec has no behavior for a refusal that another area answers (DOC-14).
+- **What a screen of a workspace offers is read from the contract's own marks.** One function says whether the person may send an operation there, from the operation's `x-permission` in the copy, and no screen names a permission (UI-04).
+- **A general refusal is answered once.** The refusals that many operations can give are answered by the shell, or by one area, for every operation (UI-06), and the spec of the area that answers one has the behaviors for it (DOC-14).
 
-Of the five problems, the first two are settled by the session's time being the shell's, and the last two by what the window is refused. The third is settled without a log file, which ADR-0005 left out: on each of the systems, the shell writes its log where the terminal that started the app shows it, also where a build has no console of its own. An app that is started any other way leaves no log on the device.
+Of the five problems, the first two are settled by the session's time being the shell's, and the last two by what the window is refused. The third is not settled by this decision. ADR-0005 left a log file out, so a log is read where the app is started from a terminal, and what a build with no console of its own needs for that is found when the third step of [the plan](../plan.md#the-steps) makes the first such build.
 
 ## Consequences
 
 - An area that needs nothing new of the device is written in the window alone, and its operations are typed from the copy.
 - The client can send nothing that the copy lacks, so using what an API adds starts with taking the newer contract (ADR-0002).
-- The shell understands an answer only where it must: a problem, and an answer that brings tokens. What an answer means for a screen is the window's.
+- The shell reads an answer only where its own work needs it, as it needs a problem, the tokens of an answer that brings them, and the addresses that the capabilities give (SEC-07). What an answer means for a screen is the window's.
 - A spec, its code in each half, and its tests are found by the area's name.
 - A product that deletes an area deletes its directories and its place in the composition files (ADR-0010).
 

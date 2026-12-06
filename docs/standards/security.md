@@ -2,13 +2,13 @@
 
 The security bar is Level 2 of version 5.0.2 of the Thick Client Application Security Verification Standard (TCASVS) of the Open Worldwide Application Security Project (OWASP), but for the requirements that it leaves out (ADR-0015). That standard is written for a program that is installed on a device, and it says nothing of a window that draws web content, or of signing in through a provider. SEC-03 to SEC-05 hold the window, and SEC-08 holds a provider's sign-in to RFC 8252, the best current practice for an app that is installed on a device.
 
-These rules cover what every area relies on. The threat model, and the map of each requirement of the bar to the rules and the behaviors that meet it, are in `docs/operations/`, and the map says which requirements the bar leaves out, each with its reason.
+These rules cover what every area relies on. Where a rule guards a duty of [On the device](../plan.md#on-the-device), that line says what the app does, and the rule says what holds for the code. The threat model and the map of the bar's requirements are in `docs/operations/` (SEC-16).
 
 ## Secrets
 
-### SEC-01 Secrets are kept in the system's store of secrets alone
-The session's tokens and the device tokens are kept in the system's store of secrets, and in no file of the app's. In the shell's memory a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
-- Why: the system's store is where a system keeps what must stay secret, and a copy of the app's files holds none (ADR-0005, ADR-0015).
+### SEC-01 A secret is written to no file, and its memory is cleared
+The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's memory a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
+- Why: the secrets are kept where the line Secrets of [On the device](../plan.md#on-the-device) says, so a copy of the app's files holds none (ADR-0005, ADR-0015).
 - Check: `review`.
 
 ### SEC-02 No secret reaches the window
@@ -18,14 +18,14 @@ No answer of a command and no message carries a session's token or a device toke
 
 ## The window
 
-### SEC-03 The window loads the app's own code alone
-The window's content policy allows scripts from the app's own files alone: no inline script, and no text that is run as code. It allows styles and typefaces from the app's own files, and pictures from those files and from the shell. It names no host. The one exception is a development build, whose policy may also name the development server's loopback address.
-- Why: text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
+### SEC-03 The content policy lets the window load the app's own files, and nothing from the network
+The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a development build, whose policy may also name the development server's loopback address.
+- Why: the policy is what holds the line The window's limits of [On the device](../plan.md#on-the-device): text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
 - Check: `review`.
 
-### SEC-04 Commands are granted by name, and check what they are sent
-The window is granted each command by its name, and no group of commands under one grant. The shell holds no command that no code of the window sends. A command treats what the window sends it as input from outside (SEC-09).
-- Why: a window can do no more than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
+### SEC-04 No command is granted in a group, and a command checks what it is sent
+No grant gives the window a group of commands at once. The shell holds no command that no code of the window sends. A command treats what the window sends it as input from outside (SEC-09).
+- Why: the window is granted its commands one by one ([On the device](../plan.md#on-the-device)), so that it can ask no more of the device than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
 - Check: `review`.
 
 ### SEC-05 What the API gave is put into the page as text
@@ -46,8 +46,8 @@ The shell opens in the system's browser only an address that the capabilities ga
 - Check: `review`.
 
 ### SEC-08 A provider's sign-in follows RFC 8252
-A provider's sign-in opens the provider's page in the system's browser, and never inside the app. With its request to the provider it sends the two values that RFC 8252 names for an installed app: a code challenge of the method `S256`, made from a random verifier, and a random `state`, each made for that one sign-in. It listens on a loopback address alone, for that sign-in alone, takes only the one request whose path and `state` are its own, and stops listening when that request has come, when the person gives up, or when its time runs out.
-- Why: the listener is open to every program on the device while it listens (ADR-0005), and RFC 8252 says what an installed app does about that.
+A provider's sign-in never opens the provider's page inside the app. With its request to the provider it sends the two values that RFC 8252 names for an installed app: a code challenge of the method `S256`, made from a random verifier, and a random `state`, each made for that one sign-in. Its listener takes only the request whose path and `state` are its own, and stops listening when that request has come, when the person gives up, or when its time runs out.
+- Why: the listener of [On the device](../plan.md#on-the-device)'s line A provider's sign-in is open to every program on the device while it listens (ADR-0005), and RFC 8252 says what an installed app does about that.
 - Check: `review`.
 
 ## What comes from outside
@@ -59,8 +59,8 @@ Code reads what comes from outside the app by parsing it into a type, and uses t
 
 ## Updates
 
-### SEC-10 An update is installed only when its signature is checked
-The app installs an update only after it has checked the update's signature against the public key that it was built with, and asks for updates over HTTPS alone. No setting of a build and no code path skips the check.
+### SEC-10 No build and no code path skips the check of an update's signature
+No setting of a build and no code path lets the app install an update whose signature it has not checked against the public key that it was built with. The app asks for updates over HTTPS alone, but a build that a check installs where it runs (ADR-0004), which may ask a loopback address.
 - Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
 - Check: `review`.
 

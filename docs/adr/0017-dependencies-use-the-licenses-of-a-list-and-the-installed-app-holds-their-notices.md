@@ -16,7 +16,7 @@ A Tauri app can't be built on those eight alone. On 2026-12-06 a scratch app out
 
 The two typefaces that the client takes of the kit are under the SIL Open Font License 1.1, OFL-1.1 (ADR-0003).
 
-Each of these four licenses lets its part be passed on inside a closed product. MPL-2.0 asks one thing more than its notice: that changes to its own files stay open.
+Each of these four licenses lets its part be passed on inside a closed product. MPL-2.0 asks two things more than its notice. Changes to its own files stay under it. And whoever passes the files on in a built form "must inform recipients of the Executable Form how they can obtain a copy of such Source Code Form".
 
 Every one of the licenses asks that its text, and where it has them its notices, go with a copy. The license of the typefaces lets them be bundled with software "provided that each copy contains the above copyright notice and this license". The MIT license asks that its notice "be included in all copies or substantial portions". The Apache License asks a redistribution for a copy of the license, and of a `NOTICE` file where the work has one. An installer is such a copy.
 
@@ -25,14 +25,14 @@ The alternative was a list with MPL-2.0 and OFL-1.1 alone beside the eight, whic
 ## Decision
 
 - **A dependency is under a license of the list:** MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0, and OFL-1.1 for a typeface (CODE-11). Any other license is a change of the list, and the owner's.
-- **The installed app holds the license text and the notices of every third-party part that it is built from or carries** (CODE-12): the dependencies of both halves that reach the app, the typefaces, the icons, and the kit that the tokens and the components come from.
+- **The installed app holds the license text and the notices of every third-party part that it is built from or carries** (CODE-12): the dependencies of both halves that reach the app, the typefaces, the icons, and the kit that the tokens and the components come from. For a part under MPL-2.0 they say where its source is had.
 
 ## Consequences
 
-- The client changes no file of a crate that is under MPL-2.0, so that license asks nothing of it beyond the notice.
-- The list holds for what a build compiles or bundles into the app. A tool that only runs while the app is built reaches no installer, and the list doesn't bind it.
+- The client changes no file of a crate that is under MPL-2.0, so that license asks of it the notice, and the word of where the crate's source is had.
+- The list holds for each crate that a build of the shell compiles, a crate that only runs during the build among them, and for each package whose code the window's bundle holds. A package that only runs while the window is built reaches no bundle, and the list doesn't bind it.
 - What one kind of installer carries beyond what the app is built from, such as libraries of the system, is known once the third step of [the plan](../plan.md#the-steps) builds the installers. CODE-12 covers it, and a license of it that asks more than its notice comes to the owner then.
-- The notices in an installer are made from what the build resolved, and not from `design/licenses/`, which the app's build doesn't read (ADR-0011).
+- The notices in an installer come from two places: what the build resolved, for the dependencies, and the license texts that the client's own source holds beside what it took of the kit, for the typefaces, the icons and the kit. None comes from `design/licenses/`, which the app's build doesn't read (ADR-0011).
 
 ## Status
 

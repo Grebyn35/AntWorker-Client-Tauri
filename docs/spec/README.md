@@ -14,7 +14,7 @@ An area's spec is written from three lists, each read whole before the first beh
 
 DOC-14 says which behaviors a spec has from each list. Where no board draws a state or an answer of the area, the standards README says what the working session does ([A gap in the design](../standards/README.md#a-gap-in-the-design)).
 
-An area that holds no operation and no frame has only the third list, and what the plan says of it.
+An area that holds no operation and no frame has only the third list, and what the plan says of it. An area that UI-06 gives a general refusal to answer writes its spec from that too, whichever area's operations document the refusal (DOC-14).
 
 ## Sections
 

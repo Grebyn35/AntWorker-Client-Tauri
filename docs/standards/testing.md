@@ -41,7 +41,7 @@ A test replaces nothing of the code that its level names as real. What stands in
 
 - an API, for which the stand-in API answers on a loopback address (TEST-04);
 - the shell, in a window test, for which a stand-in answers the bridge's commands and sends its messages;
-- the device: the system's store of secrets, its browser, its file picker and its clipboard, each behind the one module of the shell that reaches it;
+- the device: the system's store of secrets, its browser, its file picker and its clipboard;
 - a provider, for which a stand-in answers on a loopback address;
 - the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009).
 - Why: a test that replaces the code under test proves the replacement (ADR-0018).
@@ -60,7 +60,7 @@ A test passes or fails by the code under test alone. It never waits for a length
 - Check: `review`.
 
 ### TEST-06 A test reads what a person, or the API, would meet
-A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent the stand-in API, and what it told the window. No test reads a value that is private to the code.
+A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent or wrote to what is outside it: the stand-in API, the window, and what stands in for the device, such as the store of secrets. No test reads a value that is private to the code.
 - Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong.
 - Check: `review`.
 

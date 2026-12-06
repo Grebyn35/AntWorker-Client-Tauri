@@ -17,7 +17,7 @@ The alternatives were:
 ## Decision
 
 - **Three levels:** a shell test runs the shell's code with no window, a window test runs the window's code with the shell stood in for at the bridge, and an app test runs the built app. A behavior is proven at the first of them that holds everything that its statement names (TEST-02).
-- **A stand-in replaces only what is outside the code under test:** an API, the shell in a window test, the device in a shell test, a provider, and the place that serves updates (TEST-03).
+- **A stand-in replaces only what is outside the code under test:** an API, the shell in a window test, the device, a provider, and the place that serves updates (TEST-03).
 - **What stands in for an API answers what the copy of the contract documents.** Each answer and each frame that a test gives the client's code is checked against the copy, and so is each request that the code sends. A test that proves what the client does with an answer that the contract doesn't document says so (TEST-04).
 - **What the tests of a behavior hold is read from its statement,** by a closed list of the kinds of part that a statement has (TEST-01).
 

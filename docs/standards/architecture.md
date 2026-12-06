@@ -10,32 +10,38 @@ One module of the window, the bridge, in `src/shell/`, sends commands to the she
 - Check: `review`.
 
 ### ARCH-02 The window asks the network for nothing
-The window's code makes no request to any host, and loads no script, style, typeface or picture from one. What a screen shows of the API's, a picture among it, comes through the shell. The one exception is a development build, whose window may load the window's own code from a development server on a loopback address.
+The window's code makes no request to any host, and loads no script, style, typeface or picture from one. What a screen shows of the API's, a picture among it, comes to it as the answer of a command, through the bridge (ARCH-01). The one exception is a development build, whose window may load the window's own code from a development server on a loopback address.
 - Why: one place holds the API's address, the session's tokens and the network's settings, and the window can be refused every address (ADR-0005).
 - Check: `review`.
 
-### ARCH-03 One client of the shell sends every request to the API
-One module of the shell, in `src-tauri/src/shell/`, sends every request to the API. No other code of the shell builds a request to the API, or holds the API's address.
+### ARCH-03 One module of the shell sends every request to the API
+One module of the shell, the sender, in `src-tauri/src/shell/`, sends every request to the API. No other code of the shell builds a request to the API, or holds the API's address.
 - Why: the address, the session's token on a request and the tries of a request that fails on its way are each in one place (ADR-0013).
 - Check: `review`.
 
 ### ARCH-04 A request names an operation of the copy of the contract
-The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the shell's client sends no request to the API that is not an operation of the copy.
+The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the sender sends no request to the API that is not an operation of the copy.
 - Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check.
 - Check: `review`.
 
 ### ARCH-05 A request ends for the window as an answer or as one failure value
-A command that sends an operation gives the window the answer of a success, or a failure value of one type, whose kinds are a refusal, no answer, and an answer that the copy of the contract doesn't document for the operation, which an answer with a field more than the copy documents is not (ARCH-07). A refusal holds the problem's status, its code, its trace ID, and its field errors where the problem has them. No failure reaches the window as a text to be read apart.
+A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has three kinds:
+
+- a refusal, which is an answer whose body is a problem, whatever its code, with the problem's status, its code, its trace ID, and its field errors where it has them;
+- no answer, where the request reached no API, or its answer never came;
+- an answer that is no problem, and that is not a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents is still the answer that the copy documents (ARCH-07).
+
+No failure reaches the window as a text to be read apart.
 - Why: every screen meets the same three kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013).
 - Check: `review`.
 
 ### ARCH-06 Code decides by a refusal's code
-Code that decides what to do with a refusal reads its `code`, and its status where the code is one that the copy of the contract doesn't list. It never reads a problem's `title` or `detail`, or a field error's `message`.
+Code that decides what to do with a refusal reads its `code`. It never reads a problem's `title` or `detail`, or a field error's `message`.
 - Why: the contract says of those texts that they are for humans, and that clients act on the code.
 - Check: `review`.
 
 ### ARCH-07 What the copy of the contract doesn't hold is passed over
-A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy doesn't list is treated as its status alone says.
+A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy lists for no operation is shown as a failure with nothing to fix (UI-05).
 - Why: the client works with every API that serves the contract, also one that serves a newer contract with more in it, and what an API adds reaches no person until a change of the client takes the newer contract (ADR-0002).
 - Check: `review`.
 
@@ -47,7 +53,7 @@ The `startup` area's part of the shell alone decides when the session's tokens a
 ## Areas
 
 ### ARCH-09 An area's code is in the directory named for it
-The code of an area is in `src-tauri/src/<area>/` and in `src/<area>/`, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), and what a tool generates or the build needs, such as the types that are made from the copy of the contract.
+The code of an area is in the area's directory of each half, which [The code, by area](../architecture.md#the-code-by-area) places, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), and what a tool generates or the build needs, such as the types that are made from the copy of the contract.
 - Why: a spec, its code and its tests are found by one name, and a product may delete an area by hand (ADR-0010).
 - Check: `review`.
 
@@ -62,14 +68,14 @@ An area uses another area only as the list in [The code, by area](../architectur
 - Check: `review`.
 
 ### ARCH-12 One composition file in each half names the areas
-Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows.
-- Why: `navigation` names no screen's area, and taking an area out is one directory and one place in one file (ADR-0010).
+Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area answers for another, which the list of ARCH-11 doesn't let that other area use, reaches it through the composition file of its half too.
+- Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010).
 - Check: `review`.
 
 ## What the window holds
 
 ### ARCH-13 What the API gave is held in one place
-Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Only an answer or a frame changes it there, a screen that shows it reads it from there and keeps no copy of its own, and all of it is dropped when the session ends.
+Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
 - Why: two screens that show one thing never disagree, a frame changes every one of them at once, and the next person to sign in on the device meets nothing of the last one's.
 - Check: `review`.
 
