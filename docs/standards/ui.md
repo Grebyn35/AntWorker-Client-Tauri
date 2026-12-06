@@ -1,6 +1,6 @@
 # Screen rules (`UI`)
 
-What holds for every screen: where its look comes from, what it offers, how it answers, how it moves, and how it is used without a pointer. Most of these rules come from boards of the design, and [What a screen is built from](../architecture.md#what-a-screen-is-built-from) lists the general boards with their homes. A rule that names a board takes from the board what the rule's own text says, and how a screen looks beside its boards stays the owner's to accept (ADR-0006).
+What holds for every screen: where its look comes from, what it offers, how it answers, how it moves, and how it is used without a pointer. Most of these rules come from boards of the design, and [What a screen is built from](../architecture.md#what-a-screen-is-built-from) lists the general boards with their homes. A rule that names a board takes from the board what the rule's own text says, and how a screen looks beside its boards stays the owner's to accept (ADR-0006). What these rules say of a screen holds for the window's frame too.
 
 ## Look and words
 
@@ -44,12 +44,12 @@ The trace reference is the trace ID of the refusal, shown shortened, with a cont
 - Why: a person learns once where to look for each kind of answer (`Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
-### UI-06 A general refusal has one answer on every operation that documents it
-Where a screen's code sent the request, each general refusal of the contract is answered the same way for every operation that documents it:
+### UI-06 Each general refusal has one answer
+Each general refusal of the contract has the answer that this rule gives it, on every operation that documents it. Some are answered before the code that sent the request learns of them, whoever sent it:
 
 | Refusal | Answered by | What the app does |
 |---|---|---|
-| `request.access_token_expired` | `startup` | Answered in the shell, as ARCH-08 says. No screen learns of it |
+| `request.access_token_expired` | `startup` | Answered in the shell, as ARCH-08 says. Where the API refuses the request that was sent again in the same way, that refusal is treated as `request.internal_error` is |
 | `request.unauthenticated` | `startup` | The session has ended. The shell removes its tokens, and Sign in opens with a line that says why |
 | `request.email_unverified`, `request.second_factor_setup_required` | `startup` | The session is read again, and where the account owes a step, that step opens |
 | `request.reauthentication_required` | `sign_in` | The dialog that proves who the person is opens. Once it passes, the request is sent again by itself |
@@ -57,14 +57,21 @@ Where a screen's code sent the request, each general refusal of the contract is 
 | `request.not_found` | `workspaces` | The person's workspaces are read again. Where the open one is gone, the next one opens, with a toast that stays |
 | `request.feature_disabled` | `startup` | The capabilities are read again, and what belongs to a feature that is off goes (UI-04) |
 | `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed address that has not expired, or with the session's access token |
-| `request.rate_limited` | `shell`, then the screen | The shell tries the request again as [On the device](../plan.md#on-the-device) says of a request that fails on its way. Where its tries end, a line under the button that sent the request says when the person can try again, and the button waits until then |
-| `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell`, then the screen | The shell tries the request again in the same way. Where its tries end, the screen shows a failure with nothing to fix (UI-05) |
-| `request.invalid_fields` | The screen | Something to fix (UI-05): each field error is said beside the field that it names |
-| `request.precondition_failed` | The screen | The thing that the request would have changed is read again, and shows what it holds now |
-| `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large` | The screen | A failure with nothing to fix (UI-05) |
+| `request.rate_limited`, `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell` | The shell tries the request again as [On the device](../plan.md#on-the-device) says of a request that fails on its way. Where its tries end, the refusal comes back to the code that sent the request |
 
-A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). Where `shell` answers first and the screen then, the tries are in the `shell` spec, and what the screen shows once they end is a behavior of the screen's own area. A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area. A request that the shell sends by itself, such as the refresh of the tokens, the stream and the telemetry, is no screen's: the spec of the area that sends it states what the app does with each refusal (DOC-14).
-- Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (`Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
+The other general refusals come back to the code that sent the request. Where a control of a screen sent it, the screen shows them so:
+
+| Refusal | What the screen shows |
+|---|---|
+| `request.invalid_fields` | Something to fix (UI-05): each field error is said beside the field that it names |
+| `request.rate_limited`, once the shell's tries end | A line under the button that sent the request says when the person can try again, and the button waits until then |
+| `request.precondition_failed` | The thing that the request would have changed is read again, and shows what it holds now |
+| `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large`, and `request.timed_out`, `request.overloaded`, `request.unavailable` and `request.idempotency_key_in_flight` once the shell's tries end | A failure with nothing to fix (UI-05) |
+
+Where no control sent the request, as when an area reads something by itself, and when the shell refreshes the tokens, holds the stream or sends telemetry, the spec of the area that sent it states what the app does with a refusal that comes back (DOC-14).
+
+A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). A behavior of the area that sent a request may say more of one of these refusals for one operation, from a board of that area.
+- Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (ADR-0013, `Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
 ### UI-07 A confirmation is asked only where one step can't put things back
@@ -95,6 +102,6 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format
-A screen shows a date or a time through the one part of `src/components/` that formats it as the device's region does, in the same form in a list, in details and in a field.
+A screen shows a date or a time through the one function for it, in `src/shell/`, which formats it as the device's region does. A date or a time reads in the same form in a list, in details and in a field.
 - Why: a date reads the same wherever it stands (`Desk-01-Window.dc.html`).
 - Check: `review`.

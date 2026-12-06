@@ -45,7 +45,7 @@ These are the only documents:
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, and the list of what the client leaves unused of it (ADR-0002), are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, the list of what the client leaves unused of it (ADR-0002), and the list of the advisories that don't touch the app (SEC-12) are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 

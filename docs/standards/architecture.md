@@ -41,7 +41,7 @@ Code that decides what to do with a refusal reads its `code`. It never reads a p
 - Check: `review`.
 
 ### ARCH-07 What the copy of the contract doesn't hold is passed over
-A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy doesn't list for the operation that it answers is shown as a failure with nothing to fix (UI-05).
+A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy doesn't list for the operation that it answers is treated as `request.internal_error` is (UI-06), and so is an answer of ARCH-05's third kind.
 - Why: the client works with every API that serves the contract, also one that serves a newer contract with more in it, and what an API adds reaches no person until a change of the client takes the newer contract (ADR-0002).
 - Check: `review`.
 
@@ -59,7 +59,7 @@ The code of an area is in the area's directory of each half, which [The code, by
 
 ### ARCH-10 An area is used through its index file alone
 Code outside an area's directory uses the area only through the directory's index file, and reaches no other file of it.
-- Why: what an area offers the others is read in one file, and the rest of it changes freely.
+- Why: what an area offers the others is read in one file, and the rest of it changes freely (ADR-0013).
 - Check: `review`.
 
 ### ARCH-11 Uses between areas follow the list
@@ -68,7 +68,7 @@ An area uses another area only as the list in [The code, by area](../architectur
 - Check: `review`.
 
 ### ARCH-12 One composition file in each half names the areas
-Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal or showing a dialog, reaches it through the composition file of its half too.
+Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal, showing a dialog or giving what it holds, reaches it through the composition file of its half too.
 - Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010).
 - Check: `review`.
 

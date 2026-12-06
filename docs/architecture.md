@@ -33,7 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
 
-Some refusals never reach the screen whose request they answer: the shell, or one area, answers them for every operation that documents them (UI-06).
+Some refusals never reach the code that sent the request: the shell, or one area, answers them (UI-06).
 
 ## The session
 
@@ -62,7 +62,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, and the plain line that says an update is ready, until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, the function that formats a date or a time as the device's region does, and the plain line that says an update is ready, until the screens that show an update are built |
 | `startup` | The session and its refresh, and the stream | The start-up screen, what the window knows of the session, the capabilities, and the frames' way to the areas |
 | `sign_in` | A provider's sign-in, the device's name and ID, and the device tokens | Its screens |
 | `navigation` | None | The window's frame around every screen, and what the person chose on this device |
@@ -80,7 +80,7 @@ An area is used from outside its directory through its index file alone (ARCH-10
 - `members`, `invitations` and `workspace_files`, whose screens are of a workspace, may also use `workspaces`, which holds the open workspace.
 - The composition file of a half may use each area of that half.
 
-An area's pages, and what it puts into the window's frame, such as its entry in the sidebar, reach `navigation` through the window's composition file. What one area does for another goes through a composition file too, as `sign_in` answers a refusal that asks for proof of who the person is (UI-06), and as `startup` refreshes the tokens for the sender (ARCH-08). ARCH-12 is the rule for both.
+An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is (UI-06) reaches the area whose request was refused in the same way. ARCH-12 says what goes that way.
 
 The area `shell` is not the half of that name: it is one of the areas that [the plan](plan.md#the-areas) lists, with a part in each half.
 
@@ -116,7 +116,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `Dlg-01-In-the-window.dc.html` | None | `components`: a dialog opens inside the window, over a backdrop |
 | `Dlg-06-Confirmations.dc.html` | UI-07: when a confirmation is asked, what it says, and how it ends | Each confirmation that it draws, in the area whose action it confirms |
 | `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
-| `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action it follows |
+| `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action it follows. `invitations`: the state that it draws of the dialog that invites someone |
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
@@ -191,6 +191,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Person | Whoever uses the app |
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
+| Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
 | Refusal | An answer of the API whose body is a problem |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
@@ -211,3 +212,4 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Window | The half of the app that draws the screens, written in TypeScript, and the one window of the system that shows it |
 | Window's frame | What the window shows around every screen: the sidebar, and what opens from it |
 | Workspace | What a product's users share: its members, each with a role, and what belongs to it, such as its files |
+| `x-access` | The mark that the contract puts on each operation for who may send it: anyone (`public`), a signed-in user (`user`), a member of the workspace (`workspace`) or a superadmin (`superadmin`) |
