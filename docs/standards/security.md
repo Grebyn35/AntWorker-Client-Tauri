@@ -19,7 +19,7 @@ No answer of a command and no message carries a session's token or a device toke
 ## The window
 
 ### SEC-03 The content policy lets the window load the app's own files, and nothing from the network
-The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a development build, whose policy may also name the development server's loopback address.
+The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address.
 - Why: the policy is what holds the line The window's limits of [On the device](../plan.md#on-the-device): text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
 - Check: `review`.
 

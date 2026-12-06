@@ -45,7 +45,7 @@ These are the only documents:
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind. The copy of the contract, and the list of what the client leaves unused of it (ADR-0002), are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, and the list of what the client leaves unused of it (ADR-0002), are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `review`.
 
@@ -109,7 +109,7 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 ### DOC-14 A spec covers what its area is built from
 [The plan](../plan.md#the-steps) gives each area but `components` an issue of its own in its seventh step, under which the area is built whole. The review of that issue holds the area's spec to this:
 
-- It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. Two things are excepted. An operation or a frame that the list of what the client leaves unused names has no behavior (ADR-0002). A general refusal that UI-06 gives another area to answer has its behaviors in that area's spec, once for every operation that documents it.
+- It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. Two things are excepted. An operation or a frame that the list of what the client leaves unused names has no behavior (ADR-0002). What UI-06 gives another area to answer of a general refusal has its behaviors in that area's spec, once for every operation that documents the refusal.
 - It has a behavior for each state that a board draws of the area. Of the states that a board draws of another area, or of no one area, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
 - Where a screen depends on a feature of the API's capabilities, the spec has a behavior for what the screen shows while the feature is off, beside those for what it shows while it is on (ADR-0010).
 - The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.

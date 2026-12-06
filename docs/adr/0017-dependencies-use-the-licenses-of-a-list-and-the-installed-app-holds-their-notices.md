@@ -30,7 +30,7 @@ The alternative was a list with MPL-2.0 and OFL-1.1 alone beside the eight, whic
 ## Consequences
 
 - While the client changes no file of a crate that is under MPL-2.0, that license asks of it the notice, and the word of where the crate's source is had. A changed file of such a crate would have to stay under that license.
-- The list holds for each third-party crate that a build of the shell compiles, a crate that only runs during the build among them, and for each third-party package whose code the window's bundle holds. A package that only runs while the window is built reaches no bundle, and the list doesn't bind it.
+- The list holds for each third-party crate that a build of the shell compiles, a crate that only runs during the build among them, for each third-party package whose code the window's bundle holds, and for each third-party part that the client holds as its own files. A package that only runs while the window is built reaches no bundle, and the list doesn't bind it.
 - What one kind of installer carries beyond what the app is built from, such as libraries of the system, is known once the third step of [the plan](../plan.md#the-steps) builds the installers. CODE-12 covers it, and a license of it that asks more than its notice comes to the owner then.
 - The notices in an installer come from two places: what the build resolved, for each part that comes as a dependency, and license texts in the client's own source, for each part that the client holds as its own files, such as a component that was taken as source (ADR-0003). None comes from `design/licenses/`, which the app's build doesn't read (ADR-0011).
 

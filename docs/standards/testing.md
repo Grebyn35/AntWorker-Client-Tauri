@@ -61,7 +61,7 @@ A test passes or fails by the code under test alone. It never waits for a length
 - Check: `review`.
 
 ### TEST-06 A test reads what a person, or the API, would meet
-A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent or wrote to what is outside it: the stand-in API, the window, and what stands in for the device, such as the store of secrets. No test reads a value that is private to the code.
+A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent or wrote to what is outside it: the stand-in API, what takes the window's place, what stands in for the device, such as the store of secrets, and a file or the standard output that the shell wrote to. No test reads a value that is private to the code.
 - Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong.
 - Check: `review`.
 

@@ -10,13 +10,13 @@ Outside `src/components/`, no code gives a color, a typeface, a type size, a wei
 - Check: `review`.
 
 ### UI-02 A screen is built from the components
-A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements.
+A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements. The plain line that says an update is ready, which the window shows before the components are built, is plain elements too.
 - Why: nothing is built twice, and what a product changes in a component changes on every screen (ADR-0003, `Desk-03-Built-from.dc.html`).
 - Check: `review`.
 
 ### UI-03 What a person reads is the client's own words
 The words of a screen are written in the client's code. What a screen shows beside them is data: what the API gave, such as a person's name or a provider's name, and what the device or the build gave, such as a file's name or the product's name. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
-- Why: a screen's words are its boards' words (DOC-14), and the contract says of those texts of a problem that clients act on the code.
+- Why: a screen's words are its boards' words (DOC-14), and a problem's texts are no words of a board (ARCH-06).
 - Check: `review`.
 
 ### UI-04 A screen offers only what the person may do
@@ -63,7 +63,7 @@ Each general refusal of the contract is answered the same way for every operatio
 | `request.precondition_failed` | The screen | The thing that the request would have changed is read again, and shows what it holds now |
 | `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large` | The screen | A failure with nothing to fix (UI-05) |
 
-A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area.
+A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). Where `shell` answers first and the screen then, the tries are in the `shell` spec, and what the screen shows once they end is a behavior of the screen's own area. A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area.
 - Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (`Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
@@ -91,7 +91,7 @@ Nothing in the window works by pointer alone: Tab walks it in reading order, the
 
 ### UI-11 The window meets the accessibility bar
 The accessibility bar is Levels A and AA of version 2.2 of the Web Content Accessibility Guidelines (WCAG), as clause 11 of the European standard EN 301 549, version 4.1.1, applies them to software that is no web page, but for success criterion 1.4.10, Reflow, which the bar leaves out (ADR-0016). A screen breaks no success criterion of the bar. Each state of a screen that a window test draws passes the automated accessibility check that the repository sets up, and a rule of that check is turned off only on a line that says why. The repository claims no conformance to the bar: no person has tested the client with a screen reader.
-- Why: the owner set this bar, to be built to and checked by tests, and an automated check finds only a part of what the criteria ask (ADR-0016).
+- Why: an automated check finds only a part of what the criteria ask, so the bar is built to, checked where a test can, and claimed nowhere (ADR-0016).
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format

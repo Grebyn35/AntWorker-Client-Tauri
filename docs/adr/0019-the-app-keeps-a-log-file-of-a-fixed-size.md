@@ -4,9 +4,9 @@
 
 ADR-0005 decided what the app does on the device, and kept one thing of the earlier client that this decision changes: "Logged to the standard output, a panic and the window's uncaught errors among it, and wrote no log file". This decision changes that one point, and leaves the rest of ADR-0005 standing.
 
-The reading of the earlier client left a problem for the architecture to settle (ADR-0013): a log on the standard output is read by nobody where a build has no console of its own. The problem is wider than that build. The standard output is read only by whoever starts the app from a terminal, and a person starts an installed app by its icon.
+ADR-0013 names a problem that the reading of the earlier client left for the architecture: a log on the standard output of a build that has no console of its own. The question is wider than that build. A person starts an installed app by its icon, and no run of this repository's has shown, on any of the three systems, where that leaves what the app writes to the standard output.
 
-The app has one other way to carry a log off the device, its telemetry. It sends that only while the deployment offers it and the person has agreed ([On the device](../plan.md#on-the-device)), and the contract's three telemetry operations take a signed-in user. So a failure at the app's start, or at a sign-in, would leave no trace anywhere.
+The app has one other way to carry a log off the device, its telemetry. It sends that only while the deployment offers it and the person has agreed ([On the device](../plan.md#on-the-device)), and the contract's three telemetry operations take a signed-in user. So no telemetry carries a failure at the app's start, or at a sign-in.
 
 The alternatives were:
 

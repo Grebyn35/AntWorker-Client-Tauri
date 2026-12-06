@@ -86,7 +86,7 @@ The area `shell` is not the half of that name: it is one of the areas that [the 
 
 ## What the window holds
 
-What the API gave, such as a list of members or a profile, is held once in the window, in the area that its operation belongs to, and ARCH-13 says what changes it there and when it is dropped.
+What the API gave, such as a list of members or a profile, is held once in the window: ARCH-13 says in which area, what changes it there, and when it is dropped.
 
 ## What a screen offers
 
@@ -120,7 +120,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
-| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog and a menu scroll |
+| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog, a menu and a popover scroll, and where the toasts sit |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
 | `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`: the component that each drawn part is built from |
 
@@ -199,7 +199,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |
 | Shell | The half of the app that is a program on the device, written in Rust. The area `shell` is another thing, an area with a part in each half |
 | Spec | The document of one area, in `docs/spec/`, which states what the area guarantees as behaviors |
-| Stand-in | A program that answers in a test in the place of something outside the code under test, such as an API |
+| Stand-in | What takes the place, in a test, of something outside the code under test, such as a program that answers as an API would |
 | State | One of the forms that a screen takes, such as loading, failed or empty |
 | Stream | The one connection on which the API sends the app server-sent events (SSE), frame by frame, while a session lasts |
 | Superadmin | A user whom a deployment lets list, create, transfer and delete workspaces, whichever they belong to |

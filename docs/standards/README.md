@@ -8,11 +8,11 @@ A review finding cites the statement that its scope breaks: a rule of these file
 
 | Prefix | File | Covers |
 |---|---|---|
-| `ARCH` | [architecture.md](architecture.md) | The two halves and what passes between them, the areas and the uses between them, what the window holds |
-| `CODE` | [code.md](code.md) | Toolchains, lints, size, names, dependencies and their licenses |
-| `UI` | [ui.md](ui.md) | Screens: their look and words, what they offer, how they answer, motion, keys and accessibility |
-| `SEC` | [security.md](security.md) | The security bar, secrets, the window's limits, what comes from outside, updates, dependencies, privacy |
-| `TEST` | [testing.md](testing.md) | What a test proves, the levels, what stands in |
+| `ARCH` | [architecture.md](architecture.md) | The two halves and what passes between them, the areas and the uses between them, what the window holds, the build |
+| `CODE` | [code.md](code.md) | Toolchains, lints, size, names, dependencies and their licenses, the shape of the code |
+| `UI` | [ui.md](ui.md) | Screens: their look and words, what they offer, how they answer, motion, keys, accessibility and dates |
+| `SEC` | [security.md](security.md) | The security bar, secrets, the window's limits, the network, what comes from outside, updates, privacy, dependencies, disclosure |
+| `TEST` | [testing.md](testing.md) | What a test proves, the levels, what stands in, how tests are written |
 | `DOC` | [docs.md](docs.md) | Documents, comments, architecture decision records (ADRs), changelog |
 
 ## Rule format

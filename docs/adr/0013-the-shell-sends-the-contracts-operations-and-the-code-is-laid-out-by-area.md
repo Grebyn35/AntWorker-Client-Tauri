@@ -10,7 +10,7 @@ The reading of the earlier client for ADR-0005 also left five problems for this 
 
 - It compared the times at which the API said a token expires with the device's own clock, in three places, so a device whose clock is wrong ends a session by itself, or refreshes late.
 - Its timer for refreshing the tokens ran in the window, while the tokens lived in the shell.
-- A log on the standard output is read by nobody where a build has no console, as its release build on Windows had none.
+- Its only log went to the standard output, and its release build for Windows was built without a console.
 - Its window fetched pictures itself, under a content policy that allowed inline scripts and any HTTPS host for pictures.
 - Every one of its 55 commands could be called by the window, with no grant for each.
 
@@ -29,7 +29,7 @@ The alternatives were:
 - **The window asks the network for nothing.** A picture that the API serves comes to it as the answer of a command (ARCH-02). It loads its own code alone (SEC-03), and no command is granted to it in a group (SEC-04).
 - **The code is laid out by area in both halves:** `src-tauri/src/<area>/` and `src/<area>/`. An area is used through its index file, the uses between areas follow a short list, and one composition file in each half names the areas (ARCH-09 to ARCH-12).
 - **What a screen of a workspace offers is read from the contract's own marks.** One function says whether the person may send an operation there, from the operation's `x-permission` in the copy, and no screen names a permission (UI-04).
-- **A general refusal has one answer wherever it comes.** The shell or one area answers some of them for every operation, a screen shows the others in one way, and UI-06 lists each. The spec of an area that answers one for the others has the behaviors for it (DOC-14).
+- **A general refusal has one answer wherever it comes,** which UI-06 lists for each. The shell or one area answers some of them for every operation, and a screen shows each of the others as UI-06 gives it. The spec of an area that answers one for the others has the behaviors for it (DOC-14).
 
 Of the five problems, the first two are settled by the session's time being the shell's, and the last two by what the window is refused. The third is settled by a decision of its own: the app keeps a log file (ADR-0019).
 
