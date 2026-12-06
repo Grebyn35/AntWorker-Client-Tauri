@@ -29,4 +29,4 @@ The plan's last step deletes `design/` whole: the export, the kit, the license t
 
 ## Status
 
-Proposed.
+Accepted.

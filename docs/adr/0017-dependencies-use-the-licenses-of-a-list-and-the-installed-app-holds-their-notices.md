@@ -36,4 +36,4 @@ The alternative was a list with MPL-2.0 and OFL-1.1 alone beside the eight, whic
 
 ## Status
 
-Proposed.
+Accepted.

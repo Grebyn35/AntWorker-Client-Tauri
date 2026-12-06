@@ -43,4 +43,4 @@ Of the five problems, the first two are settled by the session's time being the 
 
 ## Status
 
-Proposed.
+Accepted.

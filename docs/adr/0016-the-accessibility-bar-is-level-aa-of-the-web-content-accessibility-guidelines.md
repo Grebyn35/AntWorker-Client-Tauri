@@ -34,4 +34,4 @@ The alternatives were:
 
 ## Status
 
-Proposed.
+Accepted.

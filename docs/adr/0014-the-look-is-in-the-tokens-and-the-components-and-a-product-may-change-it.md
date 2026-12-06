@@ -27,4 +27,4 @@ The design that ships is the default, and a product may change it.
 
 ## Status
 
-Proposed.
+Accepted.
