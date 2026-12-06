@@ -61,8 +61,8 @@ A dependency is declared once in its half. The commit that adds one says, in its
 - Check: `review`.
 
 ### CODE-11 Dependencies use the licenses of the list
-Each crate that a build of the shell compiles, and each package whose code the window's bundle holds, is under a license of this list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0. A typeface that the app ships may also be under OFL-1.1. A dependency that offers a choice of licenses needs one of them on the list. Any other license needs a rule change, which is the owner's.
-- Why: a product may be closed, so a dependency must ask nothing of the product's own code. Each license of the list asks that its own text and notices go with the app, and MPL-2.0 asks two things more of its own files: that changes to them stay open, and that whoever gets the app is told where their source is had (ADR-0017).
+Each third-party crate that a build of the shell compiles, and each third-party package whose code the window's bundle holds, is under a license of this list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0. A typeface that the app ships may also be under OFL-1.1. A dependency that offers a choice of licenses needs one of them on the list. Any other license needs a rule change, which is the owner's.
+- Why: a product may be closed, so a dependency must ask nothing of the product's own code. No license of the list asks more than that its own text and notices go with the app, but MPL-2.0, which asks two things more of its own files: that changes to them stay open, and that whoever gets the app is told where their source is had (ADR-0017).
 - Check: `review`.
 
 ### CODE-12 The installed app holds the license notices of what it ships
@@ -83,6 +83,6 @@ A failure is handled where it happens, passed on to the caller, or logged. No co
 - Check: `review`.
 
 ### CODE-15 Each half writes its log through one logger
-Code writes to the log through its half's one logger. No code writes to the standard output, or to the webview's console, by itself.
+Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself.
 - Why: what goes into the log is decided in one place, where SEC-11 holds it to what a log may carry.
 - Check: `review`.

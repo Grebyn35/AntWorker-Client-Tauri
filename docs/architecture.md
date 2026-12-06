@@ -62,7 +62,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge |
+| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, and the plain line that says an update is ready, until the screens that show an update are built |
 | `startup` | The session and its refresh, and the stream | The start-up screen, what the window knows of the session, the capabilities, and the frames' way to the areas |
 | `sign_in` | A provider's sign-in, the device's name and ID, and the device tokens | Its screens |
 | `navigation` | None | The window's frame around every screen, and what the person chose on this device |
@@ -80,11 +80,9 @@ An area is used from outside its directory through its index file alone (ARCH-10
 - `members`, `invitations` and `workspace_files`, whose screens are of a workspace, may also use `workspaces`, which holds the open workspace.
 - The composition file of a half may use each area of that half.
 
-An area's pages, and what it puts into the window's frame, such as its entry in the sidebar, reach `navigation` through the window's composition file: the area's index file gives them, and the composition file hands them on (ARCH-12). So `navigation` names no area whose pages it shows.
+An area's pages, and what it puts into the window's frame, such as its entry in the sidebar, reach `navigation` through the window's composition file. What one area answers for another goes through a composition file too, as `sign_in` answers a refusal that asks for proof of who the person is (UI-06), and as `startup` refreshes the tokens for the sender (ARCH-08). ARCH-12 is the rule for both.
 
-The same way serves an area that answers for the others, as `sign_in` answers a refusal that asks for proof of who the person is (UI-06), and as `startup` refreshes the tokens for the sender (ARCH-08). The area that answers gives what answers through its index file, and the composition file of its half hands it to the area that calls it. Neither is a use of one area by the other (ARCH-11).
-
-The area `shell` is not the half of that name: it is the area whose spec states what the app does on the device that belongs to no screen, and it has a part in each half.
+The area `shell` is not the half of that name: it is one of the areas that [the plan](plan.md#the-areas) lists, with a part in each half.
 
 ## What the window holds
 
@@ -122,7 +120,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
-| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes. `navigation`: what scrolls, the widths, and the theme |
+| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog and a menu scroll |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
 | `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`: the component that each drawn part is built from |
 
@@ -142,7 +140,7 @@ Where each duty of [On the device](plan.md#on-the-device) lives in the code, and
 | A provider's sign-in | `src-tauri/src/sign_in/` | `sign_in`, and `security` for adding a provider to an account |
 | The device's name and ID | `src-tauri/src/sign_in/` | `sign_in` |
 | Telemetry | `src-tauri/src/your_data/` | `your_data` |
-| Logs | `src-tauri/src/shell/` | `shell` |
+| Logs | `src-tauri/src/shell/`, and the window's logger in `src/shell/` | `shell` |
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |
 | The window's limits | `src-tauri/src/shell/`, and the build's settings beside it | `shell` |
@@ -150,12 +148,12 @@ Where each duty of [On the device](plan.md#on-the-device) lives in the code, and
 | Files | `src-tauri/src/shell/` | `shell` |
 | The clipboard | `src-tauri/src/shell/` | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |
-| Updates | `src-tauri/src/shell/` | `shell` for what the app does to update. What a person sees of an update is stated by the area whose part of the app `Desk-04-Update.dc.html` draws it in, which for the sidebar and the account menu is `navigation` |
+| Updates | `src-tauri/src/shell/`, and the plain line in `src/shell/` | `shell` for what the app does to update, the plain line among it. What `Desk-04-Update.dc.html` draws of an update is stated by the area whose part of the app the board draws it in, which for the sidebar and the account menu is `navigation` |
 | Installers | The build's settings in `src-tauri/`, and the release job | `shell` |
 
 ## Tests
 
-The tests are at three levels, each with what is real in it and what stands in for the rest (TEST-02, TEST-03). In a test, a stand-in answers in an API's place, and gives the answers that the copy of the contract documents (TEST-04, ADR-0018).
+The tests are at three levels (TEST-02). TEST-03 says what stands in for what is outside the code under test, and TEST-04 what a test may give as an API's answer (ADR-0018).
 
 ## Glossary
 
@@ -173,9 +171,9 @@ The tests are at three levels, each with what is real in it and what stands in f
 | Content policy | What the build tells the window about where it may load scripts, styles, typefaces and pictures from |
 | Contract | The OpenAPI document `openapi.json` that an API publishes: its operations, with their requests, answers and error codes, and the frames of its stream (ADR-0002) |
 | Copy of the contract | The contract as the repository holds it, in `contract/`, which says what the client may use of an API |
-| Development build | A build that a developer runs while working on the client, which no person installs |
+| Development build | A build that no person installs: one that a developer runs while working on the client, or that a test or a check runs |
 | Device token | A value that the API returns to a registration or a sign-in, which the app keeps and sends with a later sign-in |
-| Failure | How a request ends for the window when it doesn't succeed: a refusal, no answer, or an answer that the copy doesn't document |
+| Failure | How a request ends for the window when it doesn't succeed, in one of the three kinds that ARCH-05 names |
 | Feature | A part of what an API offers that a deployment may be without, which the capabilities name as on or off |
 | Field error | One entry of a problem's `errors`: the field of the request that the API refused, and a code that says why |
 | Frame | One event of the stream, with a name that the contract's event catalog lists |
@@ -184,7 +182,9 @@ The tests are at three levels, each with what is real in it and what stands in f
 | Index file | The one file of an area's directory through which code outside the directory uses the area |
 | Kit | The set of components that the design's boards are built with, in `design/kit/` |
 | Loopback address | An address that reaches only the device itself |
+| Member | A user who belongs to a workspace, with a role in it |
 | Message | What the shell tells the window unasked, such as a frame that arrived |
+| Motion class | A named way of moving, such as fading in, which the components' stylesheet defines and a screen's code uses by its name |
 | Operation | One method on one path of the contract, such as `GET /v1/capabilities` |
 | Owed step | A screen before the app that an account must pass: proving its email address, setting up an authenticator app, or accepting the terms of service |
 | Permission | A name, such as `members.read`, that a workspace's answer lists for what the person's role may do there, and that an operation of a workspace names as its `x-permission` |
@@ -192,14 +192,17 @@ The tests are at three levels, each with what is real in it and what stands in f
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
 | Refusal | An answer of the API whose body is a problem |
+| Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
 | Sender | The one module of the shell that sends every request to the API |
 | Session | A person's signed-in state on this device, which the API began at a sign-in and which lasts until it ends there or the person signs out |
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |
 | Shell | The half of the app that is a program on the device, written in Rust. The area `shell` is another thing, an area with a part in each half |
+| Spec | The document of one area, in `docs/spec/`, which states what the area guarantees as behaviors |
 | Stand-in | A program that answers in a test in the place of something outside the code under test, such as an API |
 | State | One of the forms that a screen takes, such as loading, failed or empty |
 | Stream | The one connection on which the API sends the app server-sent events (SSE), frame by frame, while a session lasts |
+| Superadmin | A user whom a deployment lets list, create, transfer and delete workspaces, whichever they belong to |
 | Threat model | The document that lists what could go wrong for the client's security, and which rule or behavior answers each |
 | Token of the kit | A named value of the design, such as a color or a radius, which the components and the screens use by its name |
 | Trace ID | The ID that the API gives each request, which a problem and a frame carry |
@@ -207,3 +210,4 @@ The tests are at three levels, each with what is real in it and what stands in f
 | Webview | The part of a system that draws web content inside an app's window, in which the window's code runs |
 | Window | The half of the app that draws the screens, written in TypeScript, and the one window of the system that shows it |
 | Window's frame | What the window shows around every screen: the sidebar, and what opens from it |
+| Workspace | What a product's users share: its members, each with a role, and what belongs to it, such as its files |

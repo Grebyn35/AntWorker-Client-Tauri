@@ -18,7 +18,7 @@ The two typefaces that the client takes of the kit are under the SIL Open Font L
 
 Each of these four licenses lets its part be passed on inside a closed product. MPL-2.0 asks two things more than its notice. Changes to its own files stay under it. And whoever passes the files on in a built form "must inform recipients of the Executable Form how they can obtain a copy of such Source Code Form".
 
-Every one of the licenses asks that its text, and where it has them its notices, go with a copy. The license of the typefaces lets them be bundled with software "provided that each copy contains the above copyright notice and this license". The MIT license asks that its notice "be included in all copies or substantial portions". The Apache License asks a redistribution for a copy of the license, and of a `NOTICE` file where the work has one. An installer is such a copy.
+Most of the licenses ask that their text, and where they have them their notices, go with a copy. The license of the typefaces lets them be bundled with software "provided that each copy contains the above copyright notice and this license". The MIT license asks that its notice "be included in all copies or substantial portions". The Apache License asks a redistribution for a copy of the license, and of a `NOTICE` file where the work has one. An installer is such a copy.
 
 The alternative was a list with MPL-2.0 and OFL-1.1 alone beside the eight, which leaves out the two licenses that other choices of crates could avoid, and narrows the choice of crates for certificates and for the clipboard.
 
@@ -29,10 +29,10 @@ The alternative was a list with MPL-2.0 and OFL-1.1 alone beside the eight, whic
 
 ## Consequences
 
-- The client changes no file of a crate that is under MPL-2.0, so that license asks of it the notice, and the word of where the crate's source is had.
-- The list holds for each crate that a build of the shell compiles, a crate that only runs during the build among them, and for each package whose code the window's bundle holds. A package that only runs while the window is built reaches no bundle, and the list doesn't bind it.
+- While the client changes no file of a crate that is under MPL-2.0, that license asks of it the notice, and the word of where the crate's source is had. A changed file of such a crate would have to stay under that license.
+- The list holds for each third-party crate that a build of the shell compiles, a crate that only runs during the build among them, and for each third-party package whose code the window's bundle holds. A package that only runs while the window is built reaches no bundle, and the list doesn't bind it.
 - What one kind of installer carries beyond what the app is built from, such as libraries of the system, is known once the third step of [the plan](../plan.md#the-steps) builds the installers. CODE-12 covers it, and a license of it that asks more than its notice comes to the owner then.
-- The notices in an installer come from two places: what the build resolved, for the dependencies, and the license texts that the client's own source holds beside what it took of the kit, for the typefaces, the icons and the kit. None comes from `design/licenses/`, which the app's build doesn't read (ADR-0011).
+- The notices in an installer come from two places: what the build resolved, for each part that comes as a dependency, and license texts in the client's own source, for each part that the client holds as its own files, such as a component that was taken as source (ADR-0003). None comes from `design/licenses/`, which the app's build doesn't read (ADR-0011).
 
 ## Status
 

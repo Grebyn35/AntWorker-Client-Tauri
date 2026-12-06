@@ -35,7 +35,7 @@ A screen puts what the API gave into the page as text. No code of the window set
 
 ## The network
 
-### SEC-06 Secrets go to the API's address alone, over a checked connection
+### SEC-06 Secrets go to the API's address alone, and no code loosens the check of a certificate
 The shell sends the session's tokens, the device tokens and what a person types to prove who they are to the address that the app was built for, and to no other. It follows no redirect to another host with any of them. No code turns off or loosens the check of a server's certificate.
 - Why: a secret leaves the device only for the API that it belongs to, over a connection that nobody else can read ([On the device](../plan.md#on-the-device), ADR-0015).
 - Check: `review`.
@@ -60,7 +60,7 @@ Code reads what comes from outside the app by parsing it into a type, and uses t
 ## Updates
 
 ### SEC-10 No build and no code path skips the check of an update's signature
-No setting of a build and no code path lets the app install an update whose signature it has not checked against the public key that it was built with. The app asks for updates over HTTPS alone, but a build that a check installs where it runs (ADR-0004), which may ask a loopback address.
+No setting of a build and no code path lets the app install an update whose signature it has not checked against the public key that it was built with. The app asks for updates over HTTPS alone, but in a development build, which may ask a loopback address.
 - Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
 - Check: `review`.
 
@@ -78,8 +78,8 @@ CI fails while a dependency of either half has a vulnerability that an advisory 
 - Why: an installed app keeps what it was built from until its next update (ADR-0015).
 - Check: `review`.
 
-### SEC-13 Only vetted cryptography
-The code holds no cryptography of its own. A value that must not be guessed comes from the system's generator of random numbers, and hashes, signatures and TLS come from libraries that are widely reviewed.
+### SEC-13 No cryptography of the client's own
+The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers.
 - Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015).
 - Check: `review`.
 

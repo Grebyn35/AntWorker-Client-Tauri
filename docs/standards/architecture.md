@@ -41,7 +41,7 @@ Code that decides what to do with a refusal reads its `code`. It never reads a p
 - Check: `review`.
 
 ### ARCH-07 What the copy of the contract doesn't hold is passed over
-A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy lists for no operation is shown as a failure with nothing to fix (UI-05).
+A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy lists, though not for the operation that it answers, is treated by its code. A refusal whose code the copy lists for no operation is shown as a failure with nothing to fix (UI-05).
 - Why: the client works with every API that serves the contract, also one that serves a newer contract with more in it, and what an API adds reaches no person until a change of the client takes the newer contract (ADR-0002).
 - Check: `review`.
 
@@ -75,9 +75,11 @@ Each half has one composition file, beside its areas' directories, which may use
 ## What the window holds
 
 ### ARCH-13 What the API gave is held in one place
-Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
-- Why: two screens that show one thing never disagree, a frame changes every one of them at once, and the next person to sign in on the device meets nothing of the last one's.
+Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Where operations of more than one area give the same thing, one of those areas holds it: the session, which operations of `startup` and of `sign_in` give, is `startup`'s. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
+- Why: two screens that show one thing never disagree, a frame changes every one of them at once, and nothing that the API gave one session is shown in the next.
 - Check: `review`.
+
+## The build
 
 ### ARCH-14 The product's name is in one place
 The product's name, and the identifier that the systems know the app by, are settings of the build, each written once. No screen and no other code spells either out.

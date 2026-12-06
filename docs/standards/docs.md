@@ -40,7 +40,7 @@ These are the only documents:
 - `docs/standards/`: these rules.
 - `docs/spec/`: one file per area.
 - `docs/adr/`: decision records.
-- `docs/operations/`: CI, releases, how an installed app updates, the threat model, and the map of the security bar's requirements to what meets them (ADR-0015).
+- `docs/operations/`: CI, releases, how an installed app updates, the threat model, and the map of the security bar's requirements (SEC-16).
 - `docs/guides/`: starting a product from the template, and adding an area.
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
@@ -74,7 +74,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
 | A rule of how a working session works | `CLAUDE.md` |
 | How to operate the project: CI, releases and updates | `docs/operations/` |
-| The threats to the client, and which rule or behavior meets each requirement of the security bar | the threat model and the map in `docs/operations/` (SEC-16) |
+| The threats to the client, and what the client does about each requirement of the security bar | the threat model and the map in `docs/operations/` (SEC-16) |
 | How a developer carries out a task, such as adding an area | `docs/guides/` |
 | How a working session carries out a review or a handoff, and what a reviewer is given, checks and reports | the skills and the agent in `.claude/` |
 | The template's license, and what a suggested change gets | `README.md` |

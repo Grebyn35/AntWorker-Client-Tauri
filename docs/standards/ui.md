@@ -1,6 +1,6 @@
 # Screen rules (`UI`)
 
-What holds for every screen: where its look comes from, what it offers, how it answers, how it moves, and how it is used without a pointer. Most of these rules come from boards of the design. [What a screen is built from](../architecture.md#what-a-screen-is-built-from) lists the general boards with their homes, and each rule's `Why` names the boards that it was written from. A rule that names a board takes from the board what the rule's own text says, and how a screen looks beside its boards stays the owner's to accept (ADR-0006).
+What holds for every screen: where its look comes from, what it offers, how it answers, how it moves, and how it is used without a pointer. Most of these rules come from boards of the design, and [What a screen is built from](../architecture.md#what-a-screen-is-built-from) lists the general boards with their homes. A rule that names a board takes from the board what the rule's own text says, and how a screen looks beside its boards stays the owner's to accept (ADR-0006).
 
 ## Look and words
 
@@ -10,7 +10,7 @@ Outside `src/components/`, no code gives a color, a typeface, a type size, a wei
 - Check: `review`.
 
 ### UI-02 A screen is built from the components
-A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's frame, its title row, its sections, and the panel before the app, is plain elements.
+A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements.
 - Why: nothing is built twice, and what a product changes in a component changes on every screen (ADR-0003, `Desk-03-Built-from.dc.html`).
 - Check: `review`.
 
@@ -35,12 +35,12 @@ What the app tells a person about something that happened is said on the surface
 | An action is done, and nothing is left to do | A toast, which leaves by itself after 4 seconds |
 | An action failed, and the person can fix nothing | A toast that stays until it is closed. It names what was tried, in the words of the control that was pressed, and carries the trace reference where a refusal gave one |
 | The same, while a dialog is open | A line above the dialog's buttons. The dialog stays open, with what was typed |
-| A request got no answer | One toast that stays, which says that there is no connection, however many requests fail. It carries no trace reference |
+| An action's request got no answer | One toast that stays, which says that there is no connection, however many requests fail. It carries no trace reference |
 | Something happened to the person, such as being removed from a workspace | A toast that stays until it is closed |
 | A button copied a value | The button itself says so, for 2 seconds, and no toast does |
 | Someone else changed something that the screen shows, and nothing happened to the person | Nothing is said. What the screen shows changes |
 
-The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, and an action that can't be put back in one step is UI-07's.
+The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, an action that can't be put back in one step is UI-07's, and what the app shows when it can't reach the API at its start is the board `Screen-02-Start-up.dc.html`'s.
 - Why: a person learns once where to look for each kind of answer (`Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
@@ -74,14 +74,14 @@ A confirmation is asked before an action that the person can't undo themselves i
 
 ### UI-08 A page that loads, or can't, says so in one way
 While a page's content is read, the page shows its title, and still bars in the shape of what will come, and nothing on it can be pressed. A page whose content couldn't be read shows a note in the content's place, with a way to try again, and the trace reference where a refusal gave one. A page that reads several things shows those that came, and the section that failed says so in its own place. A list loads, fails, comes up empty and takes its next page as `App-02-Members-states.dc.html` draws the list of members doing.
-- Why: every page waits and fails alike, so a person reads the state at once (`Dlg-11-Pages-that-load.dc.html`).
+- Why: every page waits and fails alike, so a person reads the state at once (`Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html`).
 - Check: `review`.
 
 ## Motion, keys and the device
 
 ### UI-09 A screen moves only the listed moments, and reduce motion means none
-A component moves as its own source says, with the settings that `Motion-01-Rules.dc.html` lists, such as a control's answer to hover and press. A screen's code moves something only through a motion class of `src/components/`, and only for a moment that `Motion-02-Moments.dc.html` lists, with the setting that the board gives the moment, or for the line that says an update is ready, which fades in as `Desk-04-Update.dc.html` says. What `Motion-02-Moments.dc.html` lists as not moving happens at once. Nothing repeats but the spinner, which turns only while the app waits for something. While the system's setting that reduces motion is on, every change happens at once, the spinner stands still, and nothing is hidden, delayed or lost by it.
-- Why: motion says where something came from, where it went, or whether it worked, and nothing else (`Motion-01-Rules.dc.html`).
+A component moves as its own source says, with the settings that `Motion-01-Rules.dc.html` lists, such as a control's answer to hover and press. A screen's code moves something only through a motion class of `src/components/`, and only for a moment that `Motion-02-Moments.dc.html` lists, with the setting that the board gives the moment, or for one of the two lines that `Desk-04-Update.dc.html` says fade in: the line that says the app is reconnecting, and the line that says an update is ready. What `Motion-02-Moments.dc.html` lists as not moving happens at once. Nothing repeats but the spinner, which turns only while the app waits for something. While the system's setting that reduces motion is on, every change happens at once, the spinner stands still, and nothing is hidden, delayed or lost by it.
+- Why: motion says where something came from, where it went, or whether it worked, and nothing else (`Motion-01-Rules.dc.html`, `Motion-02-Moments.dc.html`, `Desk-04-Update.dc.html`).
 - Check: `review`.
 
 ### UI-10 Everything works from the keyboard, and focus is where the person acts next

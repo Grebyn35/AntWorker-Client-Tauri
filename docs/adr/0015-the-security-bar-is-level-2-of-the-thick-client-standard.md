@@ -32,7 +32,7 @@ The alternatives were:
 
 - The bar is one version of the standard. Taking a newer version is a change of the bar, and the owner's.
 - The standard is young. If it changes or ends, the version that the bar names stays the list.
-- Level 2 asks for more than the rules of the code hold: among it a threat model that is kept current, a list of what each release is built from, static analysis in CI, and tests that feed random input to the code that reads what comes from outside. Each is a requirement with its place in the map (SEC-16).
+- Level 2 asks for work beside what the rules of the code describe: a list of what each release is built from, static analysis in CI, and tests that feed random input to the code that reads what comes from outside. Each is a requirement with its place in the map (SEC-16).
 - A product that supplies a certificate meets the requirements that the template leaves out for the lack of one.
 
 ## Status

@@ -30,7 +30,7 @@ The list is closed: a review asks no other form of a test. A part that a stateme
 |---|---|---|
 | Shell test | The shell's code, with no window | What the shell does by itself: a request and its tries, the session, the stream, a duty on the device |
 | Window test | The window's code, drawn as a page | What a screen shows and does: its states, its words, its keys and its focus |
-| App test | The built app, with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
+| App test | The built app, in a development build, with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
 
 A behavior is proven at the first of these levels that holds everything that its statement names.
 - Why: each behavior is proven where it is cheapest to prove for real, and the levels above stay few (ADR-0018).
@@ -41,6 +41,7 @@ A test replaces nothing of the code that its level names as real. What stands in
 
 - an API, for which the stand-in API answers on a loopback address (TEST-04);
 - the shell, in a window test, for which a stand-in answers the bridge's commands and sends its messages;
+- the window, in a shell test, in whose place the test sends the shell its commands and takes its messages;
 - the device: the system's store of secrets, its browser, its file picker and its clipboard;
 - a provider, for which a stand-in answers on a loopback address;
 - the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009).
