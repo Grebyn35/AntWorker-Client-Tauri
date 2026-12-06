@@ -46,7 +46,7 @@ A field of an answer or of a frame that the copy of the contract doesn't documen
 - Check: `review`.
 
 ### ARCH-08 One part of the shell keeps the session's time, and the device's clock ends no session
-The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person, and a request that the API refuses as `request.access_token_expired` is sent again, once, after a refresh.
+The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person. A request that the API refuses as `request.access_token_expired`, on an operation for which the copy of the contract documents that refusal, is sent again, once, after a refresh.
 - Why: a device whose clock is wrong keeps its session, and the timing is where the tokens are (ADR-0013).
 - Check: `review`.
 
@@ -68,7 +68,7 @@ An area uses another area only as the list in [The code, by area](../architectur
 - Check: `review`.
 
 ### ARCH-12 One composition file in each half names the areas
-Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area answers for another, which the list of ARCH-11 doesn't let that other area use, reaches it through the composition file of its half too.
+Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal or showing a dialog, reaches it through the composition file of its half too.
 - Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010).
 - Check: `review`.
 

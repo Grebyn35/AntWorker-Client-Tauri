@@ -62,7 +62,7 @@ A dependency is declared once in its half. The commit that adds one says, in its
 
 ### CODE-11 Dependencies use the licenses of the list
 Each third-party crate that a build of the shell compiles, each third-party package whose code the window's bundle holds, and each third-party part that the client holds as its own files, such as a component that was taken as source, is under a license of this list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0. A typeface that the app ships may also be under OFL-1.1. A dependency that offers a choice of licenses needs one of them on the list. Any other license needs a rule change, which is the owner's.
-- Why: a product may be closed, so a dependency must ask nothing of the product's own code, and no license of the list does. What each asks of its own part is CODE-12's to carry (ADR-0017).
+- Why: a product may be closed, so a dependency must ask nothing of the product's own code, and no license of the list does (ADR-0017).
 - Check: `review`.
 
 ### CODE-12 The installed app holds the license notices of what it ships

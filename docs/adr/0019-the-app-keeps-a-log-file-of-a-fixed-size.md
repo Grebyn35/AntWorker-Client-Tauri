@@ -6,7 +6,7 @@ ADR-0005 decided what the app does on the device, and kept one thing of the earl
 
 ADR-0013 names a problem that the reading of the earlier client left for the architecture: a log on the standard output of a build that has no console of its own. The question is wider than that build. A person starts an installed app by its icon, and no run of this repository's has shown, on any of the three systems, where that leaves what the app writes to the standard output.
 
-The app has one other way to carry a log off the device, its telemetry. It sends that only while the deployment offers it and the person has agreed ([On the device](../plan.md#on-the-device)), and the contract's three telemetry operations take a signed-in user. So no telemetry carries a failure at the app's start, or at a sign-in.
+The app has one other way to carry a log off the device, its telemetry. It sends that only while the deployment offers it and the person has agreed ([On the device](../plan.md#on-the-device)), and the contract's three telemetry operations take a signed-in user. So no telemetry carries a failure at the app's start, or at a sign-in, when it happens.
 
 The alternatives were:
 

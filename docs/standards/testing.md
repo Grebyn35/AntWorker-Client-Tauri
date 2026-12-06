@@ -42,7 +42,7 @@ A test replaces nothing of the code that its level names as real. What stands in
 - an API, for which the stand-in API answers on a loopback address (TEST-04);
 - the shell, in a window test, for which a stand-in answers the bridge's commands and sends its messages;
 - the window, in a shell test, in whose place the test sends the shell its commands and takes its messages;
-- the device: the system's store of secrets, its browser, its file picker and its clipboard;
+- the device: what the shell reaches of the system, such as its store of secrets, its browser, its file picker, its save panel and its clipboard;
 - a provider, for which a stand-in answers on a loopback address;
 - the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009).
 - Why: a test that replaces the code under test proves the replacement (ADR-0018).

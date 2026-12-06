@@ -33,7 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
 
-Some refusals never reach the screen whose request they answer: the shell, or one area, answers them wherever they come (UI-06).
+Some refusals never reach the screen whose request they answer: the shell, or one area, answers them for every operation that documents them (UI-06).
 
 ## The session
 
@@ -80,7 +80,7 @@ An area is used from outside its directory through its index file alone (ARCH-10
 - `members`, `invitations` and `workspace_files`, whose screens are of a workspace, may also use `workspaces`, which holds the open workspace.
 - The composition file of a half may use each area of that half.
 
-An area's pages, and what it puts into the window's frame, such as its entry in the sidebar, reach `navigation` through the window's composition file. What one area answers for another goes through a composition file too, as `sign_in` answers a refusal that asks for proof of who the person is (UI-06), and as `startup` refreshes the tokens for the sender (ARCH-08). ARCH-12 is the rule for both.
+An area's pages, and what it puts into the window's frame, such as its entry in the sidebar, reach `navigation` through the window's composition file. What one area does for another goes through a composition file too, as `sign_in` answers a refusal that asks for proof of who the person is (UI-06), and as `startup` refreshes the tokens for the sender (ARCH-08). ARCH-12 is the rule for both.
 
 The area `shell` is not the half of that name: it is one of the areas that [the plan](plan.md#the-areas) lists, with a part in each half.
 
@@ -115,7 +115,7 @@ The design's general boards say what holds for every screen, or for every screen
 |---|---|---|
 | `Dlg-01-In-the-window.dc.html` | None | `components`: a dialog opens inside the window, over a backdrop |
 | `Dlg-06-Confirmations.dc.html` | UI-07: when a confirmation is asked, what it says, and how it ends | Each confirmation that it draws, in the area whose action it confirms |
-| `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | None |
+| `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
 | `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action it follows |
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |

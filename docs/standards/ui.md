@@ -16,7 +16,7 @@ A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, 
 
 ### UI-03 What a person reads is the client's own words
 The words of a screen are written in the client's code. What a screen shows beside them is data: what the API gave, such as a person's name or a provider's name, and what the device or the build gave, such as a file's name or the product's name. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
-- Why: a screen's words are its boards' words (DOC-14), and a problem's texts are no words of a board (ARCH-06).
+- Why: a screen's words are its boards' words (DOC-14), which the texts of a problem are not.
 - Check: `review`.
 
 ### UI-04 A screen offers only what the person may do
@@ -40,12 +40,12 @@ What the app tells a person about something that happened is said on the surface
 | A button copied a value | The button itself says so, for 2 seconds, and no toast does |
 | Someone else changed something that the screen shows, and nothing happened to the person | Nothing is said. What the screen shows changes |
 
-The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, an action that can't be put back in one step is UI-07's, and what the app shows when it can't reach the API at its start is the board `Screen-02-Start-up.dc.html`'s.
+The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, an action that can't be put back in one step is UI-07's, and what the app shows when it can't reach the API at its start is the board `Screen-02-Start-up.dc.html`'s. Where a board of an area draws another surface for an answer of that area, as `App-06-Files-states.dc.html` draws an upload that the API refused, that board's surface is the answer's.
 - Why: a person learns once where to look for each kind of answer (`Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
-### UI-06 A general refusal has one answer wherever it comes
-Each general refusal of the contract is answered the same way for every operation that documents it:
+### UI-06 A general refusal has one answer on every operation that documents it
+Where a screen's code sent the request, each general refusal of the contract is answered the same way for every operation that documents it:
 
 | Refusal | Answered by | What the app does |
 |---|---|---|
@@ -63,7 +63,7 @@ Each general refusal of the contract is answered the same way for every operatio
 | `request.precondition_failed` | The screen | The thing that the request would have changed is read again, and shows what it holds now |
 | `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large` | The screen | A failure with nothing to fix (UI-05) |
 
-A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). Where `shell` answers first and the screen then, the tries are in the `shell` spec, and what the screen shows once they end is a behavior of the screen's own area. A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area.
+A refusal that an area other than the screen's own answers has its behaviors in that area's spec, once for every operation (DOC-14). Where `shell` answers first and the screen then, the tries are in the `shell` spec, and what the screen shows once they end is a behavior of the screen's own area. A behavior of a screen's own area may say more of one of these refusals for one operation, from a board of that area. A request that the shell sends by itself, such as the refresh of the tokens, the stream and the telemetry, is no screen's: the spec of the area that sends it states what the app does with each refusal (DOC-14).
 - Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (`Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
@@ -85,7 +85,7 @@ A component moves as its own source says, with the settings that `Motion-01-Rule
 - Check: `review`.
 
 ### UI-10 Everything works from the keyboard, and focus is where the person acts next
-Nothing in the window works by pointer alone: Tab walks it in reading order, the sidebar first and then the page from its title down. The focus ring shows on keyboard focus, and never after a click. Focus starts where `Desk-02-Keyboard.dc.html` says for each kind of surface, and a confirmation's focus starts on the button that backs out. Closing a dialog, a menu or a popover returns focus to what opened it, or, where that is gone, to the first control of its list. What appears by itself is announced: a line that names an error as an alert, and a toast, a line that says the app waits, and the line that says the app is reconnecting as a status. A control with no words carries a tooltip and an accessible name. The app has no shortcuts of its own: the keys are those that the board lists, and the system's own.
+Nothing in the window works by pointer alone: Tab walks it in reading order, the sidebar first and then the page from its title down. The focus ring shows on keyboard focus, and never after a click. Focus starts where `Desk-02-Keyboard.dc.html` says for each kind of surface, and a confirmation's focus starts on the button that backs out. Closing a dialog, a menu or a popover returns focus to what opened it, or, where that is gone, to the first control of its list. What appears by itself is announced: a line that names an error as an alert, and a toast, a line that says the app waits, and the line that says the app is reconnecting as a status. The line that says an update is ready is announced in the words that `Desk-04-Update.dc.html` gives a screen reader. A control with no words carries a tooltip and an accessible name. The app has no shortcuts of its own: the keys are those that the board lists, and the system's own.
 - Why: the app is used without a pointer as it is with one (`Desk-02-Keyboard.dc.html`, ADR-0016).
 - Check: `review`.
 
@@ -95,6 +95,6 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format
-A screen shows a date or a time through the one function for it, which formats it as the device's region does, in the same form in a list, in details and in a field.
+A screen shows a date or a time through the one part of `src/components/` that formats it as the device's region does, in the same form in a list, in details and in a field.
 - Why: a date reads the same wherever it stands (`Desk-01-Window.dc.html`).
 - Check: `review`.
