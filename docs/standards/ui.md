@@ -56,7 +56,7 @@ Each general refusal of the contract has the answer that this rule gives it, on 
 | `request.permission_denied` | `workspaces`, and `superadmin` for a superadmin's operation | The workspace is read again, with its permissions, and what the person may no longer do goes (UI-04). For a superadmin's operation, whether the person is a superadmin is read again |
 | `request.not_found` | `workspaces` | The person's workspaces are read again. Where the open one is gone, the next one opens, with a toast that stays |
 | `request.feature_disabled` | `startup` | The capabilities are read again, and what belongs to a feature that is off goes (UI-04) |
-| `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed address that has not expired, or with the session's access token |
+| `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed URL that has not expired, or with the session's access token |
 | `request.rate_limited`, `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell` | The shell tries the request again as [On the device](../plan.md#on-the-device) says of a request that fails on its way. Where its tries end, the refusal comes back to the code that sent the request |
 
 The other general refusals come back to the code that sent the request. Where a control of a screen sent it, the screen shows them so:
@@ -70,7 +70,7 @@ The other general refusals come back to the code that sent the request. Where a 
 
 Where no control sent the request, as when an area reads something by itself, and when the shell refreshes the tokens, holds the stream or sends telemetry, the spec of the area that sent it states what the app does with a refusal that comes back (DOC-14).
 
-A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). A behavior of the area that sent a request may say more of one of these refusals for one operation, from a board of that area.
+A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). A behavior of the area that sent a request may say more of one of these refusals for one operation, or show it in another place, from a board of that area.
 - Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (ADR-0013, `Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`).
 - Check: `review`.
 
@@ -102,6 +102,6 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format
-A screen shows a date or a time through the one function for it, in `src/shell/`, which formats it as the device's region does. A date or a time reads in the same form in a list, in details and in a field.
+A date or a time reads as the device's region gives it, in the same form in a list, in details and in a field. A screen formats one through the one function for it, and not by itself.
 - Why: a date reads the same wherever it stands (`Desk-01-Window.dc.html`).
 - Check: `review`.

@@ -68,6 +68,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What the app does on the device | a behavior of an area's spec, and its line of `docs/plan.md` until a spec states it |
 | Which area an operation or a frame of the contract belongs to | the area's row in `docs/plan.md`, and the Contract section of the area's spec from the change that DOC-14 names |
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
+| Which advisory doesn't touch the app, each with its reason | the list that the check of the advisories reads (SEC-12) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |

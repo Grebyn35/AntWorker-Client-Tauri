@@ -27,7 +27,7 @@ The window asks for a request by naming an operation of the copy of the contract
 ### ARCH-05 A request ends for the window as an answer or as one failure value
 A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has three kinds:
 
-- a refusal, which is an answer whose body is a problem, whatever its code, with the problem's status, its code, its trace ID, and its field errors where it has them;
+- a refusal, which is an answer whose body is a problem, whatever its code, with the problem's status, its code, its trace ID, its field errors where it has them, and the wait that the answer's `Retry-After` asks for, where it has one;
 - no answer, where the request reached no API, or its answer never came;
 - an answer that is no problem, and that is not a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents is still the answer that the copy documents (ARCH-07).
 
@@ -69,7 +69,7 @@ An area uses another area only as the list in [The code, by area](../architectur
 
 ### ARCH-12 One composition file in each half names the areas
 Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal, showing a dialog or giving what it holds, reaches it through the composition file of its half too.
-- Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010).
+- Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010, ADR-0013).
 - Check: `review`.
 
 ## What the window holds

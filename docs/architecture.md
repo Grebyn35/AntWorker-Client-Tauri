@@ -33,7 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
 
-Some refusals never reach the code that sent the request: the shell, or one area, answers them (UI-06).
+Some general refusals are answered by the shell, or by one area, before the code that sent the request learns of them (UI-06).
 
 ## The session
 
@@ -62,7 +62,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, the function that formats a date or a time as the device's region does, and the plain line that says an update is ready, until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the window with its limits, the one instance, the updates, the log, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, and the plain line that says an update is ready, until the screens that show an update are built |
 | `startup` | The session and its refresh, and the stream | The start-up screen, what the window knows of the session, the capabilities, and the frames' way to the areas |
 | `sign_in` | A provider's sign-in, the device's name and ID, and the device tokens | Its screens |
 | `navigation` | None | The window's frame around every screen, and what the person chose on this device |
@@ -116,7 +116,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `Dlg-01-In-the-window.dc.html` | None | `components`: a dialog opens inside the window, over a backdrop |
 | `Dlg-06-Confirmations.dc.html` | UI-07: when a confirmation is asked, what it says, and how it ends | Each confirmation that it draws, in the area whose action it confirms |
 | `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
-| `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action it follows. `invitations`: the state that it draws of the dialog that invites someone |
+| `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action or whose news the toast is, and in `shell` for the toast that says there is no connection. `invitations`: the state that it draws of the dialog that invites someone |
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
@@ -199,6 +199,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Session | A person's signed-in state on this device, which the API began at a sign-in and which lasts until it ends there or the person signs out |
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |
 | Shell | The half of the app that is a program on the device, written in Rust. The area `shell` is another thing, an area with a part in each half |
+| Signed URL | An address of a file's bytes that the API signs for one session, which takes the place of a credential until it expires |
 | Spec | The document of one area, in `docs/spec/`, which states what the area guarantees as behaviors |
 | Stand-in | What takes the place, in a test, of something outside the code under test, such as a program that answers as an API would |
 | State | One of the forms that a screen takes, such as loading, failed or empty |

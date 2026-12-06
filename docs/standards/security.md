@@ -7,7 +7,7 @@ These rules cover what every area relies on. Where a rule guards a duty of [On t
 ## Secrets
 
 ### SEC-01 A secret is written to no file, and its memory is cleared
-The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's memory a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
+The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
 - Why: the secrets are kept where the line Secrets of [On the device](../plan.md#on-the-device) says, so a copy of the app's files holds none (ADR-0005, ADR-0015).
 - Check: `review`.
 
