@@ -1,0 +1,4 @@
+# The edition is named here too, since `rustfmt` reads no `Cargo.toml`: given a file alone, as an
+# editor gives it one, it would read the file as the 2015 edition, and refuse `async fn` (CODE-02).
+edition = "2024"
+style_edition = "2024"

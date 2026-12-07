@@ -10,6 +10,10 @@ fn pinned() -> Tree {
         "rust-toolchain.toml",
         "[toolchain]\nchannel = \"1.100.1\" # the pin\ncomponents = [\"clippy\"]\n",
     )
+    .write(
+        "Cargo.toml",
+        "[workspace.package]\nedition = \"2024\"\nrust-version = \"1.100.1\" # the pin's\n",
+    )
     .write(".node-version", "26.14.0\n")
     .write(
         "package.json",
@@ -56,6 +60,59 @@ fn code_01_a_channel_that_names_no_full_version_fails() {
             )],
         );
     }
+}
+
+#[test]
+fn code_01_a_rust_version_that_is_not_the_channels_fails() {
+    let tree = pinned();
+    tree.write(
+        "Cargo.toml",
+        "[workspace.package]\nrust-version = \"1.100.0\"\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "Cargo.toml:2: the rust-version is 1.100.0, and rust-toolchain.toml pins 1.100.1 (CODE-01)",
+        ],
+    );
+}
+
+#[test]
+fn code_01_a_rust_version_that_names_no_full_version_fails() {
+    for version in ["\"1.100\"", "1.100.1", "{ workspace = true }"] {
+        let tree = pinned();
+        tree.write(
+            "Cargo.toml",
+            &format!("[workspace.package]\nrust-version = {version}\n"),
+        );
+        assert_failures(
+            &check(tree.root()),
+            &[&format!(
+                "Cargo.toml:2: the rust-version {version} is no full version \"N.N.N\" (CODE-01)"
+            )],
+        );
+    }
+}
+
+#[test]
+fn code_01_a_manifest_without_one_rust_version_fails() {
+    let tree = pinned();
+    tree.write(
+        "Cargo.toml",
+        "[workspace.package]\n# rust-version = \"1.100.1\"\nrust-version.workspace = true\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &["Cargo.toml: no line `rust-version = \"N.N.N\"` names the toolchain's version (CODE-01)"],
+    );
+    tree.write(
+        "Cargo.toml",
+        "[workspace.package]\nrust-version = \"1.100.1\"\nrust-version = \"1.100.1\"\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &["Cargo.toml:3: a second line of `rust-version`"],
+    );
 }
 
 #[test]
@@ -200,7 +257,12 @@ fn code_01_missing_pins_fail() {
         .collect();
     assert_eq!(
         failures,
-        ["rust-toolchain.toml", ".node-version", "package.json"]
+        [
+            "rust-toolchain.toml",
+            "Cargo.toml",
+            ".node-version",
+            "package.json"
+        ]
     );
 }
 

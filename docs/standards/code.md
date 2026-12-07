@@ -5,12 +5,12 @@ These rules cover how the code of both halves is written, built and kept. Where 
 ## Toolchains and formatting
 
 ### CODE-01 Each half has one toolchain, pinned
-The repository pins what builds each half: the Rust toolchain for the shell, and for the window the runtime and the package manager that build it. Each half's dependencies resolve from a lock file in the repository, and a build in CI fails where the lock file would change. The workflows of CI name each action by a commit's full ID, and each runner by a version of its image.
+The repository pins what builds each half: the Rust toolchain for the shell, and for the window the runtime and the package manager that build it. The workspace's `Cargo.toml` names that toolchain's version as its `rust-version`. Each half's dependencies resolve from a lock file in the repository, and a build in CI fails where the lock file would change. The workflows of CI name each action by a commit's full ID, and each runner by a version of its image.
 - Why: every developer and CI build the same code with the same tools.
 - Check: `ci: check-repository`, as far as `xtask/src/check_pins.rs` says what it reads, and `review`.
 
 ### CODE-02 Code is formatted by a formatter
-The shell's code is formatted by `rustfmt`, and the window's code by the one formatter that the repository sets up for it. Neither has a style rule that its formatter doesn't apply.
+The shell's code is formatted by `rustfmt`, and the window's code by the one formatter that the repository sets up for it. Neither has a style rule that its formatter doesn't apply. `rustfmt.toml` names the edition, so that `rustfmt` formats a file that it is given alone as `cargo fmt` formats it. `.gitattributes` has git check each text file out with line feeds on every system: a checkout whose lines end as Windows ends them fails `just fmt-check`.
 - Why: nobody reviews or argues formatting.
 - Check: `ci: fmt-check`.
 
@@ -66,7 +66,7 @@ Code names a thing as the [glossary](../architecture.md#glossary) does, and name
 ## Dependencies
 
 ### CODE-10 Dependencies are few, and each states its purpose
-A dependency is declared once in its half. The commit that adds one says, in its message, what it is for, and why the language's standard library or a dependency that the half already has doesn't cover it.
+A dependency is declared once in its half: a crate in the table `[workspace.dependencies]` of the root's `Cargo.toml`, from which each crate of the workspace takes it, and a package in `package.json`. A third-party crate's default features are off in that table, and the features that the code needs are named, there or in the manifest of the crate that alone uses them. The commit that adds one says, in its message, what it is for, and why the language's standard library or a dependency that the half already has doesn't cover it.
 - Why: every dependency is code that the template's products maintain and didn't write.
 - Check: `review`.
 

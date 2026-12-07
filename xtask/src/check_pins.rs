@@ -12,6 +12,9 @@ use crate::walk;
 /// The file that pins the Rust toolchain.
 const TOOLCHAIN: &str = "rust-toolchain.toml";
 
+/// The workspace's manifest, which names the toolchain's version as the workspace's.
+const MANIFEST: &str = "Cargo.toml";
+
 /// The file that pins Node.js.
 const NODE: &str = ".node-version";
 
@@ -29,6 +32,8 @@ const MOVING: &str = "-latest";
 
 /// Fails where:
 /// - [`TOOLCHAIN`] holds no one line `channel = "N.N.N"` (each `N` digits), outside a comment;
+/// - [`MANIFEST`] holds no one line `rust-version = "N.N.N"`, outside a comment, or, where
+///   [`TOOLCHAIN`] holds that line of `channel`, the two versions differ;
 /// - [`NODE`] holds other than one line `N.N.N`;
 /// - [`PACKAGE`] is no JSON, or, where [`NODE`] holds that line, its `engines.node` is no string
 ///   of the line's text;
@@ -41,7 +46,8 @@ const MOVING: &str = "-latest";
 /// - such a file holds [`MOVING`] outside a comment ([`Lang::Hash`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
-    toolchain(root, &mut failures);
+    let channel = toolchain(root, &mut failures);
+    rust_version(root, channel.as_deref(), &mut failures);
     let node = node(root, &mut failures);
     package(root, node.as_deref(), &mut failures);
     match walk::files(root) {
@@ -70,44 +76,96 @@ fn is_version(text: &str) -> bool {
             .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
 }
 
-fn toolchain(root: &Path, failures: &mut Vec<Failure>) {
-    let text = match walk::read(root, TOOLCHAIN) {
-        Ok(text) => text,
-        Err(failure) => return failures.push(failure),
-    };
-    let comments = source::lex(Lang::Hash, &text).comments;
-    let mut channels = Vec::new();
+/// Each line of `text` that sets `key`, outside a comment ([`Lang::Hash`]): its number, and
+/// what follows its `=`.
+fn settings_of(text: &str, key: &str) -> Vec<(usize, String)> {
+    let comments = source::lex(Lang::Hash, text).comments;
+    let mut found = Vec::new();
     for (index, line) in text.lines().enumerate() {
         let code = comments
             .iter()
             .find(|comment| comment.line == index + 1)
             .map_or(line, |comment| &line[..line.len() - comment.text.len() - 1]);
-        if let Some((key, value)) = code.split_once('=')
-            && key.trim() == "channel"
+        if let Some((name, value)) = code.split_once('=')
+            && name.trim() == key
         {
-            channels.push((index + 1, value.trim().to_owned()));
+            found.push((index + 1, value.trim().to_owned()));
         }
     }
-    match channels.as_slice() {
+    found
+}
+
+/// The version that `value` holds between quotes, where it is a full one.
+fn quoted_version(value: &str) -> Option<&str> {
+    value
+        .strip_prefix('"')
+        .and_then(|value| value.strip_suffix('"'))
+        .filter(|version| is_version(version))
+}
+
+/// The version of the channel that [`TOOLCHAIN`] pins, where it pins one.
+fn toolchain(root: &Path, failures: &mut Vec<Failure>) -> Option<String> {
+    let text = match walk::read(root, TOOLCHAIN) {
+        Ok(text) => text,
+        Err(failure) => {
+            failures.push(failure);
+            return None;
+        }
+    };
+    match settings_of(&text, "channel").as_slice() {
         [(line, value)] => {
-            let version = value
-                .strip_prefix('"')
-                .and_then(|value| value.strip_suffix('"'));
-            if !version.is_some_and(is_version) {
+            let version = quoted_version(value);
+            if version.is_none() {
                 failures.push(Failure::at(
                     TOOLCHAIN,
                     *line,
                     format!("the channel {value} is no full version \"N.N.N\" (CODE-01)"),
                 ));
             }
+            version.map(str::to_owned)
         }
-        [] => failures.push(Failure::file(
-            TOOLCHAIN,
-            "no line `channel = \"N.N.N\"` pins the Rust toolchain (CODE-01)",
-        )),
+        [] => {
+            failures.push(Failure::file(
+                TOOLCHAIN,
+                "no line `channel = \"N.N.N\"` pins the Rust toolchain (CODE-01)",
+            ));
+            None
+        }
         [_, (line, _), ..] => {
-            failures.push(Failure::at(TOOLCHAIN, *line, "a second line of `channel`"))
+            failures.push(Failure::at(TOOLCHAIN, *line, "a second line of `channel`"));
+            None
         }
+    }
+}
+
+fn rust_version(root: &Path, channel: Option<&str>, failures: &mut Vec<Failure>) {
+    let text = match walk::read(root, MANIFEST) {
+        Ok(text) => text,
+        Err(failure) => return failures.push(failure),
+    };
+    match settings_of(&text, "rust-version").as_slice() {
+        [(line, value)] => match (quoted_version(value), channel) {
+            (None, _) => failures.push(Failure::at(
+                MANIFEST,
+                *line,
+                format!("the rust-version {value} is no full version \"N.N.N\" (CODE-01)"),
+            )),
+            (Some(version), Some(channel)) if version != channel => failures.push(Failure::at(
+                MANIFEST,
+                *line,
+                format!("the rust-version is {version}, and {TOOLCHAIN} pins {channel} (CODE-01)"),
+            )),
+            _ => {}
+        },
+        [] => failures.push(Failure::file(
+            MANIFEST,
+            "no line `rust-version = \"N.N.N\"` names the toolchain's version (CODE-01)",
+        )),
+        [_, (line, _), ..] => failures.push(Failure::at(
+            MANIFEST,
+            *line,
+            "a second line of `rust-version`",
+        )),
     }
 }
 

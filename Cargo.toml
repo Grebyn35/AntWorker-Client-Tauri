@@ -4,7 +4,39 @@ members = ["src-tauri", "tests/app", "tests/support", "xtask"]
 
 [workspace.package]
 edition = "2024"
+rust-version = "1.100.1"
 publish = false
+
+# Each dependency's version and features, once (CODE-10). A crate takes one with
+# `workspace = true`, and adds the features that it alone uses. A dependency's default features
+# are off, and the ones that the code needs are named.
+[workspace.dependencies]
+test-support = { path = "tests/support" }
+
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+# Signs what a test serves as an update, with a key of the test's own (TEST-03).
+minisign = { version = "0.10.0", default-features = false }
+# Checks a package's signature as the updater does, before a release is published (OPS-03).
+minisign-verify = { version = "0.3.0", default-features = false }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+# Tauri's default features but `dynamic-acl`, which compiles the functions that add a grant
+# while the app runs: the window's grants are those of the build (SEC-04).
+tauri = { version = "2.13.0", default-features = false, features = ["wry", "compression", "common-controls-v6", "x11", "dbus"] }
+tauri-build = { version = "2.8.0", default-features = false, features = ["config-json"] }
+# The updater's default features but `zip`, which unpacks a package that is an archive of the
+# setup program or of the `.AppImage`: a release's package is each of the two as it is.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
+tempfile = { version = "3.27.0", default-features = false, features = ["getrandom"] }
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+tokio = { version = "1.54.1", default-features = false }
+
+# Development builds, the tests' among them, carry line tables, from which a panic's backtrace
+# names its files and lines, and no more of the debug information: with all of it, which a
+# debugger needs to show variables, each test program is several times the size.
+# `CARGO_PROFILE_DEV_DEBUG=full` builds with it.
+[profile.dev]
+debug = "line-tables-only"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
