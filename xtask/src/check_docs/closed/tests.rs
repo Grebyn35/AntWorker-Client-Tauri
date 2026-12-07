@@ -19,6 +19,7 @@ fn doc_05_each_document_that_the_rule_lists_passes() {
         "CHANGELOG.md",
         "docs/plan.md",
         "docs/architecture.md",
+        "docs/coverage.md",
         "docs/standards/README.md",
         "docs/spec/members.md",
         "docs/adr/0001-a.md",
