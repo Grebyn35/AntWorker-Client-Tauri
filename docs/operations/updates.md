@@ -14,23 +14,33 @@ An app installs a package only where the package carries the signature, for the 
 
 ### Making the key
 
-A product has one key pair, which its owner makes once, before its first release, on a machine of their own. No working session and no job of CI makes it, since the private half is then somewhere that its owner doesn't hold alone (ADR-0009).
+A product has one key pair, which its owner makes once, before its first release, on a machine of their own (OPS-05). No working session and no job of CI makes it, since the private half is then somewhere that its owner doesn't hold alone (ADR-0009). The machine needs Rust, Node.js and `just`, and a checkout of the repository: the task installs the window's packages itself.
 
 ```
-just update-key <file>
+just update-key
 ```
 
-`<file>` is where the private half goes: a file that isn't there yet, in a folder outside the repository. The task runs the command line of Tauri that the repository pins, which asks for a password for the private half. It then:
+The task runs the command line of Tauri that the repository pins, which asks for a password for the private half. It then:
 
-- leaves the private half in `<file>`, and the public half in the file of that name with `.pub` after it;
+- leaves the private half in a file of the person's home directory, named for the product's identifier, as `com.acme.notes-updates.key` is, and the public half in the file of that name with `.pub` after it. `just update-key <file>` names another file for the private half;
 - writes the public half into `src-tauri/tauri.conf.json`, as `plugins.updater.pubkey`;
-- refuses, and makes no key, where the settings hold a public half already, or `<file>` is inside the repository (SEC-14).
+- sets the repository's two secrets on GitHub, where GitHub's command line, `gh`, is on the machine and signed in: `TAURI_SIGNING_PRIVATE_KEY` from the file, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the password, which that command line asks for once more. The release job reads the two from there ([Releases](releases.md));
+- says where the file is, and where it is inside a git checkout, says that too.
+
+It refuses, and makes no key, where the settings hold a public half already, where the file is there already, or where it is inside the repository (SEC-14).
 
 What its owner then does:
 
-1. Commits `src-tauri/tauri.conf.json`.
-2. Puts the text of `<file>` into the repository's secrets on GitHub as `TAURI_SIGNING_PRIVATE_KEY`, and the password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The release job reads the two from there ([Releases](releases.md)).
-3. Keeps `<file>` and the password where they keep their passwords, and nowhere else.
+1. Commits `src-tauri/tauri.conf.json`, and pushes it.
+2. Puts the file and the password where they keep their passwords, and deletes the file. GitHub shows a secret to nobody again, so that copy is the one that can be read, and the key is then in the two places that ADR-0009 names.
+
+Where the task set no secret, since `gh` was not there or not signed in, its owner installs it, signs in with `gh auth login`, and runs the task that sets the two from the file:
+
+```
+just update-secrets
+```
+
+It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. The two can also be set by hand, in the repository's settings on GitHub: the text of the file as the first, and the password as the second.
 
 `just release` refuses while the settings hold no public half, and the release job fails while the secrets hold no private one ([Releases](releases.md#when-a-release-fails)).
 

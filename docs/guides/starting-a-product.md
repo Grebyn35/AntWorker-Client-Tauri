@@ -49,13 +49,19 @@ The task makes each icon of `src-tauri/icons/` again from that picture. Commit t
 
 ## The key of the updates
 
-Every release is signed with a key that the product's owner makes once and then holds, since an installed app takes no update that another key signed (ADR-0009). [Making the key](../operations/updates.md#making-the-key) says how, with `just update-key`, and which two secrets of the repository on GitHub then hold the private half and its password.
+Every release is signed with a key that the product's owner makes once and then holds, since an installed app takes no update that another key signed (ADR-0009):
+
+```
+just update-key
+```
+
+The task makes the key, sets the two secrets of the repository on GitHub that hold the private half and its password, and says where the file of the private half is. [Making the key](../operations/updates.md#making-the-key) says what it needs on the machine, and what its owner does with that file.
 
 ## The repository's settings on GitHub
 
 These are kept outside the repository, so a person sets them by hand (OPS-01):
 
-- The two secrets of the key of the updates, as above.
+- The two secrets of the key of the updates, where `just update-key` could not set them ([Making the key](../operations/updates.md#making-the-key)).
 - The secrets of a certificate for Windows or for macOS, where the product has one ([Signatures](../operations/releases.md#signatures)). Without one, the installers carry no certificate's signature (ADR-0008).
 - The private reporting of vulnerabilities, where the product's `SECURITY.md` names it as the way to report one.
 

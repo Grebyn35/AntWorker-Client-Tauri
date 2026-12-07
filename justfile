@@ -26,7 +26,11 @@ default:
 
 # Prepares this machine: checks it, then installs the tools and the window's packages (OPS-02).
 [group('develop')]
-setup: check-machine tools
+setup: check-machine tools packages
+
+# Installs the window's packages as package-lock.json names them.
+[private]
+packages:
     npm ci
 
 # Fails where this machine's Rust or Node.js is not the pinned version, or, on Linux, a library that the shell builds against is not found.
@@ -157,10 +161,15 @@ notices:
 rename name identifier updates:
     {{ xtask }} rename {{ quote(name) }} {{ quote(identifier) }} {{ quote(updates) }}
 
-# Makes the key pair that signs the product's updates, once: the private half goes to the file named, outside the repository (ADR-0009).
+# Makes the key pair that signs the product's updates, once, and sets the repository's two secrets from it (OPS-05).
 [group('product')]
-update-key file:
-    {{ xtask }} update-key {{ quote(file) }}
+update-key file="": packages
+    {{ xtask }} update-key {{ if file == "" { "" } else { quote(file) } }}
+
+# Sets the repository's two secrets again from the file of the key's private half (OPS-05).
+[group('product')]
+update-secrets file="":
+    {{ xtask }} update-secrets {{ if file == "" { "" } else { quote(file) } }}
 
 # Releases main as a version, as in `just release 1.4.0`; without one, shows the versions that can come next (OPS-03).
 [group('release')]

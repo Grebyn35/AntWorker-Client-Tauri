@@ -59,10 +59,11 @@ The alternatives were:
 
 - **The plan lists what is done with the repository,** in a table With the repository, as it lists what the app does on the device. A line says what a step must build, which step, and which document is its home, and it leaves the table in the change that builds it.
 - **What is done with the repository is a task of the `justfile`,** with its section in `docs/operations/` or `docs/guides/`, in the change that brings what it is done to. OPS-01 says what a person still does by hand. The tasks are in groups, which `just` lists.
-- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-03 for a release, and OPS-04 for a product's name.
+- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-03 for a release, OPS-04 for a product's name, and OPS-05 for the key of its updates.
 - **A machine is set up by one task, which checks it first,** and a check of CI runs the app from the working tree on each system.
 - **A release is asked for by `just release`, and made by the run of CI on `main` that passed,** where a commit since the latest release asks for it. A tag starts no release: the run makes the tag. The run publishes nothing that an installed app would refuse: before it publishes, it checks each system's package against the public half of the key in the build's settings, as the updater does.
 - **A product is named by `just rename`,** and a check of CI shows that a renamed copy passes the checks and the app tests. The task refuses once a tag names a release, for what the run above showed. `just icons` makes the icons from the one picture that a product replaces.
+- **The key of a product's updates is made by `just update-key`,** which needs no file named and no other task before it. It sets the repository's two secrets from the key where GitHub's command line is signed in on the machine, so that no private half is pasted by hand, and says where the file is that its holder then keeps with their passwords (ADR-0009). `just update-secrets` sets the two again.
 - **The guide to starting a product begins with the third step,** with what that step builds that a product sets once, and each later step adds what it builds. The plan's last step reads it whole.
 
 This is what was read, and where each thing is:
@@ -84,7 +85,7 @@ This is what was read, and where each thing is:
 | A certificate for Windows or for macOS | A product | By hand, as secrets of the repository, which the release job reads (ADR-0008) |
 | Making the repository, and naming the product | A product | `just rename`, with `just check-rename` in CI, built with this decision |
 | The icon | A product | `just icons`, built with this decision |
-| The key of the updates | A product | `just update-key`, built in the third step |
+| The key of the updates, and its two secrets on GitHub | A product | `just update-key` and `just update-secrets`, built in the third step |
 | The files that the template speaks in | A product | By hand, since they are texts: the guide names each |
 | Updates of the dependencies, advisories between pushes, what a pull request needs before it merges, a private repository's time on the runners | Whoever maintains a product | The plan's last step, from which a product maintains what it took |
 
@@ -107,7 +108,7 @@ These were read and left out:
 - Of what the first three steps wrote and built, this changes:
   - the plan: the new table, the entries of its third, fourth, fifth, sixth and last step, and three rows of On the device;
   - the standards: the `OPS` file with its row in the README, the homes of DOC-05 and DOC-07, and the check of ARCH-14;
-  - the tasks: their groups, `just setup`, `just release` in the place of a tag by hand, and the new `just dev-check`, `just rename`, `just check-rename` and `just icons`;
+  - the tasks: their groups, `just setup`, `just release` in the place of a tag by hand, `just update-key`, which takes a file of its own and sets the secrets, and the new `just dev-check`, `just rename`, `just check-rename`, `just icons` and `just update-secrets`;
   - CI: the release job inside the workflow of every push, and the workflow that a tag started removed;
   - the documents of `docs/operations/` for the tasks, a machine and a release, and the guide, begun;
   - the check of an installed app's update, whose two builds are prereleases now, as every release of the plan before its last is (ADR-0020).

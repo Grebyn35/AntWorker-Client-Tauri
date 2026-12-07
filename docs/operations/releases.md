@@ -66,9 +66,9 @@ Where the release job fails, the failed job's log ends with a message:
 | That the version comes before the latest release | Run `just release` with one of the versions that the message names |
 | That `CHANGELOG.md` has no section for the version, or that the section has no upgrade notes | Write what the message names ([Before a release](#before-a-release)), and push it: its run releases the version |
 | That the settings hold no public half of the key | [Make the key](updates.md#making-the-key), and push the settings: their run releases the version |
-| That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Put the private half there ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
+| That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Set the two secrets with `just update-secrets` ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
 | That the builds made a package for other systems than those that a release holds one for | Run the run's failed jobs again |
-| That a package's signature is not the key's, and that nothing is published | The private half in the secrets is not the pair of the public half in the settings. Put the right private half into the secrets, and run all of the run's jobs again, so that the builds sign with it. The public half stays as it is: an installed app takes no update that another key signed |
+| That a package's signature is not the key's, and that nothing is published | The private half in the secrets is not the pair of the public half in the settings. Set the secrets from the right file with `just update-secrets`, and run all of the run's jobs again, so that the builds sign with it. The public half stays as it is: an installed app takes no update that another key signed |
 
 ## What a release holds
 

@@ -27,7 +27,7 @@ const PLATFORMS: [&str; 4] = [
 ];
 
 /// The secret that holds the private half of the key of the updates.
-const PRIVATE_KEY: &str = "TAURI_SIGNING_PRIVATE_KEY";
+const PRIVATE_KEY: &str = crate::key::KEY_SECRET;
 
 /// The version of the app, as the manifest's text holds it.
 pub fn version(root: &Path) -> Result<String, String> {

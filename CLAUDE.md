@@ -73,6 +73,6 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just dev` | Runs the app from the working tree |
 | `just build` | Builds this system's installer |
 | `just release` | Shows the latest release and the versions that can come next. With a version, it asks for that release, which only the owner starts |
-| `just update-key <file>` | Makes the key that signs a product's updates. Its owner runs it, on a machine of their own, and no working session does (ADR-0009) |
+| `just update-key` | Makes the key that signs a product's updates, and sets the repository's two secrets from it. Its owner runs it, on a machine of their own, and no working session runs it or `just update-secrets` (ADR-0009) |
 
 A working session runs `just checks` before each commit, and `just app-test`, `just dev-check`, `just update-check` and `just check-rename` before a push that changes what they read. The handoff and the review run those five, and `just advisories`. CI runs them all on each push, on the systems that [docs/operations/ci.md](docs/operations/ci.md#what-ci-runs) names.

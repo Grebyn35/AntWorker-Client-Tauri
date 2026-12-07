@@ -1,8 +1,12 @@
-//! Makes the key pair that signs a product's updates (ADR-0009), for whoever holds the key to
-//! run on a machine of their own. `docs/operations/updates.md` says when, and what follows.
+//! The key pair that signs a product's updates (ADR-0009, OPS-05): `update-key` makes it, on a
+//! machine of whoever holds it, and `update-secrets` sets the repository's two secrets from it.
+//! `docs/operations/updates.md` says when, and what follows.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use serde_json::Value;
 
 use crate::builds::{read, tauri};
 
@@ -12,27 +16,172 @@ const SETTINGS: &str = "src-tauri/tauri.conf.json";
 /// The text of the settings that says that the build holds no public half yet.
 const NO_PUBLIC_HALF: &str = r#""pubkey": """#;
 
-/// Makes a key pair with Tauri's command line, which asks for the password of the private half.
-/// It writes the private half to the file that the one argument names, and the public half to
-/// the file of that name with `.pub` after it and into the build's settings.
+/// The secret of the repository that holds the private half.
+pub const KEY_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY";
+
+/// The secret of the repository that holds the password of the private half.
+const PASSWORD_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
+
+/// What follows the settings' identifier in the name of the file that a task takes for the
+/// private half where none is named.
+const FILE_ENDS: &str = "-updates.key";
+
+/// GitHub's command line, as far as the tasks use it. A test stands in for it.
+pub trait Hub {
+    /// Whether the command line is on this machine, and signed in.
+    fn signed_in(&self) -> bool;
+
+    /// Sets the repository's secret `name`: to what `file` holds, or, where `file` is none, to
+    /// what the person types when the command line asks.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with how the command line ended, where it sets no secret.
+    fn set_secret(&self, name: &str, file: Option<&Path>) -> Result<(), String>;
+}
+
+/// The command line `gh`, run in the repository, whose remote names the repository on GitHub.
+struct Gh<'a> {
+    root: &'a Path,
+}
+
+impl Hub for Gh<'_> {
+    fn signed_in(&self) -> bool {
+        Command::new("gh")
+            .args(["auth", "status"])
+            .current_dir(self.root)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+
+    fn set_secret(&self, name: &str, file: Option<&Path>) -> Result<(), String> {
+        let mut command = Command::new("gh");
+        command.args(["secret", "set", name]).current_dir(self.root);
+        if let Some(file) = file {
+            let value =
+                fs::File::open(file).map_err(|error| format!("{}: {error}", file.display()))?;
+            command.stdin(Stdio::from(value));
+        }
+        let status = command.status().map_err(|error| format!("gh: {error}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("gh secret set ended with {status}"))
+        }
+    }
+}
+
+/// The file for the private half: the one argument, or, with no argument, the file in `home`
+/// whose name is the `identifier` of `settings` and [`FILE_ENDS`].
 ///
 /// # Errors
 ///
-/// Fails, and makes no key, on other than one argument, where the settings already hold a public
+/// Fails on more than one argument, and, with none, where `home` is none or the settings name no
+/// identifier: the task then asks for a file.
+fn file_named(
+    task: &str,
+    arguments: &[String],
+    settings: &str,
+    home: Option<&Path>,
+) -> Result<PathBuf, String> {
+    match arguments {
+        [file] => Ok(PathBuf::from(file)),
+        [] => {
+            let settings: Value = serde_json::from_str(settings).unwrap_or_default();
+            match (home, settings["identifier"].as_str()) {
+                (Some(home), Some(identifier)) => Ok(home.join(format!("{identifier}{FILE_ENDS}"))),
+                _ => Err(format!(
+                    "just {task} finds no place of its own for the private half on this machine: name a file, outside the repository"
+                )),
+            }
+        }
+        _ => Err(format!(
+            "just {task} takes one file for the private half, or none"
+        )),
+    }
+}
+
+/// The root of the git checkout that holds `folder`, where one does.
+fn checkout_around(folder: &Path) -> Option<String> {
+    let output = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(folder)
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// Sets the repository's two secrets through `hub`: [`KEY_SECRET`] to what `file` holds, and then
+/// [`PASSWORD_SECRET`] to what the person types. It gives `say` a line before each thing that
+/// the person does or needs to know, and answers whether both secrets are set.
+///
+/// Where `hub` is not signed in, it sets nothing, and says both ways to set the two. Where the
+/// first secret is not set, it doesn't ask for the second.
+pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> bool {
+    let by_hand = format!(
+        "By hand, on GitHub, in the repository's settings: the text of {} as the secret {KEY_SECRET}, and the key's password as {PASSWORD_SECRET}.",
+        file.display()
+    );
+    if !hub.signed_in() {
+        say(
+            "GitHub's command line, `gh`, is not on this machine, or not signed in, so the repository's two secrets are not set.".to_owned(),
+        );
+        say("Install it, sign in with `gh auth login`, and run `just update-secrets`.".to_owned());
+        say(by_hand);
+        return false;
+    }
+    if let Err(failed) = hub.set_secret(KEY_SECRET, Some(file)) {
+        say(format!(
+            "The secret {KEY_SECRET} is not set: {failed}. `just update-secrets` tries again."
+        ));
+        say(by_hand);
+        return false;
+    }
+    say(format!(
+        "The repository's secret {KEY_SECRET} is the private half now."
+    ));
+    say(format!(
+        "GitHub's command line now asks for the key's password, to keep it as {PASSWORD_SECRET}: type the password that the key was given."
+    ));
+    if let Err(failed) = hub.set_secret(PASSWORD_SECRET, None) {
+        say(format!(
+            "The secret {PASSWORD_SECRET} is not set: {failed}. `just update-secrets` tries again."
+        ));
+        say(by_hand);
+        return false;
+    }
+    say(format!(
+        "The repository's secret {PASSWORD_SECRET} is the password now."
+    ));
+    true
+}
+
+/// Makes a key pair with Tauri's command line, which asks for the password of the private half.
+/// It writes the private half to the file of [`file_named`], and the public half to the file of
+/// that name with `.pub` after it and into the build's settings. It then sets the repository's
+/// two secrets ([`set_secrets`]), and says where the private half is and what is left to do.
+///
+/// # Errors
+///
+/// Fails, and makes no key, where [`file_named`] fails, where the settings already hold a public
 /// half, where the file is inside the repository, or where a file is there already. Fails, too,
 /// where Tauri's command line fails.
 pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
-    let [file] = arguments else {
-        return Err(
-            "just update-key takes one file, outside the repository, for the private half"
-                .to_owned(),
-        );
-    };
-    let file = Path::new(file);
     let settings_file = root.join(SETTINGS);
     let settings = read(&settings_file)?;
     with_public_half(&settings, "a key")?;
-    let file = outside(root, file)?;
+    let file = file_named(
+        "update-key",
+        arguments,
+        &settings,
+        std::env::home_dir().as_deref(),
+    )?;
+    let file = outside(root, &file)?;
     if file.exists() {
         return Err(format!(
             "{} is there already: a key pair is made once, and kept",
@@ -43,21 +192,89 @@ pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
     let public = read(&PathBuf::from(format!("{}.pub", file.display())))?;
     let settings = with_public_half(&settings, public.trim())?;
     fs::write(&settings_file, settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
-    crate::output::print(&[
-        String::new(),
-        format!("The public half is in {SETTINGS} now: commit that file."),
-        format!(
-            "The private half is {}: no copy of it belongs in the repository.",
-            file.display()
-        ),
-        "Put its text into the repository's secrets on GitHub as TAURI_SIGNING_PRIVATE_KEY,"
+
+    let mut say = |line: String| crate::output::print(&[line]);
+    say(String::new());
+    say(format!(
+        "The key is made. Its public half is in {SETTINGS} now: commit that file, and push it."
+    ));
+    set_secrets(&Gh { root }, &file, &mut say);
+    say(String::new());
+    say(format!("The private half is {}.", file.display()));
+    say(
+        "Put that file and the key's password where you keep your passwords, and then delete the file: GitHub shows a secret to nobody again, so this is the one copy that can be read."
             .to_owned(),
-        "and its password as TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Keep the file and the password"
+    );
+    say(
+        "A key that is lost ends the updates of every installed app: none takes an update that another key signed."
             .to_owned(),
-        "where you keep your passwords: an installed app takes no update that another key signed."
-            .to_owned(),
-    ]);
+    );
+    if let Some(checkout) = file.parent().and_then(checkout_around) {
+        say(format!(
+            "Mind: the file is inside a git checkout, {checkout}. Take it out of there before anything adds it to that repository."
+        ));
+    }
     Ok(())
+}
+
+/// Sets the repository's two secrets again, from the file of [`file_named`] ([`set_secrets`]).
+///
+/// # Errors
+///
+/// Fails, and sets nothing, where [`file_named`] fails, where the settings hold no public half,
+/// where the file is not there, and where the file with `.pub` after its name is there and holds
+/// another public half than the settings. Fails, too, where a secret is not set.
+pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
+    let mut say = |line: String| crate::output::print(&[line]);
+    secrets_through(
+        &Gh { root },
+        root,
+        arguments,
+        std::env::home_dir().as_deref(),
+        &mut say,
+    )
+}
+
+/// [`secrets`], through `hub`, with `home` as the person's home directory.
+fn secrets_through(
+    hub: &dyn Hub,
+    root: &Path,
+    arguments: &[String],
+    home: Option<&Path>,
+    say: &mut dyn FnMut(String),
+) -> Result<(), String> {
+    let settings = read(&root.join(SETTINGS))?;
+    let file = file_named("update-secrets", arguments, &settings, home)?;
+    let held: Value = serde_json::from_str(&settings).unwrap_or_default();
+    let held = held["plugins"]["updater"]["pubkey"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if held.is_empty() {
+        return Err(format!(
+            "{SETTINGS} holds no public half of a key yet: `just update-key` makes the key, and sets the secrets too"
+        ));
+    }
+    if !file.is_file() {
+        return Err(format!(
+            "{} is not there: name the file that holds the private half",
+            file.display()
+        ));
+    }
+    let beside = PathBuf::from(format!("{}.pub", file.display()));
+    if beside.is_file() && read(&beside)?.trim() != held {
+        return Err(format!(
+            "{} is the public half of another key than the one in {SETTINGS}, so {} is not the private half that the installed apps ask for: nothing is set",
+            beside.display(),
+            file.display()
+        ));
+    }
+    if set_secrets(hub, &file, say) {
+        Ok(())
+    } else {
+        Err("the repository's two secrets are not both set".to_owned())
+    }
 }
 
 /// `settings` with `public` as the public half of the key, in the place of the empty text that
@@ -104,35 +321,4 @@ fn outside(root: &Path, file: &Path) -> Result<PathBuf, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sec_14_a_file_for_the_private_half_inside_the_repository_is_refused() {
-        let root = tempfile::tempdir().expect("a temporary directory");
-
-        fs::create_dir(root.path().join("keys")).expect("a directory");
-
-        assert!(outside(root.path(), &root.path().join("keys").join("updates.key")).is_err());
-        assert!(outside(root.path(), &root.path().join("updates.key")).is_err());
-    }
-
-    #[test]
-    fn sec_14_a_path_that_leads_back_into_the_repository_is_refused() {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        let elsewhere = tempfile::tempdir().expect("a temporary directory");
-        let name = root.path().file_name().expect("the directory has a name");
-        let back = elsewhere.path().join("..").join(name).join("updates.key");
-
-        assert!(outside(root.path(), &back).is_err());
-    }
-
-    #[test]
-    fn sec_14_a_file_for_the_private_half_outside_the_repository_is_taken() {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        let elsewhere = tempfile::tempdir().expect("a temporary directory");
-        let file = elsewhere.path().join("updates.key");
-
-        assert_eq!(outside(root.path(), &file), Ok(file));
-    }
-}
+mod tests;
