@@ -95,7 +95,7 @@ The changed items are then checked one by one. The documents never state somethi
 3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as an issue (DOC-07). No document goes on stating a rule that has been replaced, but an accepted ADR, which keeps its text (DOC-10).
 4. A change that reverses a decision gets a new ADR that supersedes the old one. A change of one point of a decision, which leaves the rest of it standing, gets a new ADR that names the old one and the point in its Context, and supersedes none: an ADR is superseded by one that replaces it (DOC-10). An ADR that is still `Proposed.` takes either change in its own text instead, since it is corrected as any document is (DOC-10).
 
-A proposal that isn't decided at once waits as an issue for the next change that builds or changes code the rule covers, because that change has the evidence.
+A proposal that isn't decided at once waits as an issue, which names the step of [the plan](../plan.md#the-steps) whose change builds or changes code that the rule covers, because that change has the evidence.
 
 Rule IDs are never reused, so a retired rule leaves a gap in the numbering.
 

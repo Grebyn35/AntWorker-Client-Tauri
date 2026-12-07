@@ -16,7 +16,7 @@ The design's export and the kit are in the repository as a reference, and the ap
 
 ## The steps
 
-One working session takes one step, or one area of the seventh. A step is done when everything that its entry names is done, what it ends with among it, and its review is complete ([Reviews](standards/README.md#reviews)). Its issue closes then.
+One working session takes one step, or one area of the seventh. A step is done when everything that its entry names is done, what it ends with among it, its review is complete ([Reviews](standards/README.md#reviews)), and no issue that names the step as the one that takes it is open. Its issue closes then.
 
 1. **Plan.** This file, the README, the rules of how the work is done ([standards README](standards/README.md), the `DOC` rules, the [spec README](spec/README.md), `CLAUDE.md`, and the skills and the reviewer in `.claude/`), `design/` with its README, and the decisions that the client starts from, as architecture decision records (ADRs).
    - Ends with: these documents, reviewed, and the ADRs that they propose accepted.
