@@ -5,7 +5,7 @@
 ### DOC-01 Docs and comments describe the client as it is
 A document or a comment says nothing of the client that it doesn't do, but of what is not yet built: [the plan](../plan.md) says what each step builds, and until a part is built, what the architecture document and the rules say of it is its intended design. No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
 - Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (ADR-0001).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.
 
 ### DOC-13 Docs describe only this codebase
 Documents and comments describe only this codebase. Of what the client is built from, they may name what the contract holds, and what `design/` holds, a single board by its file in `design/export/`. They say nothing of how an API that serves the contract is built, or of any other client. An ADR is the exception, as DOC-10 says.
@@ -98,8 +98,14 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 - A spec's retired IDs are named in one line at the top of its Behaviors, `ID 009 is retired.` or `IDs 014 and 015 are retired.`, which no behavior of the spec takes, and every number from 001 to the highest that the spec names is a behavior's or retired ([spec README](../spec/README.md#ids)).
 - The spec README's index links every spec.
 - A rule follows the format in the [standards README](README.md#rule-format): a heading with its ID and its name, the statement, a `Why` line, and a `Check` line that starts with one of the kinds of check the README lists. Its ID starts with the prefix the README gives its file.
-- Why: every document of a kind reads the same way (ADR-0001).
+- Every table of a document, a run of lines whose first character other than whitespace is `|`, has a delimiter row under its header, and a blank line after it unless it ends the document. Every row, the delimiter row among them, has as many cells as the header: a `|` ends each line of the table, and a `|` that follows a `\` belongs to its cell. Outside the specs and the changelog, a table has a row under its delimiter row, and a heading has a line under it that is neither blank nor a heading, before the next heading of its level or a higher one.
+- Why: every document of a kind reads the same way, and an edit that changes a document's shape fails CI instead of waiting for a reader to notice (ADR-0001).
 - Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.
+
+### DOC-15 Sentences, paragraphs and cells are bounded
+A sentence of a document holds at most 100 words, a paragraph, a heading or an item of a list at most 300, and a cell of a table at most 200. What counts as a word, as a sentence and as each of those blocks is what the doc comment of `xtask/src/check_docs/words.rs` says.
+- Why: a reviewer answers a statement one guarantee at a time, and a reader new to the codebase holds only so much of a sentence. A bound that a check holds every document to has each place over it split, where a reader's taste would choose some.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads.
 
 ## Specs, ADRs and the changelog
 
@@ -133,7 +139,7 @@ Its status reads `Proposed.` while its text is reviewed, which is when it is cor
 - Check: `review`.
 
 ### DOC-12 Links and IDs resolve
-Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID that a document or a comment cites exists, and so does the ID whose test prefix a comment cites, or a test's name starts with (DOC-09). In a document, an ID or a test prefix in code font is an example of a format, as this file gives `MEMBERS-005` and `members_005_`, and cites nothing. A board that a document names by its file is a file of `design/export/`, for as long as the repository holds that directory (ADR-0012). A doc comment's link to an item of the shell's code, or of the checks', resolves. An accepted ADR is exempt, as DOC-10 says.
+Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID that a document or a comment cites exists, and so does the ID whose test prefix a comment cites, or a test's name starts with (DOC-09). In a document, an ID or a test prefix in code font is an example of a format, as this file gives `MEMBERS-005` and `members_005_`, and cites nothing. A board that a document names by its file is a file of `design/export/`, for as long as the repository holds that directory (ADR-0012). A file of code that a document or a comment names in code font, by its path or by its name, is a file of the repository. A doc comment's link to an item of the shell's code, or of the checks', resolves. An accepted ADR is exempt, as DOC-10 says.
 - Why: a broken reference is a silent lie.
 - Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, `ci: check-doc-links`, and `review`.
   - `ci: check-doc-links`: the links of the doc comments in the documentation that rustdoc builds of the workspace's crates, private items included, which holds no item that is compiled for the tests alone.

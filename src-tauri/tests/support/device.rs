@@ -13,8 +13,8 @@ use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 
-/// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2026-01-02,
-/// in Coordinated Universal Time (UTC).
+/// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2 January
+/// 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
 /// The failure of an install that a test makes fail.

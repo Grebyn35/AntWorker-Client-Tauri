@@ -53,7 +53,7 @@ Each general refusal of the contract has the answer that this rule gives it, on 
 | `request.unauthenticated` | `startup` | The session has ended. The shell removes its tokens, and Sign in opens with a line that says why |
 | `request.email_unverified`, `request.second_factor_setup_required` | `startup` | The session is read again, and where the account owes a step, that step opens |
 | `request.reauthentication_required` | `sign_in` | The dialog that proves who the person is opens. Once it passes, the request is sent again by itself |
-| `request.permission_denied` | `workspaces`, and `superadmin` for a superadmin's operation | The workspace is read again, with its permissions, and what the person may no longer do goes (UI-04). For a superadmin's operation, whether the person is a superadmin is read again |
+| `request.permission_denied` | `workspaces`, and `superadmin` for a superadmin's operation | The workspace is read again, with its permissions, and what they don't allow goes (UI-04). For a superadmin's operation, whether the person is a superadmin is read again |
 | `request.not_found` | `workspaces` | The person's workspaces are read again. Where the open one is gone, the next one opens, with a toast that stays |
 | `request.feature_disabled` | `startup` | The capabilities are read again, and what belongs to a feature that is off goes (UI-04) |
 | `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed URL that has not expired, or with the session's access token |

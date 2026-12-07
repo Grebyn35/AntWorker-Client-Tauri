@@ -1,4 +1,4 @@
-//! `installed`: fails where what `just setup` installed on this machine is no longer what the
+//! `installed`: fails where what `just setup` installed on this machine is not what the
 //! repository pins (OPS-02), as after a pull that moved a tool's version or the lock file of
 //! the window's packages.
 
