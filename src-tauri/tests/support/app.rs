@@ -1,0 +1,246 @@
+//! The app as a shell test starts it: the shell's own code, built on Tauri's runtime that opens
+//! no window, with the test in the window's place.
+
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+use tauri::webview::InvokeRequest;
+use tauri::{App, Listener, Manager, WebviewWindow};
+use test_support::{Offer, SigningKey, UpdatePlace};
+
+use super::TestDevice;
+
+/// The address that the window's own page has on this system, which is where Tauri takes a
+/// command from as the window's.
+const WINDOW_ADDRESS: &str = if cfg!(windows) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
+/// How long a test waits for what it expects before it fails (TEST-05).
+const BOUND: Duration = Duration::from_secs(20);
+
+/// What a test sets before the app starts.
+pub struct Start {
+    /// Whether an installer put the app on the device.
+    pub installed: bool,
+    /// What the place that serves updates answers from the start, given the key that the app
+    /// checks an update against.
+    pub offer: Box<dyn FnOnce(&SigningKey) -> Offer>,
+    /// What the log file holds before the app starts, where it is there at all.
+    pub log: Option<Vec<u8>>,
+}
+
+impl Default for Start {
+    fn default() -> Self {
+        Self {
+            installed: true,
+            offer: Box::new(|_| Offer::Status(204)),
+            log: None,
+        }
+    }
+}
+
+/// A panic of the process is a line of the log of each app that the process started, so a test
+/// that panics on purpose runs while no other test's app does: it holds this lock alone, and
+/// each other test's app shares it. A test holds one started app at a time: a second one would
+/// wait behind a test that waits to hold the lock alone, which waits for the first.
+static NO_PANIC_ON_PURPOSE: RwLock<()> = RwLock::new(());
+
+/// What keeps a test's app apart from the tests that panic on purpose.
+#[expect(dead_code, reason = "a guard is held, and never read")]
+enum Apart {
+    FromPanics(RwLockReadGuard<'static, ()>),
+    FromEveryTest(RwLockWriteGuard<'static, ()>),
+}
+
+/// A started app, with what stands in around it.
+pub struct Started {
+    pub app: App<MockRuntime>,
+    pub device: Arc<TestDevice>,
+    pub updates: UpdatePlace,
+    pub key: SigningKey,
+    log_dir: PathBuf,
+    _own: tempfile::TempDir,
+    _apart: Apart,
+}
+
+/// Starts the app as the system would, on a stand-in for the device, with a place that serves
+/// updates of the test's own.
+pub fn start(start: Start) -> Started {
+    let apart = NO_PANIC_ON_PURPOSE
+        .read()
+        .unwrap_or_else(PoisonError::into_inner);
+    start_apart(start, Apart::FromPanics(apart))
+}
+
+/// Starts the app for a test that panics on purpose, once no other test's app runs.
+pub fn start_alone(start: Start) -> Started {
+    let apart = NO_PANIC_ON_PURPOSE
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
+    start_apart(start, Apart::FromEveryTest(apart))
+}
+
+fn start_apart(start: Start, apart: Apart) -> Started {
+    let own = tempfile::tempdir().expect("the system gives a temporary directory");
+    // The directory of the log is not there yet, as at an app's first start, but where a test
+    // gives the file that it holds.
+    let log_dir = own.path().join("logs");
+    if let Some(log) = start.log {
+        std::fs::create_dir(&log_dir).expect("the directory of the log is made");
+        std::fs::write(log_dir.join(client::LOG_FILE), log).expect("the log file is written");
+    }
+    let device = TestDevice::new(log_dir.clone(), start.installed);
+    let updates = UpdatePlace::start();
+    let key = SigningKey::generate();
+    updates.offer((start.offer)(&key));
+    let mut context = client::context::<MockRuntime>();
+    // The one thing that a test changes of what the build holds: where updates are asked for,
+    // and the key that they are checked against (TEST-03).
+    context.config_mut().plugins.0.insert(
+        "updater".into(),
+        json!({
+            "endpoints": [updates.endpoint()],
+            "pubkey": key.public(),
+            "requireSignedVersion": true,
+            "dangerousInsecureTransportProtocol": true,
+        }),
+    );
+    let mut app = client::build(mock_builder(), context, device.clone()).expect("the app is built");
+    #[expect(
+        deprecated,
+        reason = "the one call that starts the app as the system would, without its event loop"
+    )]
+    app.run_iteration(|_, _| {});
+    Started {
+        app,
+        device,
+        updates,
+        key,
+        log_dir,
+        _own: own,
+        _apart: apart,
+    }
+}
+
+impl Started {
+    /// The app's window, as far as the shell knows of it.
+    pub fn window(&self) -> WebviewWindow<MockRuntime> {
+        self.app
+            .get_webview_window("main")
+            .expect("the app has its window")
+    }
+
+    /// The version of the app.
+    pub fn version(&self) -> String {
+        self.app.package_info().version.to_string()
+    }
+
+    /// A release of a version newer than the app's, whose package is `package`, signed for
+    /// that version with the key that the app checks an update against.
+    pub fn newer(&self, package: &[u8]) -> Offer {
+        newer(&self.key, package)
+    }
+
+    /// Sends the shell a command of the `shell` area, as the window's code would, and gives its
+    /// answer, or its failure.
+    pub fn command(&self, name: &str, input: Value) -> Result<Value, Value> {
+        let request = InvokeRequest {
+            cmd: format!("plugin:shell|{name}"),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: WINDOW_ADDRESS.parse().expect("an address"),
+            body: InvokeBody::Json(input),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        get_ipc_response(&self.window(), request)
+            .map(|answer| answer.deserialize::<Value>().expect("an answer is JSON"))
+    }
+
+    /// Takes the messages of `name` that the shell sends from here on.
+    pub fn messages(&self, name: &str) -> Receiver<Value> {
+        let (sender, receiver) = mpsc::channel();
+        self.app.listen_any(name, move |message| {
+            let payload = serde_json::from_str(message.payload()).expect("a message is JSON");
+            // A test that has ended takes no message.
+            drop(sender.send(payload));
+        });
+        receiver
+    }
+
+    /// Waits until the shell answers that an update is ready, and gives the answer.
+    pub fn wait_until_ready(&self) -> Value {
+        wait_for("an update is ready", || {
+            let status = self
+                .command("update_status", json!({}))
+                .expect("the status is answered");
+            (!status.is_null()).then_some(status)
+        })
+    }
+
+    /// The path of the log file.
+    pub fn log_file(&self) -> PathBuf {
+        self.log_dir.join(client::LOG_FILE)
+    }
+
+    /// The lines of the log file, each as the JSON that it is.
+    pub fn log_lines(&self) -> Vec<Value> {
+        let text = std::fs::read_to_string(self.log_file()).unwrap_or_default();
+        text.lines()
+            .map(|line| serde_json::from_str(line).expect("a line of the log is JSON"))
+            .collect()
+    }
+
+    /// Waits until the log file holds `count` lines of `event`, and gives them.
+    pub fn wait_for_lines(&self, event: &str, count: usize) -> Vec<Value> {
+        wait_for(&format!("the log holds {count} lines of {event}"), || {
+            let lines: Vec<Value> = self
+                .log_lines()
+                .into_iter()
+                .filter(|line| line["event"] == event)
+                .collect();
+            (lines.len() >= count).then_some(lines)
+        })
+    }
+
+    /// Waits until the log file holds a line of `event`, and gives the first.
+    pub fn wait_for_line(&self, event: &str) -> Value {
+        self.wait_for_lines(event, 1).remove(0)
+    }
+}
+
+/// The version that the tests' releases have, which is newer than any that the app has.
+pub const NEWER_VERSION: &str = "999.0.0";
+
+/// A release of [`NEWER_VERSION`] whose package is `package`, signed for that version with `key`.
+pub fn newer(key: &SigningKey, package: &[u8]) -> Offer {
+    Offer::Release {
+        version: NEWER_VERSION.into(),
+        package: package.to_vec(),
+        signature: key.sign(package, NEWER_VERSION),
+    }
+}
+
+/// Waits until `look` gives something, and gives it.
+///
+/// # Panics
+///
+/// Panics where `look` gives nothing within the bound.
+pub fn wait_for<T>(what: &str, mut look: impl FnMut() -> Option<T>) -> T {
+    let until = Instant::now() + BOUND;
+    loop {
+        if let Some(found) = look() {
+            return found;
+        }
+        assert!(Instant::now() < until, "waited for: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

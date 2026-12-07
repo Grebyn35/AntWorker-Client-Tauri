@@ -1,0 +1,49 @@
+# `just licenses` checks the licenses and the sources of the crates, for each system that the
+# client is built for (CODE-11). The advisories are `just advisories`'s (SEC-12).
+
+[graph]
+all-features = true
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+unused-allowed-license = "allow"
+# The list of CODE-11.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+]
+
+# Apache-2.0 with an exception that adds a permission to it, and takes none away. The crate is
+# compiled while the shell is built for Linux, and no part of it reaches the app.
+[[licenses.exceptions]]
+allow = ["Apache-2.0 WITH LLVM-exception"]
+crate = "target-lexicon"
+
+# The workspace's own crates are unpublished, and have no license.
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

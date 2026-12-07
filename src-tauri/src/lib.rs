@@ -1,0 +1,49 @@
+//! The shell: the half of the app that is a program on the device.
+//!
+//! This is the shell's composition file (ARCH-12): it names each area that has a part in the
+//! shell, and joins the areas into one app.
+
+mod shell;
+
+use std::sync::Arc;
+
+use tauri::{App, Builder, Context, Runtime};
+
+pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, SystemDevice, UPDATE_CHECK_EVERY};
+
+/// Runs the app on this device until its window closes.
+///
+/// # Panics
+///
+/// Panics where the app can't be built from what the build holds, such as a setting of the
+/// updater that doesn't parse.
+pub fn run() {
+    match build(Builder::default(), context(), Arc::new(SystemDevice)) {
+        Ok(app) => app.run(|_, _| {}),
+        Err(error) => panic!("the app could not be built: {error}"),
+    }
+}
+
+/// What the build holds for the app: its settings, the window's files, and the window's grants.
+#[must_use]
+pub fn context<R: Runtime>() -> Context<R> {
+    tauri::generate_context!()
+}
+
+/// Builds the app from its areas, on `device`.
+///
+/// # Errors
+///
+/// Fails where Tauri can't build the app from `context`, or an area can't start.
+pub fn build<R: Runtime>(
+    builder: Builder<R>,
+    context: Context<R>,
+    device: Arc<dyn Device>,
+) -> tauri::Result<App<R>> {
+    shell::join(builder, device)
+        .setup(|app| {
+            shell::start(app.handle())?;
+            Ok(())
+        })
+        .build(context)
+}

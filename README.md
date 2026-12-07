@@ -1,6 +1,6 @@
 # AntWorker Client
 
-The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client isn't built yet. The repository holds the plan that it is built by, its architecture, the rules of the work, and the design that it is written from.
+The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client is being built, in the steps of its plan: what is built so far opens a window, keeps a log, and updates itself from the repository's releases. The repository holds the plan, the client's architecture, the rules of the work, the design that the client is written from, and the code with its tests and its checks.
 
 [The plan](docs/plan.md) says what the client is built from, and in which steps: a Tauri app, written against the contract of the AntWorker API and nothing else of an API.
 
@@ -11,6 +11,9 @@ The repository in which a desktop client for workspace-based products is built, 
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
+- [docs/operations/](docs/operations/ci.md): how the client is built, checked and released, how an installed app updates, the threat model, and the map of the security bar's requirements.
+- [SECURITY.md](SECURITY.md): how a vulnerability is reported.
+- [CHANGELOG.md](CHANGELOG.md): what each release changes, for the products that port it.
 - [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
 - [CLAUDE.md](CLAUDE.md): the rules of how a working session works, for Claude Code.
 - [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.

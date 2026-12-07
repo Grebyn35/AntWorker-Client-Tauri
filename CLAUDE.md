@@ -57,4 +57,18 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 
 ## Commands
 
-None yet: the repository holds documents alone, and [the plan](docs/plan.md#the-steps)'s third step brings the tasks that build, check and test the client. From then on this section lists them, and the handoff and the review run the checks among them.
+`just` runs every task, and `just --list` prints each with a line of what it does. A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists. A Linux machine that lacks the system's packages builds the tasks' image once, with `just container`, and runs a task in it with `just in-container <task>`, as in `just in-container checks`.
+
+| Task | Does |
+|---|---|
+| `just setup` | Installs the window's packages as `package-lock.json` names them |
+| `just tools` | Installs the tools that the tasks use, at the versions that the `justfile` names |
+| `just fmt` | Formats the code of both halves |
+| `just checks` | Runs every check that needs no built app: the formatters, the lints, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
+| `just advisories` | Fails while a dependency has a vulnerability that an advisory database lists |
+| `just app-test` | Builds the app as the app tests run it, and runs them |
+| `just update-check` | Shows an update from end to end, with this system's installer |
+| `just dev` | Runs the app from the working tree |
+| `just build` | Builds this system's installer |
+
+A working session runs `just checks` before each commit, and `just app-test` and `just update-check` before a push that changes what they read. The handoff and the review run those three, and `just advisories`. CI runs them all on each push, on each system that the client is built for.

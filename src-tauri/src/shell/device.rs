@@ -1,0 +1,109 @@
+//! What the shell reaches of the system, behind one trait, which a shell test stands in for
+//! (TEST-03).
+
+use std::future::Future;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::time::Duration;
+
+use tauri::Env;
+use tauri_plugin_updater::Update;
+
+/// What the shell reaches of the system.
+pub trait Device: Send + Sync + 'static {
+    /// The directory that holds the app's log file. `None` leaves it to the system's own place
+    /// for an app's logs.
+    fn log_dir(&self) -> Option<PathBuf>;
+
+    /// Writes `line`, and the end of a line, to the standard output.
+    ///
+    /// # Errors
+    ///
+    /// Fails where the standard output takes no more, as when what read it has gone.
+    fn print(&self, line: &str) -> io::Result<()>;
+
+    /// Completes once `time` has passed.
+    fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>>;
+
+    /// Whether an installer put this app on the device. An app that none did, such as one that
+    /// a developer runs from the build's directory, has no installed app to update.
+    fn installed(&self) -> bool;
+
+    /// Puts `package`, the package of `update`, in the place of the installed app. On Windows
+    /// this starts the installer and ends this process, and the installer opens the app again.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the name of the failure's kind, where the package doesn't carry the
+    /// signature that `update` names, or can't be put in place.
+    fn install(&self, update: &Update, package: &[u8]) -> Result<(), String>;
+
+    /// Opens the app again, and ends this process.
+    fn restart(&self, env: &Env);
+}
+
+/// The system that the app runs on.
+pub struct SystemDevice;
+
+impl Device for SystemDevice {
+    fn log_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn print(&self, line: &str) -> io::Result<()> {
+        writeln!(io::stdout().lock(), "{line}")
+    }
+
+    fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(tokio::time::sleep(time))
+    }
+
+    fn installed(&self) -> bool {
+        installed()
+    }
+
+    fn install(&self, update: &Update, package: &[u8]) -> Result<(), String> {
+        update
+            .install(package)
+            .map_err(|error| super::log::kind_of(&error))
+    }
+
+    fn restart(&self, env: &Env) {
+        tauri::process::restart(env)
+    }
+}
+
+/// Whether the running program is the one that an `.AppImage` started: the build marks the
+/// program for the `.AppImage`, and the file that an update replaces is the one that the system
+/// started.
+#[cfg(target_os = "linux")]
+fn installed() -> bool {
+    use tauri::utils::config::BundleType;
+
+    matches!(
+        tauri::utils::platform::bundle_type(),
+        Some(BundleType::AppImage)
+    ) && Env::default().appimage.is_some()
+}
+
+/// Whether the running program is inside an `.app` bundle, which is what an update replaces.
+#[cfg(target_os = "macos")]
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|program| {
+        program
+            .ancestors()
+            .any(|path| path.extension().is_some_and(|extension| extension == "app"))
+    })
+}
+
+/// Whether the build marked the running program for the setup program, which an update runs.
+#[cfg(windows)]
+fn installed() -> bool {
+    use tauri::utils::config::BundleType;
+
+    matches!(
+        tauri::utils::platform::bundle_type(),
+        Some(BundleType::Nsis)
+    )
+}

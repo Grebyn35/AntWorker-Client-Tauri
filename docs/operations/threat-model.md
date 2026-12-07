@@ -1,0 +1,45 @@
+# Threat model
+
+What could go wrong for the client's security, and which rule or behavior answers each threat (SEC-16). It covers what is built, and each change that builds or changes what a threat speaks of brings it up to date. [The map of the security bar](security-bar.md) places the bar's requirements.
+
+## What the client is
+
+One desktop app, in two halves ([the architecture](../architecture.md#the-two-halves)): the shell, a program that runs as the person on their device, and the window, a page that the system's webview draws. What is built of it opens a window, keeps a log, and updates itself.
+
+## What is worth protecting
+
+| Asset | Where it is |
+|---|---|
+| The installed app: the code that runs as the person | The device, where an installer or an update put it |
+| The key that signs updates | Its private half is with the repository's owner and in the repository's secrets, its public half in every build (ADR-0009) |
+| What the log holds | The standard output, and the log file on the device (SHELL-006) |
+
+## Where trust changes
+
+| Boundary | What crosses it |
+|---|---|
+| The network, between the app and the place that serves updates | The file that names the newest version, and that version's package |
+| The window and the shell | The commands that the window sends, and the messages that the shell sends |
+| The app and the other programs of the device | The app's files, its log file, and its environment |
+| The repository and what it is built from | The crates, the packages, the tools of the build, and the actions and runners of CI |
+
+## Threats
+
+| Threat | Answer |
+|---|---|
+| Whoever serves or carries the updates gives an installed app a package of their own | The app installs only a package that carries the signature of the key that it was built with, which it checks after the download and again before the install (SEC-10, SHELL-012, SHELL-014) |
+| The same, with an older release that the key did sign, under a newer version's number | The signature names the version that it was made for, and the app takes it for no other. The app downloads no version that is not newer than its own (SHELL-012) |
+| The file that names the newest version is read or changed on its way | The app asks for it over HTTPS alone, and a build's settings that loosen that fail a check (SEC-10) |
+| The private half of the key is stolen | Its holder can update every installed app. The key is kept where ADR-0009 says, with a password, and no working session reads it. The client has no way to replace the key of an installed app: a new key reaches only a newly installed app |
+| The private half of the key is lost | No installed app updates any more, and each has to be installed anew (ADR-0004) |
+| Code that is not the app's gets into the window's page, such as markup in a text that the page shows | The page runs no script but the app's own files and loads nothing from an address outside the app (SEC-03, SHELL-002, SHELL-003), no code of the window sets markup from a string (SEC-05), and such code reaches only the commands that the window is granted by name (SEC-04, SHELL-004) |
+| The log gives away something of the person | A line holds names of events and of kinds of failure, versions and places in the code, and no text that an error carried (SEC-11, SHELL-008, SHELL-010). On macOS and Linux the log file is the person's account's alone (SHELL-006). The shell cuts each value of a line, and refuses a line of the window's that is not as SHELL-009 says |
+| The window's page floods the log | The log file never holds more than a fixed size (SHELL-007) |
+| A dependency has a vulnerability, or is not what it claims to be | Each half's dependencies resolve from a lock file (CODE-01), the crates come from crates.io alone (`deny.toml`), and CI fails on a listed vulnerability (SEC-12) |
+| An action of CI is changed under its name | The workflows name each action by a commit's full ID (CODE-01) |
+| A person takes an installer that is not the template's | The template's installers carry no certificate's signature (ADR-0008), so a person tells them by where they come from: the repository's releases, over HTTPS |
+
+## What is not answered
+
+- **Another program that runs as the person.** It can read and change the app's files, among them the installed app where the system installs it into a directory of the person's own, and it can start the app with an environment of its choosing. Tauri reads the variable `TAURI_WEBVIEW_AUTOMATION` from that environment, and where it is `true`, lets a driver read and press in the window. The client doesn't defend the person's account against itself.
+- **The tools that the build downloads.** Tauri's bundler fetches the programs that pack an `.AppImage` when it first builds one, and it names one of them by a release that moves. The client's build takes them as Tauri gives them.

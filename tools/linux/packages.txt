@@ -1,0 +1,15 @@
+build-essential
+ca-certificates
+curl
+file
+git
+libwebkit2gtk-4.1-dev
+librsvg2-dev
+pkg-config
+xdg-utils
+fuse
+libfuse2
+openbox
+webkit2gtk-driver
+xauth
+xvfb

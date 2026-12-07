@@ -1,0 +1,7 @@
+//! The app tests of the `shell` area.
+
+#[cfg(target_os = "linux")]
+mod limits;
+mod log;
+#[cfg(target_os = "linux")]
+mod window;

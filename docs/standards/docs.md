@@ -27,7 +27,7 @@ An inline comment exists only where the reader needs something the code can't ex
 ### DOC-04 No reviewer voice and no to-do markers
 Comments don't appeal to authority ("industry standard", "best practice"), don't label fixes ("security fix"), and don't contain `TODO`, `FIXME` or `XXX`. Known work is tracked as an issue (DOC-07).
 - Why: a comment explains the code. It doesn't argue for it or hold a backlog.
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs/closed.rs` says what it reads, and `review`.
 
 ### DOC-05 The documentation set is closed
 These are the only documents:
@@ -47,7 +47,7 @@ These are the only documents:
 
 [The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, the list of what the client leaves unused of it (ADR-0002), and the list of the advisories that don't touch the app (SEC-12) are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs/closed.rs` says what it reads, and `review`.
 
 ### DOC-06 Docs are written for a developer new to the codebase
 Each technical term is defined in the glossary or in the sentence where a document first uses it. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS, UI and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
@@ -98,14 +98,14 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 - The spec README's index links every spec.
 - A rule follows the format in the [standards README](README.md#rule-format): a heading with its ID and its name, the statement, a `Why` line, and a `Check` line that starts with one of the kinds of check the README lists. Its ID starts with the prefix the README gives its file.
 - Why: every document of a kind reads the same way (ADR-0001).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.
 
 ## Specs, ADRs and the changelog
 
 ### DOC-09 Every spec behavior has an ID and a test
 Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a statement, and at least one test whose name starts with the behavior's test prefix (DOC-08). Every test's name starts with the test prefix of a behavior that exists, or with a rule's ID in that form, such as `doc_12_`, where the test proves a rule.
 - Why: the spec, the tests and the review findings all refer to the same IDs, so what is proven is read from the names of the tests, not from a reviewer's sense of what is missing (ADR-0001).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_tests.rs` says what it reads, and `review`.
 
 ### DOC-14 A spec covers what its area is built from
 [The plan](../plan.md#the-steps) gives each area but `components` an issue of its own in its seventh step, under which the area is built whole. The review of that issue holds the area's spec to this:
@@ -117,14 +117,14 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 
 Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings that behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (ADR-0002). A behavior of another area that uses the operation or the frame names it, and moves nothing.
 - Why: what a reviewer checks of a screen is what the contract and its boards give it, which a second reader can count, and how it looks is the owner's to accept (ADR-0006).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_contract.rs` says what it reads, and `review`.
 
 ### DOC-10 ADRs are immutable once accepted
 An ADR records one decision between valid designs, which may settle several points that were decided together: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. An ADR may say what held before its decision, and what the decision was made from, such as a measurement or another system that was read for it, which DOC-01 and DOC-13 keep out of every other document.
 
 Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR that replaces it is accepted, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since.
 - Why: the decision record stays a true record of what was decided and why. Its status is in its file, so a repository made from the template, which holds none of its history, reads the same records as accepted as the template does.
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs/adrs.rs` says what it reads, and `review`.
 
 ### DOC-11 The changelog serves forks
 `CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number.
@@ -132,6 +132,6 @@ Its status reads `Proposed.` while its text is reviewed, which is when it is cor
 - Check: `review`.
 
 ### DOC-12 Links and IDs resolve
-Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID cited in a document, comment or test exists, and so does the ID whose test prefix a document or comment cites, such as `members_005_`. An ID that a document gives as an example of a format, as this file gives `MEMBERS-005`, cites nothing. An accepted ADR is exempt, as DOC-10 says.
+Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID that a document or a comment cites exists, and so does the ID whose test prefix a comment cites, or a test's name starts with (DOC-09). In a document, an ID or a test prefix in code font is an example of a format, as this file gives `MEMBERS-005` and `members_005_`, and cites nothing. A board that a document names by its file is a file of `design/export/`, for as long as the repository holds that directory (ADR-0012). An accepted ADR is exempt, as DOC-10 says.
 - Why: a broken reference is a silent lie.
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.

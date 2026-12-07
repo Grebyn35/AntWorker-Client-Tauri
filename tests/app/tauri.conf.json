@@ -1,0 +1,9 @@
+{
+  "identifier": "com.antworker.client.test",
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:47615/latest.json"],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}

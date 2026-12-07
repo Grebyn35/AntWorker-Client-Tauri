@@ -1,0 +1,41 @@
+# Runs the repository's tasks on each push and each pull request (CODE-03): the checks, and on
+# each system that the client is built for, the tests, the app tests, and the check of an
+# installed app's update.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: just checks
+      - run: just advisories
+
+  systems:
+    name: Tests on ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: just test
+      - run: just app-test
+      - run: just update-check

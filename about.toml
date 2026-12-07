@@ -1,0 +1,32 @@
+# cargo-about writes the license texts of the crates that the app is built from, through
+# about.hbs, as `just notices` runs it (CODE-12).
+
+# The list of CODE-11. A crate that offers a choice of licenses is taken under the first of its
+# choices in this list. Apache-2.0 comes first: its terms ask a copy for the license's text, and
+# for no line of an author's outside a NOTICE file, so its standard text serves a crate in whose
+# package cargo-about finds no text of it.
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+]
+# The systems that the client is built for.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+]
+# A crate that only tests use, or that only runs while the shell is built, reaches no app.
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
+# The workspace's own crates are unpublished, and have no license.
+private = { ignore = true }

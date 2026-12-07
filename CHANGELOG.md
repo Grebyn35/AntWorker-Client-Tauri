@@ -1,0 +1,20 @@
+# Changelog
+
+What each release changes, for the forks that port it. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow semantic versioning.
+
+Each final release has a section here, under its version and its date. Beside what the release added, changed, removed and fixed, the section holds:
+
+- **Security:** each fix of a vulnerability, marked as one, so a fork ports it first ([SECURITY.md](SECURITY.md)).
+- **Upgrade notes:** what a fork does to take the release.
+
+A prerelease has no section: what it holds stays under Unreleased until the final release of its number.
+
+## [Unreleased]
+
+### Added
+
+- The walking skeleton: an app that opens a window, keeps a log, and updates itself from the repository's releases, as an installer for Windows, macOS and Linux, with the tasks and the checks that build and test it.
+
+### Upgrade notes
+
+None: no final release came before this one.

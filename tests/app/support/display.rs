@@ -1,0 +1,59 @@
+//! The display that the app opens its window on. On Linux, where the tests run with no display,
+//! as in CI, the tests bring one: an X server that draws to memory, and a window manager, which
+//! is what holds a window to its smallest size.
+
+use std::process::{Child, Command};
+
+/// A display, until it is dropped.
+pub struct Display {
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "only Linux starts programs for a display")
+    )]
+    programs: Vec<Child>,
+    /// What an app's environment needs to open its window on this display.
+    pub env: Vec<(String, String)>,
+}
+
+impl Display {
+    /// The display that is there, or on Linux, where `DISPLAY` names none, a new one.
+    ///
+    /// # Panics
+    ///
+    /// Panics where Linux has no `DISPLAY`, and `Xvfb` or `openbox` doesn't start.
+    #[must_use]
+    pub fn open() -> Self {
+        if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some() {
+            return Self {
+                programs: Vec::new(),
+                env: Vec::new(),
+            };
+        }
+        let name = ":97";
+        let server = Command::new("Xvfb")
+            .args([name, "-screen", "0", "1920x1200x24", "-nolisten", "tcp"])
+            .spawn()
+            .expect("Xvfb starts");
+        let ready = std::path::Path::new("/tmp/.X11-unix/X97");
+        super::wait_for("the display is there", || ready.exists().then_some(()));
+        let manager = Command::new("openbox")
+            .env("DISPLAY", name)
+            .spawn()
+            .expect("openbox starts");
+        Self {
+            programs: vec![server, manager],
+            env: vec![("DISPLAY".into(), name.into())],
+        }
+    }
+}
+
+impl Drop for Display {
+    fn drop(&mut self) {
+        #[cfg(target_os = "linux")]
+        for program in self.programs.iter_mut().rev() {
+            // A program that has ended already needs no end.
+            drop(program.kill());
+            drop(program.wait());
+        }
+    }
+}

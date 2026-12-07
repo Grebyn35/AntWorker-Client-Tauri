@@ -11,7 +11,7 @@ How the client gets built: what it is built from, the steps and what each ends w
 | How a component looks, and which properties it has | The kit that the boards are built from, in `design/kit/` (ADR-0003) |
 | What the app does on the device | [On the device](#on-the-device), and the boards `Desk-01-Window.dc.html` and `Desk-04-Update.dc.html` |
 
-The design's export and the kit are in the repository as a reference, and the app's build reads no file of `design/` (ADR-0011). Of the kit, the client takes the values of its tokens and its two typefaces as they are (ADR-0003). A copy of the contract comes into the repository in the third step.
+The design's export and the kit are in the repository as a reference, and the app's build reads no file of `design/` (ADR-0011). Of the kit, the client takes the values of its tokens and its two typefaces as they are (ADR-0003). The repository holds a copy of the contract, in `contract/`.
 
 ## The steps
 
@@ -38,7 +38,7 @@ One working session takes one step, or one area of the seventh. A step is done w
 
 ## The areas
 
-An area is the unit that a spec covers ([spec README](spec/README.md)). The areas below hold the contract between them. Each operation and each frame stands in the row of one area, until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings the behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (DOC-14). A behavior of another area that uses the operation or the frame names it, and moves nothing. The check of the contract's coverage reads the rows, the specs' Contract sections and the list of what the client leaves unused, and fails on an operation or a frame that stands in none of the three, or in two (ADR-0002).
+An area is the unit that a spec covers ([spec README](spec/README.md)). The areas below hold the contract between them. Each operation and each frame stands in the row of one area, until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings the behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (DOC-14). A behavior of another area that uses the operation or the frame names it, and moves nothing. The check of the contract's coverage reads the rows, the specs' Contract sections and the list of what the client leaves unused, `contract/unused.json`, and holds each operation and each frame of the copy of the contract to one place among the three (ADR-0002, DOC-14).
 
 | Area | Holds | Operations | Frames |
 |---|---|---|---|
@@ -90,13 +90,10 @@ What the app does on the device around its screens: where it keeps a session's s
 | A provider's sign-in | Opens the provider's page in the system's browser, and takes the answer on a loopback address that it listens on for that sign-in alone, where it answers no request but that sign-in's. Adding a provider to an account, and proving who the person is through one, go the same way |
 | The device's name and ID | Sends the device's name, as the system gives it, and an ID that the app makes for its installation and keeps, with a registration and with a sign-in, as the contract's `device_name` and `device_id`. With a sign-in it also sends, as the contract's `device_token`, a device token that it kept. It reads no ID of the machine's own |
 | Telemetry | Sends its logs, metrics and traces to the API's telemetry operations, only while the deployment offers that and the person has agreed |
-| Logs | Writes a log to the standard output, and to a file on the device that never grows past a fixed size: what is oldest in it goes first, and the size is one setting of the build (ADR-0019). No screen shows the file or opens it. A panic of the shell, and an error that nothing in the window caught, each stand in the log |
 | One instance | Runs once: a second start brings the running window to the front |
 | The window | One window, with the system's title bar, at the sizes that the board `Desk-01-Window.dc.html` gives |
-| The window's limits | The window loads no code but the app's own, and reaches the shell only through the commands that it is granted one by one |
 | What the person chose on this device | Keeps the theme, whether the sidebar is folded, and the workspace that was open last, on the device alone |
 | Files | Lets the person pick a file or a picture to upload in the system's file picker, and saves a download where the person chooses in the system's save panel, taking a download that broke up again where it stopped |
 | The clipboard | Copies a value where a screen offers it |
 | Pages elsewhere | Opens a provider's page, and the deployment's terms of service, in the system's browser |
 | Updates | Asks the repository's releases for a newer version, downloads it, checks its signature, and installs it when the person restarts, as the board `Desk-04-Update.dc.html` draws (ADR-0004, ADR-0009) |
-| Installers | Is built as one installer for each of [the systems](#the-systems) |

@@ -1,0 +1,214 @@
+//! The driver: it starts the app, and reads and presses in its window as a person would, over
+//! the WebDriver protocol, through `tauri-driver` and the system's own driver for its webview.
+
+use std::process::{Child, Command, Stdio};
+
+use serde_json::{Value, json};
+
+use crate::app::{App, end_with_what_it_started, repository, start_apart, try_for, wait_for};
+use crate::display::Display;
+use crate::http::request;
+
+/// The loopback port that `tauri-driver` answers on, and the port of the system's driver
+/// behind it.
+const PORT: u16 = 47616;
+const NATIVE_PORT: u16 = 47617;
+
+/// A started app with a driver on its window. Both end when this is dropped.
+pub struct Driver {
+    driver: Child,
+    session: String,
+    _display: Display,
+}
+
+impl Driver {
+    /// Starts `app` with a driver on its window.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `tauri-driver` doesn't start, or opens no session with the app.
+    #[must_use]
+    pub fn start(app: &App) -> Self {
+        let display = Display::open();
+        let mut command = Command::new("tauri-driver");
+        command.args([
+            "--port",
+            &PORT.to_string(),
+            "--native-port",
+            &NATIVE_PORT.to_string(),
+        ]);
+        // What the drivers and the app say goes to a file, which says why a session didn't open.
+        let said = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(repository().join("target").join("driver.log"))
+            .expect("the file of what the drivers say opens");
+        command
+            .envs(app.env.iter().cloned())
+            .envs(display.env.iter().cloned())
+            .stdout(said.try_clone().map_or_else(|_| Stdio::null(), Stdio::from))
+            .stderr(Stdio::from(said));
+        let driver =
+            start_apart(&mut command).expect("tauri-driver starts: `just tools` installs it");
+        let mut started = Self {
+            driver,
+            session: String::new(),
+            _display: display,
+        };
+        let capabilities = json!({
+            "capabilities": { "alwaysMatch": { "tauri:options": { "application": app.program() } } },
+        });
+        // The last thing that went wrong, which says why where no session opens.
+        let mut wrong = String::from("nothing answered");
+        let session = try_for(
+            || match request(PORT, "POST", "/session", Some(&capabilities)) {
+                Ok((_, answer)) => {
+                    let session = answer["value"]["sessionId"].as_str().map(str::to_owned);
+                    if session.is_none() {
+                        wrong = answer.to_string();
+                    }
+                    session
+                }
+                Err(error) => {
+                    wrong = error;
+                    None
+                }
+            },
+        );
+        let Some(session) = session else {
+            let said =
+                std::fs::read(repository().join("target").join("driver.log")).unwrap_or_default();
+            let said = String::from_utf8_lossy(&said);
+            let last: Vec<&str> = said.lines().rev().take(30).collect();
+            panic!(
+                "the driver opened no session with the app: {wrong}\nthe drivers said last:\n{}\nthe app's log holds:\n{:?}",
+                last.join("\n"),
+                app.log_lines()
+            );
+        };
+        started.session = session;
+        started
+    }
+
+    /// Sends the driver a command of the session, and gives its value.
+    fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
+        let path = format!("/session/{}{path}", self.session);
+        let (status, answer) = request(PORT, method, &path, body)?;
+        if status == 200 {
+            Ok(answer["value"].clone())
+        } else {
+            Err(answer["value"].to_string())
+        }
+    }
+
+    /// The title of the app's window.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver gives none.
+    #[must_use]
+    pub fn title(&self) -> String {
+        let title = self
+            .send("GET", "/title", None)
+            .expect("the window has a title");
+        title.as_str().expect("a title is text").to_owned()
+    }
+
+    /// How many windows the app has open.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver gives no list of them.
+    #[must_use]
+    pub fn windows(&self) -> usize {
+        let handles = self
+            .send("GET", "/window/handles", None)
+            .expect("the app has windows");
+        handles.as_array().expect("the windows are a list").len()
+    }
+
+    /// Asks the system for a window of `width` by `height`.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses.
+    pub fn resize(&self, width: u32, height: u32) {
+        self.send(
+            "POST",
+            "/window/rect",
+            Some(&json!({ "width": width, "height": height })),
+        )
+        .expect("the window takes a size");
+    }
+
+    /// Runs `script` in the window's page, and gives what it returns.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the script throws.
+    #[must_use]
+    pub fn run(&self, script: &str) -> Value {
+        self.send(
+            "POST",
+            "/execute/sync",
+            Some(&json!({ "script": script, "args": [] })),
+        )
+        .unwrap_or_else(|error| panic!("the script runs: {error}"))
+    }
+
+    /// Runs `script` in the window's page, and gives what the script hands to `done`, the
+    /// function that it is given as its last argument.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the script throws, or never calls `done`.
+    #[must_use]
+    pub fn run_until_done(&self, script: &str) -> Value {
+        let script = format!("const done = arguments[arguments.length - 1];\n{script}");
+        self.send(
+            "POST",
+            "/execute/async",
+            Some(&json!({ "script": script, "args": [] })),
+        )
+        .unwrap_or_else(|error| panic!("the script runs: {error}"))
+    }
+
+    /// Presses the button that reads `words`.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the window shows no such button within the bound.
+    pub fn press_button(&self, words: &str) {
+        let xpath = format!("//button[normalize-space()='{words}']");
+        let button = wait_for(&format!("the window shows the button {words}"), || {
+            let found = self
+                .send(
+                    "POST",
+                    "/element",
+                    Some(&json!({ "using": "xpath", "value": xpath })),
+                )
+                .ok()?;
+            found
+                .as_object()?
+                .values()
+                .next()?
+                .as_str()
+                .map(str::to_owned)
+        });
+        self.send(
+            "POST",
+            &format!("/element/{button}/click"),
+            Some(&json!({})),
+        )
+        .expect("the button takes a press");
+    }
+}
+
+impl Drop for Driver {
+    fn drop(&mut self) {
+        // The session's end closes the app. A session that is gone, as after the app restarted
+        // itself, needs no end, and the driver's own end takes what it started with it.
+        drop(self.send("DELETE", "", None));
+        end_with_what_it_started(&mut self.driver);
+    }
+}

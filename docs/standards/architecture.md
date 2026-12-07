@@ -7,7 +7,7 @@
 ### ARCH-01 The window reaches the shell through the bridge alone
 One module of the window, the bridge, in `src/shell/`, sends commands to the shell and takes its messages. No other code of the window calls the shell or listens to it.
 - Why: what passes between the halves is read, typed and stood in for in one place (ADR-0013).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-02 The window asks the network for nothing
 The window's code makes no request to any host, and loads no script, style, typeface or picture from one. What a screen shows of the API's, a picture among it, comes to it as the answer of a command, through the bridge (ARCH-01). The one exception is a development build, whose window may load the window's own code from a development server on a loopback address.
@@ -55,17 +55,17 @@ The `startup` area's part of the shell alone decides when the session's tokens a
 ### ARCH-09 An area's code is in the directory named for it
 The code of an area is in the area's directory of each half, which [The code, by area](../architecture.md#the-code-by-area) places, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), and what a tool generates or the build needs, such as the types that are made from the copy of the contract.
 - Why: a spec, its code and its tests are found by one name, and a product may delete an area by hand (ADR-0010).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-10 An area is used through its index file alone
 Code outside an area's directory uses the area only through the directory's index file, and reaches no other file of it.
 - Why: what an area offers the others is read in one file, and the rest of it changes freely (ADR-0013).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-11 Uses between areas follow the list
 An area uses another area only as the list in [The code, by area](../architecture.md#the-code-by-area) allows. A use that the list lacks comes with a change of the list.
 - Why: the areas that every screen stands on use no screen's area, so that one of those can be deleted or added without them (ADR-0010, ADR-0013).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_layout/uses.rs` says what it reads, and `review`.
 
 ### ARCH-12 One composition file in each half names the areas
 Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal, showing a dialog or giving what it holds, reaches it through the composition file of its half too.

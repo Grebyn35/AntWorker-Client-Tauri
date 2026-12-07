@@ -1,0 +1,62 @@
+# What every job needs before it runs a task: the two pinned toolchains, the system's packages on
+# Linux, the tools that `just tools` installs, and the window's packages.
+name: Set up
+description: Installs what the repository's tasks need on this runner.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        cache: npm
+
+    - name: Install the system's packages
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        xargs -a tools/linux/packages.txt sudo apt-get install -y --no-install-recommends
+
+    - name: Install the pinned Rust toolchain
+      shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+
+    # The tools that `just tools` installs are kept between runs, with cargo's records of what it
+    # installed, so that a tool whose version the justfile still names is not built again. They
+    # are kept as soon as they are installed, whatever the job's tasks then find.
+    - id: tools
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/bin
+          ~/.cargo/.crates.toml
+          ~/.cargo/.crates2.json
+        key: tools-with-their-records-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('justfile', 'rust-toolchain.toml') }}
+        restore-keys: tools-with-their-records-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install just, at the version that the justfile names
+      shell: bash
+      run: cargo install --locked just --version "$(sed -n 's/^just_version := "\(.*\)"$/\1/p' justfile)"
+
+    - name: Install the tools
+      shell: bash
+      run: just tools
+
+    - if: steps.tools.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/bin
+          ~/.cargo/.crates.toml
+          ~/.cargo/.crates2.json
+        key: tools-with-their-records-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('justfile', 'rust-toolchain.toml') }}
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        cache-bin: false
+        cache-on-failure: true
+
+    - name: Install the window's packages
+      shell: bash
+      run: just setup

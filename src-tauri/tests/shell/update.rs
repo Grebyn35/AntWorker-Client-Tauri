@@ -1,0 +1,291 @@
+//! The updates: when the shell asks for a newer version, what makes one ready, what a failure
+//! shows, and what a restart installs.
+
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use test_support::{Offer, SigningKey};
+
+use crate::support::{NEWER_VERSION, Start, newer, start};
+
+/// A package's bytes. A shell test's package is never installed, so it needs no form.
+const PACKAGE: &[u8] = b"the package of a newer version";
+
+/// A start at which the place that serves updates offers a newer version.
+fn with_newer() -> Start {
+    Start {
+        offer: Box::new(|key| newer(key, PACKAGE)),
+        ..Start::default()
+    }
+}
+
+#[test]
+fn shell_011_an_installed_app_asks_at_its_start_and_again_once_four_hours_have_passed() {
+    let started = start(Start::default());
+
+    started.updates.wait_until_asked_for_newest(1);
+    let waits = started.device.wait_until_shell_waits();
+
+    assert_eq!(waits, Duration::from_secs(4 * 60 * 60));
+    assert_eq!(
+        started.updates.asked_for_newest(),
+        1,
+        "the shell asks no second time while it waits"
+    );
+    started.device.pass_the_wait();
+    started.updates.wait_until_asked_for_newest(2);
+    assert_eq!(
+        started.device.wait_until_shell_waits(),
+        client::UPDATE_CHECK_EVERY
+    );
+}
+
+#[test]
+fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
+    let started = start(Start {
+        installed: false,
+        ..with_newer()
+    });
+
+    started.wait_for_line("update.off");
+
+    assert_eq!(started.updates.asked_for_newest(), 0);
+    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
+}
+
+#[test]
+fn shell_012_a_newer_version_is_downloaded_unasked_and_is_ready_under_its_version() {
+    let started = start(with_newer());
+
+    let ready = started.wait_until_ready();
+
+    assert_eq!(ready, json!({ "version": NEWER_VERSION }));
+    assert_eq!(started.updates.asked_for_package(), 1);
+}
+
+#[test]
+fn shell_012_the_window_is_told_when_an_update_gets_ready() {
+    let started = start(Start::default());
+    let messages = started.messages("update_ready");
+    started.device.wait_until_shell_waits();
+
+    started.updates.offer(started.newer(PACKAGE));
+    started.device.pass_the_wait();
+
+    let message = messages
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the shell tells the window");
+    assert_eq!(message, json!({ "version": NEWER_VERSION }));
+}
+
+#[test]
+fn shell_012_a_version_that_is_not_newer_is_not_downloaded() {
+    let started = start(Start::default());
+    started.device.wait_until_shell_waits();
+    let same = started.version();
+    started.updates.offer(Offer::Release {
+        version: same.clone(),
+        package: PACKAGE.to_vec(),
+        signature: started.key.sign(PACKAGE, &same),
+    });
+
+    started.device.pass_the_wait();
+    started.updates.wait_until_asked_for_newest(2);
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(started.updates.asked_for_package(), 0);
+    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
+}
+
+/// Starts the app with an offer of a newer version whose signature is `signature`'s, waits
+/// until the shell has dealt with it, and asserts that no update is ready.
+fn assert_not_ready(signature: impl FnOnce(&SigningKey) -> String + 'static) {
+    let started = start(Start {
+        offer: Box::new(|key| Offer::Release {
+            version: NEWER_VERSION.into(),
+            package: PACKAGE.to_vec(),
+            signature: signature(key),
+        }),
+        ..Start::default()
+    });
+    let messages = started.messages("update_ready");
+
+    let line = started.wait_for_line("update.download_failed");
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(line["level"], "warn");
+    assert_eq!(started.updates.asked_for_package(), 1);
+    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
+    assert!(
+        messages.try_recv().is_err(),
+        "the window is told of no update"
+    );
+}
+
+#[test]
+fn shell_012_a_package_signed_with_another_key_is_not_ready() {
+    assert_not_ready(|_| SigningKey::generate().sign(PACKAGE, NEWER_VERSION));
+}
+
+#[test]
+fn shell_012_a_package_whose_signature_is_of_other_bytes_is_not_ready() {
+    assert_not_ready(|key| key.sign(b"another package", NEWER_VERSION));
+}
+
+#[test]
+fn shell_012_a_package_signed_for_another_version_is_not_ready() {
+    assert_not_ready(|key| key.sign(PACKAGE, "998.0.0"));
+}
+
+#[test]
+fn shell_012_a_package_whose_signature_names_no_version_is_not_ready() {
+    assert_not_ready(|key| key.sign_without_version(PACKAGE));
+}
+
+/// Starts the app at a place that answers `offer`, and asserts that the failed check shows
+/// nothing, is a line of the log, and is followed by a check that finds a newer version.
+fn assert_a_failed_check_is_silent(offer: Offer) {
+    let started = start(Start {
+        offer: Box::new(|_| offer),
+        ..Start::default()
+    });
+    let messages = started.messages("update_ready");
+
+    let line = started.wait_for_line("update.check_failed");
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(line["level"], "warn");
+    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
+    assert!(messages.try_recv().is_err(), "the window is told nothing");
+    started.updates.offer(started.newer(PACKAGE));
+    started.device.pass_the_wait();
+    assert_eq!(
+        started.wait_until_ready(),
+        json!({ "version": NEWER_VERSION })
+    );
+}
+
+#[test]
+fn shell_013_a_check_that_the_place_refuses_is_silent_and_the_next_one_goes_on() {
+    assert_a_failed_check_is_silent(Offer::Status(500));
+}
+
+#[test]
+fn shell_013_a_check_whose_answer_is_no_release_is_silent_and_the_next_one_goes_on() {
+    assert_a_failed_check_is_silent(Offer::Body("{\"version\": 7, \"version\": \"x\"".into()));
+}
+
+#[test]
+fn shell_013_a_check_that_reaches_no_place_is_silent_and_the_next_one_goes_on() {
+    let mut started = start(Start::default());
+    started.device.wait_until_shell_waits();
+    let messages = started.messages("update_ready");
+    // The place goes, and a new one takes its address once the check has failed.
+    let endpoint = started.updates.endpoint();
+    let port: u16 = endpoint
+        .trim_end_matches("/latest.json")
+        .rsplit(':')
+        .next()
+        .and_then(|port| port.parse().ok())
+        .expect("the address has a port");
+    drop(std::mem::replace(
+        &mut started.updates,
+        test_support::UpdatePlace::start(),
+    ));
+
+    started.device.pass_the_wait();
+    let line = started.wait_for_line("update.check_failed");
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(line["level"], "warn");
+    assert!(messages.try_recv().is_err(), "the window is told nothing");
+    let again = test_support::UpdatePlace::start_on(port);
+    again.offer(started.newer(PACKAGE));
+    started.device.pass_the_wait();
+    assert_eq!(
+        started.wait_until_ready(),
+        json!({ "version": NEWER_VERSION })
+    );
+}
+
+#[test]
+fn shell_013_a_download_that_fails_is_silent_and_the_next_check_goes_on() {
+    let started = start(Start {
+        offer: Box::new(|key| Offer::Announced {
+            version: NEWER_VERSION.into(),
+            signature: key.sign(PACKAGE, NEWER_VERSION),
+        }),
+        ..Start::default()
+    });
+    let messages = started.messages("update_ready");
+
+    let line = started.wait_for_line("update.download_failed");
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(line["level"], "warn");
+    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
+    assert!(messages.try_recv().is_err(), "the window is told nothing");
+    started.updates.offer(started.newer(PACKAGE));
+    started.device.pass_the_wait();
+    assert_eq!(
+        started.wait_until_ready(),
+        json!({ "version": NEWER_VERSION })
+    );
+}
+
+#[test]
+fn shell_014_a_restart_installs_the_ready_update_and_opens_the_app_again() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Ok(Value::Null));
+    assert_eq!(
+        started.device.installs(),
+        vec![(NEWER_VERSION.to_owned(), PACKAGE.to_vec())]
+    );
+    assert_eq!(started.device.restarts(), 1);
+}
+
+#[test]
+fn shell_014_nothing_is_installed_until_the_person_restarts() {
+    let started = start(with_newer());
+
+    started.wait_until_ready();
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(started.device.installs(), vec![]);
+    assert_eq!(started.device.restarts(), 0);
+}
+
+#[test]
+fn shell_014_a_restart_with_no_update_ready_installs_nothing() {
+    let started = start(Start::default());
+    started.device.wait_until_shell_waits();
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Err(json!("nothing_ready")));
+    assert_eq!(started.device.installs(), vec![]);
+    assert_eq!(started.device.restarts(), 0);
+}
+
+#[test]
+fn shell_014_an_install_that_fails_leaves_the_app_running_and_the_update_ready() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started.device.fail_installs();
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Err(json!("install_failed")));
+    assert_eq!(started.device.restarts(), 0);
+    let line = started.wait_for_line("update.install_failed");
+    assert_eq!(line["level"], "error");
+    assert_eq!(line["kind"], "TestFailure");
+    assert_eq!(
+        started.command("update_status", json!({})),
+        Ok(json!({ "version": NEWER_VERSION }))
+    );
+}

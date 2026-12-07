@@ -1,0 +1,199 @@
+//! What the checks' tests share: a tree of files in a temporary directory, which a test builds and
+//! runs a check on.
+
+use std::fs;
+use std::path::Path;
+
+use crate::failure::Failure;
+
+/// A tree of files in a directory of its own, removed when the value is dropped.
+pub struct Tree {
+    dir: tempfile::TempDir,
+}
+
+impl Tree {
+    /// A tree that holds no file.
+    pub fn empty() -> Self {
+        Self {
+            dir: tempfile::tempdir().expect("the system gives a temporary directory"),
+        }
+    }
+
+    /// A tree that holds a repository whose documents pass the checks: [`REPOSITORY`].
+    pub fn repository() -> Self {
+        let tree = Self::empty();
+        for (path, text) in REPOSITORY {
+            tree.write(path, text);
+        }
+        tree
+    }
+
+    /// The tree's root.
+    pub fn root(&self) -> &Path {
+        self.dir.path()
+    }
+
+    /// Writes `text` to the file at `path`, relative to the root, with the directories it needs.
+    pub fn write(&self, path: &str, text: &str) -> &Self {
+        let file = self.dir.path().join(path);
+        fs::create_dir_all(file.parent().expect("a file is in a directory"))
+            .expect("the directory is made");
+        fs::write(file, text).expect("the file is written");
+        self
+    }
+
+    /// Removes the file at `path`, relative to the root.
+    pub fn remove(&self, path: &str) -> &Self {
+        fs::remove_file(self.dir.path().join(path)).expect("the file is removed");
+        self
+    }
+
+    /// Replaces the one place in the file at `path` where `old` stands with `new`.
+    pub fn replace(&self, path: &str, old: &str, new: &str) -> &Self {
+        let text = fs::read_to_string(self.dir.path().join(path)).expect("the file is read");
+        assert_eq!(text.matches(old).count(), 1, "{path} holds {old:?} once");
+        self.write(path, &text.replace(old, new))
+    }
+}
+
+/// Each failure as the check prints it.
+pub fn lines(failures: &[Failure]) -> Vec<String> {
+    failures.iter().map(ToString::to_string).collect()
+}
+
+/// Asserts that `failures` are exactly `expected`, in any order.
+pub fn assert_failures(failures: &[Failure], expected: &[&str]) {
+    let mut got = lines(failures);
+    got.sort();
+    let mut want: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
+    want.sort();
+    assert_eq!(got, want);
+}
+
+/// The standards' README of [`REPOSITORY`].
+pub const STANDARDS_README: &str = "# Standards
+
+## Files
+
+| Prefix | File | Covers |
+|---|---|---|
+| `DOC` | [docs.md](docs.md) | Documents |
+| `CODE` | [code.md](code.md) | Code |
+
+## Rule format
+
+```
+### DOC-03 Not a rule
+```
+
+| Check | Meaning |
+|---|---|
+| `compiler` | The code doesn't compile |
+| `lint` | A lint fails |
+| `ci: <task>` | A task fails CI |
+| `test` | A test fails |
+| `review` | A reviewer checks it |
+";
+
+/// A repository whose documents pass the checks: the files that the checks read, each as small
+/// as it can be. Its areas are `members`, which holds operations and frames, `workspaces`, and
+/// `shell`, which holds none.
+pub const REPOSITORY: [(&str, &str); 10] = [
+    ("docs/standards/README.md", STANDARDS_README),
+    (
+        "docs/standards/docs.md",
+        "# Documents
+
+## Format
+
+### DOC-01 Documents say what is
+A statement.
+- Why: a reason.
+- Check: `review`.
+
+### DOC-02 Links resolve
+A statement, with [the plan](../plan.md#the-areas).
+
+A second paragraph.
+- Why: a reason (ADR-0001).
+- Check: `ci: check-docs`.
+  - `review`: the rest.
+",
+    ),
+    (
+        "docs/standards/code.md",
+        "# Code
+
+### CODE-01 Files are short
+A statement.
+- Why: a reason.
+- Check: `test`.
+",
+    ),
+    (
+        "docs/plan.md",
+        "# The plan
+
+## The areas
+
+| Area | Holds | Operations | Frames |
+|---|---|---|---|
+| `members` | Members | `GET /v1/members`<br>`DELETE /v1/members/{id}` | `member.joined` |
+| `workspaces` | Workspaces | `GET /v1/workspaces` | |
+
+Areas with no operation:
+
+| Area | Holds |
+|---|---|
+| `shell` | The device |
+",
+    ),
+    (
+        "docs/architecture.md",
+        "# Architecture
+
+## The code, by area
+
+| Area | May use |
+|---|---|
+| `shell` | None |
+| `workspaces` | `shell` |
+| Each other area | `shell`, `workspaces` |
+",
+    ),
+    (
+        "docs/spec/README.md",
+        "# Area specs\n\n## Specs\n\nNone yet.\n",
+    ),
+    (
+        "docs/adr/0001-a-decision.md",
+        "# ADR-0001: A decision\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n\n## Status\n\nAccepted.\n",
+    ),
+    (
+        "contract/openapi.json",
+        r##"{
+  "paths": {
+    "/v1/members": { "get": {} },
+    "/v1/members/{id}": { "delete": {}, "parameters": [] },
+    "/v1/workspaces": { "get": {}, "post": {} }
+  },
+  "components": {
+    "schemas": {
+      "Frame": { "oneOf": [{ "$ref": "#/components/schemas/Joined" }, { "$ref": "#/components/schemas/Left" }] },
+      "Joined": { "properties": { "event": { "enum": ["member.joined"] } } },
+      "Left": { "properties": { "event": { "const": "member.left" } } }
+    }
+  }
+}
+"##,
+    ),
+    (
+        "contract/unused.json",
+        r#"{
+  "operations": [{ "operation": "POST /v1/workspaces", "reason": "No screen creates one." }],
+  "frames": [{ "frame": "member.left", "reason": "The list is read again." }]
+}
+"#,
+    ),
+    ("README.md", "# A repository\n\n[The plan](docs/plan.md).\n"),
+];

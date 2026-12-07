@@ -1,0 +1,247 @@
+//! `check-tests`: the map from the behaviors and the rules to the tests (DOC-09).
+
+use std::path::Path;
+
+use crate::failure::Failure;
+use crate::repo::{specs, standards};
+use crate::source::{self, Kind, Lang, Token};
+use crate::walk;
+
+/// The directories whose `*.rs` files hold the shell's tests and the checks' tests.
+const RUST_DIRS: [&str; 3] = ["src-tauri/", "tests/", "xtask/"];
+
+/// The directories whose `*.test.ts` files hold the window's tests.
+const WINDOW_DIRS: [&str; 2] = ["src/", "tests/"];
+
+/// The names that may stand between a test's attributes and its `fn`.
+const QUALIFIERS: [&str; 9] = [
+    "pub", "crate", "super", "self", "in", "async", "const", "unsafe", "extern",
+];
+
+/// The names of the calls that are window tests.
+const WINDOW_TESTS: [&str; 2] = ["test", "it"];
+
+/// A test, by its name, as [`read_tests`] reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Test {
+    pub name: String,
+    pub path: String,
+    pub line: usize,
+}
+
+/// The tests among `files`, read from their source text:
+/// - in a file whose name ends with `.rs` under one of [`RUST_DIRS`], each `fn` whose
+///   attributes include one whose path is `test` or ends with `::test`, such as `#[test]` or
+///   `#[tokio::test(start_paused = true)]`, where only attributes, comments and names of
+///   [`QUALIFIERS`] (and the parentheses and strings among them) stand between the attributes
+///   and the `fn`;
+/// - in a file whose name ends with `.test.ts` under one of [`WINDOW_DIRS`], the first argument of
+///   each call of one of [`WINDOW_TESTS`] that follows no `.` and no `function`.
+///
+/// # Errors
+///
+/// Each failure is that of a file that can't be read, of a call of one of [`WINDOW_TESTS`] whose
+/// first argument is no string or a template literal with a `${`, and of each `test.` or `it.`
+/// that a name follows, such as `test.each` or `it.skip`, whose tests the check doesn't read.
+pub fn read_tests(root: &Path, files: &[String]) -> (Vec<Test>, Vec<Failure>) {
+    let mut tests = Vec::new();
+    let mut failures = Vec::new();
+    for path in files {
+        let rust = path.ends_with(".rs") && RUST_DIRS.iter().any(|dir| path.starts_with(dir));
+        let window =
+            path.ends_with(".test.ts") && WINDOW_DIRS.iter().any(|dir| path.starts_with(dir));
+        if !rust && !window {
+            continue;
+        }
+        let text = match walk::read(root, path) {
+            Ok(text) => text,
+            Err(failure) => {
+                failures.push(failure);
+                continue;
+            }
+        };
+        if rust {
+            let tokens = source::lex(Lang::Rust, &text).tokens;
+            tests.extend(rust_tests(&tokens).into_iter().map(|(name, line)| Test {
+                name,
+                path: path.clone(),
+                line,
+            }));
+        } else {
+            let tokens = source::lex(Lang::TypeScript, &text).tokens;
+            for found in window_tests(&tokens) {
+                match found {
+                    Ok((name, line)) => tests.push(Test {
+                        name,
+                        path: path.clone(),
+                        line,
+                    }),
+                    Err((line, message)) => failures.push(Failure::at(path, line, message)),
+                }
+            }
+        }
+    }
+    (tests, failures)
+}
+
+/// The name and the line of each test of Rust among `tokens`.
+fn rust_tests(tokens: &[Token]) -> Vec<(String, usize)> {
+    let mut found = Vec::new();
+    let mut is_test = false;
+    let mut at = 0;
+    while at < tokens.len() {
+        let token = &tokens[at];
+        if token.is_punct('#') && tokens.get(at + 1).is_some_and(|next| next.is_punct('[')) {
+            let path: Vec<&str> = tokens[at + 2..]
+                .iter()
+                .take_while(|token| matches!(token.kind, Kind::Ident(_)) || token.is_punct(':'))
+                .filter_map(|token| match &token.kind {
+                    Kind::Ident(name) => Some(name.as_str()),
+                    _ => None,
+                })
+                .collect();
+            is_test |= path.last() == Some(&"test");
+            at = closing_bracket(tokens, at + 1);
+            continue;
+        }
+        if token.is_punct('#') && tokens.get(at + 1).is_some_and(|next| next.is_punct('!')) {
+            at = closing_bracket(tokens, at + 2);
+            is_test = false;
+            continue;
+        }
+        match &token.kind {
+            Kind::Ident(name) if name == "fn" => {
+                if let Some(Kind::Ident(test)) = tokens.get(at + 1).map(|next| &next.kind)
+                    && is_test
+                {
+                    found.push((test.clone(), token.line));
+                }
+                is_test = false;
+            }
+            Kind::Ident(name) if QUALIFIERS.contains(&name.as_str()) => {}
+            Kind::Punct('(' | ')') | Kind::Str(_) => {}
+            _ => is_test = false,
+        }
+        at += 1;
+    }
+    found
+}
+
+/// The index after the `]` that closes the `[` at `open`.
+fn closing_bracket(tokens: &[Token], open: usize) -> usize {
+    let mut depth = 0usize;
+    for (at, token) in tokens.iter().enumerate().skip(open) {
+        if token.is_punct('[') {
+            depth += 1;
+        } else if token.is_punct(']') {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return at + 1;
+            }
+        }
+    }
+    tokens.len()
+}
+
+type WindowTest = Result<(String, usize), (usize, String)>;
+
+/// The name and the line of each window test among `tokens`, or why the check can't read one.
+fn window_tests(tokens: &[Token]) -> Vec<WindowTest> {
+    let mut found = Vec::new();
+    for (at, token) in tokens.iter().enumerate() {
+        let Kind::Ident(name) = &token.kind else {
+            continue;
+        };
+        if !WINDOW_TESTS.contains(&name.as_str()) {
+            continue;
+        }
+        let before = at.checked_sub(1).map(|before| &tokens[before]);
+        if before.is_some_and(|before| before.is_punct('.') || before.is_ident("function")) {
+            continue;
+        }
+        match tokens.get(at + 1) {
+            Some(next) if next.is_punct('(') => match tokens.get(at + 2).map(|first| &first.kind) {
+                Some(Kind::Str(test)) => found.push(Ok((test.clone(), token.line))),
+                _ => found.push(Err((
+                    token.line,
+                    format!(
+                        "a test whose name is no string: the check reads `{name}('name', ...)`"
+                    ),
+                ))),
+            },
+            Some(next)
+                if next.is_punct('.')
+                    && tokens
+                        .get(at + 2)
+                        .is_some_and(|member| matches!(member.kind, Kind::Ident(_))) =>
+            {
+                found.push(Err((token.line, format!("`{name}.` makes tests that the check doesn't read: write each as `{name}('name', ...)`"))));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Fails, with each failure of reading the rules ([`standards::read`]), the specs
+/// ([`specs::read`]) and their behaviors ([`specs::Spec::behaviors`]) and the tests ([`read_tests`]):
+/// - on each test whose name starts with no behavior's test prefix ([`specs::prefix_of`]) and with
+///   no rule's ID in that form, such as `doc_09_`;
+/// - on each behavior that no test's name starts with the test prefix of.
+pub fn check(root: &Path) -> Vec<Failure> {
+    let files = match walk::files(root) {
+        Ok(files) => files,
+        Err(failure) => return vec![failure],
+    };
+    let mut failures = Vec::new();
+    let mut prefixes: Vec<String> = Vec::new();
+    let (standards, read) = standards::read(root);
+    failures.extend(read);
+    prefixes.extend(
+        standards
+            .rules
+            .iter()
+            .map(|rule| specs::prefix_of(&rule.id)),
+    );
+    let (specs, read) = specs::read(root, &files);
+    failures.extend(read);
+    let mut behaviors = Vec::new();
+    for spec in &specs {
+        let (found, read) = spec.behaviors();
+        failures.extend(read);
+        behaviors.extend(
+            found
+                .into_iter()
+                .map(|behavior| (spec.path.clone(), behavior)),
+        );
+    }
+    prefixes.extend(behaviors.iter().map(|(_, behavior)| behavior.prefix()));
+    let (tests, read) = read_tests(root, &files);
+    failures.extend(read);
+    for test in &tests {
+        if !prefixes.iter().any(|prefix| test.name.starts_with(prefix)) {
+            failures.push(Failure::at(
+                &test.path,
+                test.line,
+                format!("the test `{}` starts with no behavior's test prefix and with no rule's ID in that form (DOC-09)", test.name),
+            ));
+        }
+    }
+    for (path, behavior) in &behaviors {
+        let prefix = behavior.prefix();
+        if !tests.iter().any(|test| test.name.starts_with(&prefix)) {
+            failures.push(Failure::at(
+                path,
+                behavior.line,
+                format!(
+                    "{} has no test whose name starts with `{prefix}` (DOC-09)",
+                    behavior.id
+                ),
+            ));
+        }
+    }
+    failures
+}
+
+#[cfg(test)]
+mod tests;

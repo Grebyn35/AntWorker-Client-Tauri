@@ -20,18 +20,18 @@ No answer of a command and no message carries a session's token or a device toke
 
 ### SEC-03 The content policy lets the window load the app's own files, and nothing from the network
 The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address.
-- Why: the policy is what holds the line The window's limits of [On the device](../plan.md#on-the-device): text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
-- Check: `review`.
+- Why: the policy is what keeps the window to the app's own code: text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
+- Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, and `test`.
 
 ### SEC-04 No command is granted in a group, and a command checks what it is sent
 No grant gives the window a group of commands at once. The shell holds no command that no code of the window sends. A command treats what the window sends it as input from outside (SEC-09).
-- Why: the window is granted its commands one by one ([On the device](../plan.md#on-the-device)), so that it can ask no more of the device than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
-- Check: `review`.
+- Why: the window can ask no more of the device than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
+- Check: `ci: check-repository`, as far as `xtask/src/window.rs` says what it reads, `test`, and `review`.
 
 ### SEC-05 What the API gave is put into the page as text
 A screen puts what the API gave into the page as text. No code of the window sets an element's markup from a string, and none runs a string as code.
 - Why: a name or a file's name that holds markup is shown, and not run (ADR-0015).
-- Check: `review`.
+- Check: `lint`, `ci: check-repository`, as far as `xtask/src/window.rs` says what it reads, and `review`.
 
 ## The network
 
@@ -62,7 +62,7 @@ Code reads what comes from outside the app by parsing it into a type, and uses t
 ### SEC-10 No build and no code path skips the check of an update's signature
 No setting of a build and no code path lets the app install an update whose signature it has not checked against the public key that it was built with. The app asks for updates over HTTPS alone, but in a development build, which may ask a loopback address.
 - Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, `test`, and `review`.
 
 ## Privacy
 
@@ -76,7 +76,7 @@ A line of the log and a record of telemetry hold no secret, nothing that a perso
 ### SEC-12 A known vulnerability blocks the build
 CI fails while a dependency of either half has a vulnerability that an advisory database lists, until the dependency is updated, or the advisory is listed in the repository as one that doesn't touch the app, with the reason.
 - Why: an installed app keeps what it was built from until its next update (ADR-0015).
-- Check: `review`.
+- Check: `ci: advisories`.
 
 ### SEC-13 No cryptography of the client's own
 The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers.

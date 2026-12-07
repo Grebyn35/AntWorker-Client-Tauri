@@ -56,7 +56,9 @@ The `startup` area's part of the shell holds the stream, as [On the device](plan
 | `contract/` | The copy of the contract, and the list of what the client leaves unused of it (ADR-0002) |
 | `design/` | The design's export and the kit, a reference that the app's build doesn't read (ADR-0011) |
 
-Each half has one composition file beside its areas' directories, which names the areas and joins them (ARCH-12).
+Each half has one composition file beside its areas' directories, which names the areas and joins them (ARCH-12): `src-tauri/src/lib.rs` and `src/main.ts`.
+
+An area's part of the shell joins the app as a Tauri plugin named for the area, so a command of the area is `plugin:<area>|<command>`, with a permission of its own (SEC-04). What the shell reaches of the system, such as the standard output, the passing of time and the installing of an update, is behind one trait, `Device`, in `src-tauri/src/shell/`, which a shell test stands in for (TEST-03).
 
 The areas in the two halves:
 
@@ -72,13 +74,16 @@ The areas in the two halves:
 
 An area is used from outside its directory through its index file alone (ARCH-10), and which area may use which is a short list (ARCH-11):
 
-- `components` uses no area.
-- `shell` may use `components`.
-- `startup` may use `shell` and `components`.
-- `navigation` may use `shell`, `startup` and `components`.
-- Each other area may use those four.
-- `members`, `invitations` and `workspace_files`, whose screens are of a workspace, may also use `workspaces`, which holds the open workspace.
-- The composition file of a half may use each area of that half.
+| Area | May use |
+|---|---|
+| `components` | None |
+| `shell` | `components` |
+| `startup` | `shell`, `components` |
+| `navigation` | `shell`, `startup`, `components` |
+| `members`, `invitations`, `workspace_files` | `shell`, `startup`, `navigation`, `components`, `workspaces` |
+| Each other area | `shell`, `startup`, `navigation`, `components` |
+
+The screens of `members`, `invitations` and `workspace_files` are of a workspace, and `workspaces` holds the open workspace. The composition file of a half may use each area of that half.
 
 An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is (UI-06) reaches the area whose request was refused in the same way. ARCH-12 says what goes that way.
 
@@ -140,20 +145,30 @@ Where each duty of [On the device](plan.md#on-the-device) lives in the code, and
 | A provider's sign-in | `src-tauri/src/sign_in/` | `sign_in`, and `security` for adding a provider to an account |
 | The device's name and ID | `src-tauri/src/sign_in/` | `sign_in` |
 | Telemetry | `src-tauri/src/your_data/` | `your_data` |
-| Logs | `src-tauri/src/shell/`, and the window's logger in `src/shell/` | `shell` |
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |
-| The window's limits | `src-tauri/src/shell/`, and the build's settings beside it | `shell` |
 | What the person chose on this device | `src/navigation/` | `navigation` |
 | Files | `src-tauri/src/shell/` | `shell` |
 | The clipboard | `src-tauri/src/shell/` | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |
 | Updates | `src-tauri/src/shell/`, and the plain line in `src/shell/` | `shell` for what the app does to update, the plain line among it. What `Desk-04-Update.dc.html` draws of an update is stated by the area whose part of the app the board draws it in, which for the sidebar and the account menu is `navigation` |
-| Installers | The build's settings in `src-tauri/`, and the release job | `shell` |
 
 ## Tests
 
-The tests are at three levels (TEST-02). TEST-03 says what stands in for what is outside the code under test, and TEST-04 what a test may give as an API's answer (ADR-0018).
+The tests are at three levels (TEST-02). TEST-03 says what stands in for what is outside the code under test, and TEST-04 what a test may give as an API's answer (ADR-0018). An area's tests are in a directory named for the area, as its code is:
+
+| Path | Holds |
+|---|---|
+| `src-tauri/tests/<area>/` | The area's shell tests |
+| `src/<area>/`, in the files whose names end in `.test.ts` | The area's window tests |
+| `tests/app/app/<area>/` | The area's app tests |
+| `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
+| `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
+| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address |
+
+An app test that reads the window does so through the system's driver for its webview, and runs on Linux, where that driver opens a session with the app (ADR-0021).
+
+The repository's checks are a program of their own, in `xtask/`, and each check has the tests that prove the rule that it holds. [docs/operations/ci.md](operations/ci.md) lists the tasks that run the tests and the checks.
 
 ## Glossary
 

@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the app's one window may ask of the shell, each command by its name (SEC-04).",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "shell:allow-log",
+    "shell:allow-restart-to-update",
+    "shell:allow-update-status"
+  ]
+}

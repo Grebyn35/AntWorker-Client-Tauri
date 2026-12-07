@@ -1,0 +1,66 @@
+# Shell
+
+## Purpose
+
+What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, and the updates, with the plain line that says an update is ready.
+
+## Boards
+
+| Board | Behaviors |
+|---|---|
+| `Desk-01-Window.dc.html` | SHELL-001: the window's title and its sizes |
+| `Desk-04-Update.dc.html` | SHELL-011 to SHELL-017: when the app asks for a newer version, what it does with one, what the window shows before the app, and what a restart does |
+
+## Behaviors
+
+### The window and its limits
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| SHELL-001 | At its start the app opens one window, whose title is the product's name. The page that the window draws is 1280 wide and 800 high when the window opens, and the window gets no smaller than a page of 1100 by 600 | ARCH-14 | `shell_001_` |
+| SHELL-002 | The window's page runs no script but those of the app's own files: a script or a handler that is written into the page doesn't run, and no text is run as code | SEC-03 | `shell_002_` |
+| SHELL-003 | The window's page loads nothing from an address outside the app: a script, a picture, a style, a frame, a request and a typeface that the page asks of such an address each reach no host | SEC-03, ARCH-02 | `shell_003_` |
+| SHELL-004 | A command of the shell answers the window's page only where the window is granted that command by its name. The shell refuses any other command, also one of a plugin of which the window is granted another command | SEC-04 | `shell_004_` |
+
+### The log
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| SHELL-005 | The shell writes each line of its log to the standard output and to the log file. A line is one JSON object on a line of its own, which holds the time, the line's level, the half that wrote it, and the name of what happened. The first line of a start names the app's version | CODE-15, ADR-0019 | `shell_005_` |
+| SHELL-006 | The log file is `app.log`, in the system's place for an app's logs. On Windows that is `logs` in the directory that the app's identifier names in the person's local application data. On macOS it is the directory that the identifier names in `Library/Logs` of the person's home directory. On Linux it is `logs` in the directory that the identifier names in `XDG_DATA_HOME`, or in `.local/share` of the person's home directory where `XDG_DATA_HOME` names no directory. On macOS and Linux the shell makes the file, and each directory that it makes for it, for the person's account alone | ADR-0019 | `shell_006_` |
+| SHELL-007 | The log file never holds more than 1,048,576 bytes. Where a line would take it past that, the oldest lines go first, until 524,288 bytes are left at most, and the file then starts with a whole line | ADR-0019 | `shell_007_` |
+| SHELL-008 | A panic in the shell is a line of the log, with the place in the code that panicked. The line holds the panic's message only where the message is a text of the code's own, with nothing put into it | SEC-11 | `shell_008_` |
+| SHELL-009 | A line that the window's logger sends is written to the log as the window's. The shell takes a line whose level is `info`, `warn` or `error`, whose event is 1 to 64 of the characters `a` to `z`, `0` to `9`, `_` and `.`, and which holds at most 8 values, each of at most 256 characters, under a name of 1 to 32 of those characters that is not `time`, `level`, `half` or `event`. It refuses any other line, and writes nothing of it | SEC-04, SEC-09, CODE-15 | `shell_009_` |
+| SHELL-010 | An error that nothing in the window's code caught, and a rejection of a promise that nothing handled, are each a line of the log: an error with the name of its kind and the file, the line and the column that it came from, a rejection with the name of its kind. A thrown value that is no error is named by its type. The line holds no text of the error | SEC-11, CODE-15 | `shell_010_` |
+
+### Updates
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| SHELL-011 | An app that an installer put on the device asks the place that serves updates for a newer version when it starts, and again each time four hours have passed since it last asked, for as long as it runs. An app that no installer installed, such as one that a developer runs from the build's directory, asks for none | ADR-0004, ADR-0009 | `shell_011_` |
+| SHELL-012 | Where the answer names a version newer than the app's own, the shell downloads that version's package without asking the person. The update is ready once the package carries the signature, for that version, of the key whose public half the app was built with. The shell then tells the window the version, by a message, and from then on answers the window's question for the ready update with it. A version that is not newer is not downloaded. A package that carries a signature of another key, of other bytes or for another version, or one that names no version, is not ready, and the window is told nothing | SEC-10, ADR-0004 | `shell_012_` |
+| SHELL-013 | A check that fails, because the place can't be reached, refuses, or answers what is no release, and a download that fails, each show the person nothing: the window is told nothing, the failure is a line of the log, and the next check goes as any other | ADR-0004 | `shell_013_` |
+| SHELL-014 | When the window asks for the restart, the shell installs the ready update and opens the app again. Until then it installs nothing. Where no update is ready, the restart installs nothing and fails. Where the update can't be put in place, the app runs on as it was, the failure is a line of the log, and the update stays ready | SEC-10, ADR-0004 | `shell_014_` |
+| SHELL-015 | While no update is ready, the window shows no line about one. Once one is ready, whether it was ready when the window's code started or the shell says so later, the window shows the line `A new version is ready.` with the button `Restart to update`. In place of the line's words, a screen reader hears `Version 1.5.0 is ready` as a status, where 1.5.0 stands for the update's version | UI-02, UI-03, UI-10 | `shell_015_` |
+| SHELL-016 | A press of the button asks the shell for the restart. While the restart is under way, the button takes no further press. Where the restart fails, the line stays, and the button takes a press again | UI-10 | `shell_016_` |
+| SHELL-017 | An app that the system's installer installed, which is the setup program on Windows, the disk image on macOS and the `.AppImage` on Linux, updates itself: after a press of `Restart to update`, the app that is installed is the newer version, and it is open again. An app that was closed without that press is still the version that was installed | ADR-0004, ADR-0008, SEC-10 | `shell_017_` |
+
+## Design
+
+**The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the three, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the two commands of Tauri's own by which the window's code listens for a message.
+
+**The device.** What the shell reaches of the system is behind one trait, `Device`: where the log file is, the standard output, the passing of time, whether an installer put the app on the device, the installing of an update, and the opening of the app again. `SystemDevice` is the system itself. A shell test gives the app a stand-in (TEST-03).
+
+**Whether an installer put the app on the device** is read from the running program: on Windows, a mark that the build puts into the program when it makes the setup program; on macOS, a program that runs from inside an `.app` bundle; on Linux, the same mark for the `.AppImage`, in a program that the `.AppImage` started.
+
+**The log.** `Log` gives each line to a thread of its own, which writes the lines in the order in which they were given, so that no caller waits for a file (CODE-07). A value of a line is cut to 256 characters. Once a write to the standard output fails, the logger writes to it no more. Once a write to the file fails, or where the file can't be opened, the logger writes to the standard output alone, and a line there says so. The values of a line are names of events and of kinds of failure, versions, and places in the code. The text that an error carries stays out: it may hold a path, with the person's name in it (SEC-11). No screen shows the file or opens it (ADR-0019).
+
+**Updates.** The shell asks through Tauri's updater plugin, whose settings are in `src-tauri/tauri.conf.json`: the address of the place that serves updates, the public half of the key, and `requireSignedVersion`, which is what holds a package to the version that it was signed for. The package of a ready update is held in memory until the restart, so an app that is closed installs nothing, and downloads the package again at its next start. A check that finds the version that is ready already downloads nothing. On macOS and Linux the restart puts the package in the place of the installed app, and the shell then opens the app again. On Windows the restart starts the package, which is the setup program, and ends the app: the setup program puts the newer version in place, and opens the app again.
+
+**The line in the window.** The status that a screen reader hears is in the page before it says anything, so that its change is announced. The line's words are hidden from a screen reader, and the words that a screen reader hears are hidden from the eye.
+
+**The tests that read the window through a driver** are `shell_001_` to `shell_004_`, and they run on Linux (ADR-0021). The test of SHELL-017 runs on each system: it presses the button through the driver on Linux, and through the system's accessibility interface on macOS and on Windows.
+
+## Open design questions
+
+None.

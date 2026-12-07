@@ -39,4 +39,6 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 
 ## Specs
 
-No area is built yet, so no spec exists. Each spec is linked from here in the change that writes it (DOC-08).
+Each spec is linked from here in the change that writes it (DOC-08).
+
+- [shell](shell.md): what the app does on the device that belongs to no screen.

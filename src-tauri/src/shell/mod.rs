@@ -1,0 +1,60 @@
+//! The `shell` area's part of the shell: the window with its limits, the log, and the updates.
+//!
+//! This is the area's index file (ARCH-10).
+
+mod device;
+mod log;
+mod update;
+mod window;
+
+use std::sync::Arc;
+
+use tauri::plugin::TauriPlugin;
+use tauri::{AppHandle, Builder, Manager, Runtime};
+
+pub use device::{Device, SystemDevice};
+pub use log::{LOG_FILE, LOG_FILE_BYTES};
+pub use update::UPDATE_CHECK_EVERY;
+
+use log::Log;
+
+/// Adds the area to the app that `builder` builds: its commands, its log, and the updater that
+/// it asks, on `device`.
+pub fn join<R: Runtime>(builder: Builder<R>, device: Arc<dyn Device>) -> Builder<R> {
+    builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(plugin(device))
+}
+
+/// Starts the area, once the app is ready to open a window: it opens the window, and begins to
+/// ask for updates.
+///
+/// # Errors
+///
+/// Fails where the system opens no window.
+pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let version = app.package_info().version.to_string();
+    app.state::<Arc<Log>>()
+        .info("app.started", &[("version", &version)]);
+    window::open(app)?;
+    tauri::async_runtime::spawn(update::watch(app.clone()));
+    Ok(())
+}
+
+fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R> {
+    tauri::plugin::Builder::new("shell")
+        .invoke_handler(tauri::generate_handler![
+            log::log,
+            update::restart_to_update,
+            update::update_status,
+        ])
+        .setup(move |app, _api| {
+            let log = Arc::new(Log::open(app, Arc::clone(&device))?);
+            log::record_panics(Arc::clone(&log));
+            app.manage(log);
+            app.manage(update::Updates::default());
+            app.manage(device);
+            Ok(())
+        })
+        .build()
+}
