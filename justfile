@@ -99,7 +99,11 @@ in-container *task:
 
 # Runs every check that needs no built app: the formatters, the lints, the repository's files, the licenses, and the tests of `just test`.
 [group('check')]
-checks: fmt-check lint check-repository licenses test
+checks: fmt-check lint check-doc-links check-repository licenses test
+
+# Runs what CI's jobs run on a push, on this system: the checks, the advisories, the app tests, the app from the working tree, the check of an update, and a renamed copy.
+[group('check')]
+ci: checks advisories app-test dev-check update-check check-rename
 
 # Fails where a file of code is not as its formatter leaves it (CODE-02).
 [group('check')]
@@ -113,6 +117,11 @@ lint:
     cargo clippy --locked --workspace --all-targets -- -D warnings
     npx --no tsc --noEmit
     npx --no biome lint --error-on-warnings .
+
+# Fails on a doc comment's link to an item that rustdoc can't resolve (DOC-12).
+[group('check')]
+check-doc-links:
+    cargo doc --workspace --locked --no-deps --document-private-items
 
 # Runs the checks that read the repository's files, such as the documents, the contract's coverage, the layout and the pins.
 [group('check')]

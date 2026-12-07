@@ -16,6 +16,38 @@ No rule file covered that side either, so the code of the release and of the key
 
 Two sources were read for this decision, on 2026-12-07. The first is the template of the API that the contract comes from, as a model of what a template gives the developers who fork it: the groups of its tasks, its rules of operations, and its guides. It sets a machine up with one task that checks the machine, asks for a release with one task and makes it in the run of CI that passed, renames a product with a task, and checks in CI that a renamed copy still passes. The second is Tauri's documentation: 22 of its pages on prerequisites, development, configuration, icons, the updater, the installers of the three systems, their signing, and a release from GitHub. The client that came before this one was not read (ADR-0005).
 
+The first list that was made from that template took its groups and its largest tasks, and two of its tasks were missed until its tasks were read one by one, on the owner's question: the one that runs on a machine what CI runs, and the check of the doc comments' links. This is each task that the template lists or that its CI runs, but the helpers that only another of its tasks calls, with what the client has for it:
+
+| The template's task | The client |
+|---|---|
+| `setup`, and the tasks that install the tools | `just setup`, and `just tools` |
+| `env`, which writes the settings of development | None yet: the client has no settings of its own before the plan's fifth step, whose line The API's address brings them |
+| `dev`, and the check in CI that it starts | `just dev`, and `just dev-check` |
+| `run`, `services`, `bootstrap`, `migrate`, `seed` | None: they run a server and its database |
+| `fmt`, `fmt-check`, `lint`, `test` | The same, and `just app-test` for the tests that run the built app |
+| `checks` | `just checks` |
+| `ci` | `just ci` |
+| `deny`, for the licenses and the advisories | `just licenses` and `just advisories` |
+| `check-docs`, `check-test-map`, `check-pins`, `check-layout`, `check-deps` | `just check-repository`: the checks of the documents, of the map from behaviors to tests, of the pins, and of the layout with the uses between areas |
+| `check-doc-links` | `just check-doc-links` |
+| `check-openapi` | `just check-repository`: the check of the contract's coverage |
+| `check-shell` | None: the client holds no shell script |
+| The eleven checks of a server's code, its database and its telemetry | None. The client's own are the checks of the window's limits and of the build's settings, in `just check-repository` |
+| `rename`, `check-rename` | The same |
+| `new-module`, `check-new-module` | The plan's sixth step, whose line is Adding an area |
+| `keep`, `remove`, `check-removable`, `check-parts` | Left out (ADR-0010) |
+| `openapi`, `metrics`, `prepare`, which make files again from the code | `just icons` and `just notices`. What is made from the copy of the contract comes with the fifth step's line A newer contract |
+| `image` | `just build` |
+| `image-scan` | `just advisories`, for the dependencies |
+| `e2e` | `just app-test` and `just update-check` |
+| `load-test` | None: it measures what a server serves |
+| `release`, and the two tasks by which CI publishes and releases | `just release`, and the release job's three tasks |
+| `verify-release` | None as a task: the release job checks each package before it publishes, and an installed app checks each update |
+| The fourteen tasks that operate a server | None: the client has no server |
+| The task that removes the build's directory beyond a size | None: left out below |
+| The weekly scan of what is published | The plan's last step, whose line is Advisories between pushes |
+| The weekly list of the vulnerabilities in other makers' images | None: the client runs no image of another maker |
+
 The other sides were read for the same gap, and one thing was found. The plan's table The systems names each system and its chips, and no version of a system. The window is built for the webview of one version, as `vite.config.ts` has it, and Tauri's page on the macOS bundle gives another as the oldest that an app supports unless a setting says otherwise. Which versions the client supports is a guarantee, and waits for the owner in an issue.
 
 The plan's table On the device was read row by row, since ADR-0005 kept a duty of the earlier client where nothing spoke against it. Each of its 17 rows is asked for by something that is not the earlier client:
@@ -72,7 +104,7 @@ This is what was read, and where each thing is:
 |---|---|---|
 | Setting up a machine | A developer | `just setup`, built with this decision |
 | Running the app from the working tree | A developer | `just dev`, which `just dev-check` runs in CI, built with this decision |
-| Formatting, checking, testing, building an installer | A developer | `just fmt`, `just checks`, `just test`, `just app-test`, `just update-check`, `just advisories`, `just build`, built in the third step |
+| Formatting, checking, testing, building an installer | A developer | `just fmt`, `just checks`, `just test`, `just app-test`, `just update-check`, `just advisories`, `just build`, and `just ci` for all that CI runs, built in the third step |
 | The tasks on a Linux machine that lacks the system's packages | A developer | `just container`, `just in-container`, built in the third step |
 | Reading the log | A developer | By hand: the terminal of `just dev` shows it, and the `shell` spec says where its file is |
 | A newer design or kit | A developer | By hand, as `design/README.md` says, until the plan's last step deletes `design/` (ADR-0012) |

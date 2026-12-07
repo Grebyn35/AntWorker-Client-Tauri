@@ -9,7 +9,7 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 | Group | Holds |
 |---|---|
 | `develop` | Setting up a machine, running the app from the working tree, formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
-| `check` | The checks: those of the code and of the repository's files, and the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy |
+| `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, and `just ci`, which runs them all |
 | `generate` | What is made from other files of the repository: the app's icons, and the license notices |
 | `product` | What a product does once, at its start: its name, and the key of its updates ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
@@ -43,6 +43,8 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 | Checks | Ubuntu 22.04 | `just checks`, `just advisories` |
 | Renamed copy | Ubuntu 22.04 | `just check-rename` |
 | Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just test`, `just app-test`, `just dev-check`, `just update-check` |
+
+`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check` and `just check-rename`.
 
 In a run on `main`, the release job follows once these jobs have passed ([Releases](releases.md#what-the-run-does)).
 

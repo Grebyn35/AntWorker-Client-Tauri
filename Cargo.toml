@@ -9,6 +9,10 @@ publish = false
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+[workspace.lints.rustdoc]
+all = { level = "deny", priority = -1 }
+private_intra_doc_links = "allow"
+
 [workspace.lints.clippy]
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"

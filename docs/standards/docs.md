@@ -133,6 +133,7 @@ Its status reads `Proposed.` while its text is reviewed, which is when it is cor
 - Check: `review`.
 
 ### DOC-12 Links and IDs resolve
-Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID that a document or a comment cites exists, and so does the ID whose test prefix a comment cites, or a test's name starts with (DOC-09). In a document, an ID or a test prefix in code font is an example of a format, as this file gives `MEMBERS-005` and `members_005_`, and cites nothing. A board that a document names by its file is a file of `design/export/`, for as long as the repository holds that directory (ADR-0012). An accepted ADR is exempt, as DOC-10 says.
+Every link in the docs resolves, to one heading where it names an anchor. Every rule ID, behavior ID or ADR ID that a document or a comment cites exists, and so does the ID whose test prefix a comment cites, or a test's name starts with (DOC-09). In a document, an ID or a test prefix in code font is an example of a format, as this file gives `MEMBERS-005` and `members_005_`, and cites nothing. A board that a document names by its file is a file of `design/export/`, for as long as the repository holds that directory (ADR-0012). A doc comment's link to an item of the shell's code, or of the checks', resolves. An accepted ADR is exempt, as DOC-10 says.
 - Why: a broken reference is a silent lie.
-- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, `ci: check-doc-links`, and `review`.
+  - `ci: check-doc-links`: the links of the doc comments in the documentation that rustdoc builds of the workspace's crates, private items included, which holds no item that is compiled for the tests alone.

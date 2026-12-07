@@ -64,7 +64,8 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 |---|---|
 | `just setup` | Checks the machine's Rust, Node.js and, on Linux, the system's libraries, then installs the tools and the window's packages |
 | `just fmt` | Formats the code of both halves |
-| `just checks` | Runs every check that needs no built app: the formatters, the lints, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
+| `just checks` | Runs every check that needs no built app: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
+| `just ci` | Runs what CI's jobs run on a push, on this system: `just checks`, `just advisories`, `just app-test`, `just dev-check`, `just update-check` and `just check-rename` |
 | `just advisories` | Fails while a dependency has a vulnerability that an advisory database lists |
 | `just app-test` | Builds the app as the app tests run it, and runs them |
 | `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
@@ -75,4 +76,4 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just release` | Shows the latest release and the versions that can come next. With a version, it asks for that release, which only the owner starts |
 | `just update-key` | Makes the key that signs a product's updates, and sets the repository's two secrets from it. Its owner runs it, on a machine of their own, and no working session runs it or `just update-secrets` (ADR-0009) |
 
-A working session runs `just checks` before each commit, and `just app-test`, `just dev-check`, `just update-check` and `just check-rename` before a push that changes what they read. The handoff and the review run those five, and `just advisories`. CI runs them all on each push, on the systems that [docs/operations/ci.md](docs/operations/ci.md#what-ci-runs) names.
+A working session runs `just checks` before each commit, and `just app-test`, `just dev-check`, `just update-check` and `just check-rename` before a push that changes what they read. The handoff and the review run `just ci`. CI runs the same tasks on each push, on the systems that [docs/operations/ci.md](docs/operations/ci.md#what-ci-runs) names.
