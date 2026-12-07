@@ -40,7 +40,7 @@ CI releases a version in a run on `main`, in jobs that wait for every other job 
 
 ### OPS-04 One task names a product, and a renamed copy passes the checks
 `just rename` takes a product's name, its identifier and the place of its updates, and writes them into the build's settings (ARCH-14): the name, the identifier, and the address that an installed app asks for the newest version. It gives the tests' builds the product's identifier with `.test` after it, and empties the public half of the key of the updates, since a product makes a key of its own (ADR-0009). It refuses, and changes no file, where one of the three has another form than the doc comment of `names` in `xtask/src/rename.rs` gives, and in a checkout in which a tag names a release. A copy of the repository that the task renamed passes `just checks` and `just app-test`. `just icons` makes each icon of `src-tauri/icons/` again from `source.png`, the one picture that a product replaces.
-- Why: every product that starts from the template renames it, and it does so before its first release, since the systems know an installed app by the identifier that it was released with (ADR-0022).
+- Why: every product that starts from the template renames it, and it does so before its first release: on Windows an update to a build under another name installs a second app beside the first, and on each system an update to a build under another identifier moves where the app keeps its log ([the guide](../guides/starting-a-product.md#the-name), ADR-0022).
 - Check: `ci: check-rename`, `test`, and `review`.
   - `ci: check-rename`: the renamed copy.
   - `test`: what the task takes, what it refuses, and what it writes.

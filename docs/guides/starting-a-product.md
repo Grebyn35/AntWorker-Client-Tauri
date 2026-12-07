@@ -24,9 +24,18 @@ The task takes three things, and writes each into the build's settings (ARCH-14)
 - **The identifier,** by which the systems know the installed app. The place of the app's log file is named by it, for one ([the `shell` spec](../spec/shell.md#the-log)).
 - **The place of the updates:** the product's repository on GitHub, as `owner/name`, whose releases an installed app then asks for the newest version, or, for a product whose repository is private, the address of the file that names the newest version, over HTTPS ([How an installed app updates](../operations/updates.md#what-a-product-changes)).
 
-It also empties the public half of the key of the updates, which is the template's. A product is named before its first release, since an app that is installed keeps the identifier that it was released with.
+It also empties the public half of the key of the updates, which is the template's.
 
 Run `just checks`, then commit.
+
+A product is named before its first release, and the task refuses once a tag names one. This is what an app that is installed does with an update that carries another name or another identifier, as a run on each system showed:
+
+| The update carries | Windows | macOS | Linux |
+|---|---|---|---|
+| Another name | The setup program installs the newer version as a second app, in a directory of the new name, and that one opens. The first stays installed, at its older version, and the Start menu holds its entry alone | The app is the newer version, under the new name. Its bundle keeps the file name that it was installed under | The `.AppImage` is the newer version, in the file that it was |
+| Another identifier | The app is the newer version, and keeps its log in the place that the new identifier names. The log that it kept before stays where it was | The same | The same |
+
+A product that renames itself after a release all the same changes the three values in the two files of settings itself, with that before it.
 
 ## The icon
 

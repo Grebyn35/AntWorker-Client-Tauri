@@ -42,6 +42,14 @@ The plan's table On the device was read row by row, since ADR-0005 kept a duty o
 
 So no row goes. Three rows said less than their sources, and are corrected with this decision: a provider's sign-in brings the window to the front when the answer has come (`Screen-12-Provider.dc.html`), a saved file is shown in its folder (`Dlg-12-Failures-and-answers.dc.html`), and a provider's sign-in sends each device token that the device holds, as the contract's `device_tokens`.
 
+Whether a product can still be renamed after a release was settled by a run, on the owner's question (run 47774961317, of a branch that no change of `main` takes). An older build was installed with each system's installer, and updated to a newer build that carried another name, another identifier, or both:
+
+| The update carried | Windows | macOS, on both chips | Linux |
+|---|---|---|---|
+| Another name | A second app was installed, in a directory of the new name, and opened. The first stayed, at its older version, with its own entry among the installed programs, and the Start menu held the first one's entry alone | The app updated in its place. The names inside its bundle were the new ones, and the bundle's file kept the old name | The `.AppImage` was replaced in its place |
+| Another identifier | The app updated in its place, and its log began anew in the directory that the new identifier names. The first log stayed | The same | The same |
+| Both | Both of the above | Both of the above | Both of the above |
+
 The alternatives were:
 
 - to fix the five things above one by one, which leaves the next one to be found by its miss, as the key was;
@@ -54,7 +62,7 @@ The alternatives were:
 - **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-03 for a release, and OPS-04 for a product's name.
 - **A machine is set up by one task, which checks it first,** and a check of CI runs the app from the working tree on each system.
 - **A release is asked for by `just release`, and made by the run of CI on `main` that passed,** where a commit since the latest release asks for it. A tag starts no release: the run makes the tag. The run publishes nothing that an installed app would refuse: before it publishes, it checks each system's package against the public half of the key in the build's settings, as the updater does.
-- **A product is named by `just rename`,** and a check of CI shows that a renamed copy passes the checks and the app tests. `just icons` makes the icons from the one picture that a product replaces.
+- **A product is named by `just rename`,** and a check of CI shows that a renamed copy passes the checks and the app tests. The task refuses once a tag names a release, for what the run above showed. `just icons` makes the icons from the one picture that a product replaces.
 - **The guide to starting a product begins with the third step,** with what that step builds that a product sets once, and each later step adds what it builds. The plan's last step reads it whole.
 
 This is what was read, and where each thing is:

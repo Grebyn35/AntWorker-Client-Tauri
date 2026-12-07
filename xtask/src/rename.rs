@@ -181,15 +181,15 @@ pub fn renamed(settings: &str, names: &Names) -> Result<String, String> {
 /// # Errors
 ///
 /// Fails, and changes no file, where [`names`] or [`renamed`] does, where a file can't be read,
-/// and where `root` is a checkout of git in which a tag names a release's version: an installed
-/// app is known to its system by what it was released as.
+/// and where `root` is a checkout of git in which a tag names a release's version: the guide to
+/// starting a product says what an installed app does with an update that is named otherwise.
 pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
     let names = names(arguments)?;
     if root.join(".git").exists() {
         let (releases, _) = crate::release::released(root)?;
         if let Some(latest) = releases.iter().max() {
             return Err(format!(
-                "This repository has released v{latest}, and the systems know each installed app by the name and the identifier that it was released with, so the task renames nothing. A product that has released nothing of its own, and holds the tags of the template that it was made from, removes those tags first."
+                "This repository has released v{latest}, so the task renames nothing: an installed app that updates to a build under another identifier keeps its log in another place, and on Windows an update to a build under another name installs a second app beside the first (docs/guides/starting-a-product.md). A product that has released nothing of its own, and holds the tags of the template that it was made from, removes those tags first."
             ));
         }
     }
