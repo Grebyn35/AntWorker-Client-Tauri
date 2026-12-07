@@ -46,7 +46,7 @@
   "plugins": {
     "updater": {
       "endpoints": ["https://github.com/Grebyn35/AntWorker-Client-Tauri/releases/latest/download/latest.json"],
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4RTQwNTcwMkMwQjFCNUIKUldSYkd3c3NjQVhrQ1A4ZzE2Z2kxT1Z0dUFVa2R3NXJJNHh3QmpqUy9ONE1wNi9QSkptRUhCU2gK",
       "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
