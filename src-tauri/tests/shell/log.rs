@@ -41,9 +41,7 @@ fn filled(bytes: usize) -> Vec<u8> {
 fn bytes_of_a_start() -> usize {
     let started = start(quiet());
     wait_for_start(&started);
-    std::fs::read(started.log_file())
-        .expect("the log file is read")
-        .len()
+    started.log_bytes().len()
 }
 
 #[test]
@@ -51,7 +49,7 @@ fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_obj
     let started = start(quiet());
     wait_for_start(&started);
 
-    let file = std::fs::read_to_string(started.log_file()).expect("the log file is read");
+    let file = started.log_text();
     let in_file: Vec<&str> = file.lines().collect();
     let printed = started.device.printed();
     assert_eq!(in_file.len(), 2);
@@ -62,16 +60,16 @@ fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_obj
     assert_eq!(first["level"], "info");
     assert_eq!(first["half"], "shell");
     assert_eq!(first["version"], started.version());
-    assert!(
-        first["time"]
-            .as_str()
-            .is_some_and(|time| time.ends_with('Z'))
-    );
+    assert_eq!(first["time"], "2026-01-02T03:04:05.678Z");
     assert_eq!(second["event"], "update.off");
 }
 
 #[cfg(unix)]
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
 fn shell_006_the_file_and_the_directory_made_for_it_are_the_persons_alone() {
     use std::os::unix::fs::PermissionsExt;
 
@@ -104,7 +102,7 @@ fn shell_007_a_file_that_a_line_fills_to_the_size_keeps_its_oldest_line() {
     });
     wait_for_start(&started);
 
-    let held = std::fs::read(started.log_file()).expect("the log file is read");
+    let held = started.log_bytes();
     assert_eq!(held.len(), size);
     assert_eq!(started.log_lines()[0]["n"], 1);
 }
@@ -122,7 +120,7 @@ fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half
     });
     wait_for_start(&started);
 
-    let held = std::fs::read(started.log_file()).expect("the log file is read");
+    let held = started.log_bytes();
     let lines = started.log_lines();
     assert!(
         held.len() <= size / 2 + start_bytes,
@@ -171,8 +169,7 @@ fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
     assert!(panicked.is_err());
     let line = started.wait_for_line("shell.panicked");
     assert_eq!(line["message"], "");
-    let file = std::fs::read_to_string(started.log_file()).expect("the log file is read");
-    assert!(!file.contains("Olivia"));
+    assert!(!started.log_text().contains("Olivia"));
 }
 
 #[test]

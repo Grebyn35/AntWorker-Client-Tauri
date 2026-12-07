@@ -5,7 +5,9 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::wait_for;
 
 /// The path of the file that names the newest version.
 const NEWEST_PATH: &str = "/latest.json";
@@ -27,14 +29,22 @@ fn target() -> String {
 pub enum Offer {
     /// A status with no body, such as 204 where nothing is newer, or 500.
     Status(u16),
-    /// A release: its version, and its package with the package's signature.
+    /// A release.
     Release {
+        /// The version that the place names as the newest.
         version: String,
+        /// The bytes that the place serves as the version's package.
         package: Vec<u8>,
+        /// The package's signature, as a release's file names it.
         signature: String,
     },
     /// A release that the place names, and whose package it doesn't have.
-    Announced { version: String, signature: String },
+    Announced {
+        /// The version that the place names as the newest.
+        version: String,
+        /// The signature that the place names for the package.
+        signature: String,
+    },
     /// A body that is given as it is, with the status 200.
     Body(String),
 }
@@ -131,14 +141,11 @@ impl UpdatePlace {
     ///
     /// Panics where that doesn't happen within 20 seconds.
     pub fn wait_until_asked_for_newest(&self, times: usize) {
-        let until = Instant::now() + Duration::from_secs(20);
-        while self.asked_for_newest() < times {
-            assert!(
-                Instant::now() < until,
-                "the place was asked for the newest version {times} times"
-            );
-            thread::sleep(Duration::from_millis(5));
-        }
+        wait_for(
+            &format!("the place was asked for the newest version {times} times"),
+            Duration::from_secs(20),
+            || (self.asked_for_newest() >= times).then_some(()),
+        );
     }
 
     /// How many requests the place answered, whatever they asked for.

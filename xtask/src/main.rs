@@ -9,6 +9,7 @@
 
 mod advisories;
 mod builds;
+mod check_bans;
 mod check_contract;
 mod check_docs;
 mod check_layout;
@@ -48,13 +49,14 @@ type Task = fn(&Path, &[String]) -> Result<(), String>;
 
 /// The checks that read the repository's files and run no other program, each by the name that
 /// runs it. `checks` runs them all.
-const CHECKS: [(&str, Check); 8] = [
+const CHECKS: [(&str, Check); 9] = [
     ("check-docs", check_docs::check),
     ("check-tests", check_tests::check),
     ("check-contract", check_contract::check),
     ("check-lines", check_lines::check),
     ("check-layout", check_layout::check),
     ("check-pins", check_pins::check),
+    ("check-bans", check_bans::check),
     ("check-window", window::check),
     ("check-settings", settings::check),
 ];

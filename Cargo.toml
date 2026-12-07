@@ -39,6 +39,7 @@ tokio = { version = "1.54.1", default-features = false }
 debug = "line-tables-only"
 
 [workspace.lints.rust]
+missing_docs = "deny"
 unsafe_code = "forbid"
 
 [workspace.lints.rustdoc]
@@ -52,6 +53,7 @@ cast_possible_truncation = "deny"
 cast_possible_wrap = "deny"
 cast_sign_loss = "deny"
 dbg_macro = "deny"
+disallowed_methods = "deny"
 expect_used = "deny"
 let_underscore_future = "deny"
 let_underscore_must_use = "deny"
@@ -59,6 +61,8 @@ panic = "deny"
 print_stderr = "deny"
 print_stdout = "deny"
 todo = "deny"
+too_many_arguments = "deny"
+too_many_lines = "deny"
 unimplemented = "deny"
 unused_result_ok = "deny"
 unwrap_used = "deny"

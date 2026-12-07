@@ -165,7 +165,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
-| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address |
+| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, and the wait for what a test expects (TEST-05) |
 
 An app test that reads the window does so through the system's driver for its webview, and runs on Linux, where that driver opens a session with the app (ADR-0021).
 

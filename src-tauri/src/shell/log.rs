@@ -11,14 +11,16 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::panic;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
+use std::time::SystemTime;
 
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, Runtime, State};
 use time::OffsetDateTime;
 
 use super::Device;
+use super::lock::Held;
 
 /// The name of the log file, in the directory of the app's logs.
 pub const LOG_FILE: &str = "app.log";
@@ -53,9 +55,13 @@ impl Level {
 pub struct Log {
     shared: Arc<Shared>,
     writer: ThreadId,
+    /// Gives each line its time.
+    device: Arc<dyn Device>,
 }
 
 struct Shared {
+    /// Whole after each of the changes that are made under its lock, so also where a thread
+    /// panicked while it held the lock.
     queue: Mutex<Queue>,
     /// Signalled when a line is given, and when the logger is dropped.
     given: Condvar,
@@ -74,10 +80,9 @@ struct Queue {
 }
 
 impl Shared {
-    /// The queue, also after a thread panicked while it held the lock: the queue is whole after
-    /// each of the changes that are made under the lock.
+    /// The queue, under its lock.
     fn queue(&self) -> MutexGuard<'_, Queue> {
-        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+        self.queue.lock().held()
     }
 }
 
@@ -96,11 +101,13 @@ impl Log {
         });
         let writer = thread::Builder::new().name("log".into()).spawn({
             let shared = Arc::clone(&shared);
+            let device = Arc::clone(&device);
             move || Writer::new(dir.as_deref(), device).run(&shared)
         })?;
         Ok(Self {
             shared,
             writer: writer.thread().id(),
+            device,
         })
     }
 
@@ -128,16 +135,12 @@ impl Log {
         let mut queue = self.shared.queue();
         let given = queue.given;
         while queue.written < given && !queue.closed {
-            queue = self
-                .shared
-                .written
-                .wait(queue)
-                .unwrap_or_else(PoisonError::into_inner);
+            queue = self.shared.written.wait(queue).held();
         }
     }
 
     fn write(&self, level: Level, half: &str, event: &str, values: &[(&str, &str)]) {
-        let line = line_of(level, half, event, values);
+        let line = line_of(self.device.now(), level, half, event, values);
         let mut queue = self.shared.queue();
         queue.lines.push_back(line);
         queue.given += 1;
@@ -153,10 +156,16 @@ impl Drop for Log {
     }
 }
 
-/// One line of the log: a JSON object with the time, `level`, `half`, `event` and `values`.
-fn line_of(level: Level, half: &str, event: &str, values: &[(&str, &str)]) -> String {
+/// One line of the log: a JSON object with the time `now`, `level`, `half`, `event` and `values`.
+fn line_of(
+    now: SystemTime,
+    level: Level,
+    half: &str,
+    event: &str,
+    values: &[(&str, &str)],
+) -> String {
     let mut line = String::from("{");
-    push_pair(&mut line, "time", &now());
+    push_pair(&mut line, "time", &time_of(now));
     push_pair(&mut line, "level", level.name());
     push_pair(&mut line, "half", half);
     push_pair(&mut line, "event", event);
@@ -168,9 +177,9 @@ fn line_of(level: Level, half: &str, event: &str, values: &[(&str, &str)]) -> St
     line
 }
 
-/// The time now, in Coordinated Universal Time (UTC), to the millisecond.
-fn now() -> String {
-    let now = OffsetDateTime::now_utc();
+/// The time `now`, in Coordinated Universal Time (UTC), to the millisecond.
+fn time_of(now: SystemTime) -> String {
+    let now = OffsetDateTime::from(now);
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
         now.year(),
@@ -205,9 +214,11 @@ pub fn kind_of(error: &impl Debug) -> String {
 /// and its message where that is a text of the code's own, before the process's earlier handling
 /// of a panic runs.
 pub fn record_panics(log: Arc<Log>) {
-    // Two apps that start at once in one process, as in its tests, each keep the other's handling.
+    /// Held while the process's handling of a panic is changed, so that two apps that start at
+    /// once in one process, as in its tests, each keep the other's handling. It holds no value,
+    /// so a thread that panicked while it held the lock left none broken.
     static CHANGING: Mutex<()> = Mutex::new(());
-    let changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+    let changing = CHANGING.lock().held();
     let earlier = panic::take_hook();
     panic::set_hook(Box::new(move |panic| {
         let at = panic
@@ -228,8 +239,10 @@ pub fn record_panics(log: Arc<Log>) {
 
 /// The thread that writes the lines, and what it writes them to.
 struct Writer {
-    /// The standard output, until a write to it fails.
-    output: Option<Arc<dyn Device>>,
+    /// Gives a line of the writer's own its time, and holds the standard output.
+    device: Arc<dyn Device>,
+    /// Whether the standard output still takes lines: no write to it has failed.
+    prints: bool,
     /// The log file, until a write to it fails.
     file: Option<LogFile>,
 }
@@ -238,11 +251,12 @@ impl Writer {
     fn new(dir: Option<&Path>, device: Arc<dyn Device>) -> Self {
         let file = dir.and_then(|dir| LogFile::open(dir).ok());
         let mut writer = Self {
-            output: Some(device),
+            device,
+            prints: true,
             file,
         };
         if writer.file.is_none() {
-            writer.print(&line_of(Level::Error, "shell", "log.file_not_opened", &[]));
+            writer.say("log.file_not_opened", &[]);
         }
         writer
     }
@@ -261,10 +275,7 @@ impl Writer {
             if queue.closed {
                 break;
             }
-            queue = shared
-                .given
-                .wait(queue)
-                .unwrap_or_else(PoisonError::into_inner);
+            queue = shared.given.wait(queue).held();
         }
         drop(queue);
         drop(ended);
@@ -277,21 +288,20 @@ impl Writer {
         {
             self.file = None;
             let kind = format!("{:?}", error.kind());
-            self.print(&line_of(
-                Level::Error,
-                "shell",
-                "log.file_stopped",
-                &[("kind", &kind)],
-            ));
+            self.say("log.file_stopped", &[("kind", &kind)]);
         }
+    }
+
+    /// Writes a line of the writer's own, which says that `event` failed, to the standard output.
+    fn say(&mut self, event: &str, values: &[(&str, &str)]) {
+        let line = line_of(self.device.now(), Level::Error, "shell", event, values);
+        self.print(&line);
     }
 
     /// Writes `line` to the standard output, and no further line once one write has failed.
     fn print(&mut self, line: &str) {
-        if let Some(device) = &self.output
-            && device.print(line).is_err()
-        {
-            self.output = None;
+        if self.prints && self.device.print(line).is_err() {
+            self.prints = false;
         }
     }
 }
@@ -313,6 +323,10 @@ struct LogFile {
     bytes: u64,
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+)]
 impl LogFile {
     fn open(dir: &Path) -> io::Result<Self> {
         let mut builder = fs::DirBuilder::new();
@@ -361,6 +375,10 @@ impl LogFile {
 }
 
 /// Opens the file at `path` to add to it, and makes it where there is none, for its owner alone.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+)]
 fn open_to_append(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.create(true).append(true);

@@ -37,9 +37,9 @@ The shell's code holds no `unsafe` block, function or trait.
 - Check: `lint`.
 
 ### CODE-07 No blocking call in the shell's async code
-Async code of the shell makes no call that blocks its thread, such as reading a file with the standard library. A call that blocks runs where the async runtime puts blocking work.
+Async code of the shell makes no call that blocks its thread, such as reading a file with the standard library. A call that blocks runs where the async runtime puts blocking work, or on a thread of its own, as the log's writer does. `src-tauri/clippy.toml` holds the shell's crate to that: it bans the calls of the standard library that it lists as blocking, each of which opens, reads or changes a file or a directory by its path, and code of that crate that may block calls one under an `#[expect]` that says why (CODE-05). That is the log's writer, and a shell test or what the shell tests share, which run on a thread that no async code waits for. Clippy reads one such file for a crate, so that file also holds each line of the workspace's `clippy.toml` that is no comment.
 - Why: a blocked thread stalls every command and the stream with it.
-- Check: `review`.
+- Check: `lint`, for the calls that `src-tauri/clippy.toml` bans, `ci: check-repository`, as far as `xtask/src/check_bans.rs` says what it reads, and `review`.
 
 ### CODE-16 No `unwrap`, no `expect` and no panic macro outside the tests
 Outside its tests and what the tests share, the Rust code calls no `unwrap` and no `expect`, and uses none of the macros `panic!`, `todo!` and `unimplemented!`: what can fail gives its caller a failure (CODE-14). An exception is an `#[expect]` on the one item, with its reason (CODE-05).
@@ -62,6 +62,16 @@ A file of code or of tests has fewer than 500 lines.
 Code names a thing as the [glossary](../architecture.md#glossary) does, and names what the contract names, such as a field or an error code, as the contract does. One thing has one name in both halves.
 - Why: a reader who knows the contract and the glossary can search for anything.
 - Check: `review`.
+
+### CODE-18 A function stays within a size
+A function of the Rust code passes Clippy's `too_many_lines` at 80 lines and its `too_many_arguments` at 6 arguments. A function of the window's code passes the linter's `noExcessiveLinesPerFunction` at 80 lines and its `useMaxParams` at 6 parameters. A function past a bound is split, or what it takes is grouped into a type.
+- Why: a long function hides more than one responsibility, and a long list of arguments hides what belongs together.
+- Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, at the bounds that `clippy.toml` and `biome.json` set.
+
+### CODE-19 A name has the form that its language gives its kind
+A name of the Rust code has the form that the compiler's naming lints ask of its kind, such as `UpperCamelCase` for a type and `snake_case` for a function. A name of the window's code has the form that the linter's `useNamingConvention` asks of its kind, as `biome.json` sets it: a member of an object or of a type may also be written with underscores, which is how the contract writes a field (CODE-09).
+- Why: a name's form says what kind of thing it names, in the form that a reader of the language expects.
+- Check: `lint`, for the compiler's naming lints, which fail as every warning does (CODE-04), and for the lint that `biome.json` turns on.
 
 ## Dependencies
 
@@ -88,11 +98,16 @@ Neither half holds code that nothing uses, or code that is commented out.
 - Check: `review`.
 
 ### CODE-14 No failure is dropped
-A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty.
+A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value, and what the shell tests share calls one under an `#[expect]` that says the same of its lock.
 - Why: a failure that vanishes shows up later as a screen that does nothing.
-- Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, and `review`.
+- Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on and the calls that `src-tauri/clippy.toml` bans, and `review`.
 
 ### CODE-15 Each half writes its log through one logger
 Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself.
 - Why: what goes into the log is decided in one place, where SEC-11 holds it to what a log may carry.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, and `review`.
+
+### CODE-20 The shell reads the time and waits through `Device`
+The shell's code reads the system's clock, and waits for a length of time, through the trait `Device` alone ([The code, by area](../architecture.md#the-code-by-area)). `SystemDevice` is the one place of it that reads that clock or waits on it, and a shell test gives the app a device that shows one time, and whose waits the test ends (TEST-05). A time limit that a dependency keeps by itself is no wait of this rule. `clippy.toml` bans the reads of a clock and the waits for a length of time that it lists.
+- Why: a test knows the time that the code under test reads, and ends its waits, so no test waits for time to pass.
+- Check: `lint`, for the calls that `clippy.toml` bans, and `review`.

@@ -1,7 +1,7 @@
 //! The updates: when the app asks for a newer version, what it does with one, and how the
 //! person's restart installs it (ADR-0004).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use super::Device;
+use super::lock::Held;
 use super::log::{Log, kind_of};
 
 /// How long the app waits after it asked for a newer version before it asks again.
@@ -20,6 +21,7 @@ const READY_MESSAGE: &str = "update_ready";
 /// The update that is ready to install, where there is one.
 #[derive(Default)]
 pub struct Updates {
+    /// Each change of it is one assignment, so what a thread that panicked left is whole.
     ready: Mutex<Option<Arc<Ready>>>,
 }
 
@@ -31,14 +33,11 @@ struct Ready {
 
 impl Updates {
     fn ready(&self) -> Option<Arc<Ready>> {
-        self.ready
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.ready.lock().held().clone()
     }
 
     fn set_ready(&self, ready: Ready) {
-        *self.ready.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(ready));
+        *self.ready.lock().held() = Some(Arc::new(ready));
     }
 }
 

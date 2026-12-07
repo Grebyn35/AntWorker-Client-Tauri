@@ -56,13 +56,15 @@ An answer or a frame that a test gives the client's code in an API's place, from
 ## How tests are written
 
 ### TEST-05 Tests are deterministic
-A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's.
+A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's. A test that fails in some runs and passes in others counts as failing, and no task and no job of CI runs a failed test again.
+
+`clippy.toml` bans the reads of a clock and the waits for a length of time that it lists (CODE-20). In the Rust code of the tests, one function calls them, under an `#[expect]`: the wait of `tests/support/`, which looks for what a test expects until a bound has passed.
 - Why: a test that fails without a defect teaches people to run it again.
-- Check: `review`.
+- Check: `lint`, for the calls that `clippy.toml` bans, and `review`.
 
 ### TEST-06 A test reads what a person, or the API, would meet
-A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent or wrote to what is outside it: the stand-in API, what takes the window's place, what stands in for the device, such as the store of secrets, and a file or the standard output that the shell wrote to. No test reads a value that is private to the code.
-- Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong.
+A window test finds what it reads and what it presses as a person does, by its role and its words, and not by a class or by a name that was put there for tests. A shell test reads what the shell sent or wrote to what is outside it: the stand-in API, what takes the window's place, what stands in for the device, such as the store of secrets, and a file or the standard output that the shell wrote to. No test reads a value that is private to the code. A test is laid out as arrange, act, assert, and proves the one behavior, or the one rule, that its name starts with (DOC-09). Where the statement that it proves names what comes after something, or each side of a condition or of a number (TEST-01), the test may act again, and assert after each act.
+- Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong. A test that fails then points at one behavior.
 - Check: `review`.
 
 ### TEST-07 Test support is written once

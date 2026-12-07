@@ -156,32 +156,25 @@ fn window_file(
                 format!("imports `{specifier}`, which reaches {target} past the area's index file (ARCH-10)"),
             ));
         }
-        use_of(path, line, own, other, areas, may_use, failures);
+        if let Some(refused) = refused_use(own, other, areas, may_use) {
+            failures.push(Failure::at(path, line, refused));
+        }
     }
 }
 
-/// Fails where the area `own` may not use `other`, or `other` is no area.
-fn use_of(
-    path: &str,
-    line: usize,
-    own: &str,
-    other: &str,
-    areas: &[String],
-    may_use: &MayUse,
-    failures: &mut Vec<Failure>,
-) {
+/// Why the area `own` may not use `other`, where it may not: `other` is no area, or the list
+/// doesn't let `own` use it.
+fn refused_use(own: &str, other: &str, areas: &[String], may_use: &MayUse) -> Option<String> {
     if !areas.iter().any(|area| area == other) {
-        failures.push(Failure::at(
-            path,
-            line,
-            format!("uses `{other}`, which is no area of the plan (ARCH-11)"),
-        ));
+        Some(format!(
+            "uses `{other}`, which is no area of the plan (ARCH-11)"
+        ))
     } else if !may_use.allows(own, other) {
-        failures.push(Failure::at(
-            path,
-            line,
-            format!("`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)"),
-        ));
+        Some(format!(
+            "`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)"
+        ))
+    } else {
+        None
     }
 }
 

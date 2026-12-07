@@ -3,8 +3,8 @@
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -68,30 +68,32 @@ impl Dev {
     ///
     /// Panics, with what the task wrote, where the task ends or the bound passes first.
     pub fn wait_for_event(&mut self, event: &str) -> Value {
-        let until = Instant::now() + BOUND;
-        loop {
-            let left = until.saturating_duration_since(Instant::now());
-            match self.lines.recv_timeout(left) {
-                Ok(line) => {
-                    let read = serde_json::from_str::<Value>(&line).ok();
-                    self.seen.push(line);
-                    if let Some(read) = read.filter(|read| read["event"] == event) {
-                        return read;
+        // The line, or nothing once the task has ended.
+        let found = test_support::try_for(BOUND, || {
+            loop {
+                match self.lines.try_recv() {
+                    Ok(line) => {
+                        let read = serde_json::from_str::<Value>(&line).ok();
+                        self.seen.push(line);
+                        if let Some(read) = read.filter(|read| read["event"] == event) {
+                            return Some(Some(read));
+                        }
                     }
-                }
-                Err(RecvTimeoutError::Timeout) => {
-                    panic!(
-                        "no line of {event} within the bound; the task wrote:\n{}",
-                        self.seen.join("\n")
-                    )
-                }
-                Err(RecvTimeoutError::Disconnected) => {
-                    panic!(
-                        "the task ended with no line of {event}; it wrote:\n{}",
-                        self.seen.join("\n")
-                    )
+                    Err(TryRecvError::Empty) => return None,
+                    Err(TryRecvError::Disconnected) => return Some(None),
                 }
             }
+        });
+        match found {
+            Some(Some(line)) => line,
+            Some(None) => panic!(
+                "the task ended with no line of {event}; it wrote:\n{}",
+                self.seen.join("\n")
+            ),
+            None => panic!(
+                "no line of {event} within the bound; the task wrote:\n{}",
+                self.seen.join("\n")
+            ),
         }
     }
 }

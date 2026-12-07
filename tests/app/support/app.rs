@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -291,19 +291,10 @@ pub(crate) fn end_with_what_it_started(process: &mut Child) {
 ///
 /// Panics where `look` gives nothing within the bound.
 pub fn wait_for<T>(what: &str, look: impl FnMut() -> Option<T>) -> T {
-    try_for(look).unwrap_or_else(|| panic!("waited for: {what}"))
+    test_support::wait_for(what, BOUND, look)
 }
 
 /// Looks until `look` gives something, and gives it, or nothing once the bound has passed.
-pub(crate) fn try_for<T>(mut look: impl FnMut() -> Option<T>) -> Option<T> {
-    let until = Instant::now() + BOUND;
-    loop {
-        if let Some(found) = look() {
-            return Some(found);
-        }
-        if Instant::now() >= until {
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+pub(crate) fn try_for<T>(look: impl FnMut() -> Option<T>) -> Option<T> {
+    test_support::try_for(BOUND, look)
 }

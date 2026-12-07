@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -73,6 +73,10 @@ pub struct Started {
 
 /// Starts the app as the system would, on a stand-in for the device, with a place that serves
 /// updates of the test's own.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
+)]
 pub fn start(start: Start) -> Started {
     let apart = NO_PANIC_ON_PURPOSE
         .read()
@@ -81,6 +85,10 @@ pub fn start(start: Start) -> Started {
 }
 
 /// Starts the app for a test that panics on purpose, once no other test's app runs.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
+)]
 pub fn start_alone(start: Start) -> Started {
     let apart = NO_PANIC_ON_PURPOSE
         .write()
@@ -88,6 +96,10 @@ pub fn start_alone(start: Start) -> Started {
     start_apart(start, Apart::FromEveryTest(apart))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
 fn start_apart(start: Start, apart: Apart) -> Started {
     let own = tempfile::tempdir().expect("the system gives a temporary directory");
     // The directory of the log is not there yet, as at an app's first start, but where a test
@@ -191,7 +203,25 @@ impl Started {
         self.log_dir.join(client::LOG_FILE)
     }
 
-    /// The lines of the log file, each as the JSON that it is.
+    /// The bytes of the log file.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+    )]
+    pub fn log_bytes(&self) -> Vec<u8> {
+        std::fs::read(self.log_file()).expect("the log file is read")
+    }
+
+    /// The text of the log file.
+    pub fn log_text(&self) -> String {
+        String::from_utf8(self.log_bytes()).expect("the log file is text")
+    }
+
+    /// The lines of the log file, each as the JSON that it is, or none where no file is there.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+    )]
     pub fn log_lines(&self) -> Vec<Value> {
         let text = std::fs::read_to_string(self.log_file()).unwrap_or_default();
         text.lines()
@@ -234,13 +264,6 @@ pub fn newer(key: &SigningKey, package: &[u8]) -> Offer {
 /// # Panics
 ///
 /// Panics where `look` gives nothing within the bound.
-pub fn wait_for<T>(what: &str, mut look: impl FnMut() -> Option<T>) -> T {
-    let until = Instant::now() + BOUND;
-    loop {
-        if let Some(found) = look() {
-            return found;
-        }
-        assert!(Instant::now() < until, "waited for: {what}");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+pub fn wait_for<T>(what: &str, look: impl FnMut() -> Option<T>) -> T {
+    test_support::wait_for(what, BOUND, look)
 }

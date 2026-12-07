@@ -5,7 +5,7 @@ use std::future::Future;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use tauri::Env;
 use tauri_plugin_updater::Update;
@@ -22,6 +22,9 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails where the standard output takes no more, as when what read it has gone.
     fn print(&self, line: &str) -> io::Result<()>;
+
+    /// The time now.
+    fn now(&self) -> SystemTime;
 
     /// Completes once `time` has passed.
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -55,6 +58,18 @@ impl Device for SystemDevice {
         writeln!(io::stdout().lock(), "{line}")
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the shell's one read of the system's clock (CODE-20)"
+    )]
+    fn now(&self) -> SystemTime {
+        SystemTime::now()
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the shell's one wait on the system's clock (CODE-20)"
+    )]
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>> {
         Box::pin(tokio::time::sleep(time))
     }

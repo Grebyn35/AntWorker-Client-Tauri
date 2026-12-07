@@ -219,7 +219,29 @@ pub fn check(root: &Path) -> Vec<Failure> {
         Err(failure) => return vec![failure],
     };
     let mut failures = Vec::new();
-    // Each item, whether it stands as an operation, and where.
+    let items = items(root, &contract, &mut failures);
+    for (item, operation, place) in &items {
+        let held = if *operation {
+            &contract.operations
+        } else {
+            &contract.frames
+        };
+        if !held.contains(item) {
+            let kind = if *operation { "operation" } else { "frame" };
+            failures.push(place.failure(format!("`{item}` is no {kind} of the contract")));
+        }
+    }
+    one_place_each(root, &contract, &items, &mut failures);
+    failures
+}
+
+/// Each item of the three places that [`check`] names: its text, whether it stands as an
+/// operation, and where it stands. What can't be read of a place is a failure.
+fn items(
+    root: &Path,
+    contract: &Contract,
+    failures: &mut Vec<Failure>,
+) -> Vec<(String, bool, Place)> {
     let mut items: Vec<(String, bool, Place)> = Vec::new();
     if let Some((plan, read)) = plan::read(root) {
         failures.extend(read);
@@ -260,18 +282,18 @@ pub fn check(root: &Path) -> Vec<Failure> {
         }
         Err(failure) => failures.push(failure),
     }
-    items.extend(unused(root, &mut failures));
-    for (item, operation, place) in &items {
-        let held = if *operation {
-            &contract.operations
-        } else {
-            &contract.frames
-        };
-        if !held.contains(item) {
-            let kind = if *operation { "operation" } else { "frame" };
-            failures.push(place.failure(format!("`{item}` is no {kind} of the contract")));
-        }
-    }
+    items.extend(unused(root, failures));
+    items
+}
+
+/// Fails on each operation and each frame of `contract` that is the text of no item of `items`
+/// that stands as its kind, and at each place after the first where it is the text of one.
+fn one_place_each(
+    root: &Path,
+    contract: &Contract,
+    items: &[(String, bool, Place)],
+    failures: &mut Vec<Failure>,
+) {
     let text = walk::read(root, CONTRACT).unwrap_or_default();
     let all = contract
         .operations
@@ -302,7 +324,6 @@ pub fn check(root: &Path) -> Vec<Failure> {
             }
         }
     }
-    failures
 }
 
 #[cfg(test)]

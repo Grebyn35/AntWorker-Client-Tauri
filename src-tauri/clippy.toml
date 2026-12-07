@@ -1,0 +1,77 @@
+# What Clippy holds the shell's crate to, beside the lints of `Cargo.toml`: each line of the
+# workspace's `clippy.toml` that is no comment, since this file takes that one's place for the
+# crate, and the bans of the shell's own (CODE-07).
+
+# A function's size (CODE-18).
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 6
+
+# What Clippy lets the tests do that CODE-16 keeps from the rest of the Rust code: a test fails by
+# a panic. Clippy takes for a test a function with `#[test]`, an item under `cfg(test)`, and, as a
+# run of the pinned version showed, a crate whose files are under the repository's `tests/`,
+# which is where what the tests share is.
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+
+disallowed-methods = [
+    # A wait for a length of time, and a read of a clock.
+    { path = "std::thread::sleep", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::thread::park_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::Condvar::wait_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::Condvar::wait_timeout_while", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::Instant::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::Instant::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::SystemTime::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::SystemTime::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::sleep", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::sleep_until", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::interval", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::interval_at", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::timeout_at", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::Instant::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::Instant::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::sync::mpsc::Sender::send_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "time::OffsetDateTime::now_utc", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "time::UtcDateTime::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    # The standard library's calls that read or write a file or a directory.
+    { path = "std::fs::canonicalize", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::copy", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::create_dir", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::create_dir_all", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::exists", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::hard_link", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::metadata", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::read", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::read_dir", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::read_link", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::read_to_string", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::remove_dir", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::remove_dir_all", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::remove_file", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::rename", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::set_permissions", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::symlink_metadata", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::write", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::File::open", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::File::create", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::File::create_new", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::OpenOptions::open", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::fs::DirBuilder::create", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::canonicalize", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::exists", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::try_exists", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::is_dir", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::is_file", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::is_symlink", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::metadata", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::read_dir", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::read_link", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    { path = "std::path::Path::symlink_metadata", reason = "a call that blocks runs where the async runtime puts blocking work, or on a thread of its own (CODE-07)" },
+    # The calls that take the value of a lock that a panic poisoned.
+    { path = "std::sync::PoisonError::into_inner", reason = "the value of a lock that a panic poisoned is taken through `Held`, beside a doc that says why it is whole (CODE-14)" },
+    { path = "std::sync::PoisonError::get_ref", reason = "the value of a lock that a panic poisoned is taken through `Held`, beside a doc that says why it is whole (CODE-14)" },
+    { path = "std::sync::PoisonError::get_mut", reason = "the value of a lock that a panic poisoned is taken through `Held`, beside a doc that says why it is whole (CODE-14)" },
+]

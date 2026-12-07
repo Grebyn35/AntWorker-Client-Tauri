@@ -9,8 +9,23 @@
   "linter": {
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noExcessiveLinesPerFunction": { "level": "error", "options": { "maxLines": 80 } },
+        "useMaxParams": { "level": "error", "options": { "max": 6 } }
+      },
       "nursery": { "noFloatingPromises": "error", "noMisusedPromises": "error" },
       "security": { "noGlobalEval": "error" },
+      "style": {
+        "useNamingConvention": {
+          "level": "error",
+          "options": {
+            "conventions": [
+              { "selector": { "kind": "objectLiteralMember" }, "formats": ["camelCase", "snake_case"] },
+              { "selector": { "kind": "typeMember" }, "formats": ["camelCase", "snake_case"] }
+            ]
+          }
+        }
+      },
       "suspicious": { "noConsole": "error", "noExplicitAny": "error", "noTsIgnore": "error" }
     }
   }

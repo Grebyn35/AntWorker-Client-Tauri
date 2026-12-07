@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use tauri::{App, Builder, Context, Runtime};
 
-pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, SystemDevice, UPDATE_CHECK_EVERY};
+pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, UPDATE_CHECK_EVERY};
 
 /// Runs the app on this device until its window closes.
 ///
@@ -22,7 +22,7 @@ pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, SystemDevice, UPDATE_CHECK_EVE
     reason = "an app that can't be built from what its build holds has nothing to run, and says why as it ends"
 )]
 pub fn run() {
-    match build(Builder::default(), context(), Arc::new(SystemDevice)) {
+    match build(Builder::default(), context(), Arc::new(shell::SystemDevice)) {
         Ok(app) => app.run(|_, _| {}),
         Err(error) => panic!("the app could not be built: {error}"),
     }

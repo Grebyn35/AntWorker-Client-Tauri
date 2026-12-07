@@ -3,6 +3,7 @@
 //! This is the area's index file (ARCH-10).
 
 mod device;
+mod lock;
 mod log;
 mod update;
 mod window;

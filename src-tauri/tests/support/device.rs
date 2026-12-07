@@ -1,17 +1,22 @@
-//! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that the
-//! test moves, and an installer that installs nothing and records what it was given.
+//! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
+//! one time and whose waits the test ends, and an installer that installs nothing and records
+//! what it was given.
 
 use std::future::Future;
 use std::io;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use client::Device;
 use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
+
+/// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2026-01-02,
+/// in Coordinated Universal Time (UTC).
+const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
 /// What a test sets of the device before the app starts.
 pub struct TestDevice {
@@ -41,6 +46,12 @@ impl TestDevice {
         })
     }
 
+    /// What the device holds, also after a test panicked while it held the lock: each change
+    /// under the lock is one push, one removal or one assignment.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a stand-in's lock, whose value a test that panicked left whole"
+    )]
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -87,6 +98,10 @@ impl Device for TestDevice {
     fn print(&self, line: &str) -> io::Result<()> {
         self.state().printed.push(line.to_owned());
         Ok(())
+    }
+
+    fn now(&self) -> SystemTime {
+        SystemTime::UNIX_EPOCH + CLOCK
     }
 
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>> {

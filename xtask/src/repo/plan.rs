@@ -100,59 +100,79 @@ pub fn read(root: &Path) -> Option<(Plan, Vec<Failure>)> {
     let mut failures = Vec::new();
     for (table, holds_contract) in tables.iter().zip([true, false]) {
         for row in &table.rows {
-            let area = match markdown::code_items(&row.cells[0], ITEMS).as_deref() {
-                Ok([name]) if super::is_area_name(name) => (*name).to_owned(),
-                _ => {
-                    failures.push(Failure::at(
-                        PLAN,
-                        row.line,
-                        format!("the cell `{}` is no area's name in code font", row.cells[0]),
-                    ));
+            let area = match area_of(row, &plan.areas) {
+                Ok(area) => area,
+                Err(failure) => {
+                    failures.push(failure);
                     continue;
                 }
             };
-            if plan.areas.iter().any(|known| known.name == area) {
-                failures.push(Failure::at(
-                    PLAN,
-                    row.line,
-                    format!("a second row of the area `{area}`"),
-                ));
-                continue;
-            }
             plan.areas.push(Area {
                 name: area,
                 holds_contract,
             });
-            if !holds_contract {
-                continue;
+            if holds_contract {
+                let (operations, frames) = (
+                    items_of(row, 2, &mut failures),
+                    items_of(row, 3, &mut failures),
+                );
+                plan.rows.push(ContractRow {
+                    line: row.line,
+                    operations,
+                    frames,
+                });
             }
-            let mut items = |column: usize| -> Vec<String> {
-                match markdown::code_items(&row.cells[column], ITEMS) {
-                    Ok(items) => items.into_iter().map(str::to_owned).collect(),
-                    Err(part) => {
-                        let what = if part.is_empty() {
-                            "an empty item".to_owned()
-                        } else {
-                            format!("`{part}`")
-                        };
-                        let message = format!(
-                            "{what} in the column {} is no span of code font",
-                            CONTRACT_HEADER[column]
-                        );
-                        failures.push(Failure::at(PLAN, row.line, message));
-                        Vec::new()
-                    }
-                }
-            };
-            let (operations, frames) = (items(2), items(3));
-            plan.rows.push(ContractRow {
-                line: row.line,
-                operations,
-                frames,
-            });
         }
     }
     Some((plan, failures))
+}
+
+/// The area that `row` names in its first cell.
+///
+/// # Errors
+///
+/// Fails where the cell is no one span of code font of an area's name, and where a row of
+/// `known` names the area already.
+fn area_of(row: &markdown::Row, known: &[Area]) -> Result<String, Failure> {
+    let area = match markdown::code_items(&row.cells[0], ITEMS).as_deref() {
+        Ok([name]) if super::is_area_name(name) => (*name).to_owned(),
+        _ => {
+            return Err(Failure::at(
+                PLAN,
+                row.line,
+                format!("the cell `{}` is no area's name in code font", row.cells[0]),
+            ));
+        }
+    };
+    if known.iter().any(|known| known.name == area) {
+        return Err(Failure::at(
+            PLAN,
+            row.line,
+            format!("a second row of the area `{area}`"),
+        ));
+    }
+    Ok(area)
+}
+
+/// The items of the cell of `row` in `column`, a column of [`CONTRACT_HEADER`], or none, with a
+/// failure, where the cell holds anything but spans of code font between two of [`ITEMS`].
+fn items_of(row: &markdown::Row, column: usize, failures: &mut Vec<Failure>) -> Vec<String> {
+    match markdown::code_items(&row.cells[column], ITEMS) {
+        Ok(items) => items.into_iter().map(str::to_owned).collect(),
+        Err(part) => {
+            let what = if part.is_empty() {
+                "an empty item".to_owned()
+            } else {
+                format!("`{part}`")
+            };
+            let message = format!(
+                "{what} in the column {} is no span of code font",
+                CONTRACT_HEADER[column]
+            );
+            failures.push(Failure::at(PLAN, row.line, message));
+            Vec::new()
+        }
+    }
 }
 
 #[cfg(test)]

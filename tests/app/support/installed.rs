@@ -14,9 +14,13 @@ pub struct Builds {
     /// The name under which the systems know the check's builds, which is not the product's,
     /// so that the check touches no app that a person installed.
     pub name: String,
+    /// The version of the build that the check installs.
     pub older_version: String,
+    /// That build, as this system's installer.
     pub older_installer: PathBuf,
+    /// The version of the build that the installed app updates to.
     pub newer_version: String,
+    /// That build, as the package that an installed app updates to.
     pub newer_package: PathBuf,
     /// The signature of the newer package, as a release's file names it.
     pub newer_signature: String,
@@ -55,6 +59,7 @@ impl Builds {
 
 /// An app that the system's installer installed, which is removed when this is dropped.
 pub struct Installed {
+    /// The installed app.
     pub app: App,
     /// The directory that holds what the installer put on the device beside the program, such
     /// as the license notices. On Linux it is unpacked from the `.AppImage` when it is asked for.

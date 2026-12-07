@@ -15,9 +15,9 @@ Documents and comments describe only this codebase. Of what the client is built 
 ## The documentation set
 
 ### DOC-02 Doc comments state what and the contract
-A doc comment on an item that other files use states what the item does and its contract: inputs, outputs, errors and invariants. It doesn't describe how the item is implemented.
+A doc comment on an item that other files use states what the item does and its contract: inputs, outputs, errors and invariants. It doesn't describe how the item is implemented. Each item that a crate of the workspace offers another crate has one, and so has each item that an area's index file offers (ARCH-10).
 - Why: callers need the contract. The implementation can change without the comment going stale.
-- Check: `review`.
+- Check: `lint`, for what a crate offers another crate, of which the compiler's `missing_docs` asks a doc comment, and `review`.
 
 ### DOC-03 Inline comments say only what the code can't show
 An inline comment exists only where the reader needs something the code can't express, such as an invariant, a non-obvious constraint, or why the obvious approach is wrong. A comment that restates the code is deleted.

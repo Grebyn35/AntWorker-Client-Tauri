@@ -1,3 +1,12 @@
+# What Clippy holds each crate of the workspace to, beside the lints of `Cargo.toml`. Clippy reads
+# one such file for a crate, the nearest from the crate's directory up, so the shell's crate,
+# which has more bans, has a file of its own: `src-tauri/clippy.toml` holds each line of this one
+# that is no comment (CODE-07).
+
+# A function's size (CODE-18).
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 6
+
 # What Clippy lets the tests do that CODE-16 keeps from the rest of the Rust code: a test fails by
 # a panic. Clippy takes for a test a function with `#[test]`, an item under `cfg(test)`, and, as a
 # run of the pinned version showed, a crate whose files are under the repository's `tests/`,
@@ -5,3 +14,27 @@
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-unwrap-in-tests = true
+
+# A wait for a length of time, and a read of a clock.
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::thread::park_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::Condvar::wait_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::Condvar::wait_timeout_while", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::Instant::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::Instant::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::SystemTime::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "std::time::SystemTime::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::sleep", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::sleep_until", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::interval", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::interval_at", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::timeout_at", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::Instant::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::time::Instant::elapsed", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "tokio::sync::mpsc::Sender::send_timeout", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "time::OffsetDateTime::now_utc", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+    { path = "time::UtcDateTime::now", reason = "the shell reads the time and waits through `Device` (CODE-20), and a test waits through the tests' one wait (TEST-05)" },
+]
