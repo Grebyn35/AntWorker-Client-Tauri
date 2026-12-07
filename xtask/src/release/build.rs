@@ -9,7 +9,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use super::job::{FILES, secret, version};
-use crate::builds::{bundle_files, json_of, read, tauri};
+use crate::builds::{BUNDLE, bundle_files, json_of, read, tauri};
 
 /// The name by which a release's file names this system and its chip.
 fn platform() -> String {
@@ -94,7 +94,7 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let product = settings["productName"]
         .as_str()
         .ok_or("src-tauri/tauri.conf.json names no productName")?;
-    let bundle = root.join("src-tauri").join("tauri.bundle.conf.json");
+    let bundle = root.join(BUNDLE);
     let mut paths: Vec<PathBuf> = vec![bundle];
     if let Some(signing) = certificate(root)? {
         let overlay = root.join("target").join("certificate.conf.json");

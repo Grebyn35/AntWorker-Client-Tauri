@@ -95,10 +95,10 @@ app-test: build-for-tests
 build-for-tests: bound-build
     {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json
 
-# Builds this system's installer, with the license notices in it.
+# Builds this system's installer, with the license notices in it, and the updater's package where the environment holds the private key (OPS-01).
 [group('develop')]
 build: bound-build notices
-    {{ tauri }} build --config src-tauri/tauri.bundle.conf.json
+    {{ xtask }} build
 
 # Builds the image that holds what the tasks need on Linux.
 [group('develop')]

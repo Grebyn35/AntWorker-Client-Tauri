@@ -70,11 +70,12 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 13] = [
+const TASKS: [(&str, &str, Task); 14] = [
     ("setup", "", setup::check),
     ("installed", "", installed::check),
     ("notices", "", notices::write),
     ("icons", "", icons::make),
+    ("build", "", builds::build),
     ("build-for-update-check", "", builds::build_for_update_check),
     ("rename", "<name> <identifier> <updates>", rename::run),
     ("check-rename", "", rename::check),

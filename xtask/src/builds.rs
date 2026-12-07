@@ -1,12 +1,48 @@
-//! Builds what the check of an installed app's update needs (ADR-0004): an older and a newer
-//! version of the app as this system's installer, signed with a key that is made here, which
-//! signs no release (ADR-0009).
+//! Builds this system's installer for `just build` (OPS-01), and what the check of an installed
+//! app's update needs (ADR-0004): an older and a newer version of the app as this system's
+//! installer, signed with a key that is made here, which signs no release (ADR-0009).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
+
+use crate::key::KEY_SECRET;
+use crate::release::secret;
+
+/// The settings of the installer's build, from the root.
+pub const BUNDLE: &str = "src-tauri/tauri.bundle.conf.json";
+
+/// The settings that leave the updater's package and its signature out of a build.
+const NO_UPDATER_PACKAGE: &str = r#"{"bundle":{"createUpdaterArtifacts":false}}"#;
+
+/// Builds this system's installer, with the installer's settings. Where the environment holds no
+/// private key of the updates, which nobody but the key's holder has (ADR-0009), it says so, and
+/// builds the installer without the updater's package and its signature (OPS-01).
+///
+/// # Errors
+///
+/// Fails, with how Tauri's command line ended, where the build fails.
+pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
+    let key = secret(KEY_SECRET).is_some();
+    if !key {
+        crate::output::print(&[format!(
+            "the environment holds no {KEY_SECRET}: the installer is built without the updater's package and its signature"
+        )]);
+    }
+    tauri(root, &build_arguments(key), &[], &[])
+}
+
+/// What `build` gives Tauri's command line, where the environment holds a private key of the
+/// updates and where it holds none.
+fn build_arguments(key: bool) -> Vec<&'static str> {
+    let mut arguments = vec!["build", "--config", BUNDLE];
+    if !key {
+        arguments.extend(["--config", NO_UPDATER_PACKAGE]);
+    }
+    arguments
+}
 
 /// The versions of the two builds. No release has either.
 const OLDER: &str = "0.0.1-rc.1";
@@ -50,7 +86,7 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
         let overlay = directory.join(format!("{which}.json"));
         fs::write(&overlay, tests.to_string())
             .map_err(|error| format!("{}: {error}", overlay.display()))?;
-        let bundle = root.join("src-tauri").join("tauri.bundle.conf.json");
+        let bundle = root.join(BUNDLE);
         tauri(
             root,
             &["build", "--config"],
@@ -188,3 +224,6 @@ pub fn read(path: &Path) -> Result<String, String> {
 pub fn json_of(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&read(path)?).map_err(|error| format!("{}: {error}", path.display()))
 }
+
+#[cfg(test)]
+mod tests;

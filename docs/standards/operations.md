@@ -5,9 +5,11 @@ These rules cover what is done with the repository: its tasks, a machine's setup
 ## Tasks
 
 ### OPS-01 What is done with the repository is a task
-Each of these is a task of the `justfile`: setting up a machine, running the app from the working tree, formatting, checking and testing the code, building an installer, making the app's icons, naming a product, making the key of its updates, and releasing a version. A document of `docs/operations/` or `docs/guides/` that has a person do one of them names its task, and gives no other command for it. `just` alone lists the tasks by their groups, each with a line of what it does, and leaves out those that only a run of CI or another task starts. What such a document has a person do without a task is something that a task can't do for them: installing what a machine needs before a task runs, a choice that is theirs, such as a version or a name, something that is kept outside the repository, such as a certificate's secret or a setting of the repository on GitHub, a file of their own, such as a text or a picture, or the use of git, such as a commit.
+Each of these is a task of the `justfile`: setting up a machine, running the app from the working tree, formatting, checking and testing the code, building an installer, making the app's icons, naming a product, making the key of its updates, and releasing a version. A document of `docs/operations/` or `docs/guides/` that has a person do one of them names its task, and gives no other command for it. `just` alone lists the tasks by their groups, each with a line of what it does, and leaves out those that only a run of CI or another task starts. What such a document has a person do without a task is something that a task can't do for them: installing what a machine needs before a task runs, a choice that is theirs, such as a version or a name, something that is kept outside the repository, such as a certificate's secret or a setting of the repository on GitHub, a file of their own, such as a text or a picture, or the use of git, such as a commit. `just build` builds the installer where the environment holds no `TAURI_SIGNING_PRIVATE_KEY` too, which nobody but the key's holder has (ADR-0009): it then says so, and builds it without the package that the updater installs and its signature.
 - Why: a step that only a document holds is done another way each time, and the next product misses it (ADR-0022).
-- Check: `review`.
+- Check: `test`, and `review`.
+  - `test`: what `just build` gives Tauri's command line, where the environment holds that key and where it doesn't.
+  - `review`: the rest.
 
 ## A machine
 
