@@ -1,315 +1,394 @@
-//! What the release job runs (ADR-0009): the check that a release can be made, the build of one
-//! system's installer with its signatures, and the publishing of the release's files.
+//! `release`, which `just release <version>` runs: it sets the app's version on `main`, commits it
+//! as the request to release it, and pushes it. The run on `main` that passes with that version
+//! releases it (OPS-03), through the three tasks of [`job`]. Without a version, it shows the
+//! versions that can come next.
 //!
-//! `docs/operations/releases.md` says how a release is asked for, and which secrets the job reads.
+//! The decisions are functions of what git reports, which the tests give them without a
+//! repository. [`run`] gathers that state, and makes the change.
 
-use std::env;
+mod build;
+mod job;
+mod notes;
+mod signature;
+mod version;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-use serde_json::{Value, json};
+pub use build::build;
+pub use job::{publish, ready};
+pub use version::Version;
 
-use crate::builds::{bundle_files, json_of, read, tauri};
+/// The manifest that holds the app's version, as the `version` of its `[package]`.
+const MANIFEST: &str = "src-tauri/Cargo.toml";
+/// The lock file, which records the version too, under the name of the app's crate.
+const LOCK: &str = "Cargo.lock";
+/// The line by which the lock file names the app's crate.
+const CRATE_LINE: &str = "name = \"client\"";
+/// The build's settings, which hold the public half of the key of the updates.
+const SETTINGS: &str = "src-tauri/tauri.conf.json";
+/// The branch that every release comes from.
+const MAIN: &str = "main";
 
-/// The directory, from the root, that holds a release's files before they are published.
-const FILES: &str = "target/release-files";
+/// The subject of the commit that asks for the release of `version`.
+fn request(version: Version) -> String {
+    format!("Release {version}")
+}
 
-/// The version of the app: the `version` of `src-tauri/Cargo.toml`'s `[package]`.
-fn version(root: &Path) -> Result<String, String> {
-    let manifest = read(&root.join("src-tauri").join("Cargo.toml"))?;
-    let package = manifest
-        .split("[package]")
-        .nth(1)
-        .ok_or("src-tauri/Cargo.toml has no [package]")?;
-    let line = package
+/// Whether a commit with `subject` asks for the release of `version`: the subject that
+/// [`request`] writes, or that subject with the number that GitHub appends when it squash-merges
+/// a pull request, such as `Release 1.4.0 (#12)`.
+pub fn asks_for(subject: &str, version: Version) -> bool {
+    let Some(rest) = subject.strip_prefix(&request(version)) else {
+        return false;
+    };
+    rest.is_empty()
+        || rest
+            .strip_prefix(" (#")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .is_some_and(|number| {
+                !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+            })
+}
+
+/// What git and the files report of the repository, which decides whether a release may start.
+#[derive(Debug)]
+pub struct State {
+    /// The files with changes that aren't committed.
+    pub changed: Vec<String>,
+    /// The branch that is checked out.
+    pub branch: String,
+    /// The commits on GitHub's `main` that this one lacks.
+    pub behind: u32,
+    /// The commits on this `main` that GitHub's lacks, which the release's push takes with it.
+    pub ahead: u32,
+    /// The versions of the release tags.
+    pub releases: Vec<Version>,
+    /// The version that the manifest holds.
+    pub current: Version,
+    /// Whether a commit since the latest release asks for the release of `current`.
+    pub pending: bool,
+    /// The commits after the latest release, where there is one.
+    pub commits_since_latest: Option<u32>,
+    /// Whether the settings hold a public half of the key of the updates.
+    pub key: bool,
+}
+
+/// Why `requested` can't be released, with what to do, or `None` where it can be.
+pub fn refusal(state: &State, requested: Version) -> Option<String> {
+    if !state.changed.is_empty() {
+        return Some(format!(
+            "There are changes that aren't committed: {}. Commit them, or set them aside with `git stash --include-untracked`, and run this again.",
+            state.changed.join(", ")
+        ));
+    }
+    if state.branch != MAIN {
+        return Some(format!(
+            "A release comes from {MAIN}, and {} is checked out. Switch with `git switch {MAIN}`, and run this again.",
+            state.branch
+        ));
+    }
+    if state.behind > 0 {
+        return Some(format!(
+            "GitHub's {MAIN} has commits that this one doesn't. Get them with `git pull`, and run this again."
+        ));
+    }
+    if let Some(refused) = version_refusal(&state.releases, requested) {
+        return Some(refused);
+    }
+    let latest = state.releases.iter().max();
+    if let (Some(latest), Some(0)) = (latest, state.commits_since_latest) {
+        return Some(format!("Nothing has changed since v{latest}."));
+    }
+    if state.pending && state.current == requested {
+        return Some(format!(
+            "{MAIN} asks for {requested} already, and the first run on {MAIN} that passes releases it. If a run failed, fix what failed and push the fix: its run releases {requested}."
+        ));
+    }
+    if !state.key {
+        return Some(format!(
+            "{SETTINGS} holds no public half of the key that signs the updates, so no installed app would take the release. Make the key with `just update-key`, as docs/operations/updates.md says, commit the settings, and run this again."
+        ));
+    }
+    None
+}
+
+/// Why `requested` can't be a new release after `releases`, with the versions that can, or
+/// `None` where it can be.
+pub fn version_refusal(releases: &[Version], requested: Version) -> Option<String> {
+    let latest = releases.iter().max()?;
+    let refused = if releases.contains(&requested) {
+        format!("{requested} is released already, as v{requested}.")
+    } else if requested < *latest {
+        format!("{requested} comes before the latest release, {latest}.")
+    } else {
+        return None;
+    };
+    Some(format!("{refused} {}", choices(*latest)))
+}
+
+/// The versions that can follow `latest`, each with what it is for, as the commands that
+/// release them.
+fn choices(latest: Version) -> String {
+    let [patch, minor, major] = latest.next();
+    let (purpose, prerelease) = match latest.next_prerelease() {
+        Some(next) => (
+            format!("as the release that {latest} leads to"),
+            format!(" Another prerelease of {patch} is {next}: `just release {next}`."),
+        ),
+        None => ("for fixes".to_owned(), String::new()),
+    };
+    format!(
+        "Release {patch} {purpose}, {minor} for new features that keep everything working, or {major} for changes that make a fork change something: run `just release {patch}`, `just release {minor}` or `just release {major}`.{prerelease}"
+    )
+}
+
+/// What `just release` shows without a version: the latest release, what has changed since, and
+/// the versions that can come next; or, while `main` asks for a version already, that version
+/// and the versions that can follow it.
+pub fn overview(state: &State) -> String {
+    if state.pending {
+        return format!(
+            "{MAIN} asks for the release of {} already, which the first run on {MAIN} that passes makes. After it: {}",
+            state.current,
+            choices(state.current)
+        );
+    }
+    let Some(latest) = state.releases.iter().max().copied() else {
+        return "No release exists yet, so the first can be any version, such as `just release 0.1.0`, or `just release 0.1.0-rc.1` for a prerelease.".to_owned();
+    };
+    match state.commits_since_latest {
+        Some(0) => format!("Nothing has changed since v{latest}, the latest release."),
+        Some(1) => format!(
+            "The latest release is {latest}, and {MAIN} has a commit since. {}",
+            choices(latest)
+        ),
+        commits => format!(
+            "The latest release is {latest}, and {MAIN} has {} commits since. {}",
+            commits.unwrap_or_default(),
+            choices(latest)
+        ),
+    }
+}
+
+/// The app's version as the manifest's text holds it: what stands between the quotes of the
+/// first line that starts with `version = "`, after the line `[package]` and before the next
+/// line that starts with `[`.
+pub fn manifest_version(manifest: &str) -> Option<&str> {
+    manifest
         .lines()
+        .map(str::trim_end)
+        .skip_while(|line| *line != "[package]")
+        .skip(1)
         .take_while(|line| !line.starts_with('['))
         .find_map(|line| line.strip_prefix("version = \""))
-        .ok_or("src-tauri/Cargo.toml names no version")?;
-    Ok(line.trim_end_matches('"').to_owned())
+        .and_then(|rest| rest.strip_suffix('"'))
 }
 
-/// The tag that the release job runs for: what `GITHUB_REF_NAME` holds.
-fn tag() -> Result<String, String> {
-    env::var("GITHUB_REF_NAME")
-        .map_err(|_| "GITHUB_REF_NAME names no tag: the release job sets it".to_owned())
-}
-
-/// What `name` holds in the environment, where it holds anything.
-fn secret(name: &str) -> Option<String> {
-    env::var(name).ok().filter(|value| !value.trim().is_empty())
-}
-
-/// Fails where a release can't be made: the tag is not `v` and the app's version, the settings
-/// hold no public key for the updates, or the environment holds no private key to sign them.
+/// `text`, the manifest's or the lock file's, with the app's version set to `new`. Each line
+/// keeps its ending.
 ///
 /// # Errors
 ///
-/// Fails with the first of those that holds.
-pub fn ready(root: &Path) -> Result<(), String> {
-    let (tag, version) = (tag()?, version(root)?);
-    if tag != format!("v{version}") {
+/// Fails where the manifest holds no line that [`manifest_version`] reads, or the lock file no
+/// line that starts with `version = "` directly after [`CRATE_LINE`].
+pub fn with_version(path: &str, text: &str, new: Version) -> Result<String, String> {
+    let mut written = String::with_capacity(text.len() + 8);
+    let mut inside = false;
+    let mut set = false;
+    for line in text.split_inclusive('\n') {
+        let content = line.trim_end_matches(['\r', '\n']);
+        let is_version = content.starts_with("version = \"");
+        if !set && inside && is_version {
+            written.push_str(&format!("version = \"{new}\"{}", &line[content.len()..]));
+            set = true;
+            continue;
+        }
+        inside = if path == LOCK {
+            content == CRATE_LINE
+        } else {
+            content == "[package]" || (inside && !content.starts_with('['))
+        };
+        written.push_str(line);
+    }
+    if set {
+        Ok(written)
+    } else {
+        Err(format!(
+            "{path} holds no version of the app where one is expected, so nothing is changed."
+        ))
+    }
+}
+
+/// Runs git in `root` with `arguments`, and gives what it wrote to its standard output, without
+/// the whitespace at its end.
+///
+/// # Errors
+///
+/// Fails with what git wrote to its standard error, or with why it couldn't run.
+pub fn git(root: &Path, arguments: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .args(arguments)
+        .current_dir(root)
+        .output()
+        .map_err(|error| format!("git can't run: {error}"))?;
+    if output.status.success() {
+        // Only the end: `git status --porcelain` begins a line with a space.
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .trim_end()
+            .to_owned())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    }
+}
+
+/// The versions that the repository's tags name, and the subjects of the commits since the
+/// latest of them, or of every commit where no tag names a version.
+///
+/// # Errors
+///
+/// Fails where git does.
+pub fn released(root: &Path) -> Result<(Vec<Version>, Vec<String>), String> {
+    let releases: Vec<Version> = git(root, &["tag", "--list", "v*"])?
+        .lines()
+        .filter_map(|tag| tag.parse().ok())
+        .collect();
+    let since = releases
+        .iter()
+        .max()
+        .map_or_else(|| "HEAD".to_owned(), |latest| format!("v{latest}..HEAD"));
+    let subjects = git(root, &["log", "--format=%s", &since])?;
+    Ok((releases, subjects.lines().map(str::to_owned).collect()))
+}
+
+/// The text of the file at `path`, from the root.
+fn read(root: &Path, path: &str) -> Result<String, String> {
+    fs::read_to_string(root.join(path)).map_err(|error| format!("{path}: {error}"))
+}
+
+/// Whether `settings`, the text of the build's settings, holds a public half of the key of the
+/// updates: a `plugins.updater.pubkey` that is a text with more in it than whitespace.
+pub fn holds_key(settings: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(settings).is_ok_and(|settings| {
+        settings["plugins"]["updater"]["pubkey"]
+            .as_str()
+            .is_some_and(|key| !key.trim().is_empty())
+    })
+}
+
+/// The state of the repository at `root`.
+fn state(root: &Path) -> Result<State, String> {
+    let changed = git(root, &["status", "--porcelain"])?
+        .lines()
+        .filter_map(|line| line.get(3..))
+        .map(str::to_owned)
+        .collect();
+    let branch = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let counts = git(
+        root,
+        &[
+            "rev-list",
+            "--left-right",
+            "--count",
+            &format!("HEAD...origin/{MAIN}"),
+        ],
+    )?;
+    let mut counts = counts.split_whitespace().map(str::parse::<u32>);
+    let (Some(Ok(ahead)), Some(Ok(behind))) = (counts.next(), counts.next()) else {
+        return Err(format!("git can't compare {MAIN} with GitHub's"));
+    };
+    let (releases, subjects) = released(root)?;
+    let commits_since_latest = releases
+        .iter()
+        .max()
+        .map(|_| u32::try_from(subjects.len()).unwrap_or(u32::MAX));
+    let manifest = read(root, MANIFEST)?;
+    let current = manifest_version(&manifest)
+        .and_then(|version| version.parse().ok())
+        .ok_or(format!(
+            "{MANIFEST} holds no version that a release can have: X.Y.Z, or X.Y.Z-rc.N for a prerelease."
+        ))?;
+    let pending = subjects.iter().any(|subject| asks_for(subject, current));
+    Ok(State {
+        changed,
+        branch,
+        behind,
+        ahead,
+        releases,
+        current,
+        pending,
+        commits_since_latest,
+        key: holds_key(&read(root, SETTINGS)?),
+    })
+}
+
+/// Releases the version that `arguments` name: checks that `main` can release it, sets the
+/// version, commits, and pushes `main`. With no argument, it prints what [`overview`] says, and
+/// changes nothing but the `origin/main` and the tags that it first fetches.
+///
+/// # Errors
+///
+/// Fails, with what to do, where [`refusal`] or [`notes::lacks`] refuses the release, where the
+/// arguments are no one version, and where git or a file fails.
+pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
+    let requested = match arguments {
+        [] => None,
+        [text] => Some(text.parse::<Version>().map_err(|()| {
+            format!(
+                "{text} isn't a version. A version is X.Y.Z, such as 1.4.0, or X.Y.Z-rc.N for a prerelease, such as 1.4.0-rc.1."
+            )
+        })?),
+        _ => return Err("just release takes one version, or none".to_owned()),
+    };
+    git(root, &["fetch", "--quiet", "--tags", "origin", MAIN])
+        .map_err(|error| format!("Can't reach GitHub to compare {MAIN}: {error}"))?;
+    let state = state(root)?;
+    let Some(requested) = requested else {
+        crate::output::print(&[overview(&state)]);
+        return Ok(());
+    };
+    if let Some(refused) = refusal(&state, requested) {
+        return Err(refused);
+    }
+    if let Some(lack) = notes::lacks(&read(root, notes::CHANGELOG)?, requested) {
         return Err(format!(
-            "the tag {tag} is not v{version}, the version of src-tauri/Cargo.toml"
+            "{lack} Write it as docs/operations/releases.md says, commit it, and run this again."
         ));
     }
-    let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
-    if settings["plugins"]["updater"]["pubkey"]
-        .as_str()
-        .is_none_or(|key| key.trim().is_empty())
-    {
-        return Err(
-            "src-tauri/tauri.conf.json holds no public key for the updates (ADR-0009)".into(),
-        );
+    let mut written = Vec::new();
+    for path in [MANIFEST, LOCK] {
+        written.push((path, with_version(path, &read(root, path)?, requested)?));
     }
-    if secret("TAURI_SIGNING_PRIVATE_KEY").is_none() {
-        return Err(
-            "the secrets hold no TAURI_SIGNING_PRIVATE_KEY to sign the updates with (ADR-0009)"
-                .into(),
-        );
+    for (path, text) in written {
+        fs::write(root.join(path), text).map_err(|error| format!("{path}: {error}"))?;
     }
+    let message = request(requested);
+    // A version that the manifest holds already changes no file, and its commit is the request
+    // alone.
+    git(root, &["add", MANIFEST, LOCK])
+        .and_then(|_| {
+            git(
+                root,
+                &["commit", "--quiet", "--allow-empty", "--message", &message],
+            )
+        })
+        .map_err(|error| format!("Can't commit the version: {error}"))?;
+    git(root, &["push", "--quiet", "origin", MAIN]).map_err(|error| {
+        format!(
+            "GitHub refused the push to {MAIN}: {error}\nIf {MAIN} takes changes only through pull requests, push {MAIN}'s new commits to a branch with `git push origin {MAIN}:release-{requested}`, open a pull request from it, and merge it: its run on {MAIN} releases {requested}. Then run `git reset --hard origin/{MAIN}`."
+        )
+    })?;
+    let pushed = match state.ahead {
+        0 => format!("\"{message}\""),
+        1 => format!("your commit and \"{message}\""),
+        ahead => format!("your {ahead} commits and \"{message}\""),
+    };
+    crate::output::print(&[format!(
+        "Pushed {pushed} to {MAIN}. The run on {MAIN} releases {requested} once this commit passes every check: follow it on the repository's Actions page on GitHub. docs/operations/releases.md says what to do if it fails."
+    )]);
     Ok(())
 }
 
-/// The name by which a release's file names this system and its chip.
-fn platform() -> String {
-    let system = if cfg!(windows) {
-        "windows"
-    } else if cfg!(target_os = "macos") {
-        "darwin"
-    } else {
-        "linux"
-    };
-    format!("{system}-{}", env::consts::ARCH)
-}
-
-/// The settings that sign this system's installer with a certificate, where the environment
-/// holds one, and otherwise none, after saying so (ADR-0008).
-fn certificate(root: &Path) -> Result<Option<Value>, String> {
-    if cfg!(windows) {
-        let Some(certificate) = secret("WINDOWS_CERTIFICATE") else {
-            crate::output::print(&["the secrets hold no certificate for Windows: the setup program carries no signature".into()]);
-            return Ok(None);
-        };
-        let password = secret("WINDOWS_CERTIFICATE_PASSWORD").unwrap_or_default();
-        let directory = root.join("target").join("certificate");
-        fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-        let encoded = directory.join("certificate.txt");
-        let file = directory.join("certificate.pfx");
-        fs::write(&encoded, certificate).map_err(|error| error.to_string())?;
-        let script = format!(
-            "certutil -decode '{}' '{}' | Out-Null; (Import-PfxCertificate -FilePath '{}' -CertStoreLocation Cert:\\CurrentUser\\My -Password (ConvertTo-SecureString -String $env:CERTIFICATE_PASSWORD -Force -AsPlainText)).Thumbprint",
-            encoded.display(),
-            file.display(),
-            file.display()
-        );
-        let imported = Command::new("powershell")
-            .args(["-NoProfile", "-Command", &script])
-            .env("CERTIFICATE_PASSWORD", password)
-            .output()
-            .map_err(|error| format!("powershell: {error}"))?;
-        fs::remove_dir_all(&directory).map_err(|error| error.to_string())?;
-        let thumbprint = String::from_utf8_lossy(&imported.stdout).trim().to_owned();
-        if !imported.status.success() || thumbprint.is_empty() {
-            return Err("the certificate for Windows could not be imported".into());
-        }
-        let timestamps = secret("WINDOWS_TIMESTAMP_URL")
-            .ok_or("WINDOWS_TIMESTAMP_URL names no time server for the signature")?;
-        return Ok(Some(json!({ "bundle": { "windows": {
-            "certificateThumbprint": thumbprint,
-            "digestAlgorithm": "sha256",
-            "timestampUrl": timestamps,
-        } } })));
-    }
-    if cfg!(target_os = "macos") {
-        // Tauri imports the certificate that `APPLE_CERTIFICATE` holds by itself.
-        let (Some(_certificate), Some(identity)) = (
-            secret("APPLE_CERTIFICATE"),
-            secret("APPLE_SIGNING_IDENTITY"),
-        ) else {
-            crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
-            return Ok(None);
-        };
-        return Ok(Some(
-            json!({ "bundle": { "macOS": { "signingIdentity": identity } } }),
-        ));
-    }
-    Ok(None)
-}
-
-/// Builds this system's installer, signs its updater's package with the key of the environment,
-/// and its installer with a certificate where the environment holds one, and puts the release's
-/// files of this system into `target/release-files/`: the installer, the package where it is
-/// another file, the package's signature, and a file that names the package for the release's
-/// list of the newest version.
-///
-/// # Errors
-///
-/// Fails, with what failed, where the notices can't be written, the build fails, or a file that
-/// the build is expected to make is not there.
-pub fn build(root: &Path) -> Result<(), String> {
-    crate::notices::write(root)?;
-    let version = version(root)?;
-    let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
-    let product = settings["productName"]
-        .as_str()
-        .ok_or("src-tauri/tauri.conf.json names no productName")?;
-    let bundle = root.join("src-tauri").join("tauri.bundle.conf.json");
-    let mut paths: Vec<PathBuf> = vec![bundle];
-    if let Some(signing) = certificate(root)? {
-        let overlay = root.join("target").join("certificate.conf.json");
-        fs::write(&overlay, signing.to_string()).map_err(|error| error.to_string())?;
-        paths.extend([PathBuf::from("--config"), overlay]);
-    }
-    let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
-    tauri(root, &["build", "--config"], &paths, &[])?;
-
-    let (installer, package) = bundle_files(
-        &root.join("target").join("release").join("bundle"),
-        product,
-        &version,
-    )?;
-    let files = root.join(FILES);
-    fs::create_dir_all(&files).map_err(|error| error.to_string())?;
-    let platform = platform();
-    let stem = format!("{}_{version}_{platform}", product.replace(' ', "-"));
-    let ending = |file: &Path| -> String {
-        let name = file.file_name().unwrap_or_default().to_string_lossy();
-        ["-setup.exe", ".dmg", ".AppImage", ".app.tar.gz"]
-            .into_iter()
-            .find(|ending| name.ends_with(ending))
-            .unwrap_or_default()
-            .to_owned()
-    };
-    let copy = |from: &Path, name: &str| {
-        fs::copy(from, files.join(name)).map_err(|error| format!("{}: {error}", from.display()))
-    };
-    copy(&installer, &format!("{stem}{}", ending(&installer)))?;
-    let package_name = format!("{stem}{}", ending(&package));
-    if package != installer {
-        copy(&package, &package_name)?;
-    }
-    let signature = read(&PathBuf::from(format!("{}.sig", package.display())))?;
-    let named = json!({ "platform": platform, "package": package_name, "signature": signature });
-    fs::write(files.join(format!("{platform}.json")), named.to_string())
-        .map_err(|error| error.to_string())
-}
-
-/// The file that names the newest version, from the files `<platform>.json` of `files`: its
-/// version, and for each platform the address of its package in the release `tag` of
-/// `repository`, with the package's signature.
-fn newest(files: &Path, version: &str, repository: &str, tag: &str) -> Result<Value, String> {
-    let mut platforms = serde_json::Map::new();
-    for entry in fs::read_dir(files).map_err(|error| format!("{}: {error}", files.display()))? {
-        let path = entry.map_err(|error| error.to_string())?.path();
-        if path.extension().is_none_or(|extension| extension != "json") {
-            continue;
-        }
-        let named = json_of(&path)?;
-        let text = |name: &str| {
-            named[name]
-                .as_str()
-                .ok_or_else(|| format!("{}: no `{name}`", path.display()))
-        };
-        let address = format!(
-            "https://github.com/{repository}/releases/download/{tag}/{}",
-            text("package")?
-        );
-        platforms.insert(
-            text("platform")?.to_owned(),
-            json!({ "url": address, "signature": text("signature")? }),
-        );
-    }
-    if platforms.is_empty() {
-        return Err(format!("{} names no platform's package", files.display()));
-    }
-    Ok(json!({ "version": version, "platforms": platforms }))
-}
-
-/// Publishes the release of the job's tag, with the files of `target/release-files/` that the
-/// builds of the systems made: it writes `latest.json` and the two lists of what the release is
-/// built from, and makes the release on GitHub, as the repository's latest.
-///
-/// # Errors
-///
-/// Fails, with what failed, where a file is missing or a program that it runs fails.
-pub fn publish(root: &Path) -> Result<(), String> {
-    let (tag, version) = (tag()?, version(root)?);
-    let repository =
-        env::var("GITHUB_REPOSITORY").map_err(|_| "GITHUB_REPOSITORY names no repository")?;
-    let files = root.join(FILES);
-    let newest = newest(&files, &version, &repository, &tag)?;
-    for entry in fs::read_dir(&files).map_err(|error| error.to_string())? {
-        let path = entry.map_err(|error| error.to_string())?.path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
-            fs::remove_file(&path).map_err(|error| error.to_string())?;
-        }
-    }
-    fs::write(files.join("latest.json"), newest.to_string()).map_err(|error| error.to_string())?;
-    built_from(root, &files)?;
-
-    let mut release = Command::new("gh");
-    let notes = format!("What this release changes is in CHANGELOG.md, at the tag {tag}.");
-    release.args([
-        "release",
-        "create",
-        &tag,
-        "--verify-tag",
-        "--latest",
-        "--title",
-        &tag,
-        "--notes",
-        &notes,
-    ]);
-    for entry in fs::read_dir(&files).map_err(|error| error.to_string())? {
-        release.arg(entry.map_err(|error| error.to_string())?.path());
-    }
-    let status = release
-        .current_dir(root)
-        .status()
-        .map_err(|error| format!("gh: {error}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("gh release create failed: {status}"))
-    }
-}
-
-/// Writes the lists of what the release is built from into `files`, in the CycloneDX format:
-/// `shell.cdx.json` for the crates, and `window.cdx.json` for the packages.
-fn built_from(root: &Path, files: &Path) -> Result<(), String> {
-    let run = |command: &mut Command| -> Result<Vec<u8>, String> {
-        let output = command
-            .current_dir(root)
-            .output()
-            .map_err(|error| format!("{command:?}: {error}"))?;
-        if output.status.success() {
-            Ok(output.stdout)
-        } else {
-            Err(format!("{command:?} failed: {}", output.status))
-        }
-    };
-    run(Command::new("cargo").args([
-        "cyclonedx",
-        "--format",
-        "json",
-        "--manifest-path",
-        "src-tauri/Cargo.toml",
-    ]))?;
-    let shell = root.join("src-tauri").join("client.cdx.json");
-    fs::rename(&shell, files.join("shell.cdx.json"))
-        .map_err(|error| format!("{}: {error}", shell.display()))?;
-    // The tool writes a list for each crate of the workspace, and the app is built from one.
-    for file in crate::walk::files(root).map_err(|failure| failure.to_string())? {
-        if file.ends_with(".cdx.json") {
-            fs::remove_file(root.join(&file)).map_err(|error| format!("{file}: {error}"))?;
-        }
-    }
-    let window =
-        run(Command::new("npm").args(["sbom", "--omit", "dev", "--sbom-format", "cyclonedx"]))?;
-    fs::write(files.join("window.cdx.json"), window).map_err(|error| error.to_string())
-}
+#[cfg(test)]
+mod tests;

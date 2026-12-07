@@ -1,0 +1,47 @@
+# Operations rules (`OPS`)
+
+These rules cover what is done with the repository: its tasks, a machine's setup, a release, and what a product sets once, at its start. CODE-01 holds the pins, CODE-03 what CI runs, and ARCH-14 where the product's name is written.
+
+## Tasks
+
+### OPS-01 What is done with the repository is a task
+Each of these is a task of the `justfile`: setting up a machine, running the app from the working tree, formatting, checking and testing the code, building an installer, making the app's icons, naming a product, making the key of its updates, and releasing a version. A document of `docs/operations/` or `docs/guides/` that has a person do one of them names its task, and gives no other command for it. `just` alone lists the tasks by their groups, each with a line of what it does, and leaves out those that only a run of CI or another task starts. What such a document has a person do without a task is something that a task can't do for them: installing what a machine needs before a task runs, a choice that is theirs, such as a version or a name, something that is kept outside the repository, such as a secret or a setting of the repository on GitHub, a file of their own, such as a text or a picture, or the use of git, such as a commit.
+- Why: a step that only a document holds is done another way each time, and the next product misses it (ADR-0022).
+- Check: `review`.
+
+## A machine
+
+### OPS-02 Two tasks take a clone to the running app
+On a machine that holds what [docs/operations/ci.md](../operations/ci.md#what-a-machine-needs) lists for its system, `just setup` and then `just dev` take a clone of the repository to the running app, on Windows, macOS and Linux. `just setup` first fails, naming what it found, where the machine's Rust or its Node.js is not the version that the repository pins (CODE-01), or, on Linux, where a library that the shell builds against is not found. It then installs the tools of the tasks, at the versions that the `justfile` pins, and the window's packages.
+- Why: a product's developer runs the app within minutes of the clone, and a machine that would build something else says so before it builds (ADR-0022).
+- Check: `test`, and `review`.
+
+## A release
+
+### OPS-03 A release is asked for by one task, and made from a commit that passed every job
+`just release` with a version asks for the release of `main` as that version: it sets the app's version, commits `Release` and the version, and pushes `main`. It refuses, and says why, where:
+
+- the checkout holds a change that isn't committed, another branch than `main` is checked out, or GitHub's `main` holds a commit that this one lacks;
+- the version is no `X.Y.Z`, and no `X.Y.Z-rc.N` for a prerelease;
+- a release has the version already, or a later one;
+- nothing has changed since the latest release, or `main` asks for the version already;
+- the build's settings hold no public half of the key of the updates;
+- the version is a final release's, and `CHANGELOG.md` lacks its section, or the section its upgrade notes (DOC-11).
+
+Without a version, it shows the latest release and the versions that can follow it, and changes nothing but what it fetches from GitHub.
+
+CI releases a version in a run on `main`, in jobs that wait for every other job of the run to pass, where a commit since the latest release asks for the version that the app holds, by the subject that `just release` writes, and no release has that version yet. The run fails where a commit asks for a version that comes before the latest release, for a final release whose section the changelog lacks, or while a half of the key of the updates is missing. It builds each system's installer, and publishes nothing unless the package of each system is there and carries the signature, for that version, of the key whose public half the settings hold, checked as an installed app checks it (SEC-10). That run makes the release's tag, and nobody makes one by hand.
+- Why: a release reaches every installed app, and nothing takes it back (ADR-0004, ADR-0020), so nothing is released that a job refused or that an installed app would refuse.
+- Check: `test`, and `review`.
+  - `test`: what `just release` refuses and shows, which commit asks for a release, what fails a run, and that a package that is missing, or signed by another key, over other bytes or for another version, keeps the run from publishing.
+  - `review`: what the task does with git, and the workflow: which jobs the release's jobs wait for, and that they run tasks alone (CODE-03).
+
+## A product
+
+### OPS-04 One task names a product, and a renamed copy passes the checks
+`just rename` takes a product's name, its identifier and the place of its updates, and writes them into the build's settings (ARCH-14): the name, the identifier, and the address that an installed app asks for the newest version. It gives the tests' builds the product's identifier with `.test` after it, and empties the public half of the key of the updates, since a product makes a key of its own (ADR-0009). It refuses, and changes no file, where one of the three has another form than the doc comment of `names` in `xtask/src/rename.rs` gives, and in a checkout in which a tag names a release. A copy of the repository that the task renamed passes `just checks` and `just app-test`. `just icons` makes each icon of `src-tauri/icons/` again from `source.png`, the one picture that a product replaces.
+- Why: every product that starts from the template renames it, and it does so before its first release, since the systems know an installed app by the identifier that it was released with (ADR-0022).
+- Check: `ci: check-rename`, `test`, and `review`.
+  - `ci: check-rename`: the renamed copy.
+  - `test`: what the task takes, what it refuses, and what it writes.
+  - `review`: `just icons`.

@@ -35,12 +35,12 @@ These are the only documents:
 - `CLAUDE.md`: the working rules for Claude Code.
 - `SECURITY.md`: the disclosure policy.
 - `CHANGELOG.md`: the release notes for forks.
-- `docs/plan.md`: what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, and what the app does on the device.
+- `docs/plan.md`: what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, what the app does on the device, and what is done with the repository.
 - `docs/architecture.md`: the design, including the glossary.
 - `docs/standards/`: these rules.
 - `docs/spec/`: one file per area.
 - `docs/adr/`: decision records.
-- `docs/operations/`: CI, releases, how an installed app updates, the threat model, and the map of the security bar's requirements (SEC-16).
+- `docs/operations/`: the tasks and CI, releases, how an installed app updates, the threat model, and the map of the security bar's requirements (SEC-16).
 - `docs/guides/`: starting a product from the template, and adding an area.
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
@@ -65,6 +65,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | A question only building can settle | the Open design questions of the spec it concerns, or an issue where it concerns no spec |
 | The steps in which the client is built, and what each ends with | `docs/plan.md` |
 | What the client is built from, which areas it has, and the systems it is built for | `docs/plan.md` |
+| What is done with the repository | a task of the `justfile`, with its section in `docs/operations/` or `docs/guides/`, and its line of `docs/plan.md` until it is built (OPS-01) |
 | What the app does on the device | a behavior of an area's spec, and its line of `docs/plan.md` until a spec states it |
 | Which area an operation or a frame of the contract belongs to | the area's row in `docs/plan.md`, and the Contract section of the area's spec from the change that DOC-14 names |
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
@@ -74,9 +75,9 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
 | A rule of how a working session works | `CLAUDE.md` |
-| How to operate the project: CI, releases and updates | `docs/operations/` |
+| How to operate the project: a machine's setup, the tasks, CI, releases and updates | `docs/operations/` |
 | The threats to the client, and what the client does about each requirement of the security bar | the threat model and the map in `docs/operations/` (SEC-16) |
-| How a developer carries out a task, such as adding an area | `docs/guides/` |
+| How a developer carries out a piece of work, such as starting a product or adding an area | `docs/guides/` |
 | How a working session carries out a review or a handoff, and what a reviewer is given, checks and reports | the skills and the agent in `.claude/` |
 | The template's license, and what a suggested change gets | `README.md` |
 | How a vulnerability is reported | `SECURITY.md` |

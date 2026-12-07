@@ -1,0 +1,66 @@
+# Starting a product
+
+How a repository that is made from the template becomes a product of its own: its name, its icon, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
+
+An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-04, or an architecture decision record (ADR), such as ADR-0009, in [docs/adr/](../adr/). The [glossary](../architecture.md#glossary) defines the terms.
+
+## The repository
+
+Make the product's repository from the template's files, with none of the template's tags: `just rename` names nothing in a checkout in which a tag names a release (OPS-04). Clone it, and set the machine up as [What a machine needs](../operations/ci.md#what-a-machine-needs) says:
+
+```
+just setup
+```
+
+## The name
+
+```
+just rename "Acme Notes" com.acme.notes acme/notes-client
+```
+
+The task takes three things, and writes each into the build's settings (ARCH-14):
+
+- **The product's name,** which the window's title and the installers carry.
+- **The identifier,** by which the systems know the installed app. The place of the app's log file is named by it, for one ([the `shell` spec](../spec/shell.md#the-log)).
+- **The place of the updates:** the product's repository on GitHub, as `owner/name`, whose releases an installed app then asks for the newest version, or, for a product whose repository is private, the address of the file that names the newest version, over HTTPS ([How an installed app updates](../operations/updates.md#what-a-product-changes)).
+
+It also empties the public half of the key of the updates, which is the template's. A product is named before its first release, since an app that is installed keeps the identifier that it was released with.
+
+Run `just checks`, then commit.
+
+## The icon
+
+Replace `src-tauri/icons/source.png` with the product's own picture: a square one with transparency, 1024 by 1024, in the format of the template's file. Then:
+
+```
+just icons
+```
+
+The task makes each icon of `src-tauri/icons/` again from that picture. Commit them with it.
+
+## The key of the updates
+
+Every release is signed with a key that the product's owner makes once and then holds, since an installed app takes no update that another key signed (ADR-0009). [Making the key](../operations/updates.md#making-the-key) says how, with `just update-key`, and which two secrets of the repository on GitHub then hold the private half and its password.
+
+## The repository's settings on GitHub
+
+These are kept outside the repository, so a person sets them by hand (OPS-01):
+
+- The two secrets of the key of the updates, as above.
+- The secrets of a certificate for Windows or for macOS, where the product has one ([Signatures](../operations/releases.md#signatures)). Without one, the installers carry no certificate's signature (ADR-0008).
+- The private reporting of vulnerabilities, where the product's `SECURITY.md` names it as the way to report one.
+
+## The files that the template speaks in
+
+- `SECURITY.md` is the template's disclosure policy. The product replaces it with its own, as that file's last section says.
+- `README.md` says what the template is and holds, and that it has no license. The product says those of itself, and keeps the list of the documents.
+- `CHANGELOG.md` holds what the template's releases change. The product keeps its explanation and empties `Unreleased`, which then gathers what the product's own first release brings. What a later release of the template changes, the product reads in the template's changelog, and ports.
+- `CLAUDE.md` holds the working rules for Claude Code, and opens by calling the repository a template to fork. The product says there what it is, and keeps the rules, or changes those that its owner decides otherwise, such as who starts a release.
+
+## The first release
+
+```
+just release 0.1.0
+```
+
+[Releases](../operations/releases.md) says what the task checks first, what the run of CI then does, and what to do where it fails.

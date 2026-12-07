@@ -13,6 +13,7 @@ A review finding cites the statement that its scope breaks: a rule of these file
 | `UI` | [ui.md](ui.md) | Screens: their look and words, what they offer, how they answer, motion, keys, accessibility and dates |
 | `SEC` | [security.md](security.md) | The security bar, secrets, the window's limits, the network, what comes from outside, updates, privacy, dependencies, disclosure |
 | `TEST` | [testing.md](testing.md) | What a test proves, the levels, what stands in, how tests are written |
+| `OPS` | [operations.md](operations.md) | The tasks, a machine's setup, a release, and what a product sets at its start |
 | `DOC` | [docs.md](docs.md) | Documents, comments, architecture decision records (ADRs), changelog |
 
 ## Rule format

@@ -6,12 +6,13 @@ The repository in which a desktop client for workspace-based products is built, 
 
 ## What the repository holds
 
-- [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, and what the app does on the device.
+- [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, what the app does on the device, and what is done with the repository.
 - [docs/architecture.md](docs/architecture.md): how the client is put together, which is its two halves, its areas in the code and what decides what a screen offers, with the glossary.
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
-- [docs/operations/](docs/operations/ci.md): how the client is built, checked and released, how an installed app updates, the threat model, and the map of the security bar's requirements.
+- [docs/operations/](docs/operations/ci.md): how a machine is set up, how the client is built, checked and released, how an installed app updates, the threat model, and the map of the security bar's requirements.
+- [docs/guides/](docs/guides/starting-a-product.md): how a developer carries out a piece of work, which so far is starting a product from the template.
 - [SECURITY.md](SECURITY.md): how a vulnerability is reported.
 - [CHANGELOG.md](CHANGELOG.md): what each release changes, for the products that port it.
 - [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
@@ -20,7 +21,7 @@ The repository in which a desktop client for workspace-based products is built, 
 
 ## Starting a product
 
-No product can start from the template yet. The plan's last step brings the guide to starting a product from it, and ends with a release candidate.
+No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far: its name, its icon and the key of its updates. [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) says what a machine needs, and which two tasks take a clone to the running app.
 
 ## License and suggestions
 

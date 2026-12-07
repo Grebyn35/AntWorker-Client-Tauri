@@ -25,3 +25,7 @@ path = "app/main.rs"
 [[test]]
 name = "installed"
 path = "installed/main.rs"
+
+[[test]]
+name = "dev"
+path = "dev/main.rs"

@@ -10,7 +10,7 @@ Every release is the repository's latest when it is published, a prerelease amon
 
 ## The key
 
-An app installs a package only where the package carries the signature, for the version that `latest.json` names, of the key whose public half is `plugins.updater.pubkey` of `src-tauri/tauri.conf.json` (SEC-10). An app that was installed with one public half takes no update that another key signed, so a key that is lost, or replaced, ends the updates of every installed app.
+An app installs a package only where the package carries the signature, for the version that `latest.json` names, of the key whose public half is `plugins.updater.pubkey` of `src-tauri/tauri.conf.json` (SEC-10). An app that was installed with one public half takes no update that another key signed, so a key that is lost, or replaced, ends the updates of every installed app. The release job publishes a release only where each package's signature passes that check against the public half in the settings ([Signatures](releases.md#signatures)).
 
 ### Making the key
 
@@ -32,7 +32,7 @@ What its owner then does:
 2. Puts the text of `<file>` into the repository's secrets on GitHub as `TAURI_SIGNING_PRIVATE_KEY`, and the password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The release job reads the two from there ([Releases](releases.md)).
 3. Keeps `<file>` and the password where they keep their passwords, and nowhere else.
 
-`just release-ready` fails while the settings hold no public half, or the secrets no private one.
+`just release` refuses while the settings hold no public half, and the release job fails while the secrets hold no private one ([Releases](releases.md#when-a-release-fails)).
 
 ## Where an update finds nothing
 
@@ -41,4 +41,4 @@ What its owner then does:
 
 ## What a product changes
 
-A product that starts from the template empties `plugins.updater.pubkey` of `src-tauri/tauri.conf.json`, which holds the template's public half, makes a key pair of its own as [Making the key](#making-the-key) says, and puts its own repository's address into `plugins.updater.endpoints`. A product whose repository is private serves its releases from another place, and names that place's address (ADR-0009).
+A product that starts from the template names itself with `just rename` (OPS-04), which puts the address of the product's own releases into `plugins.updater.endpoints`, and empties `plugins.updater.pubkey`, which holds the template's public half. It then makes a key pair of its own, as [Making the key](#making-the-key) says. A product whose repository is private serves its releases from another place, and gives `just rename` that place's address (ADR-0009). [The guide to starting a product](../guides/starting-a-product.md) has both in their order.

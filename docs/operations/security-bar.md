@@ -11,8 +11,8 @@ The requirements' own texts are in the standard, which is published under a lice
 | V1.1.1 | A threat model that names entry points, assets and boundaries | [The threat model](threat-model.md) |
 | V1.1.4 | The threat model kept in the repository | [The threat model](threat-model.md), which SEC-16 keeps with the code |
 | V1.3.4 | The design of the updates, written down | [How an installed app updates](updates.md), ADR-0004, ADR-0009 |
-| V2.1.1 | Builds and releases made by a pipeline, the same each time | In part: CODE-03, and the release job of [Releases](releases.md). Each build starts from pinned toolchains and lock files (CODE-01). No run has compared two builds of one commit |
-| V2.1.2 | A release that can be made again from scripts, within a stated time | In part: the release job makes a release from its tag alone. The template states no time |
+| V2.1.1 | Builds and releases made by a pipeline, the same each time | In part: CODE-03, OPS-03, and the release job of [Releases](releases.md). Each build starts from pinned toolchains and lock files (CODE-01). No run has compared two builds of one commit |
+| V2.1.2 | A release that can be made again from scripts, within a stated time | In part: a run of CI makes a release from the commit that asks for it alone ([Releases](releases.md#what-the-run-does)). The template states no time |
 | V2.1.3 | No test code and no development settings in a build for a person | The tests, and the settings that their builds take, are outside the app's crate and its window's files (ARCH-09). The shell is built without the feature of Tauri that, by Tauri's documentation, puts the webview's developer tools into a release build |
 | V2.1.4 | Dependencies from known places, checked when downloaded | CODE-01: the lock files hold each dependency's checksum, and `deny.toml` refuses a crate from any place but crates.io |
 | V2.1.5 | A list of what each release is built from | The two files that [a release](releases.md#what-a-release-holds) holds |

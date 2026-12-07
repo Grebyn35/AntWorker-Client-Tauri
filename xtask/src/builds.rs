@@ -9,8 +9,8 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 /// The versions of the two builds. No release has either.
-const OLDER: &str = "0.0.1";
-const NEWER: &str = "0.0.2";
+const OLDER: &str = "0.0.1-rc.1";
+const NEWER: &str = "0.0.1-rc.2";
 
 /// What follows the product's name in the name of the check's builds, so that the systems keep
 /// them apart from an app that a person installed.
@@ -23,7 +23,7 @@ const NAME_ENDS: &str = " Update Check";
 /// # Errors
 ///
 /// Fails, with what failed, where a build fails or doesn't make a file that is expected of it.
-pub fn build_for_update_check(root: &Path) -> Result<(), String> {
+pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("update-check");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     let key = directory.join("key");

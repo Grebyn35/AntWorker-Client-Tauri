@@ -1,11 +1,11 @@
-//! The repository's checks, and what its tasks build beside the app, each run by its name.
+//! The repository's checks, and what its tasks do beside building the app, each run by its name.
 //!
 //! `xtask <name>` runs one check or one task against the repository whose root is the nearest
-//! directory, from the current one up, that holds `xtask/Cargo.toml`. `xtask update-key <file>`
-//! makes the key of the updates. A check prints a line for
-//! each failure, `path:line: message`, or `path: message` where no line is known. `xtask checks`
-//! runs every check of [`CHECKS`] and prints each failure once. The program exits with 1 where
-//! there is a failure, and with 2 where it can't run.
+//! directory, from the current one up, that holds `xtask/Cargo.toml`. A task of [`TASKS`] may
+//! take arguments after its name. A check prints a line for each failure, `path:line: message`,
+//! or `path: message` where no line is known. `xtask checks` runs every check of [`CHECKS`] and
+//! prints each failure once. The program exits with 1 where there is a failure, and with 2
+//! where it can't run.
 
 mod advisories;
 mod builds;
@@ -18,14 +18,17 @@ mod check_tests;
 mod failure;
 #[cfg(test)]
 mod fixture;
+mod icons;
 mod key;
 mod licenses;
 mod markdown;
 mod notices;
 mod output;
 mod release;
+mod rename;
 mod repo;
 mod settings;
+mod setup;
 mod source;
 mod walk;
 mod window;
@@ -39,8 +42,9 @@ use failure::Failure;
 /// A check: it reads the repository whose root it is given, and returns its failures.
 type Check = fn(&Path) -> Vec<Failure>;
 
-/// A task: it makes something in the repository whose root it is given, or says what failed.
-type Task = fn(&Path) -> Result<(), String>;
+/// A task: it does something in the repository whose root it is given, with the arguments that
+/// follow its name, or says what failed.
+type Task = fn(&Path, &[String]) -> Result<(), String>;
 
 /// The checks that read the repository's files and run no other program, each by the name that
 /// runs it. `checks` runs them all.
@@ -61,45 +65,48 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
     ("check-advisories", advisories::check),
 ];
 
-/// The tasks, each by the name that runs it.
-const TASKS: [(&str, Task); 5] = [
-    ("notices", notices::write),
-    ("build-for-update-check", builds::build_for_update_check),
-    ("release-ready", release::ready),
-    ("release-build", release::build),
-    ("release-publish", release::publish),
+/// The tasks, each by the name that runs it, with the arguments that it takes after its name,
+/// or `""` where it takes none.
+const TASKS: [(&str, &str, Task); 11] = [
+    ("setup", "", setup::check),
+    ("notices", "", notices::write),
+    ("icons", "", icons::make),
+    ("build-for-update-check", "", builds::build_for_update_check),
+    ("rename", "<name> <identifier> <updates>", rename::run),
+    ("check-rename", "", rename::check),
+    ("update-key", "<file>", key::make),
+    ("release", "[version]", release::run),
+    ("release-ready", "", release::ready),
+    ("release-build", "", release::build),
+    ("release-publish", "", release::publish),
 ];
-
-/// The name that makes the key of the updates, which takes the file for the private half after it.
-const KEY: &str = "update-key";
 
 /// The name that runs every check of [`CHECKS`].
 const ALL: &str = "checks";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
-    let (name, file) = match args.as_slice() {
-        [name] if name != KEY => (name, None),
-        [name, file] if name == KEY => (name, Some(file)),
-        _ => return usage(),
+    let arguments: Vec<String> = env::args().skip(1).collect();
+    let Some((name, rest)) = arguments.split_first() else {
+        return usage();
     };
     let Some(root) = env::current_dir().ok().and_then(|here| root_from(&here)) else {
         output::print(&["no directory from the current one up holds xtask/Cargo.toml".to_owned()]);
         return ExitCode::from(2);
     };
-    let made = file.map(|file| key::make(&root, Path::new(file)));
-    let run = TASKS
-        .iter()
-        .find(|(known, _)| known == name)
-        .map(|(_, task)| task(&root));
-    if let Some(done) = made.or(run) {
-        return match done {
+    if let Some((_, takes, task)) = TASKS.iter().find(|(known, _, _)| known == name) {
+        if takes.is_empty() && !rest.is_empty() {
+            return usage();
+        }
+        return match task(&root, rest) {
             Ok(()) => ExitCode::SUCCESS,
             Err(failed) => {
                 output::print(&[failed]);
                 ExitCode::FAILURE
             }
         };
+    }
+    if !rest.is_empty() {
+        return usage();
     }
     let checks: Vec<Check> = if name == ALL {
         CHECKS.iter().map(|(_, check)| *check).collect()
@@ -129,17 +136,20 @@ fn main() -> ExitCode {
     }
 }
 
-/// Prints the names that the program takes, and gives the exit code of a run that can't start.
+/// Prints the names that the program takes, each task with its arguments, and gives the exit
+/// code of a run that can't start.
 fn usage() -> ExitCode {
-    let checks = CHECKS.iter().chain(&OTHER_CHECKS).map(|(name, _)| *name);
-    let names: Vec<&str> = checks
-        .chain(TASKS.iter().map(|(name, _)| *name))
+    let checks: Vec<&str> = CHECKS
+        .iter()
+        .chain(&OTHER_CHECKS)
+        .map(|(name, _)| *name)
         .chain([ALL])
         .collect();
-    output::print(&[format!(
-        "usage: xtask <{}>, or xtask {KEY} <file>",
-        names.join("|")
-    )]);
+    let mut lines = vec![format!("usage: xtask <{}>", checks.join("|"))];
+    for (name, takes, _) in TASKS {
+        lines.push(format!("       xtask {name} {takes}").trim_end().to_owned());
+    }
+    output::print(&lines);
     ExitCode::from(2)
 }
 

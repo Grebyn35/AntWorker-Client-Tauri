@@ -23,6 +23,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 - **The design is a reference** (ADR-0003, ADR-0011). A working session reads the boards and the kit, in `design/`, to write a spec and to check a component. It copies into the client's code no file of `design/` but what [the plan](docs/plan.md#what-the-client-is-built-from) says the client takes of the kit, and changes no file of `design/export/` or `design/kit/`: [design/README.md](design/README.md) says how a newer export or kit comes in.
 - **A gap in the design is built from a general board, or waits for the owner** (ADR-0007). "A gap in the design" in the standards README says which, and the working session's report lists each gap that it filled.
 - **A review judges no screen's look** (ADR-0006). A screen is checked against its states and its words (DOC-14), and how it looks is the owner's to accept, once for what a step or an area built.
+- **What a person has to do is a task, in the change that brings it** (OPS-01). When a working session builds something that a developer, whoever releases, or a product then has to do something for, such as making a key, that is a task of the `justfile` with its section in `docs/operations/` or `docs/guides/`, in the same change, and never a command in an issue or in a report. What a later step owes of it is a line of the plan's [With the repository](docs/plan.md#with-the-repository).
 - **The key that signs updates is the owner's** (ADR-0009). No working session makes, reads or prints its private half, and a check that needs a signature makes a key of its own where it runs.
 - **A sentence about the code holds for all the code it names.** Before a commit says that every function, screen or line of a kind does something, list each one that the change wrote or calls, and check it against the sentence: a reviewer reads the sentence against every one of them.
   - A sentence that says what a task or a function does is written with that code open, and a change of where something is, or of what it is called, searches the documents and comments for every name they give it.
@@ -49,27 +50,29 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 - **No open-ended evaluations.** Reviews follow the procedure and the stopping rule in the standards README. A conformance review runs through the `conformance-review` skill in `.claude/skills/`, which launches the `conformance-reviewer` agent in `.claude/agents/`, whose prompt is fixed.
 - **Docs and comments describe the current state only** (DOC-01, DOC-13). Edits rewrite in place. History belongs in git, architecture decision records (ADRs) and `CHANGELOG.md`.
 - **End every working session with the `handoff` skill** in `.claude/skills/`, so the next working session, on any machine, starts from the repository and its issues alone.
-- **A working session pushes `main` once its commits are ready.** The owner allows it without asking, in the middle of a working session as at its end. A release still waits for the owner (below).
+- **A working session pushes `main` once its commits are ready.** The owner allows it without asking, in the middle of a working session as at its end. A run on `main` that has started finishes, and a newer push waits for it: a working session cancels a run that its newer push makes redundant, unless a commit of that run asks for a release. A release still waits for the owner (below).
 - **No to-do markers in comments** (DOC-04). Known work is tracked as an issue (DOC-07).
-- **Releases are the owner's to start.** A release reaches every installed app as an update (ADR-0004), and nothing takes it back from a device that installed it, so a working session releases a version only when the owner asks for that release.
+- **Releases are the owner's to start.** A release reaches every installed app as an update (ADR-0004), and nothing takes it back from a device that installed it, so a working session runs `just release` with a version only when the owner asks for that release. Without a version, the task changes nothing but what it fetches.
 - **A working session removes what it starts by hand.** A container, a process or a file outside the repository that a working session starts or creates for a measurement or an experiment goes before the working session ends.
 - **Agents send no personal data.** An agent that may make web requests is told to put no email address, name or other personal information in any request, header or URL.
 
 ## Commands
 
-`just` runs every task, and `just --list` prints each with a line of what it does. A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists. A Linux machine that lacks the system's packages builds the tasks' image once, with `just container`, and runs a task in it with `just in-container <task>`, as in `just in-container checks`.
+`just` alone lists the tasks, by group, each with a line of what it does, and leaves out those that only CI or another task runs. A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists. A Linux machine that lacks the system's packages builds the tasks' image once, with `just container`, and runs a task in it with `just in-container <task>`, as in `just in-container checks`. `just release` runs outside the container, since it pushes with the machine's own sign-in to GitHub, and it builds nothing of the app. The ones that a change most often needs:
 
 | Task | Does |
 |---|---|
-| `just setup` | Installs the window's packages as `package-lock.json` names them |
-| `just tools` | Installs the tools that the tasks use, at the versions that the `justfile` names |
+| `just setup` | Checks the machine's Rust, Node.js and, on Linux, the system's libraries, then installs the tools and the window's packages |
 | `just fmt` | Formats the code of both halves |
 | `just checks` | Runs every check that needs no built app: the formatters, the lints, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
 | `just advisories` | Fails while a dependency has a vulnerability that an advisory database lists |
 | `just app-test` | Builds the app as the app tests run it, and runs them |
+| `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
 | `just update-check` | Shows an update from end to end, with this system's installer |
+| `just check-rename` | Shows that a copy of the repository that `just rename` renamed passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
 | `just dev` | Runs the app from the working tree |
 | `just build` | Builds this system's installer |
+| `just release` | Shows the latest release and the versions that can come next. With a version, it asks for that release, which only the owner starts |
 | `just update-key <file>` | Makes the key that signs a product's updates. Its owner runs it, on a machine of their own, and no working session does (ADR-0009) |
 
-A working session runs `just checks` before each commit, and `just app-test` and `just update-check` before a push that changes what they read. The handoff and the review run those three, and `just advisories`. CI runs them all on each push, on each system that the client is built for.
+A working session runs `just checks` before each commit, and `just app-test`, `just dev-check`, `just update-check` and `just check-rename` before a push that changes what they read. The handoff and the review run those five, and `just advisories`. CI runs them all on each push, on the systems that [docs/operations/ci.md](docs/operations/ci.md#what-ci-runs) names.

@@ -163,12 +163,13 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `src/<area>/`, in the files whose names end in `.test.ts` | The area's window tests |
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
+| `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
 | `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address |
 
 An app test that reads the window does so through the system's driver for its webview, and runs on Linux, where that driver opens a session with the app (ADR-0021).
 
-The repository's checks are a program of their own, in `xtask/`, and each check has the tests that prove the rule that it holds. [docs/operations/ci.md](operations/ci.md) lists the tasks that run the tests and the checks.
+The repository's checks are a program of their own, in `xtask/`, and each check has the tests that prove the rule that it holds. [docs/operations/ci.md](operations/ci.md#what-ci-runs) names the tasks that run the tests and the checks.
 
 ## Glossary
 

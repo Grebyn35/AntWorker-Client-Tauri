@@ -1,4 +1,4 @@
-# Every task of the repository. CI runs these under the same names (CODE-03).
+# Every task of the repository, by group (OPS-01). CI runs these under the same names (CODE-03).
 
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
@@ -14,16 +14,28 @@ tauri_driver_version := "2.2.0"
 xtask := "cargo run --locked --quiet --package xtask --"
 tauri := "npx --no tauri"
 
-# The image that holds what the tasks need on Linux, and the directories of the machine that
-# keep what the tasks download between its runs.
-image := "antworker-client-tasks"
-caches := home_directory() / ".cache" / "antworker-client-tasks"
+# The image that holds what the tasks need on Linux, named for the directory of this checkout,
+# and the directories of the machine that keep what the tasks download between its runs.
+image := replace_regex(lowercase(file_name(justfile_directory())), '[^a-z0-9_.-]', '-') + "-tasks"
+caches := home_directory() / ".cache" / image
 
-# Lists the tasks.
+# Lists the tasks, by group: `just` with no task named runs it.
+[private]
 default:
-    @just --list --unsorted
+    @just --list
 
-# Installs the tools that the tasks use, at the versions above.
+# Prepares this machine: checks it, then installs the tools and the window's packages (OPS-02).
+[group('develop')]
+setup: check-machine tools
+    npm ci
+
+# Fails where this machine's Rust or Node.js is not the pinned version, or, on Linux, a library that the shell builds against is not found.
+[private]
+check-machine:
+    {{ xtask }} setup
+
+# Installs the tools that the tasks use, at the versions that this file pins.
+[group('develop')]
 tools:
     cargo install --locked just --version {{ just_version }}
     cargo install --locked cargo-deny --version {{ cargo_deny_version }}
@@ -32,93 +44,45 @@ tools:
     cargo install --locked cargo-cyclonedx --version {{ cargo_cyclonedx_version }}
     cargo install --locked tauri-driver --version {{ tauri_driver_version }}
 
-# Installs the window's packages as package-lock.json names them.
-setup:
-    npm ci
-
 # Runs the app from the working tree, with the window served by a development server.
+[group('develop')]
 dev:
     {{ tauri }} dev
 
 # Formats the code of both halves.
+[group('develop')]
 fmt:
     cargo fmt --all
     npx --no biome check --write .
 
-# Runs every check that needs no built app: the formatters, the lints, the checks of the documents, of the contract and of the layout, the licenses, and the shell tests and the window tests.
-checks: fmt-check lint check-repository licenses test
-
-# Fails where a file of code is not as its formatter leaves it (CODE-02).
-fmt-check:
-    cargo fmt --all --check
-    npx --no biome format .
-
-# Runs the lints of both halves, and fails on a warning (CODE-04).
-lint:
-    cargo clippy --locked --workspace --all-targets -- -D warnings
-    npx --no tsc --noEmit
-    npx --no biome lint --error-on-warnings .
-
-# Runs the checks that read the repository's files: the documents, the map from behaviors to tests, the contract's coverage, the layout, the files' lengths and the pins.
-check-repository:
-    {{ xtask }} checks
-
-# Checks the licenses of the dependencies of both halves against the list (CODE-11).
-licenses:
-    cargo deny --locked check licenses sources bans
-    {{ xtask }} check-licenses
-
-# Fails while a dependency of either half has a vulnerability that an advisory database lists (SEC-12).
-advisories:
-    {{ xtask }} check-advisories
-
 # Runs the shell tests, the window tests, and the tests of the checks.
+[group('develop')]
 test:
     cargo test --locked --workspace --exclude app-tests --no-fail-fast
     npx --no vitest run
 
-# Builds the app as the app tests run it: with its window, as no installer, with the tests' settings.
-build-for-tests:
-    {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json
-
-# Runs the app tests against the build of `build-for-tests`, one at a time.
+# Builds the app as the app tests run it, and runs them, one at a time.
+[group('develop')]
 app-test: build-for-tests
     cargo test --locked --package app-tests --test app -- --test-threads=1
 
-# Shows an update from end to end: builds an older and a newer version as this system's installer, signed with a key that it makes, installs the older, and lets it update to the newer (ADR-0004).
-update-check: notices
-    {{ xtask }} build-for-update-check
-    cargo test --locked --package app-tests --test installed -- --test-threads=1
-
-# Writes the license notices of what the app is built from (CODE-12).
-notices:
-    {{ xtask }} notices
+# Builds the app as the app tests run it: with its window, as no installer, with the tests' settings.
+[private]
+build-for-tests:
+    {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json
 
 # Builds this system's installer, with the license notices in it.
+[group('develop')]
 build: notices
     {{ tauri }} build --config src-tauri/tauri.bundle.conf.json
 
-# Makes the key pair that signs this product's updates, once, on a machine of whoever holds the key: the private half goes to the file that is named, outside the repository, and the public half into the build's settings (ADR-0009).
-update-key file:
-    {{ xtask }} update-key "{{ file }}"
-
-# Fails where the release job can't make a release: its tag is not the app's version, or a key of the updates is missing.
-release-ready:
-    {{ xtask }} release-ready
-
-# Builds this system's installer for a release, signed as the release job's secrets allow, and gathers the release's files of this system.
-release-build:
-    {{ xtask }} release-build
-
-# Publishes the release of the release job's tag from the files that the systems' builds gathered.
-release-publish:
-    {{ xtask }} release-publish
-
 # Builds the image that holds what the tasks need on Linux.
+[group('develop')]
 container:
     docker build --build-arg UID={{ `id -u` }} --file tools/linux/Dockerfile --tag {{ image }} .
 
 # Runs a task in a container of that image, as in `just in-container checks`.
+[group('develop')]
 in-container *task:
     mkdir -p {{ caches }}/cargo-registry {{ caches }}/cargo-git {{ caches }}/npm {{ caches }}/tauri
     docker run --rm --init --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined \
@@ -128,3 +92,92 @@ in-container *task:
         --volume {{ caches }}/npm:/home/tasks/.npm \
         --volume {{ caches }}/tauri:/home/tasks/.cache/tauri \
         --workdir /work {{ image }} just {{ task }}
+
+# Runs every check that needs no built app: the formatters, the lints, the repository's files, the licenses, and the tests of `just test`.
+[group('check')]
+checks: fmt-check lint check-repository licenses test
+
+# Fails where a file of code is not as its formatter leaves it (CODE-02).
+[group('check')]
+fmt-check:
+    cargo fmt --all --check
+    npx --no biome format .
+
+# Runs the lints of both halves, and fails on a warning (CODE-04).
+[group('check')]
+lint:
+    cargo clippy --locked --workspace --all-targets -- -D warnings
+    npx --no tsc --noEmit
+    npx --no biome lint --error-on-warnings .
+
+# Runs the checks that read the repository's files, such as the documents, the contract's coverage, the layout and the pins.
+[group('check')]
+check-repository:
+    {{ xtask }} checks
+
+# Checks the licenses of the dependencies of both halves against the list (CODE-11).
+[group('check')]
+licenses:
+    cargo deny --locked check licenses sources bans
+    {{ xtask }} check-licenses
+
+# Fails while a dependency of either half has a vulnerability that an advisory database lists (SEC-12).
+[group('check')]
+advisories:
+    {{ xtask }} check-advisories
+
+# Runs the app as `just dev` does, until its log names its start, and stops it (OPS-02).
+[group('check')]
+dev-check:
+    cargo test --locked --package app-tests --test dev -- --test-threads=1
+
+# Shows an update from end to end, with this system's installer and a key that it makes (ADR-0004).
+[group('check')]
+update-check: notices
+    {{ xtask }} build-for-update-check
+    cargo test --locked --package app-tests --test installed -- --test-threads=1
+
+# Fails unless a copy that `just rename` renamed passes `just checks` and `just app-test` (OPS-04).
+[group('check')]
+check-rename:
+    {{ xtask }} check-rename
+
+# Makes the app's icons again from src-tauri/icons/source.png, the picture that a product replaces.
+[group('generate')]
+icons:
+    {{ xtask }} icons
+
+# Writes the license notices of what the app is built from (CODE-12).
+[group('generate')]
+notices:
+    {{ xtask }} notices
+
+# Names the product, as in `just rename "Acme Notes" com.acme.notes acme/notes-client` (OPS-04).
+[group('product')]
+rename name identifier updates:
+    {{ xtask }} rename {{ quote(name) }} {{ quote(identifier) }} {{ quote(updates) }}
+
+# Makes the key pair that signs the product's updates, once: the private half goes to the file named, outside the repository (ADR-0009).
+[group('product')]
+update-key file:
+    {{ xtask }} update-key {{ quote(file) }}
+
+# Releases main as a version, as in `just release 1.4.0`; without one, shows the versions that can come next (OPS-03).
+[group('release')]
+release version="":
+    {{ xtask }} release {{ version }}
+
+# In a run of CI: decides whether a commit asks for a release that this run makes.
+[private]
+release-ready:
+    {{ xtask }} release-ready
+
+# In a run of CI that releases: builds this system's installer, signed as the secrets allow, and gathers the release's files of this system.
+[private]
+release-build:
+    {{ xtask }} release-build
+
+# In a run of CI that releases: checks the packages of every system, and publishes the release under its tag.
+[private]
+release-publish:
+    {{ xtask }} release-publish

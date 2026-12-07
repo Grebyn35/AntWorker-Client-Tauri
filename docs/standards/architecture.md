@@ -82,6 +82,6 @@ Each thing that the API gave, such as a list of members, is held once in the win
 ## The build
 
 ### ARCH-14 The product's name is in one place
-The product's name, and the identifier that the systems know the app by, are settings of the build, each written once. No screen and no other code spells either out.
-- Why: every product that starts from the template renames it.
-- Check: `review`.
+The product's name, and the identifier that the systems know the app by, are settings of the build, each written once. No screen and no other code spells either out. The settings of the tests' builds hold an identifier of their own, which starts as the app's does.
+- Why: every product that starts from the template renames it, with one task (OPS-04).
+- Check: `ci: check-rename`, and `review`.

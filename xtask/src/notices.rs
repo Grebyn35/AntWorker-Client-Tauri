@@ -17,7 +17,7 @@ use crate::licenses::packages;
 ///
 /// Fails, with what failed, where `cargo about` fails, or a package holds no file whose name
 /// starts with `LICENSE`, `LICENCE`, `COPYING` or `NOTICE`, in any case.
-pub fn write(root: &Path) -> Result<(), String> {
+pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     let shell = directory.join("shell.txt");

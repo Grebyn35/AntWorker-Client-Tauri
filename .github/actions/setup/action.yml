@@ -1,5 +1,5 @@
 # What every job needs before it runs a task: the two pinned toolchains, the system's packages on
-# Linux, the tools that `just tools` installs, and the window's packages.
+# Linux, the tools that `just tools` installs, and what `just setup` checks and installs.
 name: Set up
 description: Installs what the repository's tasks need on this runner.
 
@@ -57,6 +57,6 @@ runs:
         cache-bin: false
         cache-on-failure: true
 
-    - name: Install the window's packages
+    - name: Set the machine up
       shell: bash
       run: just setup

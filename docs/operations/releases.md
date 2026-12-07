@@ -1,19 +1,74 @@
 # Releases
 
-How a release is made, what it holds, and how it is signed. A release reaches every installed app as an update ([How an installed app updates](updates.md)), and nothing takes it back from a device that installed it, so the repository's owner starts each one.
+How a release is asked for, made and signed, and what it holds (OPS-03). A release reaches every installed app as an update ([How an installed app updates](updates.md)), and nothing takes it back from a device that installed it, so the repository's owner starts each one. A release that turns out wrong is followed by a newer one.
 
-## Making a release
+## What a release is
 
-1. A commit sets the release's version, as `version` in `src-tauri/Cargo.toml`, with `Cargo.lock` following it.
-2. The tag `v` and that version, such as `v0.1.0-rc.1`, is pushed for that commit.
+- **A version** is three numbers, `MAJOR.MINOR.PATCH`, as semantic versioning defines them. Each release raises one of them: the patch for fixes, the minor version for what is new and keeps everything else working, and the major version for a change that makes a fork change something to take it.
+- **A prerelease,** such as `1.5.0-rc.1`, is a release to try before the final release of its number. It comes before `1.5.0`, and the next prerelease of the same number is `1.5.0-rc.2`. An installed app updates to a prerelease as to any release (ADR-0020).
+- **A tag** names the commit of a release for good: the release of `1.4.0` has the tag `v1.4.0`. A run of CI makes it, and nobody runs git's tag commands.
 
-The tag starts `.github/workflows/release.yml`, whose jobs run tasks alone:
+## Before a release
+
+The build's settings hold the public half of the key of the updates, and the repository's secrets its private half ([Making the key](updates.md#making-the-key)).
+
+A final release has its section in [CHANGELOG.md](../../CHANGELOG.md), which tells a fork what the release changes and what to port (DOC-11). A prerelease has none: what it holds stays under `## [Unreleased]` until the final release of its number.
+
+1. Change the heading `## [Unreleased]` to the version and the day's date, as `## [1.4.0] - 2026-01-31`, and start a new `## [Unreleased]` above it.
+2. Under the headings of the format that the changelog names, such as `### Added` and `### Fixed`, say what the release adds, changes, removes and fixes, and put each fix of a vulnerability under `### Security`.
+3. Under `### Upgrade notes`, say what a fork does to take the release. If there is nothing to do, say that.
+4. Commit it.
+
+## Asking for a release
+
+On a machine with `main` checked out, `just release` alone shows the latest release, how many commits `main` has since, and the versions that can come next, and changes nothing but what it fetches from GitHub: `origin/main`, and the tags that the checkout lacks. To release one of them:
+
+```
+just release 1.4.0
+```
+
+The task sets the version in `src-tauri/Cargo.toml` and `Cargo.lock`, commits `Release 1.4.0`, and pushes `main`, with the commits of this `main` that GitHub's doesn't have yet. That commit is the request: CI releases a version only where a commit since the latest release asks for it so, and a version that is set any other way releases nothing.
+
+The task refuses to start, and says why, when:
+
+| It refuses when | What to do |
+|---|---|
+| There are changes that aren't committed, untracked files among them | Commit them, or set them aside with `git stash --include-untracked` |
+| Another branch than `main` is checked out | `git switch main` |
+| GitHub's `main` has commits that this one doesn't | `git pull` |
+| What it is given is no version | Give it `X.Y.Z`, or `X.Y.Z-rc.N` for a prerelease |
+| The version is released already, or comes before the latest release | Run it with one of the versions that it names |
+| Nothing has changed since the latest release | Nothing: the latest release is current |
+| `main` asks for that version already, and waits for a run that passes | Fix what failed, and push the fix: its run releases the version |
+| The settings hold no public half of the key of the updates | [Make the key](updates.md#making-the-key), and commit the settings |
+| The version is a final release's, and `CHANGELOG.md` lacks its section, or the section its upgrade notes | Write what it names ([Before a release](#before-a-release)), and commit it |
+
+If `main` takes changes only through pull requests, GitHub refuses the push, and the task says how to ask through a pull request instead. However it is merged, its commit's subject stays `Release 1.4.0`, or becomes `Release 1.4.0 (#12)`, as GitHub writes it for a squash.
+
+## What the run does
+
+The push starts a run of `.github/workflows/ci.yml` on `main`, as every push does ([What CI runs](ci.md#what-ci-runs)). Once every other job of the run has passed, three more jobs make the release. Together they are what these documents call the release job, and what they decide, build and publish, they do by these tasks:
 
 | Job | Task | Does |
 |---|---|---|
-| Ready | `just release-ready` | Fails where the tag is not the app's version, `src-tauri/tauri.conf.json` holds no public key for the updates, or the secrets hold no private key |
-| Build, on each system | `just release-build` | Builds the system's installer with the license notices in it (CODE-12), and signs the package that the updater installs |
-| Publish | `just release-publish` | Writes `latest.json` and the lists of what the release is built from, and publishes the release as the repository's latest |
+| Release, whether one is asked for | `just release-ready` | Reads whether a commit since the latest release asks for the version that the app holds, and no release has it yet. Where none does, the run releases nothing, and the two jobs below don't run. It fails where a commit asks for a version that can't be released |
+| Release, the build, on each system | `just release-build` | Builds the system's installer with the license notices in it (CODE-12), and signs the package that the updater installs |
+| Release, published | `just release-publish` | Checks that each system's package is there and carries the signature that an installed app asks for. It then writes `latest.json` and the lists of what the release is built from, and publishes the release as the repository's latest, under the tag that it makes for the run's commit |
+
+## When a release fails
+
+A run on `main` that fails before its release job releases nothing, and makes no tag. Fix what failed, and push the fix: the first run on `main` that passes with the version releases it.
+
+Where the release job fails, the failed job's log ends with a message:
+
+| The message says | What to do |
+|---|---|
+| That the version comes before the latest release | Run `just release` with one of the versions that the message names |
+| That `CHANGELOG.md` has no section for the version, or that the section has no upgrade notes | Write what the message names ([Before a release](#before-a-release)), and push it: its run releases the version |
+| That the settings hold no public half of the key | [Make the key](updates.md#making-the-key), and push the settings: their run releases the version |
+| That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Put the private half there ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
+| That the builds made a package for other systems than those that a release holds one for | Run the run's failed jobs again |
+| That a package's signature is not the key's, and that nothing is published | The private half in the secrets is not the pair of the public half in the settings. Put the right private half into the secrets, and run all of the run's jobs again, so that the builds sign with it. The public half stays as it is: an installed app takes no update that another key signed |
 
 ## What a release holds
 
@@ -24,7 +79,7 @@ The tag starts `.github/workflows/release.yml`, whose jobs run tasks alone:
 
 ## Signatures
 
-**The updater's signature** is on every release: the release job signs each package with the private key of the secrets (ADR-0009).
+**The updater's signature** is on every release: the release job signs each package with the private key of the secrets (ADR-0009), and publishes only where each signature passes the check that an installed app makes of it, against the public half in the settings (SEC-10).
 
 **A certificate's signature** is on an installer only where the secrets hold a certificate for its system (ADR-0008):
 

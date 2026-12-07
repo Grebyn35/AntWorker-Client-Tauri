@@ -13,15 +13,22 @@ const SETTINGS: &str = "src-tauri/tauri.conf.json";
 const NO_PUBLIC_HALF: &str = r#""pubkey": """#;
 
 /// Makes a key pair with Tauri's command line, which asks for the password of the private half.
-/// It writes the private half to `file`, and the public half to the file of that name with
-/// `.pub` after it and into the build's settings.
+/// It writes the private half to the file that the one argument names, and the public half to
+/// the file of that name with `.pub` after it and into the build's settings.
 ///
 /// # Errors
 ///
-/// Fails, and makes no key, where the settings already hold a public half, where `file` is
-/// inside the repository, or where a file is at `file` already. Fails, too, where Tauri's
-/// command line fails.
-pub fn make(root: &Path, file: &Path) -> Result<(), String> {
+/// Fails, and makes no key, on other than one argument, where the settings already hold a public
+/// half, where the file is inside the repository, or where a file is there already. Fails, too,
+/// where Tauri's command line fails.
+pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
+    let [file] = arguments else {
+        return Err(
+            "just update-key takes one file, outside the repository, for the private half"
+                .to_owned(),
+        );
+    };
+    let file = Path::new(file);
     let settings_file = root.join(SETTINGS);
     let settings = read(&settings_file)?;
     with_public_half(&settings, "a key")?;

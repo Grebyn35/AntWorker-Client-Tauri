@@ -17,7 +17,7 @@ fn test_settings() -> Value {
 }
 
 /// The app's own settings.
-fn settings() -> Value {
+pub(crate) fn settings() -> Value {
     serde_json::from_str(include_str!("../../../src-tauri/tauri.conf.json"))
         .expect("the app's settings are JSON")
 }

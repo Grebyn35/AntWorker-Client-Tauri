@@ -1,0 +1,119 @@
+//! The signature of a package that the updater installs, checked as an installed app checks it
+//! (SEC-10), before a release is published (OPS-03).
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use minisign_verify::{PublicKey, Signature};
+
+/// Fails unless `signature`, as a release's file names it, is the signature of `package` by the
+/// key whose public half is `public`, as the build's settings hold it, and its trusted comment
+/// holds a field `version:` with `version`, among fields that tabs part.
+///
+/// # Errors
+///
+/// Fails, with which of them, where the public half or the signature is no base64 of a text
+/// that the minisign format reads, where the signature is of other bytes or of another key, and
+/// where the trusted comment names no version or another one.
+pub fn verify(package: &[u8], signature: &str, public: &str, version: &str) -> Result<(), String> {
+    let text = |encoded: &str, what: &str| {
+        STANDARD
+            .decode(encoded.trim())
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .ok_or(format!("{what} is no base64 of a text"))
+    };
+    let public = PublicKey::decode(&text(public, "the public half of the key")?)
+        .map_err(|error| format!("the public half of the key can't be read: {error}"))?;
+    let signature = Signature::decode(&text(signature, "the signature")?)
+        .map_err(|error| format!("the signature can't be read: {error}"))?;
+    public
+        .verify(package, &signature, true)
+        .map_err(|error| format!("the signature is not this key's of these bytes: {error}"))?;
+    // The trusted comment is read only now: the key's signature covers it.
+    let signed = signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|field| field.strip_prefix("version:"));
+    match signed {
+        Some(signed) if signed == version => Ok(()),
+        Some(signed) => Err(format!(
+            "the signature is for the version {signed}, and the release is {version}"
+        )),
+        None => Err("the signature names no version".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use test_support::SigningKey;
+
+    use super::verify;
+
+    #[test]
+    fn ops_03_the_signature_of_the_settings_key_for_the_releases_version_passes() {
+        let key = SigningKey::generate();
+        let signature = key.sign(b"a package", "1.4.0-rc.1");
+
+        assert_eq!(
+            verify(b"a package", &signature, &key.public(), "1.4.0-rc.1"),
+            Ok(())
+        );
+        assert_eq!(
+            verify(
+                b"a package",
+                &format!("{signature}\n"),
+                &key.public(),
+                "1.4.0-rc.1"
+            ),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn ops_03_a_signature_of_another_key_fails() {
+        let (key, other) = (SigningKey::generate(), SigningKey::generate());
+        let signature = other.sign(b"a package", "1.4.0");
+
+        assert!(verify(b"a package", &signature, &key.public(), "1.4.0").is_err());
+    }
+
+    #[test]
+    fn ops_03_a_signature_of_other_bytes_fails() {
+        let key = SigningKey::generate();
+        let signature = key.sign(b"a package", "1.4.0");
+
+        assert!(verify(b"another package", &signature, &key.public(), "1.4.0").is_err());
+    }
+
+    #[test]
+    fn ops_03_a_signature_for_another_version_or_for_none_fails() {
+        let key = SigningKey::generate();
+
+        let another = key.sign(b"a package", "1.4.0");
+        let failed = verify(b"a package", &another, &key.public(), "1.4.1").unwrap_err();
+        assert!(failed.contains("for the version 1.4.0"), "{failed}");
+
+        let none = key.sign_without_version(b"a package");
+        let failed = verify(b"a package", &none, &key.public(), "1.4.0").unwrap_err();
+        assert!(failed.contains("names no version"), "{failed}");
+    }
+
+    #[test]
+    fn ops_03_a_key_or_a_signature_that_is_no_text_of_the_format_fails() {
+        let key = SigningKey::generate();
+        let signature = key.sign(b"a package", "1.4.0");
+
+        for public in ["", "not base64", "bm8ga2V5"] {
+            assert!(
+                verify(b"a package", &signature, public, "1.4.0").is_err(),
+                "{public}"
+            );
+        }
+        for signature in ["", "not base64", "bm8gc2lnbmF0dXJl"] {
+            assert!(
+                verify(b"a package", signature, &key.public(), "1.4.0").is_err(),
+                "{signature}"
+            );
+        }
+    }
+}

@@ -1,0 +1,136 @@
+//! The build of one system's installer for a release (OPS-03), signed for the updater with the
+//! key of the environment, and with a certificate where the environment holds one (ADR-0008).
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+use super::job::{FILES, secret, version};
+use crate::builds::{bundle_files, json_of, read, tauri};
+
+/// The name by which a release's file names this system and its chip.
+fn platform() -> String {
+    let system = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "linux"
+    };
+    format!("{system}-{}", env::consts::ARCH)
+}
+
+/// The settings that sign this system's installer with a certificate, where the environment
+/// holds one, and otherwise none, after saying so (ADR-0008).
+fn certificate(root: &Path) -> Result<Option<Value>, String> {
+    if cfg!(windows) {
+        let Some(certificate) = secret("WINDOWS_CERTIFICATE") else {
+            crate::output::print(&["the secrets hold no certificate for Windows: the setup program carries no signature".into()]);
+            return Ok(None);
+        };
+        let password = secret("WINDOWS_CERTIFICATE_PASSWORD").unwrap_or_default();
+        let directory = root.join("target").join("certificate");
+        fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+        let encoded = directory.join("certificate.txt");
+        let file = directory.join("certificate.pfx");
+        fs::write(&encoded, certificate).map_err(|error| error.to_string())?;
+        let script = format!(
+            "certutil -decode '{}' '{}' | Out-Null; (Import-PfxCertificate -FilePath '{}' -CertStoreLocation Cert:\\CurrentUser\\My -Password (ConvertTo-SecureString -String $env:CERTIFICATE_PASSWORD -Force -AsPlainText)).Thumbprint",
+            encoded.display(),
+            file.display(),
+            file.display()
+        );
+        let imported = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .env("CERTIFICATE_PASSWORD", password)
+            .output()
+            .map_err(|error| format!("powershell: {error}"))?;
+        fs::remove_dir_all(&directory).map_err(|error| error.to_string())?;
+        let thumbprint = String::from_utf8_lossy(&imported.stdout).trim().to_owned();
+        if !imported.status.success() || thumbprint.is_empty() {
+            return Err("the certificate for Windows could not be imported".into());
+        }
+        let timestamps = secret("WINDOWS_TIMESTAMP_URL")
+            .ok_or("WINDOWS_TIMESTAMP_URL names no time server for the signature")?;
+        return Ok(Some(json!({ "bundle": { "windows": {
+            "certificateThumbprint": thumbprint,
+            "digestAlgorithm": "sha256",
+            "timestampUrl": timestamps,
+        } } })));
+    }
+    if cfg!(target_os = "macos") {
+        // Tauri imports the certificate that `APPLE_CERTIFICATE` holds by itself.
+        let (Some(_certificate), Some(identity)) = (
+            secret("APPLE_CERTIFICATE"),
+            secret("APPLE_SIGNING_IDENTITY"),
+        ) else {
+            crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
+            return Ok(None);
+        };
+        return Ok(Some(
+            json!({ "bundle": { "macOS": { "signingIdentity": identity } } }),
+        ));
+    }
+    Ok(None)
+}
+
+/// Builds this system's installer, signs its updater's package with the key of the environment,
+/// and its installer with a certificate where the environment holds one, and puts the release's
+/// files of this system into `target/release-files/`: the installer, the package where it is
+/// another file, the package's signature, and a file that names the package for the release's
+/// list of the newest version.
+///
+/// # Errors
+///
+/// Fails, with what failed, where the notices can't be written, the build fails, or a file that
+/// the build is expected to make is not there.
+pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
+    crate::notices::write(root, &[])?;
+    let version = version(root)?;
+    let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
+    let product = settings["productName"]
+        .as_str()
+        .ok_or("src-tauri/tauri.conf.json names no productName")?;
+    let bundle = root.join("src-tauri").join("tauri.bundle.conf.json");
+    let mut paths: Vec<PathBuf> = vec![bundle];
+    if let Some(signing) = certificate(root)? {
+        let overlay = root.join("target").join("certificate.conf.json");
+        fs::write(&overlay, signing.to_string()).map_err(|error| error.to_string())?;
+        paths.extend([PathBuf::from("--config"), overlay]);
+    }
+    let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
+    tauri(root, &["build", "--config"], &paths, &[])?;
+
+    let (installer, package) = bundle_files(
+        &root.join("target").join("release").join("bundle"),
+        product,
+        &version,
+    )?;
+    let files = root.join(FILES);
+    fs::create_dir_all(&files).map_err(|error| error.to_string())?;
+    let platform = platform();
+    let stem = format!("{}_{version}_{platform}", product.replace(' ', "-"));
+    let ending = |file: &Path| -> String {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        ["-setup.exe", ".dmg", ".AppImage", ".app.tar.gz"]
+            .into_iter()
+            .find(|ending| name.ends_with(ending))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let copy = |from: &Path, name: &str| {
+        fs::copy(from, files.join(name)).map_err(|error| format!("{}: {error}", from.display()))
+    };
+    copy(&installer, &format!("{stem}{}", ending(&installer)))?;
+    let package_name = format!("{stem}{}", ending(&package));
+    if package != installer {
+        copy(&package, &package_name)?;
+    }
+    let signature = read(&PathBuf::from(format!("{}.sig", package.display())))?;
+    let named = json!({ "platform": platform, "package": package_name, "signature": signature });
+    fs::write(files.join(format!("{platform}.json")), named.to_string())
+        .map_err(|error| error.to_string())
+}
