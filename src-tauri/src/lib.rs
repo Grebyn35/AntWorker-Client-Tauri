@@ -17,6 +17,10 @@ pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, SystemDevice, UPDATE_CHECK_EVE
 ///
 /// Panics where the app can't be built from what the build holds, such as a setting of the
 /// updater that doesn't parse.
+#[expect(
+    clippy::panic,
+    reason = "an app that can't be built from what its build holds has nothing to run, and says why as it ends"
+)]
 pub fn run() {
     match build(Builder::default(), context(), Arc::new(SystemDevice)) {
         Ok(app) => app.run(|_, _| {}),

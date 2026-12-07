@@ -41,6 +41,16 @@ Async code of the shell makes no call that blocks its thread, such as reading a 
 - Why: a blocked thread stalls every command and the stream with it.
 - Check: `review`.
 
+### CODE-16 No `unwrap`, no `expect` and no panic macro outside the tests
+Outside its tests and what the tests share, the Rust code calls no `unwrap` and no `expect`, and uses none of the macros `panic!`, `todo!` and `unimplemented!`: what can fail gives its caller a failure (CODE-14). An exception is an `#[expect]` on the one item, with its reason (CODE-05).
+- Why: a panic in the shell ends the app under the person's hands (SHELL-008).
+- Check: `lint`, for the lints that `Cargo.toml` turns on, with what `clippy.toml` lets the tests do.
+
+### CODE-17 No cast that can lose a number
+The Rust code converts no number with `as` where the value can be cut, wrap around or lose its sign: it uses a conversion that can fail, and handles the failure.
+- Why: a number that was cut is a wrong value that nothing reports.
+- Check: `lint`, for the lints that `Cargo.toml` turns on.
+
 ## Size and names
 
 ### CODE-08 Files stay under 500 lines

@@ -9,6 +9,12 @@ fn main() {
     let attributes =
         Attributes::new().plugin("shell", InlinedPlugin::new().commands(SHELL_COMMANDS));
     if let Err(error) = tauri_build::try_build(attributes) {
-        panic!("the Tauri build failed: {error:#}");
+        #[expect(
+            clippy::panic,
+            reason = "a build script fails by a panic, whose message Cargo shows"
+        )]
+        {
+            panic!("the Tauri build failed: {error:#}");
+        }
     }
 }

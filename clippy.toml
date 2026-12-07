@@ -1,0 +1,7 @@
+# What Clippy lets the tests do that CODE-16 keeps from the rest of the Rust code: a test fails by
+# a panic. Clippy takes for a test a function with `#[test]`, an item under `cfg(test)`, and, as a
+# run of the pinned version showed, a crate whose files are under the repository's `tests/`,
+# which is where what the tests share is.
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
