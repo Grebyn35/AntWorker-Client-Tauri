@@ -54,7 +54,7 @@ In a run on `main`, the release job follows once these jobs have passed ([Releas
 
 A newer push to a pull request replaces its run. A run on `main` that has started finishes, since it may be releasing, and a newer push replaces a run on `main` that still waits.
 
-A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
+A job can fail without a check failing. Its runner never came. Something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Or, on macOS, the system refused to eject the disk image in which Tauri's script builds the installer, and the build ended with `hdiutil: couldn't eject` and `Resource busy`. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
 
 The tests of the three levels are where [the architecture](../architecture.md#tests) says. The app tests run one at a time, since each takes the driver's one port. The ones that read the window through a driver run on Linux alone (ADR-0021).
 
