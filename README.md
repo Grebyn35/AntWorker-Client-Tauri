@@ -8,6 +8,7 @@ The repository in which a desktop client for workspace-based products is built, 
 
 - [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, what the app does on the device, and what is done with the repository.
 - [docs/architecture.md](docs/architecture.md): how the client is put together, which is its two halves, its areas in the code and what decides what a screen offers, with the glossary.
+- [docs/coverage.md](docs/coverage.md): the areas that a client of the contract has to decide, read from the two bars, the contract, the design and Tauri's documentation, and where each is decided.
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.

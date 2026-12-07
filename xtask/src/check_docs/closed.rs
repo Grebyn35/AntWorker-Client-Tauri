@@ -10,7 +10,7 @@ use crate::walk;
 const ROOT_FILES: [&str; 4] = ["README.md", "CLAUDE.md", "SECURITY.md", "CHANGELOG.md"];
 
 /// The documents directly in `docs/`.
-const DOCS_FILES: [&str; 2] = ["docs/plan.md", "docs/architecture.md"];
+const DOCS_FILES: [&str; 3] = ["docs/plan.md", "docs/architecture.md", "docs/coverage.md"];
 
 /// The directories whose files, directly in them, are documents.
 const DIRS: [&str; 5] = [

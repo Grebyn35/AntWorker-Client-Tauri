@@ -37,6 +37,7 @@ These are the only documents:
 - `CHANGELOG.md`: the release notes for forks.
 - `docs/plan.md`: what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, what the app does on the device, and what is done with the repository.
 - `docs/architecture.md`: the design, including the glossary.
+- `docs/coverage.md`: the coverage map, which holds the areas that a client of the contract has to decide, each read from a fixed list, and where each is decided.
 - `docs/standards/`: these rules.
 - `docs/spec/`: one file per area.
 - `docs/adr/`: decision records.
@@ -71,6 +72,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | Which advisory doesn't touch the app, each with its reason | the list that the check of the advisories reads (SEC-12) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
+| Which areas a client of the contract has to decide, and where each is decided | `docs/coverage.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
