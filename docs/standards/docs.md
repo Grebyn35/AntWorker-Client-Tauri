@@ -50,9 +50,9 @@ These are the only documents:
 - Check: `ci: check-repository`, as far as `xtask/src/check_docs/closed.rs` says what it reads, and `review`.
 
 ### DOC-06 Docs are written for a developer new to the codebase
-Each technical term is defined in the glossary or in the sentence where a document first uses it. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The exceptions are the acronyms a developer is assumed to know: API, CI, CSS, HTML, HTTP, HTTPS, ID, JSON, OS, TLS, UI and URL. An ID, such as `DOC-07` or `ADR-0002`, a file's name, such as `README.md`, and a name that is written in capitals, such as MIT in a license's, use no acronym. The same term is used throughout.
+Each technical term is defined in the glossary or in the sentence where a document first uses it. An acronym is spelled out where a document first uses it: it stands in parentheses right after the words it abbreviates, as in "architecture decision records (ADRs)", or those words stand in parentheses right after it. The [glossary](../architecture.md#glossary) lists the exceptions, each of which a document uses: the acronyms that a developer is assumed to know, and the names that are written in capitals, such as MIT in a license's. An ID, such as `DOC-07` or `ADR-0002`, and a file's name, such as `README.md`, use no acronym. The same term is used throughout.
 - Why: the reader is often someone who forked the template yesterday.
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_docs.rs` says what it reads, and `review`.
 
 ### DOC-07 A fact lives in one place
 Each kind of fact has one home, listed below. A fact is written in its home as soon as it is known, and every other mention links to it or cites its ID instead of restating it. The README says in a line what each document is for, beside the link to it.

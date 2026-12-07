@@ -195,6 +195,8 @@ The repository's checks are a program of their own, in `xtask/`, and each check 
 
 ## Glossary
 
+The documents assume that a developer knows these acronyms, and don't spell them out: API, CI, CSS, HTTPS, ID, JSON, RFC, TLS, UI and URL. These names are written in capitals, and are no acronyms to spell out: AA, BSD, BSL, CDLA, EN, ISC, MIT, MPL, OFL, README and SIL.
+
 | Term | Meaning |
 |---|---|
 | Area | A part of the client that has a spec of its own, and a directory of its own in each half that holds code of it. [The plan](plan.md#the-areas) lists the areas |

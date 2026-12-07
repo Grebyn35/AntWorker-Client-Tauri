@@ -159,6 +159,10 @@ Areas with no operation:
 | `shell` | None |
 | `workspaces` | `shell` |
 | Each other area | `shell`, `workspaces` |
+
+## Glossary
+
+The documents assume that a developer knows these acronyms, and don't spell them out: API and CI. These names are written in capitals, and are no acronyms to spell out: MIT.
 ",
     ),
     (
@@ -195,5 +199,8 @@ Areas with no operation:
 }
 "#,
     ),
-    ("README.md", "# A repository\n\n[The plan](docs/plan.md).\n"),
+    (
+        "README.md",
+        "# A repository\n\n[The plan](docs/plan.md) of a client of an API, under MIT.\n",
+    ),
 ];

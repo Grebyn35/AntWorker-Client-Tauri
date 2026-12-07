@@ -1,6 +1,7 @@
 //! `check-docs`: what a program can read of the rules of the documents, DOC-01, DOC-04, DOC-05,
-//! DOC-08, DOC-10, DOC-12 and DOC-15.
+//! DOC-06, DOC-08, DOC-10, DOC-12 and DOC-15.
 
+mod acronyms;
 mod adrs;
 mod closed;
 mod history;
@@ -30,6 +31,7 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// Fails on what each part of the check fails on:
 /// - [`closed::check`]: the closed set of documents (DOC-05) and the markers of comments (DOC-04);
 /// - [`history::check`]: the marks of history in the documents and the comments (DOC-01);
+/// - [`acronyms::check`]: the acronyms of the documents and the glossary's lists of them (DOC-06);
 /// - [`links::check`] and [`links::boards`]: the links and the boards that the documents name
 ///   (DOC-12);
 /// - [`names::check`]: the files of code that the documents and the comments name (DOC-12);
@@ -39,11 +41,11 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// - [`words::check`]: the bounds on the words of the documents' sentences and blocks (DOC-15);
 /// - [`adrs::check`]: the format of the architecture decision records (ADRs) (DOC-10).
 ///
-/// The links, the boards, the files of code, the tables, the headings, the words and the IDs are
-/// read in each document but an accepted ADR ([`repo::adrs::Adr::is_accepted`]), which keeps its
-/// text (DOC-10). The check also fails with each failure of reading the rules
-/// ([`repo::standards::read`]), which leaves the format of the rules unread, and of reading the
-/// areas ([`repo::areas`]).
+/// The links, the boards, the files of code, the tables, the headings, the words, the acronyms
+/// and the IDs are read in each document but an accepted ADR
+/// ([`repo::adrs::Adr::is_accepted`]), which keeps its text (DOC-10). The check also fails with
+/// each failure of reading the rules ([`repo::standards::read`]), which leaves the format of the
+/// rules unread, and of reading the areas ([`repo::areas`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -65,6 +67,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     failures.extend(names::check(root, &files, &read));
     failures.extend(shape::check(root, &read));
     failures.extend(words::check(root, &read));
+    failures.extend(acronyms::check(root, &read));
     let (standards, read_standards) = repo::standards::read(root);
     let rules_read = read_standards.is_empty();
     failures.extend(read_standards);
