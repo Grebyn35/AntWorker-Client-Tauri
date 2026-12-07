@@ -3,6 +3,7 @@
 
 mod acronyms;
 mod adrs;
+mod checks;
 mod closed;
 mod history;
 mod ids;
@@ -37,6 +38,7 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// - [`names::check`]: the files of code that the documents and the comments name (DOC-12);
 /// - [`ids::check`]: the IDs that the documents and the comments cite (DOC-12);
 /// - [`rules::check`] and [`specs::check`]: the format of the rules and of the specs (DOC-08);
+/// - [`checks::check`]: the table of the checks of CI, against the rules' `Check` lines (DOC-12);
 /// - [`shape::check`]: the shape of each table and each heading of the documents (DOC-08);
 /// - [`words::check`]: the bounds on the words of the documents' sentences and blocks (DOC-15);
 /// - [`adrs::check`]: the format of the architecture decision records (ADRs) (DOC-10).
@@ -45,7 +47,7 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// and the IDs are read in each document but an accepted ADR
 /// ([`repo::adrs::Adr::is_accepted`]), which keeps its text (DOC-10). The check also fails with
 /// each failure of reading the rules ([`repo::standards::read`]), which leaves the format of the
-/// rules unread, and of reading the areas ([`repo::areas`]).
+/// rules and the table of the checks unread, and of reading the areas ([`repo::areas`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -81,6 +83,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     ));
     if rules_read {
         failures.extend(rules::check(root, &files, &standards));
+        failures.extend(checks::check(root, &standards));
     }
     failures.extend(specs::check(root, &files, &areas));
     failures.extend(adrs::check(root, &files, &adrs));

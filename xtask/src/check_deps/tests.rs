@@ -1,0 +1,135 @@
+use super::check;
+use crate::fixture::{Tree, assert_failures};
+
+/// A repository whose crate `app` and whose window name each dependency that they declare.
+fn named() -> Tree {
+    let tree = Tree::empty();
+    tree.write(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"app\"]\n\n[workspace.dependencies]\n# A comment.\nserde_json = { version = \"1\" }\ntempfile = \"3\"\ntauri-build = \"2\"\n\n[workspace.lints.rust]\nunsafe_code = \"deny\"\n",
+    )
+    .write(
+        "app/Cargo.toml",
+        "[package]\nname = \"app\"\nedition.workspace = true\n\n[dependencies]\nserde_json = { workspace = true }\n\n[dev-dependencies]\ntempfile.workspace = true\n\n[build-dependencies]\ntauri-build = { workspace = true }\n",
+    )
+    .write("app/src/main.rs", "fn main() {\n    let _ = serde_json::json!(1);\n}\n")
+    .write("app/tests/a.rs", "use tempfile;\n")
+    .write("app/build.rs", "fn main() {\n    tauri_build::build();\n}\n")
+    .write(
+        "package.json",
+        r#"{ "dependencies": { "@tauri-apps/api": "2.0.0", "lit": "3.0.0" }, "devDependencies": { "vite": "8.0.0" } }"#,
+    )
+    .write(
+        "src/a.ts",
+        "import { invoke } from '@tauri-apps/api/core';\nimport { html } from \"lit\";\n",
+    );
+    tree
+}
+
+#[test]
+fn code_10_each_dependency_that_its_code_names_passes() {
+    assert_failures(&check(named().root()), &[]);
+}
+
+#[test]
+fn code_10_a_dependency_of_a_crate_that_no_code_names_fails_in_each_table() {
+    let tree = named();
+    tree.write(
+        "app/src/main.rs",
+        "// serde_json::json!\nfn main() {\n    let serde_json = 1;\n}\n",
+    )
+    .write("app/tests/a.rs", "const A: &str = \"tempfile::\";\n")
+    .write("app/src/b.rs", "fn a() {\n    tauri_build::build();\n}\n")
+    .write("app/build.rs", "fn main() {}\n");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "app/Cargo.toml:6: `serde_json` of [dependencies] is a dependency that no code names: no Rust file of app/ names `serde_json` (CODE-10)",
+            "app/Cargo.toml:9: `tempfile` of [dev-dependencies] is a dependency that no code names: no Rust file of app/ names `tempfile` (CODE-10)",
+            "app/Cargo.toml:12: `tauri-build` of [build-dependencies] is a dependency that no code names: app/build.rs doesn't name `tauri_build` (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_dependency_named_by_another_crate_only_fails() {
+    let tree = named();
+    tree.write(
+        "other/Cargo.toml",
+        "[package]\nname = \"other\"\n\n[dependencies]\nserde_json = { workspace = true }\n",
+    )
+    .write("other/src/lib.rs", "pub fn a() {}\n");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "other/Cargo.toml:5: `serde_json` of [dependencies] is a dependency that no code names: no Rust file of other/ names `serde_json` (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_dependency_of_the_workspace_that_no_crate_takes_fails() {
+    let tree = named();
+    tree.replace(
+        "Cargo.toml",
+        "tempfile = \"3\"\n",
+        "tempfile = \"3\"\nbase64 = \"0.23\"\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "Cargo.toml:8: `base64` of [workspace.dependencies] is a dependency that no crate takes (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_package_that_no_file_of_the_windows_code_imports_fails() {
+    let tree = named();
+    tree.write(
+        "src/a.ts",
+        "import { invoke } from '@tauri-apps/api-other';\n",
+    )
+    .write("src/a.test.ts", "import { html } from 'lit';\n");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "package.json: `@tauri-apps/api` of `dependencies` is a package that no file of the window's code imports (CODE-10)",
+            "package.json: `lit` of `dependencies` is a package that no file of the window's code imports (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_table_or_a_line_of_dependencies_that_the_check_doesnt_read_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[target.'cfg(windows)'.dependencies]\nwindows = \"0.1\"\n\n[dependencies.serde]\nversion = \"1\"\n\n[build-dependencies]",
+    )
+    .replace(
+        "app/Cargo.toml",
+        "serde_json = { workspace = true }\n",
+        "serde_json = { workspace = true, features = [\n    \"std\",\n] }\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "app/Cargo.toml:7: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
+            "app/Cargo.toml:8: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
+            "app/Cargo.toml:13: the table [target.'cfg(windows)'.dependencies], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+            "app/Cargo.toml:16: the table [dependencies.serde], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_dependencies_of_the_window_that_are_no_object_fail() {
+    let tree = named();
+    tree.write("package.json", "{ \"dependencies\": [] }");
+    assert_failures(
+        &check(tree.root()),
+        &["package.json: `dependencies` is no object"],
+    );
+}

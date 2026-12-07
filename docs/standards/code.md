@@ -78,9 +78,9 @@ A name of the Rust code has the form that the compiler's naming lints ask of its
 ## Dependencies
 
 ### CODE-10 Dependencies are few, and each states its purpose
-A dependency is declared once in its half: a crate in the table `[workspace.dependencies]` of the root's `Cargo.toml`, from which each crate of the workspace takes it, and a package in `package.json`. A third-party crate's default features are off in that table, and the features that the code needs are named, there or in the manifest of the crate that alone uses them. The commit that adds one says, in its message, what it is for, and why the language's standard library or a dependency that the half already has doesn't cover it.
+A dependency is declared once in its half: a crate in the table `[workspace.dependencies]` of the root's `Cargo.toml`, from which each crate of the workspace takes it, and a package in `package.json`. A third-party crate's default features are off in that table, and the features that the code needs are named, there or in the manifest of the crate that alone uses them. A crate declares only the dependencies that its code names, the root's table only those that a crate takes, and `package.json` among its `dependencies` only the packages that the window's code imports. The commit that adds one says, in its message, what it is for, and why the language's standard library or a dependency that the half already has doesn't cover it.
 - Why: every dependency is code that the template's products maintain and didn't write.
-- Check: `review`.
+- Check: `ci: check-repository`, as far as `xtask/src/check_deps.rs` says what it reads, and `review`.
 
 ### CODE-11 Dependencies use the licenses of the list
 Each third-party crate that a build of the shell compiles, each third-party package whose code the window's bundle holds, and each third-party part that the client holds as its own files, such as a component that was taken as source, is under a license of this list: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0 and MPL-2.0. A typeface that the app ships may also be under OFL-1.1. A dependency that offers a choice of licenses needs one of them on the list. Any other license needs a rule change, which is the owner's.

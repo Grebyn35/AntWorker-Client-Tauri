@@ -98,7 +98,7 @@ pub const STANDARDS_README: &str = "# Standards
 /// A repository whose documents pass the checks: the files that the checks read, each as small
 /// as it can be. Its areas are `members`, which holds operations and frames, `workspaces`, and
 /// `shell`, which holds none.
-pub const REPOSITORY: [(&str, &str); 10] = [
+pub const REPOSITORY: [(&str, &str); 12] = [
     ("docs/standards/README.md", STANDARDS_README),
     (
         "docs/standards/docs.md",
@@ -203,4 +203,9 @@ The documents assume that a developer knows these acronyms, and don't spell them
         "README.md",
         "# A repository\n\n[The plan](docs/plan.md) of a client of an API, under MIT.\n",
     ),
+    (
+        "docs/operations/ci.md",
+        "# CI\n\n## The checks\n\n| Check | Task | Enforces |\n|---|---|---|\n| The documents | `check-docs` | DOC-02 |\n",
+    ),
+    ("justfile", "# Checks the documents.\ncheck-docs:\n    true\n"),
 ];

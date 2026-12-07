@@ -28,7 +28,7 @@ The first list that was made from that template took its groups and its largest 
 | `checks` | `just checks` |
 | `ci` | `just ci` |
 | `deny`, for the licenses and the advisories | `just licenses` and `just advisories` |
-| `check-docs`, `check-test-map`, `check-pins`, `check-layout`, `check-deps` | `just check-repository`: the checks of the documents, of the map from behaviors to tests, of the pins, and of the layout with the uses between areas |
+| `check-docs`, `check-test-map`, `check-pins`, `check-layout`, `check-deps` | `just check-repository`: the checks of the documents, of the map from behaviors and rules to tests, of the pins, of the layout with the uses between areas, and of the dependencies that no code names |
 | `check-doc-links` | `just check-doc-links` |
 | `check-openapi` | `just check-repository`: the check of the contract's coverage |
 | `check-shell` | None: the client holds no file of shell. The few lines of shell in two recipes of the `justfile` and in the steps of `.github/actions/setup` are read by no check |
