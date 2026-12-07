@@ -16,7 +16,7 @@ No rule file covered that side either, so the code of the release and of the key
 
 Two sources were read for this decision, on 2026-12-07. The first is the template of the API that the contract comes from, as a model of what a template gives the developers who fork it: the groups of its tasks, its rules of operations, and its guides. It sets a machine up with one task that checks the machine, asks for a release with one task and makes it in the run of CI that passed, renames a product with a task, and checks in CI that a renamed copy still passes. The second is Tauri's documentation: 22 of its pages on prerequisites, development, configuration, icons, the updater, the installers of the three systems, their signing, and a release from GitHub. The client that came before this one was not read (ADR-0005).
 
-The first list that was made from that template took its groups and its largest tasks, and two of its tasks were missed until its tasks were read one by one, on the owner's question: the one that runs on a machine what CI runs, and the check of the doc comments' links. This is each task that the template lists or that its CI runs, but the helpers that only another of its tasks calls, with what the client has for it:
+The first list that was made from that template took its groups and its largest tasks, and two of its tasks were missed until its tasks were read one by one, on the owner's question: the one that runs on a machine what CI runs, and the check of the doc comments' links. A third, the removal of the build's directory past a size, was left out at first, for the size that the client's directory then had. It had grown from 7.2 to 12 gigabytes over the working session that wrote this, and nothing bounded it. This is each task that the template lists or that its CI runs, but the helpers that only another of its tasks calls, with what the client has for it:
 
 | The template's task | The client |
 |---|---|
@@ -44,7 +44,7 @@ The first list that was made from that template took its groups and its largest 
 | `release`, and the two tasks by which CI publishes and releases | `just release`, and the release job's three tasks |
 | `verify-release` | None as a task: the release job checks each package before it publishes, and an installed app checks each update |
 | The fourteen tasks that operate a server | None: the client has no server |
-| The task that removes the build's directory beyond a size | None: left out below |
+| The task that removes the build's directory beyond a size | The same, before each task that builds, at a size of the client's own (OPS-06) |
 | The weekly scan of what is published | The plan's last step, whose line is Advisories between pushes |
 | The weekly list of the vulnerabilities in other makers' images | None: the client runs no image of another maker |
 
@@ -91,7 +91,7 @@ The alternatives were:
 
 - **The plan lists what is done with the repository,** in a table With the repository, as it lists what the app does on the device. A line says what a step must build, which step, and which document is its home, and it leaves the table in the change that builds it.
 - **What is done with the repository is a task of the `justfile`,** with its section in `docs/operations/` or `docs/guides/`, in the change that brings what it is done to. OPS-01 says what a person still does by hand. The tasks are in groups, which `just` lists.
-- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-03 for a release, OPS-04 for a product's name, and OPS-05 for the key of its updates.
+- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-06 for what the tasks leave in the build's directory, OPS-03 for a release, OPS-04 for a product's name, and OPS-05 for the key of its updates.
 - **A machine is set up by one task, which checks it first,** and a check of CI runs the app from the working tree on each system.
 - **A release is asked for by `just release`, and made by the run of CI on `main` that passed,** where a commit since the latest release asks for it. A tag starts no release: the run makes the tag. The run publishes nothing that an installed app would refuse: before it publishes, it checks each system's package against the public half of the key in the build's settings, as the updater does.
 - **A product is named by `just rename`,** and a check of CI shows that a renamed copy passes the checks and the app tests. The task refuses once a tag names a release, for what the run above showed. `just icons` makes the icons from the one picture that a product replaces.
@@ -129,7 +129,6 @@ These were read and left out:
 - **Replacing the key of the updates.** Tauri's page on the updater gives no way to do it for an installed app, and the threat model says what follows a lost key.
 - **Signing for Windows by another way than a certificate's file,** such as a key in hardware or a service that signs, each of which a product sets as a command of its own in the build's settings.
 - **What a product may set of its installers,** such as their languages, a disk image's look, an install for every account of a machine, and a setup program that carries the webview: each is a setting of the build that nothing in the template shows.
-- **A bound on what the tasks leave on a machine.** The client's tasks start no service and keep no database. What grows is the build's directory, which `cargo clean` empties, and `just check-rename` keeps one copy at most.
 
 ## Consequences
 

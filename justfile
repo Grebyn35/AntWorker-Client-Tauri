@@ -19,6 +19,9 @@ tauri := "npx --no tauri"
 image := replace_regex(lowercase(file_name(justfile_directory())), '[^a-z0-9_.-]', '-') + "-tasks"
 caches := home_directory() / ".cache" / image
 
+# The size, in gibibytes, past which a task that builds first removes the build's directory (OPS-06).
+build_limit := "20"
+
 # Lists the tasks, by group: `just` with no task named runs it.
 [private]
 default:
@@ -38,6 +41,18 @@ packages:
 check-machine:
     {{ xtask }} setup
 
+# Removes the build's directory, target/, once it holds more than the limit above, so that the build after it starts afresh (OPS-06): Cargo keeps what every earlier set of dependencies and settings built, and removes none of it.
+[unix]
+[private]
+bound-build:
+    if [ -d target ] && [ "$(du -sk target | cut -f1)" -gt $(( {{ build_limit }} * 1048576 )) ]; then echo "target/ holds more than {{ build_limit }} GiB, so the build after this starts afresh"; cargo clean; fi
+
+# Removes the build's directory, target/, once it holds more than the limit above, so that the build after it starts afresh (OPS-06): Cargo keeps what every earlier set of dependencies and settings built, and removes none of it.
+[windows]
+[private]
+bound-build:
+    if ((Test-Path -LiteralPath 'target') -and ((Get-ChildItem -LiteralPath 'target' -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum -gt {{ build_limit }}GB)) { Write-Output 'target/ holds more than {{ build_limit }} GiB, so the build after this starts afresh'; cargo clean; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+
 # Installs the tools that the tasks use, at the versions that this file pins.
 [group('develop')]
 tools:
@@ -50,7 +65,7 @@ tools:
 
 # Runs the app from the working tree, with the window served by a development server.
 [group('develop')]
-dev:
+dev: bound-build
     {{ tauri }} dev
 
 # Formats the code of both halves.
@@ -61,7 +76,7 @@ fmt:
 
 # Runs the shell tests, the window tests, and the tests of the checks.
 [group('develop')]
-test:
+test: bound-build
     cargo test --locked --workspace --exclude app-tests --no-fail-fast
     npx --no vitest run
 
@@ -72,12 +87,12 @@ app-test: build-for-tests
 
 # Builds the app as the app tests run it: with its window, as no installer, with the tests' settings.
 [private]
-build-for-tests:
+build-for-tests: bound-build
     {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json
 
 # Builds this system's installer, with the license notices in it.
 [group('develop')]
-build: notices
+build: bound-build notices
     {{ tauri }} build --config src-tauri/tauri.bundle.conf.json
 
 # Builds the image that holds what the tasks need on Linux.
@@ -113,14 +128,14 @@ fmt-check:
 
 # Runs the lints of both halves, and fails on a warning (CODE-04).
 [group('check')]
-lint:
+lint: bound-build
     cargo clippy --locked --workspace --all-targets -- -D warnings
     npx --no tsc --noEmit
     npx --no biome lint --error-on-warnings .
 
 # Fails on a doc comment's link to an item that rustdoc can't resolve (DOC-12).
 [group('check')]
-check-doc-links:
+check-doc-links: bound-build
     cargo doc --workspace --locked --no-deps --document-private-items
 
 # Runs the checks that read the repository's files, such as the documents, the contract's coverage, the layout and the pins.
@@ -146,7 +161,7 @@ dev-check:
 
 # Shows an update from end to end, with this system's installer and a key that it makes (ADR-0004).
 [group('check')]
-update-check: notices
+update-check: bound-build notices
     {{ xtask }} build-for-update-check
     cargo test --locked --package app-tests --test installed -- --test-threads=1
 

@@ -1,6 +1,6 @@
 # Operations rules (`OPS`)
 
-These rules cover what is done with the repository: its tasks, a machine's setup, a release, and what a product sets once, at its start. CODE-01 holds the pins, CODE-03 what CI runs, and ARCH-14 where the product's name is written.
+These rules cover what is done with the repository: its tasks, a machine's setup and what the tasks leave on it, a release, and what a product sets once, at its start. CODE-01 holds the pins, CODE-03 what CI runs, and ARCH-14 where the product's name is written.
 
 ## Tasks
 
@@ -15,6 +15,11 @@ Each of these is a task of the `justfile`: setting up a machine, running the app
 On a machine that holds what [docs/operations/ci.md](../operations/ci.md#what-a-machine-needs) lists for its system, `just setup` and then `just dev` take a clone of the repository to the running app, on Windows, macOS and Linux. `just setup` first fails, naming what it found, where the machine's Rust or its Node.js is not the version that the repository pins (CODE-01), or, on Linux, where a library that the shell builds against is not found. It then installs the tools of the tasks, at the versions that the `justfile` pins, and the window's packages.
 - Why: a product's developer runs the app within minutes of the clone, and a machine that would build something else says so before it builds (ADR-0022).
 - Check: `test`, and `review`.
+
+### OPS-06 The tasks bound what they leave in the build's directory
+Before it builds, each of the tasks `just lint`, `just check-doc-links`, `just test`, `just app-test`, `just dev`, `just build` and `just update-check` removes the build's directory, `target/`, once it holds more than 20 gibibytes, so that the build after it starts afresh. `just check-rename` keeps one copy of the repository at most in that directory, and removes it once its tasks have passed.
+- Why: Cargo keeps what every earlier set of dependencies and settings built, and removes none of it, so a machine that runs the tasks every day would fill its disk (ADR-0022).
+- Check: `review`.
 
 ## A release
 
