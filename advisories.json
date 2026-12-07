@@ -1,1 +1,6 @@
-[]
+[
+  {
+    "id": "RUSTSEC-2026-0543",
+    "reason": "chrono is listed as unmaintained. The lock file names it as an optional dependency of serde_with, whose feature for it no crate turns on, so no build of the workspace compiles it: `cargo tree --workspace --target all -e all -i chrono` prints no crate."
+  }
+]

@@ -5,7 +5,7 @@ These rules cover how the code of both halves is written, built and kept. Where 
 ## Toolchains and formatting
 
 ### CODE-01 Each half has one toolchain, pinned
-The repository pins what builds each half: the Rust toolchain for the shell, and for the window the runtime and the package manager that build it. The workspace's `Cargo.toml` names that toolchain's version as its `rust-version`. Each half's dependencies resolve from a lock file in the repository, and a build in CI fails where the lock file would change. The workflows of CI name each action by a commit's full ID, and each runner by a version of its image.
+The repository pins what builds each half: the Rust toolchain for the shell, and for the window the runtime and the package manager that build it. The workspace's `Cargo.toml` names that toolchain's version as its `rust-version`. Each half's dependencies resolve from a lock file in the repository, and a build in CI fails where the lock file would change. The workflows of CI name each action by a commit's full ID, and each runner by a version of its image. The tasks' image names the image that it is built on by a digest, and checks the two files that its build fetches with `curl`, rustup's installer and Node.js's archive, each against the checksum that its maker publishes for the version that the repository names.
 - Why: every developer and CI build the same code with the same tools.
 - Check: `ci: check-repository`, as far as `xtask/src/check_pins.rs` says what it reads, and `review`.
 
@@ -106,6 +106,19 @@ A failure is handled where it happens, passed on to the caller, or logged. No co
 Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself.
 - Why: what goes into the log is decided in one place, where SEC-11 holds it to what a log may carry.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, and `review`.
+
+### CODE-21 Each level of the log has one meaning, and a failure that is logged is one line
+A line of the log has the level that this table gives what the line says:
+
+| Level | The line says |
+|---|---|
+| `error` | Something failed that the app doesn't make good by itself, or the code has a defect: a panic, an update that could not be put in place, a log file that can't be written, an error that nothing in the window's code caught |
+| `warn` | Something failed that the app makes good by itself, such as a check for an update, which the next check makes good |
+| `info` | What the app did, such as its start, and no failure |
+
+A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`.
+- Why: a level tells whoever reads a log what to look at, and one line for a failure tells them how often it happened.
+- Check: `review`.
 
 ### CODE-20 The shell reads the time and waits through `Device`
 The shell's code reads the system's clock, and waits for a length of time, through the trait `Device` alone ([The code, by area](../architecture.md#the-code-by-area)). `SystemDevice` is the one place of it that reads that clock or waits on it, and a shell test gives the app a device that shows one time, and whose waits the test ends (TEST-05). A time limit that a dependency keeps by itself is no wait of this rule. `clippy.toml` bans the reads of a clock and the waits for a length of time that it lists.

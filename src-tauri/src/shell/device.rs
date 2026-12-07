@@ -10,6 +10,8 @@ use std::time::{Duration, SystemTime};
 use tauri::Env;
 use tauri_plugin_updater::Update;
 
+use super::failure::FailureKind;
+
 /// What the shell reaches of the system.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
@@ -20,8 +22,9 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Fails where the standard output takes no more, as when what read it has gone.
-    fn print(&self, line: &str) -> io::Result<()>;
+    /// Fails, with the kind of the failure, where the standard output takes no more, as when
+    /// what read it has gone.
+    fn print(&self, line: &str) -> Result<(), FailureKind>;
 
     /// The time now.
     fn now(&self) -> SystemTime;
@@ -38,9 +41,9 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Fails, with the name of the failure's kind, where the package doesn't carry the
-    /// signature that `update` names, or can't be put in place.
-    fn install(&self, update: &Update, package: &[u8]) -> Result<(), String>;
+    /// Fails, with the kind of the failure, where the package doesn't carry the signature that
+    /// `update` names, or can't be put in place.
+    fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind>;
 
     /// Opens the app again, and ends this process.
     fn restart(&self, env: &Env);
@@ -54,8 +57,8 @@ impl Device for SystemDevice {
         None
     }
 
-    fn print(&self, line: &str) -> io::Result<()> {
-        writeln!(io::stdout().lock(), "{line}")
+    fn print(&self, line: &str) -> Result<(), FailureKind> {
+        writeln!(io::stdout().lock(), "{line}").map_err(|error| FailureKind::of(&error.kind()))
     }
 
     #[expect(
@@ -78,10 +81,10 @@ impl Device for SystemDevice {
         installed()
     }
 
-    fn install(&self, update: &Update, package: &[u8]) -> Result<(), String> {
+    fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind> {
         update
             .install(package)
-            .map_err(|error| super::log::kind_of(&error))
+            .map_err(|error| FailureKind::of(&error))
     }
 
     fn restart(&self, env: &Env) {

@@ -40,6 +40,11 @@ The shell sends the session's tokens, the device tokens and what a person types 
 - Why: a secret leaves the device only for the API that it belongs to, over a connection that nobody else can read ([On the device](../plan.md#on-the-device), ADR-0015).
 - Check: `review`.
 
+### SEC-18 The shell connects to the network for what this rule lists
+The shell's code connects to another host for two things: the requests to the API, its stream among them, through the sender (ARCH-03), and the question for a newer version with the download of one, through Tauri's updater (SEC-10). It listens for one thing, the answer of a provider's sign-in (SEC-08). The sender reads no answer into memory past a size that it bounds.
+- Why: the ways out of the device and into it are one list, which a reviewer reads against the code (ADR-0005, ADR-0015).
+- Check: `review`.
+
 ### SEC-07 The shell opens only the pages that the capabilities gave
 The shell opens in the system's browser only an address that the capabilities gave: a provider's authorization endpoint, with what that sign-in adds to it, and the terms of service. It opens no address that the window, another answer or a frame gave it, and none that is not HTTPS, but a loopback address in a development build.
 - Why: nothing that reaches the window can make the app open a page of someone else's choosing.
@@ -55,6 +60,11 @@ A provider's sign-in never opens the provider's page inside the app. With its re
 ### SEC-09 What comes from outside is parsed into a type before it is used
 Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place.
 - Why: the app acts on nothing that it hasn't read as what it expects (ADR-0015).
+- Check: `review`.
+
+### SEC-17 A value is written into another format by that format's own writer
+The shell writes a value into a URL, into a JSON text, into a path or into the arguments of a program that it starts through a writer of that format, which encodes the value for its place there. No code of the shell encodes such a value by itself, or puts one into such a text as it stands. What the API gave, such as a file's name, names no directory on the device: where a file is saved is the person's choice ([On the device](../plan.md#on-the-device)).
+- Why: a value that is put into a text of another format as it stands is how a name becomes a path, an argument or a second parameter (ADR-0015).
 - Check: `review`.
 
 ## Updates
@@ -73,15 +83,15 @@ A line of the log and a record of telemetry hold no secret, nothing that a perso
 
 ## Dependencies and the build
 
-### SEC-12 A known vulnerability blocks the build
-CI fails while a dependency of either half has a vulnerability that an advisory database lists, until the dependency is updated, or the advisory is listed in the repository as one that doesn't touch the app, with the reason.
+### SEC-12 An advisory blocks the build
+CI fails while a dependency of either half has an advisory that a database lists: a vulnerability, and, for a crate, each other kind that `cargo audit` warns of, such as a crate that nobody maintains, one that is unsound, and a version that its registry withdrew. It fails until the dependency is updated, or the advisory is listed in the repository as one that doesn't touch the app, with the reason.
 - Why: an installed app keeps what it was built from until its next update (ADR-0015).
 - Check: `ci: advisories`.
 
 ### SEC-13 No cryptography of the client's own
-The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers.
-- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015).
-- Check: `review`.
+The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers. A comparison with a secret takes the same time wherever the two values differ, as the listener's comparison of a sign-in's `state` with its own does (SEC-08). The TLS of the shell's connections is `rustls`'s, with `ring`: `deny.toml` bans the crates `openssl`, `openssl-sys`, `native-tls`, `aws-lc-rs` and `aws-lc-sys`, so a dependency that would bring one of them fails `just licenses`.
+- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of.
+- Check: `ci: licenses`, for the crates that `deny.toml` bans, and `review`.
 
 ### SEC-14 The repository's files and the built app hold no secret
 The repository's files and the built app hold no key, password or token that must stay private. The private half of the key that signs updates is where ADR-0009 says. What a build holds of its settings, such as the API's address and the public half of that key, is public.

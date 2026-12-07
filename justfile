@@ -143,13 +143,13 @@ check-doc-links: bound-build
 check-repository:
     {{ xtask }} checks
 
-# Checks the licenses of the dependencies of both halves against the list (CODE-11).
+# Checks the licenses of the dependencies of both halves against the list (CODE-11), and that no build holds a crate that deny.toml bans (SEC-13).
 [group('check')]
 licenses:
     cargo deny --locked check licenses sources bans
     {{ xtask }} check-licenses
 
-# Fails while a dependency of either half has a vulnerability that an advisory database lists (SEC-12).
+# Fails while a dependency of either half has an advisory that a database lists, a vulnerability or another kind (SEC-12).
 [group('check')]
 advisories:
     {{ xtask }} check-advisories

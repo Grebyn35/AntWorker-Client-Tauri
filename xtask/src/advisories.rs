@@ -1,6 +1,7 @@
-//! Fails while a dependency of either half has a vulnerability that an advisory database lists
-//! (SEC-12): `cargo audit` reads `Cargo.lock` against the RustSec database, and `npm audit`
-//! reads `package-lock.json` against the database that the npm registry answers from.
+//! Fails while a dependency of either half has an advisory that a database lists (SEC-12):
+//! `cargo audit` reads `Cargo.lock` against the RustSec database, with `--deny warnings`, so
+//! that it fails on each of its warnings as on a vulnerability, and `npm audit` reads
+//! `package-lock.json` against the database that the npm registry answers from.
 //!
 //! `advisories.json` is the list of the advisories that don't touch the app, each with its
 //! reason: an array of objects with an `id` and a `reason`.
@@ -80,7 +81,7 @@ pub fn unlisted_of_npm(
 }
 
 /// Runs the two audits, and gives each failure: `cargo audit` ending with a failure, which it
-/// does on a vulnerability whose ID is not in the list, and each advisory of
+/// does on a vulnerability and on a warning whose ID is not in the list, and each advisory of
 /// [`unlisted_of_npm`].
 pub fn check(root: &Path) -> Vec<Failure> {
     let listed = match listed(root) {
@@ -90,7 +91,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let mut cargo = Command::new("cargo");
     cargo
-        .args(["audit", "--file", "Cargo.lock"])
+        .args(["audit", "--file", "Cargo.lock", "--deny", "warnings"])
         .current_dir(root);
     for id in &listed {
         cargo.args(["--ignore", id]);

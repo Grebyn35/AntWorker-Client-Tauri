@@ -66,7 +66,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just fmt` | Formats the code of both halves |
 | `just checks` | Runs every check that needs no built app: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
 | `just ci` | Runs what CI's jobs run on a push, on this system: `just checks`, `just advisories`, `just app-test`, `just dev-check`, `just update-check` and `just check-rename` |
-| `just advisories` | Fails while a dependency has a vulnerability that an advisory database lists |
+| `just advisories` | Fails while a dependency has an advisory that a database lists, a vulnerability or another kind |
 | `just app-test` | Builds the app as the app tests run it, and runs them |
 | `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
 | `just update-check` | Shows an update from end to end, with this system's installer |

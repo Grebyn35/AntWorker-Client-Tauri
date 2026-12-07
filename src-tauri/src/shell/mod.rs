@@ -3,10 +3,12 @@
 //! This is the area's index file (ARCH-10).
 
 mod device;
+mod failure;
 mod lock;
 mod log;
 mod update;
 mod window;
+mod window_line;
 
 use std::sync::Arc;
 
@@ -14,6 +16,7 @@ use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Builder, Manager, Runtime};
 
 pub use device::{Device, SystemDevice};
+pub use failure::FailureKind;
 pub use log::{LOG_FILE, LOG_FILE_BYTES};
 pub use update::UPDATE_CHECK_EVERY;
 
@@ -45,7 +48,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R> {
     tauri::plugin::Builder::new("shell")
         .invoke_handler(tauri::generate_handler![
-            log::log,
+            window_line::log,
             update::restart_to_update,
             update::update_status,
         ])

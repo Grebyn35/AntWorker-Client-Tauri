@@ -20,10 +20,18 @@ ENV PATH=/home/tasks/.cargo/bin:/home/tasks/node/bin:${PATH}
 RUN mkdir -p /home/tasks/.cargo/registry /home/tasks/.cargo/git /home/tasks/.npm /home/tasks/.cache/tauri /home/tasks/pins
 WORKDIR /home/tasks/pins
 
-# The Rust toolchain that rust-toolchain.toml pins.
+# rustup, at the version named here, whose installer is checked against the checksum that rustup
+# publishes for that version, and with it the Rust toolchain that rust-toolchain.toml pins.
+ARG RUSTUP_VERSION=1.29.3
 COPY --chown=tasks rust-toolchain.toml ./
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --default-toolchain none --profile minimal \
+RUN from="https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu" \
+    && cd /tmp \
+    && curl --proto '=https' --tlsv1.2 -sSfO "${from}/rustup-init" \
+    && curl --proto '=https' --tlsv1.2 -sSf "${from}/rustup-init.sha256" | sha256sum --check - \
+    && chmod +x rustup-init \
+    && ./rustup-init -y --default-toolchain none --profile minimal \
+    && rm rustup-init \
+    && cd /home/tasks/pins \
     && rustup show active-toolchain
 
 # The Node.js that .node-version pins, checked against the release's own list of checksums.

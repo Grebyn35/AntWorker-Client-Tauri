@@ -9,8 +9,9 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use super::Device;
+use super::failure::FailureKind;
 use super::lock::Held;
-use super::log::{Log, kind_of};
+use super::log::Log;
 
 /// How long the app waits after it asked for a newer version before it asks again.
 pub const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
@@ -88,7 +89,8 @@ async fn check<R: Runtime>(app: &AppHandle<R>) {
             return;
         }
         Err(error) => {
-            log.warn("update.check_failed", &[("kind", &kind_of(&error))]);
+            let kind = FailureKind::of(&error);
+            log.warn("update.check_failed", &[("kind", kind.name())]);
             return;
         }
     };
@@ -102,9 +104,10 @@ async fn check<R: Runtime>(app: &AppHandle<R>) {
     let package = match update.download(|_, _| {}, || {}).await {
         Ok(package) => package,
         Err(error) => {
+            let kind = FailureKind::of(&error);
             log.warn(
                 "update.download_failed",
-                &[("version", &update.version), ("kind", &kind_of(&error))],
+                &[("version", &update.version), ("kind", kind.name())],
             );
             return;
         }
@@ -115,7 +118,8 @@ async fn check<R: Runtime>(app: &AppHandle<R>) {
     updates.set_ready(Ready { update, package });
     log.info("update.ready", &[("version", &ready.version)]);
     if let Err(error) = app.emit(READY_MESSAGE, ready) {
-        log.error("update.ready_not_told", &[("kind", &kind_of(&error))]);
+        let kind = FailureKind::of(&error);
+        log.error("update.ready_not_told", &[("kind", kind.name())]);
     }
 }
 
@@ -153,14 +157,14 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
             log.flush();
             app.cleanup_before_exit();
             device.restart(&env);
-            Ok::<(), String>(())
+            Ok::<(), FailureKind>(())
         }
     });
     let kind = match installing.await {
         Ok(Ok(())) => return Ok(()),
         Ok(Err(kind)) => kind,
-        Err(error) => kind_of(&error),
+        Err(error) => FailureKind::of(&error),
     };
-    log.error("update.install_failed", &[("kind", &kind)]);
+    log.error("update.install_failed", &[("kind", kind.name())]);
     Err(RestartFailure::InstallFailed)
 }

@@ -17,7 +17,7 @@ On a machine that holds what [docs/operations/ci.md](../operations/ci.md#what-a-
 - Check: `test`, and `review`.
 
 ### OPS-06 The tasks bound what they leave in the build's directory
-Before it builds, each of the tasks `just lint`, `just check-doc-links`, `just test`, `just app-test`, `just dev`, `just build` and `just update-check` removes the build's directory, `target/`, once it holds more than 20 gibibytes, so that the build after it starts afresh. `just check-rename` keeps one copy of the repository at most in that directory, and removes it once its tasks have passed.
+Before it builds, each of the tasks `just lint`, `just check-doc-links`, `just test`, `just app-test`, `just dev`, `just build` and `just update-check` removes the build's directory, `target/`, once it holds more than 20 gibibytes, so that the build after it starts afresh. `just check-rename` keeps one copy of the repository at most in that directory, and removes it once its tasks have passed. Three things that the tasks leave outside that directory stay until the developer removes them: the image that `just container` builds, the directories of the machine in which `just in-container` keeps what the tasks download between its runs, and a Rust toolchain that `rust-toolchain.toml` pinned before its pin moved.
 - Why: Cargo keeps what every earlier set of dependencies and settings built, and removes none of it, so a machine that runs the tasks every day would fill its disk (ADR-0022).
 - Check: `review`.
 
@@ -40,6 +40,11 @@ CI releases a version in a run on `main`, in jobs that wait for every other job 
 - Check: `test`, and `review`.
   - `test`: what `just release` refuses and shows, which commit asks for a release, what fails a run, and that a package that is missing, or signed by another key, over other bytes or for another version, keeps the run from publishing.
   - `review`: what the task does with git, and the workflow: which jobs the release's jobs wait for, and that they run tasks alone (CODE-03).
+
+### OPS-07 A release reads what the releases before it kept on the device
+What a release of the app keeps on the device, each release after it reads: the session's tokens and the device tokens in the system's store of secrets, the installation's ID, what the person chose on the device, and the log file ([On the device](../plan.md#on-the-device)). A change of the form in which one of them is kept reads the earlier form too. Where a release drops one of them instead, its upgrade notes say so (DOC-11). From the plan's fifth step, which keeps the first of them beside the log file, a test gives the app what an earlier release kept, and reads what the app makes of it.
+- Why: an update reaches every installed app without a question (ADR-0020), so a release that can't read what the one before it kept signs every person out, or gives every installation a new ID.
+- Check: `review`.
 
 ## A product
 

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use tauri::{App, Builder, Context, Runtime};
 
-pub use shell::{Device, LOG_FILE, LOG_FILE_BYTES, UPDATE_CHECK_EVERY};
+pub use shell::{Device, FailureKind, LOG_FILE, LOG_FILE_BYTES, UPDATE_CHECK_EVERY};
 
 /// Runs the app on this device until its window closes.
 ///

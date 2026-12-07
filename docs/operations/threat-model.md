@@ -36,7 +36,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | Code that is not the app's gets into the window's page, such as markup in a text that the page shows | The page runs no script but the app's own files and loads nothing from an address outside the app (SEC-03, SHELL-002, SHELL-003), no code of the window sets markup from a string (SEC-05), and such code reaches only the commands that the window is granted by name (SEC-04, SHELL-004) |
 | The log gives away something of the person | A line holds names of events and of kinds of failure, versions and places in the code, and no text that an error carried (SEC-11, SHELL-008, SHELL-010). On macOS and Linux the log file is the person's account's alone (SHELL-006). The shell cuts each value of a line, and refuses a line of the window's that is not as SHELL-009 says |
 | The window's page floods the log | The log file never holds more than a fixed size (SHELL-007) |
-| A dependency has a vulnerability, or is not what it claims to be | Each half's dependencies resolve from a lock file (CODE-01), the crates come from crates.io alone (`deny.toml`), and CI fails on a listed vulnerability (SEC-12) |
+| A dependency has a vulnerability, or is not what it claims to be | Each half's dependencies resolve from a lock file (CODE-01), the crates come from crates.io alone (`deny.toml`), and CI fails on a listed advisory (SEC-12) |
 | An action of CI is changed under its name | The workflows name each action by a commit's full ID (CODE-01) |
 | A person takes an installer that is not the template's | The template's installers carry no certificate's signature (ADR-0008), so a person tells them by where they come from: the repository's releases, over HTTPS |
 

@@ -111,6 +111,6 @@ What a developer, whoever releases, and a product that starts from the template 
 | A newer contract | A task that takes a newer `openapi.json` as the copy of the contract and makes again what is made from the copy, after which the check of the contract's coverage names what no area holds yet (ADR-0002) | 5 | `docs/operations/ci.md` |
 | Adding an area | A task that writes a new area's directories, its spec and its lines of the composition files, a check that a copy of the repository with such an area passes the checks, and the guide, which says where each piece of an area goes | 6 | `docs/guides/adding-an-area.md` |
 | Updates of the dependencies | Proposals, each week, for the pins that a service can read, each checked by CI as any change is, and the list of the pins that move by hand (CODE-01) | 8 | `docs/operations/ci.md` |
-| Advisories between pushes | A run of `just advisories` on a schedule, so that a vulnerability that is listed after the last push is found (SEC-12) | 8 | `docs/operations/ci.md` |
+| Advisories between pushes | A run of `just advisories` on a schedule, so that an advisory that is listed after the last push is found (SEC-12) | 8 | `docs/operations/ci.md` |
 | What a pull request needs before it merges | No task: the jobs to require, and how a repository's owner requires them on GitHub | 8 | `docs/operations/ci.md` |
 | A private repository's time on the runners | No task: what a run takes on each system's runner, for a product whose repository is private | 8 | `docs/operations/ci.md` |

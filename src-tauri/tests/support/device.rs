@@ -3,13 +3,12 @@
 //! what it was given.
 
 use std::future::Future;
-use std::io;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use client::Device;
+use client::{Device, FailureKind};
 use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
@@ -17,6 +16,10 @@ use tokio::sync::oneshot;
 /// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2026-01-02,
 /// in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
+
+/// The failure of an install that a test makes fail.
+#[derive(Debug)]
+struct TestFailure;
 
 /// What a test sets of the device before the app starts.
 pub struct TestDevice {
@@ -95,7 +98,7 @@ impl Device for TestDevice {
         Some(self.log_dir.clone())
     }
 
-    fn print(&self, line: &str) -> io::Result<()> {
+    fn print(&self, line: &str) -> Result<(), FailureKind> {
         self.state().printed.push(line.to_owned());
         Ok(())
     }
@@ -119,13 +122,13 @@ impl Device for TestDevice {
         self.installed
     }
 
-    fn install(&self, update: &Update, package: &[u8]) -> Result<(), String> {
+    fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind> {
         let mut state = self.state();
         state
             .installs
             .push((update.version.clone(), package.to_vec()));
         if state.install_fails {
-            Err("TestFailure".into())
+            Err(FailureKind::of(&TestFailure))
         } else {
             Ok(())
         }

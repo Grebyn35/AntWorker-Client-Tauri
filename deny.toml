@@ -1,5 +1,6 @@
-# `just licenses` checks the licenses and the sources of the crates, for each system that the
-# client is built for (CODE-11). The advisories are `just advisories`'s (SEC-12).
+# `just licenses` checks the licenses and the sources of the crates, and the crates that no build
+# may hold, for each system that the client is built for (CODE-11, SEC-13). The advisories are
+# `just advisories`'s (SEC-12).
 
 [graph]
 all-features = true
@@ -43,6 +44,14 @@ ignore = true
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
+# TLS is rustls's, with ring (SEC-13).
+deny = [
+    { name = "openssl", reason = "TLS is rustls's, with ring (SEC-13)" },
+    { name = "openssl-sys", reason = "TLS is rustls's, with ring (SEC-13)" },
+    { name = "native-tls", reason = "TLS is rustls's, with ring (SEC-13)" },
+    { name = "aws-lc-rs", reason = "TLS is rustls's, with ring (SEC-13)" },
+    { name = "aws-lc-sys", reason = "TLS is rustls's, with ring (SEC-13)" },
+]
 
 [sources]
 unknown-registry = "deny"

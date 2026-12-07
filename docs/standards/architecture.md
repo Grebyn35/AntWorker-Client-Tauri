@@ -29,7 +29,7 @@ A command that sends an operation gives the window the answer of a success, or a
 
 - a refusal, which is an answer whose body is a problem, whatever its code, with the problem's status, its code, its trace ID, its field errors where it has them, and the wait that the answer's `Retry-After` asks for, where it has one;
 - no answer, where the request reached no API, or its answer never came;
-- an answer that is no problem, and that is not a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents is still the answer that the copy documents (ARCH-07).
+- an answer that is no problem, and that is not a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents, or with an entry of an audit log whose `action` the copy doesn't list, is still the answer that the copy documents (ARCH-07).
 
 No failure reaches the window as a text to be read apart.
 - Why: every screen meets the same three kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013).
@@ -41,13 +41,20 @@ Code that decides what to do with a refusal reads its `code`. It never reads a p
 - Check: `review`.
 
 ### ARCH-07 What the copy of the contract doesn't hold is passed over
-A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. A refusal whose code the copy doesn't list for the operation that it answers is treated as `request.internal_error` is (UI-06), and so is an answer of ARCH-05's third kind.
+A field of an answer or of a frame that the copy of the contract doesn't document is ignored. A frame whose name the copy doesn't list is dropped. An entry of an audit log whose `action` the copy doesn't list is passed over, and the other entries of the answer are taken. A refusal whose code the copy doesn't list for the operation that it answers is treated as `request.internal_error` is (UI-06), and so is an answer of ARCH-05's third kind.
 - Why: the client works with every API that serves the contract, also one that serves a newer contract with more in it, and what an API adds reaches no person until a change of the client takes the newer contract (ADR-0002).
 - Check: `review`.
 
 ### ARCH-08 One part of the shell keeps the session's time, and the device's clock ends no session
 The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person. A request that the API refuses as `request.access_token_expired`, on an operation for which the copy of the contract documents that refusal, is sent again, once, after a refresh.
 - Why: a device whose clock is wrong keeps its session, and the timing is where the tokens are (ADR-0013).
+- Check: `review`.
+
+### ARCH-15 A failure of the shell's own is a value of a type
+A command of the shell that fails gives the window a value of a type of its area's own, whose variants name what went wrong in the area's terms, as `restart_to_update` fails with `nothing_ready` or with `install_failed`. A command that sends an operation fails as ARCH-05 says. What an area's index file offers the other areas, and what the trait `Device` declares, fails with such a value too, or with the name of the kind of a failure that the system or a dependency gave, which is what the shell's code passes on of one, and what its log holds of one (SEC-11). No signature of them holds a text to be read apart, or the error type of a dependency, such as Tauri's or the updater's. The exception is the functions by which the composition file joins an area into the app and starts it: they fail with Tauri's own error, which ends the app's start. Where code of one area gets a failure from another area, it turns it into a failure of its own.
+
+A command whose input doesn't parse into the command's type (SEC-09), and a command that the window is not granted (SEC-04), is refused by Tauri before any code of the command runs, with a text of Tauri's own, which no code of the window reads.
+- Why: what can go wrong in an area is read in one place, in the area's own words, and neither a screen nor another area depends on what a library calls its errors.
 - Check: `review`.
 
 ## Areas
@@ -69,13 +76,20 @@ An area uses another area only as the list in [The code, by area](../architectur
 
 ### ARCH-12 One composition file in each half names the areas
 Each half has one composition file, beside its areas' directories, which may use each area of its half (ARCH-11). What an area adds to the window's frame, such as a page and its entry in the sidebar, reaches `navigation` through the window's composition file, and `navigation` names no area whose pages it shows. What an area does for another, which the list of ARCH-11 doesn't let that other area use, such as answering a refusal, showing a dialog or giving what it holds, reaches it through the composition file of its half too.
-- Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010, ADR-0013).
+
+The shell's code keeps no state that changes in a `static`: what its areas share is state of the app, which an area gives the app as it joins it. A `static` of the shell's code holds what never changes, or a lock with no value in it, as the one around the change of the process's handling of a panic.
+- Why: the areas that every screen stands on name no screen's area, so an area is taken out in its own directories and in the composition files (ADR-0010, ADR-0013). State that only the app holds is given to each test's app anew.
+- Check: `review`.
+
+### ARCH-16 A trait stands for a dependency only where a test may stand in for it, or an area may not name it
+A trait of the shell's code that stands for something that the code depends on has one of two reasons. It covers what is outside the code under test, for which TEST-03 lets a test stand in, as `Device` covers the system. Or it lets an area take, through the composition file, what the list of ARCH-11 keeps the area from naming (ARCH-12). No trait stands for code of the shell's own so that a test can replace that code (TEST-03). A trait that stands for no dependency, such as one that gives several types a function in common, is not held by this rule.
+- Why: a trait with one implementation and neither reason is a second name for one thing, which a reader follows for nothing.
 - Check: `review`.
 
 ## What the window holds
 
 ### ARCH-13 What the API gave is held in one place
-Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Where operations of more than one area give the same thing, one of those areas holds it: the session, which operations of several areas give, is `startup`'s. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
+Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Where operations of more than one area give the same thing, one of those areas holds it: the session, which operations of several areas give, is `startup`'s. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. An operation that changes such a thing, and for which the copy of the contract documents the header `If-Match`, sends that header with the `etag` that came with what the window holds of the thing, so that the API refuses a change of what someone else has changed since (UI-06). What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
 - Why: two screens that show one thing never disagree, a frame changes every one of them at once, and nothing that the API gave one session is shown in the next.
 - Check: `review`.
 

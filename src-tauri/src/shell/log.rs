@@ -5,8 +5,7 @@
 //! versions, and places in the code, and never a text that an error carried, since such a text
 //! may hold a path or a name (SEC-11).
 
-use std::collections::{BTreeMap, VecDeque};
-use std::fmt::Debug;
+use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::panic;
@@ -16,10 +15,11 @@ use std::thread::{self, ThreadId};
 use std::time::SystemTime;
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 use time::OffsetDateTime;
 
 use super::Device;
+use super::failure::FailureKind;
 use super::lock::Held;
 
 /// The name of the log file, in the directory of the app's logs.
@@ -29,7 +29,7 @@ pub const LOG_FILE: &str = "app.log";
 pub const LOG_FILE_BYTES: u64 = 1024 * 1024;
 
 /// How many characters a value of a line holds at most. A longer one is cut.
-const VALUE_CHARS: usize = 256;
+pub const VALUE_CHARS: usize = 256;
 
 /// How much a line says to worry.
 #[derive(Clone, Copy, Deserialize)]
@@ -111,17 +111,20 @@ impl Log {
         })
     }
 
-    /// Writes a line that says that `event` happened, with `values`.
+    /// Writes a line that says that `event` happened, with `values`: what the app did, and no
+    /// failure (CODE-21).
     pub fn info(&self, event: &str, values: &[(&str, &str)]) {
         self.write(Level::Info, "shell", event, values);
     }
 
-    /// Writes a line that says that `event` went wrong in a way that the app goes on from.
+    /// Writes a line that says that `event` failed in a way that the app makes good by itself
+    /// (CODE-21).
     pub fn warn(&self, event: &str, values: &[(&str, &str)]) {
         self.write(Level::Warn, "shell", event, values);
     }
 
-    /// Writes a line that says that `event` failed.
+    /// Writes a line that says that `event` failed in a way that the app doesn't make good by
+    /// itself, or that `event` is a defect (CODE-21).
     pub fn error(&self, event: &str, values: &[(&str, &str)]) {
         self.write(Level::Error, "shell", event, values);
     }
@@ -139,7 +142,8 @@ impl Log {
         }
     }
 
-    fn write(&self, level: Level, half: &str, event: &str, values: &[(&str, &str)]) {
+    /// Writes a line of `half`, which says that `event` happened, at `level`, with `values`.
+    pub fn write(&self, level: Level, half: &str, event: &str, values: &[(&str, &str)]) {
         let line = line_of(self.device.now(), level, half, event, values);
         let mut queue = self.shared.queue();
         queue.lines.push_back(line);
@@ -199,15 +203,6 @@ fn push_pair(line: &mut String, name: &str, value: &str) {
     line.push(':');
     line.push_str(&serde_json::Value::from(cut).to_string());
     line.push(',');
-}
-
-/// The name of the kind of failure that `error` is: the first word of its debug form, which
-/// for an enum is the variant's name. The rest of an error's text stays out of the log.
-pub fn kind_of(error: &impl Debug) -> String {
-    format!("{error:?}")
-        .chars()
-        .take_while(char::is_ascii_alphanumeric)
-        .collect()
 }
 
 /// Makes every panic of the process a line of `log`, with the place in the code that panicked,
@@ -287,8 +282,8 @@ impl Writer {
             && let Err(error) = file.append(line)
         {
             self.file = None;
-            let kind = format!("{:?}", error.kind());
-            self.say("log.file_stopped", &[("kind", &kind)]);
+            let kind = FailureKind::of(&error.kind());
+            self.say("log.file_stopped", &[("kind", kind.name())]);
         }
     }
 
@@ -385,80 +380,4 @@ fn open_to_append(path: &Path) -> io::Result<File> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     options.open(path)
-}
-
-/// A line that the window's logger sends: what the `log` command takes (SEC-09).
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct WindowLine {
-    level: Level,
-    event: Name<64>,
-    #[serde(default)]
-    values: BTreeMap<Name<32>, Value>,
-}
-
-/// A name of at most `MAX` characters, each a lowercase letter, a digit, `_` or `.`.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(try_from = "String")]
-struct Name<const MAX: usize>(String);
-
-impl<const MAX: usize> TryFrom<String> for Name<MAX> {
-    type Error = &'static str;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        let named = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.';
-        if text.is_empty() || text.len() > MAX || !text.chars().all(named) {
-            return Err("a name is 1 to its maximum of the characters a-z, 0-9, _ and .");
-        }
-        Ok(Self(text))
-    }
-}
-
-/// A value of at most [`VALUE_CHARS`] characters.
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct Value(String);
-
-impl TryFrom<String> for Value {
-    type Error = &'static str;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        if text.chars().count() > VALUE_CHARS {
-            return Err("a value is too long");
-        }
-        Ok(Self(text))
-    }
-}
-
-/// The names that every line has, which no value of the window's takes.
-const LINE_NAMES: [&str; 4] = ["time", "level", "half", "event"];
-
-/// How many values a line of the window's holds at most.
-const WINDOW_VALUES: usize = 8;
-
-/// Writes a line of the window's logger to the log.
-///
-/// # Errors
-///
-/// Fails, and writes nothing, where the line holds more than 8 values, or a value under a name
-/// that every line has.
-#[tauri::command]
-pub fn log(log: State<'_, Arc<Log>>, line: WindowLine) -> Result<(), &'static str> {
-    if line.values.len() > WINDOW_VALUES {
-        return Err("a line holds 8 values at most");
-    }
-    if line
-        .values
-        .keys()
-        .any(|name| LINE_NAMES.contains(&name.0.as_str()))
-    {
-        return Err("a value takes no name that every line has");
-    }
-    let values: Vec<(&str, &str)> = line
-        .values
-        .iter()
-        .map(|(name, value)| (name.0.as_str(), value.0.as_str()))
-        .collect();
-    log.write(line.level, "window", &line.event.0, &values);
-    Ok(())
 }
