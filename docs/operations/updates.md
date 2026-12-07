@@ -6,7 +6,7 @@ Where an installed app finds a newer version, what it trusts, and what a product
 
 An installed app asks one address for the newest version: `plugins.updater.endpoints` of `src-tauri/tauri.conf.json`, which names the file `latest.json` of the repository's latest release on GitHub (ADR-0009). The file holds the newest version, and for each system and chip the address of that version's package in the same release, with the package's signature. The release job writes it ([Releases](releases.md)).
 
-Every release is the repository's latest when it is published, a prerelease among them, so each release reaches every installed app (ADR-0020).
+Every release is the repository's latest when it is published, a prerelease among them, so the newest release is the one that an installed app finds (ADR-0020).
 
 ## The key
 

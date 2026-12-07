@@ -15,7 +15,7 @@ jobs:
   ready:
     name: Ready
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -27,7 +27,7 @@ jobs:
     name: Build on ${{ matrix.system }}
     needs: ready
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       matrix:
         system: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
@@ -57,7 +57,7 @@ jobs:
     name: Publish
     needs: build
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
