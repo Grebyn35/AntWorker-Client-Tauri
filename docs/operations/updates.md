@@ -10,7 +10,29 @@ Every release is the repository's latest when it is published, a prerelease amon
 
 ## The key
 
-An app installs a package only where the package carries the signature, for the version that `latest.json` names, of the key whose public half is `plugins.updater.pubkey` of `src-tauri/tauri.conf.json` (SEC-10). The private half is the repository's owner's: it is in the repository's secrets, as `TAURI_SIGNING_PRIVATE_KEY` with `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and where the owner keeps their passwords, and nowhere else (ADR-0009). An app that was installed with one public half takes no update that another key signed, so a key that is lost ends the updates of every installed app.
+An app installs a package only where the package carries the signature, for the version that `latest.json` names, of the key whose public half is `plugins.updater.pubkey` of `src-tauri/tauri.conf.json` (SEC-10). An app that was installed with one public half takes no update that another key signed, so a key that is lost, or replaced, ends the updates of every installed app.
+
+### Making the key
+
+A product has one key pair, which its owner makes once, before its first release, on a machine of their own. No working session and no job of CI makes it, since the private half is then somewhere that its owner doesn't hold alone (ADR-0009).
+
+```
+just update-key <file>
+```
+
+`<file>` is where the private half goes: a file that isn't there yet, in a folder outside the repository. The task runs the command line of Tauri that the repository pins, which asks for a password for the private half. It then:
+
+- leaves the private half in `<file>`, and the public half in the file of that name with `.pub` after it;
+- writes the public half into `src-tauri/tauri.conf.json`, as `plugins.updater.pubkey`;
+- refuses, and makes no key, where the settings hold a public half already, or `<file>` is inside the repository (SEC-14).
+
+What its owner then does:
+
+1. Commits `src-tauri/tauri.conf.json`.
+2. Puts the text of `<file>` into the repository's secrets on GitHub as `TAURI_SIGNING_PRIVATE_KEY`, and the password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The release job reads the two from there ([Releases](releases.md)).
+3. Keeps `<file>` and the password where they keep their passwords, and nowhere else.
+
+`just release-ready` fails while the settings hold no public half, or the secrets no private one.
 
 ## Where an update finds nothing
 
@@ -19,4 +41,4 @@ An app installs a package only where the package carries the signature, for the 
 
 ## What a product changes
 
-A product that starts from the template makes a key pair of its own, puts the public half and its own repository's address into `src-tauri/tauri.conf.json`, and the private half into its repository's secrets. A product whose repository is private serves its releases from another place, and names that place's address (ADR-0009).
+A product that starts from the template empties `plugins.updater.pubkey` of `src-tauri/tauri.conf.json`, which holds the template's public half, makes a key pair of its own as [Making the key](#making-the-key) says, and puts its own repository's address into `plugins.updater.endpoints`. A product whose repository is private serves its releases from another place, and names that place's address (ADR-0009).

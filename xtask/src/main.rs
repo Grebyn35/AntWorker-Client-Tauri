@@ -1,7 +1,8 @@
 //! The repository's checks, and what its tasks build beside the app, each run by its name.
 //!
 //! `xtask <name>` runs one check or one task against the repository whose root is the nearest
-//! directory, from the current one up, that holds `xtask/Cargo.toml`. A check prints a line for
+//! directory, from the current one up, that holds `xtask/Cargo.toml`. `xtask update-key <file>`
+//! makes the key of the updates. A check prints a line for
 //! each failure, `path:line: message`, or `path: message` where no line is known. `xtask checks`
 //! runs every check of [`CHECKS`] and prints each failure once. The program exits with 1 where
 //! there is a failure, and with 2 where it can't run.
@@ -17,6 +18,7 @@ mod check_tests;
 mod failure;
 #[cfg(test)]
 mod fixture;
+mod key;
 mod licenses;
 mod markdown;
 mod notices;
@@ -68,20 +70,30 @@ const TASKS: [(&str, Task); 5] = [
     ("release-publish", release::publish),
 ];
 
+/// The name that makes the key of the updates, which takes the file for the private half after it.
+const KEY: &str = "update-key";
+
 /// The name that runs every check of [`CHECKS`].
 const ALL: &str = "checks";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    let [name] = args.as_slice() else {
-        return usage();
+    let (name, file) = match args.as_slice() {
+        [name] if name != KEY => (name, None),
+        [name, file] if name == KEY => (name, Some(file)),
+        _ => return usage(),
     };
     let Some(root) = env::current_dir().ok().and_then(|here| root_from(&here)) else {
         output::print(&["no directory from the current one up holds xtask/Cargo.toml".to_owned()]);
         return ExitCode::from(2);
     };
-    if let Some((_, task)) = TASKS.iter().find(|(known, _)| known == name) {
-        return match task(&root) {
+    let made = file.map(|file| key::make(&root, Path::new(file)));
+    let run = TASKS
+        .iter()
+        .find(|(known, _)| known == name)
+        .map(|(_, task)| task(&root));
+    if let Some(done) = made.or(run) {
+        return match done {
             Ok(()) => ExitCode::SUCCESS,
             Err(failed) => {
                 output::print(&[failed]);
@@ -124,7 +136,10 @@ fn usage() -> ExitCode {
         .chain(TASKS.iter().map(|(name, _)| *name))
         .chain([ALL])
         .collect();
-    output::print(&[format!("usage: xtask <{}>", names.join("|"))]);
+    output::print(&[format!(
+        "usage: xtask <{}>, or xtask {KEY} <file>",
+        names.join("|")
+    )]);
     ExitCode::from(2)
 }
 

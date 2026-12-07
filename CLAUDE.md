@@ -70,5 +70,6 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just update-check` | Shows an update from end to end, with this system's installer |
 | `just dev` | Runs the app from the working tree |
 | `just build` | Builds this system's installer |
+| `just update-key <file>` | Makes the key that signs a product's updates. Its owner runs it, on a machine of their own, and no working session does (ADR-0009) |
 
 A working session runs `just checks` before each commit, and `just app-test` and `just update-check` before a push that changes what they read. The handoff and the review run those three, and `just advisories`. CI runs them all on each push, on each system that the client is built for.

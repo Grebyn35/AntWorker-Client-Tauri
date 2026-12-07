@@ -98,6 +98,10 @@ notices:
 build: notices
     {{ tauri }} build --config src-tauri/tauri.bundle.conf.json
 
+# Makes the key pair that signs this product's updates, once, on a machine of whoever holds the key: the private half goes to the file that is named, outside the repository, and the public half into the build's settings (ADR-0009).
+update-key file:
+    {{ xtask }} update-key "{{ file }}"
+
 # Fails where the release job can't make a release: its tag is not the app's version, or a key of the updates is missing.
 release-ready:
     {{ xtask }} release-ready
