@@ -38,11 +38,32 @@ pub struct RuleFile {
     pub path: String,
 }
 
+/// What the line of a rule's check starts with.
+pub const CHECK: &str = "- Check: ";
+
 /// A rule: a heading of level 3 whose first word is the ID, its file's prefix, `-` and digits.
 #[derive(Debug)]
 pub struct Rule {
     pub id: String,
     pub path: String,
+    /// The line of its heading.
+    pub line: usize,
+    /// The content of each span of code font of its first line that starts with [`CHECK`], outside
+    /// a fenced code block, before the next heading of level 1, 2 or 3, such as `test` or
+    /// `ci: check-repository`.
+    pub check: Vec<String>,
+}
+
+impl Rule {
+    /// Whether its `Check` line names `kind`.
+    pub fn names(&self, kind: &str) -> bool {
+        self.check.iter().any(|named| named == kind)
+    }
+
+    /// Whether its `Check` line names a task of CI, a span that starts with `ci: `.
+    pub fn names_ci(&self) -> bool {
+        self.check.iter().any(|named| named.starts_with("ci: "))
+    }
 }
 
 /// Whether `id` has the form of a rule's ID: capital letters, `-` and digits.
@@ -145,18 +166,37 @@ pub fn read(root: &Path) -> (Standards, Vec<Failure>) {
 /// The rules of the file at `path`, whose IDs have `prefix`: each heading of level 3 whose first
 /// word is `prefix`, `-` and digits.
 pub fn rules_of(path: &str, prefix: &str, text: &str) -> Vec<Rule> {
-    markdown::lines(text)
-        .iter()
-        .filter_map(|line| {
-            let (level, heading) = markdown::heading(line)?;
-            let id = heading.split(' ').next()?;
-            (level == 3
+    let mut rules: Vec<Rule> = Vec::new();
+    let mut open = false;
+    for line in &markdown::lines(text) {
+        if let Some((level, heading)) = markdown::heading(line) {
+            if level > 3 {
+                continue;
+            }
+            let id = heading.split(' ').next().unwrap_or_default();
+            open = level == 3
                 && is_rule_id(id)
-                && id.split_once('-').is_some_and(|(found, _)| found == prefix))
-            .then(|| Rule {
-                id: id.to_owned(),
-                path: path.to_owned(),
-            })
-        })
-        .collect()
+                && id.split_once('-').is_some_and(|(found, _)| found == prefix);
+            if open {
+                rules.push(Rule {
+                    id: id.to_owned(),
+                    path: path.to_owned(),
+                    line: line.number,
+                    check: Vec::new(),
+                });
+            }
+            continue;
+        }
+        if !open || line.fenced {
+            continue;
+        }
+        if let (Some(value), Some(rule)) = (line.text.strip_prefix(CHECK), rules.last_mut()) {
+            rule.check = markdown::code_spans(value)
+                .iter()
+                .map(|span| span.content.to_owned())
+                .collect();
+            open = false;
+        }
+    }
+    rules
 }

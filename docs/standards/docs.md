@@ -110,7 +110,7 @@ A sentence of a document holds at most 100 words, a paragraph, a heading or an i
 ## Specs, ADRs and the changelog
 
 ### DOC-09 Every spec behavior has an ID and a test
-Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a statement, and at least one test whose name starts with the behavior's test prefix (DOC-08). Every test's name starts with the test prefix of a behavior that exists, or with a rule's ID in that form, such as `doc_12_`, where the test proves a rule.
+Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a statement, and at least one test whose name starts with the behavior's test prefix (DOC-08). Every test's name starts with the test prefix of a behavior that exists, or with a rule's ID in that form, such as `doc_12_`, where the test proves a rule. A rule whose `Check` line names `test` has a test whose name starts with its ID in that form. A test whose name starts with the ID of a rule whose `Check` line names no `test` is a test of the checks, in `xtask/`, and that line names a task of CI.
 - Why: the spec, the tests and the review findings all refer to the same IDs, so what is proven is read from the names of the tests, not from a reviewer's sense of what is missing (ADR-0001).
 - Check: `ci: check-repository`, as far as `xtask/src/check_tests.rs` says what it reads, and `review`.
 

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use super::*;
 
 #[test]
-fn sec_14_a_file_for_the_private_half_inside_the_repository_is_refused() {
+fn ops_05_a_file_for_the_private_half_inside_the_repository_is_refused() {
     let root = tempfile::tempdir().expect("a temporary directory");
 
     fs::create_dir(root.path().join("keys")).expect("a directory");
@@ -13,7 +13,7 @@ fn sec_14_a_file_for_the_private_half_inside_the_repository_is_refused() {
 }
 
 #[test]
-fn sec_14_a_path_that_leads_back_into_the_repository_is_refused() {
+fn ops_05_a_path_that_leads_back_into_the_repository_is_refused() {
     let root = tempfile::tempdir().expect("a temporary directory");
     let elsewhere = tempfile::tempdir().expect("a temporary directory");
     let name = root.path().file_name().expect("the directory has a name");
@@ -23,7 +23,7 @@ fn sec_14_a_path_that_leads_back_into_the_repository_is_refused() {
 }
 
 #[test]
-fn sec_14_a_file_for_the_private_half_outside_the_repository_is_taken() {
+fn ops_05_a_file_for_the_private_half_outside_the_repository_is_taken() {
     let root = tempfile::tempdir().expect("a temporary directory");
     let elsewhere = tempfile::tempdir().expect("a temporary directory");
     let file = elsewhere.path().join("updates.key");

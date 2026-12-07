@@ -10,6 +10,9 @@ use crate::walk;
 /// The directories whose `*.rs` files hold the shell's tests and the checks' tests.
 const RUST_DIRS: [&str; 3] = ["src-tauri/", "tests/", "xtask/"];
 
+/// The directory of the checks, whose tests may prove a rule that a task of CI checks.
+const XTASK: &str = "xtask/";
+
 /// The directories whose `*.test.ts` files hold the window's tests.
 const WINDOW_DIRS: [&str; 2] = ["src/", "tests/"];
 
@@ -187,7 +190,12 @@ fn window_tests(tokens: &[Token]) -> Vec<WindowTest> {
 /// ([`specs::read`]) and their behaviors ([`specs::Spec::behaviors`]) and the tests ([`read_tests`]):
 /// - on each test whose name starts with no behavior's test prefix ([`specs::prefix_of`]) and with
 ///   no rule's ID in that form, such as `doc_09_`;
-/// - on each behavior that no test's name starts with the test prefix of.
+/// - on each behavior that no test's name starts with the test prefix of;
+/// - on each rule whose `Check` line names `test` ([`standards::Rule::names`]), and that no test's
+///   name starts with the ID of, in that form;
+/// - on each test whose name starts with the ID of a rule, in that form, whose `Check` line names
+///   no `test`, unless the test is in a file under [`XTASK`] and the line names a task of CI
+///   ([`standards::Rule::names_ci`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -227,6 +235,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
             ));
         }
     }
+    failures.extend(rules(&standards.rules, &tests));
     for (path, behavior) in &behaviors {
         let prefix = behavior.prefix();
         if !tests.iter().any(|test| test.name.starts_with(&prefix)) {
@@ -238,6 +247,45 @@ pub fn check(root: &Path) -> Vec<Failure> {
                     behavior.id
                 ),
             ));
+        }
+    }
+    failures
+}
+
+/// The failures of `rules` against `tests` that [`check`] names: a rule whose `Check` line names
+/// `test` and has no test, and a test of a rule whose `Check` line names none.
+fn rules(rules: &[standards::Rule], tests: &[Test]) -> Vec<Failure> {
+    let mut failures = Vec::new();
+    for rule in rules {
+        let prefix = specs::prefix_of(&rule.id);
+        let named: Vec<&Test> = tests
+            .iter()
+            .filter(|test| test.name.starts_with(&prefix))
+            .collect();
+        if rule.names("test") {
+            if named.is_empty() {
+                failures.push(Failure::at(
+                    &rule.path,
+                    rule.line,
+                    format!(
+                        "{}'s Check names `test`, and no test's name starts with `{prefix}` (DOC-09)",
+                        rule.id
+                    ),
+                ));
+            }
+            continue;
+        }
+        for test in named {
+            if !(test.path.starts_with(XTASK) && rule.names_ci()) {
+                failures.push(Failure::at(
+                    &test.path,
+                    test.line,
+                    format!(
+                        "the test `{}` proves {}, whose Check names no `test`: only a test of {XTASK} proves a rule whose Check names a task of CI (DOC-09)",
+                        test.name, rule.id
+                    ),
+                ));
+            }
         }
     }
     failures

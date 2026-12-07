@@ -4,14 +4,11 @@ use std::path::Path;
 
 use crate::failure::Failure;
 use crate::markdown::{self, Line};
-use crate::repo::standards::{self, Standards};
+use crate::repo::standards::{self, CHECK, Standards};
 use crate::walk;
 
 /// What the line of a rule's reason starts with.
 const WHY: &str = "- Why: ";
-
-/// What the line of a rule's check starts with.
-const CHECK: &str = "- Check: ";
 
 /// Fails on each file of [`standards::DIR`] whose name ends with `.md`, but
 /// [`standards::README`], that no row of its table of files names, and, in each file of that

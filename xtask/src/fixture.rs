@@ -127,7 +127,7 @@ A second paragraph.
 ### CODE-01 Files are short
 A statement.
 - Why: a reason.
-- Check: `test`.
+- Check: `review`.
 ",
     ),
     (

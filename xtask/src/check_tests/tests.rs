@@ -137,12 +137,73 @@ fn doc_09_tests_outside_the_directories_of_tests_are_not_read() {
     assert_eq!(names(&tree).0, ["shell", "app"]);
 }
 
+/// The fixture's repository, whose CODE-01 names `test` in its `Check` line.
+fn with_a_tested_rule() -> Tree {
+    let tree = Tree::repository();
+    tree.replace(
+        "docs/standards/code.md",
+        "- Check: `review`.",
+        "- Check: `test`, and `review`.",
+    );
+    tree
+}
+
 #[test]
 fn doc_09_a_test_that_starts_with_a_behaviors_or_a_rules_prefix_passes() {
+    let tree = with_a_tested_rule();
+    tree.write("docs/spec/members.md", SPEC)
+        .write("src-tauri/tests/members.rs", "#[test]\nfn members_001_a() {}\n#[test]\nfn members_002_b() {}\n#[test]\nfn code_01_d() {}\n")
+        .write("xtask/src/a.rs", "#[test]\nfn doc_02_c() {}\n");
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn doc_09_a_rule_whose_check_names_test_fails_without_a_test_named_for_it() {
+    let tree = with_a_tested_rule();
+    tree.write("docs/spec/members.md", SPEC).write(
+        "src-tauri/tests/members.rs",
+        "#[test]\nfn members_001_a() {}\n#[test]\nfn members_002_b() {}\n// fn code_01_in_a_comment\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "docs/standards/code.md:3: CODE-01's Check names `test`, and no test's name starts with `code_01_` (DOC-09)",
+        ],
+    );
+}
+
+#[test]
+fn doc_09_a_test_of_a_rule_whose_check_names_no_test_fails_but_one_of_xtask_for_a_task_of_ci() {
     let tree = Tree::repository();
     tree.write("docs/spec/members.md", SPEC)
-        .write("src-tauri/tests/members.rs", "#[test]\nfn members_001_a() {}\n#[test]\nfn members_002_b() {}\n#[test]\nfn doc_02_c() {}\n#[test]\nfn code_01_d() {}\n");
-    assert_failures(&check(tree.root()), &[]);
+        .write(
+            "src-tauri/tests/members.rs",
+            "#[test]\nfn members_001_a() {}\n#[test]\nfn members_002_b() {}\n#[test]\nfn doc_02_shell() {}\n",
+        )
+        .write("src/members/a.test.ts", "test('doc_02_ window', () => {});\n")
+        .write(
+            "xtask/src/a.rs",
+            "#[test]\nfn doc_02_check() {}\n#[test]\nfn doc_01_review() {}\n",
+        );
+    let proves = |test: &str, rule: &str| {
+        format!(
+            "the test `{test}` proves {rule}, whose Check names no `test`: only a test of xtask/ proves a rule whose Check names a task of CI (DOC-09)"
+        )
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!(
+                "src-tauri/tests/members.rs:6: {}",
+                proves("doc_02_shell", "DOC-02")
+            ),
+            &format!(
+                "src/members/a.test.ts:1: {}",
+                proves("doc_02_ window", "DOC-02")
+            ),
+            &format!("xtask/src/a.rs:4: {}", proves("doc_01_review", "DOC-01")),
+        ],
+    );
 }
 
 #[test]
@@ -229,7 +290,7 @@ fn doc_09_a_row_of_the_rules_that_the_check_cannot_read_leaves_the_others() {
     );
     tree.write(
         "xtask/src/a.rs",
-        "#[test]\nfn doc_01_a() {}\n#[test]\nfn code_01_b() {}\n",
+        "#[test]\nfn doc_02_a() {}\n#[test]\nfn code_01_b() {}\n",
     );
     assert_failures(
         &check(tree.root()),

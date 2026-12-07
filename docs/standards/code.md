@@ -15,9 +15,11 @@ The shell's code is formatted by `rustfmt`, and the window's code by the one for
 - Check: `ci: fmt-check`.
 
 ### CODE-03 CI runs the repository's tasks
-Each check that CI runs is a task of the repository that a developer runs under the same name, and CI holds no step of its own that checks the code.
-- Why: a change that passes on a developer's machine passes in CI for the same reason.
-- Check: `review`.
+Each check that CI runs is a task of the repository that a developer runs under the same name, and CI holds no step of its own that checks the code. `xtask`, which runs the checks that read the repository's files, reads the copy of the repository that it runs in: the nearest directory, from the one that it runs in up, that holds `xtask/Cargo.toml`.
+- Why: a change that passes on a developer's machine passes in CI for the same reason, and a copy inside the repository, such as a worktree, is checked as itself.
+- Check: `test`, and `review`.
+  - `test`: which directory `xtask` reads as the repository's root.
+  - `review`: the rest.
 
 ## Lints
 
