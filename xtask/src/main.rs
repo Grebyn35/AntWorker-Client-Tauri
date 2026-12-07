@@ -20,6 +20,7 @@ mod failure;
 #[cfg(test)]
 mod fixture;
 mod icons;
+mod installed;
 mod key;
 mod licenses;
 mod markdown;
@@ -69,8 +70,9 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 12] = [
+const TASKS: [(&str, &str, Task); 13] = [
     ("setup", "", setup::check),
+    ("installed", "", installed::check),
     ("notices", "", notices::write),
     ("icons", "", icons::make),
     ("build-for-update-check", "", builds::build_for_update_check),

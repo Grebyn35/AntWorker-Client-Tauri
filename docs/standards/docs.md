@@ -31,7 +31,7 @@ Comments don't appeal to authority ("industry standard", "best practice"), don't
 
 ### DOC-05 The documentation set is closed
 These are the only documents:
-- `README.md`: what the template is and holds, how a product starts, where each document is, the template's license, and what a suggested change gets.
+- `README.md`: what the template is and holds, the first tasks on a machine, how a product starts, where each document is, the template's license, and what a suggested change gets.
 - `CLAUDE.md`: the working rules for Claude Code.
 - `SECURITY.md`: the disclosure policy.
 - `CHANGELOG.md`: the release notes for forks.

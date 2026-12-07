@@ -1,8 +1,8 @@
 # Changelog
 
-What each release changes, for the forks that port it. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow semantic versioning.
+What each release changes, for the forks that port it. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow semantic versioning, as [docs/operations/releases.md](docs/operations/releases.md#what-a-release-is) says how a release takes its version.
 
-Each final release has a section here, under its version and its date. Beside what the release added, changed, removed and fixed, the section holds:
+Each final release has a section here, under its version and its date, which `just release` asks for before it releases the version ([Before a release](docs/operations/releases.md#before-a-release)). Beside what the release added, changed, removed and fixed, the section holds:
 
 - **Security:** each fix of a vulnerability, marked as one, so a fork ports it first ([SECURITY.md](SECURITY.md)).
 - **Upgrade notes:** what a fork does to take the release.

@@ -36,7 +36,7 @@ The requirements' own texts are in the standard, which is published under a lice
 | V2.4.7 | Pipes and shared memory that other programs can't join | Nothing of the client's own: its two halves speak through the webview that the shell holds |
 | V3.2.3 | Logs that hold no personal data and no secret | SEC-11, SHELL-008, SHELL-009, SHELL-010 |
 | V4.1.8 | No code that is put together and run at run time | SEC-03, SEC-05, SHELL-002 |
-| V4.6.3 | Static analysis in the pipeline | CODE-04: `just lint` runs Clippy, the TypeScript compiler's strict checks and the window's linter on every push |
+| V4.6.3 | Static analysis in the pipeline | CODE-04: `just lint` runs Clippy, the TypeScript compiler's strict checks and the window's linter on every pull request and every push to `main` |
 | V5.6.4 | Updates that are signed, and checked before they run | SEC-10, SHELL-012, SHELL-014. For the installers' own signature, see V2.1.7 |
-| V6.1.1, V6.1.2 | TLS on every connection, with no way back to plain text | For the one connection that is built, to the place that serves updates: SEC-10 |
+| V6.1.1, V6.1.2 | TLS on every connection, with no way back to plain text | For the one connection that is built, to the place that serves updates: SEC-10, with the library of TLS that SEC-13 names |
 | V6.5.1, V6.5.2 | A license server | Nothing of the client: it has no license of its own to check |

@@ -47,12 +47,13 @@ If `main` takes changes only through pull requests, GitHub refuses the push, and
 
 ## What the run does
 
-The push starts a run of `.github/workflows/ci.yml` on `main`, as every push does ([What CI runs](ci.md#what-ci-runs)). Once every other job of the run has passed, three more jobs make the release. Together they are what these documents call the release job, and what they decide, build and publish, they do by these tasks:
+The push starts a run of `.github/workflows/ci.yml` on `main`, as every push to `main` does ([What CI runs](ci.md#what-ci-runs)). Once every other job of the run has passed, four more jobs make the release. Together they are what these documents call the release job, and what they decide, build and publish, they do by these tasks:
 
 | Job | Task | Does |
 |---|---|---|
-| Release, whether one is asked for | `just release-ready` | Reads whether a commit since the latest release asks for the version that the app holds, and no release has it yet. Where none does, the run releases nothing, and the two jobs below don't run. It fails where a commit asks for a version that can't be released |
+| Release, whether one is asked for | `just release-ready` | Reads whether a commit since the latest release asks for the version that the app holds, and no release has it yet. Where none does, the run releases nothing, and the jobs below don't run. It fails where a commit asks for a version that can't be released |
 | Release, the build, on each system | `just release-build` | Builds the system's installer with the license notices in it (CODE-12), and signs the package that the updater installs |
+| Release, installed and started, on each system | `just release-check` | Installs the system's installer as a person does, on a runner that didn't build it, and starts the app. It fails unless the app's log holds the line of the shell's start, with the release's version, and the line of the window's start (SHELL-005, SHELL-018). The job that publishes waits for it on every system |
 | Release, published | `just release-publish` | Checks that each system's package is there and carries the signature that an installed app asks for. It then writes `latest.json` and the lists of what the release is built from, and publishes the release as the repository's latest, under the tag that it makes for the run's commit |
 
 ## When a release fails
@@ -68,6 +69,7 @@ Where the release job fails, the failed job's log ends with a message:
 | That the settings hold no public half of the key | [Make the key](updates.md#making-the-key), and push the settings: their run releases the version |
 | That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Set the two secrets with `just update-secrets` ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
 | That the builds made a package for other systems than those that a release holds one for | Run the run's failed jobs again |
+| That it waited for a line of the log, in the job that installs and starts an installer | The app that the installer installs doesn't start on that system, so nothing is published. Fix what keeps it from starting, and push the fix: its run releases the version |
 | That a package's signature is not the key's, and that nothing is published | The private half in the secrets is not the pair of the public half in the settings. Set the secrets from the right file with `just update-secrets`, and run all of the run's jobs again, so that the builds sign with it. The public half stays as it is: an installed app takes no update that another key signed |
 
 ## What a release holds

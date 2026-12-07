@@ -58,6 +58,27 @@ The `startup` area's part of the shell holds the stream, as [On the device](plan
 
 Each half has one composition file beside its areas' directories, which names the areas and joins them (ARCH-12): `src-tauri/src/lib.rs` and `src/main.ts`.
 
+Around the areas' directories, the root of the repository holds:
+
+| Path | Holds |
+|---|---|
+| `src-tauri/` | The shell's crate: beside its code and its tests ([Tests](#tests)), the build's settings, the window's grants, the app's icons, and the bans that Clippy holds the crate to (CODE-07) |
+| `src/`, `index.html` | The window's code, and the page that it is drawn in |
+| `tests/` | The app tests, and what the tests share ([Tests](#tests)) |
+| `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
+| `tools/` | What the tasks need on Linux: the system's packages, and the image that holds them |
+| `justfile` | Every task of the repository (OPS-01) |
+| `Cargo.toml`, `Cargo.lock` | The workspace of the Rust crates, with each dependency's version and the lints, and its lock file (CODE-01, CODE-10) |
+| `rust-toolchain.toml`, `.node-version` | The pinned toolchains (CODE-01) |
+| `rustfmt.toml`, `clippy.toml`, `deny.toml` | The settings of the formatter, of Clippy, and of the check of the crates' licenses, sources and bans |
+| `about.toml`, `about.hbs` | The settings and the form of the license notices that an installer carries (CODE-12) |
+| `advisories.json` | The advisories that don't touch the app, each with its reason (SEC-12) |
+| `package.json`, `package-lock.json` | The window's packages, and their lock file (CODE-01) |
+| `tsconfig.json`, `vite.config.ts`, `biome.json` | The settings of the TypeScript compiler, of the window's build and its tests, and of the window's formatter and linter |
+| `docs/`, `README.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`, `.claude/` | The documents (DOC-05) |
+| `.github/` | CI's workflow, and the action that sets a runner up |
+| `.gitattributes`, `.gitignore` | How git checks the files out, and what it leaves out of the repository |
+
 An area's part of the shell joins the app as a Tauri plugin named for the area, so a command of the area is `plugin:<area>|<command>`, with a permission of its own (SEC-04). What the shell reaches of the system, such as the standard output, the passing of time and the installing of an update, is behind one trait, `Device`, in `src-tauri/src/shell/`, which a shell test stands in for (TEST-03).
 
 The areas in the two halves:
@@ -164,6 +185,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
+| `tests/app/released/` | The check of a release's installer, which the release job runs on each system (OPS-03) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
 | `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, and the wait for what a test expects (TEST-05) |
 

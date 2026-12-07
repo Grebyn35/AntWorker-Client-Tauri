@@ -1,5 +1,6 @@
 //! What the built app does by itself at its start, read from its log file: where the file is,
-//! and that a build that no installer installed asks for no update.
+//! that the window's code started, and that a build that no installer installed asks for no
+//! update.
 
 #[cfg(target_os = "linux")]
 use app_support::identifier;
@@ -34,6 +35,18 @@ fn shell_006_on_linux_the_log_file_is_in_the_directory_that_xdg_data_home_names(
         !app.log_file().exists(),
         "no log file is in the home directory"
     );
+    drop(running);
+}
+
+#[test]
+fn shell_018_the_windows_start_is_a_line_of_the_log_as_the_windows() {
+    let app = App::built();
+
+    let running = app.start();
+    let started = app.wait_for_lines("window.started", 1);
+
+    assert_eq!(started[0]["half"], "window");
+    assert_eq!(started[0]["level"], "info");
     drop(running);
 }
 

@@ -11,6 +11,7 @@ afterEach(removeStandInShell);
 function started(ready: { version: string } | null): { shell: StandInShell; root: HTMLElement } {
   const shell = new StandInShell();
   shell.answer('update_status', () => ready);
+  shell.answer('log', () => null);
   const { page, root } = testPage();
   start(page, root);
   return { shell, root };

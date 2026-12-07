@@ -13,5 +13,5 @@ mod press;
 pub use app::{App, Running, identifier, product_name, updates_port, wait_for};
 pub use dev::{Dev, dev_server_port};
 pub use driver::Driver;
-pub use installed::{Builds, Installed, end_all};
+pub use installed::{Builds, Installed, Release, end_all};
 pub use press::Pressing;

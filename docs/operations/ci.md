@@ -32,13 +32,15 @@ just dev
 
 `just setup` first checks the machine: it fails, and names what it found, where Rust or Node.js is not the pinned version, or, on Linux, where `pkg-config` doesn't find a library that the shell builds against. It then installs the tools that the tasks use, each at the version that the `justfile` names, and the window's packages as `package-lock.json` names them. The tools are built from their source the first time, which takes most of the task's time on a new machine.
 
+After a pull that moved a tool's version in the `justfile`, or `package-lock.json`, the machine is behind what the repository pins. `just dev` and `just checks` then fail before they do anything else: they name what is behind, and `just setup`, which installs it again (OPS-02).
+
 The tasks that build keep the build's directory, `target/`, within a size (OPS-06): past it, the next such task removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
 
 ## What CI runs
 
-`.github/workflows/ci.yml` runs on every push and every pull request. What its jobs build and check, they do by tasks (CODE-03), after `.github/actions/setup` has installed what the list above names and run `just setup`:
+`.github/workflows/ci.yml` runs on every pull request, and on every push to `main`. What its jobs build and check, they do by tasks (CODE-03), after `.github/actions/setup` has installed what the list above names and run `just setup`:
 
 | Job | Runs on | Tasks |
 |---|---|---|
@@ -50,7 +52,9 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 
 In a run on `main`, the release job follows once these jobs have passed ([Releases](releases.md#what-the-run-does)).
 
-A newer push to a branch or to a pull request replaces its run. A run on `main` that has started finishes, since it may be releasing, and a newer push replaces a run on `main` that still waits.
+A newer push to a pull request replaces its run. A run on `main` that has started finishes, since it may be releasing, and a newer push replaces a run on `main` that still waits.
+
+A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
 
 The tests of the three levels are where [the architecture](../architecture.md#tests) says. The app tests run one at a time, since each takes the driver's one port. The ones that read the window through a driver run on Linux alone (ADR-0021).
 

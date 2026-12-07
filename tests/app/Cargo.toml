@@ -28,3 +28,7 @@ path = "installed/main.rs"
 [[test]]
 name = "dev"
 path = "dev/main.rs"
+
+[[test]]
+name = "released"
+path = "released/main.rs"

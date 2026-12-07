@@ -19,9 +19,20 @@ The repository in which a desktop client for workspace-based products is built, 
 - [CLAUDE.md](CLAUDE.md): the rules of how a working session works, for Claude Code.
 - [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.
 
+## Quickstart
+
+A machine needs Rust, through rustup, the Node.js that `.node-version` pins, and [just](https://github.com/casey/just). [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists what else it needs for its system. The first tasks:
+
+```
+just          # lists the tasks, by group, each with a line of what it does
+just setup    # checks the machine, then installs the tools and the window's packages
+just dev      # runs the app from the working tree
+just checks   # runs every check that needs no built app
+```
+
 ## Starting a product
 
-No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far: its name, its icon and the key of its updates. [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) says what a machine needs, and which two tasks take a clone to the running app.
+No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far: its name, its icon and the key of its updates.
 
 ## License and suggestions
 

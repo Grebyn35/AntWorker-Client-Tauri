@@ -41,6 +41,11 @@ packages:
 check-machine:
     {{ xtask }} setup
 
+# Fails where a tool of the tasks, or the window's packages, on this machine are not what the justfile and package-lock.json pin, as after a pull that moved a pin (OPS-02).
+[private]
+check-installed:
+    {{ xtask }} installed
+
 # Removes the build's directory, target/, once it holds more than the limit above, so that the build after it starts afresh (OPS-06): Cargo keeps what every earlier set of dependencies and settings built, and removes none of it.
 [unix]
 [private]
@@ -65,7 +70,7 @@ tools:
 
 # Runs the app from the working tree, with the window served by a development server.
 [group('develop')]
-dev: bound-build
+dev: check-installed bound-build
     {{ tauri }} dev
 
 # Formats the code of both halves.
@@ -114,7 +119,7 @@ in-container *task:
 
 # Runs every check that needs no built app: the formatters, the lints, the repository's files, the licenses, and the tests of `just test`.
 [group('check')]
-checks: fmt-check lint check-doc-links check-repository licenses test
+checks: check-installed fmt-check lint check-doc-links check-repository licenses test
 
 # Runs what CI's jobs run on a push, on this system: the checks, the advisories, the app tests, the app from the working tree, the check of an update, and a renamed copy.
 [group('check')]
@@ -130,7 +135,7 @@ fmt-check:
 [group('check')]
 lint: bound-build
     cargo clippy --locked --workspace --all-targets -- -D warnings
-    npx --no tsc --noEmit
+    npx --no -- tsc --noEmit
     npx --no biome lint --error-on-warnings .
 
 # Fails on a doc comment's link to an item that rustdoc can't resolve (DOC-12).
@@ -209,6 +214,11 @@ release-ready:
 [private]
 release-build:
     {{ xtask }} release-build
+
+# In a run of CI that releases: installs this system's installer of the release as a person does, starts the app, and fails unless its log names its start as the release's version (OPS-03).
+[private]
+release-check:
+    cargo test --locked --package app-tests --test released -- --test-threads=1
 
 # In a run of CI that releases: checks the packages of every system, and publishes the release under its tag.
 [private]

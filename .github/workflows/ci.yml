@@ -1,19 +1,20 @@
-# Runs the repository's tasks on each push and each pull request (CODE-03): the checks, the
-# checks of a renamed copy, and on each system that the client is built for, the tests, the app
-# tests, the app from the working tree, and the check of an installed app's update. A run on
-# main whose every job passed then releases the version that a commit asks for, if one does
-# (OPS-03). docs/operations/ci.md and docs/operations/releases.md describe both.
+# Runs the repository's tasks on each pull request and on each push to main (CODE-03): the
+# checks, the checks of a renamed copy, and on each system that the client is built for, the
+# tests, the app tests, the app from the working tree, and the check of an installed app's
+# update. A run on main whose every job passed then releases the version that a commit asks
+# for, if one does (OPS-03). docs/operations/ci.md and docs/operations/releases.md describe both.
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
-# A newer push to a branch or to a pull request replaces its run. A run on main that has started
-# finishes, since it may be releasing, and a newer push replaces a run that still waits.
+# A newer push to a pull request replaces its run. A run on main that has started finishes,
+# since it may be releasing, and a newer push replaces a run that still waits.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -106,10 +107,29 @@ jobs:
           path: target/release-files/
           if-no-files-found: error
 
+  # Each system's installer is installed and started on a runner that didn't build it, so that
+  # nothing is published that doesn't start.
+  release-check:
+    name: Release, installed and started on ${{ matrix.system }}
+    needs: [release-ready, release-build]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        system: [ubuntu-22.04, windows-2025, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files-${{ matrix.system }}
+          path: target/release-files/
+      - run: just release-check
+
   # This job makes the release's tag, with the release.
   release-publish:
     name: Release, published
-    needs: [release-ready, release-build]
+    needs: [release-ready, release-build, release-check]
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     permissions:

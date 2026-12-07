@@ -85,6 +85,8 @@ fn log_file(identifier: &str, home: &Path) -> PathBuf {
 /// A build of the app, and what a test gives its environment.
 pub struct App {
     program: PathBuf,
+    /// The identifier that the systems know the build by, which names where its log file is.
+    identifier: String,
     /// The directory that the app takes for the person's own, where a test can give it one:
     /// on Linux it is a directory of the test's own, and elsewhere the system's.
     home: PathBuf,
@@ -108,13 +110,23 @@ impl App {
         Self::at(repository().join("target/debug").join(name))
     }
 
-    /// The app at `program`.
+    /// The app at `program`, a build of the tests, which the systems know by [`identifier`].
     ///
     /// # Panics
     ///
     /// Panics where no file is there.
     #[must_use]
     pub fn at(program: PathBuf) -> Self {
+        Self::known_as(program, identifier())
+    }
+
+    /// The app at `program`, which the systems know by `identifier`.
+    ///
+    /// # Panics
+    ///
+    /// Panics where no file is there.
+    #[must_use]
+    pub fn known_as(program: PathBuf, identifier: String) -> Self {
         assert!(
             program.is_file(),
             "the app is built at {}: run `just build-for-tests`",
@@ -129,6 +141,7 @@ impl App {
             ];
             return Self {
                 program,
+                identifier,
                 home,
                 _own_home: Some(own),
                 env,
@@ -144,6 +157,7 @@ impl App {
         );
         let app = Self {
             program,
+            identifier,
             home,
             _own_home: None,
             env: Vec::new(),
@@ -179,7 +193,7 @@ impl App {
     /// Where this app keeps its log file.
     #[must_use]
     pub fn log_file(&self) -> PathBuf {
-        log_file(&identifier(), &self.home)
+        log_file(&self.identifier, &self.home)
     }
 
     /// The lines of the log file, each as the JSON that it is.

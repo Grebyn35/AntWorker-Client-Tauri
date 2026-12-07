@@ -1,12 +1,12 @@
 //! The builds that the check of an update installs and serves, which `just update-check` makes,
-//! and the system's way to install one.
+//! the installer of a release, which the release job builds, and the system's way to install one.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
 
-use crate::app::{App, repository};
+use crate::app::{App, identifier, repository, settings};
 
 /// What `just update-check` built: an older version as this system's installer, and a newer
 /// one as the package that an installed app updates to, signed with a key of the check's own.
@@ -57,6 +57,70 @@ impl Builds {
     }
 }
 
+/// The installer of a release for this system, as the release job's build left it in
+/// `target/release-files/`, with what the release's settings and its manifest say of the app.
+pub struct Release {
+    /// The product's name.
+    pub name: String,
+    /// The identifier that the systems know the app by.
+    pub identifier: String,
+    /// The version that the release's commit gives the app.
+    pub version: String,
+    /// The release's installer for this system.
+    pub installer: PathBuf,
+}
+
+impl Release {
+    /// Reads what the release job's build left.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `target/release-files/` holds other than one installer of this system, or
+    /// the settings or the manifest lack what is read of them.
+    #[must_use]
+    pub fn read() -> Self {
+        let ending = if cfg!(windows) {
+            "-setup.exe"
+        } else if cfg!(target_os = "macos") {
+            ".dmg"
+        } else {
+            ".AppImage"
+        };
+        let files = repository().join("target/release-files");
+        let installers: Vec<PathBuf> = std::fs::read_dir(&files)
+            .expect("the release's files are there: the release job's build makes them")
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.to_string_lossy().ends_with(ending))
+            .collect();
+        let [installer] = installers.as_slice() else {
+            panic!(
+                "{} holds {} files that end with {ending}, and one is expected",
+                files.display(),
+                installers.len()
+            );
+        };
+        let settings = settings();
+        let text = |name: &str| {
+            settings[name]
+                .as_str()
+                .unwrap_or_else(|| panic!("the app's settings name {name}"))
+                .to_owned()
+        };
+        let version = include_str!("../../../src-tauri/Cargo.toml")
+            .lines()
+            .find_map(|line| line.strip_prefix("version = \""))
+            .and_then(|rest| rest.strip_suffix('"'))
+            .expect("the shell's manifest names the app's version");
+        Self {
+            name: text("productName"),
+            identifier: text("identifier"),
+            version: version.to_owned(),
+            installer: installer.clone(),
+        }
+    }
+}
+
 /// An app that the system's installer installed, which is removed when this is dropped.
 pub struct Installed {
     /// The installed app.
@@ -83,7 +147,21 @@ impl Installed {
     /// Panics where the system's installer fails.
     #[must_use]
     pub fn install(builds: &Builds) -> Self {
-        install(builds)
+        install(&builds.older_installer, &builds.name, identifier())
+    }
+
+    /// Installs the release's installer as a person does on this system.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the system's installer fails.
+    #[must_use]
+    pub fn install_release(release: &Release) -> Self {
+        install(
+            &release.installer,
+            &release.name,
+            release.identifier.clone(),
+        )
     }
 
     /// The directory of what the app carries beside its program.
@@ -107,27 +185,31 @@ impl Installed {
     }
 }
 
+/// Installs `installer`, the installer of an app whose name is `name`, which the systems know
+/// by `identifier`.
 #[cfg(target_os = "linux")]
-fn install(builds: &Builds) -> Installed {
+fn install(installer: &Path, _name: &str, identifier: String) -> Installed {
     use std::os::unix::fs::PermissionsExt;
 
     let own = tempfile::tempdir().expect("the system gives a temporary directory");
     let program = own.path().join("installed.AppImage");
-    std::fs::copy(&builds.older_installer, &program).expect("the AppImage is copied");
+    std::fs::copy(installer, &program).expect("the AppImage is copied");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
         .expect("the AppImage may run");
     let resources = own.path().join("unpacked");
     std::fs::create_dir(&resources).expect("a directory to unpack into");
     Installed {
-        app: App::at(program),
+        app: App::known_as(program, identifier),
         resources,
         _own: Some(own),
         uninstaller: None,
     }
 }
 
+/// Installs `installer`, the installer of an app whose name is `name`, which the systems know
+/// by `identifier`.
 #[cfg(target_os = "macos")]
-fn install(builds: &Builds) -> Installed {
+fn install(installer: &Path, name: &str, identifier: String) -> Installed {
     let own = tempfile::tempdir().expect("the system gives a temporary directory");
     // The system's temporary directory is reached through a link, and Tauri's updater refuses
     // to read the app's own place through one, so the app is put at the path behind the link.
@@ -141,8 +223,8 @@ fn install(builds: &Builds) -> Installed {
     run(Command::new("hdiutil")
         .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
         .arg(&mount)
-        .arg(&builds.older_installer));
-    let bundle = format!("{}.app", builds.name);
+        .arg(installer));
+    let bundle = format!("{name}.app");
     run(Command::new("cp")
         .arg("-R")
         .arg(mount.join(&bundle))
@@ -151,24 +233,26 @@ fn install(builds: &Builds) -> Installed {
     let bundle = applications.join(bundle);
     let program = bundle.join("Contents/MacOS/client");
     Installed {
-        app: App::at(program),
+        app: App::known_as(program, identifier),
         resources: bundle.join("Contents/Resources"),
         _own: Some(own),
         uninstaller: None,
     }
 }
 
+/// Installs `installer`, the installer of an app whose name is `name`, which the systems know
+/// by `identifier`.
 #[cfg(windows)]
-fn install(builds: &Builds) -> Installed {
+fn install(installer: &Path, name: &str, identifier: String) -> Installed {
     // `/S` installs without a window, for the person's account alone, as the setup program is built.
-    run(Command::new(&builds.older_installer).arg("/S"));
+    run(Command::new(installer).arg("/S"));
     let local = PathBuf::from(
         std::env::var_os("LOCALAPPDATA")
             .expect("the system names the person's local application data"),
     );
-    let directory = local.join(&builds.name);
+    let directory = local.join(name);
     Installed {
-        app: App::at(directory.join("client.exe")),
+        app: App::known_as(directory.join("client.exe"), identifier),
         resources: directory.clone(),
         _own: None,
         uninstaller: Some(directory.join("uninstall.exe")),
