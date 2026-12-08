@@ -61,7 +61,7 @@ The task makes the key, sets the two secrets of the repository on GitHub that ho
 
 These are kept outside the repository, so a person sets them by hand (OPS-01):
 
-- The two secrets of the key of the updates, where `just update-key` could not set them ([Making the key](../operations/updates.md#making-the-key)).
+- The two secrets of the key of the updates, where `just update-key` could not set them and `just update-secrets` can't either, since GitHub's command line is not on the machine ([Making the key](../operations/updates.md#making-the-key)).
 - The secrets of a certificate for Windows or for macOS, where the product has one ([Signatures](../operations/releases.md#signatures)). Without one, the installers carry no certificate's signature (ADR-0008).
 - The private reporting of vulnerabilities, where the product's `SECURITY.md` names it as the way to report one.
 

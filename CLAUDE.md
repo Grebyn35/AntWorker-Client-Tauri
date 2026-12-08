@@ -83,7 +83,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just check-rename` | Shows that a copy of the repository that `just rename` renamed passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
 | `just dev` | Runs the app from the working tree |
 | `just build` | Builds this system's installer |
-| `just release` | Shows the latest release and the versions that can come next. With a version, it asks for that release, which only the owner starts |
+| `just release` | Shows what OPS-03 says it shows without a version, such as the versions that can come next. With a version, it asks for that release, which only the owner starts |
 | `just update-key` | Makes the key that signs a product's updates, and sets the repository's two secrets from it. Its owner runs it, on a machine of their own, and no working session runs it or `just update-secrets` (ADR-0009) |
 
 A working session runs `just checks` before each commit. The push's run of CI stands in for a local `just ci`, by the owner's choice: it runs the same tasks, on each system that [docs/operations/ci.md](docs/operations/ci.md#what-ci-runs) names, where a machine shows its own. The working session watches that run to its end, and fixes what it fails on in a commit of its own. A change of what `just app-test`, `just dev-check`, `just update-check` or `just check-rename` itself runs, such as the code of the update's check, runs that task on the machine before its push.

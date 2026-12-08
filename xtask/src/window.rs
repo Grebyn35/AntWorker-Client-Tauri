@@ -34,7 +34,8 @@ const MARKUP_WORDS: [&str; 9] = [
 /// of the sets. It also fails on a permission that holds no `:allow-`.
 ///
 /// For the markup it fails on each line of a `.ts` file under `src/` that holds one of
-/// [`MARKUP_WORDS`].
+/// [`MARKUP_WORDS`], on each directory under `src/`, and `src/` itself, that can't be read, and
+/// on each `.ts` file under `src/` that can't be read or isn't UTF-8.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let sets = [
@@ -179,26 +180,46 @@ fn sent(root: &Path) -> Result<BTreeSet<String>, String> {
 }
 
 /// Adds a failure for each line of a `.ts` file under `directory` that holds a word of
-/// [`MARKUP_WORDS`].
+/// [`MARKUP_WORDS`], for each directory there, `directory` among them, that can't be read, and
+/// for each `.ts` file there that can't be read or isn't UTF-8.
 fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return;
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(Failure::file(
+                &relative(directory, root),
+                format!("the directory can't be read: {error}"),
+            ));
+            return;
+        }
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for entry in entries {
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => {
+                failures.push(Failure::file(
+                    &relative(directory, root),
+                    format!("the directory can't be read: {error}"),
+                ));
+                continue;
+            }
+        };
         if path.is_dir() {
             markup(&path, root, failures);
-        } else if path.extension().is_some_and(|extension| extension == "ts")
-            && let Ok(text) = fs::read_to_string(&path)
-        {
+        } else if path.extension().is_some_and(|extension| extension == "ts") {
+            let file = relative(&path, root);
+            let text = match fs::read_to_string(&path) {
+                Ok(text) => text,
+                Err(error) => {
+                    failures.push(Failure::file(
+                        &file,
+                        format!("can't be read as text: {error}"),
+                    ));
+                    continue;
+                }
+            };
             for (number, line) in text.lines().enumerate() {
                 if let Some(word) = MARKUP_WORDS.iter().find(|word| line.contains(**word)) {
-                    let file = path
-                        .strip_prefix(root)
-                        .unwrap_or(&path)
-                        .display()
-                        .to_string()
-                        .replace('\\', "/");
                     failures.push(Failure::at(
                         &file,
                         number + 1,
@@ -208,6 +229,15 @@ fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
             }
         }
     }
+}
+
+/// The path of `path` from `root`, with `/` between its parts.
+fn relative(path: &Path, root: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .display()
+        .to_string()
+        .replace('\\', "/")
 }
 
 #[cfg(test)]
@@ -301,6 +331,37 @@ mod tests {
             failures[1]
                 .to_string()
                 .starts_with("src/shell/page.ts:3: `new Function`")
+        );
+    }
+
+    #[test]
+    fn sec_05_a_file_of_the_window_that_is_no_text_fails() {
+        let tree = repository("", "", "", "");
+        tree.write_bytes("src/shell/page.ts", b"element.innerHTML = name;\n\xff\n");
+
+        let failures = check(tree.root());
+
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        assert!(
+            failures[0]
+                .to_string()
+                .starts_with("src/shell/page.ts: can't be read as text: "),
+            "{failures:?}"
+        );
+    }
+
+    #[test]
+    fn sec_05_a_directory_of_the_window_that_cant_be_read_fails() {
+        let tree = repository("", "", "", "");
+        fs::remove_dir_all(tree.root().join("src")).expect("the directory is removed");
+
+        let failures = check(tree.root());
+
+        assert!(
+            failures.iter().any(|failure| failure
+                .to_string()
+                .starts_with("src: the directory can't be read: ")),
+            "{failures:?}"
         );
     }
 

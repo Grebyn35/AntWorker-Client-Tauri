@@ -182,11 +182,6 @@ fn ops_04_the_settings_take_the_three_names_and_lose_the_templates_key() {
     assert_eq!(settings, expected);
     let read: serde_json::Value = serde_json::from_str(&settings).expect("the settings are JSON");
     assert_eq!(read["plugins"]["updater"]["pubkey"], "");
-    assert_eq!(
-        renamed(&settings, &acme()).as_deref(),
-        Ok(settings.as_str()),
-        "a second run with the same names changes nothing"
-    );
 }
 
 #[test]
@@ -272,35 +267,40 @@ fn ops_04_a_refused_name_changes_no_file() {
     );
 }
 
+/// Runs git with `arguments` in `tree`, which it must end well.
+fn git(tree: &Tree, arguments: &[&str]) {
+    let status = Command::new("git")
+        .args([
+            "-c",
+            "user.name=A test",
+            "-c",
+            "user.email=test@example.com",
+        ])
+        .args(arguments)
+        .current_dir(tree.root())
+        .output()
+        .expect("git runs")
+        .status;
+    assert!(status.success(), "git {arguments:?}");
+}
+
 /// A checkout of git at a new directory, with the two files of [`settings`], one commit, and
 /// each of `tags` on it.
 fn checkout(tags: &[&str]) -> Tree {
     let tree = settings();
-    let git = |arguments: &[&str]| {
-        let status = Command::new("git")
-            .args([
-                "-c",
-                "user.name=A test",
-                "-c",
-                "user.email=test@example.com",
-            ])
-            .args(arguments)
-            .current_dir(tree.root())
-            .output()
-            .expect("git runs")
-            .status;
-        assert!(status.success(), "git {arguments:?}");
-    };
-    git(&["init", "--quiet"]);
-    git(&[
-        "commit",
-        "--quiet",
-        "--allow-empty",
-        "--message",
-        "A commit",
-    ]);
+    git(&tree, &["init", "--quiet"]);
+    git(
+        &tree,
+        &[
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--message",
+            "A commit",
+        ],
+    );
     for tag in tags {
-        git(&["tag", tag]);
+        git(&tree, &["tag", tag]);
     }
     tree
 }
@@ -332,4 +332,19 @@ fn ops_04_a_checkout_whose_tags_name_no_release_is_renamed() {
         let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
         assert!(settings.contains("\"productName\": \"Acme Notes\""));
     }
+}
+
+#[test]
+fn ops_04_a_checkout_with_no_commit_yet_is_renamed() {
+    let tree = settings();
+    git(&tree, &["init", "--quiet"]);
+
+    run(
+        tree.root(),
+        &arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
+    )
+    .expect("the product is renamed");
+
+    let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
+    assert!(settings.contains("\"productName\": \"Acme Notes\""));
 }

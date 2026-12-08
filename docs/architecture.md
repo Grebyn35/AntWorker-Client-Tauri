@@ -187,9 +187,9 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `tests/app/released/` | The check of a release's installer, which the release job runs on each system (OPS-03) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
-| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, and the wait for what a test expects (TEST-05) |
+| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the reading of the log file, and the wait for what a test expects (TEST-05) |
 
-An app test that reads the window does so through the system's driver for its webview, and runs on Linux, where that driver opens a session with the app (ADR-0021).
+An app test that reads the window through the system's driver for its webview runs on Linux, where that driver opens a session with the app, and the check of an update presses its button through the system's accessibility interface on macOS and on Windows (ADR-0021).
 
 The repository's checks are a program of their own, in `xtask/`, and each check has the tests that prove the rule that it holds. [docs/operations/ci.md](operations/ci.md#what-ci-runs) names the tasks that run the tests and the checks.
 
@@ -211,7 +211,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Content policy | What the build tells the window about where it may load scripts, styles, typefaces and pictures from |
 | Contract | The OpenAPI document `openapi.json` that an API publishes: its operations, with their requests, answers and error codes, and the frames of its stream (ADR-0002) |
 | Copy of the contract | The contract as the repository holds it, in `contract/`, which says what the client may use of an API |
-| Development build | A build that no person installs: one that a developer runs while working on the client, or that a test or a check runs |
+| Development build | A build that no person installs: one that a developer runs while working on the client, or that a test or a check runs, but for the check of a release's installer, which runs the release's own (OPS-03) |
 | Device token | A value that the API returns to a registration or a sign-in, which the app keeps and sends with a later sign-in |
 | Failure | How a request ends for the window when it doesn't succeed, in one of the three kinds that ARCH-05 names |
 | Feature | A part of what an API offers that a deployment may be without, which the capabilities name as on or off |

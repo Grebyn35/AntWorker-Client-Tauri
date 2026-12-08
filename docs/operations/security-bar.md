@@ -30,7 +30,7 @@ The requirements' own texts are in the standard, which is published under a lice
 | V2.3.6 | An installer that asks for no more privilege than it needs | On Windows the setup program installs for the person's account alone, and asks for no administrator (`src-tauri/tauri.conf.json`). The disk image and the `.AppImage` install by a copy |
 | V2.4.1 | The least privileges that the app needs | The app runs as the person, and asks for no more |
 | V2.4.2 | Not all three at once: input from outside, a language without memory safety, and no sandbox | CODE-06 for the shell. The window's page is drawn by the system's webview |
-| V2.4.3 | Files that only their owner may read or change | SHELL-006 for the log file, which is the one file that the app makes |
+| V2.4.3 | Files that only their owner may read or change | SHELL-006 for the log file, and for the file that takes its place when its oldest lines go, which are the files that the app makes |
 | V2.4.4 | Services and daemons under accounts of their own | Nothing of the client: it installs no service and no daemon |
 | V2.4.5 | Settings and local databases that other accounts can't change | Nothing of the client yet: it keeps no file of settings and no database |
 | V2.4.7 | Pipes and shared memory that other programs can't join | Nothing of the client's own: its two halves speak through the webview that the shell holds |

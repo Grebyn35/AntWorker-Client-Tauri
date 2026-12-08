@@ -1,10 +1,8 @@
 use test_support::SigningKey;
 
 use super::*;
-
-fn v(text: &str) -> Version {
-    text.parse().expect("a version")
-}
+use crate::fixture::Tree;
+use crate::release::version::v;
 
 const CHANGELOG: &str =
     "# Changelog\n\n## [Unreleased]\n\n## [1.4.0] - 2026-01-31\n\n### Upgrade notes\n\nNone.\n";
@@ -157,22 +155,19 @@ fn ops_03_a_release_asked_for_without_a_half_of_the_key_fails_the_run() {
 
 /// A directory with a package of each platform of [`PLATFORMS`], signed by `key` for `version`,
 /// and the file that names each.
-fn built(key: &SigningKey, version: &str) -> tempfile::TempDir {
-    let files = tempfile::tempdir().expect("a temporary directory");
+fn built(key: &SigningKey, version: &str) -> Tree {
+    let files = Tree::empty();
     for platform in PLATFORMS {
         let file = format!("Product_{version}_{platform}.package");
         let bytes = format!("the package of {platform}");
-        fs::write(files.path().join(&file), &bytes).expect("a file");
         let named = json!({
             "platform": platform,
             "package": file,
             "signature": key.sign(bytes.as_bytes(), version),
         });
-        fs::write(
-            files.path().join(format!("{platform}.json")),
-            named.to_string(),
-        )
-        .expect("a file");
+        files
+            .write(&file, &bytes)
+            .write(&format!("{platform}.json"), &named.to_string());
     }
     files
 }
@@ -182,10 +177,10 @@ fn ops_03_packages_of_every_system_signed_by_the_settings_key_pass_and_are_named
     let key = SigningKey::generate();
     let files = built(&key, "1.4.0");
 
-    let packages = packages(files.path()).expect("the packages");
+    let packages = packages(files.root()).expect("the packages");
 
     assert_eq!(
-        check(&packages, files.path(), &key.public(), "1.4.0"),
+        check(&packages, files.root(), &key.public(), "1.4.0"),
         Ok(())
     );
     let newest = newest(&packages, "1.4.0", "acme/notes", "v1.4.0");
@@ -209,10 +204,10 @@ fn ops_03_packages_of_every_system_signed_by_the_settings_key_pass_and_are_named
 fn ops_03_a_release_with_a_system_missing_is_not_published() {
     let key = SigningKey::generate();
     let files = built(&key, "1.4.0");
-    fs::remove_file(files.path().join("darwin-x86_64.json")).expect("the file is removed");
+    files.remove("darwin-x86_64.json");
 
-    let packages = packages(files.path()).expect("the packages");
-    let failed = check(&packages, files.path(), &key.public(), "1.4.0").unwrap_err();
+    let packages = packages(files.root()).expect("the packages");
+    let failed = check(&packages, files.root(), &key.public(), "1.4.0").unwrap_err();
 
     assert!(
         failed.contains("darwin-aarch64, linux-x86_64, windows-x86_64, and"),
@@ -225,8 +220,8 @@ fn ops_03_a_package_signed_by_another_key_than_the_settings_is_not_published() {
     let (key, other) = (SigningKey::generate(), SigningKey::generate());
     let files = built(&other, "1.4.0");
 
-    let packages = packages(files.path()).expect("the packages");
-    let failed = check(&packages, files.path(), &key.public(), "1.4.0").unwrap_err();
+    let packages = packages(files.root()).expect("the packages");
+    let failed = check(&packages, files.root(), &key.public(), "1.4.0").unwrap_err();
 
     assert!(failed.contains("nothing is published"), "{failed}");
 }
@@ -235,22 +230,22 @@ fn ops_03_a_package_signed_by_another_key_than_the_settings_is_not_published() {
 fn ops_03_a_signature_or_a_public_half_with_whitespace_around_it_is_not_published() {
     let key = SigningKey::generate();
     let files = built(&key, "1.4.0");
-    let named = files.path().join("linux-x86_64.json");
-    let mut held = json_of(&named).expect("the file that names the package");
+    let mut held =
+        json_of(&files.root().join("linux-x86_64.json")).expect("the file that names the package");
     held["signature"] = json!(format!("{}\n", held["signature"].as_str().expect("a text")));
-    fs::write(&named, held.to_string()).expect("a file");
+    files.write("linux-x86_64.json", &held.to_string());
 
-    let padded = packages(files.path()).expect("the packages");
-    let failed = check(&padded, files.path(), &key.public(), "1.4.0").unwrap_err();
+    let padded = packages(files.root()).expect("the packages");
+    let failed = check(&padded, files.root(), &key.public(), "1.4.0").unwrap_err();
     assert!(
         failed.contains("Product_1.4.0_linux-x86_64.package: the signature is no base64"),
         "{failed}"
     );
 
     let files = built(&key, "1.4.0");
-    let signed = packages(files.path()).expect("the packages");
+    let signed = packages(files.root()).expect("the packages");
     let public = format!("{}\n", key.public());
-    let failed = check(&signed, files.path(), &public, "1.4.0").unwrap_err();
+    let failed = check(&signed, files.root(), &public, "1.4.0").unwrap_err();
     assert!(
         failed.contains("the public half of the key is no base64"),
         "{failed}"
@@ -261,11 +256,10 @@ fn ops_03_a_signature_or_a_public_half_with_whitespace_around_it_is_not_publishe
 fn ops_03_a_package_signed_for_another_version_or_missing_is_not_published() {
     let key = SigningKey::generate();
     let files = built(&key, "1.4.0");
-    let packages = packages(files.path()).expect("the packages");
+    let packages = packages(files.root()).expect("the packages");
 
-    assert!(check(&packages, files.path(), &key.public(), "1.4.1").is_err());
+    assert!(check(&packages, files.root(), &key.public(), "1.4.1").is_err());
 
-    fs::remove_file(files.path().join("Product_1.4.0_linux-x86_64.package"))
-        .expect("the file is removed");
-    assert!(check(&packages, files.path(), &key.public(), "1.4.0").is_err());
+    files.remove("Product_1.4.0_linux-x86_64.package");
+    assert!(check(&packages, files.root(), &key.public(), "1.4.0").is_err());
 }

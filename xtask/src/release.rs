@@ -245,17 +245,26 @@ pub fn git(root: &Path, arguments: &[&str]) -> Result<String, String> {
     }
 }
 
-/// The versions that the repository's tags name, and the subjects of the commits since the
-/// latest of them, or of every commit where no tag names a version.
+/// The versions that the repository's tags name ([`Version::of_tag`]).
 ///
 /// # Errors
 ///
-/// Fails where git does.
-pub fn released(root: &Path) -> Result<(Vec<Version>, Vec<String>), String> {
-    let releases: Vec<Version> = git(root, &["tag", "--list", "v*"])?
+/// Fails where git can't list the tags.
+pub fn releases(root: &Path) -> Result<Vec<Version>, String> {
+    Ok(git(root, &["tag", "--list", "v*"])?
         .lines()
         .filter_map(Version::of_tag)
-        .collect();
+        .collect())
+}
+
+/// The versions that the repository's tags name ([`releases`]), and the subjects of the commits
+/// since the latest of them, or of every commit where no tag names a version.
+///
+/// # Errors
+///
+/// Fails where git does, as where the checkout has no commit yet.
+pub fn released(root: &Path) -> Result<(Vec<Version>, Vec<String>), String> {
+    let releases = releases(root)?;
     let since = releases
         .iter()
         .max()

@@ -16,8 +16,8 @@ const WHY: &str = "- Why: ";
 /// - each heading of level 3 that is not an ID, with the prefix of the file's row, `-` and
 ///   digits, then a space and a name;
 /// - a rule, the lines from such a heading to the next heading of level 1, 2 or 3, with no line
-///   outside a fenced code block that starts with [`WHY`] and more than spaces, or with no line
-///   but blank ones before its first such line;
+///   outside a fenced code block that starts with [`WHY`] and more than whitespace, or with no
+///   line but blank ones before its first such line;
 /// - a rule whose line after that one doesn't start with [`CHECK`] and a span of code font of a
 ///   kind of check ([`is_kind`]);
 /// - each line after that line of the rule that is neither blank nor starts with a space;

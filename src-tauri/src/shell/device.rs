@@ -1,5 +1,4 @@
-//! What the shell reaches of the system, behind one trait, which a shell test stands in for
-//! (TEST-03).
+//! What a shell test stands in for of the system, behind one trait (TEST-03).
 
 use std::future::Future;
 use std::io::{self, Write};
@@ -12,7 +11,9 @@ use tauri_plugin_updater::Update;
 
 use super::failure::FailureKind;
 
-/// What the shell reaches of the system.
+/// What a shell test stands in for of the system: the directory of the log, the standard
+/// output, the clock, whether an installer put the app on the device, and the install of an
+/// update with the opening of the app again.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -32,8 +33,8 @@ pub trait Device: Send + Sync + 'static {
     /// Completes once `time` has passed.
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>>;
 
-    /// Whether an installer put this app on the device. An app that none did, such as one that
-    /// a developer runs from the build's directory, has no installed app to update.
+    /// Whether an installer put this app on the device, as the system's device reads it from the
+    /// running program. An app that none did has no installed app to update.
     fn installed(&self) -> bool;
 
     /// Puts `package`, the package of `update`, in the place of the installed app. On Windows

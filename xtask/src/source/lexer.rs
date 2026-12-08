@@ -148,8 +148,9 @@ impl Lexer {
         self.out.comments.push(Comment { line, text });
     }
 
-    /// Reads a string's content after its opening `quote`, up to the `quote` that isn't preceded
-    /// by `\`, and the closing quote.
+    /// Reads a string's content after its opening `quote`, and its closing quote: the content takes
+    /// each `\` with the character after it, and ends at the first `quote` that no `\` took, as
+    /// the second `"` of `"\\"` is.
     fn quoted(&mut self, quote: char) -> String {
         let mut content = String::new();
         while let Some(c) = self.bump() {

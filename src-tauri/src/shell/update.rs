@@ -13,7 +13,8 @@ use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
 
-/// How long the app waits after it asked for a newer version before it asks again.
+/// How long the app waits after a check, with the download that it made, has ended, before it
+/// asks for a newer version again.
 pub const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 
 /// The name of the message that tells the window that an update is ready.

@@ -31,7 +31,7 @@ The first list that was made from that template took its groups and its largest 
 | `check-docs`, `check-test-map`, `check-pins`, `check-layout`, `check-deps` | `just check-repository`: the checks of the documents, of the map from behaviors and rules to tests, of the pins, of the layout with the uses between areas, and of the dependencies that no code names |
 | `check-doc-links` | `just check-doc-links` |
 | `check-openapi` | `just check-repository`: the check of the contract's coverage |
-| `check-shell` | None: the client holds no file of shell. The few lines of shell in two recipes of the `justfile` and in the steps of `.github/actions/setup` are read by no check |
+| `check-shell` | None: the client holds no file of shell. The few lines of shell in two recipes of the `justfile`, in the steps of `.github/actions/setup` and in the `RUN` lines of `tools/linux/Dockerfile` are read by no check |
 | The eleven checks of a server's code, its database and its telemetry | None. The client's own are the checks of the window's limits and of the build's settings, in `just check-repository` |
 | `rename`, `check-rename` | The same |
 | `new-module`, `check-new-module` | The plan's sixth step, whose line is Adding an area |
@@ -44,7 +44,7 @@ The first list that was made from that template took its groups and its largest 
 | `release`, and the two tasks by which CI publishes and releases | `just release`, and the release job's four tasks |
 | `verify-release` | `just release-check`, in the release job, which installs and starts each system's installer before anything is published. The release job also checks each package's signature before it publishes, and an installed app checks each update |
 | The fourteen tasks that operate a server | None: the client has no server |
-| The task that removes the build's directory beyond a size | The same, before each task that builds, at a size of the client's own (OPS-06) |
+| The task that removes the build's directory beyond a size | The same, before each task that OPS-06 names, at a size of the client's own |
 | The weekly scan of what is published | The plan's last step, whose line is Advisories between pushes |
 | The weekly list of the vulnerabilities in other makers' images | None: the client runs no image of another maker |
 
@@ -91,7 +91,7 @@ The alternatives were:
 
 - **The plan lists what is done with the repository,** in a table With the repository, as it lists what the app does on the device. A line says what a step must build, which step, and which document is its home, and it leaves the table in the change that builds it.
 - **What is done with the repository is a task of the `justfile`,** with its section in `docs/operations/` or `docs/guides/`, in the change that brings what it is done to. OPS-01 says what a person still does by hand. The tasks are in groups, which `just` lists.
-- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-06 for what the tasks leave in the build's directory, OPS-03 for a release, OPS-04 for a product's name, and OPS-05 for the key of its updates.
+- **A rule file, `OPS`, holds that side:** OPS-01 for the tasks, OPS-02 for a machine's setup, OPS-06 for what the tasks leave in the build's directory, OPS-03 for a release, OPS-04 for a product's name, OPS-05 for the key of its updates, and OPS-07 for what a release reads that the releases before it kept on the device.
 - **A machine is set up by one task, which checks it first,** and a check of CI runs the app from the working tree on each system.
 - **A release is asked for by `just release`, and made by the run of CI on `main` that passed,** where a commit since the latest release asks for it. A tag starts no release: the run makes the tag. The run publishes nothing that an installed app would refuse: before it publishes, it checks each system's package against the public half of the key in the build's settings, as the updater does. It publishes nothing that doesn't start either: it first installs each system's installer on a runner of that system, and starts the app.
 - **A product is named by `just rename`,** and a check of CI shows that a renamed copy passes the checks and the app tests. The task refuses once a tag names a release, for what the run above showed. `just icons` makes the icons from the one picture that a product replaces.
@@ -129,7 +129,7 @@ These were read and left out:
 - **Signing for Windows by another way than a certificate's file,** such as a key in hardware or a service that signs, each of which a product sets as a command of its own in the build's settings.
 - **What a product may set of its installers,** such as their languages, a disk image's look, an install for every account of a machine, and a setup program that carries the webview: each is a setting of the build that nothing in the template shows.
 
-Whether the `.AppImage` carries a signature of its own, beside the updater's, is the owner's to decide before the plan's last step ([the coverage map](../coverage.md)): Tauri's page on signing for Linux says of it: "The signature is not verified", by the `.AppImage` or by anything that starts it.
+Whether the `.AppImage` carries a signature of its own, beside the updater's, is the owner's to decide in the plan's last step ([the coverage map](../coverage.md)): Tauri's page on signing for Linux says of it: "The signature is not verified", by the `.AppImage` or by anything that starts it.
 
 ## Consequences
 

@@ -36,6 +36,7 @@ struct State {
     /// The version and the package of each update that the shell gave to install.
     installs: Vec<(String, Vec<u8>)>,
     install_fails: bool,
+    print_fails: bool,
     restarts: usize,
 }
 
@@ -62,6 +63,11 @@ impl TestDevice {
     /// The lines that the shell wrote to the standard output.
     pub fn printed(&self) -> Vec<String> {
         self.state().printed.clone()
+    }
+
+    /// Makes each write to the standard output from here on fail.
+    pub fn fail_prints(&self) {
+        self.state().print_fails = true;
     }
 
     /// Waits until the shell waits for a length of time, and gives that length.
@@ -104,7 +110,11 @@ impl Device for TestDevice {
     }
 
     fn print(&self, line: &str) -> Result<(), FailureKind> {
-        self.state().printed.push(line.to_owned());
+        let mut state = self.state();
+        if state.print_fails {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        state.printed.push(line.to_owned());
         Ok(())
     }
 

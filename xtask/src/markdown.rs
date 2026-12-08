@@ -207,8 +207,9 @@ pub struct Link<'a> {
 
 /// The links of `text` outside its code font: each `[text](target)`, an image `![text](target)`
 /// among them, and one that stands in another's text or in other brackets too, with the target
-/// that follows `(` up to a space or the `)` that closes it, or that `<` and `>` enclose; and a
-/// definition `[label]: target` at the line's start.
+/// that follows `(` up to a space or the `)` that closes it, or that `<` and `>` enclose, where a
+/// `)` outside code font stands after the target; and a definition `[label]: target` at the
+/// line's start.
 pub fn links(text: &str) -> Vec<Link<'_>> {
     let masked = without_code(text);
     let bytes = masked.as_bytes();
@@ -288,7 +289,7 @@ fn destination(bytes: &[u8], from: usize) -> Option<(usize, usize)> {
     }
     if bytes.get(start) == Some(&b'<') {
         let end = start + 1 + bytes[start + 1..].iter().position(|&b| b == b'>')?;
-        return Some((start + 1, end));
+        return bytes[end..].contains(&b')').then_some((start + 1, end));
     }
     let mut depth = 0usize;
     let mut end = start;
@@ -324,7 +325,8 @@ pub struct Row {
     pub cells: Vec<String>,
 }
 
-/// The tables of `lines`: each run of lines, outside fenced code blocks, that start with `|`.
+/// The tables of `lines`: each run of lines, outside fenced code blocks, whose first character
+/// other than whitespace is `|`.
 ///
 /// # Errors
 ///

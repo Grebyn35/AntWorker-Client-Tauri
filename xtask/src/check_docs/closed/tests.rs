@@ -70,6 +70,31 @@ fn doc_05_a_markdown_file_outside_the_list_fails() {
 }
 
 #[test]
+fn doc_05_a_listed_file_whose_name_ends_with_md_in_another_case_fails() {
+    let tree = Tree::empty();
+    for path in [
+        "docs/guides/Setup.MD",
+        "docs/adr/0005-x.MD",
+        ".claude/skills/a/SKILL.Md",
+        "design/README.mD",
+    ] {
+        tree.write(path, "");
+    }
+    tree.write("design/export/NOTES.MD", "")
+        .write("docs/guides/setup.md", "");
+    let message = "a document whose name ends with `.md` in other than lowercase, which no check of the documents reads (DOC-05)";
+    assert_failures(
+        &run(&tree),
+        &[
+            &format!("docs/guides/Setup.MD: {message}"),
+            &format!("docs/adr/0005-x.MD: {message}"),
+            &format!(".claude/skills/a/SKILL.Md: {message}"),
+            &format!("design/README.mD: {message}"),
+        ],
+    );
+}
+
+#[test]
 fn doc_05_others_texts_under_design_are_no_documents_that_the_checks_read() {
     assert!(is_document("design/README.md"));
     assert!(is_document(".claude/skills/x/SKILL.md"));

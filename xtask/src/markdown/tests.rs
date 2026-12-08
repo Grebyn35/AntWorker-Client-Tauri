@@ -171,6 +171,10 @@ fn doc_12_what_is_no_link_is_not_read() {
     assert!(targets("[a] (b.md) - [ ] [x]").is_empty());
     assert!(targets("[a](b.md").is_empty(), "a link that no `)` closes");
     assert!(
+        targets("[a](<b.md>").is_empty(),
+        "a link whose target `<` and `>` enclose, and that no `)` closes"
+    );
+    assert!(
         targets("text [ref]: x").is_empty(),
         "a definition starts its line"
     );

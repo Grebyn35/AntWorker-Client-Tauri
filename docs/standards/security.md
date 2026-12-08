@@ -19,7 +19,7 @@ No answer of a command and no message carries a session's token or a device toke
 ## The window
 
 ### SEC-03 The content policy lets the window load the app's own files, and nothing from the network
-The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address, and let in the styles that the server's code puts into the page as it changes them.
+The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address, and let in every style that is written into the page, since the server's code puts each style there as it changes it.
 - Why: the policy is what keeps the window to the app's own code: text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
 - Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, and `test`.
 

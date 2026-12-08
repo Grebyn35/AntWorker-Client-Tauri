@@ -1,7 +1,7 @@
 //! The build's settings, `src-tauri/tauri.conf.json`, held to what the rules say of an
 //! installed build: the window's content policy (SEC-03), and where the app asks for updates
-//! (SEC-10). The policy of a build whose window loads its code from the development server is
-//! held to the installed build's, with what SEC-03 lets that build add.
+//! (SEC-10). [`check`] says what it refuses of the policy of a build whose window loads its code
+//! from the development server, `app.security.devCsp`.
 
 use std::fs;
 use std::path::Path;
@@ -20,10 +20,12 @@ const BRIDGE_ADDRESS: &str = "http://ipc.localhost";
 /// or `script-src` with the value `'self'`, or holds, in any directive, a source with `unsafe`
 /// in it, a `*`, or a source with `://` in it that is not `http://ipc.localhost`.
 ///
-/// It fails where a directive of `app.security.devCsp` is no text, or holds a source that the
-/// same directive of `app.security.csp` doesn't hold, but for `http://` or `ws://` and the host
-/// and port of `build.devUrl`, where that address is `http://` and `localhost` or `127.0.0.1`
-/// with a port, and for `'unsafe-inline'` in `style-src`.
+/// It fails where `app.security` holds `dev-csp`, which Tauri reads as `devCsp` and the check
+/// doesn't read. Where `app.security` holds `devCsp`, it fails where `devCsp` is no object, where it lacks a
+/// directive that `app.security.csp` holds, and where a directive of it is no text, or holds a
+/// source that the same directive of `app.security.csp` doesn't hold, but for `http://` or
+/// `ws://` and the host and port of `build.devUrl`, where that address is `http://` and
+/// `localhost` or `127.0.0.1` with a port, and for `'unsafe-inline'` in `style-src`.
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing, where a key of `plugins.updater` that starts with `dangerous`
@@ -98,12 +100,34 @@ pub fn check(root: &Path) -> Vec<Failure> {
     failures
 }
 
-/// What the policy of the development build holds beyond the installed build's, and SEC-03
-/// doesn't let it hold, as [`check`] says.
+/// What [`check`] refuses of `app.security.devCsp`, the policy of the development build, as it
+/// says.
 fn development_policy(settings: &Value) -> Vec<String> {
-    let Some(development) = settings["app"]["security"]["devCsp"].as_object() else {
+    if settings["app"]["security"].get("dev-csp").is_some() {
+        return vec![
+            "`app.security.dev-csp`, which Tauri reads as `devCsp`, and the check doesn't read: write it as `devCsp` (SEC-03)".to_owned(),
+        ];
+    }
+    let Some(development) = settings["app"]["security"]
+        .as_object()
+        .and_then(|security| security.get("devCsp"))
+    else {
         return Vec::new();
     };
+    let Some(development) = development.as_object() else {
+        return vec!["`app.security.devCsp` is no object of directives (SEC-03)".to_owned()];
+    };
+    let mut failures = Vec::new();
+    for directive in settings["app"]["security"]["csp"]
+        .as_object()
+        .into_iter()
+        .flat_map(|installed| installed.keys())
+        .filter(|directive| !development.contains_key(*directive))
+    {
+        failures.push(format!(
+            "the development build's content policy lacks `{directive}`, which the installed build's holds (SEC-03)"
+        ));
+    }
     let server = settings["build"]["devUrl"]
         .as_str()
         .and_then(|address| address.strip_prefix("http://"))
@@ -115,7 +139,6 @@ fn development_policy(settings: &Value) -> Vec<String> {
                     && port.bytes().all(|byte| byte.is_ascii_digit())
             })
         });
-    let mut failures = Vec::new();
     for (directive, sources) in development {
         let Some(sources) = sources.as_str() else {
             failures.push(format!(
@@ -277,8 +300,67 @@ mod tests {
             assert_eq!(failures.len(), 1, "{address}");
         }
         let failures = failures_with(|settings| {
-            settings["app"]["security"]["devCsp"] = json!({ "default-src": ["'none'"] })
+            let mut policy = settings["app"]["security"]["csp"].clone();
+            policy["default-src"] = json!(["'none'"]);
+            settings["app"]["security"]["devCsp"] = policy;
         });
+        assert_eq!(failures.len(), 1, "{failures:?}");
+    }
+
+    #[test]
+    fn sec_03_a_development_builds_policy_that_lacks_a_directive_of_the_installed_builds_fails() {
+        let failures = failures_with(|settings| {
+            settings["build"] = json!({ "devUrl": "http://localhost:1420" });
+            settings["app"]["security"]["devCsp"] = json!({ "script-src": "'self'" });
+        });
+
+        let lacks = |directive: &str| {
+            Failure::file(
+                "src-tauri/tauri.conf.json",
+                format!(
+                    "the development build's content policy lacks `{directive}`, which the installed build's holds (SEC-03)"
+                ),
+            )
+        };
+        assert_eq!(
+            failures,
+            [
+                lacks("connect-src"),
+                lacks("default-src"),
+                lacks("img-src"),
+                lacks("style-src"),
+            ]
+        );
+    }
+
+    #[test]
+    fn sec_03_a_development_builds_policy_that_is_no_object_fails() {
+        for policy in [
+            json!("default-src 'none'"),
+            json!(["default-src 'none'"]),
+            json!(null),
+        ] {
+            let failures = failures_with(|settings| {
+                settings["app"]["security"]["devCsp"] = policy.clone();
+            });
+
+            assert_eq!(
+                failures,
+                [Failure::file(
+                    "src-tauri/tauri.conf.json",
+                    "`app.security.devCsp` is no object of directives (SEC-03)"
+                )],
+                "{policy}"
+            );
+        }
+    }
+
+    #[test]
+    fn sec_03_a_development_builds_policy_under_tauris_other_name_for_it_fails() {
+        let failures = failures_with(|settings| {
+            settings["app"]["security"]["dev-csp"] = json!({ "script-src": "*" })
+        });
+
         assert_eq!(failures.len(), 1, "{failures:?}");
     }
 

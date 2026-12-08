@@ -1,34 +1,35 @@
 use std::cell::RefCell;
 
 use super::*;
+use crate::fixture::Tree;
 
 #[test]
 fn ops_05_a_file_for_the_private_half_inside_the_repository_is_refused() {
-    let root = tempfile::tempdir().expect("a temporary directory");
+    let root = Tree::empty();
 
-    fs::create_dir(root.path().join("keys")).expect("a directory");
+    root.make_dir("keys");
 
-    assert!(outside(root.path(), &root.path().join("keys").join("updates.key")).is_err());
-    assert!(outside(root.path(), &root.path().join("updates.key")).is_err());
+    assert!(outside(root.root(), &root.root().join("keys").join("updates.key")).is_err());
+    assert!(outside(root.root(), &root.root().join("updates.key")).is_err());
 }
 
 #[test]
 fn ops_05_a_path_that_leads_back_into_the_repository_is_refused() {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    let elsewhere = tempfile::tempdir().expect("a temporary directory");
-    let name = root.path().file_name().expect("the directory has a name");
-    let back = elsewhere.path().join("..").join(name).join("updates.key");
+    let root = Tree::empty();
+    let elsewhere = Tree::empty();
+    let name = root.root().file_name().expect("the directory has a name");
+    let back = elsewhere.root().join("..").join(name).join("updates.key");
 
-    assert!(outside(root.path(), &back).is_err());
+    assert!(outside(root.root(), &back).is_err());
 }
 
 #[test]
 fn ops_05_a_file_for_the_private_half_outside_the_repository_is_taken() {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    let elsewhere = tempfile::tempdir().expect("a temporary directory");
-    let file = elsewhere.path().join("updates.key");
+    let root = Tree::empty();
+    let elsewhere = Tree::empty();
+    let file = elsewhere.root().join("updates.key");
 
-    assert_eq!(outside(root.path(), &file), Ok(file));
+    assert_eq!(outside(root.root(), &file), Ok(file));
 }
 
 const PUBLIC: &str = "dGhlIHB1YmxpYyBoYWxm";
@@ -194,17 +195,42 @@ fn ops_05_a_password_that_is_not_set_is_said_with_the_way_to_try_again() {
 
 /// A repository whose settings hold `public`, and a directory with a private half's file in it,
 /// beside the file of `beside` as its public half where that is given.
-fn made(public: &str, beside: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir, PathBuf) {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    fs::create_dir(root.path().join("src-tauri")).expect("a directory");
-    fs::write(root.path().join(SETTINGS), settings(public)).expect("a file");
-    let home = tempfile::tempdir().expect("a temporary directory");
-    let file = home.path().join("com.acme.notes-updates.key");
-    fs::write(&file, "the private half").expect("a file");
+fn made(public: &str, beside: Option<&str>) -> (Tree, Tree, PathBuf) {
+    let root = Tree::empty();
+    root.write(SETTINGS, &settings(public));
+    let home = Tree::empty();
+    home.write("com.acme.notes-updates.key", "the private half");
     if let Some(beside) = beside {
-        fs::write(format!("{}.pub", file.display()), beside).expect("a file");
+        home.write("com.acme.notes-updates.key.pub", beside);
     }
+    let file = home.root().join("com.acme.notes-updates.key");
     (root, home, file)
+}
+
+#[test]
+fn ops_05_settings_that_hold_a_public_half_make_no_key() {
+    let (root, home, _file) = made(PUBLIC, None);
+    let file = home.root().join("new.key");
+    let named = arguments(&[&file.display().to_string()]);
+
+    let refused = make(root.root(), &named).unwrap_err();
+
+    assert!(refused.contains("holds a public half already"), "{refused}");
+    assert!(!file.exists());
+    assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings(PUBLIC)));
+}
+
+#[test]
+fn ops_05_a_file_for_the_private_half_that_is_there_already_makes_no_key() {
+    let (root, _home, file) = made("", None);
+    let named = arguments(&[&file.display().to_string()]);
+
+    let refused = make(root.root(), &named).unwrap_err();
+
+    assert!(refused.contains("is there already"), "{refused}");
+    assert_eq!(read(&file), Ok("the private half".to_owned()));
+    assert!(!PathBuf::from(format!("{}.pub", file.display())).exists());
+    assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings("")));
 }
 
 fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), String> {
@@ -217,7 +243,7 @@ fn ops_05_the_secrets_are_set_again_from_the_file_of_the_settings_key() {
         let (root, home, file) = made(PUBLIC, beside.as_deref());
         let hub = Stand::new(true, None);
 
-        assert_eq!(again(&hub, root.path(), &[], home.path()), Ok(()));
+        assert_eq!(again(&hub, root.root(), &[], home.root()), Ok(()));
         assert_eq!(hub.asked.borrow()[0], (KEY_SECRET.to_owned(), Some(file)));
         assert_eq!(hub.asked.borrow().len(), 2);
     }
@@ -228,7 +254,7 @@ fn ops_05_the_file_of_another_key_than_the_settings_is_not_set() {
     let (root, home, _file) = made(PUBLIC, Some("YW5vdGhlciBrZXk="));
     let hub = Stand::new(true, None);
 
-    let refused = again(&hub, root.path(), &[], home.path()).unwrap_err();
+    let refused = again(&hub, root.root(), &[], home.root()).unwrap_err();
 
     assert!(refused.contains("another key"), "{refused}");
     assert!(hub.asked.borrow().is_empty());
@@ -239,16 +265,16 @@ fn ops_05_settings_with_no_key_or_a_file_that_is_not_there_set_nothing() {
     let (root, home, _file) = made("", None);
     let hub = Stand::new(true, None);
     assert!(
-        again(&hub, root.path(), &[], home.path())
+        again(&hub, root.root(), &[], home.root())
             .unwrap_err()
             .contains("just update-key")
     );
 
     let (root, home, _file) = made(PUBLIC, None);
-    let missing = home.path().join("other.key");
+    let missing = home.root().join("other.key");
     let named = missing.display().to_string();
     assert!(
-        again(&hub, root.path(), &[&named], home.path())
+        again(&hub, root.root(), &[&named], home.root())
             .unwrap_err()
             .contains("is not there")
     );
@@ -259,22 +285,22 @@ fn ops_05_settings_with_no_key_or_a_file_that_is_not_there_set_nothing() {
 fn ops_05_secrets_that_are_not_both_set_fail_the_task() {
     let (root, home, _file) = made(PUBLIC, None);
 
-    assert!(again(&Stand::new(false, None), root.path(), &[], home.path()).is_err());
+    assert!(again(&Stand::new(false, None), root.root(), &[], home.root()).is_err());
     let hub = Stand::new(true, Some(PASSWORD_SECRET));
-    assert!(again(&hub, root.path(), &[], home.path()).is_err());
+    assert!(again(&hub, root.root(), &[], home.root()).is_err());
 }
 
 #[test]
 fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_outside() {
-    let checkout = tempfile::tempdir().expect("a temporary directory");
+    let checkout = Tree::empty();
     let status = Command::new("git")
         .args(["init", "--quiet"])
-        .current_dir(checkout.path())
+        .current_dir(checkout.root())
         .status()
         .expect("git runs");
     assert!(status.success());
-    let inside = checkout.path().join("keys");
-    fs::create_dir(&inside).expect("a directory");
+    checkout.make_dir("keys");
+    let inside = checkout.root().join("keys");
 
     let around = checkout_around(&inside).expect("the folder is inside a checkout");
 
@@ -283,6 +309,6 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_outside() {
         .expect("the checkout's root");
     assert_eq!(
         named,
-        checkout.path().canonicalize().expect("the directory")
+        checkout.root().canonicalize().expect("the directory")
     );
 }

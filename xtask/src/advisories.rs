@@ -135,6 +135,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::Tree;
 
     const ANSWER: &str = r#"{"vulnerabilities": {
         "a": {"via": [{"source": 1, "name": "a", "url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc"}]},
@@ -165,27 +166,22 @@ mod tests {
 
     #[test]
     fn sec_12_an_entry_of_the_list_without_a_reason_fails() {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        fs::write(
-            root.path().join("advisories.json"),
-            r#"[{"id": "RUSTSEC-2026-0001", "reason": " "}]"#,
-        )
-        .expect("a file");
+        let root = Tree::empty();
+        root.write(LIST, r#"[{"id": "RUSTSEC-2026-0001", "reason": " "}]"#);
 
-        assert!(listed(root.path()).is_err());
+        assert!(listed(root.root()).is_err());
     }
 
     #[test]
     fn sec_12_the_ids_of_the_list_are_read() {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        fs::write(
-            root.path().join("advisories.json"),
+        let root = Tree::empty();
+        root.write(
+            LIST,
             r#"[{"id": "RUSTSEC-2026-0001", "reason": "the app calls no code of it"}]"#,
-        )
-        .expect("a file");
+        );
 
         assert_eq!(
-            listed(root.path()),
+            listed(root.root()),
             Ok(BTreeSet::from(["RUSTSEC-2026-0001".to_owned()]))
         );
     }

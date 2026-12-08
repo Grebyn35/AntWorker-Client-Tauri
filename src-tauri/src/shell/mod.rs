@@ -17,17 +17,18 @@ use tauri::{AppHandle, Builder, Manager, Runtime};
 
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
-pub use log::{LOG_FILE, LOG_FILE_BYTES};
+pub use log::LOG_FILE;
 pub use update::UPDATE_CHECK_EVERY;
 
 use log::Log;
 
 /// Adds the area to the app that `builder` builds: its commands, its log, and the updater that
-/// it asks, on `device`.
+/// it asks, on `device`. The area's own plugin comes first, so that its log is open, and takes
+/// a panic, while the updater's is set up.
 pub fn join<R: Runtime>(builder: Builder<R>, device: Arc<dyn Device>) -> Builder<R> {
     builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(plugin(device))
+        .plugin(tauri_plugin_updater::Builder::new().build())
 }
 
 /// Starts the area, once the app is ready to open a window: it opens the window, and begins to

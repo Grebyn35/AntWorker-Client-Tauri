@@ -66,19 +66,28 @@ fn doc_04_a_string_of_rust_holds_no_comment() {
     let text = r####"let a = r#"a "// no" b"#; let c = '"'; // yes
 let d = "a \" // no"; let e: &'static str = "x"; // yes too
 let f = b"// no"; let g = br##"// "# no"##; let h = b'/'; // three
-let r#fn = 1; // four"####;
+let r#fn = 1; // four
+let i = "a\\"; // five"####;
     assert_eq!(
         comments(Lang::Rust, text),
         [
             (1, " yes".to_owned()),
             (2, " yes too".to_owned()),
             (3, " three".to_owned()),
-            (4, " four".to_owned())
+            (4, " four".to_owned()),
+            (5, " five".to_owned())
         ]
     );
     assert_eq!(
         strings(Lang::Rust, text),
-        ["a \"// no\" b", "a \\\" // no", "x", "// no", "// \"# no"]
+        [
+            "a \"// no\" b",
+            "a \\\" // no",
+            "x",
+            "// no",
+            "// \"# no",
+            "a\\\\"
+        ]
     );
 }
 

@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Start, Started, start, start_alone, wait_for};
+use crate::support::{Start, Started, build_with_updater, start, start_alone, wait_for};
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
 const SIZE: usize = 1_048_576;
@@ -70,6 +70,27 @@ fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_obj
     assert_eq!(second["event"], "update.off");
 }
 
+/// Waits until the shell has written `count` lines to the standard output, and gives the event
+/// of each.
+fn events_printed(started: &Started, count: usize) -> Vec<Value> {
+    let printed = wait_for(&format!("{count} lines on the standard output"), || {
+        let printed = started.device.printed();
+        (printed.len() >= count).then_some(printed)
+    });
+    printed
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
+        })
+        .collect()
+}
+
+/// Sends the shell a line of the window's logger whose event is `event`.
+fn send_line(started: &Started, event: &str) {
+    let line = json!({ "line": { "level": "info", "event": event, "values": {} } });
+    assert_eq!(started.command("log", line), Ok(Value::Null));
+}
+
 #[test]
 #[expect(
     clippy::disallowed_methods,
@@ -81,19 +102,22 @@ fn shell_005_where_the_file_cant_be_opened_each_line_is_on_the_standard_output_a
         log_place_taken: true,
         ..quiet()
     });
+    assert_eq!(
+        events_printed(&started, 3),
+        ["log.file_not_opened", "app.started", "update.off"]
+    );
+    // The file could be made now, so a line that went to it would show.
+    let directory = started
+        .log_file()
+        .parent()
+        .map(std::path::Path::to_path_buf);
+    let directory = directory.expect("the file has a directory");
+    std::fs::remove_file(&directory).expect("what took the directory's place goes");
 
-    let printed = wait_for("the start is on the standard output", || {
-        let printed = started.device.printed();
-        (printed.len() >= 3).then_some(printed)
-    });
-    let events: Vec<Value> = printed
-        .iter()
-        .map(|line| {
-            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
-        })
-        .collect();
-    assert_eq!(events, ["log.file_not_opened", "app.started", "update.off"]);
-    assert!(!started.log_file().exists());
+    send_line(&started, "window.later");
+
+    assert_eq!(events_printed(&started, 4)[3], "window.later");
+    assert!(!directory.exists(), "no line went to a file");
 }
 
 #[cfg(unix)]
@@ -110,24 +134,54 @@ fn shell_005_once_a_write_to_the_file_failed_each_line_is_on_the_standard_output
     std::fs::remove_file(started.log_file()).expect("the log file is removed");
     std::fs::create_dir(started.log_file()).expect("a directory takes the log file's place");
 
-    for event in ["window.first", "window.second"] {
-        let line = json!({ "line": { "level": "info", "event": event, "values": {} } });
-        assert_eq!(started.command("log", line), Ok(Value::Null));
-    }
-
-    let printed = wait_for("the window's lines are on the standard output", || {
-        let printed = started.device.printed();
-        (printed.len() >= 5).then_some(printed)
-    });
-    let events: Vec<Value> = printed[2..]
-        .iter()
-        .map(|line| {
-            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
-        })
-        .collect();
+    send_line(&started, "window.first");
     assert_eq!(
-        events,
-        ["window.first", "log.file_stopped", "window.second"]
+        events_printed(&started, 4)[2..],
+        ["window.first", "log.file_stopped"]
+    );
+    // The file could be made again now, so a line that went to it would show.
+    std::fs::remove_dir(started.log_file()).expect("the directory in the file's place goes");
+    send_line(&started, "window.second");
+
+    assert_eq!(events_printed(&started, 5)[4], "window.second");
+    assert!(!started.log_file().exists(), "no line went to the file");
+}
+
+#[test]
+fn shell_005_once_the_oldest_lines_cant_go_each_line_is_on_the_standard_output_after_one_that_says_so()
+ {
+    let started = start(Start {
+        log: Some(filled(SIZE - bytes_of_a_start() + 1)),
+        cut_place_taken: true,
+        ..quiet()
+    });
+
+    assert_eq!(
+        events_printed(&started, 3),
+        ["app.started", "update.off", "log.file_stopped"]
+    );
+    let in_file = started.log_lines();
+    assert!(
+        in_file.iter().all(|line| line["event"] != "update.off"),
+        "the line after the one that couldn't go is not in the file"
+    );
+}
+
+#[test]
+fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_file_alone() {
+    let started = start(quiet());
+    wait_for_start(&started);
+    started.device.fail_prints();
+
+    send_line(&started, "window.first");
+    send_line(&started, "window.second");
+
+    started.wait_for_line("window.second");
+    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
+    assert_eq!(
+        events_printed(&started, 2),
+        ["app.started", "update.off"],
+        "no line came to the standard output once a write to it failed"
     );
 }
 
@@ -256,6 +310,22 @@ fn shell_008_a_panic_is_a_line_with_its_place_and_its_own_message() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fails_the_start() {
+    let (failed, log_file, _own) = build_with_updater(json!({ "endpoints": 7 }));
+
+    assert!(failed, "the build fails");
+    // The log's writer makes the file on its own thread, once the log is open.
+    wait_for(
+        "the log was open, so the panic that ends such a start is a line of it",
+        || log_file.exists().then_some(()),
+    );
+}
+
+#[test]
 fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
     let started = start_alone(quiet());
     let name = String::from("Olivia Owner");
@@ -283,6 +353,18 @@ fn shell_009_a_line_of_the_windows_logger_is_in_the_log_as_the_windows() {
     assert_eq!(line["level"], "error");
     assert_eq!(line["name"], "TypeError");
     assert_eq!(line["at"], "index.js:1:20");
+}
+
+#[test]
+fn shell_009_a_line_at_each_level_is_taken() {
+    let started = start(quiet());
+
+    for level in ["info", "warn", "error"] {
+        let event = format!("window.{level}");
+        let line = json!({ "line": { "level": level, "event": event, "values": {} } });
+        assert_eq!(started.command("log", line), Ok(Value::Null), "{level}");
+        assert_eq!(started.wait_for_line(&event)["level"], level);
+    }
 }
 
 /// A line of the window's logger whose event has `event` characters, with `values` values, the

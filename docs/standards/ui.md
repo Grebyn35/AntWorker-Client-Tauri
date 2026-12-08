@@ -75,7 +75,7 @@ A refusal of the first table has its behaviors in the spec of the area that answ
 - Check: `review`.
 
 ### UI-07 A confirmation is asked only where one step can't put things back
-A confirmation is asked before an action that the person can't undo themselves in one step, and before no other action, but for the restart that installs an update: the press of `Restart to update` is the person's answer to the line that says an update is ready, and `Desk-04-Update.dc.html` draws it asking nothing more (SHELL-016). Its title names the thing, and its line says what is lost. Its button that acts is red only where something is lost for good. Its button that backs out says Cancel, or names what is kept where the action's own name is Cancel. It ends with the dialog closed, the thing gone from where it was listed, and one toast that names what was done.
+A confirmation is asked before an action that the person can't undo themselves in one step, and before no other action. The restart that installs an update asks none, though an update can't be undone: the press of `Restart to update` is the person's answer to the line that says an update is ready, and `Desk-04-Update.dc.html` draws it asking nothing more (SHELL-016). Its title names the thing, and its line says what is lost. Its button that acts is red only where something is lost for good. Its button that backs out says Cancel, or names what is kept where the action's own name is Cancel. It ends with the dialog closed, the thing gone from where it was listed, and one toast that names what was done.
 - Why: a question that is asked every time is answered without reading (`Dlg-06-Confirmations.dc.html`).
 - Check: `review`.
 

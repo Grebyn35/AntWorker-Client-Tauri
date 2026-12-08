@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::wait_for;
 
 /// The lines of the log file at `path`, each as the JSON that it is, or none where no file is
-/// there.
+/// there, also where a file stands in the place of a directory of the path.
 ///
 /// # Panics
 ///
@@ -18,7 +18,9 @@ use crate::wait_for;
 pub fn log_lines(path: &Path) -> Vec<Value> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            String::new()
+        }
         Err(error) => panic!("the log file is read: {error}"),
     };
     text.lines()

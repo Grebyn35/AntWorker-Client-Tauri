@@ -3,7 +3,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -53,6 +53,39 @@ pub enum Offer {
 pub struct UpdatePlace {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
+    gate: Arc<Gate>,
+}
+
+/// Whether the place holds the package back, and what wakes an answer that waits for it.
+#[derive(Default)]
+struct Gate {
+    held: Mutex<bool>,
+    opened: Condvar,
+}
+
+impl Gate {
+    /// Whether the package is held, also after a test panicked while it held the lock: each
+    /// change under the lock is one assignment, so what the lock holds is whole.
+    fn held(&self) -> MutexGuard<'_, bool> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set(&self, held: bool) {
+        *self.held() = held;
+        self.opened.notify_all();
+    }
+
+    /// Returns once the package is not held, with what the lock holds read as [`Gate::held`]
+    /// says.
+    fn wait_until_open(&self) {
+        let mut held = self.held();
+        while *held {
+            held = self
+                .opened
+                .wait(held)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
 }
 
 struct State {
@@ -97,8 +130,10 @@ impl UpdatePlace {
             asked: Vec::new(),
             closed: false,
         }));
+        let gate = Arc::new(Gate::default());
         thread::spawn({
             let state = Arc::clone(&state);
+            let gate = Arc::clone(&gate);
             move || {
                 for stream in listener.incoming() {
                     if locked(&state).closed {
@@ -106,12 +141,17 @@ impl UpdatePlace {
                     }
                     if let Ok(stream) = stream {
                         let state = Arc::clone(&state);
-                        thread::spawn(move || answer(stream, address, &state));
+                        let gate = Arc::clone(&gate);
+                        thread::spawn(move || answer(stream, address, &state, &gate));
                     }
                 }
             }
         });
-        Self { address, state }
+        Self {
+            address,
+            state,
+            gate,
+        }
     }
 
     /// The address that a build asks for the newest version.
@@ -123,6 +163,17 @@ impl UpdatePlace {
     /// Sets what the place answers from here on.
     pub fn offer(&self, offer: Offer) {
         locked(&self.state).offer = offer;
+    }
+
+    /// Holds back the answer to each request for the package, from here on, until
+    /// [`UpdatePlace::let_package_go`]: the request is counted, and its download doesn't end.
+    pub fn hold_package(&self) {
+        self.gate.set(true);
+    }
+
+    /// Answers each request for the package that waits, and each one after it.
+    pub fn let_package_go(&self) {
+        self.gate.set(false);
     }
 
     /// How many times the place was asked for the newest version.
@@ -168,13 +219,14 @@ impl UpdatePlace {
 impl Drop for UpdatePlace {
     fn drop(&mut self) {
         locked(&self.state).closed = true;
+        self.gate.set(false);
         // A connection wakes the thread that listens, which then ends.
         drop(TcpStream::connect(self.address));
     }
 }
 
 /// Reads one request from `stream`, and answers it.
-fn answer(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) {
+fn answer(stream: TcpStream, address: SocketAddr, state: &Mutex<State>, gate: &Gate) {
     let mut reader = BufReader::new(stream);
     let mut first = String::new();
     if reader.read_line(&mut first).is_err() {
@@ -215,6 +267,7 @@ fn answer(stream: TcpStream, address: SocketAddr, state: &Mutex<State>) {
             (200, "application/json", release.to_string().into_bytes())
         }
         (PACKAGE_PATH, Offer::Release { package, .. }) => {
+            gate.wait_until_open();
             (200, "application/octet-stream", package)
         }
         _ => (404, "text/plain", Vec::new()),

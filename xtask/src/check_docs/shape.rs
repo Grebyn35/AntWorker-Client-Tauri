@@ -13,7 +13,8 @@ fn is_exempt(path: &str) -> bool {
     path == "CHANGELOG.md" || (path.starts_with("docs/spec/") && path != "docs/spec/README.md")
 }
 
-/// Fails on what [`tables`] and [`headings`] fail on in each of `documents`.
+/// Fails on each of `documents` that can't be read as text ([`walk::read`]), and on what
+/// [`tables`] and [`headings`] fail on in each other.
 pub fn check(root: &Path, documents: &[&str]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in documents {

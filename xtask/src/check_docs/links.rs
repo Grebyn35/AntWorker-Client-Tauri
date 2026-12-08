@@ -15,15 +15,16 @@ pub const BOARDS: &str = "design/export";
 /// What the name of a board's file ends with.
 const BOARD: &str = ".dc.html";
 
-/// Fails on each link ([`markdown::links`]), outside fenced code blocks, of the documents
-/// `documents`, whose target starts with none of [`ELSEWHERE`], and:
+/// Fails on each of the documents `documents` that can't be read as text ([`walk::read`]), and
+/// on each link ([`markdown::links`]), outside fenced code blocks, of the others, whose target
+/// starts with none of [`ELSEWHERE`], and:
 /// - is empty;
 /// - names a path, the target up to a `#`, that resolves from the document's directory to no
 ///   file and no directory of the repository, or climbs above its root;
 /// - names an anchor, the target after a `#`, that the headings ([`markdown::heading`]) of the
 ///   file that the path names, or of the document where the path is empty, don't give
-///   ([`markdown::anchor`]) exactly once. A file whose name doesn't end with `.md` has no
-///   headings.
+///   ([`markdown::anchor`]) exactly once. A file whose name doesn't end with `.md`, or that can't
+///   be read as text, has no headings.
 pub fn check(root: &Path, documents: &[&str]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in documents {

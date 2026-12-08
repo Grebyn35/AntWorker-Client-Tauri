@@ -24,7 +24,8 @@ fn is_history_home(path: &str) -> bool {
 /// any case, outside code font ([`markdown::without_code`]), with no letter, digit or `_` just
 /// before or after it ([`source::holds_word`]). It fails, too, on each such line of a comment
 /// that holds a date outside code font: four digits, `-`, two digits, `-` and two digits, with
-/// no letter, digit or `_` just before or after them.
+/// no letter, digit or `_` just before or after them. It fails on each such document and each
+/// such file of code that can't be read as text ([`walk::read`]).
 pub fn check(root: &Path, files: &[String]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {

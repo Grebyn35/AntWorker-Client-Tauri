@@ -66,10 +66,7 @@ fn is_date(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn v(text: &str) -> Version {
-        text.parse().expect("a version")
-    }
+    use crate::release::version::v;
 
     /// A changelog whose section of 1.4.0 lacks nothing, between the section of what no release
     /// holds yet and that of the release before.

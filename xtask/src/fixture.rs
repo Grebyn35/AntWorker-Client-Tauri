@@ -1,5 +1,5 @@
-//! What the checks' tests share: a tree of files in a temporary directory, which a test builds and
-//! runs a check on.
+//! What the tests of the checks and of the tasks share: a tree of files in a temporary directory,
+//! which a test builds and runs a check or a task on.
 
 use std::fs;
 use std::path::Path;
@@ -35,10 +35,21 @@ impl Tree {
 
     /// Writes `text` to the file at `path`, relative to the root, with the directories it needs.
     pub fn write(&self, path: &str, text: &str) -> &Self {
+        self.write_bytes(path, text.as_bytes())
+    }
+
+    /// Writes `bytes` to the file at `path`, relative to the root, with the directories it needs.
+    pub fn write_bytes(&self, path: &str, bytes: &[u8]) -> &Self {
         let file = self.dir.path().join(path);
         fs::create_dir_all(file.parent().expect("a file is in a directory"))
             .expect("the directory is made");
-        fs::write(file, text).expect("the file is written");
+        fs::write(file, bytes).expect("the file is written");
+        self
+    }
+
+    /// Makes the directory at `path`, relative to the root, with the directories it needs.
+    pub fn make_dir(&self, path: &str) -> &Self {
+        fs::create_dir_all(self.dir.path().join(path)).expect("the directory is made");
         self
     }
 

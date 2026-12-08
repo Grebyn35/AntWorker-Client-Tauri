@@ -43,7 +43,21 @@ pub fn is_listed(path: &str) -> bool {
 /// Whether the file at `path` is a document that the checks read: a file whose name ends with
 /// `.md`, of [`is_listed`], under none of [`OTHERS`].
 pub fn is_document(path: &str) -> bool {
-    path.ends_with(".md") && is_listed(path) && !OTHERS.iter().any(|other| path.starts_with(other))
+    path.ends_with(".md") && is_listed(path) && !is_others(path)
+}
+
+/// Whether the file at `path` is under one of [`OTHERS`].
+fn is_others(path: &str) -> bool {
+    OTHERS.iter().any(|other| path.starts_with(other))
+}
+
+/// Whether the name of the file at `path` ends with `.md` in other than lowercase, as
+/// `Setup.MD` does.
+fn ends_with_md_in_another_case(path: &str) -> bool {
+    path.len()
+        .checked_sub(3)
+        .and_then(|end| path.get(end..))
+        .is_some_and(|end| end.eq_ignore_ascii_case(".md") && end != ".md")
 }
 
 /// Whether the file at `path` is a file of code whose comments the checks read: one of a kind of
@@ -53,8 +67,11 @@ pub fn is_code(path: &str) -> Option<Lang> {
 }
 
 /// Fails on each of `files` whose name ends with `.md`, in any case, that is not
-/// [`is_listed`] (DOC-05), and on each line of a comment ([`source::lex`]) of a file of code
-/// ([`is_code`]) that holds one of [`MARKERS`] as a word ([`source::holds_word`]) (DOC-04).
+/// [`is_listed`], and on each that is, under none of [`OTHERS`], whose name ends with `.md` in
+/// other than lowercase ([`ends_with_md_in_another_case`]), which [`is_document`] doesn't take
+/// (DOC-05). Fails, too, on each file of code ([`is_code`]) that can't be read as text
+/// ([`walk::read`]), and on each line of a comment ([`source::lex`]) of one that holds one of
+/// [`MARKERS`] as a word ([`source::holds_word`]) (DOC-04).
 pub fn check(root: &Path, files: &[String]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
@@ -62,6 +79,11 @@ pub fn check(root: &Path, files: &[String]) -> Vec<Failure> {
             failures.push(Failure::file(
                 path,
                 "a document that DOC-05 doesn't list: the set of documents is closed",
+            ));
+        } else if ends_with_md_in_another_case(path) && !is_others(path) {
+            failures.push(Failure::file(
+                path,
+                "a document whose name ends with `.md` in other than lowercase, which no check of the documents reads (DOC-05)",
             ));
         }
         let Some(lang) = is_code(path) else { continue };

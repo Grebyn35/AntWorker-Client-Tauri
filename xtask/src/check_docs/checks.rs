@@ -23,13 +23,16 @@ const JUSTFILE: &str = "justfile";
 /// The kind of check that the task of the same name runs, besides those of the form `ci: <task>`.
 const LINT: &str = "lint";
 
-/// Fails where [`CI`] or [`JUSTFILE`] can't be read; where [`CI`] holds no one section of level 2
-/// titled [`SECTION`], or that section no one table of [`HEADER`]; on each row whose `Task` cell
-/// is no one span of code font that names a recipe of [`JUSTFILE`] ([`recipes`]), or whose
-/// `Enforces` cell is not one ID or more of a rule's form ([`standards::is_rule_id`]), with one
-/// `, ` between each two and nothing else; on each task that a rule's `Check` line names
-/// ([`tasks_of`]) and no row's `Task` cell does; and on each row whose `Enforces` cell lacks a
-/// rule whose `Check` line names the row's task, or lists a rule whose line doesn't.
+/// Fails where [`CI`] or [`JUSTFILE`] can't be read as text ([`walk::read`]), with the failure
+/// of the first of the two that can't, alone; where a table of the section of level 2 of [`CI`]
+/// titled [`SECTION`] can't be read ([`markdown::tables`]), with the failure of the first that
+/// can't, alone; where [`CI`] holds no one such section, or that section no one table of
+/// [`HEADER`]; on each row whose `Task` cell is no one span of code font that names a recipe of
+/// [`JUSTFILE`] ([`recipes`]), or whose `Enforces` cell is not one ID or more of a rule's form
+/// ([`standards::is_rule_id`]), with one `, ` between each two and nothing else; on each task
+/// that a rule's `Check` line names ([`tasks_of`]) and no row's `Task` cell does; and on each row
+/// whose `Enforces` cell lacks a rule whose `Check` line names the row's task, or lists a rule
+/// whose line doesn't.
 pub fn check(root: &Path, standards: &Standards) -> Vec<Failure> {
     let (text, justfile) = match (walk::read(root, CI), walk::read(root, JUSTFILE)) {
         (Ok(text), Ok(justfile)) => (text, justfile),
@@ -43,13 +46,15 @@ pub fn check(root: &Path, standards: &Standards) -> Vec<Failure> {
         }
     }
     let lines = markdown::lines(&text);
-    let table = markdown::section(&lines, 2, SECTION).and_then(|section| {
-        let tables = markdown::tables(CI, section.body).ok()?;
-        let mut found = tables.into_iter().filter(|table| table.header == HEADER);
-        let first = found.next()?;
-        found.next().is_none().then_some(first)
-    });
-    let Some(table) = table else {
+    let tables = match markdown::section(&lines, 2, SECTION)
+        .map(|section| markdown::tables(CI, section.body))
+        .transpose()
+    {
+        Ok(tables) => tables.unwrap_or_default(),
+        Err(failure) => return vec![failure],
+    };
+    let mut found = tables.into_iter().filter(|table| table.header == HEADER);
+    let (Some(table), None) = (found.next(), found.next()) else {
         return vec![Failure::file(
             CI,
             format!(

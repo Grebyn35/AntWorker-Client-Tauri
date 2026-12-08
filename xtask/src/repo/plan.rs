@@ -27,7 +27,7 @@ pub const ITEMS: &str = "<br>";
 pub struct Plan {
     /// Each area of the two tables, in their order.
     pub areas: Vec<Area>,
-    /// Each row of the first table.
+    /// Each row of the first table, but a row that gives no area ([`read`]), which gives nothing.
     pub rows: Vec<ContractRow>,
 }
 

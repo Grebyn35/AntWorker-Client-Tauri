@@ -31,12 +31,15 @@ fn is_adr_name(name: &str) -> bool {
 
 /// Fails on each file of [`adrs::DIR`] whose name ends with `.md` and is no ADR's name
 /// ([`is_adr_name`]), and, for each ADR of `adrs`:
+/// - where an earlier ADR has its number;
+/// - where it can't be read as text ([`walk::read`]), with the failure of the reading, and then
+///   on nothing else of its text;
 /// - where its first line is not `# ADR-NNNN: ` and a title, with the four digits of its name;
 /// - where its sections of level 2 are not those of [`SECTIONS`], in that order;
 /// - where its status ([`adrs::status_of`]) is not `Proposed.`, `Accepted.`, or
-///   `Superseded by ADR-NNNN.` of another ADR of `adrs`;
-/// - where an earlier ADR has its number, and on each number from 1 to the highest that no ADR
-///   has.
+///   `Superseded by ADR-NNNN.` of another ADR of `adrs`.
+///
+/// It fails, too, on each number from 1 to the highest that no ADR has.
 pub fn check(root: &Path, files: &[String], adrs: &[Adr]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files
@@ -48,8 +51,21 @@ pub fn check(root: &Path, files: &[String], adrs: &[Adr]) -> Vec<Failure> {
         }
     }
     for (at, adr) in adrs.iter().enumerate() {
-        let Ok(text) = walk::read(root, &adr.path) else {
-            continue;
+        if adrs[..at]
+            .iter()
+            .any(|earlier| earlier.number == adr.number)
+        {
+            failures.push(Failure::file(
+                &adr.path,
+                format!("a second ADR of the number {:04} (DOC-10)", adr.number),
+            ));
+        }
+        let text = match walk::read(root, &adr.path) {
+            Ok(text) => text,
+            Err(failure) => {
+                failures.push(failure);
+                continue;
+            }
         };
         let title = format!("# ADR-{:04}: ", adr.number);
         let first = text.lines().next().unwrap_or_default();
@@ -90,15 +106,6 @@ pub fn check(root: &Path, files: &[String], adrs: &[Adr]) -> Vec<Failure> {
         };
         if let Some(message) = status {
             failures.push(Failure::file(&adr.path, format!("{message} (DOC-10)")));
-        }
-        if adrs[..at]
-            .iter()
-            .any(|earlier| earlier.number == adr.number)
-        {
-            failures.push(Failure::file(
-                &adr.path,
-                format!("a second ADR of the number {:04} (DOC-10)", adr.number),
-            ));
         }
     }
     let highest = adrs.iter().map(|adr| adr.number).max().unwrap_or(0);

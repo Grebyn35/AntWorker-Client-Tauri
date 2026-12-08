@@ -117,13 +117,15 @@ impl fmt::Display for Version {
     }
 }
 
+/// The version that `text` writes, for the tests of a release, which fail where it writes none.
+#[cfg(test)]
+pub fn v(text: &str) -> Version {
+    text.parse().expect("a version")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Version;
-
-    fn v(text: &str) -> Version {
-        text.parse().expect("a version")
-    }
+    use super::{Version, v};
 
     #[test]
     fn ops_03_a_version_is_three_numbers_or_those_and_a_numbered_prerelease() {

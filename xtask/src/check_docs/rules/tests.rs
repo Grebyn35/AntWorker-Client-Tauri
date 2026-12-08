@@ -52,7 +52,7 @@ fn doc_08_a_heading_of_another_form_fails() {
 #[test]
 fn doc_08_a_rule_with_no_reason_or_no_statement_fails() {
     let tree = with_code(
-        "### CODE-01 A\nA statement.\n- Check: `test`.\n\n### CODE-02 B\n\n- Why: a reason.\n- Check: `test`.\n\n### CODE-03 C\nA statement.\n- Why:   \n- Check: `test`.\n\n### CODE-04 D\nA statement.\n```\n- Why: fenced.\n```\n- Check: `test`.\n",
+        "### CODE-01 A\nA statement.\n- Check: `test`.\n\n### CODE-02 B\n\n- Why: a reason.\n- Check: `test`.\n\n### CODE-03 C\nA statement.\n- Why:   \n- Check: `test`.\n\n### CODE-04 D\nA statement.\n```\n- Why: fenced.\n```\n- Check: `test`.\n\n### CODE-05 E\nA statement.\n- Why: \t\n- Check: `test`.\n",
     );
     assert_failures(
         &run(&tree),
@@ -61,6 +61,7 @@ fn doc_08_a_rule_with_no_reason_or_no_statement_fails() {
             "docs/standards/code.md:7: the rule has no statement before its reason (DOC-08)",
             "docs/standards/code.md:12: the rule has no line `- Why: ` and its reason (DOC-08)",
             "docs/standards/code.md:17: the rule has no line `- Why: ` and its reason (DOC-08)",
+            "docs/standards/code.md:24: the rule has no line `- Why: ` and its reason (DOC-08)",
         ],
     );
 }

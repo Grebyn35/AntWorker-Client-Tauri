@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
-use crate::support::{NEWER_VERSION, Start, newer, start, wait_for};
+use crate::support::{NEWER_VERSION, Start, Started, newer, start, wait_for};
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
 const PACKAGE: &[u8] = b"the package of a newer version";
@@ -34,6 +34,31 @@ fn shell_011_an_installed_app_asks_at_its_start_and_again_once_four_hours_have_p
     );
     started.device.pass_the_wait();
     started.updates.wait_until_asked_for_newest(2);
+    assert_eq!(
+        started.device.wait_until_shell_waits(),
+        client::UPDATE_CHECK_EVERY
+    );
+}
+
+#[test]
+fn shell_011_the_four_hours_start_once_the_download_has_ended() {
+    let started = start(Start::default());
+    started.device.wait_until_shell_waits();
+    started.updates.offer(started.newer(PACKAGE));
+    started.updates.hold_package();
+
+    started.device.pass_the_wait();
+    wait_for("the shell asks for the package", || {
+        (started.updates.asked_for_package() == 1).then_some(())
+    });
+
+    assert_eq!(
+        started.device.waits(),
+        0,
+        "the shell waits for no time while its download runs"
+    );
+    started.updates.let_package_go();
+    started.wait_until_ready();
     assert_eq!(
         started.device.wait_until_shell_waits(),
         client::UPDATE_CHECK_EVERY
@@ -158,6 +183,17 @@ fn shell_012_a_package_whose_signature_names_no_version_is_not_ready() {
     assert_not_ready(|key| key.sign_without_version(PACKAGE));
 }
 
+/// Asserts that the check after the shell's wait finds a newer version at `place`, and makes it
+/// ready.
+fn assert_the_next_check_goes_on(started: &Started, place: &test_support::UpdatePlace) {
+    place.offer(started.newer(PACKAGE));
+    started.device.pass_the_wait();
+    assert_eq!(
+        started.wait_until_ready(),
+        json!({ "version": NEWER_VERSION })
+    );
+}
+
 /// Starts the app at a place that answers `offer`, and asserts that the failed check shows
 /// nothing, is a line of the log, and is followed by a check that finds a newer version.
 fn assert_a_failed_check_is_silent(offer: Offer) {
@@ -173,12 +209,7 @@ fn assert_a_failed_check_is_silent(offer: Offer) {
     assert_eq!(line["level"], "warn");
     assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
     assert!(messages.try_recv().is_err(), "the window is told nothing");
-    started.updates.offer(started.newer(PACKAGE));
-    started.device.pass_the_wait();
-    assert_eq!(
-        started.wait_until_ready(),
-        json!({ "version": NEWER_VERSION })
-    );
+    assert_the_next_check_goes_on(&started, &started.updates);
 }
 
 #[test]
@@ -216,12 +247,7 @@ fn shell_013_a_check_that_reaches_no_place_is_silent_and_the_next_one_goes_on() 
     assert_eq!(line["level"], "warn");
     assert!(messages.try_recv().is_err(), "the window is told nothing");
     let again = test_support::UpdatePlace::start_on(port);
-    again.offer(started.newer(PACKAGE));
-    started.device.pass_the_wait();
-    assert_eq!(
-        started.wait_until_ready(),
-        json!({ "version": NEWER_VERSION })
-    );
+    assert_the_next_check_goes_on(&started, &again);
 }
 
 #[test]
@@ -241,12 +267,7 @@ fn shell_013_a_download_that_fails_is_silent_and_the_next_check_goes_on() {
     assert_eq!(line["level"], "warn");
     assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
     assert!(messages.try_recv().is_err(), "the window is told nothing");
-    started.updates.offer(started.newer(PACKAGE));
-    started.device.pass_the_wait();
-    assert_eq!(
-        started.wait_until_ready(),
-        json!({ "version": NEWER_VERSION })
-    );
+    assert_the_next_check_goes_on(&started, &started.updates);
 }
 
 #[test]

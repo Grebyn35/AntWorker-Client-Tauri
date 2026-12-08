@@ -1,4 +1,5 @@
-//! The files of code that the documents and the comments name in code font (DOC-12).
+//! The files that the documents and the comments name in code font, by a name that ends with one
+//! of [`CODE`] (DOC-12).
 
 use std::path::Path;
 
@@ -9,13 +10,14 @@ use crate::walk;
 
 use super::closed;
 
-/// What the name of a file of code that the check reads ends with.
+/// What a span of code font ends with, for the check to read it as the name of a file.
 const CODE: [&str; 2] = [".rs", ".ts"];
 
-/// Fails on each span of code font ([`markdown::code_spans`]) that names a file of code
-/// ([`names_code`]) that no file of `files` is, by its path or by its name ([`resolves`]): in the
-/// lines of `documents` outside fenced code blocks, and in each line of a comment
-/// ([`source::lex`]) of a file of code ([`closed::is_code`]).
+/// Fails on each span of code font ([`markdown::code_spans`]) that names a file ([`names_code`])
+/// that no file of `files` is, by its path or by its name ([`resolves`]): in the lines of
+/// `documents` outside fenced code blocks, and in each line of a comment ([`source::lex`]) of each
+/// file whose comments the checks read ([`closed::is_code`]). It fails on each of those documents
+/// and those files that can't be read as text ([`walk::read`]).
 pub fn check(root: &Path, files: &[String], documents: &[&str]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
@@ -61,8 +63,8 @@ pub fn check(root: &Path, files: &[String], documents: &[&str]) -> Vec<Failure> 
     failures
 }
 
-/// Whether `content` names a file of code: it ends with one of [`CODE`], starts with a letter, a
-/// digit or `_`, and holds only those, `-`, `.` and `/`, all of ASCII.
+/// Whether `content` names a file, to the check: it ends with one of [`CODE`], starts with a
+/// letter, a digit or `_`, and holds only those, `-`, `.` and `/`, all of ASCII.
 fn names_code(content: &str) -> bool {
     let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/');
     CODE.iter().any(|ends| content.ends_with(ends))

@@ -21,12 +21,14 @@ pub const KINDS_HEADER: [&str; 2] = ["Check", "Meaning"];
 /// What the standards say of the rules.
 #[derive(Debug, Default)]
 pub struct Standards {
-    /// Each row of the table of [`FILES_HEADER`].
+    /// Each row of the table of [`FILES_HEADER`], but a row that [`read`] can't read, which gives
+    /// nothing.
     pub files: Vec<RuleFile>,
     /// The content of the code font of each row of the table of [`KINDS_HEADER`], such as
-    /// `review` or `ci: <task>`.
+    /// `review` or `ci: <task>`, but of a row that [`read`] can't read, which gives nothing.
     pub kinds: Vec<String>,
-    /// Each rule ([`rules_of`]) of the files that exist.
+    /// Each rule ([`rules_of`]) of the files of [`Standards::files`] that can be read as text
+    /// ([`walk::read`]).
     pub rules: Vec<Rule>,
 }
 
@@ -85,7 +87,8 @@ pub fn is_rule_id(id: &str) -> bool {
 /// or of [`KINDS_HEADER`]; where a row of the first has a prefix that is no span of code font of
 /// capital letters, or a file that is no link to a file of [`DIR`]; and where a row of the second
 /// has a kind that is no span of code font. Such a row gives nothing. A file that a row names and
-/// that doesn't exist has no rules: the check of the links fails on it.
+/// that doesn't exist, or can't be read as text, has no rules: the check of the links fails on
+/// it.
 pub fn read(root: &Path) -> (Standards, Vec<Failure>) {
     let mut standards = Standards::default();
     let text = match walk::read(root, README) {

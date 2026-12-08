@@ -38,6 +38,9 @@ pub struct Start {
     /// Whether a file stands where the directory of the log would be, so that the shell can't
     /// open the log file.
     pub log_place_taken: bool,
+    /// Whether a directory stands where the shell puts the kept lines when the oldest go, so that
+    /// they can't go.
+    pub cut_place_taken: bool,
     /// Whether the settings name the place that serves updates, without which Tauri's updater
     /// can't be made.
     pub updates_named: bool,
@@ -50,6 +53,7 @@ impl Default for Start {
             offer: Box::new(|_| Offer::Status(204)),
             log: None,
             log_place_taken: false,
+            cut_place_taken: false,
             updates_named: true,
         }
     }
@@ -117,6 +121,11 @@ fn start_apart(start: Start, apart: Apart) -> Started {
         std::fs::create_dir_all(&log_dir).expect("the directory of the log is made");
         std::fs::write(log_dir.join(client::LOG_FILE), log).expect("the log file is written");
     }
+    if start.cut_place_taken {
+        let log_file = log_dir.join(client::LOG_FILE);
+        std::fs::create_dir_all(log_file.with_extension("log.new"))
+            .expect("a directory takes the place of the kept lines");
+    }
     if start.log_place_taken {
         std::fs::create_dir(own.path().join("app")).expect("the directory above the log's is made");
         std::fs::write(&log_dir, b"").expect("a file takes the place of the log's directory");
@@ -152,6 +161,23 @@ fn start_apart(start: Start, apart: Apart) -> Started {
         _own: own,
         _apart: apart,
     }
+}
+
+/// Builds the app as [`start`] does, with `updater` in the place of the updater's settings, and
+/// gives whether the build failed, and the path of its log file, in a directory that lasts as
+/// long as the directory that is given with it.
+pub fn build_with_updater(updater: Value) -> (bool, PathBuf, tempfile::TempDir) {
+    let own = tempfile::tempdir().expect("the system gives a temporary directory");
+    let log_dir = own.path().join("app").join("logs");
+    let device = TestDevice::new(log_dir.clone(), false);
+    let mut context = client::context::<MockRuntime>();
+    context
+        .config_mut()
+        .plugins
+        .0
+        .insert("updater".into(), updater);
+    let failed = client::build(mock_builder(), context, device).is_err();
+    (failed, log_dir.join(client::LOG_FILE), own)
 }
 
 impl Started {
@@ -230,6 +256,10 @@ impl Started {
     }
 
     /// The lines of the log file, each as the JSON that it is, or none where no file is there.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the file is there and can't be read, and where a line is no JSON.
     pub fn log_lines(&self) -> Vec<Value> {
         test_support::log_lines(&self.log_file())
     }

@@ -18,6 +18,10 @@ const NATIVE_PORT: u16 = 47617;
 pub struct Driver {
     driver: Child,
     session: String,
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "only Linux reads the windows of the display")
+    )]
     display: Display,
     /// The directory of the file that this driver's programs and its app write what they say to.
     _said: tempfile::TempDir,

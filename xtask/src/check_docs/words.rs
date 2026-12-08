@@ -38,8 +38,9 @@ struct Block {
     text: String,
 }
 
-/// Fails on each block of `documents` that holds more words than its bound, and on each sentence
-/// of a block that holds more than [`SENTENCE`].
+/// Fails on each of `documents` that can't be read as text ([`walk::read`]), on each block of
+/// the others that holds more words than its bound, and on each sentence of a block that holds
+/// more than [`SENTENCE`].
 pub fn check(root: &Path, documents: &[&str]) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in documents {

@@ -13,7 +13,7 @@ export interface Sent {
   readonly input: unknown;
 }
 
-/** What answers a command: a value, or a function that gives the value or a promise of it. */
+/** What answers a command: a function of the command's input that gives the answer, or a promise of it. */
 type Answer = (input: unknown) => unknown;
 
 /** The stand-in for the shell, which a test tells what to answer. */

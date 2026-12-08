@@ -200,7 +200,7 @@ impl App {
     ///
     /// # Panics
     ///
-    /// Panics where a line is no JSON.
+    /// Panics where the file is there and can't be read, and where a line is no JSON.
     #[must_use]
     pub fn log_lines(&self) -> Vec<Value> {
         test_support::log_lines(&self.log_file())

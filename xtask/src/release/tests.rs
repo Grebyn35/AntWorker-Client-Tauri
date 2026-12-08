@@ -1,8 +1,5 @@
+use super::version::v;
 use super::*;
-
-fn v(text: &str) -> Version {
-    text.parse().expect("a version")
-}
 
 /// A repository that can release: `main` checked out, nothing to commit, level with GitHub's,
 /// two commits after its latest release, 1.4.0, with a key.

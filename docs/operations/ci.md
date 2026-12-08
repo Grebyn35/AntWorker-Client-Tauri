@@ -48,9 +48,9 @@ just dev
 
 `just setup` first checks the machine: it fails, and names what it found, where Rust or Node.js is not the pinned version, or, on Linux, where `pkg-config` doesn't find a library that the shell builds against. It then installs the tools that the tasks use, each at the version that the `justfile` names, and the window's packages as `package-lock.json` names them. The tools are built from their source the first time, which takes most of the task's time on a new machine.
 
-After a pull that moved a tool's version in the `justfile`, or `package-lock.json`, the machine is behind what the repository pins. `just dev` and `just checks` then fail before they do anything else: they name what is behind, and `just setup`, which installs it again (OPS-02).
+After a pull that moved a tool's version in the `justfile`, or `package-lock.json`, the machine is behind what the repository pins. `just dev` and `just checks` then fail before they do anything else, but for the bound that `just dev` puts on the build's directory first: they name what is behind, and `just setup`, which installs it again (OPS-02).
 
-The tasks that build keep the build's directory, `target/`, within a size (OPS-06): past it, the next such task removes the directory, and builds afresh.
+The tasks that OPS-06 names keep the build's directory, `target/`, within a size: past it, the next of them removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
 

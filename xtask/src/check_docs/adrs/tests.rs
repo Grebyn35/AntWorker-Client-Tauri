@@ -140,3 +140,12 @@ fn doc_10_a_number_of_two_adrs_or_a_gap_fails() {
         ],
     );
 }
+
+#[test]
+fn doc_10_an_adr_that_cant_be_read_fails_with_what_the_reading_gave() {
+    let tree = Tree::repository();
+    tree.write_bytes("docs/adr/0002-b.md", b"# ADR-0002: \xff\n");
+    let read = walk::read(tree.root(), "docs/adr/0002-b.md").expect_err("the ADR is no text");
+
+    assert_failures(&run(&tree), &[&read.to_string()]);
+}

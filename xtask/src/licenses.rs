@@ -198,26 +198,20 @@ pub fn check(root: &Path) -> Vec<Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::Tree;
 
     /// A repository's directory with the three lists and a lock file.
-    fn repository(rule: &str, deny: &str, about: &str, lock: &str) -> tempfile::TempDir {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        fs::create_dir_all(root.path().join("docs/standards")).expect("a directory");
-        let rule = format!(
-            "### CODE-11 Licenses\nEach part is under a license of this list: {rule}. A typeface may also be under OFL-1.1.\n"
-        );
-        fs::write(root.path().join("docs/standards/code.md"), rule).expect("a file");
-        fs::write(
-            root.path().join("deny.toml"),
-            format!("[licenses]\nallow = [\n{deny}]\n"),
+    fn repository(rule: &str, deny: &str, about: &str, lock: &str) -> Tree {
+        let root = Tree::empty();
+        root.write(
+            "docs/standards/code.md",
+            &format!(
+                "### CODE-11 Licenses\nEach part is under a license of this list: {rule}. A typeface may also be under OFL-1.1.\n"
+            ),
         )
-        .expect("a file");
-        fs::write(
-            root.path().join("about.toml"),
-            format!("accepted = [\n{about}]\n"),
-        )
-        .expect("a file");
-        fs::write(root.path().join("package-lock.json"), lock).expect("a file");
+        .write("deny.toml", &format!("[licenses]\nallow = [\n{deny}]\n"))
+        .write("about.toml", &format!("accepted = [\n{about}]\n"))
+        .write("package-lock.json", lock);
         root
     }
 
@@ -231,7 +225,7 @@ mod tests {
             "node_modules/c": {"version": "3.0.0", "license": "GPL-3.0", "dev": true}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        assert_eq!(check(root.path()), Vec::new());
+        assert_eq!(check(root.root()), Vec::new());
     }
 
     #[test]
@@ -239,7 +233,7 @@ mod tests {
         let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "GPL-3.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        let failures = check(root.path());
+        let failures = check(root.root());
 
         assert_eq!(failures.len(), 1);
         assert!(
@@ -253,7 +247,7 @@ mod tests {
         let lock = r#"{"packages": {"": {}, "node_modules/@scope/a": {"version": "1.0.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        let failures = check(root.path());
+        let failures = check(root.root());
 
         assert_eq!(
             failures,
@@ -270,7 +264,7 @@ mod tests {
             "node_modules/b": {"version": "1.0.0", "license": "MIT-0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        assert_eq!(check(root.path()).len(), 2);
+        assert_eq!(check(root.root()).len(), 2);
     }
 
     #[test]
@@ -278,7 +272,7 @@ mod tests {
         let more = "    \"MIT\",\n    \"Apache-2.0\",\n    \"GPL-3.0\",\n";
         let root = repository("MIT and Apache-2.0", more, TWO, NO_PACKAGES);
 
-        let failures = check(root.path());
+        let failures = check(root.root());
 
         assert_eq!(failures.len(), 2, "{failures:?}");
         assert!(

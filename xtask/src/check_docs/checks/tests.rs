@@ -91,3 +91,19 @@ fn doc_12_a_document_without_the_section_or_its_table_fails() {
         ],
     );
 }
+
+#[test]
+fn doc_12_a_table_of_the_section_that_cant_be_read_fails_with_its_own_failure() {
+    let tree = tree();
+    tree.replace(
+        CI,
+        "| The lints | `lint` | CODE-01 |\n",
+        "| The lints | `lint` | CODE-01 |\n\n| A | B |\n| a | b |\n",
+    );
+    assert_failures(
+        &run(&tree),
+        &[
+            "docs/operations/ci.md:11: a table's second line is no delimiter row of as many cells as its header",
+        ],
+    );
+}

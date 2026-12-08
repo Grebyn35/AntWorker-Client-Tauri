@@ -1,9 +1,11 @@
 //! The shell's one logger (CODE-15): each line goes to the standard output and to the log file,
-//! which never grows past [`LOG_FILE_BYTES`] (ADR-0019).
+//! but where one of the two takes no more lines (SHELL-005), and the file never grows past
+//! [`LOG_FILE_BYTES`] (ADR-0019).
 //!
-//! A line is one JSON object. Its values are the names of events and of kinds of failure,
-//! versions, and places in the code, and never a text that an error carried, since such a text
-//! may hold a path or a name (SEC-11).
+//! A line is one JSON object. The values that the shell gives it are the names of events and of
+//! kinds of failure, versions, places in the code, and a panic's message where SHELL-008 lets it
+//! in, and never a text that an error carried, since such a text may hold a path or a name
+//! (SEC-11). A line of the window's holds the values that the window's logger sends (SHELL-009).
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
@@ -26,7 +28,7 @@ use super::lock::Held;
 pub const LOG_FILE: &str = "app.log";
 
 /// The size that the log file never grows past, in bytes.
-pub const LOG_FILE_BYTES: u64 = 1024 * 1024;
+const LOG_FILE_BYTES: u64 = 1024 * 1024;
 
 /// How many characters a value of a line holds at most. A longer one is cut.
 pub const VALUE_CHARS: usize = 256;
@@ -373,7 +375,8 @@ impl LogFile {
     }
 }
 
-/// Makes the file at `path` anew, empty and for its owner alone, in place of one that is there.
+/// Makes the file at `path` anew, empty, in place of one that is there, and on macOS and Linux
+/// for its owner alone.
 #[expect(
     clippy::disallowed_methods,
     reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
@@ -390,7 +393,8 @@ fn made_for_owner(path: &Path) -> io::Result<File> {
     options.open(path)
 }
 
-/// Opens the file at `path` to add to it, and makes it where there is none, for its owner alone.
+/// Opens the file at `path` to add to it, and makes it where there is none, on macOS and Linux
+/// for its owner alone.
 #[expect(
     clippy::disallowed_methods,
     reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"

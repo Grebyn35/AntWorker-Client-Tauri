@@ -4,5 +4,7 @@
 mod app;
 mod device;
 
-pub use app::{NEWER_VERSION, Start, Started, newer, start, start_alone, wait_for};
+pub use app::{
+    NEWER_VERSION, Start, Started, build_with_updater, newer, start, start_alone, wait_for,
+};
 pub use device::TestDevice;

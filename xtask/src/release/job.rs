@@ -29,7 +29,12 @@ const PLATFORMS: [&str; 4] = [
 /// The secret that holds the private half of the key of the updates.
 const PRIVATE_KEY: &str = crate::key::KEY_SECRET;
 
-/// The version of the app, as the manifest's text holds it.
+/// The version of the app, as the text of [`MANIFEST`] holds it ([`super::manifest_version`]).
+///
+/// # Errors
+///
+/// Fails where [`MANIFEST`] can't be read as text, and where [`super::manifest_version`] reads no
+/// version in it.
 pub fn version(root: &Path) -> Result<String, String> {
     let manifest = read(&root.join(MANIFEST))?;
     super::manifest_version(&manifest)

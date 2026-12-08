@@ -30,7 +30,7 @@ The list is closed: a review asks no other form of a test. A part that a stateme
 |---|---|---|
 | Shell test | The shell's code, with no window | What the shell does by itself: a request and its tries, the session, the stream, a duty on the device |
 | Window test | The window's code, drawn as a page | What a screen shows and does: its states, its words, its keys and its focus |
-| App test | The built app, in a development build, with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
+| App test | The built app, in a development build, or in the check of a release's installer the release's own (OPS-03), with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
 
 A behavior is proven at the first of these levels that holds everything that its statement names.
 - Why: each behavior is proven where it is cheapest to prove for real, and the levels above stay few (ADR-0018).
@@ -56,7 +56,7 @@ An answer or a frame that a test gives the client's code in an API's place, from
 ## How tests are written
 
 ### TEST-05 Tests are deterministic
-A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one, but in the check of a release's installer (OPS-03), whose app is the release's own, and asks the place of the updates that it was built for. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's, but for the log file of an app test on macOS and on Windows, which the system keeps in the one place that the tests' identifier names (SHELL-006): those tests run one at a time, and each removes the file before its app starts. A test that fails in some runs and passes in others counts as failing, and no task and no job of CI runs a failed test again.
+A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one, but in the check of a release's installer (OPS-03), whose app is the release's own, and asks the place of the updates that it was built for. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's, but for the log file that an app which a test runs keeps on macOS and on Windows, in the one place that the system gives the app's identifier (SHELL-006): each test that reads the file removes it before its app starts, and the app tests run one at a time. A test that fails in some runs and passes in others counts as failing, and no task and no job of CI runs a failed test again.
 
 `clippy.toml` bans the reads of a clock and the waits for a length of time that it lists (CODE-20). In the Rust code of the tests, one function calls them, under an `#[expect]`: the wait of `tests/support/`, which looks for what a test expects until a bound has passed.
 - Why: a test that fails without a defect teaches people to run it again.

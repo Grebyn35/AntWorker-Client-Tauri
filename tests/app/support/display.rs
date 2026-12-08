@@ -1,6 +1,6 @@
-//! The display that the app opens its window on. On Linux, where the tests run with no display,
-//! as in CI, the tests bring one: an X server that draws to memory, and a window manager, which
-//! is what holds a window to its smallest size.
+//! The display that the app opens its window on. On Linux the tests bring one of their own, so
+//! that no other program's window is on it: an X server that draws to memory, and a window
+//! manager, which is what holds a window to its smallest size.
 
 use std::process::{Child, Command};
 
@@ -16,14 +16,14 @@ pub struct Display {
 }
 
 impl Display {
-    /// The display that is there, or on Linux, where `DISPLAY` names none, a new one.
+    /// On Linux a new display, and on the other systems the one that is there.
     ///
     /// # Panics
     ///
-    /// Panics where Linux has no `DISPLAY`, and `Xvfb` or `openbox` doesn't start.
+    /// Panics where, on Linux, `Xvfb` or `openbox` doesn't start.
     #[must_use]
     pub fn open() -> Self {
-        if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_some() {
+        if !cfg!(target_os = "linux") {
             return Self {
                 programs: Vec::new(),
                 env: Vec::new(),
@@ -42,7 +42,11 @@ impl Display {
             .expect("openbox starts");
         Self {
             programs: vec![server, manager],
-            env: vec![("DISPLAY".into(), name.into())],
+            // GTK opens the window on the display that `DISPLAY` names where its backend is X's.
+            env: vec![
+                ("DISPLAY".into(), name.into()),
+                ("GDK_BACKEND".into(), "x11".into()),
+            ],
         }
     }
 }
@@ -75,7 +79,7 @@ impl Display {
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .map(|id| {
-                // As in `_NET_WM_NAME(UTF8_STRING) = "AntWorker"`.
+                // As in `_NET_WM_NAME(UTF8_STRING) = "The Product"`.
                 let name = read(&["-id", id, "_NET_WM_NAME"]);
                 name.split_once('"')
                     .and_then(|(_, rest)| rest.rsplit_once('"'))
