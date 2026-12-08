@@ -1,5 +1,7 @@
 //! The installed app holds the license notices of what it ships (CODE-12).
 
+#[cfg(target_os = "linux")]
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use app_support::{Builds, Installed};
@@ -83,4 +85,91 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_webview_and_of_the_toolki
             "the license text of {package} is there"
         );
     }
+}
+
+/// The package of each library file that `tools/linux/appimage-libraries.txt` lists: of each line
+/// that is neither empty nor starts with `#`, the names after its first `:`, which spaces
+/// separate, each with what stands before that `:`.
+#[cfg(target_os = "linux")]
+fn listed_libraries() -> BTreeMap<String, String> {
+    include_str!("../../../../tools/linux/appimage-libraries.txt")
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split_once(':'))
+        .flat_map(|(package, files)| {
+            files
+                .split_whitespace()
+                .map(|file| (file.to_owned(), package.trim().to_owned()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The names of the files and links under `directory`, at any depth, whose name holds `.so`.
+#[cfg(target_os = "linux")]
+fn libraries_under(directory: &Path, found: &mut Vec<String>) {
+    for entry in std::fs::read_dir(directory)
+        .expect("the directory can be read")
+        .flatten()
+    {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if path.is_dir() && !path.is_symlink() {
+            libraries_under(&path, found);
+        } else if name.contains(".so") {
+            found.push(name);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_11_the_appimage_carries_no_library_file_that_the_list_of_the_systems_libraries_lacks() {
+    let builds = Builds::read();
+    let installed = Installed::install(&builds);
+    let mut carried = Vec::new();
+    libraries_under(&installed.resources(), &mut carried);
+    let listed = listed_libraries();
+
+    let unlisted: Vec<&String> = carried
+        .iter()
+        .filter(|name| !listed.contains_key(*name))
+        .collect();
+
+    assert!(
+        carried.iter().any(|name| name == "libgtk-3.so.0"),
+        "the AppImage carries the toolkit: {carried:?}"
+    );
+    assert!(
+        unlisted.is_empty(),
+        "the AppImage carries library files that tools/linux/appimage-libraries.txt doesn't list: {unlisted:?}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_library_it_carries() {
+    let builds = Builds::read();
+    let installed = Installed::install(&builds);
+    let mut carried = Vec::new();
+    libraries_under(&installed.resources(), &mut carried);
+    let listed = listed_libraries();
+    let licenses = licenses_under(&installed.resources())
+        .expect("the installed app holds a directory of licenses");
+    let word = std::fs::read_to_string(licenses.join("system.txt"))
+        .expect("the word on the system's libraries");
+
+    for package in carried.iter().filter_map(|name| listed.get(name)) {
+        let text = licenses.join("system").join(package).join("copyright");
+        let read = std::fs::read_to_string(&text).unwrap_or_default();
+        assert!(!read.trim().is_empty(), "{}", text.display());
+        assert!(
+            word.contains(&format!("\n{package}: ")),
+            "system.txt names {package}"
+        );
+    }
+    assert!(
+        word.contains("The source of each\nlibrary is had from that system's archive of packages"),
+        "{word}"
+    );
 }

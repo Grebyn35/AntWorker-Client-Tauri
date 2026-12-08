@@ -31,7 +31,7 @@ allow = [
 ]
 
 # Apache-2.0 with an exception that adds a permission to it, and takes none away. The crate is
-# compiled while the shell is built for Linux, and no part of it reaches the app.
+# compiled while the shell is built for Linux, and no part of it reaches the app (CODE-11).
 [[licenses.exceptions]]
 allow = ["Apache-2.0 WITH LLVM-exception"]
 crate = "target-lexicon"

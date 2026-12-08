@@ -39,7 +39,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 
 - Rust, through rustup, which installs the toolchain that `rust-toolchain.toml` pins, and the Node.js that `.node-version` pins, with the npm that comes with it (CODE-01).
 - `just`, at the version that the `justfile` names.
-- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, and the driver of the system's webview.
+- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, and the driver of the system's webview. The `.AppImage` that `just build` and `just update-check` build carries libraries of the machine's system, which `tools/linux/appimage-libraries.txt` lists for Ubuntu 22.04: on another system, `just notices` fails where the machine holds no license file of a package of the list (CODE-11).
 - On Windows and on macOS, what Tauri's page of prerequisites names for the system, which the images of CI's runners hold: Microsoft's C++ build tools and the WebView2 runtime on Windows, and Xcode's command line tools on macOS.
 
 On such a machine, two tasks take a clone to the running app (OPS-02):

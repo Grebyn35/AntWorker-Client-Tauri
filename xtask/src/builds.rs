@@ -200,9 +200,18 @@ fn keep(file: &Path, kept: &Path, directory: &Path) -> Result<String, String> {
     Ok(from_directory.to_string_lossy().replace('\\', "/"))
 }
 
+/// The libraries that the build of an `.AppImage` leaves out, as the value of
+/// `LINUXDEPLOY_EXCLUDED_LIBRARIES`: patterns of their files' names, which `;` separates.
+/// linuxdeploy, which Tauri's bundler runs to gather the system's libraries into the `.AppImage`,
+/// copies no library whose file's name a pattern matches, and follows none of its dependencies.
+/// The two are the libraries that the TIFF loader of the system's GDK-PixBuf needs, and nothing
+/// else in the `.AppImage`: `libtiff`, and `libjbig`, which is under the GPL alone (CODE-11).
+pub const LEFT_OUT_OF_THE_APPIMAGE: &str = "libtiff.so*;libjbig.so*";
+
 /// Runs the Tauri command line of the window's packages, `node_modules/@tauri-apps/cli` under
-/// `root`, with node, in `root`, to its end: with `arguments`, then `paths`, and with each name
-/// of `env` set to its value in the environment that it takes from this process.
+/// `root`, with node, in `root`, to its end: with `arguments`, then `paths`, with
+/// `LINUXDEPLOY_EXCLUDED_LIBRARIES` set to [`LEFT_OUT_OF_THE_APPIMAGE`], and with each name of
+/// `env` set to its value in the environment that it takes from this process.
 ///
 /// # Errors
 ///
@@ -224,7 +233,8 @@ pub fn tauri(
         .arg(cli)
         .args(arguments)
         .args(paths)
-        .current_dir(root);
+        .current_dir(root)
+        .env("LINUXDEPLOY_EXCLUDED_LIBRARIES", LEFT_OUT_OF_THE_APPIMAGE);
     for (name, value) in env {
         command.env(name, value);
     }

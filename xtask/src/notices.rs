@@ -10,6 +10,9 @@
 //!
 //! `shell.txt` ends with the license texts of the parts that a crate carries under a license of
 //! their own, which the repository holds, as [`carried`] says.
+//!
+//! On Linux, the task also writes the notices of the libraries of the system that the `.AppImage`
+//! carries, as [`system`] says.
 
 use std::fs;
 use std::path::Path;
@@ -18,8 +21,9 @@ use std::process::Command;
 use crate::licenses::packages;
 
 pub mod carried;
+pub mod system;
 
-/// Writes the two files.
+/// Writes the two files, and on Linux those of [`system::write`].
 ///
 /// # Errors
 ///
@@ -29,8 +33,8 @@ pub mod carried;
 /// [`without_placeholders`] says, or can't be written again, where `package-lock.json` can't be
 /// read as [`packages`] says,
 /// where a package's folder can't be read or holds no file whose name starts with `LICENSE`,
-/// `LICENCE`, `COPYING` or `NOTICE`, in any case, where such a file can't be read as text, and
-/// where `window.txt` can't be written.
+/// `LICENCE`, `COPYING` or `NOTICE`, in any case, where such a file can't be read as text, where
+/// `window.txt` can't be written, and, on Linux, where [`system::write`] fails.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -59,7 +63,11 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", shell.display()))?;
     let window = directory.join("window.txt");
     fs::write(&window, of_the_window(root)?)
-        .map_err(|error| format!("{}: {error}", window.display()))
+        .map_err(|error| format!("{}: {error}", window.display()))?;
+    if cfg!(target_os = "linux") {
+        system::write(root, &directory)?;
+    }
+    Ok(())
 }
 
 /// The notices of the window's packages: for each, its name, its version and its license, and

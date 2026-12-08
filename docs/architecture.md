@@ -71,7 +71,7 @@ Around the areas' directories, the root of the repository holds:
 | `src/`, `index.html` | The window's code, and the page that it is drawn in |
 | `tests/` | The app tests, and what the tests share ([Tests](#tests)) |
 | `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
-| `tools/` | What the tasks need on Linux: the system's packages, and the image that holds them |
+| `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and the list of the library files that the `.AppImage` may carry (CODE-11) |
 | `justfile` | Every task of the repository (OPS-01) |
 | `Cargo.toml`, `Cargo.lock` | The workspace of the Rust crates, with each dependency's version and the lints, and its lock file (CODE-01, CODE-10) |
 | `rust-toolchain.toml`, `.node-version` | The pinned toolchains (CODE-01) |
@@ -215,7 +215,7 @@ The repository's checks are a program of their own, in `xtask/`, and each check 
 
 ## Glossary
 
-The documents assume that a developer knows these acronyms, and don't spell them out: API, CI, CSS, HTTPS, ID, JSON, RFC, TLS, UI and URL. These names are written in capitals, and are no acronyms to spell out: AA, BSD, BSL, CDLA, EN, ISC, MIT, MPL, OFL, README and SIL.
+The documents assume that a developer knows these acronyms, and don't spell them out: API, CI, CSS, HTTPS, ID, JSON, RFC, TLS, UI and URL. These names are written in capitals, and are no acronyms to spell out: AA, BSD, BSL, CDLA, EN, GCC, GDK, GPL, GTK, ISC, LGPL, MIT, MPL, OFL, README and SIL.
 
 | Term | Meaning |
 |---|---|

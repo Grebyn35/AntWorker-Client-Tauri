@@ -1,0 +1,40 @@
+# ADR-0027: The Linux installer carries the system's libraries under the LGPL, and none under the GPL alone
+
+## Context
+
+ADR-0017 decided which licenses the client's dependencies may use, and left one point for the step that builds the installers: what one kind of installer carries beyond what the app is built from, such as libraries of the system, "and a license of it that asks more than its notice comes to the owner then". This record settles that point, and adds one crate to the list. It supersedes no record: the rest of ADR-0017 stands.
+
+The `.AppImage`, Linux's one installer (ADR-0008), carries its own copies of the system's libraries that the app needs, so that it runs on other Linux systems than the one that built it. Tauri's bundler gathers them with linuxdeploy and its plugin for GTK, from the machine that builds the `.AppImage`. On Ubuntu 22.04, on 2026-12-08, the `.AppImage` of `just update-check` held the license files of 98 of Ubuntu's packages, the webview's (WebKitGTK) and the toolkit's (GTK) among them. Once its build left out `libtiff` and `libjbig`, as decided below, it carried 168 library files, of 110 packages, and held the license file of 96 of them. The libraries of the 14 others are modules in the folders that the plugin for GTK copies whole, libraries whose path `dpkg` names under `/lib`, and links that a package of headers holds.
+
+The license files of those 98 packages, and of the 14 whose files the `.AppImage` lacked, were read on 2026-12-08:
+
+- `libjbig0`'s names no license but the GPL. Only `libtiff` needs its library, and only GDK-PixBuf's loader of pictures in TIFF (Tagged Image File Format) needs `libtiff`. The client asks for no such picture.
+- `libatomic1`'s names the GPL with the GCC Runtime Library Exception, an exception that lets a program which GCC's runtime is part of be passed on under terms of its own. The webview's JavaScript engine needs its library.
+- Each of the others names the LGPL, or a license that asks no more than its notice, such as MIT, a BSD license or the public domain. Some of them name the GPL beside it, for other files of the package's source, such as programs and documents, or as a choice beside another license.
+
+The LGPL lets a closed app carry a library where the person can replace it with another build of it, which an `.AppImage` allows, and where the app says where the library's source is had. The GPL alone asks that a program which includes the library be passed on under it as a whole.
+
+`target-lexicon` is compiled while the shell is built for Linux, and reaches no app. It is under `Apache-2.0 WITH LLVM-exception`, an exception that adds a permission to Apache-2.0 and takes none away, and which ADR-0017's list lacks.
+
+The alternatives were an `.AppImage` that carries `libjbig` as Tauri's bundler gathers it, and no `.AppImage` in the releases until the question was settled.
+
+## Decision
+
+The repository's owner decided it on 2026-12-08.
+
+- **The `.AppImage` carries the system's libraries under the LGPL,** with their license files, and the installed app says where their source is had (CODE-12).
+- **It carries none of a package whose license file names no license but the GPL.** Its build leaves out `libtiff` and `libjbig`, which only the TIFF loader needs.
+- **It may carry GCC's `libatomic`,** under the GPL with the GCC Runtime Library Exception.
+- **`target-lexicon` may be under `Apache-2.0 WITH LLVM-exception`,** for that crate alone.
+
+## Consequences
+
+- CODE-11 names the licenses that a library of the system in the `.AppImage` may be under, and `target-lexicon`'s. CODE-12 names the word on where a library's source is had.
+- The TIFF loader's own file stays in the `.AppImage`, since the plugin for GTK copies the system's folder of loaders whole, and nothing in the bundler's run takes one file out of it. Without `libtiff` it loads only where the person's system has `libtiff`.
+- `tools/linux/appimage-libraries.txt` lists each library file that the `.AppImage` may carry, by the package that holds it, and a test fails on a file of the `.AppImage` that it doesn't list, as its header says. A library that a newer Tauri or a newer system brings in is read before the list takes it.
+- The notices that the `.AppImage` carries hold the license file of each package of the list, whatever linuxdeploy copies, with the word on where the source is had.
+- The list is of Ubuntu 22.04, the system of CI's runners and of the tasks' image. On another system, the notices fail where it lacks a package of the list, and the test fails where the `.AppImage` carries a file that the list lacks.
+
+## Status
+
+Proposed.
