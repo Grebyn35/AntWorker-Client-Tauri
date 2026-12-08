@@ -287,13 +287,12 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
         let root = Tree::empty();
         root.write(SETTINGS, &settings(""));
         let home = Tree::empty();
+        // Git finds no checkout around a bare repository, wherever the system's temporary
+        // directory is.
         if in_a_checkout {
-            let status = Command::new("git")
-                .args(["init", "--quiet"])
-                .current_dir(home.root())
-                .status()
-                .expect("git runs");
-            assert!(status.success());
+            home.git(&["init", "--quiet"]);
+        } else {
+            home.git(&["init", "--quiet", "--bare"]);
         }
         let hub = Stand::new(true, None);
         let mut lines = Vec::new();
@@ -402,18 +401,17 @@ fn ops_05_secrets_that_are_not_both_set_fail_the_task() {
 }
 
 #[test]
-fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_outside() {
+fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_that_git_finds_in_none() {
     let checkout = Tree::empty();
-    let status = Command::new("git")
-        .args(["init", "--quiet"])
-        .current_dir(checkout.root())
-        .status()
-        .expect("git runs");
-    assert!(status.success());
-    checkout.make_dir("keys");
+    checkout.git(&["init", "--quiet"]).make_dir("keys");
     let inside = checkout.root().join("keys");
+    let bare = Tree::empty();
+    bare.git(&["init", "--quiet", "--bare"]);
 
-    let around = checkout_around(&inside).expect("the folder is inside a checkout");
+    let around = checkout_around(&inside)
+        .expect("git runs")
+        .expect("the folder is inside a checkout");
+    let elsewhere = checkout_around(bare.root());
 
     let named = Path::new(&around)
         .canonicalize()
@@ -422,6 +420,19 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_outside() {
         named,
         checkout.root().canonicalize().expect("the directory")
     );
-    let elsewhere = Tree::empty();
-    assert_eq!(checkout_around(elsewhere.root()), None);
+    assert_eq!(elsewhere, Ok(None));
+}
+
+#[test]
+fn ops_05_of_a_folder_where_git_cant_run_it_is_said_that_its_checkout_is_not_known() {
+    let tree = Tree::empty();
+    let gone = tree.root().join("gone");
+
+    let said = checkout_said(&gone).unwrap_or_default();
+
+    assert!(
+        said.starts_with("Mind: whether the file is inside a git checkout is not known, since git can't be run in "),
+        "{said}"
+    );
+    assert!(said.contains(&gone.display().to_string()), "{said}");
 }

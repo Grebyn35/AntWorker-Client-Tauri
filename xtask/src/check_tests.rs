@@ -208,9 +208,10 @@ fn window_tests(tokens: &[Token]) -> Vec<WindowTest> {
     found
 }
 
-/// Fails, with each failure of reading the rules ([`standards::read`]), the specs
-/// ([`specs::read`]) and their behaviors ([`specs::Spec::behaviors`]), the tests ([`read_tests`])
-/// and the place of the window's tests ([`window_place`]):
+/// Fails where [`walk::files`] fails, with that failure alone. Otherwise it fails with each
+/// failure of reading the rules ([`standards::read`]), the specs ([`specs::read`]) and their
+/// behaviors ([`specs::Spec::behaviors`]), the tests ([`read_tests`]) and the place of the
+/// window's tests ([`window_place`]), and:
 /// - on each test whose name starts with no behavior's test prefix ([`specs::prefix_of`]) and with
 ///   no rule's ID in that form, such as `doc_09_`;
 /// - on each behavior that no test's name starts with the test prefix of;

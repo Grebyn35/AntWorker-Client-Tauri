@@ -1,5 +1,5 @@
 use super::check;
-use crate::fixture::{Tree, assert_failures};
+use crate::fixture::{Tree, assert_failures, paths};
 
 const PINNED: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -251,12 +251,8 @@ fn code_01_a_package_json_that_is_no_json_fails() {
 #[test]
 fn code_01_missing_pins_fail() {
     let tree = Tree::empty();
-    let failures: Vec<String> = check(tree.root())
-        .iter()
-        .map(|failure| failure.path.clone())
-        .collect();
     assert_eq!(
-        failures,
+        paths(&check(tree.root())),
         [
             "rust-toolchain.toml",
             "Cargo.toml",

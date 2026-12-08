@@ -2,10 +2,11 @@
 //! which the build of an installer puts into the app.
 //!
 //! `shell.txt` holds the license texts of the crates, as `cargo about` writes them through
-//! `about.hbs`. `window.txt` holds those of the packages whose code may reach the window's
-//! bundle, from the files of each package's own folder, the path that `package-lock.json` gives
-//! it: the build of the window fails where its bundle holds code of any other, as
-//! `vite.config.ts` says.
+//! `about.hbs`, and the task fails where it holds one of [`PLACEHOLDERS`], a text that a
+//! license's standard text holds in place of a crate's line of copyright. `window.txt` holds
+//! those of the packages whose code may reach the window's bundle, from the files of each
+//! package's own folder, the path that `package-lock.json` gives it: the build of the window
+//! fails where its bundle holds code of any other, as `vite.config.ts` says.
 
 use std::fs;
 use std::path::Path;
@@ -18,10 +19,11 @@ use crate::licenses::packages;
 /// # Errors
 ///
 /// Fails, with what failed, where `target/notices/` can't be made, where `cargo about` can't run
-/// or fails, where `package-lock.json` can't be read as [`packages`] says, where a package's
-/// folder can't be read or holds no file whose name starts with `LICENSE`, `LICENCE`, `COPYING`
-/// or `NOTICE`, in any case, where such a file can't be read as text, and where `window.txt`
-/// can't be written.
+/// or fails, where `shell.txt` can't be read or holds a text of [`PLACEHOLDERS`], as
+/// [`without_placeholders`] says, where `package-lock.json` can't be read as [`packages`] says,
+/// where a package's folder can't be read or holds no file whose name starts with `LICENSE`,
+/// `LICENCE`, `COPYING` or `NOTICE`, in any case, where such a file can't be read as text, and
+/// where `window.txt` can't be written.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -40,6 +42,10 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     if !status.success() {
         return Err(format!("cargo about failed: {status}"));
     }
+    fs::read_to_string(&shell)
+        .map_err(|error| error.to_string())
+        .and_then(|notices| without_placeholders(&notices))
+        .map_err(|error| format!("{}: {error}", shell.display()))?;
     let window = directory.join("window.txt");
     fs::write(&window, of_the_window(root)?)
         .map_err(|error| format!("{}: {error}", window.display()))
@@ -89,6 +95,56 @@ fn of_the_window(root: &Path) -> Result<String, String> {
     Ok(notices)
 }
 
+/// The texts that stand in a license's standard text, as `cargo about` gives it, where a crate's
+/// own text holds its line of copyright: of the licenses of `about.toml`'s list, in the texts of
+/// MIT, BSD-2-Clause, BSD-3-Clause and ISC. `cargo about` gives a license's standard text where it
+/// takes no file of the crate's for that license, as `about.toml` says.
+const PLACEHOLDERS: [&str; 3] = ["<year>", "<copyright holders>", "<owner>"];
+
+/// Fails where `notices` holds one of [`PLACEHOLDERS`]. It names each part of `notices` that holds
+/// one, cut before each line that starts with `==== `, but for the first line of `notices`: by the
+/// part's first line, by the lines that start with two spaces right after its first line
+/// `Crates:`, and by the placeholders that it holds.
+fn without_placeholders(notices: &str) -> Result<(), String> {
+    let mut refused = Vec::new();
+    for (index, block) in notices.split("\n==== ").enumerate() {
+        let held: Vec<&str> = PLACEHOLDERS
+            .into_iter()
+            .filter(|placeholder| block.contains(placeholder))
+            .collect();
+        if held.is_empty() {
+            continue;
+        }
+        let mut lines = block.lines();
+        let first = lines.next().unwrap_or_default();
+        let crates: Vec<&str> = lines
+            .skip_while(|line| *line != "Crates:")
+            .skip(1)
+            .take_while(|line| line.starts_with("  "))
+            .map(str::trim)
+            .collect();
+        refused.push(format!(
+            "`{}{first}`, of {}, holds {}",
+            if index == 0 { "" } else { "==== " },
+            if crates.is_empty() {
+                "no crate".to_owned()
+            } else {
+                crates.join(", ")
+            },
+            held.join(" and ")
+        ));
+    }
+    if refused.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "a license's standard text stands in place of a crate's own: {}. A crate whose text \
+         `cargo about` doesn't find in its package needs a clarification in `about.toml`, and \
+         where it has one, the log of `cargo about` says why it was not applied",
+        refused.join("; ")
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,5 +178,75 @@ mod tests {
             let own = after.split("\n==== ").next().unwrap_or_default();
             assert!(own.contains(text), "{block}: {own}");
         }
+    }
+
+    /// A text of the crates' notices, as `about.hbs` gives it, with a block for each `(header,
+    /// crates, text)`.
+    fn crates_notices(blocks: &[(&str, &str, &str)]) -> String {
+        let mut notices =
+            String::from("The license texts of the crates that the shell is built from.\n");
+        for (header, crates, text) in blocks {
+            notices.push_str(&format!(
+                "\n==== {header} ====\nText: a file of the crate's\nCrates:\n{crates}\n{text}\n"
+            ));
+        }
+        notices
+    }
+
+    #[test]
+    fn code_12_the_notices_of_the_crates_fail_on_a_block_whose_text_holds_a_placeholder() {
+        let notices = crates_notices(&[
+            (
+                "MIT",
+                "  a 1.0.0\n  b 2.0.0\n",
+                "Copyright (c) <year> <copyright holders>\n\nPermission is hereby granted",
+            ),
+            ("MIT", "  c 1.0.0\n", "Copyright (c) 2021 C's author\n"),
+            (
+                "BSD-3-Clause",
+                "  d 0.3.0\n",
+                "Copyright (c) <year> <owner>. \n\nRedistribution and use",
+            ),
+        ]);
+
+        let error = without_placeholders(&notices).expect_err("the placeholders are refused");
+
+        for named in [
+            "a 1.0.0",
+            "b 2.0.0",
+            "d 0.3.0",
+            "<year>",
+            "<copyright holders>",
+            "<owner>",
+        ] {
+            assert!(error.contains(named), "{named}: {error}");
+        }
+        assert!(!error.contains("c 1.0.0"), "{error}");
+    }
+
+    #[test]
+    fn code_12_each_placeholder_alone_fails_the_notices_of_the_crates() {
+        for placeholder in PLACEHOLDERS {
+            let notices =
+                crates_notices(&[("ISC", "  e 1.0.0\n", &format!("Copyright {placeholder}\n"))]);
+
+            let error = without_placeholders(&notices).expect_err(placeholder);
+
+            assert!(error.contains("e 1.0.0"), "{placeholder}: {error}");
+        }
+    }
+
+    #[test]
+    fn code_12_the_notices_of_the_crates_pass_with_their_own_lines_and_apache_s_appendix() {
+        let notices = crates_notices(&[
+            ("MIT", "  c 1.0.0\n", "Copyright (c) 2021 C's author\n"),
+            (
+                "Apache-2.0",
+                "  f 1.0.0\n",
+                "APPENDIX: How to apply the Apache License to your work.\n\nCopyright [yyyy] [name of copyright owner]\n",
+            ),
+        ]);
+
+        assert_eq!(without_placeholders(&notices), Ok(()));
     }
 }

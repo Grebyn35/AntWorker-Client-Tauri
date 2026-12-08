@@ -41,6 +41,25 @@ fn shell_011_an_installed_app_asks_at_its_start_and_again_once_four_hours_have_p
 }
 
 #[test]
+fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_there_asks_for_none()
+{
+    let started = start(Start {
+        installed_unknown: true,
+        ..with_newer()
+    });
+
+    let line = started.wait_for_line("update.unavailable");
+
+    assert_eq!(line["level"], "error");
+    assert_eq!(started.updates.asked_for_newest(), 0);
+    assert_eq!(
+        started.device.waits(),
+        0,
+        "the shell waits for no later check"
+    );
+}
+
+#[test]
 fn shell_011_the_four_hours_start_once_the_download_has_ended() {
     let started = start(Start::default());
     started.device.wait_until_shell_waits();

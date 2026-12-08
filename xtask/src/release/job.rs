@@ -5,7 +5,9 @@
 //! `docs/operations/releases.md` says how a release is asked for, and which secrets the run reads.
 
 use std::env;
+use std::ffi::OsString;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
@@ -42,9 +44,28 @@ pub fn version(root: &Path) -> Result<String, String> {
         .ok_or(format!("{MANIFEST} names no version"))
 }
 
-/// What `name` holds in the environment, where it holds anything.
-pub fn secret(name: &str) -> Option<String> {
-    env::var(name).ok().filter(|value| !value.trim().is_empty())
+/// What `name` holds in the environment, where it holds anything but white space ([`held`]).
+///
+/// # Errors
+///
+/// Fails, naming `name`, where what it holds is no Unicode.
+pub fn secret(name: &str) -> Result<Option<String>, String> {
+    held(name, env::var_os(name))
+}
+
+/// `value`, what `name` holds in the environment, where it holds anything but white space.
+///
+/// # Errors
+///
+/// Fails, naming `name`, where `value` is no Unicode.
+fn held(name: &str, value: Option<OsString>) -> Result<Option<String>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let value = value.into_string().map_err(|_| {
+        format!("{name} holds a value that is no Unicode, which the task can't read")
+    })?;
+    Ok(Some(value).filter(|value| !value.trim().is_empty()))
 }
 
 /// What a run does about a release.
@@ -84,8 +105,8 @@ pub struct Run<'a> {
 ///
 /// Fails, with what to do, where a commit of `run.subjects` asks for the version and it can't be
 /// released: it comes before the latest release, whether a release has it or not, it is a final
-/// release whose section the changelog lacks ([`notes::lacks`]), or a half of the key of the
-/// updates is missing.
+/// release whose section the changelog lacks, or whose section lacks its upgrade notes
+/// ([`notes::lacks`]), or a half of the key of the updates is missing.
 pub fn decision(run: &Run) -> Result<Decision, String> {
     let nothing = |why: String| Ok(Decision::Nothing(why));
     if run.git_ref != format!("refs/heads/{MAIN}") {
@@ -145,15 +166,16 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
 /// Decides whether this run of CI releases the manifest's version ([`decision`]), says what it
 /// decided, and, where the environment names a file as `GITHUB_OUTPUT`, adds the line
 /// `version=` and the version to it, or `version=` alone where the run releases nothing, for
-/// the jobs after this one to read.
+/// the jobs after this one to read ([`add_output`]).
 ///
 /// # Errors
 ///
-/// Fails where [`decision`] does, where the environment holds no `GITHUB_REF`, where the
-/// settings are no JSON ([`super::holds_key`]), and where git or a file fails.
+/// Fails where [`decision`] does, where the environment holds no `GITHUB_REF`, where what it
+/// holds as `GITHUB_REF`, [`PRIVATE_KEY`] or `GITHUB_OUTPUT` is no Unicode ([`secret`]), where
+/// the settings are no JSON ([`super::holds_key`]), and where git or a file fails, as where
+/// [`add_output`] does.
 pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
-    let git_ref =
-        env::var("GITHUB_REF").map_err(|_| "GITHUB_REF names no ref: a run of CI sets it")?;
+    let git_ref = secret("GITHUB_REF")?.ok_or("GITHUB_REF names no ref: a run of CI sets it")?;
     let (releases, subjects) = super::released(root)?;
     let manifest = read(&root.join(MANIFEST))?;
     let decided = decision(&Run {
@@ -163,7 +185,7 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
         subjects: &subjects,
         changelog: &read(&root.join(notes::CHANGELOG))?,
         key: super::holds_key(&read(&root.join(SETTINGS))?)?,
-        private_key: secret(PRIVATE_KEY).is_some(),
+        private_key: secret(PRIVATE_KEY)?.is_some(),
     })?;
     let (said, version) = match decided {
         Decision::Nothing(why) => (format!("{why} This run releases nothing."), String::new()),
@@ -172,12 +194,27 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
         }
     };
     crate::output::print(&[said]);
-    if let Some(output) = secret("GITHUB_OUTPUT") {
-        let mut text = fs::read_to_string(&output).unwrap_or_default();
-        text.push_str(&format!("version={version}\n"));
-        fs::write(&output, text).map_err(|error| format!("{output}: {error}"))?;
+    if let Some(output) = secret("GITHUB_OUTPUT")? {
+        add_output(Path::new(&output), &version)?;
     }
     Ok(())
+}
+
+/// Adds the line `version=` and `version` at the end of the file `output`, which it makes where
+/// it is not there.
+///
+/// # Errors
+///
+/// Fails, naming `output` and why, where the file can't be opened to add to, or written.
+fn add_output(output: &Path, version: &str) -> Result<(), String> {
+    let failed = |error: std::io::Error| format!("{}: {error}", output.display());
+    fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(output)
+        .map_err(failed)?
+        .write_all(format!("version={version}\n").as_bytes())
+        .map_err(failed)
 }
 
 /// A package that one system's build made, as the build's file `<platform>.json` names it.
@@ -275,16 +312,16 @@ fn newest(packages: &[Package], version: &str, repository: &str, tag: &str) -> V
 /// # Errors
 ///
 /// Fails, with what failed, where the manifest names no version ([`version`]), where the
-/// environment holds no `GITHUB_REPOSITORY` or no `GITHUB_SHA`, where a file `<platform>.json`
-/// is no JSON or holds no text as its `platform`, `package` or `signature`, where the settings
-/// are no JSON, where [`check`] does, where a file or a directory can't be read, moved, removed
-/// or written, and where a program that it runs can't run or fails.
+/// environment holds no `GITHUB_REPOSITORY` or no `GITHUB_SHA`, or what it holds as either is no
+/// Unicode ([`secret`]), where a file `<platform>.json` is no JSON or holds no text as its
+/// `platform`, `package` or `signature`, where the settings are no JSON, where [`check`] does,
+/// where a file or a directory can't be read, moved, removed or written, and where a program
+/// that it runs can't run or fails.
 pub fn publish(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let version = version(root)?;
     let tag = format!("v{version}");
-    let repository =
-        env::var("GITHUB_REPOSITORY").map_err(|_| "GITHUB_REPOSITORY names no repository")?;
-    let commit = env::var("GITHUB_SHA").map_err(|_| "GITHUB_SHA names no commit")?;
+    let repository = secret("GITHUB_REPOSITORY")?.ok_or("GITHUB_REPOSITORY names no repository")?;
+    let commit = secret("GITHUB_SHA")?.ok_or("GITHUB_SHA names no commit")?;
     let files = root.join(FILES);
     let packages = packages(&files)?;
     let settings = json_of(&root.join(SETTINGS))?;

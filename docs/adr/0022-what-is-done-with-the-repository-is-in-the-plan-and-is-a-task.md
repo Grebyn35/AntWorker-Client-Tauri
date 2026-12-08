@@ -104,7 +104,7 @@ This is what was read, and where each thing is:
 |---|---|---|
 | Setting up a machine | A developer | `just setup`, built with this decision |
 | Running the app from the working tree | A developer | `just dev`, which `just dev-check` runs in CI, built with this decision |
-| Formatting, checking, testing, building an installer | A developer | `just fmt`, `just checks`, `just test`, `just app-test`, `just update-check`, `just advisories`, `just build`, and `just ci` for all that CI runs, built in the third step |
+| Formatting, checking, testing, building an installer | A developer | `just fmt`, `just checks`, `just test`, `just app-test`, `just update-check`, `just advisories`, `just build`, and `just ci` for what CI runs but the release job, built in the third step |
 | The tasks on a Linux machine that lacks the system's packages | A developer | `just container`, `just in-container`, built in the third step |
 | Reading the log | A developer | By hand: the terminal of `just dev` shows it, and the `shell` spec says where its file is |
 | A newer design or kit | A developer | By hand, as `design/README.md` says, until the plan's last step deletes `design/` (ADR-0012) |
@@ -144,7 +144,7 @@ Whether the `.AppImage` carries a signature of its own, beside the updater's, is
   - CI: the release job inside the one workflow, and the workflow that a tag started removed;
   - the documents of `docs/operations/` for the tasks, a machine and a release, and the guide, begun;
   - the check of an installed app's update, whose two builds are prereleases now, as every release of the plan is (ADR-0020).
-- The app's own code changes in one place, for the check of a release's installer: the window gives the log a line when its code starts (SHELL-018), which that check waits for, and TEST-05 lets that check ask the place of the updates that its app was built for.
+- The app's own code changes in one place, for the check of a release's installer: the window gives the log a line when its code starts (SHELL-018), which that check waits for, and TEST-05 lets that check ask the place that serves the updates that its app was built for.
 
 ## Status
 

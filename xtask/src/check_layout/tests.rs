@@ -381,11 +381,8 @@ fn arch_01_a_package_of_tauri_is_imported_by_the_bridge_alone() {
 #[test]
 fn arch_11_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
     let tree = laid_out();
-    for path in ["docs/plan.md", "docs/architecture.md"] {
-        let text = std::fs::read_to_string(tree.root().join(path)).expect("the file is read");
-        tree.write(path, &text.replace('\n', "\r\n"));
-    }
-    tree.write("src/shell/a.ts", "import { w } from '../workspaces';\r\n")
+    tree.windows_line_ends()
+        .write("src/shell/a.ts", "import { w } from '../workspaces';\r\n")
         .write(
             "src-tauri/src/workspaces/a.rs",
             "// a comment\r\nuse crate::members::Thing;\r\n",

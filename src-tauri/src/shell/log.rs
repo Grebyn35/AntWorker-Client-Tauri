@@ -228,6 +228,8 @@ pub fn record_panics(log: Arc<Log>) {
             .copied()
             .unwrap_or_default();
         log.error("shell.panicked", &[("at", &at), ("message", message)]);
+        // The handling of a panic after this may end the process, so the line is written first,
+        // also on a thread of the async runtime (CODE-07).
         log.flush();
         earlier(panic);
     }));

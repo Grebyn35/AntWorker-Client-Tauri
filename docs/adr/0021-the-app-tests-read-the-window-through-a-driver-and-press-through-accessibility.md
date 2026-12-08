@@ -25,7 +25,7 @@ The alternatives were:
 
 ## Consequences
 
-- The app that the app tests run is built from the app's own source, with the tests' settings for its identifier and for where it asks for updates. The builds of the check of an update take, besides, a name, a version and the public half of a key of the check's own, and the check of a release's installer runs the release's own app ([CI](../operations/ci.md#what-ci-runs)).
+- The app that the app tests run is built from the app's own source, with the tests' settings for its identifier and for where it asks for updates. The builds of the check of an update take, besides, a name, a version and the public half of a key of the check's own, and the check of a release's installer runs the release's own app ([Releases](../operations/releases.md#what-the-run-does)).
 - What a webview does with the content policy, and what Tauri does with a command that is not granted, is proven on one of the three systems, until the driver of Windows opens a session with the app, which is an issue of the repository.
 - On Linux the app tests run on a display server that draws to memory, with a window manager, which the test support starts, also where the machine has a display of its own, so that no other program's window is on it.
 - Where a system gets a driver that opens a session with the app, the same tests run there.

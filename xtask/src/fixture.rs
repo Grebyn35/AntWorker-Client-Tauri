@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use crate::failure::Failure;
 
@@ -65,11 +66,48 @@ impl Tree {
         assert_eq!(text.matches(old).count(), 1, "{path} holds {old:?} once");
         self.write(path, &text.replace(old, new))
     }
+
+    /// Writes each file of [`REPOSITORY`] in the tree again, as it holds it, with a carriage
+    /// return before each line feed, as a file of Windows ends its lines.
+    pub fn windows_line_ends(&self) -> &Self {
+        for (path, _) in REPOSITORY {
+            let text = fs::read_to_string(self.dir.path().join(path)).expect("the file is read");
+            self.write(path, &text.replace('\n', "\r\n"));
+        }
+        self
+    }
+
+    /// Runs git with `arguments` in the root, with a name and an email of its own for a commit,
+    /// and asserts that it ends well.
+    pub fn git(&self, arguments: &[&str]) -> &Self {
+        let status = Command::new("git")
+            .args([
+                "-c",
+                "user.name=A test",
+                "-c",
+                "user.email=test@example.com",
+            ])
+            .args(arguments)
+            .current_dir(self.dir.path())
+            .output()
+            .expect("git runs")
+            .status;
+        assert!(status.success(), "git {arguments:?}");
+        self
+    }
 }
 
 /// Each failure as the check prints it.
 pub fn lines(failures: &[Failure]) -> Vec<String> {
     failures.iter().map(ToString::to_string).collect()
+}
+
+/// The file of each failure, in the order of `failures`.
+pub fn paths(failures: &[Failure]) -> Vec<String> {
+    failures
+        .iter()
+        .map(|failure| failure.path.clone())
+        .collect()
 }
 
 /// Asserts that `failures` are exactly `expected`, in any order.

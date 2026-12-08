@@ -210,7 +210,8 @@ fn read_entry(entry: Option<&Map<String, Value>>, key: &str) -> Result<String, &
     Ok(item.to_owned())
 }
 
-/// Fails where [`CONTRACT`] can't be read as [`contract`] says, and where:
+/// Fails where [`CONTRACT`] can't be read as [`contract`] says, with that failure alone, and
+/// otherwise where:
 /// - an operation of the contract is the text of no item that stands as an operation, or of
 ///   two, and a frame of the contract the text of no item that stands as a frame, or of two;
 /// - an item that stands as an operation is no operation of the contract, and one that stands
@@ -223,13 +224,14 @@ fn read_entry(entry: Option<&Map<String, Value>>, key: &str) -> Result<String, &
 /// - in the section [`specs::CONTRACT`] of each spec, each span of code font
 ///   ([`specs::Spec::contract_spans`]) that has the form of an operation ([`is_operation`])
 ///   stands as an operation, and each other that is a frame of the contract stands as a frame.
-///   The check fails on each other span that starts as an operation ([`starts_as_operation`]),
-///   such as `GET /v1/members extra`;
+///   The check fails where [`walk::files`] fails, with that failure, and then reads no spec. It
+///   fails, too, with each failure of [`specs::read`], and on each other span that starts as an
+///   operation ([`starts_as_operation`]), such as `GET /v1/members extra`;
 /// - in [`UNUSED`], each item of `operations` stands as an operation, and each of `frames` as a
-///   frame. The check fails where the file is no object of only the lists `operations`, of
-///   objects of only a string `operation` and a string `reason`, and `frames`, of objects of only
-///   a string `frame` and a string `reason`, or where a reason is empty or only white space
-///   ([`str::trim`]).
+///   frame. The check fails where the file can't be read as text ([`walk::read`]), is no JSON, or
+///   is no object of only the lists `operations`, of objects of only a string `operation` and a
+///   string `reason`, and `frames`, of objects of only a string `frame` and a string `reason`, or
+///   where a reason is empty or only white space ([`str::trim`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let contract = match contract(root) {
         Ok(contract) => contract,

@@ -1,6 +1,7 @@
-//! `check-bans`: the shell's file of Clippy's settings holds each line of the workspace's
-//! (CODE-07). Clippy reads one such file for a crate, so a setting that only the workspace's
-//! file held would not hold the shell's crate.
+//! `check-bans`: the shell's file of Clippy's settings holds, without the white space around it,
+//! each line of the workspace's that is then neither empty nor starts with `#`, as [`check`] says
+//! (CODE-07). Clippy reads one such file for a crate, so a setting that only the workspace's file
+//! held would not hold the shell's crate.
 
 use std::path::Path;
 
@@ -47,7 +48,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
 #[cfg(test)]
 mod tests {
     use super::check;
-    use crate::fixture::{Tree, assert_failures};
+    use crate::fixture::{Tree, assert_failures, paths};
 
     const WORKSPACE: &str = "# For every crate.\ntoo-many-lines-threshold = 80\n\ndisallowed-methods = [\n    { path = \"std::thread::sleep\", reason = \"a wait\" },\n]\n";
 
@@ -81,10 +82,6 @@ mod tests {
     fn code_07_a_file_that_is_not_there_fails() {
         let tree = Tree::empty();
         tree.write("clippy.toml", WORKSPACE);
-        let failures: Vec<String> = check(tree.root())
-            .iter()
-            .map(|failure| failure.path.clone())
-            .collect();
-        assert_eq!(failures, ["src-tauri/clippy.toml"]);
+        assert_eq!(paths(&check(tree.root())), ["src-tauri/clippy.toml"]);
     }
 }

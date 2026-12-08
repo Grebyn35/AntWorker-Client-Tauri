@@ -14,8 +14,9 @@ const BRIDGE: &str = "src/shell/bridge.ts";
 /// What the names of Tauri's packages for the window start with.
 const TAURI_PACKAGES: &str = "@tauri-apps/";
 
-/// Reads each file whose name ends with `.ts` under [`WINDOW`], and each whose name ends with
-/// `.rs` under [`SHELL`] or [`SHELL_TESTS`], and fails:
+/// Reads each file of `files` whose name ends with `.ts` under [`WINDOW`], and each whose name
+/// ends with `.rs` under [`SHELL`] or [`SHELL_TESTS`], and fails:
+/// - on each of them that can't be read as text ([`walk::read`]);
 /// - (ARCH-01) on each import of a file of [`WINDOW`] but [`BRIDGE`] whose specifier starts with
 ///   [`TAURI_PACKAGES`];
 /// - (ARCH-10) on each relative import of the window's composition file, [`WINDOW`]

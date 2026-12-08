@@ -246,40 +246,19 @@ fn ops_04_a_refused_name_changes_no_file() {
     );
 }
 
-/// Runs git with `arguments` in `tree`, which it must end well.
-fn git(tree: &Tree, arguments: &[&str]) {
-    let status = Command::new("git")
-        .args([
-            "-c",
-            "user.name=A test",
-            "-c",
-            "user.email=test@example.com",
-        ])
-        .args(arguments)
-        .current_dir(tree.root())
-        .output()
-        .expect("git runs")
-        .status;
-    assert!(status.success(), "git {arguments:?}");
-}
-
 /// A checkout of git at a new directory, with the two files of [`settings`], one commit, and
 /// each of `tags` on it.
 fn checkout(tags: &[&str]) -> Tree {
     let tree = settings();
-    git(&tree, &["init", "--quiet"]);
-    git(
-        &tree,
-        &[
-            "commit",
-            "--quiet",
-            "--allow-empty",
-            "--message",
-            "A commit",
-        ],
-    );
+    tree.git(&["init", "--quiet"]).git(&[
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "--message",
+        "A commit",
+    ]);
     for tag in tags {
-        git(&tree, &["tag", tag]);
+        tree.git(&["tag", tag]);
     }
     tree
 }
@@ -316,7 +295,7 @@ fn ops_04_a_checkout_whose_tags_name_no_release_is_renamed() {
 #[test]
 fn ops_04_a_checkout_with_no_commit_yet_is_renamed() {
     let tree = settings();
-    git(&tree, &["init", "--quiet"]);
+    tree.git(&["init", "--quiet"]);
 
     run(
         tree.root(),

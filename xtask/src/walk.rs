@@ -19,7 +19,8 @@ const SKIPPED_PATHS: [&str; 2] = ["src-tauri/gen", "src-tauri/permissions/autoge
 ///
 /// # Errors
 ///
-/// Fails, naming the directory, where a directory can't be read.
+/// Fails, naming the directory, where a directory can't be read, and naming the entry, where
+/// what kind of entry it is can't be read.
 pub fn files(root: &Path) -> Result<Vec<String>, Failure> {
     let mut found = Vec::new();
     walk(root, "", &mut found)?;

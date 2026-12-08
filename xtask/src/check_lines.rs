@@ -18,11 +18,11 @@ const FILES: [&str; 1] = ["vite.config.ts"];
 /// The endings of the names of the files that the check reads under [`DIRS`].
 const ENDINGS: [&str; 3] = [".rs", ".ts", ".css"];
 
-/// Fails on each file of [`FILES`], and each file whose name ends with one of [`ENDINGS`] under
-/// one of [`DIRS`], as [`walk::files`] finds them, that has [`LINES`] lines or more. A line is
-/// what ends with a line feed, and the text after the last line feed where there is any: a file
-/// of 499 lines that ends with a line feed passes, and one of 499 lines and a 500th without one
-/// fails.
+/// Fails where [`walk::files`] fails, with that failure alone, and otherwise on each file of
+/// [`FILES`], and each file whose name ends with one of [`ENDINGS`] under one of [`DIRS`], as
+/// [`walk::files`] finds them, that can't be read or has [`LINES`] lines or more. A line is what
+/// ends with a line feed, and the text after the last line feed where there is any: a file of 499
+/// lines that ends with a line feed passes, and one of 499 lines and a 500th without one fails.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,

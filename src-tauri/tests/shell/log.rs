@@ -188,7 +188,9 @@ fn shell_005_once_the_oldest_lines_cant_go_each_line_is_on_the_standard_output_a
 fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_file_alone() {
     let started = start(quiet());
     wait_for_start(&started);
-    started.device.fail_prints();
+    // The standard output takes the lines after the one that it fails, so a line that went to it
+    // would show.
+    started.device.fail_next_print();
 
     send_line(&started, "window.first");
     send_line(&started, "window.second");
@@ -343,7 +345,7 @@ fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fai
 }
 
 #[test]
-fn shell_008_a_message_of_the_codes_own_is_cut_to_256_characters() {
+fn shell_005_a_value_of_a_line_is_cut_to_256_characters() {
     let started = start_alone(quiet());
 
     let panicked = std::thread::spawn(|| {

@@ -14,9 +14,9 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 | `product` | What a product does once, at its start: its name, and the key of its updates ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
 
-`just fmt` formats the code of both halves as `just checks` holds it. `just build` builds this system's installer, with the license notices in it (CODE-12), as `just update-check` builds its own, and where the environment holds no `TAURI_SIGNING_PRIVATE_KEY`, which only the key's holder has, it says so and builds the installer without the package that the updater installs (OPS-01). The release job builds a release's installers by a task of its own ([Releases](releases.md)).
+`just fmt` formats the code of both halves as `just checks` holds it. `just build` builds this system's installer, with the license notices in it (CODE-12), as `just update-check` builds its own, and where the environment holds no `TAURI_SIGNING_PRIVATE_KEY`, which only the key's holder has, it says so and builds as OPS-01 says. The release job builds a release's installers by a task of its own ([Releases](releases.md)).
 
-`just check-repository` runs the checks of the program in `xtask/` that read the repository's files, and `just licenses` runs that program's check of the licenses after `cargo deny`. Each check says, in the comment above it in that program, what it reads and what it fails on.
+`just check-repository` runs the checks of the program in `xtask/` that read the repository's files and run no other program, but for the check of the licenses, which `just licenses` runs after `cargo deny`. `just tools` installs the tools of the tasks at the versions that the `justfile` pins, as `just setup` does, and `just notices` writes the license notices into `target/notices/`, as `just build` does before it builds (CODE-12). Each check says, in the comment above it in that program, what it reads and what it fails on.
 
 ## The checks
 
@@ -31,6 +31,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The licenses of the dependencies of both halves, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds code whose notices the installed app doesn't carry | `app-test` | CODE-12 |
+| The notices of the crates, which the check of an update writes for its builds, and which fail where a license's text holds a placeholder in place of its copyright line | `update-check` | CODE-12 |
 | A copy of the repository that `just rename` renamed passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
 
@@ -72,7 +73,7 @@ In a run on `main`, the release job follows once these jobs have passed ([Releas
 
 A newer push to a pull request replaces its run. A run on `main` that has started finishes, since it may be releasing, and a newer push replaces a run on `main` that still waits.
 
-A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
+A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, what Tauri's command line fetches to make an installer, or a license file of a crate that `about.toml` names in the crate's source repository, where `just notices` then fails on the placeholder that stands in its place. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
 
 The tests of the three levels are where [the architecture](../architecture.md#tests) says. The shell tests run one at a time, since each app that a test starts puts every panic of the process into its log, so a test that fails would put a line into the log of each app that ran beside it. The app tests run one at a time too: they share the display that the tests bring on Linux, the loopback port that their settings ask for updates, the driver's port where they read the window through it, and on macOS and on Windows the one place of the log that the system gives the tests' identifier (SHELL-006). The ones that read the window through a driver run on Linux alone (ADR-0021).
 

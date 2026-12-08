@@ -103,17 +103,39 @@ fn file_named(
     }
 }
 
-/// The root of the git checkout that holds `folder`, where one does.
-fn checkout_around(folder: &Path) -> Option<String> {
+/// The root of the work tree of the git checkout that holds `folder`, as git, run in `folder`,
+/// names it (`git rev-parse --show-toplevel`), where git ends well, and none where git ends
+/// otherwise, as it does in a folder that no checkout holds and in a bare repository.
+///
+/// # Errors
+///
+/// Fails, naming `folder` and why, where git can't be run in `folder`, as where git is not on
+/// this machine or `folder` is not there.
+fn checkout_around(folder: &Path) -> Result<Option<String>, String> {
     let output = Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
         .current_dir(folder)
         .output()
-        .ok()?;
-    output
+        .map_err(|error| format!("git can't be run in {}: {error}", folder.display()))?;
+    Ok(output
         .status
         .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned()))
+}
+
+/// What `update-key` says of the git checkout around `folder`, the folder of the private half:
+/// that the file is inside it, where [`checkout_around`] names one; that whether the file is
+/// inside one is not known, where [`checkout_around`] fails; and nothing where it names none.
+fn checkout_said(folder: &Path) -> Option<String> {
+    match checkout_around(folder) {
+        Ok(Some(checkout)) => Some(format!(
+            "Mind: the file is inside a git checkout, {checkout}. Take it out of there before anything adds it to that repository."
+        )),
+        Ok(None) => None,
+        Err(failed) => Some(format!(
+            "Mind: whether the file is inside a git checkout is not known, since {failed}. Where it is, take it out of there before anything adds it to that repository."
+        )),
+    }
 }
 
 /// Sets the repository's two secrets through `hub`: [`KEY_SECRET`] to what `file` holds, and then
@@ -228,10 +250,8 @@ fn make_through(
         "A key that is lost ends the updates of every installed app: none takes an update that another key signed."
             .to_owned(),
     );
-    if let Some(checkout) = file.parent().and_then(checkout_around) {
-        say(format!(
-            "Mind: the file is inside a git checkout, {checkout}. Take it out of there before anything adds it to that repository."
-        ));
+    if let Some(line) = file.parent().and_then(checkout_said) {
+        say(line);
     }
     Ok(())
 }

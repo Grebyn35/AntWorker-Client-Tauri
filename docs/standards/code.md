@@ -39,7 +39,7 @@ The shell's code holds no `unsafe` block, function or trait.
 - Check: `lint`.
 
 ### CODE-07 No blocking call in the shell's async code
-Async code of the shell makes no call that blocks its thread, such as reading a file with the standard library. A call that blocks runs where the async runtime puts blocking work, or on a thread of its own, as the log's writer does. `src-tauri/clippy.toml` holds the shell's crate to that: it bans the calls of the standard library that it lists as blocking, each of which opens, reads or changes a file or a directory by its path, and code of that crate that may block calls one under an `#[expect]` that says why (CODE-05). That is the log's writer, and a shell test or what the shell tests share, which run on a thread that no async code waits for. Clippy reads one such file for a crate, so that file also holds each line of the workspace's `clippy.toml` that is no comment.
+Async code of the shell makes no call that blocks its thread, such as reading a file with the standard library. A call that blocks runs where the async runtime puts blocking work, or on a thread of its own, as the log's writer does. `src-tauri/clippy.toml` holds the shell's crate to that: it bans the calls of the standard library that it lists as blocking, each of which opens, reads or changes a file or a directory by its path, and code of that crate that may block calls one under an `#[expect]` that says why (CODE-05). That is the log's writer, and a shell test or what the shell tests share, which run on a thread that no async code waits for. The one wait that may stand in async code is the panic hook's (SHELL-008): it waits on the thread that panicked, which may be the async runtime's, until the log's writer has written the panic's line, since the handling of a panic after it may end the process. Clippy reads one such file for a crate, so that file also holds each line of the workspace's `clippy.toml` that is no comment.
 - Why: a blocked thread stalls every command and the stream with it.
 - Check: `lint`, for the calls that `src-tauri/clippy.toml` bans, `ci: check-repository`, as far as `xtask/src/check_bans.rs` says what it reads, and `review`.
 
@@ -90,8 +90,9 @@ Each third-party crate that a build of the shell compiles, each third-party pack
 ### CODE-12 The installed app holds the license notices of what it ships
 Each installer holds, in the app that it installs, the license text and the notices of every third-party part that the app is built from or carries: each dependency of either half that reaches the app, the two typefaces, the icons, and the kit that the tokens and the components come from. For a part under MPL-2.0, they say where its source is had.
 - Why: each of those licenses lets the part be passed on only with its text and its notices (ADR-0017).
-- Check: `ci: app-test`, `test`, and `review`.
+- Check: `ci: app-test`, `ci: update-check`, `test`, and `review`.
   - `ci: app-test`: the build of the window fails where its bundle holds a module that is neither a file of the window's own nor one of a package whose notices the installed app carries, as `vite.config.ts` says.
+  - `ci: update-check`: the notices of the crates fail where a license's text holds a placeholder in place of its copyright line, as `xtask/src/notices.rs` says.
   - `test`: the notices that each installed app holds.
   - `review`: the rest.
 

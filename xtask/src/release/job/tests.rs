@@ -271,3 +271,58 @@ fn ops_03_a_package_signed_for_another_version_or_missing_is_not_published() {
     files.remove("Product_1.4.0_linux-x86_64.package");
     assert!(check(&packages, files.root(), &key.public(), "1.4.0").is_err());
 }
+
+/// A value of the environment that is no Unicode.
+fn no_unicode() -> OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        OsString::from_vec(vec![b'a', 0xff])
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt;
+        OsString::from_wide(&[u16::from(b'a'), 0xd800])
+    }
+}
+
+#[test]
+fn ops_03_a_secret_that_is_no_unicode_fails_and_one_of_white_space_is_none() {
+    assert_eq!(
+        held(PRIVATE_KEY, Some(no_unicode())),
+        Err(format!(
+            "{PRIVATE_KEY} holds a value that is no Unicode, which the task can't read"
+        ))
+    );
+    assert_eq!(held(PRIVATE_KEY, Some(" \n".into())), Ok(None));
+    assert_eq!(held(PRIVATE_KEY, None), Ok(None));
+    assert_eq!(
+        held(PRIVATE_KEY, Some("a key".into())),
+        Ok(Some("a key".to_owned()))
+    );
+}
+
+#[test]
+fn ops_03_the_version_is_added_to_the_outputs_and_what_they_hold_is_kept() {
+    let tree = Tree::empty();
+    tree.write_bytes("held", b"earlier=\xff\n");
+    let held = tree.root().join("held");
+    let missing = tree.root().join("missing");
+
+    add_output(&held, "1.4.0").expect("the line is added");
+    add_output(&missing, "").expect("the file is made");
+
+    assert_eq!(
+        fs::read(&held).expect("the file is read"),
+        b"earlier=\xff\nversion=1.4.0\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&missing).expect("the file is read"),
+        "version=\n"
+    );
+    let failed = add_output(tree.root(), "1.4.0").unwrap_err();
+    assert!(
+        failed.starts_with(&format!("{}: ", tree.root().display())),
+        "{failed}"
+    );
+}

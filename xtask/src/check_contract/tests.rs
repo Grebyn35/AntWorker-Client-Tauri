@@ -288,10 +288,8 @@ fn doc_14_frames_are_read_from_their_schemas() {
 
 #[test]
 fn doc_14_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
-    let tree = Tree::empty();
-    for (path, text) in crate::fixture::REPOSITORY {
-        tree.write(path, &text.replace('\n', "\r\n"));
-    }
+    let tree = Tree::repository();
+    tree.windows_line_ends();
     assert_failures(&check(tree.root()), &[]);
     tree.replace(PLAN, "`GET /v1/members`<br>", "");
     assert_failures(

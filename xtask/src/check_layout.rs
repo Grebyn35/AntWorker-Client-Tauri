@@ -133,8 +133,9 @@ fn may_use(root: &Path, areas: &[String]) -> Result<MayUse, Vec<Failure>> {
     }
 }
 
-/// Fails with each failure of reading the areas ([`repo::areas`]) and the list of uses
-/// ([`may_use`]), and, while that list can't be read, judges no use between areas. It fails:
+/// Fails where [`walk::files`] fails, with that failure alone. Otherwise it fails with each
+/// failure of reading the areas ([`repo::areas`]) and the list of uses ([`may_use`]), and, while
+/// that list can't be read, judges no use between areas. It fails:
 /// - (ARCH-09) on each file ([`walk::files`]) directly in [`SHELL`] but those of
 ///   [`SHELL_FILES`], and each file directly in [`WINDOW`] but [`WINDOW_FILE`]; once on each
 ///   directory directly in [`SHELL`] or in [`WINDOW`] that holds a file and is named for no area,

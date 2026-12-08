@@ -1,10 +1,15 @@
 # cargo-about writes the license texts of the crates that the app is built from, through
-# about.hbs, as `just notices` runs it (CODE-12).
+# about.hbs, as `just notices` runs it (CODE-12). It takes a crate's texts from the files that the
+# crate's clarification below names, and otherwise from the files of the crate's package that it
+# recognizes as the text of a license that the crate is taken under, and it gives a license's
+# standard text where it takes no file for that license. `just notices` fails where the text that
+# it wrote holds a placeholder of a standard text, as xtask/src/notices.rs says.
 
 # The list of CODE-11. A crate that offers a choice of licenses is taken under the first of its
-# choices in this list. Apache-2.0 comes first: its terms ask a copy for the license's text, and
-# for no line of an author's outside a NOTICE file, so its standard text serves a crate in whose
-# package cargo-about finds no text of it.
+# choices in this list, or under the license that its clarification below gives it. Apache-2.0
+# comes first: its terms ask a copy for the license's text, and for no line of an author's outside
+# a NOTICE file, so its standard text serves a crate in whose package cargo-about finds no text of
+# it. The others follow the order of CODE-11's list.
 accepted = [
     "Apache-2.0",
     "MIT",
@@ -30,3 +35,129 @@ ignore-dev-dependencies = true
 ignore-build-dependencies = true
 # The workspace's own crates are unpublished, and have no license.
 private = { ignore = true }
+
+# The clarifications. Each gives a crate the license that it is taken under, and the files that
+# hold that license's text, each with the SHA-256 checksum of its text, which cargo-about checks
+# before it takes the file. A file of `files` is one of the crate's package. One of `git` is one
+# of the crate's source repository, which cargo-about fetches from GitHub at the commit that the
+# package's `.cargo_vcs_info.json` names, or at the one that `override-git-commit` names. Where a
+# file's text doesn't match its checksum, or can't be fetched, cargo-about logs it, and takes the
+# crate's text as for a crate without a clarification.
+
+# The package's LICENSE holds the text of MIT with the crate's notice, and then the license and
+# the notices of code that the crate derives from another project. cargo-about doesn't take the
+# file on its own.
+[minisign-verify.clarify]
+license = "MIT"
+
+[[minisign-verify.clarify.files]]
+path = "LICENSE"
+checksum = "42c8695fbc468866d9756be99af0ba4e37d733f8daa3c8827c8d80b8bec1b2f9"
+
+# The package's LICENSE holds the text of Apache-2.0, and its LICENSE-LIBM-MIT the text of MIT
+# with its notices, which cargo-about doesn't take on its own.
+[dpi.clarify]
+license = "Apache-2.0 AND MIT"
+
+[[dpi.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
+
+[[dpi.clarify.files]]
+path = "LICENSE-LIBM-MIT"
+license = "MIT"
+checksum = "9eff396a99bafd208e7126602420d6864f6066c08b84485a5b032320a9c01997"
+
+# The crate offers BSD-3-Clause or MIT, and its package's LICENSE holds the text of BSD-3-Clause
+# alone, with its notice, so the crate is taken under BSD-3-Clause.
+[brotli-decompressor.clarify]
+license = "BSD-3-Clause"
+
+[[brotli-decompressor.clarify.files]]
+path = "LICENSE"
+checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+
+# The package holds no text of its license. The repository's LICENSE holds it, with its notice.
+[alloc-stdlib.clarify]
+license = "BSD-3-Clause"
+
+[[alloc-stdlib.clarify.git]]
+path = "LICENSE"
+checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+
+# The packages of dlopen2 and dlopen2_derive hold no text of their license. Their repository's
+# LICENSE holds it, with its notices.
+[dlopen2.clarify]
+license = "MIT"
+
+[[dlopen2.clarify.git]]
+path = "LICENSE"
+checksum = "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2"
+
+[dlopen2_derive.clarify]
+license = "MIT"
+
+[[dlopen2_derive.clarify.git]]
+path = "LICENSE"
+checksum = "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2"
+
+# The packages of webview2-com, webview2-com-sys and webview2-com-macros hold no text of their
+# license. Their repository's LICENSE holds it, with its notice.
+[webview2-com.clarify]
+license = "MIT"
+
+[[webview2-com.clarify.git]]
+path = "LICENSE"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+[webview2-com-sys.clarify]
+license = "MIT"
+
+[[webview2-com-sys.clarify.git]]
+path = "LICENSE"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+[webview2-com-macros.clarify]
+license = "MIT"
+
+[[webview2-com-macros.clarify.git]]
+path = "LICENSE"
+checksum = "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73"
+
+# The packages of objc2, objc2-encode, objc2-foundation and block2 hold no text of their license,
+# and nor does their repository at the commits that the packages name. The repository's
+# LICENSE-MIT.txt holds it, with its notice, from the commit of its branch `main` that
+# `override-git-commit` names, which adds the file, and whose LICENSE.md names these four crates
+# as under MIT.
+[objc2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2.clarify.git]]
+path = "LICENSE-MIT.txt"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-encode.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-encode.clarify.git]]
+path = "LICENSE-MIT.txt"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[objc2-foundation.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[objc2-foundation.clarify.git]]
+path = "LICENSE-MIT.txt"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"
+
+[block2.clarify]
+license = "MIT"
+override-git-commit = "ee9a7ada2131f5944b8750428e265c15632f2a19"
+
+[[block2.clarify.git]]
+path = "LICENSE-MIT.txt"
+checksum = "f6a2e783669a0dd7a2c3b8a4f76db40ae49033e66e1bdc30f3aa25fe5577b070"

@@ -128,7 +128,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/stronghold.mdx` | [On the device](plan.md#on-the-device): Secrets, in the system's own store. SEC-01 |
 | `plugin/updater.mdx` | ADR-0004, ADR-0009, SEC-10, [How an installed app updates](operations/updates.md). How much of a download the app holds in memory: step 8 |
 | `plugin/window-state.mdx` | SHELL-001, from `Desk-01-Window.dc.html`: the window opens at the size that the screens are drawn at |
-| `reference/environment-variables.mdx` | OPS-01 for a build where the environment holds no private key of the updates, OPS-05, and [Signatures](operations/releases.md#signatures) |
+| `reference/environment-variables.mdx` | OPS-01 for a build where the environment holds no private half of the key of the updates, OPS-05, and [Signatures](operations/releases.md#signatures) |
 | `reference/webview-versions.md` | Step 8, which settles the versions of the systems |
 
 ## Engineering foundations

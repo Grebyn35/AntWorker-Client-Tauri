@@ -35,7 +35,12 @@ pub trait Device: Send + Sync + 'static {
 
     /// Whether an installer put this app on the device, as the system's device reads it from the
     /// running program. An app that none did has no installed app to update.
-    fn installed(&self) -> bool;
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't say where the running
+    /// program is, as the system's device asks it on macOS alone.
+    fn installed(&self) -> Result<bool, FailureKind>;
 
     /// Puts `package`, the package of `update`, in the place of the installed app. On Windows
     /// this starts the installer and ends this process, and the installer opens the app again.
@@ -78,7 +83,7 @@ impl Device for SystemDevice {
         Box::pin(tokio::time::sleep(time))
     }
 
-    fn installed(&self) -> bool {
+    fn installed(&self) -> Result<bool, FailureKind> {
         installed()
     }
 
@@ -97,32 +102,31 @@ impl Device for SystemDevice {
 /// program for the `.AppImage`, and the file that an update replaces is the one that the system
 /// started.
 #[cfg(target_os = "linux")]
-fn installed() -> bool {
+fn installed() -> Result<bool, FailureKind> {
     use tauri::utils::config::BundleType;
 
-    matches!(
+    Ok(matches!(
         tauri::utils::platform::bundle_type(),
         Some(BundleType::AppImage)
-    ) && Env::default().appimage.is_some()
+    ) && Env::default().appimage.is_some())
 }
 
 /// Whether the running program is inside an `.app` bundle, which is what an update replaces.
 #[cfg(target_os = "macos")]
-fn installed() -> bool {
-    std::env::current_exe().is_ok_and(|program| {
-        program
-            .ancestors()
-            .any(|path| path.extension().is_some_and(|extension| extension == "app"))
-    })
+fn installed() -> Result<bool, FailureKind> {
+    let program = std::env::current_exe().map_err(|error| FailureKind::of(&error.kind()))?;
+    Ok(program
+        .ancestors()
+        .any(|path| path.extension().is_some_and(|extension| extension == "app")))
 }
 
 /// Whether the build marked the running program for the setup program, which an update runs.
 #[cfg(windows)]
-fn installed() -> bool {
+fn installed() -> Result<bool, FailureKind> {
     use tauri::utils::config::BundleType;
 
-    matches!(
+    Ok(matches!(
         tauri::utils::platform::bundle_type(),
         Some(BundleType::Nsis)
-    )
+    ))
 }

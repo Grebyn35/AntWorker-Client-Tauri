@@ -315,11 +315,9 @@ fn doc_09_a_row_of_the_rules_that_the_check_cannot_read_leaves_the_others() {
 
 #[test]
 fn doc_09_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
-    let tree = Tree::empty();
-    for (path, text) in crate::fixture::REPOSITORY {
-        tree.write(path, &text.replace('\n', "\r\n"));
-    }
-    tree.write("docs/spec/members.md", &SPEC.replace('\n', "\r\n"))
+    let tree = Tree::repository();
+    tree.windows_line_ends()
+        .write("docs/spec/members.md", &SPEC.replace('\n', "\r\n"))
         .write("vite.config.ts", &SETTINGS.replace('\n', "\r\n"))
         .write(
             "src-tauri/tests/members.rs",

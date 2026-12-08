@@ -24,7 +24,8 @@ struct TestFailure;
 /// What a test sets of the device before the app starts.
 pub struct TestDevice {
     log_dir: PathBuf,
-    installed: bool,
+    /// Whether an installer put the app on the device, or `None` where the device can't tell.
+    installed: Option<bool>,
     state: Mutex<State>,
 }
 
@@ -36,13 +37,14 @@ struct State {
     /// The version and the package of each update that the shell gave to install.
     installs: Vec<(String, Vec<u8>)>,
     install_fails: bool,
-    print_fails: bool,
+    /// How many of the next writes to the standard output fail.
+    prints_to_fail: usize,
     restarts: usize,
 }
 
 impl TestDevice {
     /// A device whose log is in `log_dir`, and on which an installer put the app or didn't.
-    pub fn new(log_dir: PathBuf, installed: bool) -> Arc<Self> {
+    pub fn new(log_dir: PathBuf, installed: Option<bool>) -> Arc<Self> {
         Arc::new(Self {
             log_dir,
             installed,
@@ -65,9 +67,10 @@ impl TestDevice {
         self.state().printed.clone()
     }
 
-    /// Makes each write to the standard output from here on fail.
-    pub fn fail_prints(&self) {
-        self.state().print_fails = true;
+    /// Makes the next write to the standard output fail, and the writes after it take their
+    /// lines, so that a line that is written after the failure shows.
+    pub fn fail_next_print(&self) {
+        self.state().prints_to_fail = 1;
     }
 
     /// Waits until the shell waits for a length of time, and gives that length.
@@ -111,7 +114,8 @@ impl Device for TestDevice {
 
     fn print(&self, line: &str) -> Result<(), FailureKind> {
         let mut state = self.state();
-        if state.print_fails {
+        if state.prints_to_fail > 0 {
+            state.prints_to_fail -= 1;
             return Err(FailureKind::of(&TestFailure));
         }
         state.printed.push(line.to_owned());
@@ -133,8 +137,8 @@ impl Device for TestDevice {
         })
     }
 
-    fn installed(&self) -> bool {
-        self.installed
+    fn installed(&self) -> Result<bool, FailureKind> {
+        self.installed.ok_or_else(|| FailureKind::of(&TestFailure))
     }
 
     fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind> {

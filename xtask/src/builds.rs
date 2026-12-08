@@ -23,9 +23,10 @@ const NO_UPDATER_PACKAGE: &str = r#"{"bundle":{"createUpdaterArtifacts":false}}"
 ///
 /// # Errors
 ///
-/// Fails, with how Tauri's command line ended, where the build fails.
+/// Fails, with how Tauri's command line ended, where the build fails, and where what the
+/// environment holds as the private key is no Unicode ([`secret`]).
 pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
-    let key = secret(KEY_SECRET).is_some();
+    let key = secret(KEY_SECRET)?.is_some();
     if !key {
         crate::output::print(&[format!(
             "the environment holds no {KEY_SECRET}: the installer is built without the updater's package and its signature"

@@ -62,15 +62,23 @@ pub enum RestartFailure {
 
 /// Asks for a newer version now, and again once [`UPDATE_CHECK_EVERY`] has passed after each
 /// check has ended, for as long as the app runs. An app that no installer installed asks for
-/// none, and neither does one for which Tauri's updater can't be made, which the log says as a
-/// failure that the app doesn't make good: what keeps the updater from being made, such as a
-/// path that holds a symbolic link on macOS, stays for as long as the app runs.
+/// none. Neither does one of which the device can't tell whether an installer put it there, or
+/// for which Tauri's updater can't be made, which the log says as a failure that the app doesn't
+/// make good: what keeps either, such as a path that holds a symbolic link on macOS, stays for as
+/// long as the app runs.
 pub async fn watch<R: Runtime>(app: AppHandle<R>) {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
-    if !device.installed() {
-        log.info("update.off", &[]);
-        return;
+    match device.installed() {
+        Ok(true) => {}
+        Ok(false) => {
+            log.info("update.off", &[]);
+            return;
+        }
+        Err(kind) => {
+            log.error("update.unavailable", &[("kind", kind.name())]);
+            return;
+        }
     }
     let updater = match app.updater() {
         Ok(updater) => updater,
@@ -86,9 +94,9 @@ pub async fn watch<R: Runtime>(app: AppHandle<R>) {
     }
 }
 
-/// Asks `updater` once for a newer version. One that is found is downloaded, and, once its
-/// signature is checked, is ready, which the window is told. A failure is a line of the log and
-/// nothing else.
+/// Asks `updater` once for a newer version. One that is found, and is not the one that is ready
+/// already, is downloaded, and, once its signature is checked, is ready, which the window is
+/// told. A failure is a line of the log and nothing else.
 async fn check<R: Runtime>(app: &AppHandle<R>, updater: &Updater) {
     let log = app.state::<Arc<Log>>();
     let updates = app.state::<Updates>();

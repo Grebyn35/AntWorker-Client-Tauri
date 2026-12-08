@@ -67,6 +67,7 @@ Where the release job fails, the failed job's log ends with a message:
 | That the version comes before the latest release | Run `just release` with one of the versions that the message names |
 | That `CHANGELOG.md` has no section for the version, or that the section has no upgrade notes | Write what the message names ([Before a release](#before-a-release)), and push it: its run releases the version |
 | That the settings hold no public half of the key | [Make the key](updates.md#making-the-key), and push the settings: their run releases the version |
+| That a secret holds a value that is no Unicode | Set the secret that the message names again, as text, in the repository's settings on GitHub, and run all of the run's jobs again |
 | That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Set the two secrets with `just update-secrets` ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
 | That the builds made a package for other systems than those that a release holds one for | Nothing is published, and the run's jobs give the same packages again. Find, by the systems that the message names, the job of the release's build whose package is missing or not the system's, correct what made it so, and push the fix: its run releases the version |
 | That it waited for a line of the log, in the job that installs and starts an installer | The app that the installer installs doesn't start on that system, so nothing is published. Fix what keeps it from starting, and push the fix: its run releases the version |
@@ -82,7 +83,7 @@ Where the release job fails, the failed job's log ends with a message:
 
 ## Signatures
 
-**The updater's signature** is on every release: the release job signs each package with the private key of the secrets (ADR-0009), and publishes only where each signature passes the check that an installed app makes of it, against the public half in the settings (SEC-10).
+**The updater's signature** is on every release: the release job signs each package with the private half of the key in the secrets (ADR-0009), and publishes only where each signature passes the check that an installed app makes of it, against the public half in the settings (SEC-10).
 
 **A certificate's signature** is on an installer only where the secrets hold a certificate for its system (ADR-0008):
 

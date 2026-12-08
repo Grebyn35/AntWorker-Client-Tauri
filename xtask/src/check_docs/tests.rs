@@ -71,11 +71,8 @@ fn doc_05_a_document_outside_the_set_fails_through_the_check() {
 
 #[test]
 fn doc_08_documents_whose_lines_end_with_a_carriage_return_are_read_alike() {
-    let tree = Tree::empty();
-    for (path, text) in crate::fixture::REPOSITORY {
-        tree.write(path, &text.replace('\n', "\r\n"));
-    }
-    tree.write(
+    let tree = Tree::repository();
+    tree.windows_line_ends().write(
         "docs/adr/0002-b.md",
         &adr(2, BROKEN, "Proposed.").replace('\n', "\r\n"),
     );

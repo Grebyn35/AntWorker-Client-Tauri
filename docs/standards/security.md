@@ -70,7 +70,7 @@ The shell writes a value into a URL, into a JSON text, into a path or into the a
 ## Updates
 
 ### SEC-10 No build and no code path skips the check of an update's signature
-No setting of a build and no code path lets the app install an update whose signature it has not checked against the public key that it was built with. The app asks for updates over HTTPS alone, but in a development build, which may ask a loopback address.
+No setting of a build and no code path lets the app install an update whose signature it has not checked against the public half of the key that it was built with. The app asks for updates over HTTPS alone, but in a development build, which may ask a loopback address.
 - Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
 - Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, `test`, and `review`.
 
@@ -108,6 +108,6 @@ The repository's files and the built app hold no key, password or token that mus
 ## The bar
 
 ### SEC-16 The threat model and the map of the bar follow the code
-A change that builds or changes something that a requirement of the bar speaks of brings the threat model and the map up to date in the same change. The map gives each requirement of the bar's two levels one of three: the rules and the behaviors that meet it, that it speaks of nothing that the client has, with the reason, or the decision that leaves it out.
+A change that builds or changes something that a requirement of the bar speaks of brings the threat model and the map up to date in the same change. The map gives each requirement of the bar's two levels one of three: the rules and the behaviors that meet it, that it speaks of nothing that the client has, with the reason, or the decision that leaves it out. Until the plan's last step, a row may give in their place what is built of a requirement that is met in part or not yet, and an issue of the repository then holds the rest.
 - Why: what the bar asks and what the client does are compared in one place, which a reviewer reads (ADR-0015).
 - Check: `review`.

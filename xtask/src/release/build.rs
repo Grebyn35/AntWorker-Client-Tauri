@@ -26,14 +26,15 @@ fn platform() -> String {
 /// The settings that sign this system's installer with a certificate, where the system is Windows
 /// or macOS and the environment holds a certificate for it, and otherwise none: on Windows and
 /// macOS after saying that the secrets hold no certificate for it, and on another system without
-/// a word (ADR-0008).
+/// a word (ADR-0008). It fails where what the environment holds as a secret that it reads is no
+/// Unicode ([`secret`]).
 fn certificate(root: &Path) -> Result<Option<Value>, String> {
     if cfg!(windows) {
-        let Some(certificate) = secret("WINDOWS_CERTIFICATE") else {
+        let Some(certificate) = secret("WINDOWS_CERTIFICATE")? else {
             crate::output::print(&["the secrets hold no certificate for Windows: the setup program carries no signature".into()]);
             return Ok(None);
         };
-        let password = secret("WINDOWS_CERTIFICATE_PASSWORD").unwrap_or_default();
+        let password = secret("WINDOWS_CERTIFICATE_PASSWORD")?.unwrap_or_default();
         let directory = root.join("target").join("certificate");
         fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         let encoded = directory.join("certificate.txt");
@@ -55,7 +56,7 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
         if !imported.status.success() || thumbprint.is_empty() {
             return Err("the certificate for Windows could not be imported".into());
         }
-        let timestamps = secret("WINDOWS_TIMESTAMP_URL")
+        let timestamps = secret("WINDOWS_TIMESTAMP_URL")?
             .ok_or("WINDOWS_TIMESTAMP_URL names no time server for the signature")?;
         return Ok(Some(json!({ "bundle": { "windows": {
             "certificateThumbprint": thumbprint,
@@ -69,8 +70,8 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
         // `package-lock.json` pins, says that its build imports the certificate of
         // `APPLE_CERTIFICATE` itself. No run has shown it (docs/operations/releases.md).
         let (Some(_certificate), Some(identity)) = (
-            secret("APPLE_CERTIFICATE"),
-            secret("APPLE_SIGNING_IDENTITY"),
+            secret("APPLE_CERTIFICATE")?,
+            secret("APPLE_SIGNING_IDENTITY")?,
         ) else {
             crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
             return Ok(None);
@@ -92,10 +93,11 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 /// # Errors
 ///
 /// Fails, with what failed, where the notices can't be written, where the manifest names no
-/// version or the settings no `productName`, where the certificate for Windows that the
-/// environment holds can't be imported or the environment names no time server for its
-/// signature, where the build fails, and where a file that the build is expected to make is not
-/// there ([`bundle_files`]) or a file can't be read, copied or written.
+/// version or the settings no `productName`, where [`certificate`] reads a secret that is no
+/// Unicode, where the certificate for Windows that the environment holds can't be imported or
+/// the environment names no time server for its signature, where the build fails, and where a
+/// file that the build is expected to make is not there ([`bundle_files`]) or a file can't be
+/// read, copied or written.
 pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     crate::notices::write(root, &[])?;
     let version = version(root)?;

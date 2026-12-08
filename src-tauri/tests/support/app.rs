@@ -30,6 +30,9 @@ const BOUND: Duration = Duration::from_secs(20);
 pub struct Start {
     /// Whether an installer put the app on the device.
     pub installed: bool,
+    /// Whether the device can't tell whether an installer put the app there, which then counts
+    /// for more than `installed`.
+    pub installed_unknown: bool,
     /// What the place that serves updates answers from the start, given the key that the app
     /// checks an update against.
     pub offer: Box<dyn FnOnce(&SigningKey) -> Offer>,
@@ -50,6 +53,7 @@ impl Default for Start {
     fn default() -> Self {
         Self {
             installed: true,
+            installed_unknown: false,
             offer: Box::new(|_| Offer::Status(204)),
             log: None,
             log_place_taken: false,
@@ -164,22 +168,34 @@ fn prepare(start: Start) -> Prepared {
         std::fs::create_dir(own.path().join("app")).expect("the directory above the log's is made");
         std::fs::write(&log_dir, b"").expect("a file takes the place of the log's directory");
     }
-    let device = TestDevice::new(log_dir.clone(), start.installed);
+    let device = TestDevice::new(
+        log_dir.clone(),
+        (!start.installed_unknown).then_some(start.installed),
+    );
     let updates = UpdatePlace::start();
     let key = SigningKey::generate();
     updates.offer((start.offer)(&key));
     let mut context = client::context::<MockRuntime>();
-    // The one thing that a test changes of what the build holds: where updates are asked for,
-    // and the key that they are checked against (TEST-03).
-    context.config_mut().plugins.0.insert(
-        "updater".into(),
-        json!({
-            "endpoints": if start.updates_named { vec![updates.endpoint()] } else { Vec::new() },
-            "pubkey": key.public(),
-            "requireSignedVersion": true,
-            "dangerousInsecureTransportProtocol": true,
+    // What a test changes of the build's settings of the updater, which it keeps the rest of:
+    // where updates are asked for, the key that they are checked against, and the plain HTTP that
+    // a place on a loopback address answers with (TEST-03).
+    let updater = context
+        .config_mut()
+        .plugins
+        .0
+        .get_mut("updater")
+        .and_then(Value::as_object_mut)
+        .expect("the build's settings hold the updater's");
+    updater.insert(
+        "endpoints".into(),
+        json!(if start.updates_named {
+            vec![updates.endpoint()]
+        } else {
+            Vec::new()
         }),
     );
+    updater.insert("pubkey".into(), json!(key.public()));
+    updater.insert("dangerousInsecureTransportProtocol".into(), json!(true));
     Prepared {
         own,
         log_dir,
