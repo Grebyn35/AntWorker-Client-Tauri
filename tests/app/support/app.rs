@@ -8,8 +8,9 @@ use serde_json::Value;
 
 use crate::display::Display;
 
-/// How long a test waits for what it expects before it fails (TEST-05).
-const BOUND: Duration = Duration::from_secs(60);
+/// How long a test waits for what it expects before it fails (TEST-05): longer than the system's
+/// webview takes to start, which on CI's runners for Windows has once taken more than a minute.
+const BOUND: Duration = Duration::from_secs(180);
 
 /// The settings that the tests' builds take over the app's own.
 fn test_settings() -> Value {
