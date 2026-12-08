@@ -10,12 +10,12 @@ Outside `src/components/`, no code gives a color, a typeface, a type size, a wei
 - Check: `review`.
 
 ### UI-02 A screen is built from the components
-A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements. The plain line that says an update is ready, which the window shows before the components are built, is plain elements too.
+A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements. The plain line that says an update is ready, which the window shows on every screen until the screens that show an update are built, is plain elements too.
 - Why: nothing is built twice, and what a product changes in a component changes on every screen (ADR-0003, `Desk-03-Built-from.dc.html`).
 - Check: `review`.
 
 ### UI-03 What a person reads is the client's own words, kept apart from its code
-The words of a screen are the client's own. Each is kept in its area's words, and the code that shows it reads it through the one function for words, in `src/components/`, and writes out no word itself. The exception is the plain line that says an update is ready, which the window shows before the components are built (UI-02), and whose words are in its own code. What a screen shows beside its words is data: what the API gave, such as a person's name or a provider's name, what the device or the build gave, such as a file's name or the product's name, and what the place that serves updates gave, such as an update's version. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
+The words of a screen are the client's own. Each is kept in its area's words, and the code that shows it reads it through the one function for words, in `src/components/`, and writes out no word itself. The exception is the plain line that says an update is ready (UI-02), whose words are in its own code. What a screen shows beside its words is data: what the API gave, such as a person's name or a provider's name, what the device or the build gave, such as a file's name or the product's name, and what the place that serves updates gave, such as an update's version. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
 - Why: a screen's words are its boards' words (DOC-14), which the texts of a problem are not, and a product adds a language by giving each area's words in it, with no change to a screen (ADR-0024).
 - Check: `review`.
 
@@ -40,10 +40,10 @@ What the app tells a person about something that happened is said on the surface
 | A button copied a value | The button itself says so, for 2 seconds, and no toast does |
 | Someone else changed something that the screen shows, and nothing happened to the person | Nothing is said. What the screen shows changes |
 
-A screen checks what the person typed before it sends it only where its boards draw such a check, and otherwise sends it, and says what the API refused. While the request that a press of a button sent to change something is under way, the button shows that it waits, with the spinner (UI-09), and takes no further press until the request ends.
+A screen checks what the person typed before it sends it only where its boards draw such a check, and otherwise sends it, and says what the API refused. While the request that a press of a button sent to change something is under way, the button shows that it is working, with the spinner (UI-09), and it takes no further press, and the fields of its form wait, until the request ends.
 
 The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, an action that can't be put back in one step is UI-07's, and what the app shows when it can't reach the API at its start is the board `Screen-02-Start-up.dc.html`'s. Where a board of an area draws another surface for an answer of that area, as `App-06-Files-states.dc.html` draws an upload that the API refused, that board's surface is the answer's.
-- Why: a person learns once where to look for each kind of answer, and an action that is pressed once is sent once (`Dlg-12-Failures-and-answers.dc.html`, `Motion-01-Rules.dc.html`, `Flow-06-Account.dc.html`).
+- Why: a person learns once where to look for each kind of answer, and an action that is pressed once is sent once (`Dlg-12-Failures-and-answers.dc.html`, `Motion-01-Rules.dc.html`, and `Screen-03-Sign-in.dc.html` and `Screen-04-Create-account.dc.html`, whose button "shows it is working and the fields wait").
 - Check: `review`.
 
 ### UI-06 Each general refusal has one answer
@@ -104,6 +104,6 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format
-A date or a time reads as the device's region gives it, in the same form in a list, in details and in a field. A screen formats one through the one function for it, in `src/components/`, and not by itself.
-- Why: a date reads the same wherever it stands (`Desk-01-Window.dc.html`).
+A date or a time reads as the device's region gives it, in the same form in a list, in details and in a field, and so does how far off one is, such as an invitation's end in 6 days, or a wait of 12 minutes before the person can try again. A screen formats each through the one function for it, in `src/components/`, which reads its words through the function for words (UI-03), and not by itself.
+- Why: a date, and a time that is near, read the same wherever they stand (`Desk-01-Window.dc.html`).
 - Check: `review`.

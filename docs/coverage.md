@@ -92,7 +92,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Pages | Decided by |
 |---|---|
 | `concept/process-model.md`, `concept/Inter-Process Communication/index.mdx`, `concept/Inter-Process Communication/brownfield.md`, `develop/calling-rust.mdx`, `develop/calling-frontend.mdx` | [The two halves](architecture.md#the-two-halves), [What passes between the halves](architecture.md#what-passes-between-the-halves), ARCH-01 |
-| `concept/Inter-Process Communication/isolation.md` | [What passes between the halves](architecture.md#what-passes-between-the-halves): no isolation application. SEC-04, SEC-09 |
+| `concept/Inter-Process Communication/isolation.md` | [What passes between the halves](architecture.md#what-passes-between-the-halves): Tauri's default pattern, and not the isolation pattern. SEC-04, SEC-09, ADR-0026 |
 | `concept/size.mdx` | The release profile of `Cargo.toml` |
 | `security/index.mdx`, `security/lifecycle.mdx` | The threat model and the map of the security bar (SEC-16) |
 | `security/capabilities.mdx`, `security/permissions.mdx`, `security/scope.mdx`, `security/runtime-authority.mdx`, `learn/Security/capabilities-for-windows-and-platforms.mdx`, `learn/Security/using-plugin-permissions.mdx`, `learn/Security/writing-plugin-permissions.mdx` | SEC-04, and [The code, by area](architecture.md#the-code-by-area): an area's commands, each with a permission of its own |
@@ -155,7 +155,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What is done with the repository | OPS-01, ADR-0022, [The tasks](operations/ci.md#the-tasks), and [With the repository](plan.md#with-the-repository) for what isn't built yet |
 | What a product sets once: its name, its identifier, its icon and the key of its updates | OPS-04, OPS-05, [the guide to starting a product](guides/starting-a-product.md) |
 | A product's look | ADR-0014, UI-01 |
-| A product's language | ADR-0024, UI-03 |
+| A product's language | ADR-0024, UI-03. The plan's line Adding a language of [With the repository](plan.md#with-the-repository): step 4 |
 | A product's API, and the address that its builds send to | The plan's line The API's address of [With the repository](plan.md#with-the-repository): step 5 |
 | Adding an area | The plan's line Adding an area of [With the repository](plan.md#with-the-repository): step 6 |
 | A part of the client that a product leaves out | ADR-0010: a screen follows the API's capabilities, and no part is removed |

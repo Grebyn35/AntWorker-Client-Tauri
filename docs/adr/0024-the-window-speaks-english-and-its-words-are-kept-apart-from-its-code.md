@@ -6,7 +6,7 @@ The design's boards give every word of the screens in English. UI-03 had the wor
 
 A product that wants a second language, with the words in each screen's code, finds and rewrites every sentence of every screen. With the words kept apart from the code from the first screen, it gives each area's words in the new language and changes no screen. The cost of keeping them apart is a name for each word in the code where the text would stand, and it is smallest before the first screen is written.
 
-Dates and times already follow the device's region (UI-12), so they need nothing of a language.
+Dates and times already follow the device's region (UI-12). The words that say how far off a time is, such as "in 6 days", are words like the rest.
 
 The alternatives were:
 

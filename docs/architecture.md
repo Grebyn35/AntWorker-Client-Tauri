@@ -22,7 +22,7 @@ The window's code and the shell deal with each other in two ways, both through o
 - **A command.** The window asks the shell to do something, and gets an answer or a failure: to send an operation of the contract, to fetch a picture that the API serves, such as an avatar, to start a provider's sign-in, to let the person pick a file. A command has a name, a typed input and a typed answer.
 - **A message.** The shell tells the window what happened, unasked: a frame of the stream arrived, the session ended, an update is ready.
 
-ARCH-02 says what the window asks of the network, SEC-04 how it is granted a command, and SEC-02 what no answer and no message carries. No isolation application of Tauri's stands between the two halves: the shell grants each command by its name (SEC-04), and parses what the window sends it (SEC-09).
+ARCH-02 says what the window asks of the network, SEC-04 how it is granted a command, and SEC-02 what no answer and no message carries. The build's settings name no pattern for what passes between the halves, so they keep Tauri's default, and not the isolation pattern that Tauri's page `concept/Inter-Process Communication/isolation.md` describes, in which a page of the app's own checks the window's messages: the shell grants each command by its name (SEC-04), and parses what the window sends it (SEC-09), as ADR-0026 says.
 
 ## The API, through the shell
 
@@ -30,7 +30,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 
 - **A request names an operation** (ARCH-04), and one module of the shell, the sender, sends it (ARCH-03). The sender holds the address that the app was built for, and what [On the device](plan.md#on-the-device) says of a request that fails on its way is its work.
 - **The sender adds what the shell alone holds, and keeps what the shell alone may hold.** It puts the session's access token on a request that needs one, and adds the device's name, its ID and the device tokens to the requests whose bodies take them, so the window's body of such a request lacks those fields. It takes a session's tokens and a device token out of each answer that brings one, keeps them in the store of secrets, and passes on the rest (SEC-02).
-- **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09). A task makes those types, into the directory `contract/` of each half (ARCH-04).
+- **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
 - **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
@@ -43,7 +43,7 @@ The shell holds the session: its tokens, and what it is. The window knows the se
 
 The `startup` area's part of the shell keeps the session's time. ARCH-08 says what that means for the refresh of the tokens, and for the device's clock.
 
-The window's composition file shows one of three, by what `startup` holds of the session: the start-up screen while the app reads the capabilities and takes up the session that the store holds, the screens before the app while there is no session or the account owes a step, and the window's frame otherwise (ARCH-12).
+The window's composition file shows, by what `startup` holds of the session, one of the screens before the app, or the window's frame. The start-up screen shows while the app reads the capabilities and takes up the session that the store of secrets holds, another screen before the app while there is no session or the account owes a step, and the window's frame otherwise (ARCH-12). Under the panel of each screen before the app, the composition file places the line that says an update is ready, which is `shell`'s.
 
 ## The stream
 
@@ -90,7 +90,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the device's name and ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, what the window records of telemetry, the toasts, and the plain line that says an update is ready, until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the device's name and ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
 | `startup` | The session and its refresh, the stream, and whether telemetry is sent | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
@@ -175,16 +175,22 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | Files | `src-tauri/src/shell/` | `shell` |
 | The clipboard | `src-tauri/src/shell/` | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |
-| Updates | `src-tauri/src/shell/`, and the plain line in `src/shell/` | `shell` for what the app does to update, the plain line among it, and the toast that `Desk-04-Update.dc.html` draws where an update can't be put in place. What the board draws of an update in the sidebar and the account menu is `navigation`'s |
+| Updates | `src-tauri/src/shell/`, and the line that says an update is ready in `src/shell/` | `shell` for what the app does to update, the plain line, the line that `Desk-04-Update.dc.html` draws under the panel of every screen before the app, and the toast that the board draws where an update can't be put in place. What the board draws of an update in the sidebar and the account menu is `navigation`'s |
 | The log | `src-tauri/src/shell/`, and the window's logger in `src/shell/` | `shell` |
 | The bridge | `src/shell/` | `shell` |
+| What a shell test stands in for of the system, and the shell's reads of the clock and its waits | `Device`, in `src-tauri/src/shell/` | None: CODE-20 and TEST-03 hold it |
+| The value of a lock that a thread held when it panicked | `Held`, in `src-tauri/src/shell/` | None: CODE-14 holds it |
+| The pictures that the screens show, such as an avatar | `src/shell/`, which holds each picture that a screen shows, from the bytes that the shell fetched by the picture's operation, for as long as ARCH-13 says | `shell` |
 | The toasts | `src/shell/`, through which an area shows one, in the place that `components` gives the toasts | `shell` for how a toast is shown and for the toast that says there is no connection, and the area whose action or news a toast is for its words (UI-05) |
 | The types that are made from the copy of the contract | `src/contract/` and `src-tauri/src/contract/` | None: ARCH-04 holds them |
 | What the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas | `src/startup/` | `startup` |
 | Which of the start-up screen, the screens before the app and the window's frame shows | The window's composition file, by what `startup` holds ([The session](#the-session)) | `startup` |
-| Whether the person may send an operation in a workspace | `src/workspaces/`, the one function of UI-04 | `workspaces` |
+| The open workspace, with its permissions, and whether the person may send an operation there | `src/workspaces/`, with the one function of UI-04 | `workspaces` |
+| The person's own name, email address and picture, which the window's frame shows | `src/profile/`, which the window's composition file gives `navigation` (ARCH-12) | `profile` |
 | The answers to the general refusals | The areas that UI-06 names, which the composition file of each half joins to the code that sends requests (ARCH-12) | The area that UI-06 names for each |
-| Dates and times | `src/components/`, the one function of UI-12 | `components` |
+| The components, the kit's tokens and the motion classes | `src/components/` (UI-01, UI-02, UI-09) | `components` |
+| What the tests of more than one area share, such as the stand-ins | The directories of support that [Tests](#tests) names | None: TEST-03 and TEST-07 hold it |
+| Dates and times, and how far off a time is | `src/components/`, the one function of UI-12 | `components` |
 | The words of the window | `src/components/`, the one function of UI-03, and each area's words in its directory | `components` for the function, and each area for its words |
 
 ## Tests
@@ -239,6 +245,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Loopback address | An address that reaches only the device itself |
 | Member | A user who belongs to a workspace, with a role in it |
 | Message | What the shell tells the window unasked, such as a frame that arrived |
+| Metric | A number that the app records over time as telemetry, such as how many requests failed, with its name, its kind, its unit and its attributes (CODE-22) |
 | Motion class | A named way of moving, such as fading in, which the components' stylesheet defines and a screen's code uses by its name |
 | Operation | One method on one path of the contract, such as `GET /v1/capabilities` |
 | Owed step | A screen before the app that an account must pass: proving its email address, setting up an authenticator app, or accepting the terms of service |
@@ -256,6 +263,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |
 | Shell | The half of the app that is a program on the device, written in Rust. The area `shell` is another thing, an area with a part in each half |
 | Signed URL | An address of a file's bytes that the API signs for one session, which takes the place of a credential until it expires |
+| Span | One timed piece of what the app did, such as a request to the API, with its name and its attributes, which the app records as telemetry (CODE-22) |
 | Spec | The document of one area, in `docs/spec/`, which states what the area guarantees as behaviors |
 | Stand-in | What takes the place, in a test, of something outside the code under test, such as a program that answers as an API would |
 | State | One of the forms that a screen takes, such as loading, failed or empty |

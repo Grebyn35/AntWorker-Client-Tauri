@@ -58,7 +58,7 @@ A provider's sign-in never opens the provider's page inside the app. With its re
 ## What comes from outside
 
 ### SEC-09 What comes from outside is parsed into a type before it is used
-Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place. The shell parses an answer of the API whose body is JSON, and a frame, into a type that is made from the copy of the contract (ARCH-04), before any code reads it, and the window gets the parsed value.
+Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place. The shell parses an answer of the API whose body is JSON, and a frame, into a type that is made from the copy of the contract (ARCH-04), before any code reads it, and the window gets the parsed value (ADR-0026).
 - Why: the app acts on nothing that it hasn't read as what it expects, and what comes from the network is read where it enters the app (ADR-0015).
 - Check: `review`.
 
