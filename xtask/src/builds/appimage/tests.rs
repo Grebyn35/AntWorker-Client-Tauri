@@ -66,7 +66,7 @@ fn code_11_the_files_of_an_appimage_start_where_its_runtime_ends_with_a_squashfs
 }
 
 #[test]
-fn code_11_the_build_takes_out_the_typelibs_and_the_static_libraries() {
+fn code_11_the_build_takes_out_the_typelibs_the_copies_of_license_files_and_the_static_libraries() {
     let tree = Tree::empty();
     tree.write("files/usr/lib/girepository-1.0/Gtk-3.0.typelib", "typelib")
         .write(
@@ -81,14 +81,21 @@ fn code_11_the_build_takes_out_the_typelibs_and_the_static_libraries() {
             "files/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/named.a",
             "no archive",
         )
+        .write("files/usr/share/doc/libgtk-3-0/copyright", "license")
+        .write("files/usr/share/doc/libglib2.0-0/copyright", "license")
+        .write(
+            "files/usr/share/applications/app.desktop",
+            "[Desktop Entry]\n",
+        )
         .write("files/usr/lib/kept.txt", "kept")
         .write("files/AppRun", "#! /usr/bin/env bash\n");
     let files = tree.root().join("files");
 
     let taken = take_out(&files).expect("taken out");
 
-    assert_eq!(taken, 3);
+    assert_eq!(taken, 5);
     assert!(!files.join(TYPELIBS).exists());
+    assert!(!files.join(DOCS).exists());
     assert!(
         !files
             .join("usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/io-wmf.a")
@@ -97,6 +104,7 @@ fn code_11_the_build_takes_out_the_typelibs_and_the_static_libraries() {
     for kept in [
         "usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/named.a",
         "usr/lib/kept.txt",
+        "usr/share/applications/app.desktop",
         "AppRun",
     ] {
         assert!(files.join(kept).is_file(), "{kept}");

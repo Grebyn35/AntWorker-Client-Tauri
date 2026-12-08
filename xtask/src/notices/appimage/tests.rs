@@ -192,30 +192,80 @@ fn code_12_the_notices_of_the_appimage_tools_hold_the_runtimes_text_and_each_too
 }
 
 #[test]
-fn code_12_a_tool_or_the_runtime_without_its_text_fails_the_notices() {
+fn code_12_a_tool_of_the_list_without_its_text_fails_the_notices() {
     let files = ["AppRun".to_owned()];
     let tree = texts();
     tree.remove(&format!("{LICENSES}/toold.txt"));
 
     let error =
         of_the_tools(tree.root(), &[("toolc", &files), ("toold", &files)]).expect_err("refused");
-    tree.remove(&format!("{LICENSES}/runtime.txt"));
-    let without_runtime = of_the_tools(tree.root(), &[("toolc", &files)]).expect_err("refused");
 
     assert!(error.contains("toold.txt"), "{error}");
-    assert!(without_runtime.contains("runtime.txt"), "{without_runtime}");
+}
+
+#[test]
+fn code_12_the_notices_of_the_appimage_tools_without_the_runtimes_text_fail() {
+    let files = ["AppRun".to_owned()];
+    let tree = texts();
+    tree.remove(&format!("{LICENSES}/runtime.txt"));
+
+    let error =
+        of_the_tools(tree.root(), &[("toolc", &files), ("toold", &files)]).expect_err("refused");
+
+    assert!(error.contains("runtime.txt"), "{error}");
 }
 
 #[test]
 fn code_12_a_text_of_no_tool_of_the_list_fails_the_notices() {
     let files = ["AppRun".to_owned()];
     let tree = texts();
-    let error = of_the_tools(tree.root(), &[("toolc", &files)]).expect_err("refused");
-    tree.remove(&format!("{LICENSES}/toold.txt"))
-        .write(&format!("{LICENSES}/toolc.md"), "Tool c.\n");
 
-    let other = of_the_tools(tree.root(), &[("toolc", &files)]).expect_err("refused");
+    let error = of_the_tools(tree.root(), &[("toolc", &files)]).expect_err("refused");
 
     assert!(error.contains("toold.txt"), "{error}");
-    assert!(other.contains("toolc.md"), "{other}");
+}
+
+#[test]
+fn code_12_a_file_of_the_tools_texts_that_is_no_text_fails_the_notices() {
+    let files = ["AppRun".to_owned()];
+    let tree = texts();
+    tree.write(&format!("{LICENSES}/toolc.md"), "Tool c.\n");
+
+    let error =
+        of_the_tools(tree.root(), &[("toolc", &files), ("toold", &files)]).expect_err("refused");
+
+    assert!(error.contains("toolc.md"), "{error}");
+}
+
+/// A lock file that pins Tauri's command line at `version`.
+fn lock(version: &str) -> String {
+    format!(
+        "{{\"packages\": {{\"\": {{}}, \"node_modules/@tauri-apps/cli\": {{\"version\": \"{version}\"}}}}}}"
+    )
+}
+
+#[test]
+fn code_12_the_tools_texts_hold_for_the_command_line_that_they_were_read_for() {
+    let pinned = lock(TOOLS_READ_FOR);
+
+    let read = read_for_the_cli(&pinned);
+
+    assert_eq!(read, Ok(()));
+}
+
+#[test]
+fn code_12_another_version_of_the_command_line_or_none_fails_the_tools_texts() {
+    for (lock, named) in [
+        (lock("2.99.0"), "2.99.0"),
+        ("{\"packages\": {}}".to_owned(), "no version"),
+        (
+            "{\"packages\": {\"node_modules/@tauri-apps/cli\": {\"version\": 2}}}".to_owned(),
+            "no version",
+        ),
+        ("not json".to_owned(), LOCK),
+    ] {
+        let error = read_for_the_cli(&lock).expect_err(&lock);
+
+        assert!(error.contains(named), "{lock}: {error}");
+    }
 }

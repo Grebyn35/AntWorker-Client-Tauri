@@ -46,7 +46,7 @@ These are the only documents:
 - `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer.
 - `design/`: the design's export and the kit that its boards are built from, each as its tool wrote it, with the license texts of what the kit is made of, and `design/README.md`, which says what each is, what the export lacks, and which license covers which part (ADR-0011).
 
-[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, the list of what the client leaves unused of it (ADR-0002), and the list of the advisories that don't touch the app (SEC-12) are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
+[The plan](../plan.md) says which step writes each of these that the repository doesn't hold yet. The files of `design/export/`, `design/kit/` and `design/licenses/` are a reference and others' texts, which the other rules of this file don't bind, and so are the license texts that the installers carry (CODE-12). The copy of the contract, the list of what the client leaves unused of it (ADR-0002), the list of the advisories that don't touch the app (SEC-12), and the list of the files that the `.AppImage` may carry but the app's own (CODE-11) are data that a check reads and no documents, and these rules don't bind them either. A new kind of document needs a rule change.
 - Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0001).
 - Check: `ci: check-repository`, as far as `xtask/src/check_docs/closed.rs` says what it reads, and `review`.
 
@@ -71,6 +71,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | Which area an operation or a frame of the contract belongs to | the area's row in `docs/plan.md`, and the Contract section of the area's spec from the change that DOC-14 names |
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | Which advisory doesn't touch the app, each with its reason | the list that the check of the advisories reads (SEC-12) |
+| Which files the `.AppImage` may carry but the app's own, each by the package or the tool that it is of | the list that the test of the `.AppImage`'s files reads (CODE-11) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | Which areas a client of the contract has to decide, and where each is decided | `docs/coverage.md` |
 | A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |

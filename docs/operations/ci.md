@@ -31,7 +31,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The licenses of the dependencies of both halves, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds code whose notices the installed app doesn't carry | `app-test` | CODE-12 |
-| The notices of the crates, which the check of an update writes for its builds, and which fail where a license's text holds a placeholder in place of its copyright line, or where a crate that carries a part under a license of its own is at another version than the one whose part's license the repository holds | `update-check` | CODE-12 |
+| The notices of the crates and, on Linux, of what the `.AppImage` carries, which the check of an update writes for its builds, and which fail where CODE-12's `ci: update-check` says | `update-check` | CODE-12 |
 | A copy of the repository that `just rename` renamed passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
 

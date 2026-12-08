@@ -5,7 +5,8 @@
 //!   and their files, and where their source is had, and the license file of each of those
 //!   packages, in `system/`;
 //! - `appimage.txt`, the license texts of the AppImage tools' parts: the runtime's, and each
-//!   tool's that the list names, from [`LICENSES`].
+//!   tool's that the list names, from [`LICENSES`], which were read for the tools that the bundler
+//!   of Tauri's command line [`TOOLS_READ_FOR`] fetches.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -24,6 +25,16 @@ pub const LICENSES: &str = "tools/linux/appimage/licenses";
 /// The name of the runtime's license text in [`LICENSES`], which the `.AppImage` starts with
 /// whatever the list names.
 const RUNTIME_LICENSE: &str = "runtime";
+
+/// The version of Tauri's command line, `@tauri-apps/cli`, whose bundler fetches the AppImage
+/// tools whose license texts [`LICENSES`] holds.
+const TOOLS_READ_FOR: &str = "2.13.0";
+
+/// The lock file of the window's packages, from the root, which pins Tauri's command line.
+const LOCK: &str = "package-lock.json";
+
+/// Where [`LOCK`] gives the entry of Tauri's command line, among its `packages`.
+const CLI: &str = "node_modules/@tauri-apps/cli";
 
 /// The file in which a Linux system names itself.
 const OS_RELEASE: &str = "/etc/os-release";
@@ -60,15 +71,21 @@ pub struct Owned {
 /// [`FILES`] under `root`, the system's [`OS_RELEASE`], and the source packages that `dpkg-query`
 /// names for them, the license file of each package of the list, from [`DOCS`], as
 /// `system/<package>/copyright`, in place of what `system/` held, and `appimage.txt`, as
-/// [`of_the_tools`] gives it for the tools of the list.
+/// [`of_the_tools`] gives it for the tools of the list, once [`read_for_the_cli`] holds for
+/// [`LOCK`] under `root`.
 ///
 /// # Errors
 ///
-/// Fails, with what failed, where the list or [`OS_RELEASE`] can't be read, where [`listed`]
-/// refuses the list, where `dpkg-query` can't run or fails, where what it prints is refused, as
-/// [`sources_of`] says, where [`of_the_system`] or [`of_the_tools`] fails, where a package's
-/// license file can't be read, and where a file can't be written.
+/// Fails, with what failed, where the list, [`OS_RELEASE`] or [`LOCK`] can't be read, where
+/// [`read_for_the_cli`] or [`listed`] refuses what it reads, where `dpkg-query` can't run or
+/// fails, where what it prints is refused, as [`sources_of`] says, where [`of_the_system`] or
+/// [`of_the_tools`] fails, where a package's license file can't be read, and where a file can't
+/// be written.
 pub fn write(root: &Path, directory: &Path) -> Result<(), String> {
+    let lock_path = root.join(LOCK);
+    let lock = fs::read_to_string(&lock_path)
+        .map_err(|error| format!("{}: {error}", lock_path.display()))?;
+    read_for_the_cli(&lock)?;
     let list_path = root.join(FILES);
     let list = fs::read_to_string(&list_path)
         .map_err(|error| format!("{}: {error}", list_path.display()))?;
@@ -124,8 +141,8 @@ pub fn write(root: &Path, directory: &Path) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", appimage.display()))
 }
 
-/// The owners of `list`, each with its files: of each line that is neither empty nor starts with
-/// `#`, what stands before its first `:`, without the spaces around it, as the owner, and the
+/// The owners of `list`, each with its files: of each line that holds more than white space and
+/// doesn't start with `#`, what stands before its first `:`, without the spaces around it, as the owner, and the
 /// words that follow it, which white space separates, as its files. An owner between `[` and `]`
 /// is a tool, named by what stands between them, and any other a package. The files of the lines
 /// that name the same owner are its files, in the order of the lines, and the owner stands where
@@ -286,7 +303,7 @@ fn of_the_tools(root: &Path, tools: &[(&str, &[String])]) -> Result<String, Stri
         fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
     };
     let mut text = String::from(
-        "The license texts of the AppImage tools' parts that the .AppImage carries.\n\nThe .AppImage starts with the AppImage's runtime, the program that opens it, and carries files\nthat the tools which make it bring. Each part below starts with a line that names its files in\nthe .AppImage, and one that holds its license between two runs of four equals signs. It says\nwhat the part is, where its license text was read and where its source is had, and then gives\nthe text.\n",
+        "The license texts of the AppImage tools' parts that the .AppImage carries.\n\nThe .AppImage starts with the AppImage's runtime, the program that opens it, and carries files\nthat the tools which make it bring. Each part below starts with a line that names its files in\nthe .AppImage, and then gives one block or more. Each block starts with a line that holds a\nlicense between two runs of four equals signs, says what it is the license of, where its text\nwas read and where the source is had, and then gives the text.\n",
     );
     text.push_str(&format!(
         "\nFiles: the runtime, at the head of the .AppImage\n{}",
@@ -296,6 +313,28 @@ fn of_the_tools(root: &Path, tools: &[(&str, &[String])]) -> Result<String, Stri
         text.push_str(&format!("\nFiles: {}\n{}", files.join(" "), text_of(tool)?));
     }
     Ok(text)
+}
+
+/// Whether `lock`, the text of [`LOCK`], pins Tauri's command line, at [`CLI`] of its object
+/// `packages`, at [`TOOLS_READ_FOR`].
+///
+/// # Errors
+///
+/// Fails where `lock` is no JSON, where it gives no `version` that is a text at [`CLI`], and,
+/// naming both versions, where that version is another.
+fn read_for_the_cli(lock: &str) -> Result<(), String> {
+    let lock: serde_json::Value =
+        serde_json::from_str(lock).map_err(|error| format!("{LOCK}: {error}"))?;
+    let version = lock["packages"][CLI]["version"]
+        .as_str()
+        .ok_or(format!("{LOCK} gives no version of {CLI}"))?;
+    if version == TOOLS_READ_FOR {
+        Ok(())
+    } else {
+        Err(format!(
+            "the license texts of {LICENSES} were read for the AppImage tools that the bundler of Tauri's command line {TOOLS_READ_FOR} fetches, and {LOCK} holds @tauri-apps/cli {version}: read the texts of the tools that its bundler fetches, and change them and `TOOLS_READ_FOR` in xtask/src/notices/appimage.rs to it"
+        ))
+    }
 }
 
 #[cfg(test)]

@@ -69,11 +69,9 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_webview_and_of_the_toolki
     let builds = Builds::read();
     let installed = Installed::install(&builds);
 
-    let unpacked = installed.resources();
-    let texts = unpacked
-        .parent()
-        .expect("the unpacked AppImage's `usr`")
-        .join("share/doc");
+    let licenses = licenses_under(&installed.resources())
+        .expect("the installed app holds a directory of licenses");
+    let texts = licenses.join("system");
 
     for package in [
         "libwebkit2gtk-4.1-0",
@@ -88,8 +86,8 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_webview_and_of_the_toolki
     }
 }
 
-/// The owners of each file that `tools/linux/appimage/files.txt` lists: of each line that is
-/// neither empty nor starts with `#`, the words after its first `:`, which white space separates,
+/// The owners of each file that `tools/linux/appimage/files.txt` lists: of each line that holds
+/// more than white space and doesn't start with `#`, the words after its first `:`, which white space separates,
 /// each with what stands before that `:`, without the spaces around it: a package's name, or a
 /// tool's between `[` and `]`.
 ///
@@ -200,17 +198,10 @@ fn code_11_the_appimage_carries_no_file_that_the_list_of_its_files_lacks() {
     let mut carried = Vec::new();
     entries_under(&root, &root, &mut carried);
     let listed = listed_files();
-    let packages: Vec<&String> = listed.values().flatten().collect();
 
     let unlisted: Vec<&String> = carried
         .iter()
-        .filter(|path| {
-            let license_file = path
-                .strip_prefix("usr/share/doc/")
-                .and_then(|rest| rest.strip_suffix("/copyright"))
-                .is_some_and(|package| packages.iter().any(|named| *named == package));
-            !own(path, &builds.name) && !listed.contains_key(*path) && !license_file
-        })
+        .filter(|path| !own(path, &builds.name) && !listed.contains_key(*path))
         .collect();
 
     assert!(
@@ -220,6 +211,10 @@ fn code_11_the_appimage_carries_no_file_that_the_list_of_its_files_lacks() {
     assert!(
         !root.join("usr/lib/girepository-1.0").exists(),
         "the AppImage carries no typelibs"
+    );
+    assert!(
+        !root.join("usr/share/doc").exists(),
+        "the AppImage carries no copies of license files beside its notices"
     );
     assert!(
         unlisted.is_empty(),
@@ -286,23 +281,13 @@ fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_file_it_car
 
 #[cfg(target_os = "linux")]
 #[test]
-fn code_12_the_appimage_holds_the_license_texts_of_the_appimage_tools_parts_and_their_runtime() {
+fn code_12_the_appimage_holds_the_license_texts_of_the_appimage_tools_parts() {
     let builds = Builds::read();
     let installed = Installed::install(&builds);
     let licenses = licenses_under(&installed.resources())
         .expect("the installed app holds a directory of licenses");
     let tools = std::fs::read_to_string(licenses.join("appimage.txt"))
         .expect("the license texts of the AppImage tools' parts");
-    let runtime = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/linux/appimage/runtime-x86_64"),
-    )
-    .expect("the repository's runtime");
-    let mut start = vec![0; runtime.len()];
-    std::io::Read::read_exact(
-        &mut std::fs::File::open(&builds.older_installer).expect("the AppImage"),
-        &mut start,
-    )
-    .expect("the AppImage's start");
 
     let mut named: Vec<(String, Vec<String>)> = Vec::new();
     for (file, owners) in listed_files() {
@@ -314,10 +299,6 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_appimage_tools_parts_and_
         }
     }
 
-    assert!(
-        start == runtime,
-        "the AppImage starts with the repository's runtime"
-    );
     assert!(
         tools.contains("\nFiles: the runtime, at the head of the .AppImage\n==== MIT ====\n")
             && tools.contains("\n==== LGPL-2.1 ====\nlibfuse 3.15.0"),
@@ -338,4 +319,26 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_appimage_tools_parts_and_
             "the notices name the files of {tool}: {files:?}"
         );
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_11_the_appimage_starts_with_the_repositorys_runtime() {
+    let builds = Builds::read();
+    let runtime = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/linux/appimage/runtime-x86_64"),
+    )
+    .expect("the repository's runtime");
+    let mut start = vec![0; runtime.len()];
+
+    std::io::Read::read_exact(
+        &mut std::fs::File::open(&builds.older_installer).expect("the AppImage"),
+        &mut start,
+    )
+    .expect("the AppImage's start");
+
+    assert!(
+        start == runtime,
+        "the AppImage starts with the repository's runtime"
+    );
 }

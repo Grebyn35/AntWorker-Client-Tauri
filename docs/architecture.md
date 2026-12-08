@@ -219,6 +219,8 @@ The documents assume that a developer knows these acronyms, and don't spell them
 
 | Term | Meaning |
 |---|---|
+| AppImage tools | The programs that make the `.AppImage` with Tauri's bundler: linuxdeploy, which gathers the system's libraries, its plugin for GTK, AppImageKit's `AppRun`, which starts the app inside it, and the packer, which puts the AppImage's runtime at its head (ADR-0027) |
+| AppImage's runtime | The program at the head of an `.AppImage` that opens it when a person starts it. The repository holds the one that the client's `.AppImage` carries (ADR-0027) |
 | Area | A part of the client that has a spec of its own, and a directory of its own in each half that holds code of it. [The plan](plan.md#the-areas) lists the areas |
 | Behavior | One statement of an area's spec, with an ID, that a test proves (DOC-09) |
 | Board | One drawing of the design, a file of `design/export/` |

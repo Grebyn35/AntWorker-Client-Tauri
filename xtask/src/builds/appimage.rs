@@ -1,6 +1,6 @@
 //! The `.AppImage` that Tauri's bundler makes, made into the one that an installer of the client
 //! is (CODE-11, CODE-12): the build unpacks it, takes out the kinds of file that nothing that it
-//! carries reads, as [`take_out`] names them, makes its compiled schemas from the packages that
+//! carries can read, as [`take_out`] names them, makes its compiled schemas from the packages that
 //! the list of its files names for them, packs it again behind the repository's copy of the
 //! AppImage's runtime, and signs it again for the updater where the bundler signed it.
 
@@ -34,6 +34,11 @@ const SCHEMA_SOURCES: [&str; 3] = [".gschema.xml", ".enums.xml", ".gschema.overr
 /// The folder of the libraries that linuxdeploy gathers.
 const LIBRARIES: &str = "usr/lib";
 
+/// The folder in which linuxdeploy copies the license file of each package whose files it
+/// gathers, which nothing in the `.AppImage` can read. The notices of the `.AppImage` hold the license
+/// file of each package of the list of its files (CODE-12).
+const DOCS: &str = "usr/share/doc";
+
 /// How a static library starts: an archive, which no program loads while it runs.
 const ARCHIVE: &[u8] = b"!<arch>\n";
 
@@ -47,7 +52,7 @@ const WORK: &str = "target/appimage";
 /// installer, as the module's documentation says, and in this order:
 ///
 /// 1. Unpacks its files, which follow its runtime ([`runtime_length`]), with `unsquashfs`.
-/// 2. Takes out the files that nothing that it carries reads ([`take_out`]).
+/// 2. Takes out the kinds of file that nothing that it carries can read ([`take_out`]).
 /// 3. Makes [`COMPILED_SCHEMAS`] ([`compile_schemas`]).
 /// 4. Packs the files with `mksquashfs`, compressed with zstd at its level 19, as the files of
 ///    root, and with the time of the file system's making set to 0, as in the `.AppImage` that
@@ -124,7 +129,7 @@ pub fn trim(
     sign_again(root, appimage, version, env)?;
     remove_folder(&work)?;
     crate::output::print(&[format!(
-        "{}: {taken} files that nothing in it reads taken out, {COMPILED_SCHEMAS} made from {compiled} sources of schemas, and packed behind {}",
+        "{}: {taken} files that nothing in it can read taken out, {COMPILED_SCHEMAS} made from {compiled} sources of schemas, and packed behind {}",
         appimage.display(),
         runtime_path
             .strip_prefix(root)
@@ -197,10 +202,10 @@ fn squashfs_start(appimage: &Path) -> Result<u64, String> {
     Ok(start)
 }
 
-/// Takes out of the unpacked files under `tree` what nothing that the `.AppImage` carries reads,
+/// Takes out of the unpacked files under `tree` what nothing that the `.AppImage` carries can read,
 /// and gives how many files it took out:
 ///
-/// - the folder [`TYPELIBS`];
+/// - the folders [`TYPELIBS`] and [`DOCS`];
 /// - each file under `tree` that starts as [`ARCHIVE`] says;
 /// - each file directly in [`LIBRARIES`] whose `SONAME`, the name that the loader asks for, as
 ///   `readelf` prints it ([`soname`]), is not its own name and is the name of a file of that
@@ -216,10 +221,12 @@ fn squashfs_start(appimage: &Path) -> Result<u64, String> {
 /// fails on a file that it reads, or [`soname`] refuses what it prints.
 fn take_out(tree: &Path) -> Result<usize, String> {
     let mut taken = 0;
-    let typelibs = tree.join(TYPELIBS);
-    if typelibs.exists() {
-        taken += files_under(&typelibs)?.len();
-        remove_folder(&typelibs)?;
+    for folder in [TYPELIBS, DOCS] {
+        let folder = tree.join(folder);
+        if folder.exists() {
+            taken += files_under(&folder)?.len();
+            remove_folder(&folder)?;
+        }
     }
     for file in files_under(tree)? {
         let kind =

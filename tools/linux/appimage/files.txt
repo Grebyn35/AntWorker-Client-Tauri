@@ -1,7 +1,7 @@
 # Every file and link that the `.AppImage` carries but the app's own, by the package of Ubuntu
 # 22.04 that holds it, or by the AppImage tool that brings it (CODE-11, CODE-12, ADR-0027).
 #
-# Each line that is neither empty nor starts with `#` names an owner, `:`, and the paths of its
+# Each line that holds more than white space and doesn't start with `#` names an owner, `:`, and the paths of its
 # files in the `.AppImage`, from its root, which spaces separate. The owner is a package's name, or
 # a tool's name between `[` and `]`, whose license text is tools/linux/appimage/licenses/<name>.txt.
 # Several lines may name the same owner, and several owners the same file, where a file is made
@@ -12,8 +12,7 @@
 # notices that the `.AppImage` carries (xtask/src/notices/appimage.rs). The build makes
 # usr/share/glib-2.0/schemas/gschemas.compiled from the schemas of the packages that name it
 # (xtask/src/builds/appimage.rs). A test fails on each file or link of the `.AppImage` that is
-# neither the app's own, nor named here, nor the license file of a package named here under
-# usr/share/doc (tests/app/installed/shell/notices.rs).
+# neither the app's own nor named here (tests/app/installed/shell/notices.rs).
 
 dconf-gsettings-backend: usr/lib/gio/modules/libdconfsettings.so
 glib-networking: usr/lib/gio/modules/libgioenvironmentproxy.so
