@@ -231,9 +231,10 @@ mod tests {
     }
 
     #[test]
-    fn code_12_the_line_of_copyright_of_each_standard_text_that_holds_a_placeholder_fails() {
+    fn code_12_the_placeholder_of_the_line_of_copyright_of_each_standard_text_but_apache_s_fails() {
         // Each license of `about.toml`'s list whose standard text, as the `spdx` crate that
-        // `cargo about` uses gives it, holds a line of copyright, with that line.
+        // `cargo about` uses gives it, holds a placeholder in its line of copyright, with that
+        // line, but Apache-2.0, whose line is in the appendix that says how to apply the license.
         for (license, line) in [
             ("MIT", "Copyright (c) <year> <copyright holders>"),
             ("BSD-2-Clause", "Copyright (c) <year> <owner> "),
@@ -251,7 +252,12 @@ mod tests {
 
     #[test]
     fn code_12_each_placeholder_alone_fails_the_notices_of_the_crates() {
-        for placeholder in PLACEHOLDERS {
+        for placeholder in [
+            "<year>",
+            "<copyright holders>",
+            "<owner>",
+            "YEAR by AUTHOR EMAIL",
+        ] {
             let notices =
                 crates_notices(&[("ISC", "  e 1.0.0\n", &format!("Copyright {placeholder}\n"))]);
 

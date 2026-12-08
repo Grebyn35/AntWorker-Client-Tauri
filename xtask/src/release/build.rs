@@ -27,7 +27,10 @@ fn platform() -> String {
 /// or macOS and the environment holds a certificate for it, and otherwise none: on Windows and
 /// macOS after saying that the secrets hold no certificate for it, and on another system without
 /// a word (ADR-0008). It fails where what the environment holds as a secret that it reads is no
-/// Unicode ([`secret`]).
+/// Unicode ([`secret`]), where it holds a certificate without what signing with it needs as well:
+/// on Windows the time server, `WINDOWS_TIMESTAMP_URL`, and on macOS the identity,
+/// `APPLE_SIGNING_IDENTITY`, and where a step of the import of the certificate for Windows fails,
+/// from the writing of its file to its removal.
 fn certificate(root: &Path) -> Result<Option<Value>, String> {
     if cfg!(windows) {
         let Some(certificate) = secret("WINDOWS_CERTIFICATE")? else {
@@ -69,13 +72,12 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
         // identity alone, since the changelog of Tauri's command line, at the version that
         // `package-lock.json` pins, says that its build imports the certificate of
         // `APPLE_CERTIFICATE` itself. No run has shown it (docs/operations/releases.md).
-        let (Some(_certificate), Some(identity)) = (
-            secret("APPLE_CERTIFICATE")?,
-            secret("APPLE_SIGNING_IDENTITY")?,
-        ) else {
+        if secret("APPLE_CERTIFICATE")?.is_none() {
             crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
             return Ok(None);
-        };
+        }
+        let identity = secret("APPLE_SIGNING_IDENTITY")?
+            .ok_or("APPLE_SIGNING_IDENTITY names no identity for the certificate for macOS")?;
         return Ok(Some(
             json!({ "bundle": { "macOS": { "signingIdentity": identity } } }),
         ));

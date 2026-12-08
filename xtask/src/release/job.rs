@@ -229,6 +229,12 @@ struct Package {
 }
 
 /// The packages that the files `<platform>.json` of `files` name, sorted by their platform.
+///
+/// # Errors
+///
+/// Fails, naming the directory or the file, where `files` or an entry of it can't be read, where
+/// a file whose name ends with `.json` can't be read or is no JSON, and where it holds no text as
+/// its `platform`, `package` or `signature`.
 fn packages(files: &Path) -> Result<Vec<Package>, String> {
     let mut found = Vec::new();
     for entry in fs::read_dir(files).map_err(|error| format!("{}: {error}", files.display()))? {

@@ -4,6 +4,19 @@ use super::*;
 use crate::fixture::{Tree, owned};
 use crate::release::version::v;
 
+/// The secret of the private half, as the release job names it: a test that read the code's
+/// constant would pass where that is wrong (TEST-06).
+const PRIVATE_KEY: &str = "TAURI_SIGNING_PRIVATE_KEY";
+
+/// The platforms of a release, as the updater names them: a test that read the code's constant would
+/// pass where that is wrong (TEST-06).
+const PLATFORMS: [&str; 4] = [
+    "darwin-aarch64",
+    "darwin-x86_64",
+    "linux-x86_64",
+    "windows-x86_64",
+];
+
 const CHANGELOG: &str =
     "# Changelog\n\n## [Unreleased]\n\n## [1.4.0] - 2026-01-31\n\n### Upgrade notes\n\nNone.\n";
 
@@ -294,7 +307,12 @@ fn code_14_a_secret_that_is_no_unicode_fails_with_why_and_is_not_taken_as_none()
             "{PRIVATE_KEY} holds a value that is no Unicode, which the task can't read"
         ))
     );
+}
+
+#[test]
+fn ops_03_a_secret_that_is_unset_empty_or_white_space_holds_no_half_of_the_key() {
     assert_eq!(held(PRIVATE_KEY, Some(" \n".into())), Ok(None));
+    assert_eq!(held(PRIVATE_KEY, Some(String::new().into())), Ok(None));
     assert_eq!(held(PRIVATE_KEY, None), Ok(None));
     assert_eq!(
         held(PRIVATE_KEY, Some("a key".into())),

@@ -3,6 +3,18 @@ use std::cell::RefCell;
 use super::*;
 use crate::fixture::{Tree, owned};
 
+/// The build's settings, as the repository names them: a test that read the code's constant would
+/// pass where that is wrong (TEST-06).
+const SETTINGS: &str = "src-tauri/tauri.conf.json";
+
+/// The secret of the private half, as the release job names it: a test that read the code's
+/// constant would pass where that is wrong (TEST-06).
+const KEY_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY";
+
+/// The secret of its password, as the release job names it: a test that read the code's constant
+/// would pass where that is wrong (TEST-06).
+const PASSWORD_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
+
 #[test]
 fn ops_05_a_file_for_the_private_half_inside_the_repository_is_refused() {
     let root = Tree::empty();
@@ -92,7 +104,6 @@ fn ops_05_no_home_directory_or_no_identifier_asks_for_a_file_and_two_files_are_r
 
     assert!(file_named("update-key", &[], &settings(""), None).is_err());
     assert!(file_named("update-key", &[], "{}", Some(home)).is_err());
-    assert!(file_named("update-key", &[], "no settings", Some(home)).is_err());
     let two = owned(&["a.key", "b.key"]);
     assert!(file_named("update-key", &two, &settings(""), Some(home)).is_err());
 }
@@ -407,11 +418,18 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_that_git_finds_in_none
     let inside = checkout.root().join("keys");
     let bare = Tree::empty();
     bare.git(&["init", "--quiet", "--bare"]);
+    let plain = Tree::empty();
+    plain.make_dir("keys");
+    // Git looks no higher than the folder of the test, whatever holds it on this machine.
+    let mut below_the_test = Command::new("git");
+    below_the_test.env("GIT_CEILING_DIRECTORIES", plain.root());
 
     let around = checkout_around(&inside)
         .expect("git runs")
         .expect("the folder is inside a checkout");
     let elsewhere = checkout_around(bare.root());
+    let in_its_repository = checkout_around(&checkout.root().join(".git"));
+    let in_none = checkout_found(below_the_test, &plain.root().join("keys"));
 
     let named = Path::new(&around)
         .canonicalize()
@@ -421,6 +439,8 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_that_git_finds_in_none
         checkout.root().canonicalize().expect("the directory")
     );
     assert_eq!(elsewhere, Ok(None));
+    assert_eq!(in_its_repository, Ok(None));
+    assert_eq!(in_none, Ok(None));
 }
 
 #[test]

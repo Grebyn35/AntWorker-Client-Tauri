@@ -103,8 +103,9 @@ fn file_named(
     }
 }
 
-/// What git writes, in English, where it ends otherwise because no git checkout holds the folder
-/// that it runs in: no repository holds the folder, or a bare one does.
+/// What git writes, in English, where it ends otherwise and finds no work tree of a checkout
+/// around the folder that it runs in: no repository holds the folder, or the folder is a bare
+/// repository, a repository's own directory, such as a checkout's `.git`, or inside one.
 const NO_CHECKOUT: [&str; 2] = [
     "not a git repository (or any of the parent directories)",
     "this operation must be run in a work tree",
@@ -112,7 +113,7 @@ const NO_CHECKOUT: [&str; 2] = [
 
 /// The root of the work tree of the git checkout that holds `folder`, as git, run in `folder`,
 /// names it (`git rev-parse --show-toplevel`), where git ends well, and none where git ends
-/// otherwise and writes, with `LC_ALL=C`, a text of [`NO_CHECKOUT`].
+/// otherwise and writes a text of [`NO_CHECKOUT`]. Git runs as [`checkout_found`] says.
 ///
 /// # Errors
 ///
@@ -124,11 +125,22 @@ fn checkout_around(folder: &Path) -> Result<Option<String>, String> {
     checkout_found(Command::new("git"), folder)
 }
 
-/// What [`checkout_around`] gives, with `git` as the command of git.
+/// What [`checkout_around`] gives, with `git` as the command of git. Git writes in English
+/// (`LC_ALL=C`), reads none of the settings of the machine or of the person, and none that the
+/// environment gives it, takes no repository or work tree that the environment names, so that
+/// the answer is the same whatever they say, and looks for a checkout past the end of a file
+/// system too.
 fn checkout_found(mut git: Command, folder: &Path) -> Result<Option<String>, String> {
     let output = git
         .args(["rev-parse", "--show-toplevel"])
         .env("LC_ALL", "C")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env_remove("GIT_CONFIG_COUNT")
+        .env_remove("GIT_CONFIG_PARAMETERS")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env("GIT_DISCOVERY_ACROSS_FILESYSTEM", "1")
         .current_dir(folder)
         .output()
         .map_err(|error| format!("git can't be run in {}: {error}", folder.display()))?;

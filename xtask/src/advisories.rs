@@ -141,6 +141,10 @@ mod tests {
     use super::*;
     use crate::fixture::Tree;
 
+    /// The list of the advisories that are let pass, as the repository names it: a test that read
+    /// the code's constant would pass where that is wrong (TEST-06).
+    const LIST: &str = "advisories.json";
+
     const ANSWER: &str = r#"{"vulnerabilities": {
         "a": {"via": [{"source": 1, "name": "a", "url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc"}]},
         "b": {"via": ["a"]}}}"#;

@@ -1,6 +1,18 @@
 use super::version::v;
 use super::*;
 
+/// The shell's manifest, as the repository names it: a test that read the code's constant would
+/// pass where that is wrong (TEST-06).
+const MANIFEST: &str = "src-tauri/Cargo.toml";
+
+/// The lock file of the crates, as the repository names it: a test that read the code's constant
+/// would pass where that is wrong (TEST-06).
+const LOCK: &str = "Cargo.lock";
+
+/// The build's settings, as the repository names them: a test that read the code's constant would
+/// pass where that is wrong (TEST-06).
+const SETTINGS: &str = "src-tauri/tauri.conf.json";
+
 /// A repository that can release: `main` checked out, nothing to commit, level with GitHub's,
 /// two commits after its latest release, 1.4.0, with a key.
 fn ready() -> State {
