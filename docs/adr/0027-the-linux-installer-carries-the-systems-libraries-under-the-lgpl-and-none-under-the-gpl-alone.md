@@ -10,13 +10,16 @@ The license files of those 98 packages, and of the 14 whose files the `.AppImage
 
 - `libjbig0`'s names no license but the GPL. Only `libtiff` needs its library, and only GDK-PixBuf's loader of pictures in TIFF (Tagged Image File Format) needs `libtiff`. The client asks for no such picture.
 - `libatomic1`'s names the GPL with the GCC Runtime Library Exception, an exception that lets a program which GCC's runtime is part of be passed on under terms of its own. The webview's JavaScript engine needs its library.
-- Each of the others names the LGPL, or a license that asks no more than its notice, such as MIT, a BSD license or the public domain. Some of them name the GPL beside it, for other files of the package's source, such as programs and documents, or as a choice beside another license.
+- `libdbus-1-3`'s says that its library is under "GPL-2+ or AFL-2.1". The Academic Free License 2.1 asks more than its notice: one who passes the work on makes a reasonable effort to get the express assent of those who receive it to its terms, and it ends for one who sues over a patent of the work.
+- Each of the others names, for its library, the LGPL, or a license that asks no more than its notice, such as MIT, a BSD license or the public domain. Some of them name the GPL beside it, for other files of the package's source, such as programs and documents, or as a choice beside another license.
+
+The review of this record (#36) found that the `.AppImage` carries more than libraries. The plugin for GTK copies whole folders of the build machine's: the typelibs of `usr/lib/girepository-1.0`, which describe libraries to languages that load them by name, 37 files of 15 packages that the app never reads, among them `Dazzle-1.0.typelib`, of `gir1.2-dazzle-1.0`, whose license file names no license but the GPL; and GLib's schemas of settings. linuxdeploy brings its own `AppRun`, the plugin's hook, and the AppImage's runtime. None of them had its license text in the app.
 
 The LGPL lets a closed app carry a library where the person can replace it with another build of it, which an `.AppImage` allows, and where the app says where the library's source is had. The GPL alone asks that a program which includes the library be passed on under it as a whole.
 
 `target-lexicon` is compiled while the shell is built for Linux, and reaches no app. It is under `Apache-2.0 WITH LLVM-exception`, an exception that adds a permission to Apache-2.0 and takes none away, and which ADR-0017's list lacks.
 
-The alternatives were an `.AppImage` that carries `libjbig` as Tauri's bundler gathers it, and no `.AppImage` in the releases until the question was settled.
+The alternatives were an `.AppImage` that carries `libjbig` as Tauri's bundler gathers it, and no `.AppImage` in the releases until the question was settled; for `libdbus`, AFL-2.1 on the list for it alone; and for the other files, keeping each as the plugin copies it, with its license text.
 
 ## Decision
 
@@ -24,16 +27,19 @@ The repository's owner decided it on 2026-12-08.
 
 - **The `.AppImage` carries the system's libraries under the LGPL,** with their license files, and the installed app says where their source is had (CODE-12).
 - **It carries none of a package whose license file names no license but the GPL.** Its build leaves out `libtiff` and `libjbig`, which only the TIFF loader needs.
+- **It carries no `libdbus`.** The app takes the person's system's, and AFL-2.1 stays off the list.
+- **It carries no file that the app never uses,** such as the typelibs, **and the notices hold the license text of every file that it carries,** the AppImage tools' parts among them, which a check reads file by file.
 - **It may carry GCC's `libatomic`,** under the GPL with the GCC Runtime Library Exception.
 - **`target-lexicon` may be under `Apache-2.0 WITH LLVM-exception`,** for that crate alone.
 
 ## Consequences
 
 - CODE-11 names the licenses that a library of the system in the `.AppImage` may be under, and `target-lexicon`'s. CODE-12 names the word on where a library's source is had.
-- The TIFF loader's own file stays in the `.AppImage`, since the plugin for GTK copies the system's folder of loaders whole, and nothing in the bundler's run takes one file out of it. Without `libtiff` it loads only where the person's system has `libtiff`.
+- The TIFF loader's own file stays in the `.AppImage`, since the plugin for GTK copies the system's folder of loaders whole, and nothing in the bundler's run takes one file out of it. Without `libtiff` it loads only where the person's system has `libtiff.so.5`.
 - `tools/linux/appimage-libraries.txt` lists each library file that the `.AppImage` may carry, by the package that holds it, and a test fails on a file of the `.AppImage` that it doesn't list, as its header says. A library that a newer Tauri or a newer system brings in is read before the list takes it.
 - The notices that the `.AppImage` carries hold the license file of each package of the list, whatever linuxdeploy copies, with the word on where the source is had.
 - The list is of Ubuntu 22.04, the system of CI's runners and of the tasks' image. On another system, the notices fail where it lacks a package of the list, and the test fails where the `.AppImage` carries a file that the list lacks.
+- The build doesn't yet take out the files that the app never uses, nor list every file, nor hold the texts of the AppImage tools' parts: #23 holds that work, and the first two releases wait for it.
 
 ## Status
 

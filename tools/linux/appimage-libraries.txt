@@ -27,7 +27,6 @@ libcap2: libcap.so.2
 libcolord2: libcolord.so.2
 libcups2: libcups.so.2
 libdatrie1: libdatrie.so.1
-libdbus-1-3: libdbus-1.so.3
 libdeflate0: libdeflate.so.0
 libdw1: libdw.so.1
 libelf1: libelf.so.1

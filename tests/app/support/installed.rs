@@ -89,8 +89,11 @@ impl Release {
         let files = repository().join("target/release-files");
         let installers: Vec<PathBuf> = std::fs::read_dir(&files)
             .expect("the release's files are there: the release job's build makes them")
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
+            .map(|entry| {
+                entry
+                    .expect("each entry of the release's files can be read")
+                    .path()
+            })
             .filter(|path| path.to_string_lossy().ends_with(ending))
             .collect();
         let [installer] = installers.as_slice() else {

@@ -45,7 +45,8 @@ and then gives the text.
 
 /// `notices`, the notices of the crates as `cargo about` wrote them, followed by
 /// [`INTRODUCTION`] and a block for each of `carried`: its license, the part, where its text was
-/// read, the crate that carries it, and the text of its file under `root`.
+/// read, the crate that carries it, and the text of its file under `root`. Where `carried` is
+/// empty, `notices` alone.
 ///
 /// It reads a crate in `notices` from each line that is two spaces, the crate's name, one space
 /// and a version with no space in it, which is how `about.hbs` names a crate.
@@ -53,8 +54,8 @@ and then gives the text.
 /// # Errors
 ///
 /// Fails, naming the part, where such a line names the crate that carries a part at another
-/// version than the one whose part's license was read, where no such line names that crate, and
-/// where the part's file can't be read.
+/// version than the one whose part's license was read, and where no such line names that crate.
+/// Fails, naming the file, where the part's file can't be read.
 pub fn with_carried(notices: &str, carried: &[Carried], root: &Path) -> Result<String, String> {
     let mut refused = Vec::new();
     let mut blocks = String::new();
@@ -183,8 +184,8 @@ mod tests {
     fn code_12_a_part_whose_crate_the_notices_dont_name_fails_them() {
         let root = Tree::empty();
         root.write("licenses/w.txt", "Copyright (C) W's maker.\n");
-        // A crate whose name starts with the carrier's, and a line of a license's text that
-        // holds the carrier's name and its version after other words, are no line of the carrier.
+        // A crate whose name starts with the carrier's, and a line of a license's text that holds
+        // the carrier's name and its version followed by other words, are no line of the carrier.
         let crates = notices("  w-sys 1.0.0\n  ws 1.0.0\n") + "  w 1.0.0 is named in a text\n";
 
         let error = with_carried(&crates, &[PART], root.root()).expect_err("the part is refused");

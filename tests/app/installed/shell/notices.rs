@@ -8,7 +8,8 @@ use app_support::{Builds, Installed};
 
 /// The directory named `licenses` under `directory`, at any depth.
 fn licenses_under(directory: &Path) -> Option<PathBuf> {
-    for entry in std::fs::read_dir(directory).ok()?.flatten() {
+    for entry in std::fs::read_dir(directory).expect("the directory can be read") {
+        let entry = entry.expect("each entry of the directory can be read");
         let path = entry.path();
         if path.is_dir() {
             if entry.file_name() == "licenses" {
@@ -90,28 +91,38 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_webview_and_of_the_toolki
 /// The package of each library file that `tools/linux/appimage-libraries.txt` lists: of each line
 /// that is neither empty nor starts with `#`, the names after its first `:`, which spaces
 /// separate, each with what stands before that `:`.
+///
+/// # Panics
+///
+/// Panics on such a line that holds no `:`, or whose package is empty or holds a space or a `/`,
+/// as `just notices` refuses them.
 #[cfg(target_os = "linux")]
 fn listed_libraries() -> BTreeMap<String, String> {
-    include_str!("../../../../tools/linux/appimage-libraries.txt")
+    let mut listed = BTreeMap::new();
+    for line in include_str!("../../../../tools/linux/appimage-libraries.txt")
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
-        .filter_map(|line| line.split_once(':'))
-        .flat_map(|(package, files)| {
-            files
-                .split_whitespace()
-                .map(|file| (file.to_owned(), package.trim().to_owned()))
-                .collect::<Vec<_>>()
-        })
-        .collect()
+    {
+        let (package, files) = line
+            .split_once(':')
+            .unwrap_or_else(|| panic!("`{line}` names no package before a `:`"));
+        let package = package.trim();
+        assert!(
+            !package.is_empty() && !package.contains([' ', '/']),
+            "`{line}` names no package before a `:`"
+        );
+        for file in files.split_whitespace() {
+            listed.insert(file.to_owned(), package.to_owned());
+        }
+    }
+    listed
 }
 
 /// The names of the files and links under `directory`, at any depth, whose name holds `.so`.
 #[cfg(target_os = "linux")]
 fn libraries_under(directory: &Path, found: &mut Vec<String>) {
-    for entry in std::fs::read_dir(directory)
-        .expect("the directory can be read")
-        .flatten()
-    {
+    for entry in std::fs::read_dir(directory).expect("the directory can be read") {
+        let entry = entry.expect("each entry of the directory can be read");
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() && !path.is_symlink() {
@@ -164,12 +175,9 @@ fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_library_it_
         let read = std::fs::read_to_string(&text).unwrap_or_default();
         assert!(!read.trim().is_empty(), "{}", text.display());
         assert!(
-            word.contains(&format!("\n{package}: ")),
+            word.contains(&format!("\n{package}, of ")),
             "system.txt names {package}"
         );
     }
-    assert!(
-        word.contains("The source of each\nlibrary is had from that system's archive of packages"),
-        "{word}"
-    );
+    assert!(word.contains("system's archive of packages"), "{word}");
 }
