@@ -1,9 +1,5 @@
-//! `check-deps`: each dependency that a crate's manifest declares is named by a Rust file of the
-//! crate's directory ([`names`]), and each of its `build-dependencies` by the `build.rs` of that
-//! directory; each dependency of the workspace's table is declared by a crate's manifest; and
-//! each package among the `dependencies` of `package.json` is named by a string of the code of a
-//! file of `src/` whose name ends with `.ts` and not with `.test.ts`, which is the package's name
-//! or starts with it and `/`. [`check`] says what it reads and fails on (CODE-10).
+//! `check-deps`: each dependency that a crate's manifest or `package.json` declares is used, and
+//! each of the workspace's table is declared, as [`check`] says (CODE-10).
 
 use std::path::Path;
 

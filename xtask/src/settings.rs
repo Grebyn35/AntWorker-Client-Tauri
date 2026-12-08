@@ -14,11 +14,16 @@ use crate::failure::Failure;
 /// the shell on Windows, which leaves the app for no host.
 const BRIDGE_ADDRESS: &str = "http://ipc.localhost";
 
+/// The sources that the content policy may hold, each as it is written there: the app's own files,
+/// none, and the two ways of Tauri's own from the window's page to the shell, `ipc:` and
+/// [`BRIDGE_ADDRESS`].
+const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
+
 /// Checks the settings, and gives each failure.
 ///
 /// It fails where `app.security.csp` is no object, lacks `default-src` with the value `'none'`
-/// or `script-src` with the value `'self'`, or holds, in any directive, a source with `unsafe`
-/// in it, a `*`, or a source with `://` in it that is not `http://ipc.localhost`.
+/// or `script-src` with the value `'self'`, or holds, in any directive, a source that is not one
+/// of [`SOURCES`], such as a host, a scheme like `https:`, `*`, or one with `unsafe` in it.
 ///
 /// It fails where `app.security` holds `dev-csp`, which Tauri reads as `devCsp` and the check
 /// doesn't read. Where `app.security` holds `devCsp`, it fails where `devCsp` is no object, where it lacks a
@@ -58,8 +63,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
                     continue;
                 };
                 for source in sources.split_whitespace() {
-                    let outside = source.contains("://") && source != BRIDGE_ADDRESS;
-                    if source.contains("unsafe") || source.contains('*') || outside {
+                    if !SOURCES.contains(&source) {
                         fail(format!(
                             "the content policy's `{directive}` allows `{source}` (SEC-03)"
                         ));
@@ -220,6 +224,22 @@ mod tests {
         });
 
         assert_eq!(failures.len(), 1, "{failures:?}");
+    }
+
+    #[test]
+    fn sec_03_a_policy_that_names_a_scheme_or_a_host_without_its_scheme_fails() {
+        for (directive, sources) in [
+            ("img-src", "'self' https:"),
+            ("connect-src", "ipc: http://ipc.localhost example.com"),
+            ("font-src", "'self' data:"),
+            ("style-src", "'SELF'"),
+        ] {
+            let failures = failures_with(|settings| {
+                settings["app"]["security"]["csp"][directive] = json!(sources)
+            });
+
+            assert_eq!(failures.len(), 1, "{directive} {sources}: {failures:?}");
+        }
     }
 
     #[test]

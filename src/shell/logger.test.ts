@@ -70,11 +70,27 @@ test('shell_010_a_rejection_with_what_is_no_error_is_a_line_with_its_type', asyn
   ]);
 });
 
-test('shell_009_the_windows_logger_cuts_a_value_to_what_the_shell_takes', async () => {
+test('shell_009_the_windows_logger_cuts_each_value_of_257_characters_or_more_to_256', async () => {
   const { shell } = startOnStandIn(start);
   await shell.sentTimes('log', 1);
 
-  write('info', 'window.long', { text: 'x'.repeat(300) });
+  write('info', 'window.long', { first: 'a'.repeat(257), second: 'b'.repeat(300) });
+
+  await shell.sentTimes('log', 2);
+  expect(shell.inputsOf('log')[1]).toEqual({
+    line: {
+      level: 'info',
+      event: 'window.long',
+      values: { first: 'a'.repeat(256), second: 'b'.repeat(256) },
+    },
+  });
+});
+
+test('shell_009_the_windows_logger_keeps_a_value_of_256_characters_whole', async () => {
+  const { shell } = startOnStandIn(start);
+  await shell.sentTimes('log', 1);
+
+  write('info', 'window.long', { text: 'x'.repeat(256) });
 
   await shell.sentTimes('log', 2);
   expect(shell.inputsOf('log')[1]).toEqual({

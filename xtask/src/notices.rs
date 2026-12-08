@@ -97,9 +97,15 @@ fn of_the_window(root: &Path) -> Result<String, String> {
 
 /// The texts that stand in a license's standard text, as `cargo about` gives it, where a crate's
 /// own text holds its line of copyright: of the licenses of `about.toml`'s list, in the texts of
-/// MIT, BSD-2-Clause, BSD-3-Clause and ISC. `cargo about` gives a license's standard text where it
-/// takes no file of the crate's for that license, as `about.toml` says.
-const PLACEHOLDERS: [&str; 3] = ["<year>", "<copyright holders>", "<owner>"];
+/// MIT, BSD-2-Clause, BSD-3-Clause and ISC, and in 0BSD's, whose line is `Copyright (C) YEAR by
+/// AUTHOR EMAIL`. `cargo about` gives a license's standard text where it takes no file of the
+/// crate's for that license, as `about.toml` says.
+const PLACEHOLDERS: [&str; 4] = [
+    "<year>",
+    "<copyright holders>",
+    "<owner>",
+    "YEAR by AUTHOR EMAIL",
+];
 
 /// Fails where `notices` holds one of [`PLACEHOLDERS`]. It names each part of `notices` that holds
 /// one, cut before each line that starts with `==== `, but for the first line of `notices`: by the
@@ -222,6 +228,25 @@ mod tests {
             assert!(error.contains(named), "{named}: {error}");
         }
         assert!(!error.contains("c 1.0.0"), "{error}");
+    }
+
+    #[test]
+    fn code_12_the_line_of_copyright_of_each_standard_text_that_holds_a_placeholder_fails() {
+        // Each license of `about.toml`'s list whose standard text, as the `spdx` crate that
+        // `cargo about` uses gives it, holds a line of copyright, with that line.
+        for (license, line) in [
+            ("MIT", "Copyright (c) <year> <copyright holders>"),
+            ("BSD-2-Clause", "Copyright (c) <year> <owner> "),
+            ("BSD-3-Clause", "Copyright (c) <year> <owner>. "),
+            ("ISC", "Copyright <year> <owner> "),
+            ("0BSD", "Copyright (C) YEAR by AUTHOR EMAIL"),
+        ] {
+            let notices = crates_notices(&[(license, "  g 1.0.0\n", &format!("{line}\n"))]);
+
+            let error = without_placeholders(&notices).expect_err(license);
+
+            assert!(error.contains("g 1.0.0"), "{license}: {error}");
+        }
     }
 
     #[test]

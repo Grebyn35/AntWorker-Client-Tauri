@@ -14,12 +14,13 @@ use crate::release::secret;
 /// The settings of the installer's build, from the root.
 pub const BUNDLE: &str = "src-tauri/tauri.bundle.conf.json";
 
-/// The settings that leave the updater's package and its signature out of a build.
-const NO_UPDATER_PACKAGE: &str = r#"{"bundle":{"createUpdaterArtifacts":false}}"#;
+/// The settings that leave the updater's signature out of a build, and on macOS the archive of the
+/// app that the updater installs there.
+const NO_UPDATER_FILES: &str = r#"{"bundle":{"createUpdaterArtifacts":false}}"#;
 
 /// Builds this system's installer, with the installer's settings. Where the environment holds no
 /// private key of the updates, which nobody but the key's holder has (ADR-0009), it says so, and
-/// builds the installer without the updater's package and its signature (OPS-01).
+/// builds the installer as OPS-01 says.
 ///
 /// # Errors
 ///
@@ -29,7 +30,7 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let key = secret(KEY_SECRET)?.is_some();
     if !key {
         crate::output::print(&[format!(
-            "the environment holds no {KEY_SECRET}: the installer is built without the updater's package and its signature"
+            "the environment holds no {KEY_SECRET}: the installer is built with no signature of the updater's, and on macOS with no archive of the app for the updater"
         )]);
     }
     tauri(root, &build_arguments(key), &[], &[])
@@ -40,7 +41,7 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
 fn build_arguments(key: bool) -> Vec<&'static str> {
     let mut arguments = vec!["build", "--config", BUNDLE];
     if !key {
-        arguments.extend(["--config", NO_UPDATER_PACKAGE]);
+        arguments.extend(["--config", NO_UPDATER_FILES]);
     }
     arguments.extend(LOCKED);
     arguments

@@ -106,7 +106,8 @@ Neither half holds code that nothing uses, or code that is commented out.
 ### CODE-14 No failure is dropped
 A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value: the support of the shell tests, in `src-tauri/tests/support/`, calls one under an `#[expect]` that says the same of its lock, and the support that the shell tests and the app tests share, in `tests/support/`, which that file doesn't reach, says it in the doc comment of each function that takes one.
 - Why: a failure that vanishes shows up later as a screen that does nothing.
-- Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on and the calls that `src-tauri/clippy.toml` bans, and `review`.
+- Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on and the calls that `src-tauri/clippy.toml` bans, `test`, and `review`.
+  - `test`: that a task of `xtask` fails, with why, where what it reads can't be read as it takes it, such as settings that are no JSON or a secret that is no Unicode, and where a file that it writes to can't be opened, and that it loses nothing that such a file held.
 
 ### CODE-15 Each half writes its log through one logger
 Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself.

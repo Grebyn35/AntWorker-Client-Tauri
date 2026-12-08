@@ -15,7 +15,7 @@ The repository in which a desktop client for workspace-based products is built, 
 - [docs/operations/](docs/operations/ci.md): how a machine is set up, how the client is built, checked and released, how an installed app updates, the threat model, and the map of the security bar's requirements.
 - [docs/guides/](docs/guides/starting-a-product.md): how a developer carries out a piece of work, which so far is starting a product from the template.
 - [SECURITY.md](SECURITY.md): how a vulnerability is reported.
-- [CHANGELOG.md](CHANGELOG.md): what each release changes, for the products that port it.
+- [CHANGELOG.md](CHANGELOG.md): what each release changes, for the forks that port it.
 - [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
 - [CLAUDE.md](CLAUDE.md): the rules of how a working session works, for Claude Code.
 - [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.

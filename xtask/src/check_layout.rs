@@ -141,9 +141,8 @@ fn may_use(root: &Path, areas: &[String]) -> Result<MayUse, Vec<Failure>> {
 ///   directory directly in [`SHELL`] or in [`WINDOW`] that holds a file and is named for no area,
 ///   and once on each directory directly in [`SHELL_TESTS`] that holds a file, is named for no
 ///   area and isn't [`SHELL_TESTS_SUPPORT`]. A file that a tool generates, which ARCH-09 lets
-///   stand outside the areas' directories, has no place of its own in [`SHELL`] or [`WINDOW`]
-///   yet, and the check fails on it there as on another file: the fifth step of the plan decides
-///   where it stands;
+///   stand outside the areas' directories, is no exception in [`SHELL`] or [`WINDOW`]: the check
+///   fails on it there as on another file;
 /// - on what [`uses::check`] fails on.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {

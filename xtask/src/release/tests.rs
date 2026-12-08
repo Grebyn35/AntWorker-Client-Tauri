@@ -136,7 +136,7 @@ fn ops_03_the_settings_hold_a_key_where_the_public_half_is_a_text_with_something
 }
 
 #[test]
-fn ops_03_settings_that_are_no_json_fail_the_task_with_why() {
+fn code_14_settings_that_are_no_json_fail_just_release_with_why() {
     let failed = holds_key("no settings").unwrap_err();
 
     assert!(

@@ -25,7 +25,7 @@ The task runs the command line of Tauri that the repository pins, which asks for
 - leaves the private half in a file of the person's home directory, named for the product's identifier, as `com.acme.notes-updates.key` is, and the public half in the file of that name with `.pub` after it. `just update-key <file>` names another file for the private half;
 - writes the public half into `src-tauri/tauri.conf.json`, as `plugins.updater.pubkey`;
 - sets the repository's two secrets on GitHub, where GitHub's command line, `gh`, is on the machine and signed in: `TAURI_SIGNING_PRIVATE_KEY` from the file, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the password, which that command line asks for once more. The release job reads the two from there ([Releases](releases.md));
-- says where the file is, and where it is inside a git checkout, says that too, or, where git can't be run in its folder, that this is not known.
+- says where the file is, and where it is inside a git checkout, says that too, or, where git can't tell, as in a checkout that another account owns, that this is not known (OPS-05).
 
 It refuses, and makes no key, where the settings hold a public half already, where the file is there already, or where it is inside the repository (SEC-14).
 
@@ -42,11 +42,12 @@ just update-secrets
 
 It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. The two can also be set by hand, in the repository's settings on GitHub: the text of the file as the first, and the password as the second.
 
-`just release` refuses while the settings hold no public half, and the release job fails while the secrets hold no private one ([Releases](releases.md#when-a-release-fails)).
+`just release`, with a version, refuses while the settings hold no public half, and the run of CI fails while the secrets hold no private one, where a commit asks it for a release (OPS-03, [Releases](releases.md#when-a-release-fails)).
 
 ## Where an update finds nothing
 
 - **An app that no installer installed** asks for no update (SHELL-011).
+- **On macOS, an app of which the system doesn't say where the running program is** asks for none either, and the log says `update.unavailable` once (SHELL-011).
 - **On macOS, an app that runs from a path with a symbolic link in it** finds no update: Tauri's updater refuses to read the app's own place through a link, so the app asks for none, and the log says `update.unavailable` once (SHELL-011). The app updates from a path with no link in it, such as the system's folder for applications.
 
 ## What a product changes

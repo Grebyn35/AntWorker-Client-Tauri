@@ -70,7 +70,7 @@ The shell writes a value into a URL, into a JSON text, into a path or into the a
 ## Updates
 
 ### SEC-10 No build and no code path skips the check of an update's signature
-No setting of a build and no code path lets the app install an update whose signature it has not checked against the public half of the key that it was built with. The app asks for updates over HTTPS alone, but in a development build, which may ask a loopback address.
+No setting of a build and no code path lets the app install an update whose signature it has not checked against the public half of the key that it was built with. The app asks for the file that names the newest version over HTTPS alone, but in a development build, which may ask a loopback address.
 - Why: whoever serves the update can't make an installed app run what the key's holder didn't sign (ADR-0004, ADR-0009).
 - Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, `test`, and `review`.
 

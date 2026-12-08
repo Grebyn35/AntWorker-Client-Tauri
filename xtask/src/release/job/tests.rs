@@ -287,7 +287,7 @@ fn no_unicode() -> OsString {
 }
 
 #[test]
-fn ops_03_a_secret_that_is_no_unicode_fails_and_one_of_white_space_is_none() {
+fn code_14_a_secret_that_is_no_unicode_fails_with_why_and_is_not_taken_as_none() {
     assert_eq!(
         held(PRIVATE_KEY, Some(no_unicode())),
         Err(format!(
@@ -303,7 +303,7 @@ fn ops_03_a_secret_that_is_no_unicode_fails_and_one_of_white_space_is_none() {
 }
 
 #[test]
-fn ops_03_the_version_is_added_to_the_outputs_and_what_they_hold_is_kept() {
+fn code_14_the_release_job_keeps_what_its_outputs_hold_and_fails_where_it_cant_open_them() {
     let tree = Tree::empty();
     tree.write_bytes("held", b"earlier=\xff\n");
     let held = tree.root().join("held");

@@ -1,7 +1,6 @@
-//! `check-bans`: the shell's file of Clippy's settings holds, without the white space around it,
-//! each line of the workspace's that is then neither empty nor starts with `#`, as [`check`] says
-//! (CODE-07). Clippy reads one such file for a crate, so a setting that only the workspace's file
-//! held would not hold the shell's crate.
+//! `check-bans`: the shell's file of Clippy's settings holds the settings of the workspace's, as
+//! [`check`] says (CODE-07). Clippy reads one such file for a crate, so a setting that only the
+//! workspace's file held would not hold the shell's crate.
 
 use std::path::Path;
 

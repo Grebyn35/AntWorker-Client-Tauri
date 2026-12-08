@@ -17,7 +17,8 @@ use tokio::sync::oneshot;
 /// 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
-/// The failure of an install that a test makes fail.
+/// The failure that a test makes of an install, of a print, or of the read of whether an
+/// installer put the app on the device.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -43,7 +44,9 @@ struct State {
 }
 
 impl TestDevice {
-    /// A device whose log is in `log_dir`, and on which an installer put the app or didn't.
+    /// A device whose log is in `log_dir`, and on which an installer put the app where `installed`
+    /// is `Some(true)`, and didn't where it is `Some(false)`. Where it is `None`, the device can't
+    /// tell, and [`Device::installed`] fails.
     pub fn new(log_dir: PathBuf, installed: Option<bool>) -> Arc<Self> {
         Arc::new(Self {
             log_dir,

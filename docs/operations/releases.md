@@ -90,6 +90,6 @@ Where the release job fails, the failed job's log ends with a message:
 | System | Secrets | Without them |
 |---|---|---|
 | Windows | `WINDOWS_CERTIFICATE`, the certificate with its key as a `.pfx` file in base64, and `WINDOWS_CERTIFICATE_PASSWORD`. The repository's variable `WINDOWS_TIMESTAMP_URL` names the time server of the signature | The job says that the secrets hold no certificate for Windows, and the setup program carries no signature |
-| macOS | `APPLE_CERTIFICATE`, the certificate with its key as a `.p12` file in base64, `APPLE_CERTIFICATE_PASSWORD`, and `APPLE_SIGNING_IDENTITY`. For Apple's notarization, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH` | The job says that the secrets hold no certificate for macOS, and signs the app ad hoc, with a signature that names nobody |
+| macOS | `APPLE_CERTIFICATE`, the certificate with its key as a `.p12` file in base64, `APPLE_CERTIFICATE_PASSWORD`, and `APPLE_SIGNING_IDENTITY`. For notarization, the check that Apple's service makes of a signed app before it is given out, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH` | The job says that the secrets hold no certificate for macOS, and signs the app ad hoc, with a signature that names nobody |
 
 The template holds no certificate, so no run has shown the signing with one: the import of the certificate on Windows, the signature and its time stamp, the signature with an identity on macOS, and the notarization.

@@ -98,7 +98,7 @@ fn ops_05_no_home_directory_or_no_identifier_asks_for_a_file_and_two_files_are_r
 }
 
 #[test]
-fn ops_05_settings_that_are_no_json_fail_the_task_with_why() {
+fn code_14_settings_that_are_no_json_fail_just_update_key_with_why() {
     let failed = file_named(
         "update-key",
         &[],
@@ -376,7 +376,7 @@ fn ops_05_settings_with_no_key_or_a_file_that_is_not_there_set_nothing() {
 }
 
 #[test]
-fn ops_05_settings_that_are_no_json_set_nothing_and_fail_with_why() {
+fn code_14_settings_that_are_no_json_fail_just_update_secrets_before_it_sets_anything() {
     let (root, home, file) = made(PUBLIC, None);
     root.write(SETTINGS, "no settings");
     let hub = Stand::new(true, None);
@@ -421,6 +421,32 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_that_git_finds_in_none
         checkout.root().canonicalize().expect("the directory")
     );
     assert_eq!(elsewhere, Ok(None));
+}
+
+#[test]
+fn ops_05_of_a_folder_where_git_says_neither_that_a_checkout_holds_it_nor_that_none_does_it_is_not_known()
+ {
+    let owned_by_another = Tree::empty();
+    owned_by_another.git(&["init", "--quiet"]);
+    let mut git = Command::new("git");
+    git.env("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1");
+    let broken = Tree::empty();
+    broken.write(".git", "no checkout's file\n");
+
+    let refused = checkout_found(git, owned_by_another.root());
+    let unread = checkout_around(broken.root());
+
+    let refused = refused.expect_err("git refuses a checkout that another account owns");
+    assert!(refused.contains("dubious ownership"), "{refused}");
+    let unread = unread.expect_err("git reads no checkout");
+    assert!(unread.starts_with("git, run in "), "{unread}");
+    let said = checkout_said(broken.root()).unwrap_or_default();
+    assert!(
+        said.starts_with(
+            "Mind: whether the file is inside a git checkout is not known, since git, run in "
+        ),
+        "{said}"
+    );
 }
 
 #[test]

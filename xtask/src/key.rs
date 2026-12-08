@@ -103,24 +103,49 @@ fn file_named(
     }
 }
 
+/// What git writes, in English, where it ends otherwise because no git checkout holds the folder
+/// that it runs in: no repository holds the folder, or a bare one does.
+const NO_CHECKOUT: [&str; 2] = [
+    "not a git repository (or any of the parent directories)",
+    "this operation must be run in a work tree",
+];
+
 /// The root of the work tree of the git checkout that holds `folder`, as git, run in `folder`,
 /// names it (`git rev-parse --show-toplevel`), where git ends well, and none where git ends
-/// otherwise, as it does in a folder that no checkout holds and in a bare repository.
+/// otherwise and writes, with `LC_ALL=C`, a text of [`NO_CHECKOUT`].
 ///
 /// # Errors
 ///
 /// Fails, naming `folder` and why, where git can't be run in `folder`, as where git is not on
-/// this machine or `folder` is not there.
+/// this machine or `folder` is not there, and where git ends otherwise and writes no text of
+/// [`NO_CHECKOUT`], as in a checkout that another account owns, with the first line that git
+/// wrote.
 fn checkout_around(folder: &Path) -> Result<Option<String>, String> {
-    let output = Command::new("git")
+    checkout_found(Command::new("git"), folder)
+}
+
+/// What [`checkout_around`] gives, with `git` as the command of git.
+fn checkout_found(mut git: Command, folder: &Path) -> Result<Option<String>, String> {
+    let output = git
         .args(["rev-parse", "--show-toplevel"])
+        .env("LC_ALL", "C")
         .current_dir(folder)
         .output()
         .map_err(|error| format!("git can't be run in {}: {error}", folder.display()))?;
-    Ok(output
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned()))
+    if output.status.success() {
+        return Ok(Some(
+            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        ));
+    }
+    let written = String::from_utf8_lossy(&output.stderr);
+    if NO_CHECKOUT.iter().any(|text| written.contains(text)) {
+        return Ok(None);
+    }
+    Err(format!(
+        "git, run in {}, says: {}",
+        folder.display(),
+        written.lines().next().unwrap_or_default().trim()
+    ))
 }
 
 /// What `update-key` says of the git checkout around `folder`, the folder of the private half:

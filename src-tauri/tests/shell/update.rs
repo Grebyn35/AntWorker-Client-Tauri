@@ -48,9 +48,25 @@ fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_th
         ..with_newer()
     });
 
-    let line = started.wait_for_line("update.unavailable");
+    assert_asks_for_none_and_says_so_once(&started);
+}
 
-    assert_eq!(line["level"], "error");
+/// Asserts that `started` asks for no update and waits for no later check, and that its log says
+/// so in one line, at the level of an error: the log holds no other once a line that the window
+/// sent after it is there.
+fn assert_asks_for_none_and_says_so_once(started: &Started) {
+    started.wait_for_line("update.unavailable");
+    let after = json!({ "line": { "level": "info", "event": "window.after", "values": {} } });
+    assert_eq!(started.command("log", after), Ok(Value::Null));
+    started.wait_for_line("window.after");
+
+    let said: Vec<Value> = started
+        .log_lines()
+        .into_iter()
+        .filter(|line| line["event"] == "update.unavailable")
+        .collect();
+    assert_eq!(said.len(), 1, "the log says so once");
+    assert_eq!(said[0]["level"], "error");
     assert_eq!(started.updates.asked_for_newest(), 0);
     assert_eq!(
         started.device.waits(),
@@ -104,15 +120,7 @@ fn shell_011_an_app_for_which_the_updater_cant_be_made_asks_for_none_and_says_so
         ..with_newer()
     });
 
-    let line = started.wait_for_line("update.unavailable");
-
-    assert_eq!(line["level"], "error");
-    assert_eq!(started.updates.asked_for_newest(), 0);
-    assert_eq!(
-        started.device.waits(),
-        0,
-        "the shell waits for no later check"
-    );
+    assert_asks_for_none_and_says_so_once(&started);
 }
 
 #[test]
@@ -149,6 +157,30 @@ fn shell_012_a_check_that_finds_the_version_that_is_ready_downloads_it_no_more()
     started.device.wait_until_shell_waits();
 
     assert_eq!(started.updates.asked_for_package(), 1);
+}
+
+#[test]
+fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downloads_it() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started.device.wait_until_shell_waits();
+    let messages = started.messages("update_ready");
+    let newest = "999.1.0";
+    started.updates.offer(Offer::Release {
+        version: newest.into(),
+        package: PACKAGE.to_vec(),
+        signature: started.key.sign(PACKAGE, newest),
+    });
+
+    started.device.pass_the_wait();
+
+    let message = wait_for("the shell tells the window", || messages.try_recv().ok());
+    assert_eq!(message, json!({ "version": newest }));
+    assert_eq!(started.updates.asked_for_package(), 2);
+    assert_eq!(
+        started.command("update_status", json!({})),
+        Ok(json!({ "version": newest }))
+    );
 }
 
 #[test]
@@ -226,16 +258,17 @@ fn assert_the_next_check_goes_on(started: &Started, place: &test_support::Update
     );
 }
 
-/// Starts the app at a place that answers `offer`, and asserts that the failed check shows
-/// nothing, is a line of the log, and is followed by a check that finds a newer version.
-fn assert_a_failed_check_is_silent(offer: Offer) {
+/// Starts the app at a place that answers what `offer` gives, and asserts that the failure that
+/// the log's first line of `event` says shows nothing, is a warning, and is followed by a check
+/// that finds a newer version.
+fn assert_a_failure_is_silent(offer: impl FnOnce(&SigningKey) -> Offer + 'static, event: &str) {
     let started = start(Start {
-        offer: Box::new(|_| offer),
+        offer: Box::new(offer),
         ..Start::default()
     });
     let messages = started.messages("update_ready");
 
-    let line = started.wait_for_line("update.check_failed");
+    let line = started.wait_for_line(event);
     started.device.wait_until_shell_waits();
 
     assert_eq!(line["level"], "warn");
@@ -246,12 +279,15 @@ fn assert_a_failed_check_is_silent(offer: Offer) {
 
 #[test]
 fn shell_013_a_check_that_the_place_refuses_is_silent_and_the_next_one_goes_on() {
-    assert_a_failed_check_is_silent(Offer::Status(500));
+    assert_a_failure_is_silent(|_| Offer::Status(500), "update.check_failed");
 }
 
 #[test]
 fn shell_013_a_check_whose_answer_is_no_release_is_silent_and_the_next_one_goes_on() {
-    assert_a_failed_check_is_silent(Offer::Body("{\"version\": 7, \"version\": \"x\"".into()));
+    assert_a_failure_is_silent(
+        |_| Offer::Body("{\"version\": 7, \"version\": \"x\"".into()),
+        "update.check_failed",
+    );
 }
 
 #[test]
@@ -284,22 +320,13 @@ fn shell_013_a_check_that_reaches_no_place_is_silent_and_the_next_one_goes_on() 
 
 #[test]
 fn shell_013_a_download_that_fails_is_silent_and_the_next_check_goes_on() {
-    let started = start(Start {
-        offer: Box::new(|key| Offer::Announced {
+    assert_a_failure_is_silent(
+        |key| Offer::Announced {
             version: NEWER_VERSION.into(),
             signature: key.sign(PACKAGE, NEWER_VERSION),
-        }),
-        ..Start::default()
-    });
-    let messages = started.messages("update_ready");
-
-    let line = started.wait_for_line("update.download_failed");
-    started.device.wait_until_shell_waits();
-
-    assert_eq!(line["level"], "warn");
-    assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
-    assert!(messages.try_recv().is_err(), "the window is told nothing");
-    assert_the_next_check_goes_on(&started, &started.updates);
+        },
+        "update.download_failed",
+    );
 }
 
 #[test]

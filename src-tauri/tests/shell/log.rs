@@ -344,20 +344,26 @@ fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fai
     );
 }
 
-#[test]
-fn shell_005_a_value_of_a_line_is_cut_to_256_characters() {
+/// The message of the line that a panic on another thread of a quiet app writes, where the panic's
+/// message is a text of the code's own (SHELL-008) of `characters` characters.
+fn message_of_a_panic_of(characters: usize) -> Value {
     let started = start_alone(quiet());
+    let message: &'static str = "x".repeat(characters).leak();
 
-    let panicked = std::thread::spawn(|| {
-        panic!(
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        )
-    })
-    .join();
+    let panicked = std::thread::spawn(move || std::panic::panic_any(message)).join();
 
     assert!(panicked.is_err());
-    let line = started.wait_for_line("shell.panicked");
-    assert_eq!(line["message"], "x".repeat(256));
+    started.wait_for_line("shell.panicked")["message"].clone()
+}
+
+#[test]
+fn shell_005_a_value_of_256_characters_is_kept_whole() {
+    assert_eq!(message_of_a_panic_of(256), "x".repeat(256));
+}
+
+#[test]
+fn shell_005_a_value_of_257_characters_is_cut_to_256() {
+    assert_eq!(message_of_a_panic_of(257), "x".repeat(256));
 }
 
 #[test]
@@ -454,10 +460,13 @@ fn shell_009_a_line_that_is_not_as_the_command_takes_it_is_refused() {
         json!({ "line": { "level": "info", "event": "", "values": {} } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "time": "then" } } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "half": "shell" } } }),
+        json!({ "line": { "level": "info", "event": "window.error", "values": { "level": "info" } } }),
+        json!({ "line": { "level": "info", "event": "window.error", "values": { "event": "e" } } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "Name": "v" } } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "": "v" } } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "name": 4 } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": [], "more": true } }),
+        json!({ "line": { "level": "info", "event": "window.error", "values": [] } }),
+        json!({ "line": { "level": "info", "event": "window.error", "values": {}, "more": true } }),
         json!({ "line": "window.error" }),
         json!({}),
     ];

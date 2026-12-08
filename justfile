@@ -95,7 +95,7 @@ app-test: build-for-tests
 build-for-tests: bound-build
     {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json -- --locked
 
-# Builds this system's installer, with the license notices in it, and the updater's package where the environment holds the private key (OPS-01).
+# Builds this system's installer, with the license notices in it, and with the updater's signature where the environment holds the private key (OPS-01).
 [group('develop')]
 build: bound-build notices
     {{ xtask }} build
