@@ -30,15 +30,19 @@ const WORKFLOWS: &str = ".github/workflows";
 /// The text that names an image of a runner that moves.
 const MOVING: &str = "-latest";
 
-/// Fails where:
-/// - [`TOOLCHAIN`] holds no one line `channel = "N.N.N"` (each `N` digits), outside a comment;
+/// Fails on each of [`TOOLCHAIN`], [`MANIFEST`], [`NODE`] and [`PACKAGE`] that is missing or
+/// can't be read as text ([`walk::read`]), where the repository's files can't be found
+/// ([`walk::files`]), and on each file of [`WORKFLOWS`] whose name ends with `.yml` or `.yaml`
+/// that can't be read as text. It fails, too, where:
+/// - [`TOOLCHAIN`] holds no one line `channel = "N.N.N"` (each `N` digits of ASCII), outside a
+///   comment;
 /// - [`MANIFEST`] holds no one line `rust-version = "N.N.N"`, outside a comment, or, where
 ///   [`TOOLCHAIN`] holds that line of `channel`, the two versions differ;
 /// - [`NODE`] holds other than one line `N.N.N`;
 /// - [`PACKAGE`] is no JSON, or, where [`NODE`] holds that line, its `engines.node` is no string
 ///   of the line's text;
 /// - a list of [`DEPENDENCIES`] in [`PACKAGE`] is no object, or one of its versions is no string
-///   `N.N.N`, or that and `-` and a suffix of letters, digits, `.` and `-`;
+///   `N.N.N`, or that and `-` and a suffix of letters and digits of ASCII, `.` and `-`;
 /// - in a file of [`WORKFLOWS`] whose name ends with `.yml` or `.yaml`, a line whose text, after
 ///   its spaces and an optional `- `, starts with `uses:` has a value, without its comment and
 ///   its quotes, that neither starts with `./` nor is `owner/repo` or `owner/repo/path`, then `@`
@@ -67,7 +71,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     failures
 }
 
-/// Whether `text` is digits, `.`, digits, `.` and digits.
+/// Whether `text` is digits, `.`, digits, `.` and digits, all of ASCII.
 fn is_version(text: &str) -> bool {
     let parts: Vec<&str> = text.split('.').collect();
     parts.len() == 3

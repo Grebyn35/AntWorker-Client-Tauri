@@ -36,7 +36,8 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// - [`acronyms::check`]: the acronyms of the documents and the glossary's lists of them (DOC-06);
 /// - [`links::check`] and [`links::boards`]: the links and the boards that the documents name
 ///   (DOC-12);
-/// - [`names::check`]: the files that the documents and the comments name in code font (DOC-12);
+/// - [`names::check`]: each name of a file in code font, in the documents and the comments, that
+///   it reads as one (DOC-12);
 /// - [`ids::check`]: the IDs that the documents and the comments cite (DOC-12);
 /// - [`rules::check`] and [`specs::check`]: the format of the rules and of the specs (DOC-08);
 /// - [`checks::check`]: the table of the checks of CI, against the rules' `Check` lines (DOC-12);
@@ -44,8 +45,8 @@ fn documents(files: &[String]) -> Vec<&str> {
 /// - [`words::check`]: the bounds on the words of the documents' sentences and blocks (DOC-15);
 /// - [`adrs::check`]: the format of the architecture decision records (ADRs) (DOC-10).
 ///
-/// The links, the boards, the files named in code font, the tables, the headings, the words, the
-/// acronyms and the IDs are read in each document but an accepted ADR
+/// The links, the boards, the names of files that [`names::check`] reads, the tables, the
+/// headings, the words, the acronyms and the IDs are read in each document but an accepted ADR
 /// ([`repo::adrs::Adr::is_accepted`]), which keeps its text (DOC-10). The check also fails with
 /// each failure of reading the rules ([`repo::standards::read`]), which leaves the format of the
 /// rules and the table of the checks unread, and of reading the areas ([`repo::areas`]).

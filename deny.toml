@@ -44,7 +44,6 @@ ignore = true
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
-# TLS is rustls's, with ring (SEC-13).
 deny = [
     { name = "openssl", reason = "TLS is rustls's, with ring (SEC-13)" },
     { name = "openssl-sys", reason = "TLS is rustls's, with ring (SEC-13)" },

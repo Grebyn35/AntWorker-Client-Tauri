@@ -23,8 +23,10 @@ fn platform() -> String {
     format!("{system}-{}", env::consts::ARCH)
 }
 
-/// The settings that sign this system's installer with a certificate, where the environment
-/// holds one, and otherwise none, after saying so (ADR-0008).
+/// The settings that sign this system's installer with a certificate, where the system is Windows
+/// or macOS and the environment holds a certificate for it, and otherwise none: on Windows and
+/// macOS after saying that the secrets hold no certificate for it, and on another system without
+/// a word (ADR-0008).
 fn certificate(root: &Path) -> Result<Option<Value>, String> {
     if cfg!(windows) {
         let Some(certificate) = secret("WINDOWS_CERTIFICATE") else {
@@ -62,7 +64,10 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
         } } })));
     }
     if cfg!(target_os = "macos") {
-        // Tauri imports the certificate that `APPLE_CERTIFICATE` holds by itself.
+        // The certificate is read only to tell that the secrets hold one: the settings name the
+        // identity alone, since the changelog of Tauri's command line, at the version that
+        // `package-lock.json` pins, says that its build imports the certificate of
+        // `APPLE_CERTIFICATE` itself. No run has shown it (docs/operations/releases.md).
         let (Some(_certificate), Some(identity)) = (
             secret("APPLE_CERTIFICATE"),
             secret("APPLE_SIGNING_IDENTITY"),

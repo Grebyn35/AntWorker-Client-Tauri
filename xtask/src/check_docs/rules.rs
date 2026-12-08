@@ -14,7 +14,7 @@ const WHY: &str = "- Why: ";
 /// [`standards::README`], that no row of its table of files names, and, in each file of that
 /// table, on:
 /// - each heading of level 3 that is not an ID, with the prefix of the file's row, `-` and
-///   digits, then a space and a name;
+///   digits of ASCII, then a space and a name;
 /// - a rule, the lines from such a heading to the next heading of level 1, 2 or 3, with no line
 ///   outside a fenced code block that starts with [`WHY`] and more than whitespace, or with no
 ///   line but blank ones before its first such line;
@@ -22,6 +22,10 @@ const WHY: &str = "- Why: ";
 ///   kind of check ([`is_kind`]);
 /// - each line after that line of the rule that is neither blank nor starts with a space;
 /// - an ID that a heading of an earlier rule gives.
+///
+/// It skips each file of that table that can't be read as text ([`walk::read`]), which
+/// [`links::check`](super::links::check) fails on: on the README's link to it where it is
+/// missing, and on the file, a document, where it can't be read.
 pub fn check(root: &Path, files: &[String], standards: &Standards) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
@@ -153,7 +157,7 @@ fn body(path: &str, heading: usize, lines: &[Line<'_>], kinds: &[String]) -> Vec
 }
 
 /// Whether `text` is one of `kinds`, where a kind such as `ci: <task>` stands for its text
-/// before `<`, then a name of letters, digits, `-` and `_`, then its text after `>`.
+/// before `<`, then a name of letters and digits of ASCII, `-` and `_`, then its text after `>`.
 pub fn is_kind(text: &str, kinds: &[String]) -> bool {
     kinds
         .iter()

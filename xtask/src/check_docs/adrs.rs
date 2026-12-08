@@ -11,7 +11,7 @@ use crate::walk;
 const SECTIONS: [&str; 4] = ["Context", "Decision", "Consequences", "Status"];
 
 /// Whether `name` is the name of an ADR's file: four digits, `-`, a slug of lowercase letters
-/// and digits in words that `-` joins, and `.md`.
+/// and digits in words that `-` joins, and `.md`, each letter and each digit of ASCII.
 fn is_adr_name(name: &str) -> bool {
     let Some((digits, slug)) = name
         .strip_suffix(".md")

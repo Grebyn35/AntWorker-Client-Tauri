@@ -128,12 +128,21 @@ fn ops_03_settings_with_no_public_half_of_the_key_refuse_the_release() {
 #[test]
 fn ops_03_the_settings_hold_a_key_where_the_public_half_is_a_text_with_something_in_it() {
     let with = |key: &str| format!(r#"{{ "plugins": {{ "updater": {{ "pubkey": {key} }} }} }}"#);
-    assert!(holds_key(&with(r#""dW50cnVzdGVk""#)));
+    assert_eq!(holds_key(&with(r#""dW50cnVzdGVk""#)), Ok(true));
     for none in [r#""""#, r#""  ""#, "null", "7", r#"["dW50cnVzdGVk"]"#] {
-        assert!(!holds_key(&with(none)), "{none}");
+        assert_eq!(holds_key(&with(none)), Ok(false), "{none}");
     }
-    assert!(!holds_key(r#"{ "plugins": {} }"#));
-    assert!(!holds_key("no settings"));
+    assert_eq!(holds_key(r#"{ "plugins": {} }"#), Ok(false));
+}
+
+#[test]
+fn ops_03_settings_that_are_no_json_fail_the_task_with_why() {
+    let failed = holds_key("no settings").unwrap_err();
+
+    assert!(
+        failed.starts_with(&format!("{SETTINGS}: ")) && failed.ends_with("at line 1 column 2"),
+        "{failed}"
+    );
 }
 
 #[test]

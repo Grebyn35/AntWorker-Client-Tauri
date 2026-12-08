@@ -344,7 +344,7 @@ fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
     let tree = repository();
     tree.write(
         "vite.config.ts",
-        "export default defineConfig({\n  root: 'web',\n  test: {\n    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],\n    exclude: ['src/members/**'],\n    dir: 'src',\n    projects: [],\n    typecheck: { only: true },\n  },\n});\n// exclude, root\nconst a = 'dir';\n",
+        "export default defineConfig({\n  root: 'web',\n  test: {\n    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],\n    exclude: ['src/members/**'],\n    dir: 'src',\n    projects: [],\n    typecheck: { only: true },\n    includeSource: ['src/**/*.ts'],\n  },\n});\n// exclude, root\nconst a = 'dir';\n",
     );
     let name = |name: &str| format!("`{name}`, which the check doesn't read: {place}");
     assert_failures(
@@ -356,6 +356,7 @@ fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
             &format!("vite.config.ts:6: {}", name("dir")),
             &format!("vite.config.ts:7: {}", name("projects")),
             &format!("vite.config.ts:8: {}", name("typecheck")),
+            &format!("vite.config.ts:9: {}", name("includeSource")),
         ],
     );
 

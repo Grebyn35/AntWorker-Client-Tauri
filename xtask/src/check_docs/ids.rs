@@ -105,7 +105,7 @@ enum Cited {
     Prefix(String, String),
 }
 
-/// What `text` cites:
+/// What `text` cites, where each letter and each digit is one of ASCII:
 /// - an ID: capital letters and `_`, which are one of [`Known::capitals`], `-` and digits, where
 ///   neither a letter, a digit, `_` nor `-` stands just before, nor a letter, a digit or `_`
 ///   just after;
@@ -177,6 +177,10 @@ fn citations(text: &str, capitals: &[String]) -> Vec<Cited> {
 ///   and cites nothing;
 /// - in each file of code among `files` ([`closed::is_code`]), the whole text of each line of a
 ///   comment ([`source::lex`]).
+///
+/// It skips each of `documents` that can't be read as text ([`walk::read`]), which
+/// [`links::check`](super::links::check) fails on, and each such file of code, which
+/// [`closed::check`] fails on.
 ///
 /// A test's name is read by `check-tests`, which fails on one that starts with no test prefix of
 /// a behavior or a rule.

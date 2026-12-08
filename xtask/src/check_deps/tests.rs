@@ -1,5 +1,9 @@
 use super::check;
 use crate::fixture::{Tree, assert_failures};
+use crate::walk;
+
+/// The failure of a line that starts a table, which the check doesn't read.
+const TABLE_LINE: &str = "a table's line that the check doesn't read: it reads `[name]` or `[[name]]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
 
 /// A repository whose crate `app` and whose window name each dependency that they declare.
 fn named() -> Tree {
@@ -159,7 +163,6 @@ fn code_10_a_line_of_a_table_that_the_check_cannot_read_fails() {
         "[build-dependencies]",
         "[dependencies]#no space\nbase64 = \"0.23\"\n\n[\"dependencies\"]\nonce_cell = \"1\"\n\n[ 'dev-dependencies' ]\n\n[dependencies\nlog = \"0.4\"\n\n[package] [dependencies]\n\n[build-dependencies]",
     );
-    let line = "a table's line that the check doesn't read: it reads `[name]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
     let table = |name: &str| {
         format!(
             "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
@@ -168,12 +171,49 @@ fn code_10_a_line_of_a_table_that_the_check_cannot_read_fails() {
     assert_failures(
         &check(tree.root()),
         &[
-            &format!("app/Cargo.toml:11: {line}"),
+            &format!("app/Cargo.toml:11: {TABLE_LINE}"),
             &format!("app/Cargo.toml:14: {}", table("\"dependencies\"")),
             &format!("app/Cargo.toml:17: {}", table("'dev-dependencies'")),
-            &format!("app/Cargo.toml:19: {line}"),
-            &format!("app/Cargo.toml:22: {line}"),
+            &format!("app/Cargo.toml:19: {TABLE_LINE}"),
+            &format!("app/Cargo.toml:22: {TABLE_LINE}"),
         ],
+    );
+}
+
+#[test]
+fn code_10_a_table_whose_name_keeps_a_bracket_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[dependencies[]\nbase64 = \"0.23\"\n\n[]dependencies]\nonce_cell = \"1\"\n\n[[dependencies]\nlog = \"0.4\"\n\n[[test]]\nname = \"a\"\n\n[build-dependencies]",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("app/Cargo.toml:11: {TABLE_LINE}"),
+            &format!("app/Cargo.toml:14: {TABLE_LINE}"),
+            &format!("app/Cargo.toml:17: {TABLE_LINE}"),
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_file_of_code_that_cant_be_read_fails() {
+    let tree = named();
+    tree.write_bytes("app/src/b.rs", b"fn b() {}\n\xff\n")
+        .write_bytes("src/b.ts", b"export const b = 1;\n\xff\n");
+    let failures: Vec<String> = ["app/src/b.rs", "src/b.ts"]
+        .iter()
+        .map(|path| {
+            walk::read(tree.root(), path)
+                .expect_err("the file is no text")
+                .to_string()
+        })
+        .collect();
+    assert_failures(
+        &check(tree.root()),
+        &failures.iter().map(String::as_str).collect::<Vec<_>>(),
     );
 }
 

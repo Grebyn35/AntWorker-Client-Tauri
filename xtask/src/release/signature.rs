@@ -6,16 +6,17 @@ use base64::engine::general_purpose::STANDARD;
 use minisign_verify::{PublicKey, Signature};
 
 /// Fails unless `signature`, as a release's file names it, is the signature of `package` by the
-/// key whose public half is `public`, as the build's settings hold it, and its trusted comment
-/// holds a field `version:` with `version`, among fields that tabs part. Each of `signature` and
-/// `public` is read whole, as base64 of the standard alphabet with its padding.
+/// key whose public half is `public`, as the build's settings hold it, and the first field of its
+/// trusted comment that starts with `version:`, among fields that tabs part, is `version:` and
+/// `version`. A field after that one is not read. Each of `signature` and `public` is read whole,
+/// as base64 of the standard alphabet with its padding.
 ///
 /// # Errors
 ///
 /// Fails, with which of them, where the public half or the signature is no such base64 of a text
 /// that the minisign format reads, as one with whitespace around it is not, where the signature
-/// is of other bytes or of another key, and where the trusted comment names no version or
-/// another one.
+/// is of other bytes or of another key, and where no field of the trusted comment starts with
+/// `version:`, or the first that does names another version.
 pub fn verify(package: &[u8], signature: &str, public: &str, version: &str) -> Result<(), String> {
     let text = |encoded: &str, what: &str| {
         STANDARD

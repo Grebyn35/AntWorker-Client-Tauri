@@ -13,8 +13,10 @@ const WORKSPACE: &str = "clippy.toml";
 /// The file of Clippy's settings that holds the shell's crate.
 const SHELL: &str = "src-tauri/clippy.toml";
 
-/// Fails on each line of [`WORKSPACE`] that, without the white space around it, is neither empty
-/// nor starts with `#`, and is no line of [`SHELL`] without the white space around it.
+/// Fails on each of [`WORKSPACE`] and [`SHELL`] that is missing or can't be read as text
+/// ([`walk::read`]), with those failures alone, and otherwise on each line of [`WORKSPACE`] that,
+/// without the white space around it, is neither empty nor starts with `#`, and is no line of
+/// [`SHELL`] without the white space around it.
 pub fn check(root: &Path) -> Vec<Failure> {
     let (workspace, shell) = match (walk::read(root, WORKSPACE), walk::read(root, SHELL)) {
         (Ok(workspace), Ok(shell)) => (workspace, shell),

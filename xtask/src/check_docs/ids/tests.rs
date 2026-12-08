@@ -1,4 +1,4 @@
-use super::{Cited, Known, check, citations};
+use super::{Known, check};
 use crate::failure::Failure;
 use crate::fixture::{Tree, assert_failures};
 use crate::repo::{self, adrs, standards};
@@ -168,12 +168,39 @@ fn doc_12_ids_in_each_kind_of_comment_are_read_and_strings_are_not() {
 
 #[test]
 fn doc_12_an_id_of_an_area_with_two_words_is_read() {
-    let capitals = ["DOC".to_owned(), "ADR".to_owned(), "SIGN_IN".to_owned()];
-    assert_eq!(
-        citations("SIGN_IN-004 and sign_in_004_, IN-004, sign_004_", &capitals),
-        [
-            Cited::Id("SIGN_IN-004".to_owned(), "SIGN_IN".to_owned()),
-            Cited::Prefix("sign_in_004_".to_owned(), "SIGN_IN-004".to_owned()),
-        ]
+    let tree = Tree::repository();
+    tree.replace(
+        "docs/plan.md",
+        "| `shell` | The device |\n",
+        "| `shell` | The device |\n| `sign_in` | Signing in |\n",
+    );
+    tree.write(
+        "docs/guides/a.md",
+        "SIGN_IN-004 and sign_in_004_, IN-004, sign_004_.\n",
+    );
+    assert_failures(
+        &run(&tree, &["docs/guides/a.md"]),
+        &[
+            &format!("docs/guides/a.md:1: `SIGN_IN-004` {NO_BEHAVIOR}"),
+            &format!(
+                "docs/guides/a.md:1: `sign_in_004_` is the test prefix of `SIGN_IN-004`, which {NO_BEHAVIOR}"
+            ),
+        ],
+    );
+}
+
+#[test]
+fn doc_12_a_letter_of_no_ascii_beside_an_id_or_a_test_prefix_is_read_as_no_part_of_it() {
+    let tree = Tree::repository();
+    tree.write("docs/guides/a.md", "éDOC-97, DOC-98é and édoc_99_.\n");
+    assert_failures(
+        &run(&tree, &["docs/guides/a.md"]),
+        &[
+            &format!("docs/guides/a.md:1: `DOC-97` {NO_RULE}"),
+            &format!("docs/guides/a.md:1: `DOC-98` {NO_RULE}"),
+            &format!(
+                "docs/guides/a.md:1: `doc_99_` is the test prefix of `DOC-99`, which {NO_RULE}"
+            ),
+        ],
     );
 }

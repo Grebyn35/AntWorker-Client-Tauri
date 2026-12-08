@@ -3,7 +3,7 @@
 //! releases it (OPS-03), in the jobs that `docs/operations/releases.md` lists, three of whose
 //! tasks are here: [`ready`] decides whether the run releases the app's version, [`build::build`]
 //! builds each system's installer, and [`publish`] publishes the release. Without a version, it
-//! shows the versions that can come next.
+//! shows what OPS-03 says it shows, which [`overview`] gives.
 //!
 //! The decisions are functions of what git reports, which the tests give them without a
 //! repository. [`run`] gathers that state, and makes the change.
@@ -118,7 +118,7 @@ pub fn refusal(state: &State, requested: Version) -> Option<String> {
 
 /// Why `requested` can't be a new release after `releases`, with the versions that can, or
 /// `None` where it can be.
-pub fn version_refusal(releases: &[Version], requested: Version) -> Option<String> {
+fn version_refusal(releases: &[Version], requested: Version) -> Option<String> {
     let latest = releases.iter().max()?;
     let refused = if releases.contains(&requested) {
         format!("{requested} is released already, as v{requested}.")
@@ -146,9 +146,12 @@ fn choices(latest: Version) -> String {
     )
 }
 
-/// What `just release` shows without a version: the latest release, what has changed since, and
-/// the versions that can come next; or, while `main` asks for a version already, that version
-/// and the versions that can follow it.
+/// What `just release` shows without a version, in the cases that OPS-03 lists: while a commit
+/// since the latest release asks for the version that the manifest holds ([`State::pending`]),
+/// that version and the versions that can follow it; where no release exists yet, that the first
+/// can be any version; where no commit follows the latest release, that nothing has changed since
+/// it; and otherwise the latest release, how many commits `main` has since, and the versions that
+/// can follow it.
 pub fn overview(state: &State) -> String {
     if state.pending {
         return format!(
@@ -280,12 +283,16 @@ fn read(root: &Path, path: &str) -> Result<String, String> {
 
 /// Whether `settings`, the text of the build's settings, holds a public half of the key of the
 /// updates: a `plugins.updater.pubkey` that is a text with more in it than whitespace.
-pub fn holds_key(settings: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(settings).is_ok_and(|settings| {
-        settings["plugins"]["updater"]["pubkey"]
-            .as_str()
-            .is_some_and(|key| !key.trim().is_empty())
-    })
+///
+/// # Errors
+///
+/// Fails, naming the settings and why, where `settings` is no JSON.
+pub fn holds_key(settings: &str) -> Result<bool, String> {
+    let settings: serde_json::Value =
+        serde_json::from_str(settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
+    Ok(settings["plugins"]["updater"]["pubkey"]
+        .as_str()
+        .is_some_and(|key| !key.trim().is_empty()))
 }
 
 /// The state of the repository at `root`.
@@ -330,7 +337,7 @@ fn state(root: &Path) -> Result<State, String> {
         current,
         pending,
         commits_since_latest,
-        key: holds_key(&read(root, SETTINGS)?),
+        key: holds_key(&read(root, SETTINGS)?)?,
     })
 }
 
@@ -341,7 +348,8 @@ fn state(root: &Path) -> Result<State, String> {
 /// # Errors
 ///
 /// Fails, with what to do, where [`refusal`] or [`notes::lacks`] refuses the release, where the
-/// arguments are no one version, and where git or a file fails.
+/// arguments are no one version, where the manifest holds no version that a release can have,
+/// where the settings are no JSON ([`holds_key`]), and where git or a file fails.
 pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
     let requested = match arguments {
         [] => None,

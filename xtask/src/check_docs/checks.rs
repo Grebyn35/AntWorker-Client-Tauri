@@ -143,8 +143,8 @@ fn tasks_of(rule: &standards::Rule) -> Vec<String> {
     tasks
 }
 
-/// The names of the recipes of `justfile`: of each line that starts with a small letter, the text
-/// before its first space or `:`, where its first `:` is not followed by `=`.
+/// The names of the recipes of `justfile`: of each line that starts with a small letter of ASCII,
+/// the text before its first space or `:`, where its first `:` is not followed by `=`.
 fn recipes(justfile: &str) -> Vec<&str> {
     justfile
         .lines()

@@ -15,7 +15,7 @@ A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, 
 - Check: `review`.
 
 ### UI-03 What a person reads is the client's own words
-The words of a screen are written in the client's code. What a screen shows beside them is data: what the API gave, such as a person's name or a provider's name, and what the device or the build gave, such as a file's name or the product's name. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
+The words of a screen are written in the client's code. What a screen shows beside them is data: what the API gave, such as a person's name or a provider's name, what the device or the build gave, such as a file's name or the product's name, and what the place that serves updates gave, such as an update's version. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
 - Why: a screen's words are its boards' words (DOC-14), which the texts of a problem are not.
 - Check: `review`.
 

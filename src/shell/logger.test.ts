@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
 import { start } from './index';
+import { write } from './logger';
 
 afterEach(removeStandInShell);
 
@@ -54,4 +55,29 @@ test('shell_010_what_was_thrown_and_is_no_error_is_a_line_with_its_type', async 
   expect(shell.inputsOf('log').slice(1)).toEqual([
     { line: { level: 'error', event: 'window.error', values: { name: 'string', at: ':0:0' } } },
   ]);
+});
+
+test('shell_010_a_rejection_with_what_is_no_error_is_a_line_with_its_type', async () => {
+  const { shell, page } = startOnStandIn(start);
+  const rejection = new Event('unhandledrejection');
+  Object.defineProperty(rejection, 'reason', { value: { name: 'Olivia Owner' } });
+
+  page.dispatchEvent(rejection);
+
+  await shell.sentTimes('log', 2);
+  expect(shell.inputsOf('log').slice(1)).toEqual([
+    { line: { level: 'error', event: 'window.rejection', values: { name: 'object' } } },
+  ]);
+});
+
+test('shell_009_the_windows_logger_cuts_a_value_to_what_the_shell_takes', async () => {
+  const { shell } = startOnStandIn(start);
+  await shell.sentTimes('log', 1);
+
+  write('info', 'window.long', { text: 'x'.repeat(300) });
+
+  await shell.sentTimes('log', 2);
+  expect(shell.inputsOf('log')[1]).toEqual({
+    line: { level: 'info', event: 'window.long', values: { text: 'x'.repeat(256) } },
+  });
 });

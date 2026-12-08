@@ -1,13 +1,15 @@
 use test_support::SigningKey;
 
 use super::*;
-use crate::fixture::Tree;
+use crate::fixture::{Tree, owned};
 use crate::release::version::v;
 
 const CHANGELOG: &str =
     "# Changelog\n\n## [Unreleased]\n\n## [1.4.0] - 2026-01-31\n\n### Upgrade notes\n\nNone.\n";
 
-/// A run on `main` whose newest commit asks for 1.4.0-rc.2, after the release of 1.4.0-rc.1.
+/// A run on `main` whose manifest holds 1.4.0-rc.2, after the releases of `releases`, with the
+/// subjects of the commits since the latest of them in `subjects`, a changelog with the section
+/// of 1.4.0, and both halves of the key.
 fn asked<'a>(releases: &'a [Version], subjects: &'a [String]) -> Run<'a> {
     Run {
         git_ref: "refs/heads/main",
@@ -20,17 +22,10 @@ fn asked<'a>(releases: &'a [Version], subjects: &'a [String]) -> Run<'a> {
     }
 }
 
-fn subjects(subjects: &[&str]) -> Vec<String> {
-    subjects
-        .iter()
-        .map(|subject| (*subject).to_owned())
-        .collect()
-}
-
 #[test]
 fn ops_03_a_run_on_main_releases_the_version_that_a_commit_since_the_latest_release_asks_for() {
     let releases = [v("1.4.0-rc.1")];
-    let subjects = subjects(&["A fix", "Release 1.4.0-rc.2", "A screen"]);
+    let subjects = owned(&["A fix", "Release 1.4.0-rc.2", "A screen"]);
 
     assert_eq!(
         decision(&asked(&releases, &subjects)),
@@ -41,7 +36,7 @@ fn ops_03_a_run_on_main_releases_the_version_that_a_commit_since_the_latest_rele
 #[test]
 fn ops_03_a_run_of_another_ref_releases_nothing() {
     let releases = [v("1.4.0-rc.1")];
-    let subjects = subjects(&["Release 1.4.0-rc.2"]);
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
     for git_ref in [
         "refs/heads/fix",
         "refs/pull/7/merge",
@@ -63,9 +58,9 @@ fn ops_03_a_run_of_another_ref_releases_nothing() {
 fn ops_03_a_version_that_no_commit_asks_for_is_not_released() {
     let releases = [v("1.4.0-rc.1")];
     for none in [
-        subjects(&[]),
-        subjects(&["A fix", "Set the version to 1.4.0-rc.2"]),
-        subjects(&["Release 1.4.0-rc.3", "Release 1.4.0"]),
+        owned(&[]),
+        owned(&["A fix", "Set the version to 1.4.0-rc.2"]),
+        owned(&["Release 1.4.0-rc.3", "Release 1.4.0"]),
     ] {
         let decided = decision(&asked(&releases, &none));
         assert!(matches!(decided, Ok(Decision::Nothing(_))), "{none:?}");
@@ -75,7 +70,7 @@ fn ops_03_a_version_that_no_commit_asks_for_is_not_released() {
 #[test]
 fn ops_03_a_version_that_a_release_has_already_is_not_released_again() {
     let releases = [v("1.4.0-rc.1"), v("1.4.0-rc.2")];
-    let subjects = subjects(&["Release 1.4.0-rc.2"]);
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
 
     let decided = decision(&asked(&releases, &subjects));
 
@@ -85,7 +80,7 @@ fn ops_03_a_version_that_a_release_has_already_is_not_released_again() {
 #[test]
 fn ops_03_a_manifest_with_no_version_of_a_release_releases_nothing() {
     let releases = [v("1.4.0-rc.1")];
-    let subjects = subjects(&["Release 1.4.0-rc.2"]);
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
     for version in [None, Some("1.4"), Some("1.4.0-beta.1")] {
         let run = Run {
             version,
@@ -101,7 +96,20 @@ fn ops_03_a_manifest_with_no_version_of_a_release_releases_nothing() {
 #[test]
 fn ops_03_a_version_asked_for_that_comes_before_the_latest_release_fails_the_run() {
     let releases = [v("1.4.0-rc.1"), v("1.4.0")];
-    let subjects = subjects(&["Release 1.4.0-rc.2"]);
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
+
+    let failed = decision(&asked(&releases, &subjects)).unwrap_err();
+
+    assert!(
+        failed.contains("comes before the latest release, 1.4.0"),
+        "{failed}"
+    );
+}
+
+#[test]
+fn ops_03_a_released_version_asked_for_after_a_later_release_fails_the_run() {
+    let releases = [v("1.4.0-rc.2"), v("1.4.0")];
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
 
     let failed = decision(&asked(&releases, &subjects)).unwrap_err();
 
@@ -114,7 +122,7 @@ fn ops_03_a_version_asked_for_that_comes_before_the_latest_release_fails_the_run
 #[test]
 fn ops_03_a_final_release_asked_for_without_its_section_fails_the_run() {
     let releases = [v("1.4.0")];
-    let subjects = subjects(&["Release 1.5.0"]);
+    let subjects = owned(&["Release 1.5.0"]);
     let run = Run {
         version: Some("1.5.0"),
         ..asked(&releases, &subjects)
@@ -126,7 +134,7 @@ fn ops_03_a_final_release_asked_for_without_its_section_fails_the_run() {
     let with_section = Run {
         version: Some("1.4.0"),
         releases: &[],
-        subjects: &self::subjects(&["Release 1.4.0"]),
+        subjects: &owned(&["Release 1.4.0"]),
         ..asked(&[], &[])
     };
     assert_eq!(decision(&with_section), Ok(Decision::Release(v("1.4.0"))));
@@ -135,7 +143,7 @@ fn ops_03_a_final_release_asked_for_without_its_section_fails_the_run() {
 #[test]
 fn ops_03_a_release_asked_for_without_a_half_of_the_key_fails_the_run() {
     let releases = [v("1.4.0-rc.1")];
-    let subjects = subjects(&["Release 1.4.0-rc.2"]);
+    let subjects = owned(&["Release 1.4.0-rc.2"]);
 
     let no_public = Run {
         key: false,

@@ -137,6 +137,29 @@ fn doc_14_a_spec_names_its_items_in_its_contract_section_alone() {
 }
 
 #[test]
+fn doc_14_a_span_of_a_spec_that_starts_with_a_method_and_has_no_operations_form_fails() {
+    let tree = Tree::repository();
+    tree.write(
+        "docs/spec/members.md",
+        "## Contract\n\n`GET /v1/members extra`, `GET\t/v1/members`, `POST  /v1/workspaces`, `DELETE members`, `GET` and `member.joined2`.\n",
+    );
+    let failure = |span: &str| {
+        format!(
+            "docs/spec/members.md:3: `{span}` is no operation that the check reads: a method, one space and a path that starts with `/` and holds no white space"
+        )
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &failure("GET /v1/members extra"),
+            &failure("GET\t/v1/members"),
+            &failure("POST  /v1/workspaces"),
+            &failure("DELETE members"),
+        ],
+    );
+}
+
+#[test]
 fn doc_14_the_plan_is_not_read_once_it_is_gone() {
     let tree = Tree::repository();
     tree.remove(PLAN);
@@ -191,6 +214,10 @@ fn doc_14_a_list_of_unused_items_of_another_form_fails() {
         (
             "{ \"operations\": [{ \"operation\": \"POST /v1/workspaces\", \"reason\": \" \" }], \"frames\": [] }",
             "contract/unused.json:1: the entry {\"operation\":\"POST /v1/workspaces\",\"reason\":\" \"} of `operations` has an empty `reason`",
+        ),
+        (
+            "{ \"operations\": [{ \"operation\": \"POST /v1/workspaces\", \"reason\": \"\\t\\n\" }], \"frames\": [] }",
+            "contract/unused.json:1: the entry {\"operation\":\"POST /v1/workspaces\",\"reason\":\"\\t\\n\"} of `operations` has an empty `reason`",
         ),
         (
             "{ \"operations\": [{ \"operation\": \"POST /v1/workspaces\" }], \"frames\": [] }",

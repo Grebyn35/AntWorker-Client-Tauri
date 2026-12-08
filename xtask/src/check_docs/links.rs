@@ -103,7 +103,8 @@ fn anchors(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether `name` has the form of a board's file: letters, digits, `-` and `_`, then [`BOARD`].
+/// Whether `name` has the form of a board's file: letters and digits of ASCII, `-` and `_`, then
+/// [`BOARD`].
 fn is_board_name(name: &str) -> bool {
     name.strip_suffix(BOARD).is_some_and(|stem| {
         !stem.is_empty()
@@ -115,7 +116,9 @@ fn is_board_name(name: &str) -> bool {
 
 /// Fails, while [`BOARDS`] is a directory, on each span of code font ([`markdown::code_spans`]),
 /// outside fenced code blocks, of the documents `documents`, whose last part, after its last
-/// `/`, has the form of a board's file ([`is_board_name`]) and names no file of [`BOARDS`].
+/// `/`, has the form of a board's file ([`is_board_name`]) and names no file of [`BOARDS`]. It
+/// skips each of `documents` that can't be read as text ([`walk::read`]), which [`check`] fails
+/// on.
 pub fn boards(root: &Path, documents: &[&str]) -> Vec<Failure> {
     if !root.join(BOARDS).is_dir() {
         return Vec::new();

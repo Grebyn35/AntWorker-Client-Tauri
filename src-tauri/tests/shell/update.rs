@@ -120,6 +120,19 @@ fn shell_012_the_window_is_told_when_an_update_gets_ready() {
 }
 
 #[test]
+fn shell_012_a_check_that_finds_the_version_that_is_ready_downloads_it_no_more() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started.device.wait_until_shell_waits();
+
+    started.device.pass_the_wait();
+    started.updates.wait_until_asked_for_newest(2);
+    started.device.wait_until_shell_waits();
+
+    assert_eq!(started.updates.asked_for_package(), 1);
+}
+
+#[test]
 fn shell_012_a_version_that_is_not_newer_is_not_downloaded() {
     let started = start(Start::default());
     started.device.wait_until_shell_waits();

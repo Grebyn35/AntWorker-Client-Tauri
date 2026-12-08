@@ -56,7 +56,7 @@ jobs:
       - run: just update-check
 
   # Whether a commit since the latest release asks for the release of the app's version, which
-  # this run then makes. The job fails where one asks for a version that can't be released.
+  # this run then makes. The job fails where OPS-03 says that the run fails.
   release-ready:
     name: Release, whether one is asked for
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

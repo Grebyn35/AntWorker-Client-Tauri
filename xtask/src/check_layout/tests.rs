@@ -25,6 +25,12 @@ fn laid_out() -> Tree {
     tree
 }
 
+/// The failure of a use, by a file of the area `own`, of the area `other`, which the list doesn't
+/// let `own` use.
+fn uses(own: &str, other: &str) -> String {
+    format!("`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)")
+}
+
 #[test]
 fn arch_09_a_repository_laid_out_by_area_passes() {
     assert_failures(&check(laid_out().root()), &[]);
@@ -160,10 +166,11 @@ fn arch_11_a_use_that_the_list_lacks_fails() {
         .write(
             "src-tauri/tests/shell/a.rs",
             "use crate::members::helper;\nuse crate::support::start;\n",
+        )
+        .write(
+            "src-tauri/src/workspaces/b.rs",
+            "fn f(a: crate::members::T) {}\nfn g(b: super::super::members::U) {}\n",
         );
-    let uses = |own: &str, other: &str| {
-        format!("`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)")
-    };
     assert_failures(
         &check(tree.root()),
         &[
@@ -182,6 +189,14 @@ fn arch_11_a_use_that_the_list_lacks_fails() {
             ),
             &format!("src-tauri/src/shell/mod.rs:2: {}", uses("shell", "members")),
             &format!("src-tauri/tests/shell/a.rs:1: {}", uses("shell", "members")),
+            &format!(
+                "src-tauri/src/workspaces/b.rs:1: {}",
+                uses("workspaces", "members")
+            ),
+            &format!(
+                "src-tauri/src/workspaces/b.rs:2: {}",
+                uses("workspaces", "members")
+            ),
         ],
     );
 }
@@ -197,9 +212,6 @@ fn arch_11_super_climbs_from_a_module_that_a_file_writes_inline() {
         "src-tauri/src/shell/mod.rs",
         "mod part;\n#[cfg(test)]\nmod tests {\n    use super::*;\n}\nfn f() { super::members::run(); }\n",
     );
-    let uses = |own: &str, other: &str| {
-        format!("`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)")
-    };
     assert_failures(
         &check(tree.root()),
         &[
@@ -247,6 +259,7 @@ fn arch_11_a_path_that_the_check_cannot_read_fails() {
         "src-tauri/src/shell/mod.rs",
         "use super::*;\nuse super::{a, b};\nmod part;\n",
     )
+    .write("src-tauri/tests/shell/a.rs", "use crate::{support};\n")
     .write(
         "src/shell/a.ts",
         "const m = await import(name);\nconst n = await import(`./${name}`);\n",
@@ -260,9 +273,35 @@ fn arch_11_a_path_that_the_check_cannot_read_fails() {
             &format!("src-tauri/src/shell/a.rs:2: {path}"),
             &format!("src-tauri/src/shell/mod.rs:1: {path}"),
             &format!("src-tauri/src/shell/mod.rs:2: {path}"),
+            &format!("src-tauri/tests/shell/a.rs:1: {path}"),
             &format!("src/shell/a.ts:1: {import}"),
             &format!("src/shell/a.ts:2: {import}"),
         ],
+    );
+}
+
+#[test]
+fn arch_11_a_path_to_a_brace_or_a_star_outside_the_areas_directories_is_not_read() {
+    let tree = laid_out();
+    tree.write(
+        "src-tauri/src/lib.rs",
+        "mod members;\nmod shell;\nmod workspaces;\nuse crate::{members, shell};\npub use crate::*;\n",
+    )
+    .write("src-tauri/tests/main.rs", "mod members;\nmod support;\nuse crate::{support};\n")
+    .write("src-tauri/tests/support/mod.rs", "use crate::*;\n");
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn arch_11_an_import_into_a_directory_named_for_no_area_fails() {
+    let tree = laid_out();
+    tree.write(
+        "src/members/a.ts",
+        "import { x } from '../lib/index';\nimport { y } from '../shell';\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &["src/members/a.ts:1: uses `lib`, which is no area of the plan (ARCH-11)"],
     );
 }
 
@@ -354,8 +393,11 @@ fn arch_11_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
     assert_failures(
         &check(tree.root()),
         &[
-            "src/shell/a.ts:1: `shell` uses `workspaces`, which the list doesn't let it use (ARCH-11)",
-            "src-tauri/src/workspaces/a.rs:2: `workspaces` uses `members`, which the list doesn't let it use (ARCH-11)",
+            &format!("src/shell/a.ts:1: {}", uses("shell", "workspaces")),
+            &format!(
+                "src-tauri/src/workspaces/a.rs:2: {}",
+                uses("workspaces", "members")
+            ),
         ],
     );
 }

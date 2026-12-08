@@ -14,7 +14,7 @@ pub enum Lang {
     Css,
     /// `*.toml`, `*.yml`, `*.yaml`, `justfile` and `Dockerfile`: a comment from a `#` that starts
     /// its line or follows a space or a tab, outside a string that `"` or `'` encloses on the line,
-    /// to the line's end.
+    /// to the line's end ([`hash_comment_start`]).
     Hash,
 }
 
@@ -111,23 +111,36 @@ fn hash_comments(text: &str) -> Vec<Comment> {
 }
 
 /// The byte of the `#` that starts the comment of `line`, a line of a file of [`Lang::Hash`],
-/// where the line holds one.
+/// where the line holds one: the first `#` that starts the line or follows a space or a tab,
+/// outside a string. A `"` or a `'` outside a string opens one where a later quote of its kind on
+/// the line closes it ([`string_end`]), and is a character like another where none does.
 pub fn hash_comment_start(line: &str) -> Option<usize> {
-    let mut quote: Option<char> = None;
     let mut previous = ' ';
-    let mut chars = line.char_indices();
-    while let Some((at, c)) = chars.next() {
-        match quote {
-            Some('"') if c == '\\' => {
-                chars.next();
-            }
-            Some(q) if c == q => quote = None,
-            Some(_) => {}
-            None if c == '"' || c == '\'' => quote = Some(c),
-            None if c == '#' && (previous == ' ' || previous == '\t') => return Some(at),
-            None => {}
+    let mut at = 0;
+    while let Some(c) = line[at..].chars().next() {
+        if c == '#' && (previous == ' ' || previous == '\t') {
+            return Some(at);
+        }
+        at += c.len_utf8();
+        if c == '"' || c == '\'' {
+            at += string_end(&line[at..], c).map_or(0, |end| end + 1);
         }
         previous = c;
+    }
+    None
+}
+
+/// The byte of `rest` that holds the `quote` that closes a string which `quote` opens just before
+/// `rest`, where one does: the first `quote` of `rest` that, where `quote` is `"`, no `\`
+/// escapes.
+fn string_end(rest: &str, quote: char) -> Option<usize> {
+    let mut chars = rest.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if quote == '"' && c == '\\' {
+            chars.next();
+        } else if c == quote {
+            return Some(at);
+        }
     }
     None
 }

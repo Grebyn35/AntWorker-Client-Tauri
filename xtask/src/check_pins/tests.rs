@@ -299,7 +299,7 @@ fn code_01_a_moving_image_fails_wherever_it_stands_outside_a_comment() {
     let tree = pinned();
     tree.write(
         ".github/workflows/release.yaml",
-        "jobs:\n  a:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [windows-latest, \"macos-15\"]\n    # ubuntu-latest is named in a comment\n",
+        "jobs:\n  a:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [windows-latest, \"macos-15\"]\n    # ubuntu-latest is named in a comment\n    steps:\n      - run: echo it's done # on ubuntu-latest\n",
     );
     assert_failures(
         &check(tree.root()),

@@ -79,10 +79,10 @@ fmt:
     cargo fmt --all
     npx --no biome check --write .
 
-# Runs the shell tests, the window tests, and the tests of the checks.
+# Runs the shell tests, the window tests, and the tests of the checks, the Rust ones one at a time.
 [group('develop')]
 test: bound-build
-    cargo test --locked --workspace --exclude app-tests --no-fail-fast
+    cargo test --locked --workspace --exclude app-tests --no-fail-fast -- --test-threads=1
     npx --no vitest run
 
 # Builds the app as the app tests run it, and runs them, one at a time.
@@ -200,7 +200,7 @@ update-key file="": packages
 update-secrets file="":
     {{ xtask }} update-secrets {{ if file == "" { "" } else { quote(file) } }}
 
-# Releases main as a version, as in `just release 1.4.0`; without one, shows the versions that can come next (OPS-03).
+# Releases main as a version, as in `just release 1.4.0`; without one, shows what OPS-03 says it shows, such as the versions that can come next.
 [group('release')]
 release version="":
     {{ xtask }} release {{ version }}

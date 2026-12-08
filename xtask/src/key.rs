@@ -78,8 +78,8 @@ impl Hub for Gh<'_> {
 ///
 /// # Errors
 ///
-/// Fails on more than one argument, and, with none, where `home` is none or the settings name no
-/// identifier: the task then asks for a file.
+/// Fails on more than one argument, and, with none, where `settings` is no JSON, naming why, and
+/// where `home` is none or the settings name no identifier: the task then asks for a file.
 fn file_named(
     task: &str,
     arguments: &[String],
@@ -89,7 +89,7 @@ fn file_named(
     match arguments {
         [file] => Ok(PathBuf::from(file)),
         [] => {
-            let settings: Value = serde_json::from_str(settings).unwrap_or_default();
+            let settings = settings_of(settings)?;
             match (home, settings["identifier"].as_str()) {
                 (Some(home), Some(identifier)) => Ok(home.join(format!("{identifier}{FILE_ENDS}"))),
                 _ => Err(format!(
@@ -168,19 +168,39 @@ pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> b
 ///
 /// # Errors
 ///
-/// Fails, and makes no key, where [`file_named`] fails, where the settings already hold a public
-/// half, where the file is inside the repository, or where a file is there already. Fails, too,
-/// where Tauri's command line fails.
+/// Fails, and makes no key, where the settings can't be read, where they don't hold the text
+/// `"pubkey": ""` once, as where they hold a public half already, where [`file_named`] fails,
+/// where [`outside`] fails, as where the folder of the file is inside the repository or isn't
+/// there, and where the file is there already. Fails, too, where Tauri's command line fails, and after it has
+/// made the key, where the file with `.pub` after its name can't be read or the settings can't
+/// be written.
 pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
+    let mut say = |line: String| crate::output::print(&[line]);
+    make_through(
+        &|file| tauri(root, &["signer", "generate", "--write-keys"], &[file], &[]),
+        &Gh { root },
+        root,
+        arguments,
+        std::env::home_dir().as_deref(),
+        &mut say,
+    )
+}
+
+/// [`make`], with `generate` in the place of Tauri's command line, which writes the private half
+/// to the file that it is given and the public half to the file of that name with `.pub` after
+/// it, through `hub`, and with `home` as the person's home directory.
+fn make_through(
+    generate: &dyn Fn(&Path) -> Result<(), String>,
+    hub: &dyn Hub,
+    root: &Path,
+    arguments: &[String],
+    home: Option<&Path>,
+    say: &mut dyn FnMut(String),
+) -> Result<(), String> {
     let settings_file = root.join(SETTINGS);
     let settings = read(&settings_file)?;
     with_public_half(&settings, "a key")?;
-    let file = file_named(
-        "update-key",
-        arguments,
-        &settings,
-        std::env::home_dir().as_deref(),
-    )?;
+    let file = file_named("update-key", arguments, &settings, home)?;
     let file = outside(root, &file)?;
     if file.exists() {
         return Err(format!(
@@ -188,17 +208,16 @@ pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
             file.display()
         ));
     }
-    tauri(root, &["signer", "generate", "--write-keys"], &[&file], &[])?;
+    generate(&file)?;
     let public = read(&PathBuf::from(format!("{}.pub", file.display())))?;
     let settings = with_public_half(&settings, public.trim())?;
     fs::write(&settings_file, settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
 
-    let mut say = |line: String| crate::output::print(&[line]);
     say(String::new());
     say(format!(
         "The key is made. Its public half is in {SETTINGS} now: commit that file, and push it."
     ));
-    set_secrets(&Gh { root }, &file, &mut say);
+    set_secrets(hub, &file, say);
     say(String::new());
     say(format!("The private half is {}.", file.display()));
     say(
@@ -221,9 +240,10 @@ pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// Fails, and sets nothing, where [`file_named`] fails, where the settings hold no public half,
-/// where the file is not there, and where the file with `.pub` after its name is there and holds
-/// another public half than the settings. Fails, too, where a secret is not set.
+/// Fails, and sets nothing, where the settings can't be read, where [`file_named`] fails, where
+/// the settings are no JSON or hold no public half, where the file is not there, and where the
+/// file with `.pub` after its name is there and can't be read or holds another public half than
+/// the settings. Fails, too, where a secret is not set.
 pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
     let mut say = |line: String| crate::output::print(&[line]);
     secrets_through(
@@ -245,7 +265,7 @@ fn secrets_through(
 ) -> Result<(), String> {
     let settings = read(&root.join(SETTINGS))?;
     let file = file_named("update-secrets", arguments, &settings, home)?;
-    let held: Value = serde_json::from_str(&settings).unwrap_or_default();
+    let held = settings_of(&settings)?;
     let held = held["plugins"]["updater"]["pubkey"]
         .as_str()
         .unwrap_or_default()
@@ -277,6 +297,15 @@ fn secrets_through(
     }
 }
 
+/// The JSON of `settings`, the text of the build's settings.
+///
+/// # Errors
+///
+/// Fails, naming the settings and why, where `settings` is no JSON.
+fn settings_of(settings: &str) -> Result<Value, String> {
+    serde_json::from_str(settings).map_err(|error| format!("{SETTINGS}: {error}"))
+}
+
 /// `settings` with `public` as the public half of the key, in the place of the empty text that
 /// stands for none.
 ///
@@ -298,8 +327,9 @@ fn with_public_half(settings: &str, public: &str) -> Result<String, String> {
 ///
 /// # Errors
 ///
-/// Fails where that folder is inside the repository, which holds no key that must stay private
-/// (SEC-14), and where the folder isn't there.
+/// Fails where `file` can't be made a path from the system's root, as an empty one can't, where
+/// it names no file in a folder, where that folder is inside the repository, which holds no key
+/// that must stay private (SEC-14), and where the folder or the repository isn't there.
 fn outside(root: &Path, file: &Path) -> Result<PathBuf, String> {
     let file = std::path::absolute(file).map_err(|error| format!("{}: {error}", file.display()))?;
     let folder = file

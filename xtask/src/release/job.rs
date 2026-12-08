@@ -77,14 +77,15 @@ pub struct Run<'a> {
 
 /// Decides whether `run` releases the manifest's version. It releases nothing where the run is
 /// of another ref than `main`'s, where the manifest holds no version that a release can have,
-/// where a release has that version already, and where no commit of `run.subjects` asks for it
-/// ([`asks_for`]).
+/// where no commit of `run.subjects` asks for that version ([`asks_for`]), and where one does
+/// and the latest release has that version.
 ///
 /// # Errors
 ///
-/// Fails, with what to do, where a commit asks for the version and it can't be released: it
-/// comes before the latest release, it is a final release whose section the changelog lacks
-/// ([`notes::lacks`]), or a half of the key of the updates is missing.
+/// Fails, with what to do, where a commit of `run.subjects` asks for the version and it can't be
+/// released: it comes before the latest release, whether a release has it or not, it is a final
+/// release whose section the changelog lacks ([`notes::lacks`]), or a half of the key of the
+/// updates is missing.
 pub fn decision(run: &Run) -> Result<Decision, String> {
     let nothing = |why: String| Ok(Decision::Nothing(why));
     if run.git_ref != format!("refs/heads/{MAIN}") {
@@ -98,11 +99,6 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
             "{MANIFEST} holds no version that a release can have, so no commit asks for one."
         ));
     };
-    if run.releases.contains(&version) {
-        return nothing(format!(
-            "{version} is released already, as v{version}. To release this commit, run `just release` with a new version."
-        ));
-    }
     if !run
         .subjects
         .iter()
@@ -112,9 +108,20 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
             "No commit since the latest release asks for the release of {version}. To release this commit, run `just release`."
         ));
     }
-    if let Some(refused) = super::version_refusal(run.releases, version) {
+    if let Some(latest) = run
+        .releases
+        .iter()
+        .max()
+        .filter(|latest| version < **latest)
+    {
         return Err(format!(
-            "{MANIFEST} holds {version}, so this commit isn't released. {refused}"
+            "{MANIFEST} holds {version}, so this commit isn't released: {version} comes before the latest release, {latest}. {}",
+            super::choices(*latest)
+        ));
+    }
+    if run.releases.contains(&version) {
+        return nothing(format!(
+            "{version} is released already, as v{version}, the latest release. To release this commit, run `just release` with a new version."
         ));
     }
     if let Some(lack) = notes::lacks(run.changelog, version) {
@@ -142,8 +149,8 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
 ///
 /// # Errors
 ///
-/// Fails where [`decision`] does, where the environment holds no `GITHUB_REF`, and where git or
-/// a file fails.
+/// Fails where [`decision`] does, where the environment holds no `GITHUB_REF`, where the
+/// settings are no JSON ([`super::holds_key`]), and where git or a file fails.
 pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let git_ref =
         env::var("GITHUB_REF").map_err(|_| "GITHUB_REF names no ref: a run of CI sets it")?;
@@ -155,7 +162,7 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
         releases: &releases,
         subjects: &subjects,
         changelog: &read(&root.join(notes::CHANGELOG))?,
-        key: super::holds_key(&read(&root.join(SETTINGS))?),
+        key: super::holds_key(&read(&root.join(SETTINGS))?)?,
         private_key: secret(PRIVATE_KEY).is_some(),
     })?;
     let (said, version) = match decided {
@@ -267,8 +274,11 @@ fn newest(packages: &[Package], version: &str, repository: &str, tag: &str) -> V
 ///
 /// # Errors
 ///
-/// Fails, with what failed, where [`check`] does, where a file is missing, or where a program
-/// that it runs fails.
+/// Fails, with what failed, where the manifest names no version ([`version`]), where the
+/// environment holds no `GITHUB_REPOSITORY` or no `GITHUB_SHA`, where a file `<platform>.json`
+/// is no JSON or holds no text as its `platform`, `package` or `signature`, where the settings
+/// are no JSON, where [`check`] does, where a file or a directory can't be read, moved, removed
+/// or written, and where a program that it runs can't run or fails.
 pub fn publish(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let version = version(root)?;
     let tag = format!("v{version}");

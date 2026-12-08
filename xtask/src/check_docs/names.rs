@@ -1,5 +1,5 @@
-//! The files that the documents and the comments name in code font, by a name that ends with one
-//! of [`CODE`] (DOC-12).
+//! The files that the documents and the comments name in code font, by a name of the form that
+//! [`names_code`] reads (DOC-12).
 
 use std::path::Path;
 

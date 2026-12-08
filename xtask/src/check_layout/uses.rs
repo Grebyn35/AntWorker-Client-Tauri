@@ -28,15 +28,21 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 ///   `src-tauri/tests/<area>/`, of another area that the list doesn't let its area use: an
 ///   import of the window that leads into `src/<other>/`, or a path of Rust from the crate's root
 ///   whose next part is `<other>`;
-/// - on each `import(` of the window whose first argument is no string, and each path of Rust
-///   from the crate's root whose next part is `{` or `*`, which the check can't read.
+/// - (ARCH-11) on each import of a file of `src/<area>/` that leads into `src/<dir>/`, where
+///   `<dir>` is named for no area, as `../lib/index` does from `src/members/`;
+/// - on each `import(` of a file of [`WINDOW`] whose first argument is no string, and, in a file
+///   of `src-tauri/src/<area>/` or `src-tauri/tests/<area>/`, on each path of Rust from the
+///   crate's root whose next part is `{` or `*`, which the check can't read. In the other files
+///   of [`SHELL`] and [`SHELL_TESTS`], such as `src-tauri/src/lib.rs` or the files of
+///   `src-tauri/tests/support/`, the check reads no path of Rust.
 ///
 /// An import is the string that follows `from` or `import`, or `import(`, where no `.` stands
 /// before them; a template literal with no `${` is a string. A relative one starts with `./` or
 /// `../`, and leads where it resolves to from its file's directory. A path of Rust is read from
-/// the code, outside comments and strings, where no `:` stands before it. It is one from the
-/// crate's root where it starts with `crate::`, or with `super::` as many times as the module
-/// that it stands in is deep ([`depth`]).
+/// the code, outside comments and strings, where no `::` stands before it, so that one in a
+/// type's place, after a single `:`, is read. It is one from the crate's root where it starts
+/// with `crate::`, or with `super::` as many times as the module that it stands in is deep
+/// ([`depth`]).
 pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
@@ -70,7 +76,8 @@ fn area_of<'a>(path: &str, dir: &str, areas: &'a [String]) -> Option<&'a str> {
     areas.iter().find(|area| *area == first).map(String::as_str)
 }
 
-/// The specifier and the line of each import among `tokens`, or why the check can't read one.
+/// The specifier and the line of each import among `tokens`, or, for an `import(` whose first
+/// argument is no string, which the check can't read, the line of the `import`.
 fn imports(tokens: &[Token]) -> Vec<Result<(String, usize), usize>> {
     let mut found = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
@@ -208,8 +215,8 @@ fn shell_file(
     let depths = depth(tokens, segments.len());
     for (at, token) in tokens.iter().enumerate() {
         let follows_path = at
-            .checked_sub(1)
-            .is_some_and(|before| tokens[before].is_punct(':'));
+            .checked_sub(2)
+            .is_some_and(|before| is_path_sep(tokens, before));
         if follows_path {
             continue;
         }

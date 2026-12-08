@@ -34,7 +34,7 @@ const INDEX: &str = "Specs";
 /// - where a line of [`specs::BEHAVIORS`] that starts with `ID ` or `IDs ` is not the section's
 ///   first line that isn't blank, or is not `ID NNN is retired.`, `IDs NNN and NNN are retired.`
 ///   or `IDs NNN, NNN and NNN are retired.` (with as many `NNN, ` as it needs), each `NNN` three
-///   digits;
+///   digits of ASCII;
 /// - on each number from 001 to the highest that a row or that line names that both name, or that
 ///   that line names twice, or that neither names;
 /// - where no link of the section `## Specs` of [`specs::README`] names the spec, or the README

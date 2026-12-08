@@ -19,10 +19,11 @@ pub const UNUSED: &str = "contract/unused.json";
 const METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
 
 /// What the contract holds, each operation as `GET /v1/capabilities`, and each frame by the name
-/// of its event.
+/// of its event, with the text of [`CONTRACT`] that they were read from.
 struct Contract {
     operations: Vec<String>,
     frames: Vec<String>,
+    text: String,
 }
 
 /// Where an item stands.
@@ -51,14 +52,24 @@ impl std::fmt::Display for Place {
     }
 }
 
-/// Whether `text` has the form of an operation: `GET`, `POST`, `PUT`, `PATCH` or `DELETE`, a
-/// space, and a path that starts with `/` and holds no space.
+/// Whether `method` is one of [`METHODS`] in capitals: `GET`, `POST`, `PUT`, `PATCH` or `DELETE`.
+fn is_method(method: &str) -> bool {
+    METHODS.iter().any(|known| known.to_uppercase() == method)
+}
+
+/// Whether `text` has the form of an operation: a method ([`is_method`]), one space, and a path
+/// that starts with `/` and holds no white space ([`char::is_whitespace`]).
 fn is_operation(text: &str) -> bool {
     text.split_once(' ').is_some_and(|(method, path)| {
-        METHODS.iter().any(|known| known.to_uppercase() == method)
-            && path.starts_with('/')
-            && !path.contains(char::is_whitespace)
+        is_method(method) && path.starts_with('/') && !path.contains(char::is_whitespace)
     })
+}
+
+/// Whether `text` starts as an operation: it holds white space, and its text before the first is
+/// a method ([`is_method`]).
+fn starts_as_operation(text: &str) -> bool {
+    text.split_once(char::is_whitespace)
+        .is_some_and(|(method, _)| is_method(method))
 }
 
 /// Reads the contract: an operation for each key of [`METHODS`] under each key of `paths`, and a
@@ -113,7 +124,11 @@ fn contract(root: &Path) -> Result<Contract, Failure> {
         })?;
         frames.push(name.to_owned());
     }
-    Ok(Contract { operations, frames })
+    Ok(Contract {
+        operations,
+        frames,
+        text,
+    })
 }
 
 /// The line of `text` that first holds `needle`.
@@ -206,13 +221,15 @@ fn read_entry(entry: Option<&Map<String, Value>>, key: &str) -> Result<String, &
 ///   the column Operations stands as an operation, and each of the column Frames as a frame
 ///   ([`plan::read`], whose failures the check reports);
 /// - in the section [`specs::CONTRACT`] of each spec, each span of code font
-///   ([`specs::Spec::contract_spans`]) that has the form of an operation, `GET`, `POST`, `PUT`,
-///   `PATCH` or `DELETE`, a space and a path that starts with `/`, stands as an operation, and
-///   each other that is a frame of the contract stands as a frame;
+///   ([`specs::Spec::contract_spans`]) that has the form of an operation ([`is_operation`])
+///   stands as an operation, and each other that is a frame of the contract stands as a frame.
+///   The check fails on each other span that starts as an operation ([`starts_as_operation`]),
+///   such as `GET /v1/members extra`;
 /// - in [`UNUSED`], each item of `operations` stands as an operation, and each of `frames` as a
 ///   frame. The check fails where the file is no object of only the lists `operations`, of
 ///   objects of only a string `operation` and a string `reason`, and `frames`, of objects of only
-///   a string `frame` and a string `reason`, or where a reason is empty or only spaces.
+///   a string `frame` and a string `reason`, or where a reason is empty or only white space
+///   ([`str::trim`]).
 pub fn check(root: &Path) -> Vec<Failure> {
     let contract = match contract(root) {
         Ok(contract) => contract,
@@ -231,7 +248,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
             failures.push(place.failure(format!("`{item}` is no {kind} of the contract")));
         }
     }
-    one_place_each(root, &contract, &items, &mut failures);
+    one_place_each(&contract, &items, &mut failures);
     failures
 }
 
@@ -276,6 +293,10 @@ fn items(
                         items.push((span, true, place));
                     } else if contract.frames.contains(&span) {
                         items.push((span, false, place));
+                    } else if starts_as_operation(&span) {
+                        failures.push(place.failure(format!(
+                            "`{span}` is no operation that the check reads: a method, one space and a path that starts with `/` and holds no white space"
+                        )));
                     }
                 }
             }
@@ -289,12 +310,10 @@ fn items(
 /// Fails on each operation and each frame of `contract` that is the text of no item of `items`
 /// that stands as its kind, and at each place after the first where it is the text of one.
 fn one_place_each(
-    root: &Path,
     contract: &Contract,
     items: &[(String, bool, Place)],
     failures: &mut Vec<Failure>,
 ) {
-    let text = walk::read(root, CONTRACT).unwrap_or_default();
     let all = contract
         .operations
         .iter()
@@ -314,7 +333,7 @@ fn one_place_each(
         match places.as_slice() {
             [] => failures.push(Failure {
                 path: CONTRACT.to_owned(),
-                line: line_of(&text, &format!("\"{needle}\"")),
+                line: line_of(&contract.text, &format!("\"{needle}\"")),
                 message: format!("`{item}` stands in no row of the plan, no spec's Contract section and not in {UNUSED}"),
             }),
             [first, rest @ ..] => {

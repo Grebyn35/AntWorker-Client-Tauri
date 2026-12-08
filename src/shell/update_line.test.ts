@@ -33,10 +33,11 @@ test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_button', 
   const { shell, root } = started(null);
   await shell.sentTimes('update_status', 1);
 
-  await shell.send('update_ready', { version: '1.5.0' });
+  await shell.send('update_ready', { version: '2.3.4' });
 
   expect(await screen.findByText('A new version is ready.')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Restart to update' })).toBeDefined();
+  expect(screen.getByRole('status').textContent).toContain('Version 2.3.4 is ready');
   await expectAccessible(root);
 });
 

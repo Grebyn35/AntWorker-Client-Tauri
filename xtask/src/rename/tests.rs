@@ -1,15 +1,8 @@
 use super::*;
-use crate::fixture::Tree;
-
-fn arguments(arguments: &[&str]) -> Vec<String> {
-    arguments
-        .iter()
-        .map(|argument| (*argument).to_owned())
-        .collect()
-}
+use crate::fixture::{Tree, owned};
 
 fn named(name: &str, identifier: &str, updates: &str) -> Result<Names, String> {
-    names(&arguments(&[name, identifier, updates]))
+    names(&owned(&[name, identifier, updates]))
 }
 
 #[test]
@@ -125,17 +118,9 @@ fn ops_04_a_place_of_the_updates_of_another_form_is_refused() {
 
 #[test]
 fn ops_04_other_than_three_arguments_are_refused() {
-    assert!(names(&arguments(&[])).is_err());
-    assert!(names(&arguments(&["Acme", "com.acme.notes"])).is_err());
-    assert!(
-        names(&arguments(&[
-            "Acme",
-            "com.acme.notes",
-            "acme/notes",
-            "more"
-        ]))
-        .is_err()
-    );
+    assert!(names(&owned(&[])).is_err());
+    assert!(names(&owned(&["Acme", "com.acme.notes"])).is_err());
+    assert!(names(&owned(&["Acme", "com.acme.notes", "acme/notes", "more"])).is_err());
 }
 
 /// The build's settings before the task, under a name and an identifier that are no product's.
@@ -220,7 +205,7 @@ fn ops_04_the_task_writes_both_files_of_settings_and_no_other() {
 
     run(
         tree.root(),
-        &arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
+        &owned(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
     )
     .expect("the product is renamed");
 
@@ -242,17 +227,11 @@ fn ops_04_a_refused_name_changes_no_file() {
     // The tests' settings hold no identifier, so the task can't set it.
     tree.write(TEST_SETTINGS, "{}\n");
 
+    assert!(run(tree.root(), &owned(&["Acme", "com.acme.app", "acme/notes"])).is_err());
     assert!(
         run(
             tree.root(),
-            &arguments(&["Acme", "com.acme.app", "acme/notes"])
-        )
-        .is_err()
-    );
-    assert!(
-        run(
-            tree.root(),
-            &arguments(&["Acme", "com.acme.notes", "acme/notes"])
+            &owned(&["Acme", "com.acme.notes", "acme/notes"])
         )
         .is_err()
     );
@@ -307,7 +286,7 @@ fn checkout(tags: &[&str]) -> Tree {
 
 #[test]
 fn ops_04_a_checkout_in_which_a_tag_names_a_release_is_not_renamed() {
-    let acme = arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
+    let acme = owned(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
     for tags in [&["v0.1.0-rc.1"][..], &["vendor", "v1.4.0"][..]] {
         let tree = checkout(tags);
 
@@ -323,7 +302,7 @@ fn ops_04_a_checkout_in_which_a_tag_names_a_release_is_not_renamed() {
 
 #[test]
 fn ops_04_a_checkout_whose_tags_name_no_release_is_renamed() {
-    let acme = arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
+    let acme = owned(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
     for tags in [&[][..], &["vendor", "v2"][..]] {
         let tree = checkout(tags);
 
@@ -341,7 +320,7 @@ fn ops_04_a_checkout_with_no_commit_yet_is_renamed() {
 
     run(
         tree.root(),
-        &arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
+        &owned(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
     )
     .expect("the product is renamed");
 

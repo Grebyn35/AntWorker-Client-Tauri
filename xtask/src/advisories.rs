@@ -44,9 +44,11 @@ pub fn listed(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(ids)
 }
 
-/// The IDs of the advisories that `npm audit --json` answered with in `answer`, which are no
-/// IDs of `listed`: each object of a `via` array of `vulnerabilities` is an advisory, and its
-/// ID is what follows the last `/` of its `url`.
+/// The advisories that `npm audit --json` answered with in `answer` whose IDs are no IDs of
+/// `listed`, each as its ID and then the name of the package in brackets, such as
+/// `GHSA-aaaa-bbbb-cccc (a)`: each object of a `via` array of `vulnerabilities` is an advisory
+/// of the package that the entry of `vulnerabilities` names, and its ID is what follows the last
+/// `/` of its `url`.
 ///
 /// # Errors
 ///
@@ -80,9 +82,11 @@ pub fn unlisted_of_npm(
     Ok(unlisted)
 }
 
-/// Runs the two audits, and gives each failure: `cargo audit` ending with a failure, which it
-/// does on a vulnerability and on a warning whose ID is not in the list, and each advisory of
-/// [`unlisted_of_npm`].
+/// Runs the two audits, and gives each failure: `cargo audit` that can't run, or ends with a
+/// failure, which it does on a vulnerability and on a warning whose ID is not in the list;
+/// `npm audit` that can't run, or whose answer [`unlisted_of_npm`] can't read; and each advisory
+/// of [`unlisted_of_npm`]. Where [`listed`] fails, its failure is the one that it gives, and it
+/// runs no audit.
 pub fn check(root: &Path) -> Vec<Failure> {
     let listed = match listed(root) {
         Ok(listed) => listed,

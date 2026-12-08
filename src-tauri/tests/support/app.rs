@@ -61,8 +61,9 @@ impl Default for Start {
 
 /// A panic of the process is a line of the log of each app that the process started, so a test
 /// that panics on purpose runs while no other test's app does: it holds this lock alone, and
-/// each other test's app shares it. A test holds one started app at a time: a second one would
-/// wait behind a test that waits to hold the lock alone, which waits for the first.
+/// each other test's app shares it, the app of [`build_with_updater`] among them. A test holds
+/// one app at a time: a second one would wait behind a test that waits to hold the lock alone,
+/// which waits for the first.
 static NO_PANIC_ON_PURPOSE: RwLock<()> = RwLock::new(());
 
 /// What keeps a test's app apart from the tests that panic on purpose.
@@ -108,14 +109,47 @@ pub fn start_alone(start: Start) -> Started {
     start_apart(start, Apart::FromEveryTest(apart))
 }
 
+/// What a start makes before the app is built: the test's own directory, the place of the log in
+/// it, the stand-in for the device, the place that serves updates with the key that signs what
+/// it serves, and what the build holds, whose updater asks that place.
+struct Prepared {
+    own: tempfile::TempDir,
+    log_dir: PathBuf,
+    device: Arc<TestDevice>,
+    updates: UpdatePlace,
+    key: SigningKey,
+    context: tauri::Context<MockRuntime>,
+}
+
+fn start_apart(start: Start, apart: Apart) -> Started {
+    let prepared = prepare(start);
+    let mut app = client::build(mock_builder(), prepared.context, prepared.device.clone())
+        .expect("the app is built");
+    #[expect(
+        deprecated,
+        reason = "the one call that starts the app as the system would, without its event loop"
+    )]
+    app.run_iteration(|_, _| {});
+    Started {
+        app,
+        device: prepared.device,
+        updates: prepared.updates,
+        key: prepared.key,
+        log_dir: prepared.log_dir,
+        _own: prepared.own,
+        _apart: apart,
+    }
+}
+
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-fn start_apart(start: Start, apart: Apart) -> Started {
+fn prepare(start: Start) -> Prepared {
     let own = tempfile::tempdir().expect("the system gives a temporary directory");
     // The directory of the log is not there yet, nor the one that holds it, as at an app's
-    // first start, but where a test gives the file that the log holds, or takes its place.
+    // first start, but where a test gives the file that the log holds, a file in the place of
+    // the log's directory, or a directory in the place of the kept lines.
     let log_dir = own.path().join("app").join("logs");
     if let Some(log) = start.log {
         std::fs::create_dir_all(&log_dir).expect("the directory of the log is made");
@@ -146,38 +180,50 @@ fn start_apart(start: Start, apart: Apart) -> Started {
             "dangerousInsecureTransportProtocol": true,
         }),
     );
-    let mut app = client::build(mock_builder(), context, device.clone()).expect("the app is built");
-    #[expect(
-        deprecated,
-        reason = "the one call that starts the app as the system would, without its event loop"
-    )]
-    app.run_iteration(|_, _| {});
-    Started {
-        app,
+    Prepared {
+        own,
+        log_dir,
         device,
         updates,
         key,
-        log_dir,
-        _own: own,
-        _apart: apart,
+        context,
     }
 }
 
-/// Builds the app as [`start`] does, with `updater` in the place of the updater's settings, and
-/// gives whether the build failed, and the path of its log file, in a directory that lasts as
-/// long as the directory that is given with it.
-pub fn build_with_updater(updater: Value) -> (bool, PathBuf, tempfile::TempDir) {
-    let own = tempfile::tempdir().expect("the system gives a temporary directory");
-    let log_dir = own.path().join("app").join("logs");
-    let device = TestDevice::new(log_dir.clone(), false);
-    let mut context = client::context::<MockRuntime>();
-    context
+/// What lasts as long as a build of [`build_with_updater`]: its directory, and its share of the
+/// lock that keeps it apart from the tests that panic on purpose.
+pub struct Kept {
+    _own: tempfile::TempDir,
+    _apart: Apart,
+}
+
+/// Builds the app as [`start`] does, for an app that no installer installed, with `updater` in
+/// the place of the updater's settings, and gives whether the build failed, the path of its log
+/// file, and what keeps both.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
+)]
+pub fn build_with_updater(updater: Value) -> (bool, PathBuf, Kept) {
+    let apart = NO_PANIC_ON_PURPOSE
+        .read()
+        .unwrap_or_else(PoisonError::into_inner);
+    let mut prepared = prepare(Start {
+        installed: false,
+        ..Start::default()
+    });
+    prepared
+        .context
         .config_mut()
         .plugins
         .0
         .insert("updater".into(), updater);
-    let failed = client::build(mock_builder(), context, device).is_err();
-    (failed, log_dir.join(client::LOG_FILE), own)
+    let failed = client::build(mock_builder(), prepared.context, prepared.device).is_err();
+    let kept = Kept {
+        _own: prepared.own,
+        _apart: Apart::FromPanics(apart),
+    };
+    (failed, prepared.log_dir.join(client::LOG_FILE), kept)
 }
 
 impl Started {

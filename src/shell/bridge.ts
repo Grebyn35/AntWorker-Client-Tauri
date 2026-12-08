@@ -13,12 +13,13 @@ export interface ReadyUpdate {
 /** How much a line of the log says to worry. */
 export type Level = 'info' | 'warn' | 'error';
 
-/** A line that the window's logger sends the shell's log. */
+/**
+ * A line that the window's logger sends the shell's log. The shell takes it only in the form that
+ * SHELL-009 gives its event and its values, and refuses any other.
+ */
 export interface WindowLine {
   readonly level: Level;
-  /** At most 64 of the characters a-z, 0-9, `_` and `.`. */
   readonly event: string;
-  /** At most 8 values of at most 256 characters, each under a name of at most 32 characters. */
   readonly values: Readonly<Record<string, string>>;
 }
 

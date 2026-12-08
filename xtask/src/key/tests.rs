@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::fixture::Tree;
+use crate::fixture::{Tree, owned};
 
 #[test]
 fn ops_05_a_file_for_the_private_half_inside_the_repository_is_refused() {
@@ -24,6 +24,23 @@ fn ops_05_a_path_that_leads_back_into_the_repository_is_refused() {
 }
 
 #[test]
+fn ops_05_an_empty_path_or_one_that_names_no_file_in_a_folder_is_refused() {
+    let root = Tree::empty();
+
+    assert!(outside(root.root(), Path::new("")).is_err());
+    let top = std::path::absolute(root.root())
+        .expect("the directory")
+        .ancestors()
+        .last()
+        .expect("the system's root")
+        .to_path_buf();
+    assert_eq!(
+        outside(root.root(), &top),
+        Err(format!("{} names no file in a folder", top.display()))
+    );
+}
+
+#[test]
 fn ops_05_a_file_for_the_private_half_outside_the_repository_is_taken() {
     let root = Tree::empty();
     let elsewhere = Tree::empty();
@@ -40,13 +57,6 @@ fn settings(public: &str) -> String {
     )
 }
 
-fn arguments(arguments: &[&str]) -> Vec<String> {
-    arguments
-        .iter()
-        .map(|argument| (*argument).to_owned())
-        .collect()
-}
-
 #[test]
 fn ops_05_with_no_file_named_the_private_half_goes_to_the_home_directory_under_the_identifier() {
     let home = Path::new("/home/ada");
@@ -59,7 +69,7 @@ fn ops_05_with_no_file_named_the_private_half_goes_to_the_home_directory_under_t
 
 #[test]
 fn ops_05_a_file_that_is_named_is_the_one_taken() {
-    let named = arguments(&["/keys/notes.key"]);
+    let named = owned(&["/keys/notes.key"]);
 
     assert_eq!(
         file_named(
@@ -83,8 +93,24 @@ fn ops_05_no_home_directory_or_no_identifier_asks_for_a_file_and_two_files_are_r
     assert!(file_named("update-key", &[], &settings(""), None).is_err());
     assert!(file_named("update-key", &[], "{}", Some(home)).is_err());
     assert!(file_named("update-key", &[], "no settings", Some(home)).is_err());
-    let two = arguments(&["a.key", "b.key"]);
+    let two = owned(&["a.key", "b.key"]);
     assert!(file_named("update-key", &two, &settings(""), Some(home)).is_err());
+}
+
+#[test]
+fn ops_05_settings_that_are_no_json_fail_the_task_with_why() {
+    let failed = file_named(
+        "update-key",
+        &[],
+        "no settings",
+        Some(Path::new("/home/ada")),
+    )
+    .unwrap_err();
+
+    assert!(
+        failed.starts_with(&format!("{SETTINGS}: ")) && failed.ends_with("at line 1 column 2"),
+        "{failed}"
+    );
 }
 
 /// A stand-in for GitHub's command line, which keeps what it was asked to set.
@@ -211,7 +237,7 @@ fn made(public: &str, beside: Option<&str>) -> (Tree, Tree, PathBuf) {
 fn ops_05_settings_that_hold_a_public_half_make_no_key() {
     let (root, home, _file) = made(PUBLIC, None);
     let file = home.root().join("new.key");
-    let named = arguments(&[&file.display().to_string()]);
+    let named = owned(&[&file.display().to_string()]);
 
     let refused = make(root.root(), &named).unwrap_err();
 
@@ -221,9 +247,23 @@ fn ops_05_settings_that_hold_a_public_half_make_no_key() {
 }
 
 #[test]
+fn ops_05_a_file_for_the_private_half_inside_the_repository_makes_no_key() {
+    let (root, _home, _file) = made("", None);
+    let file = root.root().join("keys").join("updates.key");
+    root.make_dir("keys");
+    let named = owned(&[&file.display().to_string()]);
+
+    let refused = make(root.root(), &named).unwrap_err();
+
+    assert!(refused.contains("is inside the repository"), "{refused}");
+    assert!(!file.exists());
+    assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings("")));
+}
+
+#[test]
 fn ops_05_a_file_for_the_private_half_that_is_there_already_makes_no_key() {
     let (root, _home, file) = made("", None);
-    let named = arguments(&[&file.display().to_string()]);
+    let named = owned(&[&file.display().to_string()]);
 
     let refused = make(root.root(), &named).unwrap_err();
 
@@ -233,8 +273,63 @@ fn ops_05_a_file_for_the_private_half_that_is_there_already_makes_no_key() {
     assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings("")));
 }
 
+/// A stand-in for Tauri's command line: it writes a private half to `file`, and [`PUBLIC`] with
+/// the end of a line to the file of that name with `.pub` after it.
+fn generate(file: &Path) -> Result<(), String> {
+    fs::write(file, "the private half").map_err(|error| error.to_string())?;
+    fs::write(format!("{}.pub", file.display()), format!("{PUBLIC}\n"))
+        .map_err(|error| error.to_string())
+}
+
+#[test]
+fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the_secrets() {
+    for in_a_checkout in [false, true] {
+        let root = Tree::empty();
+        root.write(SETTINGS, &settings(""));
+        let home = Tree::empty();
+        if in_a_checkout {
+            let status = Command::new("git")
+                .args(["init", "--quiet"])
+                .current_dir(home.root())
+                .status()
+                .expect("git runs");
+            assert!(status.success());
+        }
+        let hub = Stand::new(true, None);
+        let mut lines = Vec::new();
+
+        let made = make_through(
+            &generate,
+            &hub,
+            root.root(),
+            &[],
+            Some(home.root()),
+            &mut |line| lines.push(line),
+        );
+
+        assert_eq!(made, Ok(()));
+        assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings(PUBLIC)));
+        let file = home.root().join("com.acme.notes-updates.key");
+        assert_eq!(
+            hub.asked.borrow()[0],
+            (KEY_SECRET.to_owned(), Some(file.clone()))
+        );
+        assert_eq!(hub.asked.borrow().len(), 2);
+        let all = lines.join("\n");
+        assert!(
+            all.contains(&format!("The private half is {}.", file.display())),
+            "{all}"
+        );
+        assert_eq!(
+            all.contains("the file is inside a git checkout"),
+            in_a_checkout,
+            "{all}"
+        );
+    }
+}
+
 fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), String> {
-    secrets_through(hub, root, &arguments(named), Some(home), &mut |_| {})
+    secrets_through(hub, root, &owned(named), Some(home), &mut |_| {})
 }
 
 #[test]
@@ -282,6 +377,22 @@ fn ops_05_settings_with_no_key_or_a_file_that_is_not_there_set_nothing() {
 }
 
 #[test]
+fn ops_05_settings_that_are_no_json_set_nothing_and_fail_with_why() {
+    let (root, home, file) = made(PUBLIC, None);
+    root.write(SETTINGS, "no settings");
+    let hub = Stand::new(true, None);
+    let named = file.display().to_string();
+
+    let failed = again(&hub, root.root(), &[&named], home.root()).unwrap_err();
+
+    assert!(
+        failed.starts_with(&format!("{SETTINGS}: ")) && failed.ends_with("at line 1 column 2"),
+        "{failed}"
+    );
+    assert!(hub.asked.borrow().is_empty());
+}
+
+#[test]
 fn ops_05_secrets_that_are_not_both_set_fail_the_task() {
     let (root, home, _file) = made(PUBLIC, None);
 
@@ -311,4 +422,6 @@ fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_outside() {
         named,
         checkout.root().canonicalize().expect("the directory")
     );
+    let elsewhere = Tree::empty();
+    assert_eq!(checkout_around(elsewhere.root()), None);
 }

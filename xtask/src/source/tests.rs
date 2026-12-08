@@ -142,6 +142,23 @@ fn doc_04_a_hash_starts_a_comment_at_a_line_start_or_after_a_space() {
 }
 
 #[test]
+fn doc_04_a_quote_that_no_later_quote_on_the_line_closes_encloses_nothing() {
+    let text = "run: echo it's ready # ubuntu-latest\nname: Don't wait # TODO\nrun: echo \"a # b\nkey = 'it''s' # c\nrun: echo \"it's\" # d\nrun: echo 'a \" b' # e\nrun: echo \"a\" \"b # f";
+    assert_eq!(
+        comments(Lang::Hash, text),
+        [
+            (1, " ubuntu-latest".to_owned()),
+            (2, " TODO".to_owned()),
+            (3, " b".to_owned()),
+            (4, " c".to_owned()),
+            (5, " d".to_owned()),
+            (6, " e".to_owned()),
+            (7, " f".to_owned())
+        ]
+    );
+}
+
+#[test]
 fn doc_04_a_word_stands_alone() {
     assert!(holds_word("TODO: later", "TODO"));
     assert!(holds_word("a (FIXME)", "FIXME"));

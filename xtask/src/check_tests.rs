@@ -26,7 +26,14 @@ const VITE_CONFIG: &str = "vite.config.ts";
 
 /// The names that the check refuses wherever they stand in the code of [`VITE_CONFIG`]: settings
 /// whose values it doesn't read.
-const VITE_CONFIG_REFUSED: [&str; 5] = ["exclude", "dir", "root", "projects", "typecheck"];
+const VITE_CONFIG_REFUSED: [&str; 6] = [
+    "exclude",
+    "dir",
+    "root",
+    "projects",
+    "typecheck",
+    "includeSource",
+];
 
 /// The start of the names of the files directly in the repository's root that the check refuses:
 /// settings of vitest that it doesn't read.

@@ -17,18 +17,26 @@ use crate::failure::Failure;
 /// file doesn't mark `"dev": true`. The build of the window fails where its bundle holds code
 /// of any other, as `vite.config.ts` says.
 pub struct Package {
+    /// The package's path in the lock file, which is its folder from the root, such as
+    /// `node_modules/b/node_modules/a`.
+    pub path: String,
+    /// The package's name: what follows the last `node_modules/` of its path.
     pub name: String,
+    /// The package's `version`, as the lock file gives it.
     pub version: String,
     /// The package's `license`, as the lock file gives it, or nothing.
     pub license: Option<String>,
 }
 
 /// The licenses that the list of `file` allows: the strings of the array that follows `key`,
-/// which starts on the line `key = [` and ends at the next `]`.
+/// which starts on the line `key = [` and ends at the next line that is `]` alone, with one string
+/// on each line between, as `"MIT",`, beside empty lines and lines that start with `#`. Each line
+/// is read without the whitespace around it.
 ///
 /// # Errors
 ///
-/// Fails where `file` can't be read, or holds no such array.
+/// Fails where `file` can't be read, where it holds no line `key = [`, or no line `]` after it,
+/// and where a line between is none of those that it reads.
 pub fn list_of(root: &Path, file: &str, key: &str) -> Result<BTreeSet<String>, String> {
     let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;
     let opens = format!("{key} = [");
@@ -80,11 +88,13 @@ pub fn list_of_the_rule(root: &Path) -> Result<BTreeSet<String>, String> {
         .collect())
 }
 
-/// The packages of `package-lock.json` that the file doesn't mark `"dev": true`.
+/// The packages of `package-lock.json` that the file doesn't mark `"dev": true`, but for the
+/// repository's own, whose path is empty.
 ///
 /// # Errors
 ///
-/// Fails where the file can't be read, or is no lock file of the form that npm writes.
+/// Fails where the file can't be read, where it is no JSON or holds no object `packages`, and
+/// where a package of it has no `version` that is a text.
 pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
     let file = "package-lock.json";
     let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;
@@ -107,6 +117,7 @@ pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
             .as_str()
             .ok_or_else(|| format!("{file}: {path} has no version"))?;
         packages.push(Package {
+            path: path.clone(),
             name,
             version: version.to_owned(),
             license: package["license"].as_str().map(str::to_owned),
@@ -116,21 +127,32 @@ pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
 }
 
 /// Whether `expression` is a license of `list`, or a choice between licenses of which one is:
-/// identifiers joined by ` OR `, with or without one pair of brackets around the whole.
+/// identifiers joined by ` OR `, with or without a `(` before the first and a `)` after the
+/// last. An identifier is a text of ASCII letters, digits, `.`, `-` and `+`, so an expression
+/// with any other text among its identifiers, such as another bracket or ` AND `, is refused.
 fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
     let choices = expression
         .strip_prefix('(')
         .and_then(|rest| rest.strip_suffix(')'))
         .unwrap_or(expression);
-    choices.split(" OR ").any(|license| list.contains(license))
+    let licenses: Vec<&str> = choices.split(" OR ").collect();
+    let identifier = |license: &&str| {
+        !license.is_empty()
+            && license
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b".-+".contains(&byte))
+    };
+    licenses.iter().all(identifier) && licenses.iter().any(|license| list.contains(*license))
 }
 
 /// Checks the lists and the window's packages, and gives each failure.
 ///
-/// It fails where the list of `deny.toml` is not the list of CODE-11, where the list of
-/// `about.toml` is not the list of `deny.toml`, and for each package of [`packages`] whose
-/// `license` is missing or is no license or choice of licenses that [`allowed`] reads as on the
-/// list.
+/// It fails where a list can't be read, as [`list_of_the_rule`] and [`list_of`] say, and then
+/// checks no package. Otherwise it fails where the list of `deny.toml` is not the list of
+/// CODE-11, where the list of `about.toml` is not the list of `deny.toml`, where
+/// `package-lock.json` can't be read as [`packages`] says, and for each package of [`packages`]
+/// whose `license` is missing or is no license or choice of licenses that [`allowed`] reads as on
+/// the list.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let lists = (
@@ -265,6 +287,26 @@ mod tests {
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
         assert_eq!(check(root.root()).len(), 2);
+    }
+
+    #[test]
+    fn code_11_brackets_that_enclose_less_than_the_whole_or_what_is_no_identifier_fail() {
+        let lock = r#"{"packages": {"": {},
+            "node_modules/a": {"version": "1.0.0", "license": "(Apache-2.0 OR MIT) AND (GPL-3.0 OR AGPL-3.0)"},
+            "node_modules/b": {"version": "1.0.0", "license": "MIT OR (GPL-3.0)"},
+            "node_modules/c": {"version": "1.0.0", "license": "((MIT))"},
+            "node_modules/d": {"version": "1.0.0", "license": "MIT OR GPL-3.0 WITH Classpath-exception-2.0"},
+            "node_modules/e": {"version": "1.0.0", "license": "(MIT OR GPL-3.0"}}}"#;
+        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
+
+        let failures = check(root.root());
+
+        assert_eq!(failures.len(), 5, "{failures:?}");
+        let allowed_too = r#"{"packages": {"": {},
+            "node_modules/a": {"version": "1.0.0", "license": "(GPL-3.0 OR MIT)"},
+            "node_modules/b": {"version": "1.0.0", "license": "GPL-2.0+ OR Apache-2.0"}}}"#;
+        let root = repository("MIT and Apache-2.0", TWO, TWO, allowed_too);
+        assert_eq!(check(root.root()), Vec::new());
     }
 
     #[test]

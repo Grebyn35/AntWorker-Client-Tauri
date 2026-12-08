@@ -96,3 +96,15 @@ fn doc_01_a_phrase_or_a_date_in_code_or_in_code_font_or_inside_a_word_passes() {
     );
     assert_failures(&run(&tree), &[]);
 }
+
+#[test]
+fn doc_01_a_date_beside_a_letter_of_no_ascii_fails() {
+    let tree = Tree::empty();
+    tree.write("src-tauri/src/a.rs", "// Écrit é2026-01-02é.\nfn a() {}\n");
+    assert_failures(
+        &run(&tree),
+        &[
+            "src-tauri/src/a.rs:1: a comment holds a date: a comment says what is, and git holds when it was written (DOC-01)",
+        ],
+    );
+}

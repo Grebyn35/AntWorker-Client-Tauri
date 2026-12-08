@@ -44,7 +44,7 @@ The first list that was made from that template took its groups and its largest 
 | `release`, and the two tasks by which CI publishes and releases | `just release`, and the release job's four tasks |
 | `verify-release` | `just release-check`, in the release job, which installs and starts each system's installer before anything is published. The release job also checks each package's signature before it publishes, and an installed app checks each update |
 | The fourteen tasks that operate a server | None: the client has no server |
-| The task that removes the build's directory beyond a size | The same, before each task that OPS-06 names, at a size of the client's own |
+| The task that removes the build's directory beyond a size | The same, before each of the seven tasks that OPS-06 names as bounding it, at a size of the client's own |
 | The weekly scan of what is published | The plan's last step, whose line is Advisories between pushes |
 | The weekly list of the vulnerabilities in other makers' images | None: the client runs no image of another maker |
 

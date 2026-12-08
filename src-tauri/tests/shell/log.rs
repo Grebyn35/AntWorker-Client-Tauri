@@ -115,8 +115,12 @@ fn shell_005_where_the_file_cant_be_opened_each_line_is_on_the_standard_output_a
     std::fs::remove_file(&directory).expect("what took the directory's place goes");
 
     send_line(&started, "window.later");
+    send_line(&started, "window.last");
 
-    assert_eq!(events_printed(&started, 4)[3], "window.later");
+    assert_eq!(
+        events_printed(&started, 5)[3..],
+        ["window.later", "window.last"]
+    );
     assert!(!directory.exists(), "no line went to a file");
 }
 
@@ -142,8 +146,12 @@ fn shell_005_once_a_write_to_the_file_failed_each_line_is_on_the_standard_output
     // The file could be made again now, so a line that went to it would show.
     std::fs::remove_dir(started.log_file()).expect("the directory in the file's place goes");
     send_line(&started, "window.second");
+    send_line(&started, "window.third");
 
-    assert_eq!(events_printed(&started, 5)[4], "window.second");
+    assert_eq!(
+        events_printed(&started, 6)[4..],
+        ["window.second", "window.third"]
+    );
     assert!(!started.log_file().exists(), "no line went to the file");
 }
 
@@ -160,11 +168,20 @@ fn shell_005_once_the_oldest_lines_cant_go_each_line_is_on_the_standard_output_a
         events_printed(&started, 3),
         ["app.started", "update.off", "log.file_stopped"]
     );
-    let in_file = started.log_lines();
-    assert!(
-        in_file.iter().all(|line| line["event"] != "update.off"),
-        "the line after the one that couldn't go is not in the file"
+    send_line(&started, "window.later");
+    send_line(&started, "window.last");
+
+    assert_eq!(
+        events_printed(&started, 5)[3..],
+        ["window.later", "window.last"]
     );
+    let in_file = started.log_lines();
+    for event in ["update.off", "window.later", "window.last"] {
+        assert!(
+            in_file.iter().all(|line| line["event"] != event),
+            "{event} is not in the file"
+        );
+    }
 }
 
 #[test]
@@ -326,6 +343,22 @@ fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fai
 }
 
 #[test]
+fn shell_008_a_message_of_the_codes_own_is_cut_to_256_characters() {
+    let started = start_alone(quiet());
+
+    let panicked = std::thread::spawn(|| {
+        panic!(
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        )
+    })
+    .join();
+
+    assert!(panicked.is_err());
+    let line = started.wait_for_line("shell.panicked");
+    assert_eq!(line["message"], "x".repeat(256));
+}
+
+#[test]
 fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
     let started = start_alone(quiet());
     let name = String::from("Olivia Owner");
@@ -356,14 +389,18 @@ fn shell_009_a_line_of_the_windows_logger_is_in_the_log_as_the_windows() {
 }
 
 #[test]
-fn shell_009_a_line_at_each_level_is_taken() {
+fn shell_009_a_line_at_each_level_and_with_each_kind_of_character_is_taken() {
     let started = start(quiet());
 
     for level in ["info", "warn", "error"] {
-        let event = format!("window.{level}");
-        let line = json!({ "line": { "level": level, "event": event, "values": {} } });
+        // An event and a name of each kind of character that the shell takes.
+        let event = format!("window.{level}_2");
+        let line =
+            json!({ "line": { "level": level, "event": event, "values": { "kind_9.z": "v" } } });
         assert_eq!(started.command("log", line), Ok(Value::Null), "{level}");
-        assert_eq!(started.wait_for_line(&event)["level"], level);
+        let written = started.wait_for_line(&event);
+        assert_eq!(written["level"], level);
+        assert_eq!(written["kind_9.z"], "v");
     }
 }
 

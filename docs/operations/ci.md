@@ -14,7 +14,9 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 | `product` | What a product does once, at its start: its name, and the key of its updates ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
 
-A task that reads the repository's files runs a check of the program in `xtask/`. Each check says, in the comment above it in that program, what it reads and what it fails on.
+`just fmt` formats the code of both halves as `just checks` holds it. `just build` builds this system's installer, with the license notices in it (CODE-12), as `just update-check` builds its own, and where the environment holds no `TAURI_SIGNING_PRIVATE_KEY`, which only the key's holder has, it says so and builds the installer without the package that the updater installs (OPS-01). The release job builds a release's installers by a task of its own ([Releases](releases.md)).
+
+`just check-repository` runs the checks of the program in `xtask/` that read the repository's files, and `just licenses` runs that program's check of the licenses after `cargo deny`. Each check says, in the comment above it in that program, what it reads and what it fails on.
 
 ## The checks
 
@@ -50,7 +52,7 @@ just dev
 
 After a pull that moved a tool's version in the `justfile`, or `package-lock.json`, the machine is behind what the repository pins. `just dev` and `just checks` then fail before they do anything else, but for the bound that `just dev` puts on the build's directory first: they name what is behind, and `just setup`, which installs it again (OPS-02).
 
-The tasks that OPS-06 names keep the build's directory, `target/`, within a size: past it, the next of them removes the directory, and builds afresh.
+The seven tasks that OPS-06 names as bounding the build's directory, `target/`, keep it within a size: past it, the next of them removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
 
@@ -72,7 +74,7 @@ A newer push to a pull request replaces its run. A run on `main` that has starte
 
 A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
 
-The tests of the three levels are where [the architecture](../architecture.md#tests) says. The app tests run one at a time: they share the display that the tests bring on Linux, the loopback port that their settings ask for updates, the driver's port where they read the window through it, and on macOS and on Windows the one place of the log that the system gives the tests' identifier (SHELL-006). The ones that read the window through a driver run on Linux alone (ADR-0021).
+The tests of the three levels are where [the architecture](../architecture.md#tests) says. The shell tests run one at a time, since each app that a test starts puts every panic of the process into its log, so a test that fails would put a line into the log of each app that ran beside it. The app tests run one at a time too: they share the display that the tests bring on Linux, the loopback port that their settings ask for updates, the driver's port where they read the window through it, and on macOS and on Windows the one place of the log that the system gives the tests' identifier (SHELL-006). The ones that read the window through a driver run on Linux alone (ADR-0021).
 
 `just dev-check` starts `just dev`, waits until the app's log names its start, fails unless the development server answers then, and ends both.
 

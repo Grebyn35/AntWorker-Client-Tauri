@@ -35,16 +35,22 @@ struct Declared {
     line: usize,
 }
 
-/// Fails, with each failure of reading the manifests ([`declared`]):
-/// - on each dependency that a crate's manifest, a file named `Cargo.toml` other than
-///   [`WORKSPACE`], declares in a table of [`TABLES`], whose name, with `_` for each `-`, no
-///   Rust file of the crate's directory names ([`names`]), or, for one of `build-dependencies`,
-///   no [`BUILD`] of that directory;
+/// Fails where the repository's files can't be found ([`walk::files`]), with that failure alone,
+/// and otherwise on each file that it reads and can't read as text ([`walk::read`]): each crate's
+/// manifest, a file named `Cargo.toml` other than [`WORKSPACE`], each file whose name ends with
+/// `.rs` in the directory of a crate whose manifest it read, [`WORKSPACE`], [`PACKAGE`], and,
+/// where [`PACKAGE`]'s `dependencies` are an object, each file of [`WINDOW`] whose name ends with
+/// `.ts` and not with `.test.ts`. It fails, too, on each line of the manifests that [`declared`]
+/// fails on, and:
+/// - on each dependency that a crate's manifest declares in a table of [`TABLES`], whose name,
+///   with `_` for each `-`, no Rust file of the crate's directory that it read names ([`names`]),
+///   or, for one of `build-dependencies`, no [`BUILD`] of that directory;
 /// - on each dependency of [`WORKSPACE`]'s table [`WORKSPACE_TABLE`] that no crate's manifest
 ///   declares in a table of [`TABLES`];
 /// - where [`PACKAGE`] is no JSON, or its `dependencies` are no object, and on each package of
 ///   its `dependencies` that no file of [`WINDOW`] whose name ends with `.ts` and not with
-///   `.test.ts` imports: no string of its code is the package's name, or starts with it and `/`.
+///   `.test.ts`, of those it read, imports: no string of its code is the package's name, or starts
+///   with it and `/`.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -77,14 +83,16 @@ fn crate_dependencies(
         Err(failure) => return vec![failure],
     };
     let (dependencies, mut failures) = declared(manifest, &text, &TABLES);
-    let code: Vec<(&str, Vec<Token>)> = files
+    let mut code: Vec<(&str, Vec<Token>)> = Vec::new();
+    for path in files
         .iter()
         .filter(|path| path.starts_with(&dir) && path.ends_with(".rs"))
-        .filter_map(|path| {
-            let text = walk::read(root, path).ok()?;
-            Some((path.as_str(), source::lex(Lang::Rust, &text).tokens))
-        })
-        .collect();
+    {
+        match walk::read(root, path) {
+            Ok(text) => code.push((path.as_str(), source::lex(Lang::Rust, &text).tokens)),
+            Err(failure) => failures.push(failure),
+        }
+    }
     let build = format!("{dir}{BUILD}");
     for dependency in dependencies {
         taken.push(dependency.name.clone());
@@ -151,19 +159,25 @@ fn window(root: &Path, files: &[String]) -> Vec<Failure> {
     let Some(dependencies) = dependencies else {
         return vec![Failure::file(PACKAGE, "`dependencies` is no object")];
     };
-    let strings: Vec<String> = files
-        .iter()
-        .filter(|path| {
-            path.starts_with(WINDOW) && path.ends_with(".ts") && !path.ends_with(".test.ts")
-        })
-        .filter_map(|path| walk::read(root, path).ok())
-        .flat_map(|text| source::lex(Lang::TypeScript, &text).tokens)
-        .filter_map(|token| match token.kind {
-            Kind::Str(text) => Some(text),
-            _ => None,
-        })
-        .collect();
-    dependencies
+    let mut failures = Vec::new();
+    let mut strings: Vec<String> = Vec::new();
+    for path in files.iter().filter(|path| {
+        path.starts_with(WINDOW) && path.ends_with(".ts") && !path.ends_with(".test.ts")
+    }) {
+        match walk::read(root, path) {
+            Ok(text) => strings.extend(
+                source::lex(Lang::TypeScript, &text)
+                    .tokens
+                    .into_iter()
+                    .filter_map(|token| match token.kind {
+                        Kind::Str(text) => Some(text),
+                        _ => None,
+                    }),
+            ),
+            Err(failure) => failures.push(failure),
+        }
+    }
+    let unimported = dependencies
         .keys()
         .filter(|name| {
             !strings.iter().any(|text| {
@@ -180,24 +194,28 @@ fn window(root: &Path, files: &[String]) -> Vec<Failure> {
                     "`{name}` of `dependencies` is a package that no file of the window's code imports (CODE-10)"
                 ),
             )
-        })
-        .collect()
+        });
+    failures.extend(unimported);
+    failures
 }
 
 /// The dependencies that the tables of `tables` declare in `text`, the manifest at `path`, and a
 /// failure for each line of them that the check doesn't read.
 ///
 /// A line whose text, trimmed, starts with `[` starts a table, which goes on to the next such
-/// line. The table's name is the line's text before its comment, if it holds one, as
-/// [`source::hash_comment_start`] finds it, trimmed, without each `[` at its start and each `]` at
-/// its end, and trimmed again. In a table of `tables`, each line whose text, trimmed, is neither
-/// empty nor starts with `#` declares the dependency whose name is its text up to its first `=` or
-/// `.`, trimmed: a name of letters, digits, `-` and `_`. The check fails:
+/// line. Its header is the line's text before its comment, if it holds one, as
+/// [`source::hash_comment_start`] finds it, trimmed. The table's name is the header without the
+/// `[[` at its start and the `]]` at its end, where it starts with `[[`, and otherwise without the
+/// one `[` at its start and the one `]` at its end, trimmed. In a table of `tables`, each line
+/// whose text, trimmed, is neither empty nor starts with `#` declares the dependency whose name
+/// is its text up to its first `=` or `.`, trimmed: a name of letters and digits of ASCII, `-`
+/// and `_`. The check fails:
 /// - on a line of such a table whose name is no such name, such as a line that goes on from the
 ///   one before it;
-/// - on a line that starts a table whose text before its comment, trimmed, doesn't end with `]`,
-///   such as `[dependencies]# a comment`, where no space or tab stands before the `#`, or whose
-///   table's name holds `[` or `]`;
+/// - on a line that starts a table whose header doesn't end with `]`, such as
+///   `[dependencies]# a comment`, where no space or tab stands before the `#`, or with `]]` where
+///   it starts with `[[`, or whose table's name holds `[` or `]`, such as `[dependencies[]` or
+///   `[]dependencies]`;
 /// - on a table whose name holds a part, between `.`, that ends with `dependencies` once it is
 ///   trimmed and each `"` and `'` at its ends is cut, and that is none of [`TABLES`] and
 ///   [`WORKSPACE_TABLE`], such as `[target.'cfg(windows)'.dependencies]`, `["dependencies"]` or
@@ -214,15 +232,25 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
             let header = source::hash_comment_start(line)
                 .map_or(line, |at| &line[..at])
                 .trim();
-            let name = header.trim_matches(|c| c == '[' || c == ']').trim();
-            if !header.ends_with(']') || name.contains(['[', ']']) {
+            let name = header
+                .strip_prefix("[[")
+                .map_or_else(
+                    || {
+                        header
+                            .strip_prefix('[')
+                            .and_then(|rest| rest.strip_suffix(']'))
+                    },
+                    |rest| rest.strip_suffix("]]"),
+                )
+                .map(str::trim);
+            let Some(name) = name.filter(|name| !name.contains(['[', ']'])) else {
                 failures.push(Failure::at(
                     path,
                     number,
-                    "a table's line that the check doesn't read: it reads `[name]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)",
+                    "a table's line that the check doesn't read: it reads `[name]` or `[[name]]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)",
                 ));
                 continue;
-            }
+            };
             let known = TABLES.contains(&name) || name == WORKSPACE_TABLE;
             let of_dependencies = name.split('.').any(|part| {
                 part.trim()

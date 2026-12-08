@@ -76,9 +76,14 @@ pub fn lines(failures: &[Failure]) -> Vec<String> {
 pub fn assert_failures(failures: &[Failure], expected: &[&str]) {
     let mut got = lines(failures);
     got.sort();
-    let mut want: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
+    let mut want = owned(expected);
     want.sort();
     assert_eq!(got, want);
+}
+
+/// `texts` as `String`s, the form in which a task takes its arguments.
+pub fn owned(texts: &[&str]) -> Vec<String> {
+    texts.iter().map(|text| (*text).to_owned()).collect()
 }
 
 /// The architecture decision record (ADR) of [`REPOSITORY`]: ADR-0001, accepted.
