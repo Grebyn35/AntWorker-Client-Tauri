@@ -103,7 +103,8 @@ path = "LICENSE"
 checksum = "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2"
 
 # The packages of webview2-com, webview2-com-sys and webview2-com-macros hold no text of their
-# license. Their repository's LICENSE holds it, with its notice.
+# license. Their repository's LICENSE holds it, with its notice. The package of webview2-com-sys
+# also carries Microsoft's WebView2 loader, whose license xtask/src/notices/carried.rs adds.
 [webview2-com.clarify]
 license = "MIT"
 

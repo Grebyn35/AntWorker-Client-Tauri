@@ -2,8 +2,9 @@
 //! licenses read.
 //!
 //! The crates' licenses are `cargo deny`'s to check, against the list in `deny.toml`. This
-//! check holds that list to the rule's own, holds `about.toml`'s list to it, and checks the
-//! packages whose code may reach the window's bundle against it.
+//! check holds that list to the rule's own, holds `about.toml`'s list to it, and checks against
+//! it the packages whose code may reach the window's bundle, and the parts that a crate carries
+//! under a license of their own, as `xtask/src/notices/carried.rs` lists them.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -12,6 +13,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::failure::Failure;
+use crate::notices::carried::{CARRIED, Carried};
 
 /// A package of `package-lock.json` whose code may reach the window's bundle: one that the
 /// file doesn't mark `"dev": true`. The build of the window fails where its bundle holds code
@@ -150,10 +152,15 @@ fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
 /// It fails where a list can't be read, as [`list_of_the_rule`] and [`list_of`] say, and then
 /// checks no package. Otherwise it fails where the list of `deny.toml` is not the list of
 /// CODE-11, where the list of `about.toml` is not the list of `deny.toml`, where
-/// `package-lock.json` can't be read as [`packages`] says, and for each package of [`packages`]
+/// `package-lock.json` can't be read as [`packages`] says, for each package of [`packages`]
 /// whose `license` is missing or is no license or choice of licenses that [`allowed`] reads as on
-/// the list.
+/// the list, and for each part of [`CARRIED`] as [`carried_off_the_list`] says.
 pub fn check(root: &Path) -> Vec<Failure> {
+    check_against(root, &CARRIED)
+}
+
+/// The check of [`check`], with `carried` for the parts that a crate carries.
+fn check_against(root: &Path, carried: &[Carried]) -> Vec<Failure> {
     let mut failures = Vec::new();
     let lists = (
         list_of_the_rule(root),
@@ -214,7 +221,26 @@ pub fn check(root: &Path) -> Vec<Failure> {
         }
         Err(error) => failures.push(Failure::file(lock, error)),
     }
+    failures.extend(carried_off_the_list(carried, &list));
     failures
+}
+
+/// A failure for each of `carried` whose `license` is no license or choice of licenses that
+/// [`allowed`] reads as on `list`.
+fn carried_off_the_list(carried: &[Carried], list: &BTreeSet<String>) -> Vec<Failure> {
+    carried
+        .iter()
+        .filter(|part| !allowed(part.license, list))
+        .map(|part| {
+            Failure::file(
+                "xtask/src/notices/carried.rs",
+                format!(
+                    "{}, which {} carries, is under `{}`, which is not on the list of CODE-11",
+                    part.part, part.carrier, part.license
+                ),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -240,6 +266,30 @@ mod tests {
     const TWO: &str = "    \"MIT\",\n    \"Apache-2.0\",\n";
     const NO_PACKAGES: &str = r#"{"packages": {"": {}}}"#;
 
+    /// A part that the crate `w` carries, under `license`.
+    fn carried(license: &'static str) -> Carried {
+        Carried {
+            part: "w.lib, the part of w",
+            carrier: "w",
+            version: "1.0.0",
+            license,
+            source: "w's own page",
+            file: "licenses/w.txt",
+        }
+    }
+
+    #[test]
+    fn code_11_a_part_that_a_crate_carries_under_a_license_off_the_list_fails() {
+        let root = repository("MIT and Apache-2.0", TWO, TWO, NO_PACKAGES);
+
+        let failures = check_against(root.root(), &[carried("GPL-3.0"), carried("MIT")]);
+
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        let failure = format!("{:?}", failures[0]);
+        assert!(failure.contains("w.lib, the part of w"), "{failure}");
+        assert!(failure.contains("GPL-3.0"), "{failure}");
+    }
+
     #[test]
     fn code_11_lists_that_agree_and_packages_on_the_list_pass() {
         let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "MIT"},
@@ -247,7 +297,7 @@ mod tests {
             "node_modules/c": {"version": "3.0.0", "license": "GPL-3.0", "dev": true}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        assert_eq!(check(root.root()), Vec::new());
+        assert_eq!(check_against(root.root(), &[]), Vec::new());
     }
 
     #[test]
@@ -255,7 +305,7 @@ mod tests {
         let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "GPL-3.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        let failures = check(root.root());
+        let failures = check_against(root.root(), &[]);
 
         assert_eq!(failures.len(), 1);
         assert!(
@@ -269,7 +319,7 @@ mod tests {
         let lock = r#"{"packages": {"": {}, "node_modules/@scope/a": {"version": "1.0.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        let failures = check(root.root());
+        let failures = check_against(root.root(), &[]);
 
         assert_eq!(
             failures,
@@ -286,7 +336,7 @@ mod tests {
             "node_modules/b": {"version": "1.0.0", "license": "MIT-0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        assert_eq!(check(root.root()).len(), 2);
+        assert_eq!(check_against(root.root(), &[]).len(), 2);
     }
 
     #[test]
@@ -299,14 +349,14 @@ mod tests {
             "node_modules/e": {"version": "1.0.0", "license": "(MIT OR GPL-3.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
 
-        let failures = check(root.root());
+        let failures = check_against(root.root(), &[]);
 
         assert_eq!(failures.len(), 5, "{failures:?}");
         let allowed_too = r#"{"packages": {"": {},
             "node_modules/a": {"version": "1.0.0", "license": "(GPL-3.0 OR MIT)"},
             "node_modules/b": {"version": "1.0.0", "license": "GPL-2.0+ OR Apache-2.0"}}}"#;
         let root = repository("MIT and Apache-2.0", TWO, TWO, allowed_too);
-        assert_eq!(check(root.root()), Vec::new());
+        assert_eq!(check_against(root.root(), &[]), Vec::new());
     }
 
     #[test]
@@ -314,7 +364,7 @@ mod tests {
         let more = "    \"MIT\",\n    \"Apache-2.0\",\n    \"GPL-3.0\",\n";
         let root = repository("MIT and Apache-2.0", more, TWO, NO_PACKAGES);
 
-        let failures = check(root.root());
+        let failures = check_against(root.root(), &[]);
 
         assert_eq!(failures.len(), 2, "{failures:?}");
         assert!(

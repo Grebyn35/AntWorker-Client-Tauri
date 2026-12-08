@@ -7,6 +7,9 @@
 //! those of the packages whose code may reach the window's bundle, from the files of each
 //! package's own folder, the path that `package-lock.json` gives it: the build of the window
 //! fails where its bundle holds code of any other, as `vite.config.ts` says.
+//!
+//! `shell.txt` ends with the license texts of the parts that a crate carries under a license of
+//! their own, which the repository holds, as [`carried`] says.
 
 use std::fs;
 use std::path::Path;
@@ -14,13 +17,17 @@ use std::process::Command;
 
 use crate::licenses::packages;
 
+pub mod carried;
+
 /// Writes the two files.
 ///
 /// # Errors
 ///
 /// Fails, with what failed, where `target/notices/` can't be made, where `cargo about` can't run
-/// or fails, where `shell.txt` can't be read or holds a text of [`PLACEHOLDERS`], as
-/// [`without_placeholders`] says, where `package-lock.json` can't be read as [`packages`] says,
+/// or fails, where `shell.txt` can't be read, where the parts that a crate carries can't be added
+/// to it, as [`carried::with_carried`] says, where it then holds a text of [`PLACEHOLDERS`], as
+/// [`without_placeholders`] says, or can't be written again, where `package-lock.json` can't be
+/// read as [`packages`] says,
 /// where a package's folder can't be read or holds no file whose name starts with `LICENSE`,
 /// `LICENCE`, `COPYING` or `NOTICE`, in any case, where such a file can't be read as text, and
 /// where `window.txt` can't be written.
@@ -44,7 +51,11 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     }
     fs::read_to_string(&shell)
         .map_err(|error| error.to_string())
-        .and_then(|notices| without_placeholders(&notices))
+        .and_then(|notices| carried::with_carried(&notices, &carried::CARRIED, root))
+        .and_then(|notices| {
+            without_placeholders(&notices)?;
+            fs::write(&shell, notices).map_err(|error| error.to_string())
+        })
         .map_err(|error| format!("{}: {error}", shell.display()))?;
     let window = directory.join("window.txt");
     fs::write(&window, of_the_window(root)?)

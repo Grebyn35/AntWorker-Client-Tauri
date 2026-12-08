@@ -45,6 +45,11 @@ fn code_12_the_installed_app_holds_the_notices_of_the_crates_and_of_the_packages
         "the notices say where a crate's source is had"
     );
     assert!(
+        shell.contains("Crates:\n  webview2-com-sys ")
+            && shell.contains("Copyright (C) Microsoft Corporation."),
+        "the notices hold the license of the WebView2 loader that a crate carries"
+    );
+    assert!(
         window.contains("==== @tauri-apps/api "),
         "the notices name the package of the bridge"
     );

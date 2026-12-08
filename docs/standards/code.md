@@ -92,7 +92,7 @@ Each installer holds, in the app that it installs, the license text and the noti
 - Why: each of those licenses lets the part be passed on only with its text and its notices (ADR-0017).
 - Check: `ci: app-test`, `ci: update-check`, `test`, and `review`.
   - `ci: app-test`: the build of the window fails where its bundle holds a module that is neither a file of the window's own nor one of a package whose notices the installed app carries, as `vite.config.ts` says.
-  - `ci: update-check`: the notices of the crates fail where a license's text holds a placeholder in place of its copyright line, as `xtask/src/notices.rs` says.
+  - `ci: update-check`: the notices of the crates fail where a license's text holds a placeholder in place of its copyright line, and where a crate that carries a part under a license of its own is at another version than the one whose part's license the repository holds, as `xtask/src/notices.rs` says.
   - `test`: the notices that each installed app holds.
   - `review`: the rest.
 
