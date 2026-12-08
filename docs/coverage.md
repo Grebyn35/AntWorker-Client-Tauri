@@ -66,7 +66,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | An upload, and a body that is too large | [On the device](plan.md#on-the-device): Files. UI-06 for `request.payload_too_large` |
 | A signed URL | UI-06 for `request.signed_url_expired` |
 | The stream, its frames and `Last-Event-ID` | [On the device](plan.md#on-the-device): The stream. ARCH-07, ARCH-13 |
-| Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. SEC-11. What a span and a metric of the client are, and their names: step 7 |
+| Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. SEC-11. What a span and a metric of the client are, and their names: step 5 |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | What a newer contract adds within its version | ARCH-07. The plan's line A newer contract of [With the repository](plan.md#with-the-repository): step 5 |
 | The device's name, its ID and the device tokens | [On the device](plan.md#on-the-device): The device's name and ID. Which device token goes with a sign-in once the device holds more than one: step 5 |
