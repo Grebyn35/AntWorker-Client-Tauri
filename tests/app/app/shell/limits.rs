@@ -29,12 +29,14 @@ fn shell_002_no_text_is_run_as_code() {
     let app = App::built();
     let driver = Driver::start(&app);
 
+    // A timer runs after each timer of the same delay that was set before it, so the text's own
+    // timer has run, or been refused, when the last one calls `done`.
     let ran = driver.run_until_done(
         "const tried = [];
          try { eval('window.evalRan = true'); } catch (refused) { tried.push(refused.name); }
          try { new Function('window.functionRan = true')(); } catch (refused) { tried.push(refused.name); }
          try { setTimeout('window.timeoutRan = true', 0); } catch (refused) { tried.push(refused.name); }
-         setTimeout(() => done([window.evalRan === true, window.functionRan === true, window.timeoutRan === true, tried]), 200);",
+         setTimeout(() => done([window.evalRan === true, window.functionRan === true, window.timeoutRan === true, tried]), 0);",
     );
 
     assert_eq!(ran[0], json!(false));
@@ -59,7 +61,6 @@ fn shell_003_the_page_loads_nothing_from_an_address_outside_the_app() {
            Object.assign(made, more);
            made.setAttribute(attribute, address + '/' + name);
            document.body.append(made);
-           setTimeout(() => settle(name + ' silent'), 1500);
          }});
          tries.push(element('script', 'src', {{}}));
          tries.push(element('img', 'src', {{}}));
