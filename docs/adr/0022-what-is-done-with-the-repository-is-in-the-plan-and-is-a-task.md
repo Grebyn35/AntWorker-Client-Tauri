@@ -148,4 +148,4 @@ Whether the `.AppImage` carries a signature of its own, beside the updater's, is
 
 ## Status
 
-Proposed.
+Accepted.
