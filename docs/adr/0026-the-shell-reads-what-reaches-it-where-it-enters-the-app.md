@@ -15,7 +15,7 @@ The alternatives were:
 
 ## Decision
 
-- **The shell parses each answer of the API whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09). What doesn't parse is a failure of the kind that ARCH-05 gives an answer that the copy doesn't document. What an answer means for a screen stays the window's.
+- **The shell parses each answer of the API whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09). An answer that doesn't parse is a failure of the kind that ARCH-05 gives an answer that the copy doesn't document. A frame is read as ARCH-07 says, so one whose name the copy doesn't list is dropped, and one that the copy lists and that doesn't parse is a failure that the spec of the stream's area answers (DOC-14). What an answer means for a screen stays the window's.
 - **The build keeps Tauri's default pattern for what passes between the halves,** with no page of the app's own that checks the window's messages: the shell grants each command by its name (SEC-04), and parses what each one is sent (SEC-09).
 
 ## Consequences

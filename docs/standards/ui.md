@@ -15,7 +15,7 @@ A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, 
 - Check: `review`.
 
 ### UI-03 What a person reads is the client's own words, kept apart from its code
-The words of a screen are the client's own. Each is kept in its area's words, and the code that shows it reads it through the one function for words, in `src/components/`, and writes out no word itself. The exception is the plain line that says an update is ready (UI-02), whose words are in its own code. What a screen shows beside its words is data: what the API gave, such as a person's name or a provider's name, what the device or the build gave, such as a file's name or the product's name, and what the place that serves updates gave, such as an update's version. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
+The words of a screen are the client's own. Each is kept in its area's words, and the code that shows it reads it through the one function for words, in `src/components/`, and writes out no word itself. The page's language is the language that the function's words are in. The exception is the plain line that says an update is ready (UI-02), whose words are in its own code. What a screen shows beside its words is data: what the API gave, such as a person's name or a provider's name, what the device or the build gave, such as a file's name or the product's name, and what the place that serves updates gave, such as an update's version. A screen shows no `title` and no `detail` of a problem, and no `message` of a field error.
 - Why: a screen's words are its boards' words (DOC-14), which the texts of a problem are not, and a product adds a language by giving each area's words in it, with no change to a screen (ADR-0024).
 - Check: `review`.
 
@@ -104,6 +104,6 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 - Check: `review`.
 
 ### UI-12 Dates and times follow the device's region, in one format
-A date or a time reads as the device's region gives it, in the same form in a list, in details and in a field, and so does how far off one is, such as an invitation's end in 6 days, or a wait of 12 minutes before the person can try again. A screen formats each through the one function for it, in `src/components/`, which reads its words through the function for words (UI-03), and not by itself.
+A date or a time reads as the device's region gives it, in the same form in a list, in details and in a field. How far off one is, such as an invitation's end in 6 days, or a wait of 12 minutes before the person can try again, reads in the client's words (UI-03), with its number as the region writes numbers. A screen formats each through the one function for it, in `src/components/`, and not by itself.
 - Why: a date, and a time that is near, read the same wherever they stand (`Desk-01-Window.dc.html`).
 - Check: `review`.

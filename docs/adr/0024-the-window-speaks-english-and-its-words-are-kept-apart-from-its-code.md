@@ -19,7 +19,7 @@ The repository's owner decided it on 2026-12-08.
 
 - **The template ships one language, English,** in the boards' words.
 - **Every word that the window shows is kept apart from the code that shows it:** in its area's words, which the area's code reads through one function, which `components` holds since the components show words of their own too (UI-03).
-- **A product adds a language by giving each area's words in it,** and by choosing in that one function which language shows. No screen changes for it.
+- **A product adds a language by giving each area's words in it,** and by choosing in that one function which language shows, which the page's language follows. No screen changes for it.
 
 ## Consequences
 

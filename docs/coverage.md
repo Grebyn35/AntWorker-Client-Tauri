@@ -92,7 +92,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Pages | Decided by |
 |---|---|
 | `concept/process-model.md`, `concept/Inter-Process Communication/index.mdx`, `concept/Inter-Process Communication/brownfield.md`, `develop/calling-rust.mdx`, `develop/calling-frontend.mdx` | [The two halves](architecture.md#the-two-halves), [What passes between the halves](architecture.md#what-passes-between-the-halves), ARCH-01 |
-| `concept/Inter-Process Communication/isolation.md` | [What passes between the halves](architecture.md#what-passes-between-the-halves): Tauri's default pattern, and not the isolation pattern. SEC-04, SEC-09, ADR-0026 |
+| `concept/Inter-Process Communication/isolation.md` | [What passes between the halves](architecture.md#what-passes-between-the-halves): Tauri's default pattern for what passes between the halves, and not the isolation pattern, in which a page of the app's own checks the window's messages. SEC-04, SEC-09, ADR-0026 |
 | `concept/size.mdx` | The release profile of `Cargo.toml` |
 | `security/index.mdx`, `security/lifecycle.mdx` | The threat model and the map of the security bar (SEC-16) |
 | `security/capabilities.mdx`, `security/permissions.mdx`, `security/scope.mdx`, `security/runtime-authority.mdx`, `learn/Security/capabilities-for-windows-and-platforms.mdx`, `learn/Security/using-plugin-permissions.mdx`, `learn/Security/writing-plugin-permissions.mdx` | SEC-04, and [The code, by area](architecture.md#the-code-by-area): an area's commands, each with a permission of its own |

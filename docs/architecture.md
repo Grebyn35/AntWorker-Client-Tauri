@@ -172,10 +172,10 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |
 | What the person chose on this device | `src-tauri/src/shell/`, the device store, which `navigation` uses for the theme and the folded sidebar, and `workspaces` for the workspace that was open last | `navigation`, and `workspaces` for the workspace that was open last |
-| Files | `src-tauri/src/shell/` | `shell` |
-| The clipboard | `src-tauri/src/shell/` | `shell` |
+| Files | `src-tauri/src/shell/`, and `src/shell/`, which holds the uploads and the downloads under way for each area that has one, with what `Dlg-08-Upload.dc.html` and `App-06-Files-states.dc.html` draw of them | `shell` |
+| The clipboard | `src-tauri/src/shell/`, where the sender makes the public link of a file that a screen copies, from the file's `content_url` and the API's address, which the sender alone holds (ARCH-03) | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |
-| Updates | `src-tauri/src/shell/`, and the line that says an update is ready in `src/shell/` | `shell` for what the app does to update, the plain line, the line that `Desk-04-Update.dc.html` draws under the panel of every screen before the app, and the toast that the board draws where an update can't be put in place. What the board draws of an update in the sidebar and the account menu is `navigation`'s |
+| Updates | `src-tauri/src/shell/`, and the line that says an update is ready in `src/shell/` | `shell` for what the app does to update, the plain line, the line that `Desk-04-Update.dc.html` draws under the panel of every screen before the app, and the toast that the board draws where an update can't be put in place. `shell` gives the window the running version. What the board draws of an update in the sidebar and the account menu is `navigation`'s |
 | The log | `src-tauri/src/shell/`, and the window's logger in `src/shell/` | `shell` |
 | The bridge | `src/shell/` | `shell` |
 | What a shell test stands in for of the system, and the shell's reads of the clock and its waits | `Device`, in `src-tauri/src/shell/` | None: CODE-20 and TEST-03 hold it |
@@ -184,9 +184,10 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The toasts | `src/shell/`, through which an area shows one, in the place that `components` gives the toasts | `shell` for how a toast is shown and for the toast that says there is no connection, and the area whose action or news a toast is for its words (UI-05) |
 | The types that are made from the copy of the contract | `src/contract/` and `src-tauri/src/contract/` | None: ARCH-04 holds them |
 | What the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas | `src/startup/` | `startup` |
-| Which of the start-up screen, the screens before the app and the window's frame shows | The window's composition file, by what `startup` holds ([The session](#the-session)) | `startup` |
+| Which shows, a screen before the app, the start-up screen among them, or the window's frame | The window's composition file, by what `startup` holds ([The session](#the-session)) | `startup` |
 | The open workspace, with its permissions, and whether the person may send an operation there | `src/workspaces/`, with the one function of UI-04 | `workspaces` |
-| The person's own name, email address and picture, which the window's frame shows | `src/profile/`, which the window's composition file gives `navigation` (ARCH-12) | `profile` |
+| The person's own name, email address and the address of their picture, which the window's frame shows, with the picture that `shell` holds | `src/profile/`, which the window's composition file gives `navigation` (ARCH-12) | `profile` |
+| The tabs of the page Members, with the count beside Invitations and the button that invites someone | `src/members/`, to which the window's composition file gives what `invitations` shows in its tab and holds (ARCH-12) | `members`, and `invitations` for its tab, its count and the button |
 | The answers to the general refusals | The areas that UI-06 names, which the composition file of each half joins to the code that sends requests (ARCH-12) | The area that UI-06 names for each |
 | The components, the kit's tokens and the motion classes | `src/components/` (UI-01, UI-02, UI-09) | `components` |
 | What the tests of more than one area share, such as the stand-ins | The directories of support that [Tests](#tests) names | None: TEST-03 and TEST-07 hold it |
