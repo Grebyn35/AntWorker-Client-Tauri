@@ -20,6 +20,7 @@ The alternatives were:
 
 - **The second step holds the foundation:** each mechanism that more than one area stands on, with what it guarantees, the area that holds it and the step that builds it, decided before the fourth step begins. It is listed from fixed lists: the contract's conventions, the general boards of the design, the lists of the coverage map, and the 31 questions of the API's template, as a list of what to ask.
 - **Each decision is written into its home** (DOC-07): a rule, the architecture, the plan, or an architecture decision record. A behavior enters its area's spec with its test (DOC-09), when the step that builds it brings both.
+- **What the first three steps wrote and built is read against the foundation.** A rule, a part of the architecture or of the plan, a spec, or code that doesn't follow a decision of the foundation is rewritten in the second step to follow it, as it would read had the foundation come first, and not patched beside it.
 - **A working session that meets a question of the foundation that these documents don't answer** settles it first, in a change of its own to those documents, before the change that builds on it, and puts a guarantee to the owner as "Changing a rule" in the standards README says. Which library or tool a part uses is still chosen when the part is built.
 - **The sixth step ends with a test by someone new to the code,** who adds a small area from the documents and the guide alone. What slows them is fixed, by taking something away where that can be done.
 
