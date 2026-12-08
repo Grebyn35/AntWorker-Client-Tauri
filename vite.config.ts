@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Plugin } from 'vite';
+import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 /** The product's name, from the one place that holds it (ARCH-14). */
@@ -53,8 +53,10 @@ function noticedCodeOnly(): Plugin {
     name: 'noticed-code-only',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const page = `${process.cwd()}/index.html`;
-      const own = `${process.cwd()}/src/`;
+      // The bundle names its modules with `/` between the parts of a path, on Windows too.
+      const here = normalizePath(process.cwd());
+      const page = `${here}/index.html`;
+      const own = `${here}/src/`;
       const noticed = noticedPackages();
       const unnoticed = Object.values(bundle)
         .flatMap((output) => (output.type === 'chunk' ? output.moduleIds : []))
