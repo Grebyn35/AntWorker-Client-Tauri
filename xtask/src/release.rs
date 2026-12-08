@@ -395,7 +395,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
         .map_err(|error| format!("Can't commit the version: {error}"))?;
     git(root, &["push", "--quiet", "origin", MAIN]).map_err(|error| {
         format!(
-            "GitHub refused the push to {MAIN}: {error}\nIf {MAIN} takes changes only through pull requests, push {MAIN}'s new commits to a branch with `git push origin {MAIN}:release-{requested}`, open a pull request from it, and merge it: its run on {MAIN} releases {requested}. Then run `git reset --hard origin/{MAIN}`."
+            "GitHub refused the push to {MAIN}: {error}\nIf {MAIN} takes changes only through pull requests, push {MAIN}'s new commits to a branch with `git push origin {MAIN}:release-{requested}`, open a pull request from it, and merge it: its run on {MAIN} releases {requested}. Then run `git fetch origin` and `git reset --hard origin/{MAIN}`."
         )
     })?;
     let pushed = match state.ahead {

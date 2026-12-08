@@ -187,7 +187,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `tests/app/released/` | The check of a release's installer, which the release job runs on each system (OPS-03) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
-| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, the reading of the log file, and the wait for what a test expects (TEST-05) |
+| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, which the tests of the checks use too, the reading of the log file, and the wait for what a test expects (TEST-05) |
 
 An app test that reads the window through the system's driver for its webview runs on Linux, where that driver opens a session with the app, and the check of an update presses its button through the system's accessibility interface on macOS and on Windows (ADR-0021).
 
