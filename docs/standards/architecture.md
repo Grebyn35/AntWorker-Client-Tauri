@@ -20,8 +20,8 @@ One module of the shell, the sender, in `src-tauri/src/shell/`, sends every requ
 - Check: `review`.
 
 ### ARCH-04 A request names an operation of the copy of the contract
-The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the sender sends no request to the API that is not an operation of the copy.
-- Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check.
+The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the sender sends no request to the API that is not an operation of the copy. A task makes those types from the copy, into the directory `contract/` of each half, and a run of CI fails where that directory holds other than what the task makes of the copy.
+- Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check, also the day after the copy changed.
 - Check: `review`.
 
 ### ARCH-05 A request ends for the window as an answer or as one failure value
@@ -60,7 +60,7 @@ A command whose input doesn't parse into the command's type (SEC-09), and a comm
 ## Areas
 
 ### ARCH-09 An area's code is in the directory named for it
-The code of an area is in the area's directory of each half, which [The code, by area](../architecture.md#the-code-by-area) places, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), and what a tool generates or the build needs, such as the types that are made from the copy of the contract.
+The code of an area is in the area's directory of each half, which [The code, by area](../architecture.md#the-code-by-area) places, each named as [the plan](../plan.md#the-areas) names the area. The code of a half that is in no area's directory is the half's composition file (ARCH-12), the types that are made from the copy of the contract, in the half's directory `contract/` (ARCH-04), and what another tool generates or the build needs.
 - Why: a spec, its code and its tests are found by one name, and a product may delete an area by hand (ADR-0010).
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
@@ -89,8 +89,8 @@ A trait of the shell's code that stands for something that the code depends on h
 ## What the window holds
 
 ### ARCH-13 What the API gave is held in one place
-Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Where operations of more than one area give the same thing, one of those areas holds it: the session, which operations of several areas give, is `startup`'s. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. An operation that changes such a thing, and for which the copy of the contract documents the header `If-Match`, sends that header with the `etag` that came with what the window holds of the thing, so that the API refuses a change of what someone else has changed since (UI-06). What the API gave a session is dropped when that session ends. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
-- Why: two screens that show one thing never disagree, a frame changes every one of them at once, and nothing that the API gave one session is shown in the next.
+Each thing that the API gave, such as a list of members, is held once in the window, in the area that its operation belongs to. Where operations of more than one area give the same thing, one of those areas holds it: the session, which operations of several areas give, is `startup`'s. Only an answer or a frame changes it there, and a screen that shows it reads it from there and keeps no copy of its own. A frame that carries the fields of what it names changes those, and a frame that names a thing by its ID has the area that holds the thing read it again, also where the frame came while the area was reading the thing, once that read has ended. Where the first frame of a stream that was taken up again says that its replay was cut short, each area reads again what it holds. An operation that changes such a thing, and for which the copy of the contract documents the header `If-Match`, sends that header with the `etag` that came with what the window holds of the thing, so that the API refuses a change of what someone else has changed since (UI-06). What the API gave a session is dropped when that session ends, and what it gave of a workspace when another workspace opens. The capabilities, which the API gives without a session, stay, and so does what [On the device](../plan.md#on-the-device) says that the app keeps on the device.
+- Why: two screens that show one thing never disagree, a frame changes every one of them at once, a change that a frame names reaches the screen though the frame carries no more than an ID, and nothing that the API gave one session is shown in the next.
 - Check: `review`.
 
 ## The build

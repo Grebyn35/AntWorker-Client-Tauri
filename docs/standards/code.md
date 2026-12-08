@@ -123,8 +123,13 @@ A line of the log has the level that this table gives what the line says:
 | `warn` | Something failed that the app makes good by itself, such as a check for an update, which the next check makes good |
 | `info` | What the app did, such as its start, and no failure |
 
-A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`.
+A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`. A line about a request that the API answered names the request's operation, and holds the trace ID that the answer gave, where it gave one.
 - Why: a level tells whoever reads a log what to look at, and one line for a failure tells them how often it happened.
+- Check: `review`.
+
+### CODE-22 Telemetry is recorded through the shell, under the names of one list
+Code records a span or a metric through the `shell` area alone: through its part of the shell, or through its part of the window, which passes what the window records to the shell. The name of each span and of each metric is declared once, in one list in `src-tauri/src/shell/`, with a metric's kind, its unit and its attributes, and code records none that the list lacks. An attribute of a metric holds one of a set of values that the list bounds, such as the name of an operation, and never an ID. The shell sends the log's lines, the spans and the metrics only while the plan's line Telemetry of [On the device](../plan.md#on-the-device) lets it, and a failure to send them stops nothing else in the app.
+- Why: what the app sends of itself is recorded, named and bounded in one place, which SEC-11 holds to what telemetry may carry, and an operator reads each name in one list (ADR-0023).
 - Check: `review`.
 
 ### CODE-20 The shell reads the time and waits through `Device`

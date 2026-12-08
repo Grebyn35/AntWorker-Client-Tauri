@@ -4,6 +4,10 @@
 
 What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, and the updates, with the plain line that says an update is ready.
 
+## Contract
+
+None. No behavior of the area names an operation of its row in [the plan](../plan.md#the-areas) yet.
+
 ## Boards
 
 | Board | Behaviors |

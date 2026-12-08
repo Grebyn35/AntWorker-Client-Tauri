@@ -36,12 +36,12 @@ A screen puts what the API gave into the page as text. No code of the window set
 ## The network
 
 ### SEC-06 Secrets go to the API's address alone, and no code loosens the check of a certificate
-The shell sends the session's tokens, the device tokens and what a person types to prove who they are to the address that the app was built for, and to no other. It follows no redirect to another host with any of them. No code turns off or loosens the check of a server's certificate.
-- Why: a secret leaves the device only for the API that it belongs to, over a connection that nobody else can read ([On the device](../plan.md#on-the-device), ADR-0015).
+The shell sends the session's tokens, the device tokens and what a person types to prove who they are to the address that the app was built for, and to no other. It follows no redirect to another host with any of them. The shell checks a server's certificate as the system checks it, against the certificates that the system trusts, and no code turns that check off or loosens it (ADR-0025).
+- Why: a secret leaves the device only for the API that it belongs to, over a connection that nobody can read but the API and those whom the system trusts, such as a company's proxy ([On the device](../plan.md#on-the-device), ADR-0015, ADR-0025).
 - Check: `review`.
 
 ### SEC-18 The shell connects to the network for what this rule lists
-The shell's code connects to another host for two things: the requests to the API, its stream among them, through the sender (ARCH-03), and the question for a newer version with the download of one, through Tauri's updater (SEC-10). It listens for one thing, the answer of a provider's sign-in (SEC-08). The sender reads no answer into memory past a size that it bounds.
+The shell's code connects to another host for two things: the requests to the API, its stream among them, through the sender (ARCH-03), and the question for a newer version with the download of one, through Tauri's updater (SEC-10). It listens for one thing, the answer of a provider's sign-in (SEC-08). A connection to another host goes through the proxy that the system names for that host, where it names one (ADR-0025). The sender reads no answer into memory past a size that it bounds.
 - Why: the ways out of the device and into it are one list, which a reviewer reads against the code (ADR-0005, ADR-0015).
 - Check: `review`.
 
@@ -58,8 +58,8 @@ A provider's sign-in never opens the provider's page inside the app. With its re
 ## What comes from outside
 
 ### SEC-09 What comes from outside is parsed into a type before it is used
-Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place.
-- Why: the app acts on nothing that it hasn't read as what it expects (ADR-0015).
+Code reads what comes from outside the app by parsing it into a type, and uses the parsed value alone: an answer of the API, a frame, a request to the listener of a provider's sign-in, a file that the app stored, and what the window sends a command. What doesn't parse is a failure, and no default takes its place. The shell parses an answer of the API whose body is JSON, and a frame, into a type that is made from the copy of the contract (ARCH-04), before any code reads it, and the window gets the parsed value.
+- Why: the app acts on nothing that it hasn't read as what it expects, and what comes from the network is read where it enters the app (ADR-0015).
 - Check: `review`.
 
 ### SEC-17 A value is written into another format by that format's own writer
@@ -79,6 +79,11 @@ No setting of a build and no code path lets the app install an update whose sign
 ### SEC-11 The log and telemetry carry no secret and no personal data
 A line of the log and a record of telemetry hold no secret, nothing that a person typed to prove who they are, and no personal data, such as a name, an email address or a file's name. They may hold an ID that the API gave, and a trace ID.
 - Why: a log is read by people who should learn nothing of a person from it, and telemetry leaves the device ([On the device](../plan.md#on-the-device)).
+- Check: `review`.
+
+### SEC-19 The app keeps nothing of what the API gave on the device but what this rule lists
+Of what the API gave, the app keeps on the device the session's tokens and the device tokens, in the store of secrets, the ID of the workspace that was open last, in the device store, and the IDs and the trace IDs that a line of the log holds (SEC-11). It holds the rest in memory alone. A file that the person saves where they choose is theirs, and no file of the app's.
+- Why: what the API gives is read from it again at each start, so a copy of the app's files holds none of a person's data, as ADR-0005 decided of the store of secrets.
 - Check: `review`.
 
 ## Dependencies and the build

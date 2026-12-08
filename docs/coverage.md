@@ -40,7 +40,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | 2.3 Seizures and physical reactions | UI-09 |
 | 2.4 Navigable | UI-10: the order of focus, its ring, and where it starts. SHELL-001: the window's title |
 | 2.5 Input modalities | UI-10: nothing works by pointer alone. The size of what a pointer presses: step 4 |
-| 3.1 Readable | The language of the window's words: step 5, which writes the first screens |
+| 3.1 Readable | UI-03 and ADR-0024: the window's words, in English, kept apart from its code |
 | 3.2 Predictable | UI-02 and UI-05: one component and one surface for each kind of thing. The window's frame, which the `navigation` area holds |
 | 3.3 Input assistance | UI-05: what the API refused is said beside its field. UI-07: a confirmation. `Desk-02-Keyboard.dc.html`: a code is pasted into its six boxes at once |
 | 4.1 Compatible | UI-10: what appears by itself is announced, as an alert or as a status. UI-11: the automated check of each state that a window test draws |
@@ -58,15 +58,15 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
 | A request that fails on its way, with `Idempotency-Key` and `Retry-After` | [On the device](plan.md#on-the-device): A request that fails on its way |
-| The headers that only inform, `RateLimit` and `RateLimit-Policy` | Step 5, which builds the sender |
+| The headers that only inform: `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location` | [The API, through the shell](architecture.md#the-api-through-the-shell): no code reads them |
 | A change sent with `If-Match`, from an `etag` | ARCH-13, and UI-06 for `request.precondition_failed` |
-| A read sent with `If-None-Match`, and an answer of `304` | Step 5, which builds the sender and the way of a picture to the window |
+| A read sent with `If-None-Match`, and an answer of `304` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. ARCH-13, SEC-19 |
 | A list, with `cursor`, `limit`, `search` and the filters | UI-08: how a list takes its next page. Each area's spec for its lists (DOC-14) |
 | A part of a file's bytes, with `Range`, `If-Range` and `206` | [On the device](plan.md#on-the-device): Files, a download taken up again where it stopped |
 | An upload, and a body that is too large | [On the device](plan.md#on-the-device): Files. UI-06 for `request.payload_too_large` |
 | A signed URL | UI-06 for `request.signed_url_expired` |
 | The stream, its frames and `Last-Event-ID` | [On the device](plan.md#on-the-device): The stream. ARCH-07, ARCH-13 |
-| Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. SEC-11. What a span and a metric of the client are, and their names: step 5 |
+| Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | What a newer contract adds within its version | ARCH-07. The plan's line A newer contract of [With the repository](plan.md#with-the-repository): step 5 |
 | The device's name, its ID and the device tokens | [On the device](plan.md#on-the-device): The device's name and ID. Which device token goes with a sign-in once the device holds more than one: step 5 |
@@ -92,12 +92,12 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Pages | Decided by |
 |---|---|
 | `concept/process-model.md`, `concept/Inter-Process Communication/index.mdx`, `concept/Inter-Process Communication/brownfield.md`, `develop/calling-rust.mdx`, `develop/calling-frontend.mdx` | [The two halves](architecture.md#the-two-halves), [What passes between the halves](architecture.md#what-passes-between-the-halves), ARCH-01 |
-| `concept/Inter-Process Communication/isolation.md` | Step 4, which brings the window's first packages beside Tauri's own |
+| `concept/Inter-Process Communication/isolation.md` | [What passes between the halves](architecture.md#what-passes-between-the-halves): no isolation application. SEC-04, SEC-09 |
 | `concept/size.mdx` | The release profile of `Cargo.toml` |
 | `security/index.mdx`, `security/lifecycle.mdx` | The threat model and the map of the security bar (SEC-16) |
 | `security/capabilities.mdx`, `security/permissions.mdx`, `security/scope.mdx`, `security/runtime-authority.mdx`, `learn/Security/capabilities-for-windows-and-platforms.mdx`, `learn/Security/using-plugin-permissions.mdx`, `learn/Security/writing-plugin-permissions.mdx` | SEC-04, and [The code, by area](architecture.md#the-code-by-area): an area's commands, each with a permission of its own |
 | `security/csp.mdx` | SEC-03 |
-| `security/http-headers.mdx` | Which headers the window's own files are served with, beside the content policy: step 4, with the isolation pattern |
+| `security/http-headers.mdx` | Which headers the window's own files are served with, beside the content policy: step 4, which brings the window's first packages beside Tauri's own |
 | `security/asset-protocol.mdx` | SEC-03, ARCH-02: the window loads pictures from the app's files and from what the bridge hands it |
 | `develop/configuration-files.mdx` | `src-tauri/tauri.conf.json`, in which ARCH-14 places the product's name and identifier, and OPS-04 |
 | `develop/icons.mdx` | OPS-01, and [The icon](guides/starting-a-product.md#the-icon). The template's own icon: step 8 |
@@ -113,12 +113,12 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `distribute/Sign/linux.mdx` | Whether the `.AppImage` carries a signature of its own, beside the updater's: step 8 |
 | `distribute/Pipelines/github.mdx` | OPS-03, [What CI runs](operations/ci.md#what-ci-runs) |
 | `learn/window-customization.mdx` | [On the device](plan.md#on-the-device): The window, with the system's title bar |
-| `learn/window-menu.mdx` | UI-10: the keys are those of `Desk-02-Keyboard.dc.html` and the system's own. Which menu the window has on each system: step 5, which builds the first fields to type into |
+| `learn/window-menu.mdx` | UI-10: the keys are those of `Desk-02-Keyboard.dc.html` and the system's own. [On the device](plan.md#on-the-device): The window, whose menus hold no item of the app's own |
 | `learn/splashscreen.mdx` | [On the device](plan.md#on-the-device): one window, whose start-up screen `Screen-02-Start-up.dc.html` draws |
 | `plugin/clipboard.mdx` | [On the device](plan.md#on-the-device): The clipboard |
 | `plugin/dialog.mdx` | [On the device](plan.md#on-the-device): Files, for the system's file picker and save panel. A dialog that asks the person something opens inside the window (`Dlg-01-In-the-window.dc.html`) |
-| `plugin/file-system.mdx`, `plugin/upload.mdx` | [On the device](plan.md#on-the-device): Files. SHELL-006 for the log file. What the app does with an upload or a download under way when it closes: step 7 |
-| `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18. Whether a request goes through a proxy that the system names: step 5 |
+| `plugin/file-system.mdx`, `plugin/upload.mdx` | [On the device](plan.md#on-the-device): Files, what is under way when the app closes among it. SHELL-006 for the log file |
+| `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18, and ADR-0025: through the proxy that the system names |
 | `plugin/logging.mdx` | ADR-0019, CODE-15, CODE-21 |
 | `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and Files for a saved file shown in its folder |
 | `plugin/os-info.mdx` | [On the device](plan.md#on-the-device): The device's name and ID |
@@ -136,6 +136,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Area | Decided by |
 |---|---|
 | The structure of the code, and the uses between its parts | ADR-0013, ARCH-09 to ARCH-12, [The code, by area](architecture.md#the-code-by-area) |
+| What more than one area stands on | [The foundation](architecture.md#the-foundation), ADR-0023 |
 | Failures | ARCH-05, ARCH-06, ARCH-15, CODE-14, CODE-16 |
 | What comes from outside, and its types | ARCH-04, ARCH-07, SEC-09, SEC-17 |
 | State, time and concurrency | ARCH-08, ARCH-12, ARCH-13, CODE-07, CODE-20 |
@@ -144,7 +145,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Names, formatting, comments, and the size of files and functions | CODE-02, CODE-08, CODE-09, CODE-18, CODE-19, DOC-02 to DOC-04 |
 | Lints and warnings | CODE-04 to CODE-06 |
 | Toolchains, dependencies and their licenses | CODE-01, CODE-10 to CODE-12, ADR-0017 |
-| The log | ADR-0019, CODE-15, CODE-21 |
+| The log, and the client's own telemetry | ADR-0019, CODE-15, CODE-21, CODE-22 |
 
 ## Template concerns
 
@@ -154,6 +155,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What is done with the repository | OPS-01, ADR-0022, [The tasks](operations/ci.md#the-tasks), and [With the repository](plan.md#with-the-repository) for what isn't built yet |
 | What a product sets once: its name, its identifier, its icon and the key of its updates | OPS-04, OPS-05, [the guide to starting a product](guides/starting-a-product.md) |
 | A product's look | ADR-0014, UI-01 |
+| A product's language | ADR-0024, UI-03 |
 | A product's API, and the address that its builds send to | The plan's line The API's address of [With the repository](plan.md#with-the-repository): step 5 |
 | Adding an area | The plan's line Adding an area of [With the repository](plan.md#with-the-repository): step 6 |
 | A part of the client that a product leaves out | ADR-0010: a screen follows the API's capabilities, and no part is removed |
@@ -175,5 +177,5 @@ Each of these, with the reason:
 - **What the app could do on the device beyond [On the device](plan.md#on-the-device),** which lists what it does (ADR-0005), and which no board draws: starting with the system (`plugin/autostart.mdx`), an icon in the system's tray (`learn/system-tray.mdx`), the system's own notifications (`plugin/notification.mdx`), keys that work outside the window (`plugin/global-shortcut.mdx`), the arguments of a command line (`plugin/cli.mdx`), a program that runs beside the app (`develop/sidecar.mdx`, `learn/sidecar-nodejs.mdx`, `plugin/shell.mdx`), a database on the device (`plugin/sql.mdx`), and a place on the screen where the window opens (`plugin/positioner.mdx`).
 - **An address that opens the app** (`plugin/deep-linking.mdx`): the code that an email brings is typed into the app (`Screen-07-Reset-password.dc.html`, `Screen-08-Verify-email.dc.html`, `Dlg-03-Change-email.dc.html`), an invitation arrives in it (`Dlg-09-Notifications.dc.html`), and a provider's answer comes to a loopback address (SEC-08).
 - **A connection of the window's own, or a server of the app's** (`plugin/websocket.mdx`, `plugin/localhost.mdx`): the window asks the network for nothing (ARCH-02), its files are the app's own (SEC-03), and the shell holds the stream (SEC-18).
-- **The window's reach into the file system, kept on the device** (`plugin/persisted-scope.mdx`): the shell, and not the window, reads and writes the files that the person picks ([On the device](architecture.md#on-the-device) of the architecture).
+- **The window's reach into the file system, kept on the device** (`plugin/persisted-scope.mdx`): the shell, and not the window, reads and writes the files that the person picks ([The foundation](architecture.md#the-foundation) of the architecture).
 - **The API's traces, joined by the client's:** left out until the contract says how (ADR-0005).

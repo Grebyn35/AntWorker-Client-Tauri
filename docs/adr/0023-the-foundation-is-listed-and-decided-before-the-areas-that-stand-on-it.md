@@ -19,6 +19,7 @@ The alternatives were:
 ## Decision
 
 - **The second step holds the foundation:** each mechanism that more than one area stands on, with what it guarantees, the area that holds it and the step that builds it, decided before the fourth step begins. It is listed from fixed lists: the contract's conventions, the general boards of the design, the lists of the coverage map, and the 31 questions of the API's template, as a list of what to ask.
+- **A part of the foundation lives in an area that each area which uses it may use** (ARCH-11). The architecture lists the parts, with the area of each and the spec that states it, and the plan says which step builds each.
 - **Each decision is written into its home** (DOC-07): a rule, the architecture, the plan, or an architecture decision record. A behavior enters its area's spec with its test (DOC-09), when the step that builds it brings both.
 - **What the first three steps wrote and built is read against the foundation.** A rule, a part of the architecture or of the plan, a spec, or code that doesn't follow a decision of the foundation is rewritten in the second step to follow it, as it would read had the foundation come first, and not patched beside it.
 - **A working session that meets a question of the foundation that these documents don't answer** settles it first, in a change of its own to those documents, before the change that builds on it, and puts a guarantee to the owner as "Changing a rule" in the standards README says. Which library or tool a part uses is still chosen when the part is built.
@@ -27,7 +28,7 @@ The alternatives were:
 ## Consequences
 
 - The second step's issue opens again, and the step is done once the foundation is decided and its review is complete. The rest of the third step waits for none of it, and the fourth step waits for all of it.
-- The area of the telemetry and the toast of `Desk-04-Update.dc.html` are decided with the rest of the foundation, and the plan, the architecture and the coverage map change with them.
+- The sending of telemetry is the `shell` area's, which every area that records telemetry may use, and so are the toast of `Desk-04-Update.dc.html` and how the window shows each toast. The plan, the architecture and the coverage map say so, with the rest of the foundation.
 - Each row of the coverage map that names a step for a question of the foundation names its decision once that is made.
 
 ## Status
