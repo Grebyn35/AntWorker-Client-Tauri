@@ -71,7 +71,7 @@ Around the areas' directories, the root of the repository holds:
 | `src/`, `index.html` | The window's code, and the page that it is drawn in |
 | `tests/` | The app tests, and what the tests share ([Tests](#tests)) |
 | `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
-| `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and the list of the library files that the `.AppImage` may carry (CODE-11) |
+| `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and what the `.AppImage` carries of the AppImage tools, with the list of the files that it may carry but the app's own (CODE-11) |
 | `justfile` | Every task of the repository (OPS-01) |
 | `Cargo.toml`, `Cargo.lock` | The workspace of the Rust crates, with each dependency's version and the lints, and its lock file (CODE-01, CODE-10) |
 | `rust-toolchain.toml`, `.node-version` | The pinned toolchains (CODE-01) |

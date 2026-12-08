@@ -9,7 +9,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use super::job::{FILES, secret, version};
-use crate::builds::{BUNDLE, LOCKED, bundle_files, json_of, read, tauri};
+use crate::builds::{BUNDLE, LOCKED, bundle_files, finish, json_of, read, tauri};
 
 /// The name by which a release's file names this system and its chip.
 fn platform() -> String {
@@ -87,7 +87,7 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 
 /// Writes the license notices, then builds this system's installer, signs its updater's package
 /// with the key of the environment, and its installer with a certificate where the environment
-/// holds one ([`certificate`]). It puts into `target/release-files/` the installer, the package
+/// holds one ([`certificate`]), and ends the build as [`finish`] says. It puts into `target/release-files/` the installer, the package
 /// where it is another file, each named for the product, the version and the platform, and the
 /// file `<platform>.json`, which names the platform, the package's file, and the package's
 /// signature as the build's `.sig` file holds it, for [`super::publish`] to read.
@@ -98,8 +98,8 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 /// version or the settings no `productName`, where [`certificate`] reads a secret that is no
 /// Unicode, where the certificate for Windows that the environment holds can't be imported or
 /// the environment names no time server for its signature, where the build fails, and where a
-/// file that the build is expected to make is not there ([`bundle_files`]) or a file can't be
-/// read, copied or written.
+/// file that the build is expected to make is not there ([`bundle_files`]), where [`finish`]
+/// fails, and where a file can't be read, copied or written.
 pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     crate::notices::write(root, &[])?;
     let version = version(root)?;
@@ -123,6 +123,7 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
         product,
         &version,
     )?;
+    finish(root, &installer, &version, &[])?;
     let files = root.join(FILES);
     fs::create_dir_all(&files).map_err(|error| error.to_string())?;
     let platform = platform();

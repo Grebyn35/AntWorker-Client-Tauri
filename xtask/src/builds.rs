@@ -1,6 +1,9 @@
 //! Builds this system's installer for `just build` (OPS-01), and what the check of an installed
 //! app's update needs (ADR-0004): an older and a newer version of the app as this system's
-//! installer, signed with a key that is made here, which signs no release (ADR-0009).
+//! installer, signed with a key that is made here, which signs no release (ADR-0009). On Linux,
+//! each build of an installer ends as [`appimage`] says.
+
+pub mod appimage;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::key::KEY_SECRET;
 use crate::release::secret;
+use crate::release::version;
 
 /// The settings of the installer's build, from the root.
 pub const BUNDLE: &str = "src-tauri/tauri.bundle.conf.json";
@@ -18,14 +22,16 @@ pub const BUNDLE: &str = "src-tauri/tauri.bundle.conf.json";
 /// app that the updater installs there.
 const NO_UPDATER_FILES: &str = r#"{"bundle":{"createUpdaterArtifacts":false}}"#;
 
-/// Builds this system's installer, with the installer's settings. Where the environment holds no
-/// private key of the updates, which nobody but the key's holder has (ADR-0009), it says so, and
-/// builds the installer as OPS-01 says.
+/// Builds this system's installer, with the installer's settings, and ends it as [`finish`]
+/// says. Where the environment holds no private key of the updates, which nobody but the key's
+/// holder has (ADR-0009), it says so, and builds the installer as OPS-01 says.
 ///
 /// # Errors
 ///
-/// Fails, with how Tauri's command line ended, where the build fails, and where what the
-/// environment holds as the private key is no Unicode ([`secret`]).
+/// Fails, with how Tauri's command line ended, where the build fails, where what the environment
+/// holds as the private key is no Unicode ([`secret`]), where the manifest names no version or
+/// the settings no `productName`, where the build made no installer ([`bundle_files`]), and
+/// where [`finish`] fails.
 pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let key = secret(KEY_SECRET)?.is_some();
     if !key {
@@ -33,7 +39,34 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
             "the environment holds no {KEY_SECRET}: the installer is built with no signature of the updater's, and on macOS with no archive of the app for the updater"
         )]);
     }
-    tauri(root, &build_arguments(key), &[], &[])
+    tauri(root, &build_arguments(key), &[], &[])?;
+    let version = version(root)?;
+    let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
+    let product = settings["productName"]
+        .as_str()
+        .ok_or("src-tauri/tauri.conf.json names no productName")?;
+    let bundles = root.join("target").join("release").join("bundle");
+    let (installer, _) = bundle_files(&bundles, product, &version)?;
+    finish(root, &installer, &version, &[])
+}
+
+/// Ends a build of this system's `installer` of `version`: on Linux, where it is the
+/// `.AppImage`, as [`appimage::trim`] says, with `env`, and on another system with nothing.
+///
+/// # Errors
+///
+/// Fails where [`appimage::trim`] fails.
+pub fn finish(
+    root: &Path,
+    installer: &Path,
+    version: &str,
+    env: &[(&str, &std::ffi::OsStr)],
+) -> Result<(), String> {
+    if cfg!(target_os = "linux") {
+        appimage::trim(root, installer, version, env)
+    } else {
+        Ok(())
+    }
 }
 
 /// What `build` gives Tauri's command line, where the environment holds a private key of the
@@ -59,13 +92,14 @@ const NEWER: &str = "0.0.1-rc.2";
 /// them apart from an app that a person installed.
 const NAME_ENDS: &str = " Update Check";
 
-/// Makes a key, builds the two versions with the tests' settings and the key's public half, and
-/// writes `target/update-check/builds.json`, which names the older version's installer and the
-/// newer version's package and signature.
+/// Makes a key, builds the two versions with the tests' settings and the key's public half, each
+/// ended as [`finish`] says, with the key, and writes `target/update-check/builds.json`, which
+/// names the older version's installer and the newer version's package and signature.
 ///
 /// # Errors
 ///
-/// Fails, with what failed, where a build fails or doesn't make a file that is expected of it.
+/// Fails, with what failed, where a build fails or doesn't make a file that is expected of it,
+/// and where [`finish`] fails.
 pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("update-check");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -77,6 +111,11 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
         &[],
     )?;
     let public = read(&directory.join("key.pub"))?;
+    let private = read(&key)?;
+    let signing = [
+        ("TAURI_SIGNING_PRIVATE_KEY", private.trim().as_ref()),
+        ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "".as_ref()),
+    ];
 
     let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
     let mut tests = json_of(&root.join("tests").join("app").join("tauri.conf.json"))?;
@@ -104,13 +143,11 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
                 Path::new(LOCKED[0]),
                 Path::new(LOCKED[1]),
             ],
-            &[
-                ("TAURI_SIGNING_PRIVATE_KEY", key.as_os_str()),
-                ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "".as_ref()),
-            ],
+            &signing,
         )?;
         let bundles = root.join("target").join("release").join("bundle");
         let (installer, package) = bundle_files(&bundles, &name, version)?;
+        finish(root, &installer, version, &signing)?;
         let kept = directory.join(which);
         fs::create_dir_all(&kept).map_err(|error| format!("{}: {error}", kept.display()))?;
         if which == "older" {

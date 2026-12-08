@@ -19,7 +19,7 @@ use std::path::Path;
 use std::process::Command;
 
 pub use build::build;
-pub use job::{publish, ready, secret};
+pub use job::{publish, ready, secret, version};
 pub use version::Version;
 
 /// The manifest that holds the app's version, as the `version` of its `[package]`.

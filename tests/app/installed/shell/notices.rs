@@ -88,89 +88,191 @@ fn code_12_the_appimage_holds_the_license_texts_of_the_webview_and_of_the_toolki
     }
 }
 
-/// The package of each library file that `tools/linux/appimage-libraries.txt` lists: of each line
-/// that is neither empty nor starts with `#`, the names after its first `:`, which spaces
-/// separate, each with what stands before that `:`.
+/// The owners of each file that `tools/linux/appimage/files.txt` lists: of each line that is
+/// neither empty nor starts with `#`, the words after its first `:`, which white space separates,
+/// each with what stands before that `:`, without the spaces around it: a package's name, or a
+/// tool's between `[` and `]`.
 ///
 /// # Panics
 ///
-/// Panics on such a line that holds no `:`, or whose package is empty or holds a space or a `/`,
-/// as `just notices` refuses them.
+/// Panics, as `just notices` refuses them, on such a line that holds no `:`, whose owner, or a
+/// tool's name between `[` and `]`, is empty or holds a space, a `/`, a `[` or a `]` but the
+/// tool's two, that names no file, or that names a file whose path starts with `/`, or holds a part
+/// between two `/` that is empty, `.` or `..`.
 #[cfg(target_os = "linux")]
-fn listed_libraries() -> BTreeMap<String, String> {
-    let mut listed = BTreeMap::new();
-    for line in include_str!("../../../../tools/linux/appimage-libraries.txt")
+fn listed_files() -> BTreeMap<String, Vec<String>> {
+    let mut listed: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for line in include_str!("../../../../tools/linux/appimage/files.txt")
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
     {
-        let (package, files) = line
+        let (owner, files) = line
             .split_once(':')
-            .unwrap_or_else(|| panic!("`{line}` names no package before a `:`"));
-        let package = package.trim();
+            .unwrap_or_else(|| panic!("`{line}` names no owner before a `:`"));
+        let owner = owner.trim();
+        let name = owner
+            .strip_prefix('[')
+            .and_then(|tool| tool.strip_suffix(']'))
+            .unwrap_or(owner);
         assert!(
-            !package.is_empty() && !package.contains([' ', '/']),
-            "`{line}` names no package before a `:`"
+            !name.is_empty() && !name.contains([' ', '/', '[', ']']),
+            "`{line}` names no owner before a `:`"
         );
-        for file in files.split_whitespace() {
-            listed.insert(file.to_owned(), package.to_owned());
+        let files: Vec<&str> = files.split_whitespace().collect();
+        assert!(!files.is_empty(), "`{line}` names no file after its `:`");
+        for file in files {
+            assert!(
+                !file.starts_with('/')
+                    && !file
+                        .split('/')
+                        .any(|part| part.is_empty() || part == "." || part == ".."),
+                "`{line}` names {file}, which is no path in the .AppImage from its root"
+            );
+            listed
+                .entry(file.to_owned())
+                .or_default()
+                .push(owner.to_owned());
         }
     }
     listed
 }
 
-/// The names of the files and links under `directory`, at any depth, whose name holds `.so`.
+/// The paths, from `root`, of the files and links under `directory`, at any depth, with `/`
+/// between their parts. A link to a directory is a link, whose directory it doesn't read.
 #[cfg(target_os = "linux")]
-fn libraries_under(directory: &Path, found: &mut Vec<String>) {
+fn entries_under(root: &Path, directory: &Path, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(directory).expect("the directory can be read") {
         let entry = entry.expect("each entry of the directory can be read");
         let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() && !path.is_symlink() {
-            libraries_under(&path, found);
-        } else if name.contains(".so") {
-            found.push(name);
+        let kind = entry.file_type().expect("each entry has a kind");
+        if kind.is_dir() {
+            entries_under(root, &path, found);
+        } else {
+            let from_root = path
+                .strip_prefix(root)
+                .expect("the entry is under the root");
+            found.push(from_root.to_string_lossy().into_owned());
         }
+    }
+}
+
+/// Whether the file or link at `path`, from the root of an unpacked `.AppImage` of the app named
+/// `name`, is the app's own: its program, `usr/bin/client`, what it holds under `usr/lib/<name>/`,
+/// among them its notices, and the entry for the desktop and the icons that Tauri's bundler and
+/// linuxdeploy write for it: `usr/share/applications/<name>.desktop`, each
+/// `usr/share/icons/hicolor/<size>/apps/client.png`, and, at the root, `<name>.desktop`,
+/// `<name>.png`, `client.png` and `.DirIcon`.
+#[cfg(target_os = "linux")]
+fn own(path: &str, name: &str) -> bool {
+    path == "usr/bin/client"
+        || path.starts_with(&format!("usr/lib/{name}/"))
+        || path == format!("usr/share/applications/{name}.desktop")
+        || path
+            .strip_prefix("usr/share/icons/hicolor/")
+            .and_then(|size| size.strip_suffix("/apps/client.png"))
+            .is_some_and(|size| !size.contains('/'))
+        || [
+            format!("{name}.desktop"),
+            format!("{name}.png"),
+            "client.png".to_owned(),
+            ".DirIcon".to_owned(),
+        ]
+        .contains(&path.to_owned())
+}
+
+/// The root of the `.AppImage` that `installed` unpacks.
+#[cfg(target_os = "linux")]
+fn unpacked_root(installed: &Installed) -> PathBuf {
+    installed
+        .resources()
+        .parent()
+        .and_then(Path::parent)
+        .expect("the unpacked AppImage's root")
+        .to_path_buf()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_11_the_appimage_carries_no_file_that_the_list_of_its_files_lacks() {
+    let builds = Builds::read();
+    let installed = Installed::install(&builds);
+    let root = unpacked_root(&installed);
+    let mut carried = Vec::new();
+    entries_under(&root, &root, &mut carried);
+    let listed = listed_files();
+    let packages: Vec<&String> = listed.values().flatten().collect();
+
+    let unlisted: Vec<&String> = carried
+        .iter()
+        .filter(|path| {
+            let license_file = path
+                .strip_prefix("usr/share/doc/")
+                .and_then(|rest| rest.strip_suffix("/copyright"))
+                .is_some_and(|package| packages.iter().any(|named| *named == package));
+            !own(path, &builds.name) && !listed.contains_key(*path) && !license_file
+        })
+        .collect();
+
+    assert!(
+        carried.iter().any(|path| path == "usr/lib/libgtk-3.so.0"),
+        "the AppImage carries the toolkit: {carried:?}"
+    );
+    assert!(
+        !root.join("usr/lib/girepository-1.0").exists(),
+        "the AppImage carries no typelibs"
+    );
+    assert!(
+        unlisted.is_empty(),
+        "the AppImage carries files that tools/linux/appimage/files.txt doesn't list: {unlisted:?}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_11_the_appimage_holds_the_schemas_that_its_libraries_read_compiled() {
+    let builds = Builds::read();
+    let installed = Installed::install(&builds);
+    let root = unpacked_root(&installed);
+
+    let compiled = std::fs::read(root.join("usr/share/glib-2.0/schemas/gschemas.compiled"))
+        .expect("the compiled schemas");
+
+    for schema in ["org.gtk.Settings.FileChooser", "org.gnome.system.proxy"] {
+        assert!(
+            compiled
+                .windows(schema.len())
+                .any(|bytes| bytes == schema.as_bytes()),
+            "the compiled schemas hold {schema}"
+        );
     }
 }
 
 #[cfg(target_os = "linux")]
 #[test]
-fn code_11_the_appimage_carries_no_library_file_that_the_list_of_the_systems_libraries_lacks() {
+fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_file_it_carries() {
     let builds = Builds::read();
     let installed = Installed::install(&builds);
+    let root = unpacked_root(&installed);
     let mut carried = Vec::new();
-    libraries_under(&installed.resources(), &mut carried);
-    let listed = listed_libraries();
-
-    let unlisted: Vec<&String> = carried
-        .iter()
-        .filter(|name| !listed.contains_key(*name))
-        .collect();
-
-    assert!(
-        carried.iter().any(|name| name == "libgtk-3.so.0"),
-        "the AppImage carries the toolkit: {carried:?}"
-    );
-    assert!(
-        unlisted.is_empty(),
-        "the AppImage carries library files that tools/linux/appimage-libraries.txt doesn't list: {unlisted:?}"
-    );
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_library_it_carries() {
-    let builds = Builds::read();
-    let installed = Installed::install(&builds);
-    let mut carried = Vec::new();
-    libraries_under(&installed.resources(), &mut carried);
-    let listed = listed_libraries();
+    entries_under(&root, &root, &mut carried);
+    let listed = listed_files();
     let licenses = licenses_under(&installed.resources())
         .expect("the installed app holds a directory of licenses");
     let word = std::fs::read_to_string(licenses.join("system.txt"))
-        .expect("the word on the system's libraries");
+        .expect("the word on the system's files");
 
-    for package in carried.iter().filter_map(|name| listed.get(name)) {
+    let packages: Vec<&String> = carried
+        .iter()
+        .filter_map(|path| listed.get(path))
+        .flatten()
+        .filter(|owner| !owner.starts_with('['))
+        .collect();
+
+    assert!(
+        packages.iter().any(|package| *package == "libgtk-3-0"),
+        "{packages:?}"
+    );
+    for package in packages {
         let text = licenses.join("system").join(package).join("copyright");
         let read = std::fs::read_to_string(&text).unwrap_or_default();
         assert!(!read.trim().is_empty(), "{}", text.display());
@@ -180,4 +282,60 @@ fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_library_it_
         );
     }
     assert!(word.contains("system's archive of packages"), "{word}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn code_12_the_appimage_holds_the_license_texts_of_the_appimage_tools_parts_and_their_runtime() {
+    let builds = Builds::read();
+    let installed = Installed::install(&builds);
+    let licenses = licenses_under(&installed.resources())
+        .expect("the installed app holds a directory of licenses");
+    let tools = std::fs::read_to_string(licenses.join("appimage.txt"))
+        .expect("the license texts of the AppImage tools' parts");
+    let runtime = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/linux/appimage/runtime-x86_64"),
+    )
+    .expect("the repository's runtime");
+    let mut start = vec![0; runtime.len()];
+    std::io::Read::read_exact(
+        &mut std::fs::File::open(&builds.older_installer).expect("the AppImage"),
+        &mut start,
+    )
+    .expect("the AppImage's start");
+
+    let mut named: Vec<(String, Vec<String>)> = Vec::new();
+    for (file, owners) in listed_files() {
+        for tool in owners.into_iter().filter(|owner| owner.starts_with('[')) {
+            match named.iter_mut().find(|(each, _)| *each == tool) {
+                Some((_, files)) => files.push(file.clone()),
+                None => named.push((tool, vec![file.clone()])),
+            }
+        }
+    }
+
+    assert!(
+        start == runtime,
+        "the AppImage starts with the repository's runtime"
+    );
+    assert!(
+        tools.contains("\nFiles: the runtime, at the head of the .AppImage\n==== MIT ====\n")
+            && tools.contains("\n==== LGPL-2.1 ====\nlibfuse 3.15.0"),
+        "the notices hold the runtime's texts"
+    );
+    assert!(!named.is_empty(), "the list names the AppImage tools");
+    for (tool, files) in named {
+        let line = tools
+            .lines()
+            .filter_map(|line| line.strip_prefix("Files: "))
+            .find(|line| {
+                files
+                    .iter()
+                    .all(|file| line.split(' ').any(|word| word == file))
+            });
+        assert!(
+            line.is_some(),
+            "the notices name the files of {tool}: {files:?}"
+        );
+    }
 }

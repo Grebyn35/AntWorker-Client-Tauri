@@ -6,6 +6,7 @@ git
 libwebkit2gtk-4.1-dev
 librsvg2-dev
 pkg-config
+squashfs-tools
 xdg-utils
 fuse
 libfuse2
