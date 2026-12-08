@@ -318,11 +318,11 @@ struct LogFile {
     bytes: u64,
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
-)]
 impl LogFile {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+    )]
     fn open(dir: &Path) -> io::Result<Self> {
         let mut builder = fs::DirBuilder::new();
         builder.recursive(true);
@@ -346,6 +346,10 @@ impl LogFile {
         Ok(())
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+    )]
     fn drop_oldest(&mut self) -> io::Result<()> {
         let held = fs::read(&self.path)?;
         let keeps_at_most = usize::try_from(LOG_FILE_BYTES / 2).unwrap_or(usize::MAX);
@@ -359,7 +363,7 @@ impl LogFile {
         // The kept lines take the file's place in one step. Where the system refuses that, as
         // Windows does while another program holds the file open, they are written over it.
         let newer = self.path.with_extension("log.new");
-        fs::write(&newer, kept)?;
+        made_for_owner(&newer)?.write_all(kept)?;
         if fs::rename(&newer, &self.path).is_err() {
             fs::write(&self.path, kept)?;
             fs::remove_file(&newer)?;
@@ -367,6 +371,23 @@ impl LogFile {
         self.bytes = kept.len() as u64;
         Ok(())
     }
+}
+
+/// Makes the file at `path` anew, empty and for its owner alone, in place of one that is there.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+)]
+fn made_for_owner(path: &Path) -> io::Result<File> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
 }
 
 /// Opens the file at `path` to add to it, and makes it where there is none, for its owner alone.

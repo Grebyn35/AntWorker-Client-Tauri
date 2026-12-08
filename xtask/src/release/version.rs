@@ -48,15 +48,20 @@ impl Version {
             ..self
         })
     }
+
+    /// The version that the release tag `tag` names, where `tag` is `v` and a text that
+    /// [`Version::from_str`] reads, such as `v1.4.0`, and otherwise `None`.
+    pub fn of_tag(tag: &str) -> Option<Self> {
+        tag.strip_prefix('v')?.parse().ok()
+    }
 }
 
 impl FromStr for Version {
     type Err = ();
 
-    /// Reads `X.Y.Z` or `X.Y.Z-rc.N`, after an optional `v`, each number in digits alone with no
-    /// leading zero.
+    /// Reads `X.Y.Z` or `X.Y.Z-rc.N`, and nothing before or after it, each number in digits
+    /// alone with no leading zero.
     fn from_str(text: &str) -> Result<Self, ()> {
-        let text = text.strip_prefix('v').unwrap_or(text);
         let (core, rc) = match text.split_once('-') {
             Some((core, pre)) => (core, Some(number(pre.strip_prefix("rc.").ok_or(())?)?)),
             None => (text, None),
@@ -122,11 +127,14 @@ mod tests {
 
     #[test]
     fn ops_03_a_version_is_three_numbers_or_those_and_a_numbered_prerelease() {
-        for text in ["0.1.0", "v1.4.0", "1.4.0-rc.1", "10.20.30-rc.12"] {
+        for text in ["0.1.0", "1.4.0-rc.1", "10.20.30-rc.12"] {
             assert!(text.parse::<Version>().is_ok(), "{text}");
         }
         for text in [
             "",
+            "v1.4.0",
+            "v1.4.0-rc.1",
+            "V1.4.0",
             "1.4",
             "1.4.0.0",
             "1.4.x",
@@ -160,6 +168,17 @@ mod tests {
         assert_eq!(v("1.4.0-rc.2").next(), [v("1.4.0"), v("1.5.0"), v("2.0.0")]);
         assert_eq!(v("1.4.0-rc.2").next_prerelease(), Some(v("1.4.0-rc.3")));
         assert_eq!(v("1.4.0").next_prerelease(), None);
-        assert_eq!(v("v1.4.0-rc.2").to_string(), "1.4.0-rc.2");
+    }
+
+    #[test]
+    fn ops_03_a_release_tag_is_v_and_a_version() {
+        assert_eq!(Version::of_tag("v1.4.0"), Some(v("1.4.0")));
+        assert_eq!(
+            Version::of_tag("v1.4.0-rc.2").map(|version| version.to_string()),
+            Some("1.4.0-rc.2".to_owned())
+        );
+        for tag in ["1.4.0", "vv1.4.0", "V1.4.0", "v", "v2", "vendor", "v1.4.0 "] {
+            assert_eq!(Version::of_tag(tag), None, "{tag}");
+        }
     }
 }

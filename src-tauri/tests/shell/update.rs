@@ -54,6 +54,24 @@ fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
 }
 
 #[test]
+fn shell_011_an_app_for_which_the_updater_cant_be_made_asks_for_none_and_says_so() {
+    let started = start(Start {
+        updates_named: false,
+        ..with_newer()
+    });
+
+    let line = started.wait_for_line("update.unavailable");
+
+    assert_eq!(line["level"], "error");
+    assert_eq!(started.updates.asked_for_newest(), 0);
+    assert_eq!(
+        started.device.waits(),
+        0,
+        "the shell waits for no later check"
+    );
+}
+
+#[test]
 fn shell_012_a_newer_version_is_downloaded_unasked_and_is_ready_under_its_version() {
     let started = start(with_newer());
 

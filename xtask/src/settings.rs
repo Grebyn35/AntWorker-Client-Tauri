@@ -1,6 +1,7 @@
 //! The build's settings, `src-tauri/tauri.conf.json`, held to what the rules say of an
 //! installed build: the window's content policy (SEC-03), and where the app asks for updates
-//! (SEC-10).
+//! (SEC-10). The policy of a build whose window loads its code from the development server is
+//! held to the installed build's, with what SEC-03 lets that build add.
 
 use std::fs;
 use std::path::Path;
@@ -18,6 +19,11 @@ const BRIDGE_ADDRESS: &str = "http://ipc.localhost";
 /// It fails where `app.security.csp` is no object, lacks `default-src` with the value `'none'`
 /// or `script-src` with the value `'self'`, or holds, in any directive, a source with `unsafe`
 /// in it, a `*`, or a source with `://` in it that is not `http://ipc.localhost`.
+///
+/// It fails where a directive of `app.security.devCsp` is no text, or holds a source that the
+/// same directive of `app.security.csp` doesn't hold, but for `http://` or `ws://` and the host
+/// and port of `build.devUrl`, where that address is `http://` and `localhost` or `127.0.0.1`
+/// with a port, and for `'unsafe-inline'` in `style-src`.
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing, where a key of `plugins.updater` that starts with `dangerous`
@@ -61,6 +67,9 @@ pub fn check(root: &Path) -> Vec<Failure> {
         }
         None => fail("`app.security.csp` is no object of directives (SEC-03)".into()),
     }
+    for failure in development_policy(&settings) {
+        fail(failure);
+    }
 
     let updater = &settings["plugins"]["updater"];
     match updater["endpoints"].as_array() {
@@ -89,18 +98,65 @@ pub fn check(root: &Path) -> Vec<Failure> {
     failures
 }
 
+/// What the policy of the development build holds beyond the installed build's, and SEC-03
+/// doesn't let it hold, as [`check`] says.
+fn development_policy(settings: &Value) -> Vec<String> {
+    let Some(development) = settings["app"]["security"]["devCsp"].as_object() else {
+        return Vec::new();
+    };
+    let server = settings["build"]["devUrl"]
+        .as_str()
+        .and_then(|address| address.strip_prefix("http://"))
+        .map(|host| host.trim_end_matches('/'))
+        .filter(|host| {
+            host.split_once(':').is_some_and(|(name, port)| {
+                matches!(name, "localhost" | "127.0.0.1")
+                    && !port.is_empty()
+                    && port.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        });
+    let mut failures = Vec::new();
+    for (directive, sources) in development {
+        let Some(sources) = sources.as_str() else {
+            failures.push(format!(
+                "the development build's content policy's `{directive}` is no text (SEC-03)"
+            ));
+            continue;
+        };
+        let installed = settings["app"]["security"]["csp"][directive]
+            .as_str()
+            .unwrap_or_default();
+        for source in sources.split_whitespace() {
+            let held = installed.split_whitespace().any(|held| held == source);
+            let of_the_server = server.is_some_and(|host| {
+                source == format!("http://{host}") || source == format!("ws://{host}")
+            });
+            let inline_style = directive == "style-src" && source == "'unsafe-inline'";
+            if !held && !of_the_server && !inline_style {
+                failures.push(format!(
+                    "the development build's content policy's `{directive}` allows `{source}`, which the installed build's doesn't (SEC-03)"
+                ));
+            }
+        }
+    }
+    failures
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::fixture::Tree;
 
-    /// A repository's directory whose settings are the right ones, changed by `change`.
+    /// The failures of a repository whose settings are the right ones, changed by `change`.
     fn failures_with(change: impl FnOnce(&mut Value)) -> Vec<Failure> {
         let mut settings = json!({
             "app": { "security": { "csp": {
                 "default-src": "'none'",
                 "script-src": "'self'",
+                "style-src": "'self'",
+                "img-src": "'self'",
                 "connect-src": "ipc: http://ipc.localhost",
             } } },
             "plugins": { "updater": {
@@ -109,14 +165,9 @@ mod tests {
             } },
         });
         change(&mut settings);
-        let root = tempfile::tempdir().expect("a temporary directory");
-        fs::create_dir(root.path().join("src-tauri")).expect("a directory");
-        fs::write(
-            root.path().join("src-tauri/tauri.conf.json"),
-            settings.to_string(),
-        )
-        .expect("a file");
-        check(root.path())
+        let tree = Tree::empty();
+        tree.write("src-tauri/tauri.conf.json", &settings.to_string());
+        check(tree.root())
     }
 
     #[test]
@@ -163,6 +214,72 @@ mod tests {
             .is_empty()
         );
         assert!(!failures_with(|settings| settings["app"]["security"] = json!({})).is_empty());
+    }
+
+    /// A development build's policy that is the installed build's, but for `directive`, which
+    /// holds `sources`, with the development server at `http://localhost:1420`.
+    fn development(directive: &str, sources: &str) -> Vec<Failure> {
+        failures_with(|settings| {
+            settings["build"] = json!({ "devUrl": "http://localhost:1420" });
+            let mut policy = settings["app"]["security"]["csp"].clone();
+            policy[directive] = json!(sources);
+            settings["app"]["security"]["devCsp"] = policy;
+        })
+    }
+
+    #[test]
+    fn sec_03_the_development_builds_policy_adds_the_servers_address_and_inline_styles_alone() {
+        assert_eq!(
+            development(
+                "connect-src",
+                "ipc: http://ipc.localhost ws://localhost:1420"
+            ),
+            Vec::new()
+        );
+        assert_eq!(
+            development("img-src", "'self' http://localhost:1420"),
+            Vec::new()
+        );
+        assert_eq!(
+            development("style-src", "'self' 'unsafe-inline'"),
+            Vec::new()
+        );
+        for (directive, sources) in [
+            ("script-src", "'self' 'unsafe-inline'"),
+            ("script-src", "'self' 'unsafe-eval'"),
+            ("style-src", "'self' 'unsafe-eval'"),
+            ("connect-src", "ws://localhost:1421"),
+            ("connect-src", "ws://example.com:1420"),
+            ("img-src", "https://example.com"),
+            ("default-src", "*"),
+        ] {
+            assert_eq!(
+                development(directive, sources).len(),
+                1,
+                "{directive} {sources}"
+            );
+        }
+    }
+
+    #[test]
+    fn sec_03_a_development_server_that_is_no_loopback_address_adds_nothing() {
+        for address in [
+            "http://example.com:1420",
+            "https://localhost:1420",
+            "http://localhost",
+        ] {
+            let failures = failures_with(|settings| {
+                settings["build"] = json!({ "devUrl": address });
+                let mut policy = settings["app"]["security"]["csp"].clone();
+                policy["connect-src"] = json!("ipc: http://ipc.localhost ws://localhost:1420");
+                settings["app"]["security"]["devCsp"] = policy;
+            });
+            assert_eq!(failures.len(), 1, "{address}");
+        }
+        let failures = failures_with(|settings| {
+            settings["app"]["security"]["devCsp"] = json!({ "default-src": ["'none'"] })
+        });
+        assert_eq!(failures.len(), 1, "{failures:?}");
     }
 
     #[test]

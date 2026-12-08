@@ -7,17 +7,19 @@ use minisign_verify::{PublicKey, Signature};
 
 /// Fails unless `signature`, as a release's file names it, is the signature of `package` by the
 /// key whose public half is `public`, as the build's settings hold it, and its trusted comment
-/// holds a field `version:` with `version`, among fields that tabs part.
+/// holds a field `version:` with `version`, among fields that tabs part. Each of `signature` and
+/// `public` is read whole, as base64 of the standard alphabet with its padding.
 ///
 /// # Errors
 ///
-/// Fails, with which of them, where the public half or the signature is no base64 of a text
-/// that the minisign format reads, where the signature is of other bytes or of another key, and
-/// where the trusted comment names no version or another one.
+/// Fails, with which of them, where the public half or the signature is no such base64 of a text
+/// that the minisign format reads, as one with whitespace around it is not, where the signature
+/// is of other bytes or of another key, and where the trusted comment names no version or
+/// another one.
 pub fn verify(package: &[u8], signature: &str, public: &str, version: &str) -> Result<(), String> {
     let text = |encoded: &str, what: &str| {
         STANDARD
-            .decode(encoded.trim())
+            .decode(encoded)
             .ok()
             .and_then(|bytes| String::from_utf8(bytes).ok())
             .ok_or(format!("{what} is no base64 of a text"))
@@ -58,15 +60,28 @@ mod tests {
             verify(b"a package", &signature, &key.public(), "1.4.0-rc.1"),
             Ok(())
         );
-        assert_eq!(
-            verify(
-                b"a package",
-                &format!("{signature}\n"),
-                &key.public(),
-                "1.4.0-rc.1"
-            ),
-            Ok(())
-        );
+    }
+
+    #[test]
+    fn ops_03_a_key_or_a_signature_with_whitespace_around_it_fails() {
+        let key = SigningKey::generate();
+        let signature = key.sign(b"a package", "1.4.0");
+
+        for padded in [
+            format!("{signature}\n"),
+            format!(" {signature}"),
+            format!("{signature}\r\n"),
+        ] {
+            let failed = verify(b"a package", &padded, &key.public(), "1.4.0").unwrap_err();
+            assert!(failed.contains("the signature is no base64"), "{failed}");
+        }
+        for padded in [format!("{}\n", key.public()), format!("\t{}", key.public())] {
+            let failed = verify(b"a package", &signature, &padded, "1.4.0").unwrap_err();
+            assert!(
+                failed.contains("the public half of the key is no base64"),
+                "{failed}"
+            );
+        }
     }
 
     #[test]

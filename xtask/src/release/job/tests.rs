@@ -232,6 +232,32 @@ fn ops_03_a_package_signed_by_another_key_than_the_settings_is_not_published() {
 }
 
 #[test]
+fn ops_03_a_signature_or_a_public_half_with_whitespace_around_it_is_not_published() {
+    let key = SigningKey::generate();
+    let files = built(&key, "1.4.0");
+    let named = files.path().join("linux-x86_64.json");
+    let mut held = json_of(&named).expect("the file that names the package");
+    held["signature"] = json!(format!("{}\n", held["signature"].as_str().expect("a text")));
+    fs::write(&named, held.to_string()).expect("a file");
+
+    let padded = packages(files.path()).expect("the packages");
+    let failed = check(&padded, files.path(), &key.public(), "1.4.0").unwrap_err();
+    assert!(
+        failed.contains("Product_1.4.0_linux-x86_64.package: the signature is no base64"),
+        "{failed}"
+    );
+
+    let files = built(&key, "1.4.0");
+    let signed = packages(files.path()).expect("the packages");
+    let public = format!("{}\n", key.public());
+    let failed = check(&signed, files.path(), &public, "1.4.0").unwrap_err();
+    assert!(
+        failed.contains("the public half of the key is no base64"),
+        "{failed}"
+    );
+}
+
+#[test]
 fn ops_03_a_package_signed_for_another_version_or_missing_is_not_published() {
     let key = SigningKey::generate();
     let files = built(&key, "1.4.0");

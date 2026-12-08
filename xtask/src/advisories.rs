@@ -22,8 +22,8 @@ const LIST: &str = "advisories.json";
 ///
 /// # Errors
 ///
-/// Fails where the file can't be read, is no array, or holds an entry without an `id` or a
-/// `reason` that is a text of at least one character.
+/// Fails where the file can't be read, is no JSON or no array, or holds an entry whose `id` or
+/// `reason` is no text with more in it than whitespace.
 pub fn listed(root: &Path) -> Result<BTreeSet<String>, String> {
     let file = "advisories.json";
     let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;

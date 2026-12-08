@@ -3,7 +3,8 @@
 //!
 //! `shell.txt` holds the license texts of the crates, as `cargo about` writes them through
 //! `about.hbs`. `window.txt` holds those of the packages whose code may reach the window's
-//! bundle, from each package's own files.
+//! bundle, from each package's own files: the build of the window fails where its bundle holds
+//! code of any other, as `vite.config.ts` says.
 
 use std::fs;
 use std::path::Path;

@@ -1,6 +1,6 @@
 use super::check;
 use crate::failure::Failure;
-use crate::fixture::{Tree, assert_failures};
+use crate::fixture::{Tree, adr, assert_failures};
 use crate::repo::adrs;
 use crate::walk;
 
@@ -9,22 +9,15 @@ fn run(tree: &Tree) -> Vec<Failure> {
     check(tree.root(), &files, &adrs::read(tree.root(), &files))
 }
 
-/// An ADR of `number` whose status is `status`.
-fn adr(number: u32, status: &str) -> String {
-    format!(
-        "# ADR-{number:04}: A decision\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n\n## Status\n\n{status}\n"
-    )
-}
-
 #[test]
 fn doc_10_adrs_of_the_format_pass() {
     let tree = Tree::repository();
     tree.write(
         "docs/adr/0001-a-decision.md",
-        &adr(1, "Superseded by ADR-0003."),
+        &adr(1, "Why.", "Superseded by ADR-0003."),
     )
-    .write("docs/adr/0002-b2-decision.md", &adr(2, "Proposed."))
-    .write("docs/adr/0003-c.md", &adr(3, "Accepted."));
+    .write("docs/adr/0002-b2-decision.md", &adr(2, "Why.", "Proposed."))
+    .write("docs/adr/0003-c.md", &adr(3, "Why.", "Accepted."));
     assert_failures(&run(&tree), &[]);
 }
 
@@ -41,7 +34,7 @@ fn doc_10_a_file_of_another_name_fails() {
         "0002.md",
     ] {
         let tree = Tree::repository();
-        tree.write(&format!("docs/adr/{name}"), &adr(2, "Proposed."));
+        tree.write(&format!("docs/adr/{name}"), &adr(2, "Why.", "Proposed."));
         let failures = run(&tree);
         assert!(
             failures.contains(&Failure::file(&format!("docs/adr/{name}"), message)),
@@ -62,7 +55,7 @@ fn doc_10_a_first_line_of_another_form_fails() {
         let tree = Tree::repository();
         tree.write(
             "docs/adr/0002-b.md",
-            &adr(2, "Proposed.").replacen("# ADR-0002: A decision", first, 1),
+            &adr(2, "Why.", "Proposed.").replacen("# ADR-0002: A decision", first, 1),
         );
         assert_failures(
             &run(&tree),
@@ -76,7 +69,7 @@ fn doc_10_a_first_line_of_another_form_fails() {
 #[test]
 fn doc_10_sections_of_another_order_fail() {
     let tree = Tree::repository();
-    let swapped = adr(2, "Proposed.").replace(
+    let swapped = adr(2, "Why.", "Proposed.").replace(
         "## Decision\n\nWhat.\n\n## Consequences",
         "## Consequences\n\nThen.\n\n## Decision",
     );
@@ -87,7 +80,7 @@ fn doc_10_sections_of_another_order_fail() {
             "docs/adr/0002-b.md: the sections are [\"Context\", \"Consequences\", \"Decision\", \"Status\"], where an ADR has [\"Context\", \"Decision\", \"Consequences\", \"Status\"] (DOC-10)",
         ],
     );
-    let more = adr(2, "Proposed.").replace("## Status", "## Notes\n\nA note.\n\n## Status");
+    let more = adr(2, "Why.", "Proposed.").replace("## Status", "## Notes\n\nA note.\n\n## Status");
     tree.write("docs/adr/0002-b.md", &more);
     assert_eq!(run(&tree).len(), 1);
 }
@@ -117,7 +110,7 @@ fn doc_10_a_status_of_another_text_fails() {
         ),
     ] {
         let tree = Tree::repository();
-        tree.write("docs/adr/0002-b.md", &adr(2, status));
+        tree.write("docs/adr/0002-b.md", &adr(2, "Why.", status));
         assert_failures(&run(&tree), &[&format!("docs/adr/0002-b.md: {message}")]);
     }
 }
@@ -125,15 +118,18 @@ fn doc_10_a_status_of_another_text_fails() {
 #[test]
 fn doc_10_a_status_over_several_lines_is_read_as_one() {
     let tree = Tree::repository();
-    tree.write("docs/adr/0002-b.md", &adr(2, "Superseded by\nADR-0001."));
+    tree.write(
+        "docs/adr/0002-b.md",
+        &adr(2, "Why.", "Superseded by\nADR-0001."),
+    );
     assert_failures(&run(&tree), &[]);
 }
 
 #[test]
 fn doc_10_a_number_of_two_adrs_or_a_gap_fails() {
     let tree = Tree::repository();
-    tree.write("docs/adr/0001-again.md", &adr(1, "Proposed."))
-        .write("docs/adr/0004-d.md", &adr(4, "Proposed."));
+    tree.write("docs/adr/0001-again.md", &adr(1, "Why.", "Proposed."))
+        .write("docs/adr/0004-d.md", &adr(4, "Why.", "Proposed."));
     let failures = run(&tree);
     assert_failures(
         &failures,

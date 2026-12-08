@@ -11,11 +11,11 @@ export interface ReadyUpdate {
 }
 
 /** How much a line of the log says to worry. */
-export type LogLevel = 'info' | 'warn' | 'error';
+export type Level = 'info' | 'warn' | 'error';
 
-/** A line that the window's logger gives the shell's log. */
-export interface LogLine {
-  readonly level: LogLevel;
+/** A line that the window's logger sends the shell's log. */
+export interface WindowLine {
+  readonly level: Level;
   /** At most 64 of the characters a-z, 0-9, `_` and `.`. */
   readonly event: string;
   /** At most 8 values of at most 256 characters, each under a name of at most 32 characters. */
@@ -36,14 +36,14 @@ export function restartToUpdate(): Promise<void> {
 }
 
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
-export function log(line: LogLine): Promise<void> {
+export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });
 }
 
 /**
- * Calls `handler` each time the shell says that an update is ready. Resolves, once the shell
- * listens, to a function that ends it.
+ * Calls `handler` each time the shell says that an update is ready, for as long as the window is
+ * open. Resolves once the window listens.
  */
-export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<() => void> {
-  return listen<ReadyUpdate>('update_ready', (message) => handler(message.payload));
+export async function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<void> {
+  await listen<ReadyUpdate>('update_ready', (message) => handler(message.payload));
 }

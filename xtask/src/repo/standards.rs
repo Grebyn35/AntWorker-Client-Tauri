@@ -80,8 +80,9 @@ pub fn is_rule_id(id: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Fails where [`README`] can't be read; where it holds no one table of [`FILES_HEADER`] or of
-/// [`KINDS_HEADER`]; where a row of the first has a prefix that is no span of code font of
+/// Fails where [`README`] can't be read, or a table of it can't ([`markdown::tables`]), with that
+/// failure alone and standards that hold nothing; where it holds no one table of [`FILES_HEADER`]
+/// or of [`KINDS_HEADER`]; where a row of the first has a prefix that is no span of code font of
 /// capital letters, or a file that is no link to a file of [`DIR`]; and where a row of the second
 /// has a kind that is no span of code font. Such a row gives nothing. A file that a row names and
 /// that doesn't exist has no rules: the check of the links fails on it.

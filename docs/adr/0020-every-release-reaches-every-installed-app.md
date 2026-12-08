@@ -4,7 +4,7 @@
 
 An installed app asks one address for the newest version (ADR-0009): the file `latest.json` of the repository's latest release on GitHub. By GitHub's documentation, the address of a repository's latest release never names a release that is marked there as a prerelease.
 
-[The plan](../plan.md#the-steps) releases prereleases alone until its last step, and each of them has to reach the owner's installed app as an update, since that is how the owner looks at what a step built (ADR-0006).
+Every release that [the plan](../plan.md#the-steps) makes is a prerelease, the release candidate of its last step among them, and each of them has to reach the owner's installed app as an update, since that is how the owner looks at what a step built (ADR-0006).
 
 The alternatives were:
 

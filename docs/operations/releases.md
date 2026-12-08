@@ -4,7 +4,7 @@ How a release is asked for, made and signed, and what it holds (OPS-03). A relea
 
 ## What a release is
 
-- **A version** is three numbers, `MAJOR.MINOR.PATCH`, as semantic versioning defines them. Each release raises one of them: the patch for fixes, the minor version for what is new and keeps everything else working, and the major version for a change that makes a fork change something to take it.
+- **A version** is three numbers, `MAJOR.MINOR.PATCH`, as semantic versioning defines them. Each final release raises one of them over the final release before it: the patch for fixes, the minor version for what is new and keeps everything else working, and the major version for a change that makes a fork change something to take it.
 - **A prerelease,** such as `1.5.0-rc.1`, is a release to try before the final release of its number. It comes before `1.5.0`, and the next prerelease of the same number is `1.5.0-rc.2`. An installed app updates to a prerelease as to any release (ADR-0020).
 - **A tag** names the commit of a release for good: the release of `1.4.0` has the tag `v1.4.0`. A run of CI makes it, and nobody runs git's tag commands.
 
@@ -21,7 +21,7 @@ A final release has its section in [CHANGELOG.md](../../CHANGELOG.md), which tel
 
 ## Asking for a release
 
-On a machine with `main` checked out, `just release` alone shows the latest release, how many commits `main` has since, and the versions that can come next, and changes nothing but what it fetches from GitHub: `origin/main`, and the tags that the checkout lacks. To release one of them:
+On a machine with `main` checked out, `just release` alone shows the latest release, how many commits `main` has since, and the versions that can come next, or, while a commit since that release asks for the version that the app holds, that version and the versions that can come after it, and it changes nothing but what it fetches from GitHub: `origin/main`, and the tags that the checkout lacks. To release one of them:
 
 ```
 just release 1.4.0
@@ -70,6 +70,7 @@ Where the release job fails, the failed job's log ends with a message:
 | That the secrets hold no `TAURI_SIGNING_PRIVATE_KEY` | Set the two secrets with `just update-secrets` ([Making the key](updates.md#making-the-key)), and run the run's failed jobs again, on its page on GitHub |
 | That the builds made a package for other systems than those that a release holds one for | Run the run's failed jobs again |
 | That it waited for a line of the log, in the job that installs and starts an installer | The app that the installer installs doesn't start on that system, so nothing is published. Fix what keeps it from starting, and push the fix: its run releases the version |
+| That the public half of the key, or a package's signature, is no base64 of a text, and that nothing is published | The text holds something that an installed app doesn't read, such as a space or the end of a line around it. Where it is the public half, make `plugins.updater.pubkey` in `src-tauri/tauri.conf.json` what `just update-key` wrote, and push the settings: their run releases the version |
 | That a package's signature is not the key's, and that nothing is published | The private half in the secrets is not the pair of the public half in the settings. Set the secrets from the right file with `just update-secrets`, and run all of the run's jobs again, so that the builds sign with it. The public half stays as it is: an installed app takes no update that another key signed |
 
 ## What a release holds

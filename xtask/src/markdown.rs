@@ -133,8 +133,10 @@ pub struct Span<'a> {
     pub content: &'a str,
 }
 
-/// The spans of code font in `text`: a run of backticks, up to the next run of as many, which
-/// isn't preceded by `\`. The content loses one space at each end where it has one at both.
+/// The spans of code font in `text`, read from its start: a run of backticks, up to the next run
+/// of as many, which closes it whatever stands before it. Outside a span, a `\` and the character
+/// after it open none. The content loses one space at each end where it has one at both and holds
+/// more than whitespace.
 pub fn code_spans(text: &str) -> Vec<Span<'_>> {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
@@ -194,16 +196,19 @@ pub fn without_code(text: &str) -> String {
     String::from_utf8(bytes).unwrap_or_default()
 }
 
-/// A link of a line: its target as the line writes it, and the byte where the link starts.
+/// A link of a line: its target as the line writes it, the byte where the link starts, and the
+/// byte where its target starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Link<'a> {
     pub target: &'a str,
     pub start: usize,
+    pub target_start: usize,
 }
 
 /// The links of `text` outside its code font: each `[text](target)`, an image `![text](target)`
-/// among them, with the target that follows `(` up to a space or the `)` that closes it, or that
-/// `<` and `>` enclose; and a definition `[label]: target` at the line's start.
+/// among them, and one that stands in another's text or in other brackets too, with the target
+/// that follows `(` up to a space or the `)` that closes it, or that `<` and `>` enclose; and a
+/// definition `[label]: target` at the line's start.
 pub fn links(text: &str) -> Vec<Link<'_>> {
     let masked = without_code(text);
     let bytes = masked.as_bytes();
@@ -224,10 +229,14 @@ pub fn links(text: &str) -> Vec<Link<'_>> {
         };
         let after = close + 1;
         if bytes.get(after) == Some(&b'(') {
-            if let Some(target) =
-                destination(bytes, after + 1).and_then(|(start, end)| text.get(start..end))
+            if let Some((start, target)) = destination(bytes, after + 1)
+                .and_then(|(start, end)| Some((start, text.get(start..end)?)))
             {
-                out.push(Link { target, start: at });
+                out.push(Link {
+                    target,
+                    start: at,
+                    target_start: start,
+                });
             }
         } else if bytes.get(after) == Some(&b':') && masked[..at].trim().is_empty() {
             let rest = &masked[after + 1..];
@@ -237,10 +246,14 @@ pub fn links(text: &str) -> Vec<Link<'_>> {
                     .find(char::is_whitespace)
                     .unwrap_or(masked.len() - start);
             if let Some(target) = text.get(start..end).filter(|target| !target.is_empty()) {
-                out.push(Link { target, start: at });
+                out.push(Link {
+                    target,
+                    start: at,
+                    target_start: start,
+                });
             }
         }
-        at = after;
+        at += 1;
     }
     out
 }
@@ -332,7 +345,8 @@ pub fn tables(path: &str, lines: &[Line<'_>]) -> Result<Vec<Table>, Failure> {
             let parts = cells(next.text);
             parts.len() == header.len()
                 && parts.iter().all(|part| {
-                    let dashes = part.trim_start_matches(':').trim_end_matches(':');
+                    let start = part.strip_prefix(':').unwrap_or(part);
+                    let dashes = start.strip_suffix(':').unwrap_or(start);
                     !dashes.is_empty() && dashes.chars().all(|c| c == '-')
                 })
         });
@@ -408,12 +422,13 @@ pub fn cells(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The items of a cell that holds only spans of code font, each alone between two of `separator`.
-/// An empty cell holds none.
+/// The items of a cell: the cell is split at each `separator`, and each part, without the
+/// whitespace at its ends, is one span of code font, whose content is an item. An empty cell holds
+/// none.
 ///
 /// # Errors
 ///
-/// Fails with the part of the cell that is no span of code font.
+/// Fails with the first part, without the whitespace at its ends, that is no one span of code font.
 pub fn code_items<'a>(cell: &'a str, separator: &str) -> Result<Vec<&'a str>, String> {
     if cell.trim().is_empty() {
         return Ok(Vec::new());

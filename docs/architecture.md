@@ -79,7 +79,7 @@ Around the areas' directories, the root of the repository holds:
 | `.github/` | CI's workflow, and the action that sets a runner up |
 | `.gitattributes`, `.gitignore` | How git checks the files out, and what it leaves out of the repository |
 
-An area's part of the shell joins the app as a Tauri plugin named for the area, so a command of the area is `plugin:<area>|<command>`, with a permission of its own (SEC-04). What the shell reaches of the system, such as the standard output, the passing of time and the installing of an update, is behind one trait, `Device`, in `src-tauri/src/shell/`, which a shell test stands in for (TEST-03).
+An area's part of the shell joins the app as a Tauri plugin named for the area, so a command of the area is `plugin:<area>|<command>`, with a permission of its own (SEC-04). What a shell test stands in for of the system, such as the standard output, the passing of time and the installing of an update, is behind one trait, `Device`, in `src-tauri/src/shell/` (TEST-03).
 
 The areas in the two halves:
 
@@ -233,6 +233,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
 | Refusal | An answer of the API whose body is a problem |
+| Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
 | Sender | The one module of the shell that sends every request to the API |

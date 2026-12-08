@@ -1,7 +1,9 @@
 //! `release`, which `just release <version>` runs: it sets the app's version on `main`, commits it
 //! as the request to release it, and pushes it. The run on `main` that passes with that version
-//! releases it (OPS-03), through the three tasks of [`job`]. Without a version, it shows the
-//! versions that can come next.
+//! releases it (OPS-03), in the jobs that `docs/operations/releases.md` lists, three of whose
+//! tasks are here: [`ready`] decides whether the run releases the app's version, [`build::build`]
+//! builds each system's installer, and [`publish`] publishes the release. Without a version, it
+//! shows the versions that can come next.
 //!
 //! The decisions are functions of what git reports, which the tests give them without a
 //! repository. [`run`] gathers that state, and makes the change.
@@ -252,7 +254,7 @@ pub fn git(root: &Path, arguments: &[&str]) -> Result<String, String> {
 pub fn released(root: &Path) -> Result<(Vec<Version>, Vec<String>), String> {
     let releases: Vec<Version> = git(root, &["tag", "--list", "v*"])?
         .lines()
-        .filter_map(|tag| tag.parse().ok())
+        .filter_map(Version::of_tag)
         .collect();
     let since = releases
         .iter()

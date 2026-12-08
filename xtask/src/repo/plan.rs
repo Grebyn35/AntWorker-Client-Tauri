@@ -53,12 +53,13 @@ pub struct ContractRow {
 ///
 /// # Errors
 ///
-/// Fails where the plan has no one section [`AREAS`], or the section holds other tables than one
-/// of [`CONTRACT_HEADER`] and then one of [`OTHER_HEADER`], which gives no area. Fails on a row
-/// whose area's cell is no one span of code font of an area's name ([`super::is_area_name`]),
-/// and on a row of an area that an earlier row names, which give nothing; and on a cell of
-/// operations or frames that holds anything but spans of code font, each alone between two of
-/// [`ITEMS`], which gives no item. An empty cell holds none.
+/// Fails where [`PLAN`] can't be read ([`walk::read`]), where it has no one section [`AREAS`],
+/// where a table of the section can't be read ([`markdown::tables`]), and where the section holds
+/// other tables than one of [`CONTRACT_HEADER`] and then one of [`OTHER_HEADER`], each of which
+/// gives no area. Fails on a row whose area's cell is no one span of code font of an area's name
+/// ([`super::is_area_name`]), and on a row of an area that an earlier row names, which give
+/// nothing; and on a cell of operations or frames whose items [`markdown::code_items`] can't read
+/// with [`ITEMS`], which gives no item. An empty cell holds none.
 pub fn read(root: &Path) -> Option<(Plan, Vec<Failure>)> {
     if !root.join(PLAN).is_file() {
         return None;
@@ -155,7 +156,7 @@ fn area_of(row: &markdown::Row, known: &[Area]) -> Result<String, Failure> {
 }
 
 /// The items of the cell of `row` in `column`, a column of [`CONTRACT_HEADER`], or none, with a
-/// failure, where the cell holds anything but spans of code font between two of [`ITEMS`].
+/// failure, where [`markdown::code_items`] can't read them with [`ITEMS`].
 fn items_of(row: &markdown::Row, column: usize, failures: &mut Vec<Failure>) -> Vec<String> {
     match markdown::code_items(&row.cells[column], ITEMS) {
         Ok(items) => items.into_iter().map(str::to_owned).collect(),

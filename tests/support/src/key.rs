@@ -58,7 +58,8 @@ impl SigningKey {
         STANDARD.encode(signature.to_string())
     }
 
-    /// The signature of `package` with no version in it, as an earlier release's.
+    /// The signature of `package` whose trusted comment names no version, which an app that
+    /// holds a package to the version that it was signed for refuses (SHELL-012).
     ///
     /// # Panics
     ///

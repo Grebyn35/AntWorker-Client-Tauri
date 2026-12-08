@@ -71,6 +71,11 @@ impl TestDevice {
         })
     }
 
+    /// How many waits for a length of time the shell is in.
+    pub fn waits(&self) -> usize {
+        self.state().waits.len()
+    }
+
     /// Moves the clock past the wait that the shell is in.
     pub fn pass_the_wait(&self) {
         let (_, ends) = self.state().waits.remove(0);

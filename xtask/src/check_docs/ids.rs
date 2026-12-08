@@ -169,9 +169,9 @@ fn citations(text: &str, capitals: &[String]) -> Vec<Cited> {
 }
 
 /// Fails on each ID and each test prefix that is cited ([`citations`]) and names nothing that
-/// exists: a rule's ID that no heading of its prefix's file of rules gives, an ADR's that no file
-/// of [`adrs::DIR`] has the four digits of, and a behavior's that no row of a spec's table of
-/// behaviors gives. The check reads:
+/// exists: a rule's ID that no heading of its prefix's file of rules gives, an ADR's whose number
+/// is no file's of [`adrs::DIR`] ([`adrs::number_of`]), and a behavior's that no row of a spec's
+/// table of behaviors gives. The check reads:
 /// - in each of `documents`, the lines outside fenced code blocks, without their code font
 ///   ([`markdown::without_code`]): an ID or a test prefix in code font is an example of a format,
 ///   and cites nothing;

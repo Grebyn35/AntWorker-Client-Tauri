@@ -1,6 +1,6 @@
-//! What a run of CI on `main` does about a release (OPS-03): it decides whether a commit asks
-//! for one, builds each system's installer with its signatures, and publishes the release's
-//! files under a tag that it makes.
+//! What a run of CI on `main` does about a release (OPS-03) before and after the builds of the
+//! systems' installers, which [`super::build::build`] makes: it decides whether the run releases
+//! the app's version, and publishes the release's files under a tag that it makes.
 //!
 //! `docs/operations/releases.md` says how a release is asked for, and which secrets the run reads.
 

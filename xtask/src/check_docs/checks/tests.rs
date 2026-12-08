@@ -66,14 +66,16 @@ fn doc_12_a_row_whose_task_or_whose_rules_the_check_cant_read_fails() {
     tree.replace(
         CI,
         "| The lints | `lint` | CODE-01 |\n",
-        "| The lints | `lint` | CODE-01 |\n| A task | `version` | CODE-01 |\n| Two | `lint`, `check-docs` | CODE-01 |\n| Words | `lint` | CODE-01 and DOC-02 |\n",
+        "| The lints | `lint` | CODE-01 |\n| A task | `version` | CODE-01 |\n| Two | `lint`, `check-docs` | CODE-01 |\n| Words | `lint` | CODE-01 and DOC-02 |\n| Spaces | `lint` | CODE-01 ,  DOC-02 |\n| Two | `lint` | CODE-01,  DOC-02 |\n",
     );
     assert_failures(
         &run(&tree),
         &[
             "docs/operations/ci.md:9: `version` is no task of the justfile in code font (DOC-12)",
             "docs/operations/ci.md:10: `lint`, `check-docs` is no task of the justfile in code font (DOC-12)",
-            "docs/operations/ci.md:11: CODE-01 and DOC-02 is no list of rules' IDs, each between `, ` (DOC-12)",
+            "docs/operations/ci.md:11: CODE-01 and DOC-02 is not one ID or more of a rule's form, with one `, ` between each two and nothing else (DOC-12)",
+            "docs/operations/ci.md:12: CODE-01 ,  DOC-02 is not one ID or more of a rule's form, with one `, ` between each two and nothing else (DOC-12)",
+            "docs/operations/ci.md:13: CODE-01,  DOC-02 is not one ID or more of a rule's form, with one `, ` between each two and nothing else (DOC-12)",
         ],
     );
 }

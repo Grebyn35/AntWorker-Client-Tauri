@@ -26,9 +26,10 @@ const LINT: &str = "lint";
 /// Fails where [`CI`] or [`JUSTFILE`] can't be read; where [`CI`] holds no one section of level 2
 /// titled [`SECTION`], or that section no one table of [`HEADER`]; on each row whose `Task` cell
 /// is no one span of code font that names a recipe of [`JUSTFILE`] ([`recipes`]), or whose
-/// `Enforces` cell is no list of rules' IDs, each between `, `; on each task that a rule's `Check`
-/// line names ([`tasks_of`]) and no row's `Task` cell does; and on each row whose `Enforces` cell
-/// lacks a rule whose `Check` line names the row's task, or lists a rule whose line doesn't.
+/// `Enforces` cell is not one ID or more of a rule's form ([`standards::is_rule_id`]), with one
+/// `, ` between each two and nothing else; on each task that a rule's `Check` line names
+/// ([`tasks_of`]) and no row's `Task` cell does; and on each row whose `Enforces` cell lacks a
+/// rule whose `Check` line names the row's task, or lists a rule whose line doesn't.
 pub fn check(root: &Path, standards: &Standards) -> Vec<Failure> {
     let (text, justfile) = match (walk::read(root, CI), walk::read(root, JUSTFILE)) {
         (Ok(text), Ok(justfile)) => (text, justfile),
@@ -95,10 +96,10 @@ fn read_row(
             return (None, vec![Failure::at(CI, row.line, message)]);
         }
     };
-    let listed: Vec<&str> = row.cells[2].split(", ").map(str::trim).collect();
+    let listed: Vec<&str> = row.cells[2].split(", ").collect();
     if listed.iter().any(|id| !standards::is_rule_id(id)) {
         let message = format!(
-            "{} is no list of rules' IDs, each between `, ` (DOC-12)",
+            "{} is not one ID or more of a rule's form, with one `, ` between each two and nothing else (DOC-12)",
             row.cells[2]
         );
         return (Some(task), vec![Failure::at(CI, row.line, message)]);

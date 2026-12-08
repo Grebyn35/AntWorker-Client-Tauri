@@ -1,9 +1,9 @@
 //! The repository's checks, and what its tasks do beside building the app, each run by its name.
 //!
 //! `xtask <name>` runs one check or one task against the repository whose root is the nearest
-//! directory, from the current one up, that holds `xtask/Cargo.toml`. A task of [`TASKS`] may
+//! directory, from the current one up, that holds `xtask/Cargo.toml`. A task of `TASKS` may
 //! take arguments after its name. A check prints a line for each failure, `path:line: message`,
-//! or `path: message` where no line is known. `xtask checks` runs every check of [`CHECKS`] and
+//! or `path: message` where no line is known. `xtask checks` runs every check of `CHECKS` and
 //! prints each failure once. The program exits with 1 where there is a failure, and with 2
 //! where it can't run.
 

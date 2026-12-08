@@ -187,14 +187,21 @@ fn window(root: &Path, files: &[String]) -> Vec<Failure> {
 /// The dependencies that the tables of `tables` declare in `text`, the manifest at `path`, and a
 /// failure for each line of them that the check doesn't read.
 ///
-/// A table starts at a line `[name]`, and goes on to the next line that starts with `[`. In a
-/// table of `tables`, each line that holds more than spaces and doesn't start with `#` declares
-/// the dependency whose name is its text up to its first `=` or `.`, trimmed: a name of letters,
-/// digits, `-` and `_`. The check fails on a line whose name is no such name, such as a line
-/// that goes on from the one before it, and on a table whose name holds a part, between `.`, that
-/// ends with `dependencies`, and that is none of [`TABLES`] and [`WORKSPACE_TABLE`], such as
-/// `[target.'cfg(windows)'.dependencies]` or `[dependencies.serde]`, whose dependencies the check
-/// doesn't read.
+/// A line whose text, trimmed, starts with `[` starts a table, which goes on to the next such
+/// line. The table's name is the line's text before its comment, if it holds one, as
+/// [`source::hash_comment_start`] finds it, trimmed, without each `[` at its start and each `]` at
+/// its end, and trimmed again. In a table of `tables`, each line whose text, trimmed, is neither
+/// empty nor starts with `#` declares the dependency whose name is its text up to its first `=` or
+/// `.`, trimmed: a name of letters, digits, `-` and `_`. The check fails:
+/// - on a line of such a table whose name is no such name, such as a line that goes on from the
+///   one before it;
+/// - on a line that starts a table whose text before its comment, trimmed, doesn't end with `]`,
+///   such as `[dependencies]# a comment`, where no space or tab stands before the `#`, or whose
+///   table's name holds `[` or `]`;
+/// - on a table whose name holds a part, between `.`, that ends with `dependencies` once it is
+///   trimmed and each `"` and `'` at its ends is cut, and that is none of [`TABLES`] and
+///   [`WORKSPACE_TABLE`], such as `[target.'cfg(windows)'.dependencies]`, `["dependencies"]` or
+///   `[dependencies.serde]`, whose dependencies the check doesn't read.
 fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Failure>) {
     let mut dependencies = Vec::new();
     let mut failures = Vec::new();
@@ -203,9 +210,25 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
         let number = index + 1;
         let trimmed = line.trim();
         if trimmed.starts_with('[') {
-            let name = trimmed.trim_matches(|c| c == '[' || c == ']').trim();
+            table = None;
+            let header = source::hash_comment_start(line)
+                .map_or(line, |at| &line[..at])
+                .trim();
+            let name = header.trim_matches(|c| c == '[' || c == ']').trim();
+            if !header.ends_with(']') || name.contains(['[', ']']) {
+                failures.push(Failure::at(
+                    path,
+                    number,
+                    "a table's line that the check doesn't read: it reads `[name]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)",
+                ));
+                continue;
+            }
             let known = TABLES.contains(&name) || name == WORKSPACE_TABLE;
-            let of_dependencies = name.split('.').any(|part| part.ends_with("dependencies"));
+            let of_dependencies = name.split('.').any(|part| {
+                part.trim()
+                    .trim_matches(|c| c == '"' || c == '\'')
+                    .ends_with("dependencies")
+            });
             if of_dependencies && !known {
                 failures.push(Failure::at(
                     path,

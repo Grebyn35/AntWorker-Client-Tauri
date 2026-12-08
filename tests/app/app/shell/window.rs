@@ -12,7 +12,7 @@ fn shell_001_one_window_opens_with_the_products_name_at_1280_by_800() {
     let driver = Driver::start(&app);
 
     assert_eq!(driver.windows(), 1);
-    assert_eq!(driver.title(), product_name());
+    assert_eq!(driver.window_titles(), [product_name()]);
     assert_eq!(driver.run(INNER_SIZE), json!([1280, 800]));
 }
 

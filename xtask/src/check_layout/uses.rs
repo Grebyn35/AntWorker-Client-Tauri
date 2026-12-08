@@ -26,16 +26,17 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 ///   outside the area that names a module of it;
 /// - (ARCH-11) on each use, by a file of `src/<area>/`, `src-tauri/src/<area>/` or
 ///   `src-tauri/tests/<area>/`, of another area that the list doesn't let its area use: an
-///   import of the window that leads into `src/<other>/`, or a path of Rust `crate::<other>`, or
-///   one of `super::` that climbs to the crate's root and then names `<other>`;
+///   import of the window that leads into `src/<other>/`, or a path of Rust from the crate's root
+///   whose next part is `<other>`;
 /// - on each `import(` of the window whose first argument is no string, and each path of Rust
-///   `crate::{` or `crate::*`, or of `super::` to the crate's root and then `{` or `*`, which the
-///   check can't read.
+///   from the crate's root whose next part is `{` or `*`, which the check can't read.
 ///
 /// An import is the string that follows `from` or `import`, or `import(`, where no `.` stands
 /// before them; a template literal with no `${` is a string. A relative one starts with `./` or
 /// `../`, and leads where it resolves to from its file's directory. A path of Rust is read from
-/// the code, outside comments and strings.
+/// the code, outside comments and strings, where no `:` stands before it. It is one from the
+/// crate's root where it starts with `crate::`, or with `super::` as many times as the module
+/// that it stands in is deep ([`depth`]).
 pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
@@ -204,6 +205,7 @@ fn shell_file(
     if dir == SHELL && segments.len() == 1 {
         index_of_shell(path, tokens, failures);
     }
+    let depths = depth(tokens, segments.len());
     for (at, token) in tokens.iter().enumerate() {
         let follows_path = at
             .checked_sub(1)
@@ -225,7 +227,7 @@ fn shell_file(
             next = at + 3;
             true
         } else {
-            supers > 0 && supers == segments.len()
+            supers > 0 && supers == depths[at]
         };
         if !at_root {
             continue;
@@ -248,6 +250,34 @@ fn shell_file(
             _ => {}
         }
     }
+}
+
+/// How deep the module is that each of `tokens` stands in, in a file whose module is `file` deep:
+/// `file` is the number of parts of the file's path under `src-tauri/src/` or `src-tauri/tests/`,
+/// without `.rs` and without a last part `mod`, and each `mod <name> {` adds one up to the `}`
+/// that closes its `{`.
+fn depth(tokens: &[Token], file: usize) -> Vec<usize> {
+    let mut braces = 0usize;
+    let mut inline: Vec<usize> = Vec::new();
+    let mut depths = Vec::with_capacity(tokens.len());
+    for (at, token) in tokens.iter().enumerate() {
+        if token.is_punct('{') {
+            let module = at >= 2
+                && tokens[at - 2].is_ident("mod")
+                && matches!(tokens[at - 1].kind, Kind::Ident(_));
+            if module {
+                inline.push(braces);
+            }
+            braces += 1;
+        } else if token.is_punct('}') {
+            braces = braces.saturating_sub(1);
+            if inline.last() == Some(&braces) {
+                inline.pop();
+            }
+        }
+        depths.push(file + inline.len());
+    }
+    depths
 }
 
 /// Whether the tokens at `at` are `::`.

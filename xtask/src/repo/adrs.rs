@@ -37,8 +37,8 @@ impl Adr {
     }
 }
 
-/// The number of the ADR at `path`: the four digits that start its name, where it is a file of
-/// [`DIR`] whose name ends with `.md`.
+/// The number of the ADR at `path`, where it is a file of [`DIR`] whose name starts with four
+/// digits and `-`, and ends with `.md`: those four digits.
 pub fn number_of(path: &str) -> Option<u32> {
     if walk::parent(path) != DIR {
         return None;

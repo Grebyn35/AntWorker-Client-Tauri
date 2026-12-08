@@ -40,10 +40,10 @@ pub struct Names {
 /// - The identifier is two or more parts with a `.` between two. A part is letters and digits
 ///   of ASCII, with one `-` between two of them, and starts with a letter. The last part is not
 ///   `app`, and the identifier is not [`TAURIS_OWN`].
-/// - The place of the updates is an address that starts with `https://` and holds no `"`, no
-///   `\` and no whitespace, or a repository on GitHub, as `owner/name`, each of the two of
-///   letters and digits of ASCII, `-`, `_` and `.`: the address is then that of the file
-///   `latest.json` of the repository's latest release.
+/// - The place of the updates is an address that starts with `https://`, holds at least one
+///   character after it, and holds no `"`, no `\` and no whitespace, or a repository on GitHub,
+///   as `owner/name`, each of the two of letters and digits of ASCII, `-`, `_` and `.`: the
+///   address is then that of the file `latest.json` of the repository's latest release.
 ///
 /// # Errors
 ///

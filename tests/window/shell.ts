@@ -4,6 +4,7 @@
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
+import { testPage } from './page';
 
 /** A command that the window sent. */
 export interface Sent {
@@ -59,6 +60,31 @@ export class StandInShell {
       }
     });
   }
+}
+
+/** The window's code, started on a stand-in for the shell, in a page of the test's own. */
+export interface Started {
+  readonly shell: StandInShell;
+  /** The page whose uncaught errors are the test's own. */
+  readonly page: Window;
+  /** The element that the window's code draws in. */
+  readonly root: HTMLElement;
+}
+
+/**
+ * Starts the window's code, `start`, in a page of the test's own, on a stand-in for the shell
+ * that answers the question for the ready update with `ready` and takes each line of the log.
+ */
+export function startOnStandIn(
+  start: (page: Window, root: HTMLElement) => void,
+  ready: { version: string } | null = null,
+): Started {
+  const shell = new StandInShell();
+  shell.answer('update_status', () => ready);
+  shell.answer('log', () => null);
+  const { page, root } = testPage();
+  start(page, root);
+  return { shell, page, root };
 }
 
 /** Takes the stand-in away, after a test. */

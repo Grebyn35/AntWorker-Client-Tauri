@@ -41,8 +41,13 @@ fn build_arguments(key: bool) -> Vec<&'static str> {
     if !key {
         arguments.extend(["--config", NO_UPDATER_PACKAGE]);
     }
+    arguments.extend(LOCKED);
     arguments
 }
+
+/// What follows the options of Tauri's command line for its build, which hands it to Cargo: the
+/// build fails where the lock file would change (CODE-01).
+pub const LOCKED: [&str; 2] = ["--", "--locked"];
 
 /// The versions of the two builds. No release has either.
 const OLDER: &str = "0.0.1-rc.1";
@@ -90,7 +95,13 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
         tauri(
             root,
             &["build", "--config"],
-            &[&overlay, Path::new("--config"), &bundle],
+            &[
+                &overlay,
+                Path::new("--config"),
+                &bundle,
+                Path::new(LOCKED[0]),
+                Path::new(LOCKED[1]),
+            ],
             &[
                 ("TAURI_SIGNING_PRIVATE_KEY", key.as_os_str()),
                 ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "".as_ref()),
@@ -112,8 +123,17 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
     fs::write(&list, built.to_string()).map_err(|error| format!("{}: {error}", list.display()))
 }
 
-/// The installer and the updater's package of `version` among the bundles that a build of this
-/// system makes.
+/// The installer and the updater's package of the build of `version` of the app named `name`,
+/// among the bundles that a build of this system made in `bundles`: on Windows the setup
+/// program, which is the package too; on macOS the disk image, and the archive
+/// `macos/<name>.app.tar.gz` as the package; on Linux the `.AppImage`, which is the package too.
+/// The installer's file name starts with `name`, `_`, `version` and `_`. The archive of macOS is
+/// named whether or not it is there.
+///
+/// # Errors
+///
+/// Fails, naming the directory, where the directory of the installer can't be read, or holds no
+/// file of the installer's name, or more than one.
 pub fn bundle_files(
     bundles: &Path,
     name: &str,
@@ -178,7 +198,14 @@ fn keep(file: &Path, kept: &Path, directory: &Path) -> Result<String, String> {
     Ok(from_directory.to_string_lossy().replace('\\', "/"))
 }
 
-/// Runs the Tauri command line of the window's packages, in `root`, to its end.
+/// Runs the Tauri command line of the window's packages, `node_modules/@tauri-apps/cli` under
+/// `root`, with node, in `root`, to its end: with `arguments`, then `paths`, and with each name
+/// of `env` set to its value in the environment that it takes from this process.
+///
+/// # Errors
+///
+/// Fails where node can't be started, and, with `arguments` and how the command line ended,
+/// where it ends with a failure.
 pub fn tauri(
     root: &Path,
     arguments: &[&str],

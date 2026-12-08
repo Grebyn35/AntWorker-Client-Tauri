@@ -35,6 +35,12 @@ pub struct Start {
     pub offer: Box<dyn FnOnce(&SigningKey) -> Offer>,
     /// What the log file holds before the app starts, where it is there at all.
     pub log: Option<Vec<u8>>,
+    /// Whether a file stands where the directory of the log would be, so that the shell can't
+    /// open the log file.
+    pub log_place_taken: bool,
+    /// Whether the settings name the place that serves updates, without which Tauri's updater
+    /// can't be made.
+    pub updates_named: bool,
 }
 
 impl Default for Start {
@@ -43,6 +49,8 @@ impl Default for Start {
             installed: true,
             offer: Box::new(|_| Offer::Status(204)),
             log: None,
+            log_place_taken: false,
+            updates_named: true,
         }
     }
 }
@@ -102,12 +110,16 @@ pub fn start_alone(start: Start) -> Started {
 )]
 fn start_apart(start: Start, apart: Apart) -> Started {
     let own = tempfile::tempdir().expect("the system gives a temporary directory");
-    // The directory of the log is not there yet, as at an app's first start, but where a test
-    // gives the file that it holds.
-    let log_dir = own.path().join("logs");
+    // The directory of the log is not there yet, nor the one that holds it, as at an app's
+    // first start, but where a test gives the file that the log holds, or takes its place.
+    let log_dir = own.path().join("app").join("logs");
     if let Some(log) = start.log {
-        std::fs::create_dir(&log_dir).expect("the directory of the log is made");
+        std::fs::create_dir_all(&log_dir).expect("the directory of the log is made");
         std::fs::write(log_dir.join(client::LOG_FILE), log).expect("the log file is written");
+    }
+    if start.log_place_taken {
+        std::fs::create_dir(own.path().join("app")).expect("the directory above the log's is made");
+        std::fs::write(&log_dir, b"").expect("a file takes the place of the log's directory");
     }
     let device = TestDevice::new(log_dir.clone(), start.installed);
     let updates = UpdatePlace::start();
@@ -119,7 +131,7 @@ fn start_apart(start: Start, apart: Apart) -> Started {
     context.config_mut().plugins.0.insert(
         "updater".into(),
         json!({
-            "endpoints": [updates.endpoint()],
+            "endpoints": if start.updates_named { vec![updates.endpoint()] } else { Vec::new() },
             "pubkey": key.public(),
             "requireSignedVersion": true,
             "dangerousInsecureTransportProtocol": true,
@@ -218,27 +230,13 @@ impl Started {
     }
 
     /// The lines of the log file, each as the JSON that it is, or none where no file is there.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-    )]
     pub fn log_lines(&self) -> Vec<Value> {
-        let text = std::fs::read_to_string(self.log_file()).unwrap_or_default();
-        text.lines()
-            .map(|line| serde_json::from_str(line).expect("a line of the log is JSON"))
-            .collect()
+        test_support::log_lines(&self.log_file())
     }
 
     /// Waits until the log file holds `count` lines of `event`, and gives them.
     pub fn wait_for_lines(&self, event: &str, count: usize) -> Vec<Value> {
-        wait_for(&format!("the log holds {count} lines of {event}"), || {
-            let lines: Vec<Value> = self
-                .log_lines()
-                .into_iter()
-                .filter(|line| line["event"] == event)
-                .collect();
-            (lines.len() >= count).then_some(lines)
-        })
+        test_support::wait_for_lines(&self.log_file(), event, count, BOUND)
     }
 
     /// Waits until the log file holds a line of `event`, and gives the first.

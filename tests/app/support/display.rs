@@ -47,6 +47,45 @@ impl Display {
     }
 }
 
+impl Display {
+    /// The title of each window that the window manager holds on this display, as the system
+    /// holds it, apart from the title of the page that a window shows.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xprop`, of the system's package `x11-utils`, doesn't run.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn window_titles(&self) -> Vec<String> {
+        let read = |arguments: &[&str]| {
+            let answer = Command::new("xprop")
+                .envs(self.env.iter().cloned())
+                .args(arguments)
+                .output()
+                .expect("xprop runs: tools/linux/packages.txt names its package");
+            String::from_utf8_lossy(&answer.stdout).into_owned()
+        };
+        // As in `_NET_CLIENT_LIST(WINDOW): window id # 0x1200003, 0x1400007`, which has no `#`
+        // while the list is empty.
+        let clients = read(&["-root", "_NET_CLIENT_LIST"]);
+        let Some((_, ids)) = clients.split_once('#') else {
+            return Vec::new();
+        };
+        ids.split(',')
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(|id| {
+                // As in `_NET_WM_NAME(UTF8_STRING) = "AntWorker"`.
+                let name = read(&["-id", id, "_NET_WM_NAME"]);
+                name.split_once('"')
+                    .and_then(|(_, rest)| rest.rsplit_once('"'))
+                    .map(|(title, _)| title.to_owned())
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+}
+
 impl Drop for Display {
     fn drop(&mut self) {
         #[cfg(target_os = "linux")]

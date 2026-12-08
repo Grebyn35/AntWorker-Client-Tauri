@@ -1,4 +1,5 @@
 use super::*;
+use crate::fixture::Tree;
 
 fn arguments(arguments: &[&str]) -> Vec<String> {
     arguments
@@ -38,12 +39,15 @@ fn ops_04_a_name_an_identifier_and_a_repository_are_taken() {
 
 #[test]
 fn ops_04_an_address_over_https_is_taken_as_the_place_of_the_updates() {
-    let address = "https://updates.acme.example/notes/latest.json";
-
-    assert_eq!(
-        named("Acme", "com.acme.notes", address).map(|names| names.updates),
-        Ok(address.to_owned())
-    );
+    for address in [
+        "https://updates.acme.example/notes/latest.json",
+        "https://a",
+    ] {
+        assert_eq!(
+            named("Acme", "com.acme.notes", address).map(|names| names.updates),
+            Ok(address.to_owned())
+        );
+    }
 }
 
 #[test]
@@ -134,9 +138,10 @@ fn ops_04_other_than_three_arguments_are_refused() {
     );
 }
 
+/// The build's settings before the task, under a name and an identifier that are no product's.
 const SETTINGS_TEXT: &str = r#"{
-  "productName": "AntWorker",
-  "identifier": "com.antworker.client",
+  "productName": "Old Product",
+  "identifier": "example.old.product",
   "bundle": {
     "icon": ["icons/32x32.png", "icons/icon.ico"]
   },
@@ -150,6 +155,17 @@ const SETTINGS_TEXT: &str = r#"{
 }
 "#;
 
+/// The tests' settings that go with [`SETTINGS_TEXT`].
+const TEST_SETTINGS_TEXT: &str = "{\n  \"identifier\": \"example.old.product.test\"\n}\n";
+
+/// A tree that holds the two files of settings, [`SETTINGS_TEXT`] and [`TEST_SETTINGS_TEXT`].
+fn settings() -> Tree {
+    let tree = Tree::empty();
+    tree.write(SETTINGS, SETTINGS_TEXT)
+        .write(TEST_SETTINGS, TEST_SETTINGS_TEXT);
+    tree
+}
+
 fn acme() -> Names {
     named("Acme Notes", "com.acme.notes", "acme/notes-client").expect("the names are taken")
 }
@@ -159,8 +175,8 @@ fn ops_04_the_settings_take_the_three_names_and_lose_the_templates_key() {
     let settings = renamed(SETTINGS_TEXT, &acme()).expect("the settings are renamed");
 
     let expected = SETTINGS_TEXT
-        .replace("\"AntWorker\"", "\"Acme Notes\"")
-        .replace("\"com.antworker.client\"", "\"com.acme.notes\"")
+        .replace("\"Old Product\"", "\"Acme Notes\"")
+        .replace("\"example.old.product\"", "\"com.acme.notes\"")
         .replace("owner/template", "acme/notes-client")
         .replace("\"dGhlIHRlbXBsYXRlJ3M=\"", "\"\"");
     assert_eq!(settings, expected);
@@ -205,74 +221,61 @@ fn ops_04_settings_with_two_addresses_of_updates_or_none_are_not_changed() {
 
 #[test]
 fn ops_04_the_task_writes_both_files_of_settings_and_no_other() {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    let write = |path: &str, text: &str| {
-        let file = root.path().join(path);
-        fs::create_dir_all(file.parent().expect("a file is in a directory")).expect("a directory");
-        fs::write(file, text).expect("a file");
-    };
-    write(SETTINGS, SETTINGS_TEXT);
-    write(
-        TEST_SETTINGS,
-        "{\n  \"identifier\": \"com.antworker.client.test\"\n}\n",
-    );
+    let tree = settings();
 
     run(
-        root.path(),
+        tree.root(),
         &arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]),
     )
     .expect("the product is renamed");
 
-    let settings = fs::read_to_string(root.path().join(SETTINGS)).expect("the settings");
+    let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
     assert!(settings.contains("\"identifier\": \"com.acme.notes\""));
     assert_eq!(
-        fs::read_to_string(root.path().join(TEST_SETTINGS)).expect("the tests' settings"),
+        fs::read_to_string(tree.root().join(TEST_SETTINGS)).expect("the tests' settings"),
         "{\n  \"identifier\": \"com.acme.notes.test\"\n}\n"
+    );
+    assert_eq!(
+        walk::files(tree.root()).expect("the tree's files"),
+        [SETTINGS, TEST_SETTINGS]
     );
 }
 
 #[test]
 fn ops_04_a_refused_name_changes_no_file() {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    fs::create_dir_all(root.path().join("src-tauri")).expect("a directory");
-    fs::create_dir_all(root.path().join("tests/app")).expect("a directory");
-    fs::write(root.path().join(SETTINGS), SETTINGS_TEXT).expect("a file");
+    let tree = settings();
     // The tests' settings hold no identifier, so the task can't set it.
-    fs::write(root.path().join(TEST_SETTINGS), "{}\n").expect("a file");
+    tree.write(TEST_SETTINGS, "{}\n");
 
     assert!(
         run(
-            root.path(),
+            tree.root(),
             &arguments(&["Acme", "com.acme.app", "acme/notes"])
         )
         .is_err()
     );
     assert!(
         run(
-            root.path(),
+            tree.root(),
             &arguments(&["Acme", "com.acme.notes", "acme/notes"])
         )
         .is_err()
     );
 
     assert_eq!(
-        fs::read_to_string(root.path().join(SETTINGS)).expect("the settings"),
+        fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings"),
         SETTINGS_TEXT
+    );
+    assert_eq!(
+        fs::read_to_string(tree.root().join(TEST_SETTINGS)).expect("the tests' settings"),
+        "{}\n"
     );
 }
 
-/// A checkout of git at a new directory, with the two files of settings, one commit, and each of
-/// `tags` on it.
-fn checkout(tags: &[&str]) -> tempfile::TempDir {
-    let root = tempfile::tempdir().expect("a temporary directory");
-    fs::create_dir_all(root.path().join("src-tauri")).expect("a directory");
-    fs::create_dir_all(root.path().join("tests/app")).expect("a directory");
-    fs::write(root.path().join(SETTINGS), SETTINGS_TEXT).expect("a file");
-    fs::write(
-        root.path().join(TEST_SETTINGS),
-        "{\n  \"identifier\": \"com.antworker.client.test\"\n}\n",
-    )
-    .expect("a file");
+/// A checkout of git at a new directory, with the two files of [`settings`], one commit, and
+/// each of `tags` on it.
+fn checkout(tags: &[&str]) -> Tree {
+    let tree = settings();
     let git = |arguments: &[&str]| {
         let status = Command::new("git")
             .args([
@@ -282,7 +285,7 @@ fn checkout(tags: &[&str]) -> tempfile::TempDir {
                 "user.email=test@example.com",
             ])
             .args(arguments)
-            .current_dir(root.path())
+            .current_dir(tree.root())
             .output()
             .expect("git runs")
             .status;
@@ -299,20 +302,20 @@ fn checkout(tags: &[&str]) -> tempfile::TempDir {
     for tag in tags {
         git(&["tag", tag]);
     }
-    root
+    tree
 }
 
 #[test]
 fn ops_04_a_checkout_in_which_a_tag_names_a_release_is_not_renamed() {
     let acme = arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
     for tags in [&["v0.1.0-rc.1"][..], &["vendor", "v1.4.0"][..]] {
-        let root = checkout(tags);
+        let tree = checkout(tags);
 
-        let refused = run(root.path(), &acme).unwrap_err();
+        let refused = run(tree.root(), &acme).unwrap_err();
 
         assert!(refused.contains("has released v"), "{refused}");
         assert_eq!(
-            fs::read_to_string(root.path().join(SETTINGS)).expect("the settings"),
+            fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings"),
             SETTINGS_TEXT
         );
     }
@@ -322,11 +325,11 @@ fn ops_04_a_checkout_in_which_a_tag_names_a_release_is_not_renamed() {
 fn ops_04_a_checkout_whose_tags_name_no_release_is_renamed() {
     let acme = arguments(&["Acme Notes", "com.acme.notes", "acme/notes-client"]);
     for tags in [&[][..], &["vendor", "v2"][..]] {
-        let root = checkout(tags);
+        let tree = checkout(tags);
 
-        run(root.path(), &acme).expect("the product is renamed");
+        run(tree.root(), &acme).expect("the product is renamed");
 
-        let settings = fs::read_to_string(root.path().join(SETTINGS)).expect("the settings");
+        let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
         assert!(settings.contains("\"productName\": \"Acme Notes\""));
     }
 }

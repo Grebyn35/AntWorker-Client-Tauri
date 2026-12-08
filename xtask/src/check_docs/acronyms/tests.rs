@@ -63,7 +63,7 @@ fn doc_06_a_word_that_is_no_acronym_or_is_not_in_the_text_passes() {
     let tree = Tree::empty();
     tree.write(GLOSSARY, LISTS).write("README.md", USES).write(
         "docs/guides/a.md",
-        "# A\n\nA, Ab, AbC, aBC, DOC-07, ADR-0002, Q1, D12, factor IV, `CODE`, [the summary](notes/SUMMARY.md), a/PATH, NOTES.md and a TODO.\n\n```\nSMTP\n```\n",
+        "# A\n\nA, Ab, AbC, aBC, DOC-07, ADR-0002, Q1, D12, factor IV, `CODE`, [the summary](notes/SUMMARY.md), a/PATH, NOTES.md and a TODO.\n\n```\nSMTP\n```\n\n[a]: x.org/p?KEY=1\n",
     );
     assert_failures(
         &run(&tree, &[GLOSSARY, "README.md", "docs/guides/a.md"]),
@@ -78,6 +78,63 @@ fn doc_06_a_document_that_the_check_isnt_given_is_not_read() {
         .write("README.md", USES)
         .write("docs/adr/0002-a.md", "# A\n\nSMTP.\n");
     assert_failures(&run(&tree, &[GLOSSARY, "README.md"]), &[]);
+}
+
+#[test]
+fn doc_06_a_list_outside_the_section_of_the_glossary_lists_nothing() {
+    let tree = Tree::empty();
+    tree.write(
+        GLOSSARY,
+        "# Architecture\n\n## Other\n\nThe documents assume that a developer knows these acronyms: API. These names are written in capitals: MIT.\n\n## Glossary\n\nA term.\n",
+    )
+    .write("README.md", "# Uses\n\nAn API and MIT.\n");
+    assert_failures(
+        &run(&tree, &[GLOSSARY, "README.md"]),
+        &[
+            "docs/architecture.md: the glossary holds no sentence that starts \"The documents assume that a developer knows these acronyms\" and lists a word (DOC-06)",
+            "docs/architecture.md: the glossary holds no sentence that starts \"These names are written in capitals\" and lists a word (DOC-06)",
+            &unspelled(GLOSSARY, 5, "API"),
+            &unspelled(GLOSSARY, 5, "MIT"),
+            &unspelled("README.md", 3, "API"),
+            &unspelled("README.md", 3, "MIT"),
+        ],
+    );
+    let tree = Tree::empty();
+    tree.write(
+        GLOSSARY,
+        &LISTS.replace(
+            "## Glossary",
+            "## Other\n\nThe documents assume that a developer knows these acronyms: SMTP.\n\n## Glossary",
+        ),
+    )
+    .write("README.md", "# Uses\n\nAn API and its URLs. SMTP sends.\n");
+    assert_failures(
+        &run(&tree, &[GLOSSARY, "README.md"]),
+        &[
+            &unspelled(GLOSSARY, 5, "SMTP"),
+            &unspelled("README.md", 3, "SMTP"),
+            "docs/architecture.md:9: the glossary lists MIT, which no document uses but in that list (DOC-06)",
+        ],
+    );
+}
+
+#[test]
+fn doc_06_a_glossary_without_one_section_of_its_own_fails() {
+    for text in [
+        "# Architecture\n\n## Terms\n\nNo list.\n",
+        &format!("{LISTS}\n## Glossary\n\nA term.\n"),
+    ] {
+        let tree = Tree::empty();
+        tree.write(GLOSSARY, text).write("README.md", USES);
+        let failures = run(&tree, &[GLOSSARY, "README.md"]);
+        assert!(
+            failures.contains(&crate::failure::Failure::file(
+                GLOSSARY,
+                "no one section `## Glossary` holds the glossary (DOC-06)"
+            )),
+            "{text}: {failures:?}"
+        );
+    }
 }
 
 #[test]

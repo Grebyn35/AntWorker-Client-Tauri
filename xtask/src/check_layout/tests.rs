@@ -187,6 +187,34 @@ fn arch_11_a_use_that_the_list_lacks_fails() {
 }
 
 #[test]
+fn arch_11_super_climbs_from_a_module_that_a_file_writes_inline() {
+    let tree = laid_out();
+    tree.write(
+        "src-tauri/src/shell/c.rs",
+        "mod inner {\n    fn g() {}\n    use super::super::super::members::X;\n    use super::super::workspaces::Y;\n    pub(crate) mod deeper {\n        use super::super::super::super::workspaces::Z;\n    }\n}\nmod declared;\nfn f() { super::super::members::run(); }\n",
+    )
+    .write(
+        "src-tauri/src/shell/mod.rs",
+        "mod part;\n#[cfg(test)]\nmod tests {\n    use super::*;\n}\nfn f() { super::members::run(); }\n",
+    );
+    let uses = |own: &str, other: &str| {
+        format!("`{own}` uses `{other}`, which the list doesn't let it use (ARCH-11)")
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("src-tauri/src/shell/c.rs:3: {}", uses("shell", "members")),
+            &format!(
+                "src-tauri/src/shell/c.rs:6: {}",
+                uses("shell", "workspaces")
+            ),
+            &format!("src-tauri/src/shell/c.rs:10: {}", uses("shell", "members")),
+            &format!("src-tauri/src/shell/mod.rs:6: {}", uses("shell", "members")),
+        ],
+    );
+}
+
+#[test]
 fn arch_11_a_use_in_a_comment_a_string_or_outside_the_areas_is_not_read() {
     let tree = laid_out();
     tree.write(

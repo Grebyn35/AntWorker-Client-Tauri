@@ -62,6 +62,8 @@ struct State {
     closed: bool,
 }
 
+/// The place's state, also after a test panicked while it held the lock: each change under the
+/// lock is one push or one assignment, so what the lock holds is whole.
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }

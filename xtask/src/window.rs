@@ -213,53 +213,49 @@ fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::Tree;
 
-    /// A repository's directory in which the four places name the commands that are given.
-    fn repository(built: &str, handled: &str, granted: &str, sent: &str) -> tempfile::TempDir {
-        let root = tempfile::tempdir().expect("a temporary directory");
-        let write = |file: &str, text: String| {
-            let path = root.path().join(file);
-            fs::create_dir_all(path.parent().expect("a directory")).expect("a directory");
-            fs::write(path, text).expect("a file");
-        };
-        write(
+    /// A repository in which the four places name the commands that are given.
+    fn repository(built: &str, handled: &str, granted: &str, sent: &str) -> Tree {
+        let tree = Tree::empty();
+        tree.write(
             "src-tauri/build.rs",
-            format!("const SHELL_COMMANDS: &[&str] = &[{built}];\n"),
-        );
-        write(
+            &format!("const SHELL_COMMANDS: &[&str] = &[{built}];\n"),
+        )
+        .write(
             "src-tauri/src/shell/mod.rs",
-            format!("fn plugin() {{ tauri::generate_handler![{handled}]; }}\n"),
-        );
-        write(
+            &format!("fn plugin() {{ tauri::generate_handler![{handled}]; }}\n"),
+        )
+        .write(
             "src-tauri/capabilities/main.json",
-            format!("{{\"permissions\": [{granted}]}}"),
-        );
-        write("src/shell/bridge.ts", sent.to_owned());
-        root
+            &format!("{{\"permissions\": [{granted}]}}"),
+        )
+        .write("src/shell/bridge.ts", sent);
+        tree
     }
 
     #[test]
     fn sec_04_commands_that_each_place_names_pass() {
-        let root = repository(
+        let tree = repository(
             "\"log\", \"update_status\"",
             "log::log, update::update_status,",
             "\"core:event:allow-listen\", \"shell:allow-log\", \"shell:allow-update-status\"",
             "invoke('plugin:shell|log'); invoke('plugin:shell|update_status');",
         );
 
-        assert_eq!(check(root.path()), Vec::new());
+        assert_eq!(check(tree.root()), Vec::new());
     }
 
     #[test]
     fn sec_04_a_command_that_the_window_never_sends_fails() {
-        let root = repository(
+        let tree = repository(
             "\"log\", \"update_status\"",
             "log::log, update::update_status",
             "\"shell:allow-log\", \"shell:allow-update-status\"",
             "invoke('plugin:shell|log');",
         );
 
-        let failures = check(root.path());
+        let failures = check(tree.root());
 
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert!(failures[0].message.contains("shell|update_status"));
@@ -267,9 +263,9 @@ mod tests {
 
     #[test]
     fn sec_04_a_command_that_is_sent_and_not_granted_fails() {
-        let root = repository("\"log\"", "log::log", "", "invoke('plugin:shell|log');");
+        let tree = repository("\"log\"", "log::log", "", "invoke('plugin:shell|log');");
 
-        assert_eq!(check(root.path()).len(), 1);
+        assert_eq!(check(tree.root()).len(), 1);
     }
 
     #[test]
@@ -280,21 +276,20 @@ mod tests {
             "\"core:event:default\"",
             "{\"identifier\": \"shell:allow-log\"}",
         ] {
-            let root = repository("", "", group, "");
-            assert_eq!(check(root.path()).len(), 1, "{group}");
+            let tree = repository("", "", group, "");
+            assert_eq!(check(tree.root()).len(), 1, "{group}");
         }
     }
 
     #[test]
     fn sec_05_a_line_that_sets_markup_from_a_string_fails() {
-        let root = repository("", "", "", "");
-        fs::write(
-            root.path().join("src/shell/page.ts"),
+        let tree = repository("", "", "", "");
+        tree.write(
+            "src/shell/page.ts",
             "const a = 1;\nelement.innerHTML = name;\nnew Function(name)();\n",
-        )
-        .expect("a file");
+        );
 
-        let failures = check(root.path());
+        let failures = check(tree.root());
 
         assert_eq!(failures.len(), 2, "{failures:?}");
         assert!(
@@ -311,13 +306,12 @@ mod tests {
 
     #[test]
     fn sec_05_a_line_that_sets_text_passes() {
-        let root = repository("", "", "", "");
-        fs::write(
-            root.path().join("src/shell/page.ts"),
+        let tree = repository("", "", "", "");
+        tree.write(
+            "src/shell/page.ts",
             "element.textContent = name;\nelement.replaceChildren(other);\n",
-        )
-        .expect("a file");
+        );
 
-        assert_eq!(check(root.path()), Vec::new());
+        assert_eq!(check(tree.root()), Vec::new());
     }
 }

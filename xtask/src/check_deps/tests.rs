@@ -125,6 +125,59 @@ fn code_10_a_table_or_a_line_of_dependencies_that_the_check_doesnt_read_fails() 
 }
 
 #[test]
+fn code_10_a_table_whose_line_holds_a_comment_is_read() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[dependencies]\nserde_json = { workspace = true }\n",
+        "[dependencies] # the crate's\nserde_json = { workspace = true }\nbase64 = \"0.23\"\n",
+    )
+    .replace(
+        "app/Cargo.toml",
+        "[dev-dependencies]",
+        "\t[ dev-dependencies ]\t# with [brackets]",
+    );
+    tree.replace(
+        "app/Cargo.toml",
+        "tempfile.workspace = true\n",
+        "tempfile.workspace = true\nonce_cell = \"1\"\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "app/Cargo.toml:7: `base64` of [dependencies] is a dependency that no code names: no Rust file of app/ names `base64` (CODE-10)",
+            "app/Cargo.toml:11: `once_cell` of [dev-dependencies] is a dependency that no code names: no Rust file of app/ names `once_cell` (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_line_of_a_table_that_the_check_cannot_read_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[dependencies]#no space\nbase64 = \"0.23\"\n\n[\"dependencies\"]\nonce_cell = \"1\"\n\n[ 'dev-dependencies' ]\n\n[dependencies\nlog = \"0.4\"\n\n[package] [dependencies]\n\n[build-dependencies]",
+    );
+    let line = "a table's line that the check doesn't read: it reads `[name]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
+    let table = |name: &str| {
+        format!(
+            "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
+        )
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("app/Cargo.toml:11: {line}"),
+            &format!("app/Cargo.toml:14: {}", table("\"dependencies\"")),
+            &format!("app/Cargo.toml:17: {}", table("'dev-dependencies'")),
+            &format!("app/Cargo.toml:19: {line}"),
+            &format!("app/Cargo.toml:22: {line}"),
+        ],
+    );
+}
+
+#[test]
 fn code_10_dependencies_of_the_window_that_are_no_object_fail() {
     let tree = named();
     tree.write("package.json", "{ \"dependencies\": [] }");

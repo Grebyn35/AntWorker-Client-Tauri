@@ -214,7 +214,7 @@ impl Lexer {
     }
 
     /// Whether a `/` here starts a regular expression: it follows no token, or a punctuation but
-    /// `)` and `]`, or one of [`BEFORE_REGEX`].
+    /// `)`, `]` and `}`, or one of [`BEFORE_REGEX`].
     fn regex_may_start(&self) -> bool {
         match self.out.tokens.last().map(|token| &token.kind) {
             None => true,

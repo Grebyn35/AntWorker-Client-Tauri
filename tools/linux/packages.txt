@@ -11,5 +11,6 @@ fuse
 libfuse2
 openbox
 webkit2gtk-driver
+x11-utils
 xauth
 xvfb

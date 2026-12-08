@@ -35,7 +35,7 @@ A product is named before its first release, and the task refuses once a tag nam
 | Another name | The setup program installs the newer version as a second app, in a directory of the new name, and that one opens. The first stays installed, at its older version, and the Start menu holds its entry alone | The app is the newer version, under the new name. Its bundle keeps the file name that it was installed under | The `.AppImage` is the newer version, in the file that it was |
 | Another identifier | The app is the newer version, and keeps its log in the place that the new identifier names. The log that it kept before stays where it was | The same | The same |
 
-A product that renames itself after a release all the same changes the three values in the two files of settings itself, with that before it.
+The template has no task for a rename after a release: a product that renames itself then meets what the table shows.
 
 ## The icon
 

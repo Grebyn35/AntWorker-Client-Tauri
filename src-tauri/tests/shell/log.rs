@@ -2,7 +2,13 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Start, Started, start, start_alone};
+use crate::support::{Start, Started, start, start_alone, wait_for};
+
+/// The size that the log file never grows past, as SHELL-007 gives it.
+const SIZE: usize = 1_048_576;
+
+/// What is left at most once the oldest lines have gone, as SHELL-007 gives it.
+const LEFT: usize = 524_288;
 
 /// The start with the fewest lines: an app that no installer installed asks for no update, so
 /// its log holds the line of its start and the line that says so.
@@ -64,56 +70,141 @@ fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_obj
     assert_eq!(second["event"], "update.off");
 }
 
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_005_where_the_file_cant_be_opened_each_line_is_on_the_standard_output_after_one_that_says_so()
+ {
+    let started = start(Start {
+        log_place_taken: true,
+        ..quiet()
+    });
+
+    let printed = wait_for("the start is on the standard output", || {
+        let printed = started.device.printed();
+        (printed.len() >= 3).then_some(printed)
+    });
+    let events: Vec<Value> = printed
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
+        })
+        .collect();
+    assert_eq!(events, ["log.file_not_opened", "app.started", "update.off"]);
+    assert!(!started.log_file().exists());
+}
+
 #[cfg(unix)]
 #[test]
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-fn shell_006_the_file_and_the_directory_made_for_it_are_the_persons_alone() {
+fn shell_005_once_a_write_to_the_file_failed_each_line_is_on_the_standard_output_after_one_that_says_so()
+ {
+    let started = start(quiet());
+    wait_for_start(&started);
+    // The file can't be opened for the next line once a directory has taken its place.
+    std::fs::remove_file(started.log_file()).expect("the log file is removed");
+    std::fs::create_dir(started.log_file()).expect("a directory takes the log file's place");
+
+    for event in ["window.first", "window.second"] {
+        let line = json!({ "line": { "level": "info", "event": event, "values": {} } });
+        assert_eq!(started.command("log", line), Ok(Value::Null));
+    }
+
+    let printed = wait_for("the window's lines are on the standard output", || {
+        let printed = started.device.printed();
+        (printed.len() >= 5).then_some(printed)
+    });
+    let events: Vec<Value> = printed[2..]
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
+        })
+        .collect();
+    assert_eq!(
+        events,
+        ["window.first", "log.file_stopped", "window.second"]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_006_the_file_and_each_directory_made_for_it_are_the_persons_alone() {
     use std::os::unix::fs::PermissionsExt;
 
     let started = start(quiet());
     wait_for_start(&started);
 
-    let file = std::fs::metadata(started.log_file()).expect("the log file is there");
-    let directory = started
-        .log_file()
-        .parent()
-        .map(std::fs::metadata)
-        .expect("the file has a directory");
-    assert_eq!(file.permissions().mode() & 0o777, 0o600);
-    assert_eq!(
-        directory
-            .expect("the directory is there")
+    let mode = |path: &std::path::Path| {
+        std::fs::metadata(path)
+            .expect("what the shell made is there")
             .permissions()
             .mode()
-            & 0o777,
-        0o700
-    );
+            & 0o777
+    };
+    let file = started.log_file();
+    let directory = file.parent().expect("the file has a directory");
+    let above = directory.parent().expect("the directory has one above it");
+    assert_eq!(mode(&file), 0o600);
+    assert_eq!(mode(directory), 0o700);
+    assert_eq!(mode(above), 0o700, "the shell made this directory too");
+}
+
+#[cfg(unix)]
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_006_the_file_that_the_shell_makes_when_the_oldest_lines_go_is_the_persons_alone() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // The file that the test writes has the system's mode for a new file, which the shell
+    // didn't make.
+    let started = start(Start {
+        log: Some(filled(SIZE - bytes_of_a_start() + 1)),
+        ..quiet()
+    });
+    wait_for_start(&started);
+
+    let file = std::fs::metadata(started.log_file()).expect("the log file is there");
+    assert!(started.log_bytes().len() < SIZE, "the oldest lines went");
+    assert_eq!(file.permissions().mode() & 0o777, 0o600);
 }
 
 #[test]
 fn shell_007_a_file_that_a_line_fills_to_the_size_keeps_its_oldest_line() {
-    let size = usize::try_from(client::LOG_FILE_BYTES).expect("the size fits");
     let started = start(Start {
-        log: Some(filled(size - bytes_of_a_start())),
+        log: Some(filled(SIZE - bytes_of_a_start())),
         ..quiet()
     });
     wait_for_start(&started);
 
     let held = started.log_bytes();
-    assert_eq!(held.len(), size);
+    assert_eq!(held.len(), SIZE);
     assert_eq!(started.log_lines()[0]["n"], 1);
 }
 
 #[test]
 fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half() {
-    let size = usize::try_from(client::LOG_FILE_BYTES).expect("the size fits");
     // Measured before this test's app starts: a test holds one started app at a time.
     let start_bytes = bytes_of_a_start();
-    let before = filled(size - start_bytes + 1);
+    let before = filled(SIZE - start_bytes + 1);
     let lines_before = before.iter().filter(|byte| **byte == b'\n').count();
+    let longest = before
+        .split(|byte| *byte == b'\n')
+        .map(<[u8]>::len)
+        .max()
+        .expect("the file had lines")
+        + 1;
     let started = start(Start {
         log: Some(before),
         ..quiet()
@@ -122,13 +213,17 @@ fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half
 
     let held = started.log_bytes();
     let lines = started.log_lines();
+    // The start's second line is the one that would take the file past the size, so what was
+    // kept is what the file holds but that line.
+    let newest = started.log_text().lines().last().map_or(0, str::len) + 1;
+    let kept = held.len() - newest;
     assert!(
-        held.len() <= size / 2 + start_bytes,
-        "half of the size is left at most, and the start's lines"
+        kept <= LEFT,
+        "{kept} bytes are left, which is more than {LEFT}"
     );
     assert!(
-        held.len() > size / 4,
-        "what goes is the oldest, and not all"
+        kept > LEFT - longest,
+        "{kept} bytes are left, where a line more would have fit in {LEFT}"
     );
     assert!(
         lines[0]["n"].as_u64().is_some_and(|n| n > 1),
@@ -147,14 +242,15 @@ fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half
 fn shell_008_a_panic_is_a_line_with_its_place_and_its_own_message() {
     let started = start_alone(quiet());
 
+    let place = format!("{}:{}:", file!(), line!() + 1);
     let panicked = std::thread::spawn(|| panic!("a message of the code's own")).join();
 
     assert!(panicked.is_err());
     let line = started.wait_for_line("shell.panicked");
     assert_eq!(line["level"], "error");
     assert!(
-        line["at"].as_str().is_some_and(|at| at.contains("log.rs:")),
-        "{line}"
+        line["at"].as_str().is_some_and(|at| at.starts_with(&place)),
+        "the line names {place}: {line}"
     );
     assert_eq!(line["message"], "a message of the code's own");
 }
@@ -209,6 +305,8 @@ fn shell_009_a_line_at_each_bound_is_taken_and_one_past_any_bound_is_refused() {
         Ok(Value::Null)
     );
     started.wait_for_line(&"e".repeat(64));
+    assert_eq!(started.command("log", line_of(1, 1, 1, 0)), Ok(Value::Null));
+    started.wait_for_line("e");
 
     for past in [
         line_of(65, 8, 32, 256),
@@ -221,7 +319,7 @@ fn shell_009_a_line_at_each_bound_is_taken_and_one_past_any_bound_is_refused() {
     wait_for_start(&started);
     assert_eq!(
         started.log_lines().len(),
-        3,
+        4,
         "a refused line is not written"
     );
 }

@@ -14,7 +14,8 @@ use serde_json::Value;
 use crate::failure::Failure;
 
 /// A package of `package-lock.json` whose code may reach the window's bundle: one that the
-/// file doesn't mark `"dev": true`.
+/// file doesn't mark `"dev": true`. The build of the window fails where its bundle holds code
+/// of any other, as `vite.config.ts` says.
 pub struct Package {
     pub name: String,
     pub version: String,

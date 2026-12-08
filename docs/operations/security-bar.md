@@ -2,7 +2,7 @@
 
 The security bar is Level 2 of version 5.0.2 of the Thick Client Application Security Verification Standard (TCASVS): the 121 requirements of its Levels 1 and 2 (ADR-0015). This map gives a requirement its place: the rules and the behaviors that meet it, that it speaks of nothing that the client has, with the reason, or the decision that leaves it out (SEC-16).
 
-The map holds the requirements that speak of what is built. A requirement that is not here gets its place in the change that builds what it speaks of, and [the plan](../plan.md#the-steps)'s last step ends with a place for each one. Where what is built meets a requirement in part, the row says which part, and an issue of the repository holds the rest (DOC-07).
+The map holds the requirements that speak of what is built. A requirement that is not here gets its place in the change that builds what it speaks of, and [the plan](../plan.md#the-steps)'s last step ends with a place for each one. Until then, where what is built meets a requirement in part, or not yet, the row says which part it meets, if any, and an issue of the repository holds the rest (DOC-07).
 
 The requirements' own texts are in the standard, which is published under a license that asks more than its notice of a copy, so this map names each by its ID and says in its own words what the requirement speaks of.
 
@@ -13,20 +13,20 @@ The requirements' own texts are in the standard, which is published under a lice
 | V1.3.4 | The design of the updates, written down | [How an installed app updates](updates.md), ADR-0004, ADR-0009 |
 | V2.1.1 | Builds and releases made by a pipeline, the same each time | In part: CODE-03, OPS-03, and the release job of [Releases](releases.md). Each build starts from pinned toolchains and lock files (CODE-01). No run has compared two builds of one commit |
 | V2.1.2 | A release that can be made again from scripts, within a stated time | In part: a run of CI makes a release from the commit that asks for it alone ([Releases](releases.md#what-the-run-does)). The template states no time |
-| V2.1.3 | No test code and no development settings in a build for a person | The tests, and the settings that their builds take, are outside the app's crate and its window's files (ARCH-09). The shell is built without the feature of Tauri that, by Tauri's documentation, puts the webview's developer tools into a release build |
+| V2.1.3 | No test code and no development settings in a build for a person | A build for a person holds no test: the shell tests are test targets of the shell's crate, which Cargo builds for tests alone, the window tests are files of `src/` that end in `.test.ts`, which no file of the window imports, and the app tests and the settings that their builds take are in `tests/` ([the architecture](../architecture.md#tests)). The shell is built without the feature of Tauri that, by Tauri's documentation, puts the webview's developer tools into a release build |
 | V2.1.4 | Dependencies from known places, checked when downloaded | CODE-01: the lock files hold each dependency's checksum, and `deny.toml` refuses a crate from any place but crates.io |
 | V2.1.5 | A list of what each release is built from | The two files that [a release](releases.md#what-a-release-holds) holds |
 | V2.1.6 | No debug symbols and no credentials in a build for a person | `Cargo.toml` strips the symbols of a release build. SEC-14 |
 | V2.1.7 | Installers signed with a certificate, with its key in hardware | Left out by ADR-0008: the template holds no certificate. A product that supplies one meets the part that the release job can ([Releases](releases.md#signatures)) |
 | V2.1.8 | Dependencies pinned with checksums | CODE-01 |
 | V2.2.1 | Compiler and linker protections, and a build that refuses unsafe operations on memory | In part: CODE-06, by which the compiler refuses the shell every such operation. No check reads which protections the built programs carry |
-| V2.2.2, V2.2.3, V2.2.4 | Programs that load at a random address, with data that can't run, and with checked jumps | No check reads the built programs for them yet |
+| V2.2.2, V2.2.3, V2.2.4 | Programs that load at a random address, with data that can't run, and with checked jumps | Not yet: no check reads the built programs for them, which an issue of the repository holds |
 | V2.2.6 | No code that weakens the system's protections | CODE-06: the shell has no `unsafe` code, which such a call would need |
-| V2.3.1 | An installer that checks itself before it runs | In part: no check has shown what each kind of installer does before it runs |
+| V2.3.1 | An installer that checks itself before it runs | Not yet: no check has shown what each kind of installer does before it runs, which an issue of the repository holds |
 | V2.3.2 | No temporary file of an installer or an update that others can change | In part: the shell keeps a downloaded package in memory until the restart ([the `shell` spec's Design](../spec/shell.md#design)). No check has shown where each system's install puts its files meanwhile |
 | V2.3.3 | Updates whose signatures are checked against a key that the package doesn't bring | SEC-10, SHELL-012, SHELL-014 |
 | V2.3.4 | Updates downloaded over TLS, from a server that is told from every other, and refused where that fails | SEC-10 for TLS. The app tells a package of the key's holder from every other by its signature, and installs nothing else (SHELL-012), which is the stronger of the two bonds: it holds whoever serves the package |
-| V2.3.5 | Libraries loaded from places that the person's other programs can't write to | Not met where the system installs the app into a directory of the person's own, as the setup program does on Windows: [the threat model](threat-model.md#what-is-not-answered) says so |
+| V2.3.5 | Libraries loaded from places that the person's other programs can't write to | In part: met but where the system installs the app into a directory of the person's own, as the setup program does on Windows, which [the threat model](threat-model.md#what-is-not-answered) says, and an issue of the repository holds for the owner |
 | V2.3.6 | An installer that asks for no more privilege than it needs | On Windows the setup program installs for the person's account alone, and asks for no administrator (`src-tauri/tauri.conf.json`). The disk image and the `.AppImage` install by a copy |
 | V2.4.1 | The least privileges that the app needs | The app runs as the person, and asks for no more |
 | V2.4.2 | Not all three at once: input from outside, a language without memory safety, and no sandbox | CODE-06 for the shell. The window's page is drawn by the system's webview |

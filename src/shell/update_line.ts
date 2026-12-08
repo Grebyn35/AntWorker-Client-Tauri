@@ -10,12 +10,19 @@ import { write } from './logger';
  * otherwise when the shell says so.
  */
 export function showUpdateLine(root: HTMLElement): void {
-  // The status is in the page before it says anything, so that a screen reader hears it change.
+  // The status stays in the page from before it says anything, so that a screen reader hears
+  // it change.
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   root.replaceChildren(status);
+  let shown = false;
   const show = (update: ReadyUpdate): void => {
-    root.replaceChildren(status, restartButton());
+    // One button, which a restart under way keeps from a press, also where the shell says
+    // again that an update is ready.
+    if (!shown) {
+      root.append(restartButton());
+      shown = true;
+    }
     status.replaceChildren(
       seenOnly('A new version is ready.'),
       heardOnly(`Version ${update.version} is ready`),
@@ -41,7 +48,7 @@ function restartButton(): HTMLButtonElement {
   button.addEventListener('click', () => {
     button.disabled = true;
     restartToUpdate().catch(() => {
-      // The shell's log says why. The update is still ready, so the button takes a press again.
+      // A restart that failed leaves the app as it was, so the button takes a press again.
       button.disabled = false;
     });
   });

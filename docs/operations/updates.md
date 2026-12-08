@@ -47,7 +47,7 @@ It takes the same file, or the one that it is given, and refuses where the setti
 ## Where an update finds nothing
 
 - **An app that no installer installed** asks for no update (SHELL-011).
-- **On macOS, an app that runs from a path with a symbolic link in it** finds no update: Tauri's updater refuses to read the app's own place through a link, and the log says `update.check_failed` at each check. The app updates from a path with no link in it, such as the system's folder for applications.
+- **On macOS, an app that runs from a path with a symbolic link in it** finds no update: Tauri's updater refuses to read the app's own place through a link, so the app asks for none, and the log says `update.unavailable` once (SHELL-011). The app updates from a path with no link in it, such as the system's folder for applications.
 
 ## What a product changes
 

@@ -94,13 +94,14 @@ fn doc_04_a_lifetime_and_a_character_of_rust_are_no_string() {
 
 #[test]
 fn doc_04_strings_templates_and_patterns_of_typescript_hold_no_comment() {
-    let text = "const a = '// no'; const b = \"/* no */\"; // one\nconst c = `x ${'// no'} ${`${1}`} y`; /* two */\nconst d = /\\/\\/[/]/g.test(x) / 2; // three";
+    let text = "const a = '// no'; const b = \"/* no */\"; // one\nconst c = `x ${'// no'} ${`${1}`} y`; /* two */\nconst d = /\\/\\/[/]/g.test(x) / 2; // three\nconst e = {} / 2; // four";
     assert_eq!(
         comments(Lang::TypeScript, text),
         [
             (1, " one".to_owned()),
             (2, " two ".to_owned()),
-            (3, " three".to_owned())
+            (3, " three".to_owned()),
+            (4, " four".to_owned())
         ]
     );
     let tokens = lex(Lang::TypeScript, text).tokens;

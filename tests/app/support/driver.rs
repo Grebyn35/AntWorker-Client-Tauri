@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 
 use serde_json::{Value, json};
 
-use crate::app::{App, end_with_what_it_started, repository, start_apart, try_for, wait_for};
+use crate::app::{App, end_with_what_it_started, start_apart, try_for, wait_for};
 use crate::display::Display;
 use crate::http::request;
 
@@ -18,8 +18,14 @@ const NATIVE_PORT: u16 = 47617;
 pub struct Driver {
     driver: Child,
     session: String,
-    _display: Display,
+    display: Display,
+    /// The directory of the file that this driver's programs and its app write what they say to.
+    _said: tempfile::TempDir,
 }
+
+/// The file, in a directory of the driver's own, that its programs and its app write what they
+/// say to.
+const SAID: &str = "driver.log";
 
 impl Driver {
     /// Starts `app` with a driver on its window.
@@ -37,12 +43,12 @@ impl Driver {
             "--native-port",
             &NATIVE_PORT.to_string(),
         ]);
-        // What the drivers and the app say goes to a file, which says why a session didn't open.
-        let said = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(repository().join("target").join("driver.log"))
-            .expect("the file of what the drivers say opens");
+        // What the drivers and the app say goes to a file of this driver's own, which says why a
+        // session didn't open.
+        let said_dir = tempfile::tempdir().expect("the system gives a temporary directory");
+        let said_file = said_dir.path().join(SAID);
+        let said =
+            std::fs::File::create(&said_file).expect("the file of what the drivers say opens");
         command
             .envs(app.env.iter().cloned())
             .envs(display.env.iter().cloned())
@@ -53,7 +59,8 @@ impl Driver {
         let mut started = Self {
             driver,
             session: String::new(),
-            _display: display,
+            display,
+            _said: said_dir,
         };
         let capabilities = json!({
             "capabilities": { "alwaysMatch": { "tauri:options": { "application": app.program() } } },
@@ -76,8 +83,7 @@ impl Driver {
             },
         );
         let Some(session) = session else {
-            let said =
-                std::fs::read(repository().join("target").join("driver.log")).unwrap_or_default();
+            let said = std::fs::read(&said_file).unwrap_or_default();
             let said = String::from_utf8_lossy(&said);
             let last: Vec<&str> = said.lines().rev().take(30).collect();
             panic!(
@@ -101,17 +107,19 @@ impl Driver {
         }
     }
 
-    /// The title of the app's window.
+    /// The title of each window on the display that the app's window is on, as the system
+    /// holds it, once the system holds one.
     ///
     /// # Panics
     ///
-    /// Panics where the driver gives none.
+    /// Panics where the system holds none within the bound.
+    #[cfg(target_os = "linux")]
     #[must_use]
-    pub fn title(&self) -> String {
-        let title = self
-            .send("GET", "/title", None)
-            .expect("the window has a title");
-        title.as_str().expect("a title is text").to_owned()
+    pub fn window_titles(&self) -> Vec<String> {
+        wait_for("the system holds the window's title", || {
+            let titles = self.display.window_titles();
+            (!titles.is_empty()).then_some(titles)
+        })
     }
 
     /// How many windows the app has open.

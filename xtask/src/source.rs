@@ -52,7 +52,10 @@ pub enum Kind {
     Template,
     /// One character of punctuation.
     Punct(char),
-    /// A number, a character of Rust, a lifetime, or a regular expression of TypeScript.
+    /// A number: a digit of ASCII, and the letters and digits of ASCII, `_` and each `.` before a
+    /// digit that follow it; a character or a byte of Rust, such as `'x'` or `b'x'`; the `'` that
+    /// starts a lifetime or a label of Rust, such as `'a`, whose name is the [`Kind::Ident`] after
+    /// it; or a regular expression of TypeScript.
     Other,
 }
 
@@ -80,7 +83,7 @@ impl Token {
 pub struct Lexed {
     /// Each line of each comment, in order.
     pub comments: Vec<Comment>,
-    /// The tokens of the code, which for [`Lang::Hash`] and [`Lang::Css`] are none.
+    /// The tokens of the code, which for [`Lang::Hash`] are none.
     pub tokens: Vec<Token>,
 }
 
@@ -96,32 +99,37 @@ pub fn lex(lang: Lang, text: &str) -> Lexed {
 }
 
 fn hash_comments(text: &str) -> Vec<Comment> {
-    let mut out = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let mut quote: Option<char> = None;
-        let mut previous = ' ';
-        let mut chars = line.char_indices();
-        while let Some((at, c)) = chars.next() {
-            match quote {
-                Some('"') if c == '\\' => {
-                    chars.next();
-                }
-                Some(q) if c == q => quote = None,
-                Some(_) => {}
-                None if c == '"' || c == '\'' => quote = Some(c),
-                None if c == '#' && (previous == ' ' || previous == '\t') => {
-                    out.push(Comment {
-                        line: index + 1,
-                        text: line[at + 1..].to_owned(),
-                    });
-                    break;
-                }
-                None => {}
+    text.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            hash_comment_start(line).map(|at| Comment {
+                line: index + 1,
+                text: line[at + 1..].to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// The byte of the `#` that starts the comment of `line`, a line of a file of [`Lang::Hash`],
+/// where the line holds one.
+pub fn hash_comment_start(line: &str) -> Option<usize> {
+    let mut quote: Option<char> = None;
+    let mut previous = ' ';
+    let mut chars = line.char_indices();
+    while let Some((at, c)) = chars.next() {
+        match quote {
+            Some('"') if c == '\\' => {
+                chars.next();
             }
-            previous = c;
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if c == '#' && (previous == ' ' || previous == '\t') => return Some(at),
+            None => {}
         }
+        previous = c;
     }
-    out
+    None
 }
 
 /// Whether `text` holds `word` with no letter, digit or `_` just before or just after it.

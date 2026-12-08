@@ -1,21 +1,14 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
-import { expectAccessible, testPage } from '../../tests/window/page';
-import { removeStandInShell, StandInShell } from '../../tests/window/shell';
+import { expectAccessible } from '../../tests/window/page';
+import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
 import { start } from './index';
 
 afterEach(removeStandInShell);
 
 /** Starts the window's code on a stand-in for the shell that answers the status with `ready`. */
-function started(ready: { version: string } | null): { shell: StandInShell; root: HTMLElement } {
-  const shell = new StandInShell();
-  shell.answer('update_status', () => ready);
-  shell.answer('log', () => null);
-  const { page, root } = testPage();
-  start(page, root);
-  return { shell, root };
-}
+const started = (ready: { version: string } | null) => startOnStandIn(start, ready);
 
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
   const { shell, root } = started(null);
@@ -37,13 +30,34 @@ test('shell_015_an_update_that_is_ready_at_the_start_shows_the_line_and_its_butt
 });
 
 test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_button', async () => {
-  const { shell } = started(null);
+  const { shell, root } = started(null);
   await shell.sentTimes('update_status', 1);
 
   await shell.send('update_ready', { version: '1.5.0' });
 
   expect(await screen.findByText('A new version is ready.')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Restart to update' })).toBeDefined();
+  await expectAccessible(root);
+});
+
+test('shell_015_the_status_stays_in_the_page_while_it_takes_its_words', async () => {
+  const { shell, root } = started(null);
+  await shell.sentTimes('update_status', 1);
+  const status = screen.getByRole('status');
+  const removed: Node[] = [];
+  const watching = new MutationObserver((changes) => {
+    for (const change of changes) {
+      removed.push(...change.removedNodes);
+    }
+  });
+  watching.observe(root, { childList: true });
+
+  await shell.send('update_ready', { version: '1.5.0' });
+  await screen.findByText('A new version is ready.');
+
+  watching.disconnect();
+  expect(removed).not.toContain(status);
+  expect(screen.getByRole('status')).toBe(status);
 });
 
 test('shell_015_a_screen_reader_hears_the_version_as_a_status_and_not_the_line', async () => {
@@ -56,12 +70,13 @@ test('shell_015_a_screen_reader_hears_the_version_as_a_status_and_not_the_line',
 });
 
 test('shell_016_a_press_asks_the_shell_to_restart', async () => {
-  const { shell } = started({ version: '1.5.0' });
+  const { shell, root } = started({ version: '1.5.0' });
   shell.answer('restart_to_update', () => new Promise(() => {}));
 
   await userEvent.click(await screen.findByRole('button', { name: 'Restart to update' }));
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+  await expectAccessible(root);
 });
 
 test('shell_016_a_second_press_while_the_restart_is_under_way_asks_nothing_more', async () => {
@@ -75,8 +90,20 @@ test('shell_016_a_second_press_while_the_restart_is_under_way_asks_nothing_more'
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
 });
 
-test('shell_016_a_restart_that_failed_takes_a_press_again', async () => {
+test('shell_016_the_shell_saying_again_that_the_update_is_ready_gives_no_press_during_the_restart', async () => {
   const { shell } = started({ version: '1.5.0' });
+  shell.answer('restart_to_update', () => new Promise(() => {}));
+  await userEvent.click(await screen.findByRole('button', { name: 'Restart to update' }));
+
+  await shell.send('update_ready', { version: '1.5.0' });
+  await userEvent.click(screen.getByRole('button', { name: 'Restart to update' }));
+
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+});
+
+test('shell_016_a_restart_that_failed_takes_a_press_again', async () => {
+  const { shell, root } = started({ version: '1.5.0' });
   shell.answer('restart_to_update', () => Promise.reject(new Error('install_failed')));
   const button = await screen.findByRole('button', { name: 'Restart to update' });
 
@@ -86,4 +113,5 @@ test('shell_016_a_restart_that_failed_takes_a_press_again', async () => {
 
   await shell.sentTimes('restart_to_update', 2);
   expect(screen.getByText('A new version is ready.')).toBeDefined();
+  await expectAccessible(root);
 });

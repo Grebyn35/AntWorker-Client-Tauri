@@ -91,7 +91,7 @@ fn doc_09_a_window_test_is_the_first_argument_of_test_or_it() {
         "src/shell/a.test.ts",
         "import { it, test } from 'vitest';\n\ntest('doc_01_ one', () => {});\nit(\n  \"doc_01_ two\",\n  async () => {},\n);\ntest(`doc_01_ three`, () => {});\nobject.test('not a test');\nfunction test(x: string) {}\n",
     )
-    .write("tests/window/b.test.ts", "it('doc_01_ four', () => {});\n")
+    .write("src/shell/b.test.ts", "it('doc_01_ four', () => {});\n")
     .write("src/shell/c.ts", "test('not read', () => {});\n");
     let (found, failures) = names(&tree);
     assert_eq!(
@@ -133,13 +133,25 @@ fn doc_09_tests_outside_the_directories_of_tests_are_not_read() {
         .write("src/a.rs", "#[test]\nfn window_dir() {}\n")
         .write("design/kit/a.test.ts", "test('kit', () => {});\n")
         .write("src-tauri/src/a.rs", "#[test]\nfn shell() {}\n")
-        .write("tests/app/lib.rs", "#[test]\nfn app() {}\n");
+        .write("tests/app/lib.rs", "#[test]\nfn app() {}\n")
+        .write("tests/window/a.test.ts", "test('window', () => {});\n");
     assert_eq!(names(&tree).0, ["shell", "app"]);
 }
 
-/// The fixture's repository, whose CODE-01 names `test` in its `Check` line.
-fn with_a_tested_rule() -> Tree {
+/// What `vite.config.ts` gives vitest of where the window's tests are, where the check reads them.
+const SETTINGS: &str =
+    "export default defineConfig({\n  test: {\n    include: ['src/**/*.test.ts'],\n  },\n});\n";
+
+/// The fixture's repository, with [`SETTINGS`].
+fn repository() -> Tree {
     let tree = Tree::repository();
+    tree.write("vite.config.ts", SETTINGS);
+    tree
+}
+
+/// [`repository`], whose CODE-01 names `test` in its `Check` line.
+fn with_a_tested_rule() -> Tree {
+    let tree = repository();
     tree.replace(
         "docs/standards/code.md",
         "- Check: `review`.",
@@ -174,7 +186,7 @@ fn doc_09_a_rule_whose_check_names_test_fails_without_a_test_named_for_it() {
 
 #[test]
 fn doc_09_a_test_of_a_rule_whose_check_names_no_test_fails_but_one_of_xtask_for_a_task_of_ci() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.write("docs/spec/members.md", SPEC)
         .write(
             "src-tauri/tests/members.rs",
@@ -208,7 +220,7 @@ fn doc_09_a_test_of_a_rule_whose_check_names_no_test_fails_but_one_of_xtask_for_
 
 #[test]
 fn doc_09_a_test_of_another_name_fails() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.write("docs/spec/members.md", SPEC).write(
         "src-tauri/tests/members.rs",
         "#[test]\nfn members_001_a() {}\n#[test]\nfn members_002_b() {}\n#[test]\nfn probe() {}\n#[test]\nfn doc_1_short() {}\n#[test]\nfn doc_01x() {}\n#[test]\nfn members_003_none() {}\n#[test]\nfn doc_03_fenced() {}\n#[test]\nfn adr_0001_decision() {}\n",
@@ -242,7 +254,7 @@ fn doc_09_a_test_of_another_name_fails() {
 
 #[test]
 fn doc_09_a_behavior_with_no_test_fails() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.write("docs/spec/members.md", SPEC)
         .write("src-tauri/tests/members.rs", "#[test]\nfn members_001_a() {}\n// fn members_002_in_a_comment\nfn members_002_helper() {}\n");
     assert_failures(
@@ -255,7 +267,7 @@ fn doc_09_a_behavior_with_no_test_fails() {
 
 #[test]
 fn doc_09_a_test_of_a_window_proves_a_behavior_too() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.write("docs/spec/members.md", SPEC).write(
         "src/members/list.test.ts",
         "test('members_001_ shows the list', () => {});\nit('members_002_ shows two', () => {});\n",
@@ -265,7 +277,7 @@ fn doc_09_a_test_of_a_window_proves_a_behavior_too() {
 
 #[test]
 fn doc_09_rows_of_behaviors_that_the_check_cannot_read_fail() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.write(
         "docs/spec/members.md",
         &SPEC.replace("| MEMBERS-002 |", "| MEMBERS-2 |"),
@@ -282,7 +294,7 @@ fn doc_09_rows_of_behaviors_that_the_check_cannot_read_fail() {
 
 #[test]
 fn doc_09_a_row_of_the_rules_that_the_check_cannot_read_leaves_the_others() {
-    let tree = Tree::repository();
+    let tree = repository();
     tree.replace(
         "docs/standards/README.md",
         "| `CODE` | [code.md](code.md) |",
@@ -308,6 +320,7 @@ fn doc_09_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
         tree.write(path, &text.replace('\n', "\r\n"));
     }
     tree.write("docs/spec/members.md", &SPEC.replace('\n', "\r\n"))
+        .write("vite.config.ts", &SETTINGS.replace('\n', "\r\n"))
         .write(
             "src-tauri/tests/members.rs",
             "#[test]\r\nfn members_001_a() {}\r\n#[test]\r\nfn probe() {}\r\n",
@@ -323,4 +336,49 @@ fn doc_09_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
             unnamed("probe")
         )],
     );
+}
+
+#[test]
+fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
+    let place = "the check reads the window's tests in src/, by one `include: ['src/**/*.test.ts']` in vite.config.ts (DOC-09)";
+    let tree = repository();
+    tree.write(
+        "vite.config.ts",
+        "export default defineConfig({\n  root: 'web',\n  test: {\n    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],\n    exclude: ['src/members/**'],\n    dir: 'src',\n    projects: [],\n    typecheck: { only: true },\n  },\n});\n// exclude, root\nconst a = 'dir';\n",
+    );
+    let name = |name: &str| format!("`{name}`, which the check doesn't read: {place}");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("vite.config.ts:2: {}", name("root")),
+            &format!("vite.config.ts:4: an `include` that the check doesn't read: {place}"),
+            &format!("vite.config.ts:5: {}", name("exclude")),
+            &format!("vite.config.ts:6: {}", name("dir")),
+            &format!("vite.config.ts:7: {}", name("projects")),
+            &format!("vite.config.ts:8: {}", name("typecheck")),
+        ],
+    );
+
+    let tree = repository();
+    tree.write(
+        "vite.config.ts",
+        "export default {\n  test: { include: [\"src/**/*.test.ts\"] },\n  other: { include: ['src/**/*.test.ts'] },\n};\n",
+    )
+    .write("vitest.config.mts", "export default {};\n");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("vite.config.ts:3: an `include` that the check doesn't read: {place}"),
+            &format!("vitest.config.mts: settings of vitest that the check doesn't read: {place}"),
+        ],
+    );
+
+    let tree = repository();
+    tree.write("vite.config.ts", "export default { test: {} };\n");
+    assert_failures(
+        &check(tree.root()),
+        &[&format!("vite.config.ts: holds no `include`: {place}")],
+    );
+    tree.remove("vite.config.ts");
+    assert_eq!(check(tree.root()).len(), 1);
 }

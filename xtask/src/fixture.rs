@@ -70,6 +70,24 @@ pub fn assert_failures(failures: &[Failure], expected: &[&str]) {
     assert_eq!(got, want);
 }
 
+/// The architecture decision record (ADR) of [`REPOSITORY`]: ADR-0001, accepted.
+pub const ADR: &str = "# ADR-0001: A decision\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n\n## Status\n\nAccepted.\n";
+
+/// [`ADR`], with `number` in its first line, `context` for its Context's text `Why.`, and
+/// `status` for its status.
+pub fn adr(number: u32, context: &str, status: &str) -> String {
+    let rest = ADR
+        .strip_prefix("# ADR-0001")
+        .expect("the ADR starts with its number");
+    let (before, after) = rest
+        .split_once("Why.")
+        .expect("the ADR's Context is `Why.`");
+    let between = after
+        .strip_suffix("Accepted.\n")
+        .expect("the ADR ends with its status");
+    format!("# ADR-{number:04}{before}{context}{between}{status}\n")
+}
+
 /// The standards' README of [`REPOSITORY`].
 pub const STANDARDS_README: &str = "# Standards
 
@@ -169,10 +187,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
         "docs/spec/README.md",
         "# Area specs\n\n## Specs\n\nNone yet.\n",
     ),
-    (
-        "docs/adr/0001-a-decision.md",
-        "# ADR-0001: A decision\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n\n## Status\n\nAccepted.\n",
-    ),
+    ("docs/adr/0001-a-decision.md", ADR),
     (
         "contract/openapi.json",
         r##"{

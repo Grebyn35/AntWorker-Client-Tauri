@@ -68,13 +68,13 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 
 ## Commands
 
-`just` alone lists the tasks, by group, each with a line of what it does, and leaves out those that only CI or another task runs. A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists. A Linux machine that lacks the system's packages builds the tasks' image once, with `just container`, and runs a task in it with `just in-container <task>`, as in `just in-container checks`. `just release` runs outside the container, since it pushes with the machine's own sign-in to GitHub, and it builds nothing of the app. The ones that a change most often needs:
+`just` alone lists the tasks, by group, each with a line of what it does (OPS-01). A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists. A Linux machine that lacks the system's packages builds the tasks' image once, with `just container`, and runs a task in it with `just in-container <task>`, as in `just in-container checks`. `just release` runs outside the container, since it pushes with the machine's own sign-in to GitHub, and it builds nothing of the app. The ones that a change most often needs:
 
 | Task | Does |
 |---|---|
 | `just setup` | Checks the machine's Rust, Node.js and, on Linux, the system's libraries, then installs the tools and the window's packages |
 | `just fmt` | Formats the code of both halves |
-| `just checks` | Runs every check that needs no built app: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
+| `just checks` | Runs the checks that need neither a built app nor a database of advisories: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
 | `just ci` | Runs what CI's jobs run on a push, on this system: `just checks`, `just advisories`, `just app-test`, `just dev-check`, `just update-check` and `just check-rename` |
 | `just advisories` | Fails while a dependency has an advisory that a database lists, a vulnerability or another kind |
 | `just app-test` | Builds the app as the app tests run it, and runs them |

@@ -7,14 +7,30 @@ use crate::repo::{specs, standards};
 use crate::source::{self, Kind, Lang, Token};
 use crate::walk;
 
-/// The directories whose `*.rs` files hold the shell's tests and the checks' tests.
+/// The directories whose `*.rs` files hold the shell's tests, the app tests and the checks' tests.
 const RUST_DIRS: [&str; 3] = ["src-tauri/", "tests/", "xtask/"];
 
 /// The directory of the checks, whose tests may prove a rule that a task of CI checks.
 const XTASK: &str = "xtask/";
 
-/// The directories whose `*.test.ts` files hold the window's tests.
-const WINDOW_DIRS: [&str; 2] = ["src/", "tests/"];
+/// The directory whose files hold the window's tests, those whose names end with
+/// [`WINDOW_TEST_FILE`].
+const WINDOW_DIR: &str = "src/";
+
+/// The end of the name of a file of the window's tests.
+const WINDOW_TEST_FILE: &str = ".test.ts";
+
+/// The settings of the window's build and of its tests, whose `include` the check reads
+/// ([`window_place`]).
+const VITE_CONFIG: &str = "vite.config.ts";
+
+/// The names that the check refuses wherever they stand in the code of [`VITE_CONFIG`]: settings
+/// whose values it doesn't read.
+const VITE_CONFIG_REFUSED: [&str; 5] = ["exclude", "dir", "root", "projects", "typecheck"];
+
+/// The start of the names of the files directly in the repository's root that the check refuses:
+/// settings of vitest that it doesn't read.
+const VITEST_CONFIG: &str = "vitest.config.";
 
 /// The names that may stand between a test's attributes and its `fn`.
 const QUALIFIERS: [&str; 9] = [
@@ -38,8 +54,8 @@ pub struct Test {
 ///   `#[tokio::test(start_paused = true)]`, where only attributes, comments and names of
 ///   [`QUALIFIERS`] (and the parentheses and strings among them) stand between the attributes
 ///   and the `fn`;
-/// - in a file whose name ends with `.test.ts` under one of [`WINDOW_DIRS`], the first argument of
-///   each call of one of [`WINDOW_TESTS`] that follows no `.` and no `function`.
+/// - in a file whose name ends with [`WINDOW_TEST_FILE`] under [`WINDOW_DIR`], the first argument
+///   of each call of one of [`WINDOW_TESTS`] that follows no `.` and no `function`.
 ///
 /// # Errors
 ///
@@ -51,8 +67,7 @@ pub fn read_tests(root: &Path, files: &[String]) -> (Vec<Test>, Vec<Failure>) {
     let mut failures = Vec::new();
     for path in files {
         let rust = path.ends_with(".rs") && RUST_DIRS.iter().any(|dir| path.starts_with(dir));
-        let window =
-            path.ends_with(".test.ts") && WINDOW_DIRS.iter().any(|dir| path.starts_with(dir));
+        let window = path.ends_with(WINDOW_TEST_FILE) && path.starts_with(WINDOW_DIR);
         if !rust && !window {
             continue;
         }
@@ -187,7 +202,8 @@ fn window_tests(tokens: &[Token]) -> Vec<WindowTest> {
 }
 
 /// Fails, with each failure of reading the rules ([`standards::read`]), the specs
-/// ([`specs::read`]) and their behaviors ([`specs::Spec::behaviors`]) and the tests ([`read_tests`]):
+/// ([`specs::read`]) and their behaviors ([`specs::Spec::behaviors`]), the tests ([`read_tests`])
+/// and the place of the window's tests ([`window_place`]):
 /// - on each test whose name starts with no behavior's test prefix ([`specs::prefix_of`]) and with
 ///   no rule's ID in that form, such as `doc_09_`;
 /// - on each behavior that no test's name starts with the test prefix of;
@@ -226,6 +242,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     prefixes.extend(behaviors.iter().map(|(_, behavior)| behavior.prefix()));
     let (tests, read) = read_tests(root, &files);
     failures.extend(read);
+    failures.extend(window_place(root, &files));
     for test in &tests {
         if !prefixes.iter().any(|prefix| test.name.starts_with(prefix)) {
             failures.push(Failure::at(
@@ -248,6 +265,77 @@ pub fn check(root: &Path) -> Vec<Failure> {
                 ),
             ));
         }
+    }
+    failures
+}
+
+/// The failures of the settings of the window's tests, read from the code of [`VITE_CONFIG`]
+/// ([`source::lex`]) and from the names of the files directly in the repository's root:
+/// - where [`VITE_CONFIG`] can't be read, or holds no name `include`;
+/// - on each name `include` but the first that `:`, `[`, the string `src/**/*.test.ts` and `]`
+///   follow, which is [`WINDOW_DIR`], `**/*` and [`WINDOW_TEST_FILE`];
+/// - on each name of [`VITE_CONFIG_REFUSED`];
+/// - on each file directly in the repository's root whose name starts with [`VITEST_CONFIG`].
+fn window_place(root: &Path, files: &[String]) -> Vec<Failure> {
+    let include = format!("{WINDOW_DIR}**/*{WINDOW_TEST_FILE}");
+    let place = format!(
+        "the check reads the window's tests in {WINDOW_DIR}, by one `include: ['{include}']` in {VITE_CONFIG} (DOC-09)"
+    );
+    let mut failures: Vec<Failure> = files
+        .iter()
+        .filter(|path| path.starts_with(VITEST_CONFIG))
+        .map(|path| {
+            Failure::file(
+                path,
+                format!("settings of vitest that the check doesn't read: {place}"),
+            )
+        })
+        .collect();
+    let text = match walk::read(root, VITE_CONFIG) {
+        Ok(text) => text,
+        Err(failure) => {
+            failures.push(failure);
+            return failures;
+        }
+    };
+    let tokens = source::lex(Lang::TypeScript, &text).tokens;
+    let mut named = false;
+    let mut read = false;
+    for (at, token) in tokens.iter().enumerate() {
+        let Kind::Ident(name) = &token.kind else {
+            continue;
+        };
+        if VITE_CONFIG_REFUSED.contains(&name.as_str()) {
+            failures.push(Failure::at(
+                VITE_CONFIG,
+                token.line,
+                format!("`{name}`, which the check doesn't read: {place}"),
+            ));
+        }
+        if name != "include" {
+            continue;
+        }
+        named = true;
+        let after = |ahead: usize| tokens.get(at + ahead).map(|next| &next.kind);
+        let exact = after(1) == Some(&Kind::Punct(':'))
+            && after(2) == Some(&Kind::Punct('['))
+            && after(3) == Some(&Kind::Str(include.clone()))
+            && after(4) == Some(&Kind::Punct(']'));
+        if exact && !read {
+            read = true;
+        } else {
+            failures.push(Failure::at(
+                VITE_CONFIG,
+                token.line,
+                format!("an `include` that the check doesn't read: {place}"),
+            ));
+        }
+    }
+    if !named {
+        failures.push(Failure::file(
+            VITE_CONFIG,
+            format!("holds no `include`: {place}"),
+        ));
     }
     failures
 }

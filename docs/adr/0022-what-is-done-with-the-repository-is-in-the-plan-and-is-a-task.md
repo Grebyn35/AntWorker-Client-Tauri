@@ -125,10 +125,11 @@ These were read and left out:
 
 - **Removing an area,** which a product does by hand, with nothing promised (ADR-0010).
 - **Another kind of installer, a store, and a build for another chip,** which ADR-0008 leaves to a product.
-- **A signature on the `.AppImage`.** Tauri's page on signing for Linux says of it: "The signature is not verified", by the `.AppImage` or by anything that starts it.
 - **Replacing the key of the updates.** Tauri's page on the updater gives no way to do it for an installed app, and the threat model says what follows a lost key.
 - **Signing for Windows by another way than a certificate's file,** such as a key in hardware or a service that signs, each of which a product sets as a command of its own in the build's settings.
 - **What a product may set of its installers,** such as their languages, a disk image's look, an install for every account of a machine, and a setup program that carries the webview: each is a setting of the build that nothing in the template shows.
+
+Whether the `.AppImage` carries a signature of its own, beside the updater's, is the owner's to decide before the plan's last step ([the coverage map](../coverage.md)): Tauri's page on signing for Linux says of it: "The signature is not verified", by the `.AppImage` or by anything that starts it.
 
 ## Consequences
 
@@ -142,8 +143,8 @@ These were read and left out:
   - the tasks: their groups, `just setup`, `just release` in the place of a tag by hand, `just update-key`, which takes a file of its own and sets the secrets, and the new `just dev-check`, `just rename`, `just check-rename`, `just icons` and `just update-secrets`;
   - CI: the release job inside the one workflow, and the workflow that a tag started removed;
   - the documents of `docs/operations/` for the tasks, a machine and a release, and the guide, begun;
-  - the check of an installed app's update, whose two builds are prereleases now, as every release of the plan before its last is (ADR-0020).
-- The app's own code doesn't change, and no behavior of the `shell` spec does.
+  - the check of an installed app's update, whose two builds are prereleases now, as every release of the plan is (ADR-0020).
+- The app's own code changes in one place, for the check of a release's installer: the window gives the log a line when its code starts (SHELL-018), which that check waits for, and TEST-05 lets that check ask the place of the updates that its app was built for.
 
 ## Status
 

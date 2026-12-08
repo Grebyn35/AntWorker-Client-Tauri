@@ -19,7 +19,7 @@ The alternatives were:
 ## Decision
 
 - **The app tests speak the WebDriver protocol themselves,** from the test support, to `tauri-driver`, which starts the system's own driver. The app under test holds nothing for them.
-- **An app test that needs a driver runs on Linux.** On the other two systems the window's limits are held by the check of the build's settings, which are one file for the three systems (SEC-03, SEC-04).
+- **An app test that needs a driver runs on Linux.** On the other two systems the window's limits are held by the checks of the build's settings and of the window's grants, whose files are the same for the three systems (SEC-03, SEC-04).
 - **On macOS and on Windows the check of an update presses the button through the system's accessibility interface,** which reads the window as a screen reader does. On Linux it presses through the driver.
 - **The app tests are Rust tests,** as the shell tests are, so that the two share their stand-ins (TEST-07).
 

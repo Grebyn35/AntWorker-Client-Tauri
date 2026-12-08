@@ -70,8 +70,8 @@ tools:
 
 # Runs the app from the working tree, with the window served by a development server.
 [group('develop')]
-dev: check-installed bound-build
-    {{ tauri }} dev
+dev: bound-build check-installed
+    {{ tauri }} dev -- --locked
 
 # Formats the code of both halves.
 [group('develop')]
@@ -93,7 +93,7 @@ app-test: build-for-tests
 # Builds the app as the app tests run it: with its window, as no installer, with the tests' settings.
 [private]
 build-for-tests: bound-build
-    {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json
+    {{ tauri }} build --debug --no-bundle --config tests/app/tauri.conf.json -- --locked
 
 # Builds this system's installer, with the license notices in it, and the updater's package where the environment holds the private key (OPS-01).
 [group('develop')]
@@ -117,7 +117,7 @@ in-container *task:
         --volume {{ caches }}/tauri:/home/tasks/.cache/tauri \
         --workdir /work {{ image }} just {{ task }}
 
-# Runs every check that needs no built app: the formatters, the lints, the repository's files, the licenses, and the tests of `just test`.
+# Runs the checks that need neither a built app nor a database of advisories: the formatters, the lints, the links of the doc comments, the repository's files, the licenses, and the tests of `just test`.
 [group('check')]
 checks: check-installed fmt-check lint check-doc-links check-repository licenses test
 

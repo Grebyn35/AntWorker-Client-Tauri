@@ -1,12 +1,8 @@
 use super::check;
-use crate::fixture::{Tree, assert_failures};
+use crate::fixture::{Tree, adr, assert_failures};
 
-/// An ADR of `number` whose status is `status`, with a link and an ID that resolve to nothing.
-fn adr(number: u32, status: &str) -> String {
-    format!(
-        "# ADR-{number:04}: A decision\n\n## Context\n\nDOC-77 and [gone](gone.md), `Gone-1.dc.html`.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n\n## Status\n\n{status}\n"
-    )
-}
+/// The Context of an ADR, with an ID, a link and a board that resolve to nothing.
+const BROKEN: &str = "DOC-77 and [gone](gone.md), `Gone-1.dc.html`.";
 
 #[test]
 fn doc_12_a_repository_whose_documents_follow_the_rules_passes() {
@@ -17,9 +13,12 @@ fn doc_12_a_repository_whose_documents_follow_the_rules_passes() {
 fn doc_12_an_accepted_adr_keeps_its_text_and_a_proposed_one_is_read() {
     let tree = Tree::repository();
     tree.write("design/export/Desk-01-Window.dc.html", "");
-    tree.write("docs/adr/0002-b.md", &adr(2, "Accepted."))
-        .write("docs/adr/0003-c.md", &adr(3, "Superseded by ADR-0002."))
-        .write("docs/adr/0004-d.md", &adr(4, "Proposed."));
+    tree.write("docs/adr/0002-b.md", &adr(2, BROKEN, "Accepted."))
+        .write(
+            "docs/adr/0003-c.md",
+            &adr(3, BROKEN, "Superseded by ADR-0002."),
+        )
+        .write("docs/adr/0004-d.md", &adr(4, BROKEN, "Proposed."));
     assert_failures(
         &check(tree.root()),
         &[
@@ -33,7 +32,7 @@ fn doc_12_an_accepted_adr_keeps_its_text_and_a_proposed_one_is_read() {
 #[test]
 fn doc_12_an_adr_whose_status_is_unread_is_read_and_fails() {
     let tree = Tree::repository();
-    tree.write("docs/adr/0002-b.md", &adr(2, "Accepted, mostly."));
+    tree.write("docs/adr/0002-b.md", &adr(2, BROKEN, "Accepted, mostly."));
     let failures = check(tree.root());
     assert_eq!(failures.len(), 3, "{failures:?}");
 }
@@ -78,7 +77,7 @@ fn doc_08_documents_whose_lines_end_with_a_carriage_return_are_read_alike() {
     }
     tree.write(
         "docs/adr/0002-b.md",
-        &adr(2, "Proposed.").replace('\n', "\r\n"),
+        &adr(2, BROKEN, "Proposed.").replace('\n', "\r\n"),
     );
     assert_failures(
         &check(tree.root()),

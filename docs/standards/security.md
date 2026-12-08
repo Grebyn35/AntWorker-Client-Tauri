@@ -19,12 +19,12 @@ No answer of a command and no message carries a session's token or a device toke
 ## The window
 
 ### SEC-03 The content policy lets the window load the app's own files, and nothing from the network
-The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address.
+The window's content policy lets the window load scripts from the app's own files alone, with no inline script and no text that is run as code. It lets it load styles and typefaces from the app's own files, and pictures from those files and from what the bridge hands it. It lets it load nothing from a host on the network. The one exception is a build whose window loads its code from a development server, whose policy may also name that server's loopback address, and let in the styles that the server's code puts into the page as it changes them.
 - Why: the policy is what keeps the window to the app's own code: text that the API gave can't become code in the window, and the window can be refused every address (ADR-0005, ADR-0013).
 - Check: `ci: check-repository`, as far as `xtask/src/settings.rs` says what it reads, and `test`.
 
 ### SEC-04 No command is granted in a group, and a command checks what it is sent
-No grant gives the window a group of commands at once. The shell holds no command that no code of the window sends. A command treats what the window sends it as input from outside (SEC-09).
+No grant gives the window a group of commands at once, or a command that no code of the window sends. The shell holds no command of its own that no code of the window sends, and a command of Tauri's or of a plugin of Tauri's that it holds, such as those of the updater, which the shell asks itself, answers the window only where a grant names it (SHELL-004). A command treats what the window sends it as input from outside (SEC-09).
 - Why: the window can ask no more of the device than its screens need, also when code that isn't the app's runs in it (ADR-0005, ADR-0013).
 - Check: `ci: check-repository`, as far as `xtask/src/window.rs` says what it reads, `test`, and `review`.
 

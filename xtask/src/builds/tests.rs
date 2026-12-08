@@ -21,7 +21,7 @@ fn ops_01_a_build_with_the_private_key_makes_the_updater_package() {
     let arguments = build_arguments(true);
 
     assert_eq!(settings["bundle"]["createUpdaterArtifacts"], json!(true));
-    assert_eq!(arguments, ["build", "--config", BUNDLE]);
+    assert_eq!(arguments, ["build", "--config", BUNDLE, "--", "--locked"]);
 }
 
 #[test]
@@ -29,5 +29,6 @@ fn ops_01_a_build_without_the_private_key_leaves_the_updater_package_out() {
     let arguments = build_arguments(false);
 
     assert_eq!(&arguments[..3], ["build", "--config", BUNDLE]);
+    assert_eq!(&arguments[arguments.len() - 2..], ["--", "--locked"]);
     assert_eq!(updater_package(&arguments), [Value::Null, json!(false)]);
 }

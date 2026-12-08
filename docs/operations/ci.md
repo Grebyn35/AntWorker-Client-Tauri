@@ -28,6 +28,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The checks of `xtask` that read the repository's files and run no other program, each of which says in its doc comment what it reads | `check-repository` | ARCH-01, ARCH-09, ARCH-10, ARCH-11, CODE-01, CODE-07, CODE-08, CODE-10, DOC-01, DOC-04, DOC-05, DOC-06, DOC-08, DOC-09, DOC-10, DOC-12, DOC-14, DOC-15, SEC-03, SEC-04, SEC-05, SEC-10 |
 | The licenses of the dependencies of both halves, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
+| The build of the window, as the app tests build the app, which fails where the window's bundle holds code whose notices the installed app doesn't carry | `app-test` | CODE-12 |
 | A copy of the repository that `just rename` renamed passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
 
@@ -35,7 +36,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 
 - Rust, through rustup, which installs the toolchain that `rust-toolchain.toml` pins, and the Node.js that `.node-version` pins, with the npm that comes with it (CODE-01).
 - `just`, at the version that the `justfile` names.
-- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, a display server that draws to memory and a window manager for the tests that run the app, and the driver of the system's webview.
+- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, and the driver of the system's webview.
 - On Windows and on macOS, what Tauri's page of prerequisites names for the system, which the images of CI's runners hold: Microsoft's C++ build tools and the WebView2 runtime on Windows, and Xcode's command line tools on macOS.
 
 On such a machine, two tasks take a clone to the running app (OPS-02):
@@ -71,10 +72,10 @@ A newer push to a pull request replaces its run. A run on `main` that has starte
 
 A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A test that failed is not run again to see it pass (TEST-05).
 
-The tests of the three levels are where [the architecture](../architecture.md#tests) says. The app tests run one at a time, since each takes the driver's one port. The ones that read the window through a driver run on Linux alone (ADR-0021).
+The tests of the three levels are where [the architecture](../architecture.md#tests) says. The app tests run one at a time: they share the display that the tests bring on Linux, the loopback port that their settings ask for updates, the driver's port where they read the window through it, and on macOS and on Windows the one place of the log that the system gives the tests' identifier (SHELL-006). The ones that read the window through a driver run on Linux alone (ADR-0021).
 
 `just dev-check` starts `just dev`, waits until the app's log names its start, fails unless the development server answers then, and ends both.
 
 `just check-rename` copies the repository's files into `target/check-rename/`, names the copy as another product with `just rename`, and runs `just setup`, `just checks` and `just app-test` in it (OPS-04). The copy goes once they have passed, and a copy that failed stays until the next run takes its place.
 
-`just update-check` is the check that shows an update from end to end (ADR-0004). It makes a key of its own, builds the app twice as the system's installer, as the versions 0.0.1-rc.1 and 0.0.1-rc.2, so that what it shows holds for a prerelease too (ADR-0020), under a name and an identifier of the check's own, installs the older one as a person does, serves the newer one from a loopback address, and presses `Restart to update` in the installed app, through the driver on Linux and through the system's accessibility interface on macOS and on Windows. The key signs nothing else, and no person installs these builds (ADR-0009).
+`just update-check` is the check that shows an update from end to end (ADR-0004). It makes a key of its own, builds the app twice as the system's installer, as the versions 0.0.1-rc.1 and 0.0.1-rc.2, so that what it shows holds for a prerelease too (ADR-0020), under a name of the check's own and the identifier of the tests' builds (OPS-04), installs the older one as a person does, serves the newer one from a loopback address, and presses `Restart to update` in the installed app, through the driver on Linux and through the system's accessibility interface on macOS and on Windows. The key signs nothing else, and no person installs these builds (ADR-0009).

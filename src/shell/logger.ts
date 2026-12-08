@@ -3,7 +3,7 @@
 // A line holds names and places in the code, and never the text of an error, which may hold
 // what a person typed or what the API gave (SEC-11).
 
-import { type LogLevel, log } from './bridge';
+import { type Level, log } from './bridge';
 
 /** How many characters a value of a line holds at most. A longer one is cut. */
 const VALUE_CHARS = 256;
@@ -12,7 +12,7 @@ const VALUE_CHARS = 256;
  * Writes a line to the log. A line that the shell doesn't take is said on the webview's
  * console, which is the one thing left to say it on.
  */
-export function write(level: LogLevel, event: string, values: Record<string, string>): void {
+export function write(level: Level, event: string, values: Record<string, string>): void {
   const cut = Object.fromEntries(
     Object.entries(values).map(([name, value]) => [name, [...value].slice(0, VALUE_CHARS).join('')]),
   );

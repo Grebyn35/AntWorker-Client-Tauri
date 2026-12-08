@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::Device;
 use super::failure::FailureKind;
@@ -59,30 +59,39 @@ pub enum RestartFailure {
     InstallFailed,
 }
 
-/// Asks for a newer version now, and again each time [`UPDATE_CHECK_EVERY`] has passed, for as
-/// long as the app runs. An app that no installer installed asks for none.
+/// Asks for a newer version now, and again once [`UPDATE_CHECK_EVERY`] has passed after each
+/// check has ended, for as long as the app runs. An app that no installer installed asks for
+/// none, and neither does one for which Tauri's updater can't be made, which the log says as a
+/// failure that the app doesn't make good: what keeps the updater from being made, such as a
+/// path that holds a symbolic link on macOS, stays for as long as the app runs.
 pub async fn watch<R: Runtime>(app: AppHandle<R>) {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
     if !device.installed() {
-        app.state::<Arc<Log>>().info("update.off", &[]);
+        log.info("update.off", &[]);
         return;
     }
+    let updater = match app.updater() {
+        Ok(updater) => updater,
+        Err(error) => {
+            let kind = FailureKind::of(&error);
+            log.error("update.unavailable", &[("kind", kind.name())]);
+            return;
+        }
+    };
     loop {
-        check(&app).await;
+        check(&app, &updater).await;
         device.wait(UPDATE_CHECK_EVERY).await;
     }
 }
 
-/// Asks once for a newer version. One that is found is downloaded, and, once its signature is
-/// checked, is ready, which the window is told. A failure is a line of the log and nothing else.
-async fn check<R: Runtime>(app: &AppHandle<R>) {
+/// Asks `updater` once for a newer version. One that is found is downloaded, and, once its
+/// signature is checked, is ready, which the window is told. A failure is a line of the log and
+/// nothing else.
+async fn check<R: Runtime>(app: &AppHandle<R>, updater: &Updater) {
     let log = app.state::<Arc<Log>>();
     let updates = app.state::<Updates>();
-    let found = match app.updater() {
-        Ok(updater) => updater.check().await,
-        Err(error) => Err(error),
-    };
-    let update = match found {
+    let update = match updater.check().await {
         Ok(Some(update)) => update,
         Ok(None) => {
             log.info("update.none", &[]);

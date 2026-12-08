@@ -14,7 +14,7 @@ The map works down from these lists, so that an area is in it whether or not a p
 - **Engineering foundations:** what the code of every codebase decides, such as its structure, its failures and its tests.
 - **Template concerns:** what a template that products are made from needs, and a single product doesn't.
 
-Each row names where its area is decided: a rule of [docs/standards/](standards/README.md) by its ID, an architecture decision record (ADR), a section of [the architecture](architecture.md) or of [the plan](plan.md), a board, or a document of `docs/operations/` or `docs/guides/`. A row whose area isn't decided yet names the step of [the plan](plan.md#the-steps) that decides it, as "step 5", and the change that decides it rewrites the row. An area that the client leaves out is in [Out of scope](#out-of-scope), with the reason. An area joins the map when one of these lists holds it, and not when a review imagines one.
+Each row names where its area is decided: a rule of [docs/standards/](standards/README.md) or a behavior of an area's spec, by its ID, an area's spec, an architecture decision record (ADR), a section of [the architecture](architecture.md), of [the plan](plan.md) or of the README, a board, a document of `docs/operations/` or `docs/guides/`, `CLAUDE.md`, or a file of the build's settings. A row whose area isn't decided yet names the step of [the plan](plan.md#the-steps) that decides it, as "step 5", and the change that decides it rewrites the row. An area that the client leaves out is in [Out of scope](#out-of-scope), with the reason. An area joins the map when one of these lists holds it, and not when a review imagines one.
 
 ## The security bar
 

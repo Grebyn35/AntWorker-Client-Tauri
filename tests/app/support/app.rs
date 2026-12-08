@@ -129,7 +129,7 @@ impl App {
     pub fn known_as(program: PathBuf, identifier: String) -> Self {
         assert!(
             program.is_file(),
-            "the app is built at {}: run `just build-for-tests`",
+            "the app is built at {}: run `just app-test`, which builds it",
             program.display()
         );
         if cfg!(target_os = "linux") {
@@ -196,17 +196,14 @@ impl App {
         log_file(&self.identifier, &self.home)
     }
 
-    /// The lines of the log file, each as the JSON that it is.
+    /// The lines of the log file, each as the JSON that it is, or none where no file is there.
     ///
     /// # Panics
     ///
     /// Panics where a line is no JSON.
     #[must_use]
     pub fn log_lines(&self) -> Vec<Value> {
-        let text = std::fs::read_to_string(self.log_file()).unwrap_or_default();
-        text.lines()
-            .map(|line| serde_json::from_str(line).expect("a line of the log is JSON"))
-            .collect()
+        test_support::log_lines(&self.log_file())
     }
 
     /// Waits until the log file holds `count` lines of `event`, and gives them.
@@ -216,14 +213,7 @@ impl App {
     /// Panics where the lines don't come within the bound.
     #[must_use]
     pub fn wait_for_lines(&self, event: &str, count: usize) -> Vec<Value> {
-        wait_for(&format!("the log holds {count} lines of {event}"), || {
-            let lines: Vec<Value> = self
-                .log_lines()
-                .into_iter()
-                .filter(|line| line["event"] == event)
-                .collect();
-            (lines.len() >= count).then_some(lines)
-        })
+        test_support::wait_for_lines(&self.log_file(), event, count, BOUND)
     }
 
     /// Starts the app as a person does, with no driver, on a display.

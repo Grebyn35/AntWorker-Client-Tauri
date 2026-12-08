@@ -145,6 +145,16 @@ fn doc_12_links_are_read_with_their_targets() {
         ["design/README.md"]
     );
     assert_eq!(targets("[a [b] c](d.md)"), ["d.md"]);
+    assert_eq!(
+        targets("[![alt](img.png)](page.md)"),
+        ["page.md", "img.png"],
+        "an image in a link's text"
+    );
+    assert_eq!(
+        targets("[a [b](c.md) d](e.md) [f [g](h.md) i] j"),
+        ["e.md", "c.md", "h.md"],
+        "a link in another's text, or in other brackets"
+    );
     assert_eq!(targets("[ref]: docs/plan.md \"t\""), ["docs/plan.md"]);
 }
 
@@ -185,6 +195,12 @@ fn doc_08_a_table_reads_its_header_and_its_rows() {
         ]
     );
     assert_eq!(cells("| a | b"), ["a", "b"], "the last `|` may be left out");
+    assert_eq!(
+        tables("x.md", &lines("| A |\n|:-:|"))
+            .expect("a `:` at each end of a delimiter cell")
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -208,6 +224,11 @@ fn doc_08_a_table_that_the_check_cannot_read_fails() {
         wide.to_string(),
         "x.md:3: a table row of 3 cells under a header of 2"
     );
+    for colons in ["|::--|", "|--::|"] {
+        let two = tables("x.md", &lines(&format!("| A |\n{colons}\n| a |")))
+            .expect_err("two `:` at an end of a delimiter cell");
+        assert_eq!(two.line, Some(2), "{colons}");
+    }
     let fenced = tables("x.md", &lines("```\n| A |\n```")).expect("a fenced table is no table");
     assert!(fenced.is_empty());
 }

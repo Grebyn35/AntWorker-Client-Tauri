@@ -7,8 +7,8 @@
 //!   item or a paragraph goes on through each line under it that holds text, up to a blank line,
 //!   a fenced code block, a heading, a line of a table, or a line that starts an item.
 //! - A block's words are the runs of characters between whitespace that hold a letter or a digit,
-//!   in its text without each link's target: what stands from the `(` that follows a `]` to the
-//!   next `)`. Code font counts as text.
+//!   in its text without what stands from each `(` that follows a `]` to the next `)`, the two
+//!   included, or to the text's end where no `)` follows. Code font counts as text.
 //! - A sentence of a block ends at each `.`, `?` or `!` outside code font
 //!   ([`markdown::without_code`]) that whitespace or the block's end follows, and at the block's
 //!   end.
@@ -133,8 +133,8 @@ fn item(text: &str) -> Option<&str> {
     text[mark..].strip_prefix(' ')
 }
 
-/// `text` without each link's target: what stands from the `(` that follows a `]` to the next
-/// `)`.
+/// `text` without what stands from each `(` that follows a `]` to the next `)`, the two included,
+/// or to the text's end where no `)` follows.
 fn without_targets(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;

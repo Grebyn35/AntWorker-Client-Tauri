@@ -90,7 +90,10 @@ Each third-party crate that a build of the shell compiles, each third-party pack
 ### CODE-12 The installed app holds the license notices of what it ships
 Each installer holds, in the app that it installs, the license text and the notices of every third-party part that the app is built from or carries: each dependency of either half that reaches the app, the two typefaces, the icons, and the kit that the tokens and the components come from. For a part under MPL-2.0, they say where its source is had.
 - Why: each of those licenses lets the part be passed on only with its text and its notices (ADR-0017).
-- Check: `test`, and `review`.
+- Check: `ci: app-test`, `test`, and `review`.
+  - `ci: app-test`: the build of the window fails where its bundle holds a module that is neither a file of the window's own nor one of a package whose notices the installed app carries, as `vite.config.ts` says.
+  - `test`: the notices that each installed app holds.
+  - `review`: the rest.
 
 ## Shape
 
@@ -100,7 +103,7 @@ Neither half holds code that nothing uses, or code that is commented out.
 - Check: `review`.
 
 ### CODE-14 No failure is dropped
-A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value, and what the shell tests share calls one under an `#[expect]` that says the same of its lock.
+A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value: the support of the shell tests, in `src-tauri/tests/support/`, calls one under an `#[expect]` that says the same of its lock, and the support that the shell tests and the app tests share, in `tests/support/`, which that file doesn't reach, says it in the doc comment of each function that takes one.
 - Why: a failure that vanishes shows up later as a screen that does nothing.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on and the calls that `src-tauri/clippy.toml` bans, and `review`.
 

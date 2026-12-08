@@ -8,7 +8,7 @@ The repository in which a desktop client for workspace-based products is built, 
 
 - [docs/plan.md](docs/plan.md): what the client is built from, the steps in which it is built and what each ends with, its areas, the systems it is built for, what the app does on the device, and what is done with the repository.
 - [docs/architecture.md](docs/architecture.md): how the client is put together, which is its two halves, its areas in the code and what decides what a screen offers, with the glossary.
-- [docs/coverage.md](docs/coverage.md): the areas that a client of the contract has to decide, read from the two bars, the contract, the design and Tauri's documentation, and where each is decided.
+- [docs/coverage.md](docs/coverage.md): the areas that a client of the contract has to decide, from the lists that it names, and where each is decided.
 - [docs/standards/](docs/standards/README.md): the rules every change follows, and how a review runs and ends.
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
@@ -22,13 +22,13 @@ The repository in which a desktop client for workspace-based products is built, 
 
 ## Quickstart
 
-A machine needs Rust, through rustup, the Node.js that `.node-version` pins, and [just](https://github.com/casey/just). [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists what else it needs for its system. The first tasks:
+A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machine-needs) lists for its system. The first tasks:
 
 ```
 just          # lists the tasks, by group, each with a line of what it does
 just setup    # checks the machine, then installs the tools and the window's packages
 just dev      # runs the app from the working tree
-just checks   # runs every check that needs no built app
+just checks   # runs the checks that need neither a built app nor a database of advisories
 ```
 
 ## Starting a product
