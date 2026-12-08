@@ -11,6 +11,38 @@ use serde_json::{Value, json};
 use super::job::{FILES, secret, version};
 use crate::builds::{BUNDLE, LOCKED, bundle_files, finish, json_of, read, tauri};
 
+/// The secrets of the release's build that Tauri's command line reads itself, for the signature
+/// of the app on macOS and its notarization. CI gives the build each secret of
+/// `.github/workflows/ci.yml` as a variable, and a secret that isn't set as an empty one, which
+/// Tauri takes as set: its build then tries to import an empty certificate, and fails.
+const READ_BY_TAURI: [&str; 6] = [
+    "APPLE_CERTIFICATE",
+    "APPLE_CERTIFICATE_PASSWORD",
+    "APPLE_SIGNING_IDENTITY",
+    "APPLE_API_ISSUER",
+    "APPLE_API_KEY",
+    "APPLE_API_KEY_PATH",
+];
+
+/// Of `names`, those that `read` gives no value, as [`secret`] reads the environment: where a name
+/// holds nothing but white space, or is not there.
+///
+/// # Errors
+///
+/// Fails where `read` fails for a name.
+fn unset(
+    names: &[&'static str],
+    read: impl Fn(&str) -> Result<Option<String>, String>,
+) -> Result<Vec<&'static str>, String> {
+    let mut found = Vec::new();
+    for name in names {
+        if read(name)?.is_none() {
+            found.push(*name);
+        }
+    }
+    Ok(found)
+}
+
 /// The name by which a release's file names this system and its chip.
 fn platform() -> String {
     let system = if cfg!(windows) {
@@ -69,9 +101,9 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
     }
     if cfg!(target_os = "macos") {
         // The certificate is read only to tell that the secrets hold one: the settings name the
-        // identity alone, since the changelog of Tauri's command line, at the version that
-        // `package-lock.json` pins, says that its build imports the certificate of
-        // `APPLE_CERTIFICATE` itself. No run has shown it (docs/operations/releases.md).
+        // identity alone, since Tauri's build imports the certificate of `APPLE_CERTIFICATE`
+        // itself. A run showed it try, where CI had set the variable empty, and fail; no run has
+        // shown it import a certificate (docs/operations/releases.md).
         if secret("APPLE_CERTIFICATE")?.is_none() {
             crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
             return Ok(None);
@@ -87,7 +119,8 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 
 /// Writes the license notices, then builds this system's installer, signs its updater's package
 /// with the key of the environment, and its installer with a certificate where the environment
-/// holds one ([`certificate`]), and ends the build as [`finish`] says. It puts into `target/release-files/` the installer, the package
+/// holds one ([`certificate`]), and ends the build as [`finish`] says. Tauri's command line runs
+/// without each name of [`READ_BY_TAURI`] that the environment gives no value ([`unset`]). It puts into `target/release-files/` the installer, the package
 /// where it is another file, each named for the product, the version and the platform, and the
 /// file `<platform>.json`, which names the platform, the package's file, and the package's
 /// signature as the build's `.sig` file holds it, for [`super::publish`] to read.
@@ -116,7 +149,11 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     }
     paths.extend(LOCKED.map(PathBuf::from));
     let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
-    tauri(root, &["build", "--config"], &paths, &[])?;
+    let taken_out: Vec<(&str, Option<&std::ffi::OsStr>)> = unset(&READ_BY_TAURI, secret)?
+        .into_iter()
+        .map(|name| (name, None))
+        .collect();
+    tauri(root, &["build", "--config"], &paths, &taken_out)?;
 
     let (installer, package) = bundle_files(
         &root.join("target").join("release").join("bundle"),
@@ -149,3 +186,6 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     fs::write(files.join(format!("{platform}.json")), named.to_string())
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+mod tests;

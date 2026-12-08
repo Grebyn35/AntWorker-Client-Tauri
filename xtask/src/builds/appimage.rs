@@ -75,7 +75,7 @@ pub fn trim(
     root: &Path,
     appimage: &Path,
     version: &str,
-    env: &[(&str, &OsStr)],
+    env: &[(&str, Option<&OsStr>)],
 ) -> Result<(), String> {
     let runtime_path = runtime(root);
     let runtime =
@@ -386,7 +386,7 @@ fn sign_again(
     root: &Path,
     appimage: &Path,
     version: &str,
-    env: &[(&str, &OsStr)],
+    env: &[(&str, Option<&OsStr>)],
 ) -> Result<(), String> {
     let signature = PathBuf::from(format!("{}.sig", appimage.display()));
     if !signature.exists() {

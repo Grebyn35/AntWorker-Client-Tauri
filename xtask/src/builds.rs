@@ -60,7 +60,7 @@ pub fn finish(
     root: &Path,
     installer: &Path,
     version: &str,
-    env: &[(&str, &std::ffi::OsStr)],
+    env: &[(&str, Option<&std::ffi::OsStr>)],
 ) -> Result<(), String> {
     if cfg!(target_os = "linux") {
         appimage::trim(root, installer, version, env)
@@ -115,8 +115,8 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
     // The build takes the key's path or its text in this variable, and the signer that signs the
     // `.AppImage` again (`finish`) takes its text alone: given a path, it fails to decode it.
     let signing = [
-        ("TAURI_SIGNING_PRIVATE_KEY", private.trim().as_ref()),
-        ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "".as_ref()),
+        ("TAURI_SIGNING_PRIVATE_KEY", Some(private.trim().as_ref())),
+        ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", Some("".as_ref())),
     ];
 
     let settings = json_of(&root.join("src-tauri").join("tauri.conf.json"))?;
@@ -251,7 +251,8 @@ pub const LEFT_OUT_OF_THE_APPIMAGE: &str = "libtiff.so*;libjbig.so*;libdbus-1.so
 /// Runs the Tauri command line of the window's packages, `node_modules/@tauri-apps/cli` under
 /// `root`, with node, in `root`, to its end: with `arguments`, then `paths`, with
 /// `LINUXDEPLOY_EXCLUDED_LIBRARIES` set to [`LEFT_OUT_OF_THE_APPIMAGE`], and with each name of
-/// `env` set to its value in the environment that it takes from this process.
+/// `env` set to its value, or taken out where it has none, in the environment that it takes from
+/// this process.
 ///
 /// # Errors
 ///
@@ -261,7 +262,7 @@ pub fn tauri(
     root: &Path,
     arguments: &[&str],
     paths: &[&Path],
-    env: &[(&str, &std::ffi::OsStr)],
+    env: &[(&str, Option<&std::ffi::OsStr>)],
 ) -> Result<(), String> {
     let cli = root
         .join("node_modules")
@@ -276,7 +277,10 @@ pub fn tauri(
         .current_dir(root)
         .env("LINUXDEPLOY_EXCLUDED_LIBRARIES", LEFT_OUT_OF_THE_APPIMAGE);
     for (name, value) in env {
-        command.env(name, value);
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
     }
     let status = command.status().map_err(|error| format!("node: {error}"))?;
     if status.success() {
