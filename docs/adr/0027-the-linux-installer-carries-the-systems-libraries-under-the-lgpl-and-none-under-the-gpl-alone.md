@@ -47,4 +47,4 @@ The repository's owner decided it on 2026-12-08.
 
 ## Status
 
-Proposed.
+Accepted.

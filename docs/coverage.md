@@ -144,7 +144,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | The contract | ADR-0002, ARCH-04, TEST-04 |
 | Names, formatting, comments, and the size of files and functions | CODE-02, CODE-08, CODE-09, CODE-18, CODE-19, DOC-02 to DOC-04 |
 | Lints and warnings | CODE-04 to CODE-06 |
-| Toolchains, dependencies and their licenses | CODE-01, CODE-10 to CODE-12, ADR-0017 |
+| Toolchains, dependencies and their licenses | CODE-01, CODE-10 to CODE-12, ADR-0017, ADR-0027 |
 | The log, and the client's own telemetry | ADR-0019, CODE-15, CODE-21, CODE-22 |
 
 ## Template concerns
@@ -164,7 +164,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What a product ports from a newer release | DOC-11 |
 | What a release reads of what an earlier one kept on the device | OPS-07 |
 | The template's license | [License and suggestions](../README.md#license-and-suggestions) |
-| The license texts of what an installer carries | CODE-11, CODE-12, ADR-0017 |
+| The license texts of what an installer carries | CODE-11, CODE-12, ADR-0017, ADR-0027 |
 | CI, and what a pull request needs before it merges | CODE-03, [What CI runs](operations/ci.md#what-ci-runs). The jobs that a pull request needs: step 8 |
 | Advisories and updates of the dependencies | SEC-12, CODE-01. A run between pushes, and the weekly proposals: step 8 |
 

@@ -215,7 +215,7 @@ The repository's checks are a program of their own, in `xtask/`, and each check 
 
 ## Glossary
 
-The documents assume that a developer knows these acronyms, and don't spell them out: API, CI, CSS, HTTPS, ID, JSON, RFC, TLS, UI and URL. These names are written in capitals, and are no acronyms to spell out: AA, BSD, BSL, CDLA, EN, GCC, GDK, GPL, GTK, ISC, LGPL, MIT, MPL, OFL, README and SIL.
+The documents assume that a developer knows these acronyms, and don't spell them out: API, CI, CSS, HTTPS, ID, JSON, RFC, TLS, UI and URL. These names are written in capitals, and are no acronyms to spell out: AA, BSD, BSL, CDLA, EN, GCC, GPL, GTK, ISC, LGPL, MIT, MPL, OFL, README and SIL.
 
 | Term | Meaning |
 |---|---|
