@@ -112,6 +112,8 @@ pub fn build_for_update_check(root: &Path, _arguments: &[String]) -> Result<(), 
     )?;
     let public = read(&directory.join("key.pub"))?;
     let private = read(&key)?;
+    // The build takes the key's path or its text in this variable, and the signer that signs the
+    // `.AppImage` again (`finish`) takes its text alone: given a path, it fails to decode it.
     let signing = [
         ("TAURI_SIGNING_PRIVATE_KEY", private.trim().as_ref()),
         ("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "".as_ref()),
