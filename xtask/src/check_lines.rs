@@ -16,7 +16,7 @@ const DIRS: [&str; 4] = ["src/", "src-tauri/", "tests/", "xtask/"];
 const FILES: [&str; 1] = ["vite.config.ts"];
 
 /// The endings of the names of the files that the check reads under [`DIRS`].
-const ENDINGS: [&str; 3] = [".rs", ".ts", ".css"];
+const ENDINGS: [&str; 4] = [".rs", ".ts", ".tsx", ".css"];
 
 /// Fails where [`walk::files`] fails, with that failure alone, and otherwise on each file of
 /// [`FILES`], and each file whose name ends with one of [`ENDINGS`] under one of [`DIRS`], as
@@ -120,6 +120,8 @@ mod tests {
         let tree = Tree::empty();
         for path in [
             "src/main.ts",
+            "src/components/button.tsx",
+            "src/components/styles.css",
             "src-tauri/build.rs",
             "tests/app/lib.rs",
             "xtask/src/main.rs",
@@ -128,7 +130,7 @@ mod tests {
             tree.write(path, &lines(500));
         }
         let failures = check(tree.root());
-        assert_eq!(failures.len(), 5, "{failures:?}");
+        assert_eq!(failures.len(), 7, "{failures:?}");
     }
 
     #[test]
@@ -141,8 +143,9 @@ mod tests {
             "target/a.rs",
             "src/notes.md",
             "design/kit/bundle.css",
-            "src/a.tsx",
+            "src/a.jsx",
             "other.ts",
+            "other.tsx",
         ] {
             tree.write(path, &lines(600));
         }

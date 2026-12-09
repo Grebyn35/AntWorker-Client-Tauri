@@ -92,11 +92,18 @@ fn doc_09_a_window_test_is_the_first_argument_of_test_or_it() {
         "import { it, test } from 'vitest';\n\ntest('doc_01_ one', () => {});\nit(\n  \"doc_01_ two\",\n  async () => {},\n);\ntest(`doc_01_ three`, () => {});\nobject.test('not a test');\nfunction test(x: string) {}\n",
     )
     .write("src/shell/b.test.ts", "it('doc_01_ four', () => {});\n")
-    .write("src/shell/c.ts", "test('not read', () => {});\n");
+    .write("src/shell/c.ts", "test('not read', () => {});\n")
+    .write(
+        "src/components/button.test.tsx",
+        "test('doc_01_ five', () => {\n  render(<Button label='a'>don't</Button>);\n});\nit('doc_01_ six', () => {});\n",
+    )
+    .write("src/components/button.tsx", "test('not read', () => {});\n");
     let (found, failures) = names(&tree);
     assert_eq!(
         found,
         [
+            "doc_01_ five",
+            "doc_01_ six",
             "doc_01_ one",
             "doc_01_ two",
             "doc_01_ three",
@@ -132,6 +139,8 @@ fn doc_09_tests_outside_the_directories_of_tests_are_not_read() {
     tree.write("tools/a.rs", "#[test]\nfn tool() {}\n")
         .write("src/a.rs", "#[test]\nfn window_dir() {}\n")
         .write("design/kit/a.test.ts", "test('kit', () => {});\n")
+        .write("design/kit/a.test.tsx", "test('kit', () => {});\n")
+        .write("src/a.test.jsx", "test('jsx', () => {});\n")
         .write("src-tauri/src/a.rs", "#[test]\nfn shell() {}\n")
         .write("tests/app/lib.rs", "#[test]\nfn app() {}\n")
         .write("tests/window/a.test.ts", "test('window', () => {});\n");
@@ -139,8 +148,7 @@ fn doc_09_tests_outside_the_directories_of_tests_are_not_read() {
 }
 
 /// What `vite.config.ts` gives vitest of where the window's tests are, where the check reads them.
-const SETTINGS: &str =
-    "export default defineConfig({\n  test: {\n    include: ['src/**/*.test.ts'],\n  },\n});\n";
+const SETTINGS: &str = "export default defineConfig({\n  test: {\n    include: ['src/**/*.test.{ts,tsx}'],\n  },\n});\n";
 
 /// The fixture's repository, with [`SETTINGS`].
 fn repository() -> Tree {
@@ -268,10 +276,15 @@ fn doc_09_a_behavior_with_no_test_fails() {
 #[test]
 fn doc_09_a_test_of_a_window_proves_a_behavior_too() {
     let tree = repository();
-    tree.write("docs/spec/members.md", SPEC).write(
-        "src/members/list.test.ts",
-        "test('members_001_ shows the list', () => {});\nit('members_002_ shows two', () => {});\n",
-    );
+    tree.write("docs/spec/members.md", SPEC)
+        .write(
+            "src/members/list.test.ts",
+            "test('members_001_ shows the list', () => {});\n",
+        )
+        .write(
+            "src/members/row.test.tsx",
+            "it('members_002_ shows two', () => {\n  render(<Row>it's</Row>);\n});\n",
+        );
     assert_failures(&check(tree.root()), &[]);
 }
 
@@ -338,7 +351,7 @@ fn doc_09_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
 
 #[test]
 fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
-    let place = "the check reads the window's tests in src/, by one `include: ['src/**/*.test.ts']` in vite.config.ts (DOC-09)";
+    let place = "the check reads the window's tests in src/, by one `include: ['src/**/*.test.{ts,tsx}']` in vite.config.ts (DOC-09)";
     let tree = repository();
     tree.write(
         "vite.config.ts",
@@ -361,7 +374,7 @@ fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
     let tree = repository();
     tree.write(
         "vite.config.ts",
-        "export default {\n  test: { include: [\"src/**/*.test.ts\"] },\n  other: { include: ['src/**/*.test.ts'] },\n};\n",
+        "export default {\n  test: { include: [\"src/**/*.test.{ts,tsx}\"] },\n  other: { include: ['src/**/*.test.{ts,tsx}'] },\n};\n",
     )
     .write("vitest.config.mts", "export default {};\n");
     assert_failures(
@@ -370,6 +383,18 @@ fn doc_09_settings_of_vitest_that_the_check_cannot_read_fail() {
             &format!("vite.config.ts:3: an `include` that the check doesn't read: {place}"),
             &format!("vitest.config.mts: settings of vitest that the check doesn't read: {place}"),
         ],
+    );
+
+    let tree = repository();
+    tree.write(
+        "vite.config.ts",
+        "export default { test: { include: ['src/**/*.test.ts'] } };\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[&format!(
+            "vite.config.ts:1: an `include` that the check doesn't read: {place}"
+        )],
     );
 
     let tree = repository();

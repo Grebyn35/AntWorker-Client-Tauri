@@ -1,4 +1,8 @@
-//! The reader of Rust, TypeScript and CSS: comments, strings and tokens.
+//! The reader of Rust, TypeScript, with JSX or without, and CSS: comments, strings and tokens.
+
+mod jsx;
+
+use std::collections::HashSet;
 
 use super::{Comment, Kind, Lang, Lexed, Token};
 
@@ -16,6 +20,7 @@ pub fn lex(lang: Lang, text: &str) -> Lexed {
         at: 0,
         line: 1,
         out: Lexed::default(),
+        failed: HashSet::new(),
     };
     lexer.code(false);
     lexer.out
@@ -27,6 +32,8 @@ struct Lexer {
     at: usize,
     line: usize,
     out: Lexed,
+    /// Where a `<` was read as an element of JSX that didn't close, and is punctuation.
+    failed: HashSet<usize>,
 }
 
 impl Lexer {
@@ -48,9 +55,9 @@ impl Lexer {
         self.out.tokens.push(Token { line, kind });
     }
 
-    /// Reads code up to the end of the text, or, where `in_template`, up to the `}` that closes
-    /// a `${` of a template literal.
-    fn code(&mut self, in_template: bool) {
+    /// Reads code up to the end of the text, or, where `nested`, up to the `}` that closes a `${`
+    /// of a template literal or a `{` of JSX, which it reads too: whether it read that `}`.
+    fn code(&mut self, nested: bool) -> bool {
         let mut depth = 0usize;
         while let Some(c) = self.peek(0) {
             let line = self.line;
@@ -71,16 +78,19 @@ impl Lexer {
                     let content = self.quoted('\'');
                     self.push(line, Kind::Str(content));
                 }
-                '`' if self.lang == Lang::TypeScript => self.template(),
-                '/' if self.lang == Lang::TypeScript && self.regex_may_start() => self.regex(),
+                '`' if self.lang.is_typescript() => self.template(),
+                '/' if self.lang.is_typescript() && self.regex_may_start() => self.regex(),
+                '<' if self.lang == Lang::Tsx && self.element_may_start() => {
+                    self.element_or_punct();
+                }
                 '{' => {
                     depth += 1;
                     self.bump();
                     self.push(line, Kind::Punct('{'));
                 }
-                '}' if in_template && depth == 0 => {
+                '}' if nested && depth == 0 => {
                     self.bump();
-                    return;
+                    return true;
                 }
                 '}' => {
                     depth = depth.saturating_sub(1);
@@ -88,10 +98,7 @@ impl Lexer {
                     self.push(line, Kind::Punct('}'));
                 }
                 c if c.is_ascii_digit() => self.number(),
-                c if c.is_alphabetic()
-                    || c == '_'
-                    || (c == '$' && self.lang == Lang::TypeScript) =>
-                {
+                c if c.is_alphabetic() || c == '_' || (c == '$' && self.lang.is_typescript()) => {
                     self.ident()
                 }
                 c => {
@@ -100,6 +107,7 @@ impl Lexer {
                 }
             }
         }
+        false
     }
 
     fn line_comment(&mut self) {
@@ -264,9 +272,10 @@ impl Lexer {
     fn ident(&mut self) {
         let line = self.line;
         let mut name = String::new();
-        while let Some(c) = self.peek(0).filter(|&c| {
-            c.is_alphanumeric() || c == '_' || (c == '$' && self.lang == Lang::TypeScript)
-        }) {
+        while let Some(c) = self
+            .peek(0)
+            .filter(|&c| c.is_alphanumeric() || c == '_' || (c == '$' && self.lang.is_typescript()))
+        {
             name.push(c);
             self.at += 1;
         }

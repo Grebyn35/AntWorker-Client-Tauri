@@ -13,12 +13,14 @@ const RUST_DIRS: [&str; 3] = ["src-tauri/", "tests/", "xtask/"];
 /// The directory of the checks, whose tests may prove a rule that a task of CI checks.
 const XTASK: &str = "xtask/";
 
-/// The directory whose files hold the window's tests, those whose names end with
-/// [`WINDOW_TEST_FILE`].
+/// The directory whose files hold the window's tests ([`window_test`]).
 const WINDOW_DIR: &str = "src/";
 
-/// The end of the name of a file of the window's tests.
-const WINDOW_TEST_FILE: &str = ".test.ts";
+/// What the name of a file of the window's tests ends with before its extension.
+const WINDOW_TEST: &str = ".test";
+
+/// The extensions of the files of the window's tests.
+const WINDOW_EXTENSIONS: [&str; 2] = ["ts", "tsx"];
 
 /// The settings of the window's build and of its tests, whose `include` the check reads
 /// ([`window_place`]).
@@ -61,8 +63,8 @@ pub struct Test {
 ///   `#[tokio::test(start_paused = true)]`, where only attributes, comments and names of
 ///   [`QUALIFIERS`] (and the parentheses and strings among them) stand between the attributes
 ///   and the `fn`;
-/// - in a file whose name ends with [`WINDOW_TEST_FILE`] under [`WINDOW_DIR`], the first argument
-///   of each call of one of [`WINDOW_TESTS`] that follows no `.` and no `function`.
+/// - in a file of the window's tests ([`window_test`]), the first argument of each call of one
+///   of [`WINDOW_TESTS`] that follows no `.` and no `function`.
 ///
 /// # Errors
 ///
@@ -74,8 +76,8 @@ pub fn read_tests(root: &Path, files: &[String]) -> (Vec<Test>, Vec<Failure>) {
     let mut failures = Vec::new();
     for path in files {
         let rust = path.ends_with(".rs") && RUST_DIRS.iter().any(|dir| path.starts_with(dir));
-        let window = path.ends_with(WINDOW_TEST_FILE) && path.starts_with(WINDOW_DIR);
-        if !rust && !window {
+        let window = window_test(path);
+        if !rust && window.is_none() {
             continue;
         }
         let text = match walk::read(root, path) {
@@ -85,15 +87,8 @@ pub fn read_tests(root: &Path, files: &[String]) -> (Vec<Test>, Vec<Failure>) {
                 continue;
             }
         };
-        if rust {
-            let tokens = source::lex(Lang::Rust, &text).tokens;
-            tests.extend(rust_tests(&tokens).into_iter().map(|(name, line)| Test {
-                name,
-                path: path.clone(),
-                line,
-            }));
-        } else {
-            let tokens = source::lex(Lang::TypeScript, &text).tokens;
+        if let Some(lang) = window {
+            let tokens = source::lex(lang, &text).tokens;
             for found in window_tests(&tokens) {
                 match found {
                     Ok((name, line)) => tests.push(Test {
@@ -104,9 +99,26 @@ pub fn read_tests(root: &Path, files: &[String]) -> (Vec<Test>, Vec<Failure>) {
                     Err((line, message)) => failures.push(Failure::at(path, line, message)),
                 }
             }
+        } else {
+            let tokens = source::lex(Lang::Rust, &text).tokens;
+            tests.extend(rust_tests(&tokens).into_iter().map(|(name, line)| Test {
+                name,
+                path: path.clone(),
+                line,
+            }));
         }
     }
     (tests, failures)
+}
+
+/// The kind of the file at `path` ([`Lang::of`]) where it is a file of the window's tests: a
+/// file under [`WINDOW_DIR`] whose name ends with [`WINDOW_TEST`], `.` and one of
+/// [`WINDOW_EXTENSIONS`], such as `src/shell/logger.test.ts`.
+pub fn window_test(path: &str) -> Option<Lang> {
+    let named = WINDOW_EXTENSIONS
+        .iter()
+        .any(|extension| path.ends_with(&format!("{WINDOW_TEST}.{extension}")));
+    Lang::of(path).filter(|_| named && path.starts_with(WINDOW_DIR))
 }
 
 /// The name and the line of each test of Rust among `tokens`.
@@ -280,12 +292,16 @@ pub fn check(root: &Path) -> Vec<Failure> {
 /// The failures of the settings of the window's tests, read from the code of [`VITE_CONFIG`]
 /// ([`source::lex`]) and from the names of the files directly in the repository's root:
 /// - where [`VITE_CONFIG`] can't be read, or holds no name `include`;
-/// - on each name `include` but the first that `:`, `[`, the string `src/**/*.test.ts` and `]`
-///   follow, which is [`WINDOW_DIR`], `**/*` and [`WINDOW_TEST_FILE`];
+/// - on each name `include` but the first that `:`, `[`, the string `src/**/*.test.{ts,tsx}` and
+///   `]` follow, which is [`WINDOW_DIR`], `**/*`, [`WINDOW_TEST`], `.` and [`WINDOW_EXTENSIONS`]
+///   between `{` and `}`, with `,` between them;
 /// - on each name of [`VITE_CONFIG_REFUSED`];
 /// - on each file directly in the repository's root whose name starts with [`VITEST_CONFIG`].
 fn window_place(root: &Path, files: &[String]) -> Vec<Failure> {
-    let include = format!("{WINDOW_DIR}**/*{WINDOW_TEST_FILE}");
+    let include = format!(
+        "{WINDOW_DIR}**/*{WINDOW_TEST}.{{{}}}",
+        WINDOW_EXTENSIONS.join(",")
+    );
     let place = format!(
         "the check reads the window's tests in {WINDOW_DIR}, by one `include: ['{include}']` in {VITE_CONFIG} (DOC-09)"
     );

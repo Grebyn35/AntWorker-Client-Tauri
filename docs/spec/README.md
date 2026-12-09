@@ -42,4 +42,5 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 
 Each spec is linked from here in the change that writes it (DOC-08).
 
+- [components](components.md): the components that the screens are built from, and the functions for dates and times and for words.
 - [shell](shell.md): what the app does on the device that belongs to no screen.

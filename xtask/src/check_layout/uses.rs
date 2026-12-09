@@ -14,8 +14,9 @@ const BRIDGE: &str = "src/shell/bridge.ts";
 /// What the names of Tauri's packages for the window start with.
 const TAURI_PACKAGES: &str = "@tauri-apps/";
 
-/// Reads each file of `files` whose name ends with `.ts` under [`WINDOW`], and each whose name
-/// ends with `.rs` under [`SHELL`] or [`SHELL_TESTS`], and fails:
+/// Reads each file of `files` whose name ends with `.ts` or `.tsx` under [`WINDOW`], as its kind
+/// of [`Lang`] reads it ([`Lang::of`]), and each whose name ends with `.rs` under [`SHELL`] or
+/// [`SHELL_TESTS`], and fails:
 /// - on each of them that can't be read as text ([`walk::read`]);
 /// - (ARCH-01) on each import of a file of [`WINDOW`] but [`BRIDGE`] whose specifier starts with
 ///   [`TAURI_PACKAGES`];
@@ -47,10 +48,10 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) -> Vec<Failure> {
     let mut failures = Vec::new();
     for path in files {
-        let window = path.starts_with(WINDOW) && path.ends_with(".ts");
+        let window = Lang::of(path).filter(|lang| path.starts_with(WINDOW) && lang.is_typescript());
         let shell =
             (path.starts_with(SHELL) || path.starts_with(SHELL_TESTS)) && path.ends_with(".rs");
-        if !window && !shell {
+        if window.is_none() && !shell {
             continue;
         }
         let text = match walk::read(root, path) {
@@ -60,8 +61,8 @@ pub fn check(root: &Path, files: &[String], areas: &[String], may_use: &MayUse) 
                 continue;
             }
         };
-        if window {
-            let tokens = source::lex(Lang::TypeScript, &text).tokens;
+        if let Some(lang) = window {
+            let tokens = source::lex(lang, &text).tokens;
             window_file(root, path, &tokens, areas, may_use, &mut failures);
         } else {
             let tokens = source::lex(Lang::Rust, &text).tokens;

@@ -1,0 +1,60 @@
+// The button: Beautiful UI's look, from its commit `44a274e`, on React Aria Components' button,
+// with the variant `danger` of the kit (ADR-0028).
+
+import { cva, type VariantProps } from 'class-variance-authority';
+import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
+import { cn } from './cn';
+
+const filledShadow = 'shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]';
+
+/**
+ * The classes of a button's look, for its `variant` and its `size`: `secondary` and `md` where
+ * they are not given. An element that opens something, and is no button, such as the trigger of
+ * a popover, takes them to look like one.
+ */
+export const buttonVariants = cva(
+  `inline-flex items-center justify-center font-medium select-none
+   transition-[transform,background-color,opacity] duration-150 ease-out
+   active:scale-[0.96] disabled:opacity-50 disabled:pointer-events-none`,
+  {
+    variants: {
+      variant: {
+        // The one filled action of a view.
+        primary: `bg-ink text-canvas hover:opacity-90 dark:bg-ink dark:text-canvas ${filledShadow}`,
+        secondary: 'bg-surface text-ink shadow-btn hover:bg-inset aria-expanded:bg-hover',
+        ghost: 'bg-hover-2 text-ink hover:bg-line-strong',
+        accent: `bg-accent text-white hover:bg-accent-ink ${filledShadow}`,
+        success: `bg-green text-white hover:brightness-95 ${filledShadow}`,
+        // The one action of a confirmation that destroys something for good.
+        danger: `bg-red text-white hover:opacity-90 ${filledShadow}`,
+        // Transparent until the pointer is over it, for a row of actions.
+        quiet: 'text-ink hover:bg-hover',
+      },
+      size: {
+        xs: 'h-7 rounded-full px-2.5 text-[12px] font-normal leading-none gap-1',
+        sm: 'h-[27px] px-3 text-[13px] leading-none rounded-full gap-1.5',
+        md: 'px-4 py-[9px] text-sm leading-none rounded-full gap-2',
+      },
+    },
+    defaultVariants: { variant: 'secondary', size: 'md' },
+  },
+);
+
+/**
+ * What a button takes: the properties of React Aria Components' button but `isPending`, and its
+ * look's.
+ */
+export interface ButtonProps
+  extends Omit<AriaButtonProps, 'className' | 'isPending'>,
+    VariantProps<typeof buttonVariants> {
+  /** Classes that the button's own give way to where they set the same property (`cn`). */
+  readonly className?: string;
+}
+
+/**
+ * A button: `onPress` runs once for each press of it, by a pointer, by Enter or by Space, and
+ * not while `isDisabled` holds (COMPONENTS-001, COMPONENTS-002).
+ */
+export function Button({ variant, size, className, ...props }: ButtonProps) {
+  return <AriaButton className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+}

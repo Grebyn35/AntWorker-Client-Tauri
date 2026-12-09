@@ -3,13 +3,28 @@
 
 mod lexer;
 
-/// The kind of a file of code, by the comments that it writes.
+/// The kind of a file of code, by how the checks read its comments and its code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     /// `*.rs`: comments after `//` and between `/*` and `*/`, which nest.
     Rust,
     /// `*.ts`: comments after `//` and between `/*` and `*/`.
     TypeScript,
+    /// `*.tsx`: what [`Lang::TypeScript`] reads, and the elements of JSX. A `<` in code starts an
+    /// element where a `/` would start a regular expression and a letter, `_`, `$` or `>` follows
+    /// the `<`, but not where a name and then `,` or the name `extends` follow it, as in
+    /// `<T,>(x: T) => x`, which TypeScript reads as type parameters. An opening tag is `<`, a name,
+    /// or none where `>` follows the `<`, as in `<>`, then white space, comments, names, `=`,
+    /// values between quotes, `{ ... }` and an element right after `=`, up to `/>`, which ends the
+    /// element, or `>`, after which come its children and its closing tag: `</`, the opening tag's
+    /// name, and `>`, with white space or none around the name. A tag's `<`, `/`, `>` and `=` are
+    /// punctuation, a name is read as code reads `a-b.c:d`, and a value between quotes is a string,
+    /// in which `\` escapes nothing. `{ ... }`, in a tag or among the children, is code up to its
+    /// `}`, with its braces as punctuation, a `<` among the children that `/` doesn't follow starts
+    /// an element, and the children's other text holds no token and no comment. Where an element
+    /// that starts in code doesn't close so, such as where the text ends first, its `<` is
+    /// punctuation, and what follows the `<` is read again as code.
+    Tsx,
     /// `*.css`: comments between `/*` and `*/`.
     Css,
     /// `*.toml`, `*.yml`, `*.yaml`, `justfile` and `Dockerfile`: a comment from a `#` that starts
@@ -26,10 +41,16 @@ impl Lang {
         match (name, extension) {
             (_, Some("rs")) => Some(Self::Rust),
             (_, Some("ts")) => Some(Self::TypeScript),
+            (_, Some("tsx")) => Some(Self::Tsx),
             (_, Some("css")) => Some(Self::Css),
             (_, Some("toml" | "yml" | "yaml")) | ("justfile" | "Dockerfile", _) => Some(Self::Hash),
             _ => None,
         }
+    }
+
+    /// Whether the kind is [`Lang::TypeScript`] or [`Lang::Tsx`].
+    pub fn is_typescript(self) -> bool {
+        matches!(self, Self::TypeScript | Self::Tsx)
     }
 }
 
@@ -87,7 +108,7 @@ pub struct Lexed {
     pub tokens: Vec<Token>,
 }
 
-/// Reads `text`, a file of the kind `lang`.
+/// Reads `text`, a file of the kind `lang`, as the doc comment of `lang` says.
 pub fn lex(lang: Lang, text: &str) -> Lexed {
     match lang {
         Lang::Hash => Lexed {

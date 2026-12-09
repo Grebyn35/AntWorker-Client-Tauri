@@ -10,12 +10,13 @@ fn run(tree: &Tree, documents: &[&str]) -> Vec<crate::failure::Failure> {
     )
 }
 
-/// A tree that holds two files of code: `walk.rs` in `xtask/src/`, and `index.ts` in
-/// `src/members/`.
+/// A tree that holds three files of code: `walk.rs` in `xtask/src/`, and `index.ts` and a file
+/// of JSX, `list`, in `src/members/`.
 fn tree() -> Tree {
     let tree = Tree::empty();
     tree.write("xtask/src/walk.rs", "fn a() {}\n")
-        .write("src/members/index.ts", "export const a = 1;\n");
+        .write("src/members/index.ts", "export const a = 1;\n")
+        .write("src/members/list.tsx", "export const b = <p>b</p>;\n");
     tree
 }
 
@@ -24,7 +25,7 @@ fn doc_12_a_file_of_code_named_by_its_path_or_its_name_passes() {
     let tree = tree();
     tree.write(
         "docs/architecture.md",
-        "# Architecture\n\n`xtask/src/walk.rs`, `src/walk.rs`, `walk.rs`, `members/index.ts` and `index.ts`.\n",
+        "# Architecture\n\n`xtask/src/walk.rs`, `src/walk.rs`, `walk.rs`, `members/index.ts`, `index.ts` and `members/list.tsx`.\n",
     );
     assert_failures(&run(&tree, &["docs/architecture.md"]), &[]);
 }
@@ -39,12 +40,17 @@ fn doc_12_each_file_of_code_that_names_no_file_fails_in_a_document_and_in_a_comm
     .write(
         "xtask/src/a.rs",
         "/// As `gone.rs` says.\nfn a() {}\n// `src/gone.ts`\n",
+    )
+    .write(
+        "src/members/view.tsx",
+        "// As `gone.tsx` says.\nconst a = <p>see // `list.ts`</p>;\n",
     );
     assert_failures(
         &run(&tree, &["docs/architecture.md"]),
         &[
             "docs/architecture.md:3: `xtask/src/hub.rs` names no file of the repository (DOC-12)",
             "docs/architecture.md:3: `members/api.ts` names no file of the repository (DOC-12)",
+            "src/members/view.tsx:1: `gone.tsx` names no file of the repository (DOC-12)",
             "xtask/src/a.rs:1: `gone.rs` names no file of the repository (DOC-12)",
             "xtask/src/a.rs:3: `src/gone.ts` names no file of the repository (DOC-12)",
         ],

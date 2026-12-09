@@ -1,5 +1,7 @@
 use super::{Comment, Kind, Lang, holds_word, lex};
 
+mod jsx;
+
 fn comments(lang: Lang, text: &str) -> Vec<(usize, String)> {
     lex(lang, text)
         .comments
@@ -23,6 +25,7 @@ fn strings(lang: Lang, text: &str) -> Vec<String> {
 fn doc_04_a_kind_is_read_from_the_name_of_a_file() {
     assert_eq!(Lang::of("xtask/src/main.rs"), Some(Lang::Rust));
     assert_eq!(Lang::of("src/shell/x.test.ts"), Some(Lang::TypeScript));
+    assert_eq!(Lang::of("src/components/x.test.tsx"), Some(Lang::Tsx));
     assert_eq!(Lang::of("src/a.css"), Some(Lang::Css));
     for path in [
         "Cargo.toml",
@@ -38,7 +41,7 @@ fn doc_04_a_kind_is_read_from_the_name_of_a_file() {
         "README.md",
         "index.html",
         "Justfile",
-        "a.tsx",
+        "a.jsx",
         "Cargo.lock",
     ] {
         assert_eq!(Lang::of(path), None, "{path}");
@@ -104,22 +107,31 @@ fn doc_04_a_lifetime_and_a_character_of_rust_are_no_string() {
 #[test]
 fn doc_04_strings_templates_and_patterns_of_typescript_hold_no_comment() {
     let text = "const a = '// no'; const b = \"/* no */\"; // one\nconst c = `x ${'// no'} ${`${1}`} y`; /* two */\nconst d = /\\/\\/[/]/g.test(x) / 2; // three\nconst e = {} / 2; // four";
-    assert_eq!(
-        comments(Lang::TypeScript, text),
-        [
-            (1, " one".to_owned()),
-            (2, " two ".to_owned()),
-            (3, " three".to_owned()),
-            (4, " four".to_owned())
-        ]
-    );
-    let tokens = lex(Lang::TypeScript, text).tokens;
-    assert!(
-        tokens
-            .iter()
-            .any(|token| token.kind == Kind::Template && token.line == 2)
-    );
-    assert_eq!(strings(Lang::TypeScript, "test(`a b`, () => {})"), ["a b"]);
+    for lang in [Lang::TypeScript, Lang::Tsx] {
+        assert_eq!(
+            comments(lang, text),
+            [
+                (1, " one".to_owned()),
+                (2, " two ".to_owned()),
+                (3, " three".to_owned()),
+                (4, " four".to_owned())
+            ],
+            "{lang:?}"
+        );
+        let tokens = lex(lang, text).tokens;
+        assert!(
+            tokens
+                .iter()
+                .any(|token| token.kind == Kind::Template && token.line == 2),
+            "{lang:?}"
+        );
+        assert_eq!(strings(lang, "test(`a b`, () => {})"), ["a b"], "{lang:?}");
+        assert_eq!(
+            lex(lang, "const $a = 1;").tokens[1].kind,
+            Kind::Ident("$a".to_owned()),
+            "{lang:?}"
+        );
+    }
 }
 
 #[test]

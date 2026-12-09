@@ -7,10 +7,10 @@ The fourth step builds the components that the boards use, and chooses which lib
 What the kit says of its components, in `design/kit/README.md`:
 
 - The components that it adds take their behavior and their accessibility from React Aria Components, through the headless parts of version 3 of HeroUI, and their whole look from the kit's stylesheet, with none of HeroUI's styles. Two of them, `Sidebar` and `QrCode`, are React's alone, with no part of HeroUI's. The stylesheet's rules name the classes that those parts render, such as `.checkbox__control`, `.modal__dialog` and `.toast-region--bottom`.
-- Where Beautiful UI, the kit that this one was made from, has a component of its own, such as the button, the switch, the chip and the segmented control, the kit's is Beautiful UI's. Beautiful UI is under the MIT license, at its commit `44a274e`, whose components are React's, styled with Tailwind's classes (its `package.json` and `components/atoms/`).
+- Where Beautiful UI, the kit that this one was made from, has a component of its own, such as the button, the switch, the chip and the segmented control, the kit's is Beautiful UI's. Beautiful UI is under the MIT license, at its commit `44a274e`, whose components are React's, styled with Tailwind's classes, which `class-variance-authority` gives each variant and `clsx` and `tailwind-merge` join (its `package.json`, `components/atoms/` and `lib/`). Of those components, the kit's compiled script puts the button alone on another part: on React Aria Components' button, whose `isDisabled` and `onPress` the kit's file of properties, `components/index.d.ts`, gives it.
 - Its compiled script reads React from the page. Its stylesheet holds Tailwind's classes that name the tokens, such as `bg-surface` and `text-ink-2`, which its README gives for the layout around the components. The boards write their layout with the tokens' variables, such as `var(--ink-2)`, in the elements' styles.
 
-React, `react-aria-components`, `@heroui/react` and `tailwindcss` are under the MIT or the Apache-2.0 license (npm's registry, 2026-12-09), which CODE-11's list holds. React Aria Components documents the screen readers that it is tested with (ADR-0016).
+React, `react-aria-components`, `@heroui/react`, `tailwindcss`, `class-variance-authority`, `clsx` and `tailwind-merge` are under the MIT or the Apache-2.0 license (npm's registry, 2026-12-09), which CODE-11's list holds. React Aria Components documents the screen readers that it is tested with (ADR-0016).
 
 The alternatives were:
 
@@ -22,7 +22,7 @@ The alternatives were:
 
 - **The window's code is TypeScript with React.** Each area's part of the window draws its screens as React's components, from the components of `src/components/` (UI-02).
 - **A component that the kit adds on a part of HeroUI's stands on that part,** whose behavior and accessibility are React Aria Components', and one that the kit adds with none, such as `Sidebar`, is written here in React. Its look is the client's own stylesheet in `src/components/`, written from the kit's, and no style of HeroUI's is loaded.
-- **A component that the kit takes from Beautiful UI is taken as source from Beautiful UI's commit `44a274e`,** under its license, whose notice the installed app holds (CODE-12).
+- **A component that the kit takes from Beautiful UI is taken as source from Beautiful UI's commit `44a274e`,** under its license, whose notice the installed app holds (CODE-12), with the libraries that its source builds its classes with. The button stands on React Aria Components' button, as the kit's does.
 - **Tailwind's classes name the tokens** in the components taken from Beautiful UI, as they do there, and in the layout around the components, as the kit's README gives them. Tailwind builds the window's stylesheet from the classes that the code uses, with the components' own rules.
 
 ## Consequences

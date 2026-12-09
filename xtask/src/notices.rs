@@ -32,9 +32,9 @@ pub mod carried;
 /// to it, as [`carried::with_carried`] says, where it then holds a text of [`PLACEHOLDERS`], as
 /// [`without_placeholders`] says, or can't be written again, where `package-lock.json` can't be
 /// read as [`packages`] says,
-/// where a package's folder can't be read or holds no file whose name starts with `LICENSE`,
-/// `LICENCE`, `COPYING` or `NOTICE`, in any case, where such a file can't be read as text, where
-/// `window.txt` can't be written, and, on Linux, where [`appimage::write`] fails.
+/// where a package's folder can't be read, where a file of a license's text in it, as
+/// [`of_the_window`] reads one, can't be read as text, where `window.txt` can't be written, and,
+/// on Linux, where [`appimage::write`] fails.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -71,7 +71,10 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
 }
 
 /// The notices of the window's packages: for each, its name, its version and its license, and
-/// then each file of its folder whose name starts as [`write()`] says, in the order of the names.
+/// then each file of its folder whose name starts with `LICENSE`, `LICENCE`, `COPYING` or
+/// `NOTICE`, in any case, in the order of the names. A package whose folder holds no such file
+/// gets [`NO_TEXT`] in their place: the build of the window fails where its bundle holds a
+/// module of such a package, as `vite.config.ts` says.
 fn of_the_window(root: &Path) -> Result<String, String> {
     let mut notices = String::from(
         "The license texts of the packages that the window is built from.\n\nEach block below starts with a line that holds a package's name and version between two runs\nof four equals signs, and gives the package's license and then its files of license texts and\nnotices. The source of each package is had from https://www.npmjs.com/package/ and the\npackage's name.\n",
@@ -92,12 +95,6 @@ fn of_the_window(root: &Path) -> Result<String, String> {
                 files.push((name, entry.path()));
             }
         }
-        if files.is_empty() {
-            return Err(format!(
-                "{}: the package holds no file of a license's text",
-                directory.display()
-            ));
-        }
         files.sort();
         notices.push_str(&format!(
             "\n==== {} {} ====\nLicense: {}\n",
@@ -105,6 +102,9 @@ fn of_the_window(root: &Path) -> Result<String, String> {
             package.version,
             package.license.as_deref().unwrap_or("none named")
         ));
+        if files.is_empty() {
+            notices.push_str(NO_TEXT);
+        }
         for (name, path) in files {
             let text = fs::read_to_string(&path)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -113,6 +113,10 @@ fn of_the_window(root: &Path) -> Result<String, String> {
     }
     Ok(notices)
 }
+
+/// What the notices say of a package whose folder holds no file of a license's text.
+const NO_TEXT: &str =
+    "\nThe package holds no file of a license's text, and the app holds no code of it.\n";
 
 /// The texts that stand in a license's standard text, as `cargo about` gives it, where a crate's
 /// own text holds its line of copyright: of the licenses of `about.toml`'s list, in the texts of
@@ -203,6 +207,29 @@ mod tests {
             let own = after.split("\n==== ").next().unwrap_or_default();
             assert!(own.contains(text), "{block}: {own}");
         }
+    }
+
+    #[test]
+    fn code_12_a_package_that_holds_no_license_text_is_named_with_the_line_that_says_so() {
+        let root = Tree::empty();
+        root.write(
+            "package-lock.json",
+            r#"{"packages": {"": {},
+                "node_modules/a": {"version": "1.0.0", "license": "MIT"},
+                "node_modules/b": {"version": "2.0.0", "license": "MIT"}}}"#,
+        )
+        .write("node_modules/a/index.js", "")
+        .write("node_modules/a/package.json", "{}")
+        .write("node_modules/b/LICENSE.md", "the license of b");
+
+        let notices = of_the_window(root.root()).expect("the notices");
+
+        let (_, after) = notices.split_once("==== a 1.0.0 ====").expect("a's block");
+        let own = after.split("\n==== ").next().unwrap_or_default();
+        assert_eq!(own, format!("\nLicense: MIT\n{NO_TEXT}"));
+        let (_, after) = notices.split_once("==== b 2.0.0 ====").expect("b's block");
+        assert!(after.contains("the license of b"), "{after}");
+        assert!(!after.contains(NO_TEXT), "{after}");
     }
 
     /// A text of the crates' notices, as `about.hbs` gives it, with a block for each `(header,

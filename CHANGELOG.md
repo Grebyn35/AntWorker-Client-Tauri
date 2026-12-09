@@ -14,6 +14,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 ### Added
 
 - The walking skeleton: an app that opens a window, keeps a log, and updates itself from the repository's releases, as an installer for Windows, macOS and Linux, with the tasks and the checks that build and test it.
+- The button, the first of the components that the screens are built from, written in React (ADR-0028), with the kit's tokens in a light and a dark theme.
 
 ### Upgrade notes
 

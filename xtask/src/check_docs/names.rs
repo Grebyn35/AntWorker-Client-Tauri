@@ -11,7 +11,7 @@ use crate::walk;
 use super::closed;
 
 /// What a span of code font ends with, for the check to read it as the name of a file.
-const CODE: [&str; 2] = [".rs", ".ts"];
+const CODE: [&str; 3] = [".rs", ".ts", ".tsx"];
 
 /// Fails on each span of code font ([`markdown::code_spans`]) that names a file ([`names_code`])
 /// that no file of `files` is, by its path or by its name ([`resolves`]): in the lines of

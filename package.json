@@ -12,16 +12,26 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.13.0"
+    "@tauri-apps/api": "2.13.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/user-event": "14.6.14",
     "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "axe-core": "4.14.1",
     "jsdom": "31.0.1",
+    "react-dom": "19.3.1",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

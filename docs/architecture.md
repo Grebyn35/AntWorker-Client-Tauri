@@ -201,7 +201,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Path | Holds |
 |---|---|
 | `src-tauri/tests/<area>/` | The area's shell tests |
-| `src/<area>/`, in the files whose names end in `.test.ts` | The area's window tests |
+| `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests |
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |

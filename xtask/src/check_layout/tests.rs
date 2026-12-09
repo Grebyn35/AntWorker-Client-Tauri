@@ -66,12 +66,17 @@ fn arch_10_an_import_past_another_areas_index_file_fails() {
     tree.write(
         "src/members/list/view.ts",
         "import { a } from '../../shell';\nimport { b } from '../../shell/index';\nimport { c } from '../../shell/bridge';\nexport { d } from '../../workspaces/state/x';\nimport { e } from '../row';\nimport { f } from './cell';\n",
+    )
+    .write(
+        "src/members/list/row.tsx",
+        "const a = <p>it's</p>;\nimport { s } from '../../shell/bridge';\n",
     );
     assert_failures(
         &check(tree.root()),
         &[
             "src/members/list/view.ts:3: imports `../../shell/bridge`, which reaches src/shell/bridge past the area's index file (ARCH-10)",
             "src/members/list/view.ts:4: imports `../../workspaces/state/x`, which reaches src/workspaces/state/x past the area's index file (ARCH-10)",
+            "src/members/list/row.tsx:2: imports `../../shell/bridge`, which reaches src/shell/bridge past the area's index file (ARCH-10)",
         ],
     );
 }
@@ -358,7 +363,8 @@ fn arch_01_a_package_of_tauri_is_imported_by_the_bridge_alone() {
         .write("src/shell/a.test.ts", "import { mockIPC } from '@tauri-apps/api/mocks';\n")
         .write("src/main.ts", "import './members';\nexport * from '@tauri-apps/api';\n")
         .write("tests/window/shell.ts", "import { mockIPC } from '@tauri-apps/api/mocks';\n")
-        .write("src/shell/b.ts", "// import '@tauri-apps/api';\nconst name = '@tauri-apps/api';\n");
+        .write("src/shell/b.ts", "// import '@tauri-apps/api';\nconst name = '@tauri-apps/api';\n")
+        .write("src/members/c.tsx", "const c = <p>it's</p>;\nimport { x } from '@tauri-apps/api';\n");
     let message = |specifier: &str| {
         format!(
             "imports `{specifier}`: the window reaches the shell through src/shell/bridge.ts alone (ARCH-01)"
@@ -374,6 +380,27 @@ fn arch_01_a_package_of_tauri_is_imported_by_the_bridge_alone() {
                 message("@tauri-apps/api/mocks")
             ),
             &format!("src/main.ts:2: {}", message("@tauri-apps/api")),
+            &format!("src/members/c.tsx:2: {}", message("@tauri-apps/api")),
+        ],
+    );
+}
+
+#[test]
+fn arch_11_a_use_in_a_tsx_file_is_read_past_the_text_of_its_elements() {
+    let tree = laid_out();
+    tree.write(
+        "src/shell/view.tsx",
+        "const a = <p>it's // here</p>;\nimport { w } from '../workspaces';\n",
+    )
+    .write(
+        "src/shell/view.test.tsx",
+        "const b = <p>don't</p>;\nimport { m } from '../members/index';\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("src/shell/view.tsx:2: {}", uses("shell", "workspaces")),
+            &format!("src/shell/view.test.tsx:2: {}", uses("shell", "members")),
         ],
     );
 }

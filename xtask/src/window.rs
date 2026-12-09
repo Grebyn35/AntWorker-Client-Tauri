@@ -11,11 +11,12 @@ use serde_json::Value;
 use crate::failure::Failure;
 
 /// The words that set an element's markup from a string, or run a string as code.
-const MARKUP_WORDS: [&str; 9] = [
+const MARKUP_WORDS: [&str; 10] = [
     "innerHTML",
     "outerHTML",
     "insertAdjacentHTML",
     "setHTMLUnsafe",
+    "dangerouslySetInnerHTML",
     "createContextualFragment",
     "srcdoc",
     "document.write",
@@ -33,9 +34,9 @@ const MARKUP_WORDS: [&str; 9] = [
 /// `src/shell/bridge.ts`. A permission that starts with `core:` is Tauri's own, and is no part
 /// of the sets. It also fails on a permission that holds no `:allow-`.
 ///
-/// For the markup it fails on each line of a `.ts` file under `src/` that holds one of
+/// For the markup it fails on each line of a `.ts` or `.tsx` file under `src/` that holds one of
 /// [`MARKUP_WORDS`], on each directory under `src/`, and `src/` itself, that can't be read, and
-/// on each `.ts` file under `src/` that can't be read or isn't UTF-8.
+/// on each `.ts` or `.tsx` file under `src/` that can't be read or isn't UTF-8.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let sets = [
@@ -179,9 +180,9 @@ fn sent(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(commands)
 }
 
-/// Adds a failure for each line of a `.ts` file under `directory` that holds a word of
+/// Adds a failure for each line of a `.ts` or `.tsx` file under `directory` that holds a word of
 /// [`MARKUP_WORDS`], for each directory there, `directory` among them, that can't be read, and
-/// for each `.ts` file there that can't be read or isn't UTF-8.
+/// for each `.ts` or `.tsx` file there that can't be read or isn't UTF-8.
 fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -206,7 +207,10 @@ fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
         };
         if path.is_dir() {
             markup(&path, root, failures);
-        } else if path.extension().is_some_and(|extension| extension == "ts") {
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "ts" || extension == "tsx")
+        {
             let file = relative(&path, root);
             let text = match fs::read_to_string(&path) {
                 Ok(text) => text,
@@ -335,19 +339,44 @@ mod tests {
     }
 
     #[test]
+    fn sec_05_a_line_of_a_tsx_file_that_sets_markup_from_a_string_fails() {
+        let tree = repository("", "", "", "");
+        tree.write(
+            "src/components/a.tsx",
+            "const a = <p>{name}</p>;\nconst b = <div dangerouslySetInnerHTML={{ __html: name }} />;\n",
+        )
+        .write("src/components/b.jsx", "<div dangerouslySetInnerHTML={x} />;\n");
+
+        let failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
+
+        assert_eq!(
+            failures,
+            [
+                "src/components/a.tsx:2: `dangerouslySetInnerHTML` sets markup from a string, or runs one as code (SEC-05)"
+            ]
+        );
+    }
+
+    #[test]
     fn sec_05_a_file_of_the_window_that_is_no_text_fails() {
         let tree = repository("", "", "", "");
-        tree.write_bytes("src/shell/page.ts", b"element.innerHTML = name;\n\xff\n");
+        tree.write_bytes("src/shell/page.ts", b"element.innerHTML = name;\n\xff\n")
+            .write_bytes("src/shell/view.tsx", b"const a = <p />;\n\xff\n");
 
-        let failures = check(tree.root());
+        let mut failures: Vec<String> =
+            check(tree.root()).iter().map(ToString::to_string).collect();
+        failures.sort();
 
-        assert_eq!(failures.len(), 1, "{failures:?}");
-        assert!(
-            failures[0]
-                .to_string()
-                .starts_with("src/shell/page.ts: can't be read as text: "),
-            "{failures:?}"
-        );
+        assert_eq!(failures.len(), 2, "{failures:?}");
+        for (failure, path) in failures
+            .iter()
+            .zip(["src/shell/page.ts", "src/shell/view.tsx"])
+        {
+            assert!(
+                failure.starts_with(&format!("{path}: can't be read as text: ")),
+                "{failures:?}"
+            );
+        }
     }
 
     #[test]

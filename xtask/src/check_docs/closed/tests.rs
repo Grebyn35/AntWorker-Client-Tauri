@@ -110,6 +110,7 @@ fn doc_04_a_marker_in_a_comment_of_each_kind_of_code_fails() {
     let tree = Tree::empty();
     tree.write("src/a.rs", "fn a() {}\n// TODO: later\n")
         .write("src/b.ts", "/*\n * FIXME\n */\n")
+        .write("src/d.tsx", "const d = <p>{/* TODO */}</p>;\n")
         .write("src/c.css", "a {} /* XXX */\n")
         .write("Cargo.toml", "[a] # TODO\n")
         .write(".github/workflows/ci.yml", "on: push # FIXME\n")
@@ -120,6 +121,7 @@ fn doc_04_a_marker_in_a_comment_of_each_kind_of_code_fails() {
         &[
             "src/a.rs:2: a comment holds `TODO`: known work is an issue (DOC-04)",
             "src/b.ts:2: a comment holds `FIXME`: known work is an issue (DOC-04)",
+            "src/d.tsx:1: a comment holds `TODO`: known work is an issue (DOC-04)",
             "src/c.css:1: a comment holds `XXX`: known work is an issue (DOC-04)",
             "Cargo.toml:1: a comment holds `TODO`: known work is an issue (DOC-04)",
             ".github/workflows/ci.yml:1: a comment holds `FIXME`: known work is an issue (DOC-04)",
@@ -137,6 +139,7 @@ fn doc_04_a_marker_outside_a_comment_or_inside_a_word_passes() {
         "const A: &str = \"TODO\"; // TODOS, XXXX, todo, _FIXME\n",
     )
     .write("src/b.ts", "const b = '// TODO';\n")
+    .write("src/c.tsx", "const c = <p>it's // TODO</p>;\n")
     .write("package.json", "{ \"TODO\": 1 }\n")
     .write("design/kit/bundle.css", "/* TODO */\n")
     .write("README.md", "TODO\n")
