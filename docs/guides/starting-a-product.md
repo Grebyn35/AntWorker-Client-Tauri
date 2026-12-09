@@ -55,7 +55,7 @@ Every release is signed with a key that the product's owner makes once and then 
 just update-key
 ```
 
-The task makes the key, sets the two secrets of the repository on GitHub that hold the private half and its password, and says where the file of the private half is. [Making the key](../operations/updates.md#making-the-key) says what it needs on the machine, and what its owner does with that file.
+The task makes the key, sets the repository's secrets on GitHub from it, and says where the file of the private half is. [Making the key](../operations/updates.md#making-the-key) says what it needs on the machine, which secrets it sets and when, and what its owner does with that file.
 
 ## The repository's settings on GitHub
 

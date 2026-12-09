@@ -196,11 +196,14 @@ impl Typing for Person {
 /// The password that fits [`fits`].
 const RIGHT: &str = "the right password";
 
+/// The text of the file of the private half that the tests make.
+const PRIVATE: &str = "the private half";
+
 /// A stand-in for the check of a private half and its password against a public half: only
-/// [`RIGHT`] and an empty password fit, and only where the private half and the public half are
-/// given.
+/// [`RIGHT`] and an empty password fit, and only [`PRIVATE`] with [`PUBLIC`], so that a task that
+/// gives the check another half than the file's or the settings' sets nothing.
 fn fits(private: &str, password: &str, public: &str) -> Result<(), String> {
-    if !private.is_empty() && !public.is_empty() && (password == RIGHT || password.is_empty()) {
+    if private == PRIVATE && public == PUBLIC && (password == RIGHT || password.is_empty()) {
         Ok(())
     } else {
         Err("the password doesn't open the private half".to_owned())
@@ -216,15 +219,9 @@ fn said_typing(hub: &Stand, person: &Person, file: &Path) -> (bool, Vec<String>)
         typing: person,
         fits: &fits,
     };
-    let set = set_secrets(
-        &through,
-        file,
-        "the private half",
-        "the public half",
-        &mut |line| {
-            lines.push(line);
-        },
-    );
+    let set = set_secrets(&through, file, PRIVATE, PUBLIC, &mut |line| {
+        lines.push(line);
+    });
     (set, lines)
 }
 
@@ -239,7 +236,7 @@ fn made(public: &str, beside: Option<&str>) -> (Tree, Tree, PathBuf) {
     let root = Tree::empty();
     root.write(SETTINGS, &settings(public));
     let home = Tree::empty();
-    home.write("com.acme.notes-updates.key", "the private half");
+    home.write("com.acme.notes-updates.key", PRIVATE);
     if let Some(beside) = beside {
         home.write("com.acme.notes-updates.key.pub", beside);
     }
@@ -282,7 +279,7 @@ fn ops_05_a_file_for_the_private_half_that_is_there_already_makes_no_key() {
     let refused = make(root.root(), &named).unwrap_err();
 
     assert!(refused.contains("is there already"), "{refused}");
-    assert_eq!(read(&file), Ok("the private half".to_owned()));
+    assert_eq!(read(&file), Ok(PRIVATE.to_owned()));
     assert!(!PathBuf::from(format!("{}.pub", file.display())).exists());
     assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings("")));
 }
@@ -290,7 +287,7 @@ fn ops_05_a_file_for_the_private_half_that_is_there_already_makes_no_key() {
 /// A stand-in for Tauri's command line: it writes a private half to `file`, and [`PUBLIC`] with
 /// the end of a line to the file of that name with `.pub` after it.
 fn generate(file: &Path) -> Result<(), String> {
-    fs::write(file, "the private half").map_err(|error| error.to_string())?;
+    fs::write(file, PRIVATE).map_err(|error| error.to_string())?;
     fs::write(format!("{}.pub", file.display()), format!("{PUBLIC}\n"))
         .map_err(|error| error.to_string())
 }
@@ -344,6 +341,41 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
             "{all}"
         );
     }
+}
+
+#[test]
+fn ops_05_a_key_whose_password_doesnt_fit_three_times_is_made_and_the_secrets_are_left_to_just_update_secrets()
+ {
+    let root = Tree::empty();
+    root.write(SETTINGS, &settings(""));
+    let home = Tree::empty();
+    let hub = Stand::new(true, None);
+    let person = Person::typing(&["one", "two", "three"]);
+    let mut lines = Vec::new();
+
+    let made = make_through(
+        &generate,
+        &Through {
+            hub: &hub,
+            typing: &person,
+            fits: &fits,
+        },
+        root.root(),
+        &[],
+        Some(home.root()),
+        &mut |line| lines.push(line),
+    );
+
+    assert_eq!(made, Ok(()));
+    assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings(PUBLIC)));
+    assert!(hub.asked.borrow().is_empty());
+    let all = lines.join("\n");
+    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    assert!(
+        all.contains(KEY_SECRET) && all.contains(PASSWORD_SECRET),
+        "{all}"
+    );
+    assert!(!all.contains("Run the task again"), "{all}");
 }
 
 fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), String> {

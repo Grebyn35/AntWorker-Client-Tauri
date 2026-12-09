@@ -54,12 +54,13 @@ fn ops_05_a_password_that_doesnt_fit_is_asked_again_and_three_set_nothing() {
             .count(),
         3
     );
+    let all = said_never.join("\n");
     assert!(
-        said_never
-            .last()
-            .is_some_and(|line| line.starts_with("Nothing is set: none of the 3 passwords")),
-        "{said_never:?}"
+        all.contains("Nothing is set: the key didn't fit with any of the 3 passwords"),
+        "{all}"
     );
+    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    assert!(all.contains(PASSWORD_SECRET), "{all}");
 }
 
 #[test]
@@ -70,10 +71,10 @@ fn ops_05_a_password_that_cant_be_read_sets_nothing() {
 
     assert!(!set);
     assert!(hub.asked.borrow().is_empty());
-    assert_eq!(
-        lines.last().map(String::as_str),
-        Some("Nothing is set: no terminal.")
-    );
+    let all = lines.join("\n");
+    assert!(all.contains("Nothing is set: no terminal."), "{all}");
+    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    assert!(all.contains(PASSWORD_SECRET), "{all}");
 }
 
 #[test]
@@ -113,7 +114,7 @@ fn ops_05_without_the_command_line_signed_in_nothing_is_set_and_both_ways_are_sa
 }
 
 #[test]
-fn ops_05_a_private_half_that_is_not_set_asks_for_no_password() {
+fn ops_05_a_private_half_that_is_not_set_sets_no_password() {
     let hub = Stand::new(true, Some(KEY_SECRET));
 
     let (set, lines) = said(&hub, Path::new("/keys/notes.key"));

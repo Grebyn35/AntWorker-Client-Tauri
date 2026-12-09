@@ -1,12 +1,13 @@
 use super::*;
 
 #[test]
-fn ops_03_each_secret_that_tauri_reads_and_that_holds_nothing_is_taken_out_of_its_build() {
+fn ops_03_each_apple_secret_that_holds_nothing_is_taken_out_of_the_environment_of_the_tauri_build()
+{
     let read = |name: &str| -> Result<Option<String>, String> {
         Ok((name == "APPLE_SIGNING_IDENTITY").then(|| "Developer ID Application: A".to_owned()))
     };
 
-    let taken_out = unset(&READ_BY_TAURI, read).expect("the names");
+    let taken_out = unset(read).expect("the names");
 
     assert_eq!(
         taken_out,
@@ -21,7 +22,7 @@ fn ops_03_each_secret_that_tauri_reads_and_that_holds_nothing_is_taken_out_of_it
 }
 
 #[test]
-fn ops_03_a_secret_that_cant_be_read_fails_the_build() {
+fn code_14_a_secret_of_the_build_that_is_no_unicode_fails_it_with_why() {
     let read = |name: &str| -> Result<Option<String>, String> {
         if name == "APPLE_API_KEY" {
             Err(format!("{name} holds a value that is no Unicode"))
@@ -30,13 +31,13 @@ fn ops_03_a_secret_that_cant_be_read_fails_the_build() {
         }
     };
 
-    let error = unset(&READ_BY_TAURI, read).expect_err("refused");
+    let error = unset(read).expect_err("refused");
 
-    assert!(error.contains("APPLE_API_KEY"), "{error}");
+    assert_eq!(error, "APPLE_API_KEY holds a value that is no Unicode");
 }
 
 #[test]
-fn ops_03_the_secrets_that_tauri_reads_are_each_apple_secret_that_the_release_build_gets() {
+fn ops_03_each_apple_secret_that_the_release_build_gets_is_taken_out_where_it_holds_nothing() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let workflow = fs::read_to_string(root.join(".github/workflows/ci.yml")).expect("the workflow");
     let job = workflow
@@ -51,5 +52,7 @@ fn ops_03_the_secrets_that_tauri_reads_are_each_apple_secret_that_the_release_bu
         .filter(|name| name.starts_with("APPLE_"))
         .collect();
 
-    assert_eq!(given, READ_BY_TAURI);
+    let taken_out = unset(|_| Ok(None)).expect("the names");
+
+    assert_eq!(taken_out, given);
 }

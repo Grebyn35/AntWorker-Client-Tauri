@@ -18,15 +18,7 @@ use minisign_verify::{PublicKey, Signature};
 /// is of other bytes or of another key, and where no field of the trusted comment starts with
 /// `version:`, or the first that does names another version.
 pub fn verify(package: &[u8], signature: &str, public: &str, version: &str) -> Result<(), String> {
-    let text = |encoded: &str, what: &str| {
-        STANDARD
-            .decode(encoded)
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .ok_or(format!("{what} is no base64 of a text"))
-    };
-    let public = PublicKey::decode(&text(public, "the public half of the key")?)
-        .map_err(|error| format!("the public half of the key can't be read: {error}"))?;
+    let public = public_half(public)?;
     let signature = Signature::decode(&text(signature, "the signature")?)
         .map_err(|error| format!("the signature can't be read: {error}"))?;
     public
@@ -44,6 +36,32 @@ pub fn verify(package: &[u8], signature: &str, public: &str, version: &str) -> R
         )),
         None => Err("the signature names no version".to_owned()),
     }
+}
+
+/// `public`, the public half of the key as the build's settings hold it, read whole as an
+/// installed app reads it: as base64 of the standard alphabet with its padding, of a text that
+/// the minisign format reads.
+///
+/// # Errors
+///
+/// Fails, saying which, where `public` is no such base64 of a text, as one with whitespace around
+/// it is not, and where the minisign format doesn't read the text.
+pub(super) fn public_half(public: &str) -> Result<PublicKey, String> {
+    PublicKey::decode(&text(public, "the public half of the key")?)
+        .map_err(|error| format!("the public half of the key can't be read: {error}"))
+}
+
+/// The text of `encoded`, read whole as base64 of the standard alphabet with its padding.
+///
+/// # Errors
+///
+/// Fails, naming `what`, where `encoded` is no such base64 of a text.
+fn text(encoded: &str, what: &str) -> Result<String, String> {
+    STANDARD
+        .decode(encoded)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .ok_or(format!("{what} is no base64 of a text"))
 }
 
 #[cfg(test)]

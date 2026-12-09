@@ -1,26 +1,5 @@
-use std::sync::OnceLock;
-
-use minisign::KeyPair;
-
 use super::*;
-
-/// Two key pairs as Tauri's signer makes them, the first with the password `the password` and the
-/// second with an empty one: for each, the text of the private half's file, and the public half
-/// as the build's settings hold it. They are made once, since opening or making a key takes a
-/// second or more in a build for tests.
-fn pairs() -> &'static [(String, String); 2] {
-    static PAIRS: OnceLock<[(String, String); 2]> = OnceLock::new();
-    PAIRS.get_or_init(|| {
-        let pair = |password: &str| {
-            let made =
-                KeyPair::generate_encrypted_keypair(Some(password.to_owned())).expect("a key pair");
-            let private = STANDARD.encode(made.sk.to_box(None).expect("a box").to_string());
-            let public = STANDARD.encode(made.pk.to_box().expect("a box").to_string());
-            (private, public)
-        };
-        [pair("the password"), pair("")]
-    })
-}
+use crate::fixture::key_pairs as pairs;
 
 #[test]
 fn ops_05_a_private_half_and_its_password_fit_the_public_half_of_the_settings() {

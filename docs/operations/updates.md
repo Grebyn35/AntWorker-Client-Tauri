@@ -24,7 +24,7 @@ The task runs the command line of Tauri that the repository pins, which asks for
 
 - leaves the private half in a file of the person's home directory, named for the product's identifier, as `com.acme.notes-updates.key` is, and the public half in the file of that name with `.pub` after it. `just update-key <file>` names another file for the private half;
 - writes the public half into `src-tauri/tauri.conf.json`, as `plugins.updater.pubkey`;
-- asks for the password once more, hiding what is typed, and checks it before it sets anything: the password has to open the file, and the file has to be the private half of the public half that it wrote into the settings. Where either fails, it says which, and asks again, three times at most;
+- asks for the password again, hiding what is typed, up to three times in all, until it fits, and sets nothing before: the password has to open the file, and the file has to be the private half of the public half that it wrote into the settings. Where either fails, it says which;
 - sets the repository's two secrets on GitHub, where GitHub's command line, `gh`, is on the machine and signed in: `TAURI_SIGNING_PRIVATE_KEY` from the file, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the password, exactly as typed. Where the key was given no password, it sets the first alone. The release job reads the two from there ([Releases](releases.md));
 - says where the file is, and where it is inside a git checkout, says that too, or, where git can't tell, as in a checkout that another account owns, that this is not known (OPS-05).
 
@@ -35,7 +35,7 @@ What its owner then does:
 1. Commits `src-tauri/tauri.conf.json`, and pushes it.
 2. Puts the file and the password where they keep their passwords, and deletes the file. GitHub shows a secret to nobody again, so that copy is the one that can be read, and the key is then in the two places that ADR-0009 names.
 
-Where the task set no secret, since `gh` was not there or not signed in, its owner installs it, signs in with `gh auth login`, and runs the task that sets the two from the file:
+Where the task didn't set both secrets, but for a key without a password, it says why: no password could be read, none of the three that were typed fit, `gh` was not there or not signed in, or `gh` failed. Its owner mends that, installing `gh` and signing in with `gh auth login` where it was missing, and sets the two from the file with the task:
 
 ```
 just update-secrets

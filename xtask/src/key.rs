@@ -36,6 +36,10 @@ const FILE_ENDS: &str = "-updates.key";
 /// The times that the tasks ask for the key's password before they set nothing.
 const TRIES: usize = 3;
 
+/// What the tasks say of `just update-secrets` where no password that fits was typed.
+const AGAIN: &str =
+    "`just update-secrets` sets the two from the file, once a password that fits is typed.";
+
 /// What a secret is set to.
 #[derive(Debug, Clone, Copy)]
 pub enum Secret<'a> {
@@ -123,7 +127,7 @@ impl Hub for Gh<'_> {
                     .stdin(Stdio::piped())
                     .spawn()
                     .map_err(|error| format!("gh: {error}"))?;
-                // The input ends where it is dropped, at the end of this block.
+                // The input ends where it is dropped, at the end of this statement, before the wait.
                 running
                     .stdin
                     .take()
@@ -178,10 +182,11 @@ fn file_named(
 /// gives `say` a line before each thing that the person does or needs to know, and answers
 /// whether the secrets are set.
 ///
-/// It sets nothing where no password is read or none of [`TRIES`] fits, and where `hub` is not
-/// signed in, it says both ways to set the two. Where the first secret is not set, it doesn't set
-/// the second. Where the password that fits is empty, it sets [`KEY_SECRET`] alone, and says that
-/// the repository needs no [`PASSWORD_SECRET`].
+/// It sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
+/// signed in. Where the first secret is not set, it doesn't set the second. Where the password
+/// that fits is empty, it sets [`KEY_SECRET`] alone, and says that the repository needs no
+/// [`PASSWORD_SECRET`]. Where it sets the two not both but for that, it says why, and both ways to
+/// set them: `just update-secrets`, and by hand.
 pub fn set_secrets(
     through: &Through<'_>,
     file: &Path,
@@ -204,6 +209,8 @@ pub fn set_secrets(
             Ok(typed) => typed,
             Err(failed) => {
                 say(format!("Nothing is set: {failed}."));
+                say(AGAIN.to_owned());
+                say(by_hand);
                 return false;
             }
         };
@@ -217,8 +224,10 @@ pub fn set_secrets(
     }
     let Some(password) = fitting else {
         say(format!(
-            "Nothing is set: none of the {TRIES} passwords fits the key. Run the task again with the password that the key was given."
+            "Nothing is set: the key didn't fit with any of the {TRIES} passwords, for the reasons said above."
         ));
+        say(AGAIN.to_owned());
+        say(by_hand);
         return false;
     };
     say("The password fits the key.".to_owned());

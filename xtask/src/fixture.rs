@@ -1,9 +1,14 @@
 //! What the tests of the checks and of the tasks share: a tree of files in a temporary directory,
-//! which a test builds and runs a check or a task on.
+//! which a test builds and runs a check or a task on, and key pairs as Tauri's signer makes them.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use minisign::KeyPair;
 
 use crate::failure::Failure;
 
@@ -122,6 +127,24 @@ pub fn assert_failures(failures: &[Failure], expected: &[&str]) {
 /// `texts` as `String`s, the form in which a task takes its arguments.
 pub fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
+}
+
+/// Two key pairs as Tauri's signer makes them, the first with the password `the password` and the
+/// second with an empty one: for each, the text of the private half's file, and the public half
+/// as the build's settings hold it. They are made once, since making a key opens it through
+/// scrypt.
+pub fn key_pairs() -> &'static [(String, String); 2] {
+    static PAIRS: OnceLock<[(String, String); 2]> = OnceLock::new();
+    PAIRS.get_or_init(|| {
+        let pair = |password: &str| {
+            let made =
+                KeyPair::generate_encrypted_keypair(Some(password.to_owned())).expect("a key pair");
+            let private = STANDARD.encode(made.sk.to_box(None).expect("a box").to_string());
+            let public = STANDARD.encode(made.pk.to_box().expect("a box").to_string());
+            (private, public)
+        };
+        [pair("the password"), pair("")]
+    })
 }
 
 /// The architecture decision record (ADR) of [`REPOSITORY`]: ADR-0001, accepted.

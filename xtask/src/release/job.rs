@@ -16,6 +16,10 @@ use serde_json::{Value, json};
 use super::{MAIN, MANIFEST, SETTINGS, Version, asks_for, notes, signature};
 use crate::builds::{json_of, read};
 
+mod key;
+
+use key::{misfit, unread_key};
+
 /// The directory, from the root, that holds a release's files before they are published.
 pub const FILES: &str = "target/release-files";
 
@@ -95,6 +99,9 @@ pub struct Run<'a> {
     pub changelog: &'a str,
     /// Whether the settings hold a public half of the key of the updates.
     pub key: bool,
+    /// Where the settings' public half is no key that an installed app reads, why
+    /// ([`signature::public_half`]).
+    pub unread_key: Option<&'a str>,
     /// Whether the run's environment holds the private half.
     pub private_key: bool,
     /// Where the private half of the run's environment, opened with its password, doesn't fit the
@@ -112,8 +119,9 @@ pub struct Run<'a> {
 /// Fails, with what to do, where a commit of `run.subjects` asks for the version and it can't be
 /// released: it comes before the latest release, whether a release has it or not, it is a final
 /// release whose section the changelog lacks, or whose section lacks its upgrade notes
-/// ([`notes::lacks`]), or a half of the key of the updates is missing, or the private half, with
-/// its password, doesn't fit the public half (`run.misfit`).
+/// ([`notes::lacks`]), a half of the key of the updates is missing, the settings' public half is
+/// no key that an installed app reads (`run.unread_key`), or the private half, with its password,
+/// doesn't fit the public half (`run.misfit`).
 pub fn decision(run: &Run) -> Result<Decision, String> {
     let nothing = |why: String| Ok(Decision::Nothing(why));
     if run.git_ref != format!("refs/heads/{MAIN}") {
@@ -162,6 +170,11 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
             "{SETTINGS} holds no public half of the key that signs the updates, so {version} isn't released. Make the key with `just update-key`, as docs/operations/updates.md says, and push the settings: their run releases {version}."
         ));
     }
+    if let Some(why) = run.unread_key {
+        return Err(format!(
+            "The public half of the key in {SETTINGS} is not one that an installed app reads: {why}. So {version} isn't released. Take back with git the change of plugins.updater.pubkey since the commit that put the public half there, as docs/operations/releases.md says, and push the settings: their run releases {version}."
+        ));
+    }
     if !run.private_key {
         return Err(format!(
             "The repository's secrets hold no {PRIVATE_KEY}, so {version} isn't released. Put the private half of the key there, as docs/operations/updates.md says, and run this run's failed jobs again."
@@ -193,6 +206,7 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let manifest = read(&root.join(MANIFEST))?;
     let settings = read(&root.join(SETTINGS))?;
     let private_key = secret(PRIVATE_KEY)?;
+    let unread_key = unread_key(&settings)?;
     let misfit = misfit(private_key.as_deref(), &password()?, &settings)?;
     let decided = decision(&Run {
         git_ref: &git_ref,
@@ -201,6 +215,7 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
         subjects: &subjects,
         changelog: &read(&root.join(notes::CHANGELOG))?,
         key: super::holds_key(&settings)?,
+        unread_key: unread_key.as_deref(),
         private_key: private_key.is_some(),
         misfit: misfit.as_deref(),
     })?;
@@ -217,35 +232,23 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Why `private`, the private half that the environment holds where it holds one, opened with
-/// `password`, doesn't fit the public half of `settings`, the text of the build's settings
-/// ([`crate::key::fits`]). None where it fits, and where either half is not there.
-///
-/// # Errors
-///
-/// Fails, naming the settings, where they are no JSON.
-fn misfit(private: Option<&str>, password: &str, settings: &str) -> Result<Option<String>, String> {
-    let settings: Value =
-        serde_json::from_str(settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
-    let public = settings["plugins"]["updater"]["pubkey"]
-        .as_str()
-        .unwrap_or_default();
-    match private {
-        Some(private) if !public.trim().is_empty() => {
-            Ok(crate::key::fits(private, password, public).err())
-        }
-        _ => Ok(None),
-    }
-}
-
-/// What the environment holds as [`PASSWORD`], as it holds it, or an empty password where it
-/// holds none, which is how Tauri's build reads it.
+/// What the environment holds as [`PASSWORD`] ([`password_of`]).
 ///
 /// # Errors
 ///
 /// Fails where it is no Unicode.
 fn password() -> Result<String, String> {
-    env::var_os(PASSWORD)
+    password_of(env::var_os(PASSWORD))
+}
+
+/// `value`, what [`PASSWORD`] holds in the environment, as it holds it, or an empty password
+/// where it holds none, which is how Tauri's build reads it.
+///
+/// # Errors
+///
+/// Fails, naming [`PASSWORD`], where `value` is no Unicode.
+fn password_of(value: Option<OsString>) -> Result<String, String> {
+    value
         .map(OsString::into_string)
         .transpose()
         .map_err(|_| {

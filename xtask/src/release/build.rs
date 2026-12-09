@@ -11,11 +11,13 @@ use serde_json::{Value, json};
 use super::job::{FILES, secret, version};
 use crate::builds::{BUNDLE, LOCKED, bundle_files, finish, json_of, read, tauri};
 
-/// The secrets of the release's build that Tauri's command line reads itself, for the signature
-/// of the app on macOS and its notarization. CI gives the build each secret of
-/// `.github/workflows/ci.yml` as a variable, and a secret that isn't set as an empty one, which
-/// Tauri takes as set: its build then tries to import an empty certificate, and fails.
-const READ_BY_TAURI: [&str; 6] = [
+/// The secrets of the release's build for the signature of the app on macOS and its
+/// notarization, which `docs/operations/releases.md` names. CI gives the build each secret of
+/// `.github/workflows/ci.yml` as a variable, and a secret that isn't set as an empty one. Tauri's
+/// build takes an empty `APPLE_CERTIFICATE` as a certificate to import, and fails; no run has
+/// shown what it does with each of the others where it is empty. So Tauri's command line runs
+/// without each of them that holds no value ([`unset`]).
+const APPLE_SECRETS: [&str; 6] = [
     "APPLE_CERTIFICATE",
     "APPLE_CERTIFICATE_PASSWORD",
     "APPLE_SIGNING_IDENTITY",
@@ -24,20 +26,20 @@ const READ_BY_TAURI: [&str; 6] = [
     "APPLE_API_KEY_PATH",
 ];
 
-/// Of `names`, those that `read` gives no value, as [`secret`] reads the environment: where a name
-/// holds nothing but white space, or is not there.
+/// Of [`APPLE_SECRETS`], the names that `read` gives no value, as [`secret`] reads the
+/// environment: where a name holds nothing but white space, or is not there.
 ///
 /// # Errors
 ///
-/// Fails where `read` fails for a name.
+/// Fails, with why, where `read` fails for a name, as [`secret`] does where it holds a value that
+/// is no Unicode.
 fn unset(
-    names: &[&'static str],
     read: impl Fn(&str) -> Result<Option<String>, String>,
 ) -> Result<Vec<&'static str>, String> {
     let mut found = Vec::new();
-    for name in names {
+    for name in APPLE_SECRETS {
         if read(name)?.is_none() {
-            found.push(*name);
+            found.push(name);
         }
     }
     Ok(found)
@@ -102,8 +104,8 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
     if cfg!(target_os = "macos") {
         // The certificate is read only to tell that the secrets hold one: the settings name the
         // identity alone, since Tauri's build imports the certificate of `APPLE_CERTIFICATE`
-        // itself. A run showed it try, where CI had set the variable empty, and fail; no run has
-        // shown it import a certificate (docs/operations/releases.md).
+        // itself, as it tries to where the variable is empty ([`APPLE_SECRETS`]). No run has shown
+        // it import a certificate (docs/operations/releases.md).
         if secret("APPLE_CERTIFICATE")?.is_none() {
             crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
             return Ok(None);
@@ -120,7 +122,7 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 /// Writes the license notices, then builds this system's installer, signs its updater's package
 /// with the key of the environment, and its installer with a certificate where the environment
 /// holds one ([`certificate`]), and ends the build as [`finish`] says. Tauri's command line runs
-/// without each name of [`READ_BY_TAURI`] that the environment gives no value ([`unset`]). It puts into `target/release-files/` the installer, the package
+/// without each name of [`APPLE_SECRETS`] that the environment gives no value ([`unset`]). It puts into `target/release-files/` the installer, the package
 /// where it is another file, each named for the product, the version and the platform, and the
 /// file `<platform>.json`, which names the platform, the package's file, and the package's
 /// signature as the build's `.sig` file holds it, for [`super::publish`] to read.
@@ -129,7 +131,7 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
 ///
 /// Fails, with what failed, where the notices can't be written, where the manifest names no
 /// version or the settings no `productName`, where [`certificate`] reads a secret that is no
-/// Unicode, where the certificate for Windows that the environment holds can't be imported or
+/// Unicode, where a secret of [`APPLE_SECRETS`] is no Unicode ([`unset`]), where the certificate for Windows that the environment holds can't be imported or
 /// the environment names no time server for its signature, where the build fails, and where a
 /// file that the build is expected to make is not there ([`bundle_files`]), where [`finish`]
 /// fails, and where a file can't be read, copied or written.
@@ -149,7 +151,7 @@ pub fn build(root: &Path, _arguments: &[String]) -> Result<(), String> {
     }
     paths.extend(LOCKED.map(PathBuf::from));
     let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
-    let taken_out: Vec<(&str, Option<&std::ffi::OsStr>)> = unset(&READ_BY_TAURI, secret)?
+    let taken_out: Vec<(&str, Option<&std::ffi::OsStr>)> = unset(secret)?
         .into_iter()
         .map(|name| (name, None))
         .collect();

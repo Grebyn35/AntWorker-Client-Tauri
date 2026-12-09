@@ -8,6 +8,10 @@ use crate::release::version::v;
 /// constant would pass where that is wrong (TEST-06).
 const PRIVATE_KEY: &str = "TAURI_SIGNING_PRIVATE_KEY";
 
+/// The secret of its password, as the release job names it: a test that read the code's constant
+/// would pass where that is wrong (TEST-06).
+const PASSWORD: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
+
 /// The platforms of a release, as the updater names them: a test that read the code's constant would
 /// pass where that is wrong (TEST-06).
 const PLATFORMS: [&str; 4] = [
@@ -31,6 +35,7 @@ fn asked<'a>(releases: &'a [Version], subjects: &'a [String]) -> Run<'a> {
         subjects,
         changelog: CHANGELOG,
         key: true,
+        unread_key: None,
         private_key: true,
         misfit: None,
     }
@@ -176,22 +181,31 @@ fn ops_03_a_release_asked_for_without_a_half_of_the_key_fails_the_run() {
 }
 
 #[test]
-fn ops_03_a_private_half_that_doesnt_fit_the_settings_key_is_a_misfit_and_a_missing_half_is_none() {
-    let with_key = r#"{"plugins": {"updater": {"pubkey": "dGhlIHB1YmxpYyBoYWxm"}}}"#;
-    let without_key = r#"{"plugins": {"updater": {"pubkey": " "}}}"#;
+fn ops_03_a_release_asked_for_with_a_public_half_that_an_installed_app_cant_read_fails_the_run() {
+    let releases = [v("1.4.0-rc.1")];
+    let asking = owned(&["Release 1.4.0-rc.2"]);
+    let not_asking = owned(&["Another change"]);
+    let why = "the public half of the key is no base64 of a text";
 
-    let no_key = misfit(Some("bm8ga2V5"), "", with_key).expect("read");
-    let no_private = misfit(None, "", with_key).expect("read");
-    let no_public = misfit(Some("bm8ga2V5"), "", without_key).expect("read");
-    let unread = misfit(Some("bm8ga2V5"), "", "no settings").unwrap_err();
+    let failed = decision(&Run {
+        unread_key: Some(why),
+        ..asked(&releases, &asking)
+    })
+    .unwrap_err();
+    let not_asked = decision(&Run {
+        unread_key: Some(why),
+        ..asked(&releases, &not_asking)
+    });
 
     assert!(
-        no_key.as_deref().is_some_and(|why| why.contains("no key")),
-        "{no_key:?}"
+        failed.contains(why) && failed.contains("plugins.updater.pubkey"),
+        "{failed}"
     );
-    assert_eq!(no_private, None);
-    assert_eq!(no_public, None);
-    assert!(unread.contains("tauri.conf.json"), "{unread}");
+    assert!(!failed.contains("Set the two again"), "{failed}");
+    assert!(
+        matches!(not_asked, Ok(Decision::Nothing(_))),
+        "{not_asked:?}"
+    );
 }
 
 #[test]
@@ -354,6 +368,25 @@ fn code_14_a_secret_that_is_no_unicode_fails_with_why_and_is_not_taken_as_none()
         Err(format!(
             "{PRIVATE_KEY} holds a value that is no Unicode, which the task can't read"
         ))
+    );
+}
+
+#[test]
+fn code_14_a_password_that_is_no_unicode_fails_with_why() {
+    assert_eq!(
+        password_of(Some(no_unicode())),
+        Err(format!(
+            "{PASSWORD} holds a value that is no Unicode, which the task can't read"
+        ))
+    );
+}
+
+#[test]
+fn ops_03_the_password_is_taken_as_the_secret_holds_it_and_is_empty_where_it_holds_none() {
+    assert_eq!(password_of(None), Ok(String::new()));
+    assert_eq!(
+        password_of(Some(" a password\n".into())),
+        Ok(" a password\n".to_owned())
     );
 }
 
