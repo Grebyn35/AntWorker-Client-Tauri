@@ -69,7 +69,7 @@ Around the areas' directories, the root of the repository holds:
 |---|---|
 | `src-tauri/` | The shell's crate: beside its code and its tests ([Tests](#tests)), the build's settings, the window's grants, the app's icons, the bans that Clippy holds the crate to (CODE-07), and in `licenses/` the license texts of parts that a crate carries, whose text neither the crate's package nor its source repository holds (CODE-12) |
 | `src/`, `index.html` | The window's code, and the page that it is drawn in |
-| `tests/` | The app tests, and what the tests share ([Tests](#tests)) |
+| `tests/` | The app tests, what the tests share, and the comparison of the components with the kit's previews ([Tests](#tests)) |
 | `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
 | `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and what the `.AppImage` carries of the AppImage tools, with the list of the files that it may carry but the app's own (CODE-11) |
 | `justfile` | Every task of the repository (OPS-01) |
@@ -207,6 +207,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `tests/app/released/` | The check of a release's installer, which the release job runs on each system (OPS-03) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
+| `tests/kit/` | The comparison of the components with the kit's previews, which `just kit-check` runs, and which is no level of the tests: the plan's last step deletes it (ADR-0003) |
 | `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, which the tests of the checks use too, the reading of the log file, and the wait for what a test expects (TEST-05) |
 
 An app test that reads the window through the system's driver for its webview runs on Linux, where that driver opens a session with the app, and the check of an update presses its button through the system's accessibility interface on macOS and on Windows (ADR-0021).
