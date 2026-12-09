@@ -28,7 +28,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The lints of both halves, with warnings as errors: Clippy, with `clippy.toml` and `src-tauri/clippy.toml`, the type check of TypeScript, and Biome's | `lint` | CODE-04, CODE-05, CODE-06, CODE-07, CODE-14, CODE-15, CODE-16, CODE-17, CODE-18, CODE-19, CODE-20, DOC-02, SEC-05, TEST-05 |
 | The links of the doc comments, in the documentation that rustdoc builds of the workspace's crates | `check-doc-links` | DOC-12 |
 | The checks of `xtask` that read the repository's files and run no other program, but the check of the licenses, each of which says in its doc comment what it reads | `check-repository` | ARCH-01, ARCH-09, ARCH-10, ARCH-11, CODE-01, CODE-07, CODE-08, CODE-10, DOC-01, DOC-04, DOC-05, DOC-06, DOC-08, DOC-09, DOC-10, DOC-12, DOC-14, DOC-15, SEC-03, SEC-04, SEC-05, SEC-10 |
-| The licenses of the dependencies of both halves, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
+| The licenses of the dependencies of both halves and of the parts of others that the window holds as its own files, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds code whose license text the installed app doesn't carry | `app-test` | CODE-12 |
 | The notices of the crates and, on Linux, of what the `.AppImage` carries, which the check of an update writes for its builds, and which fail where CODE-12's `ci: update-check` says | `update-check` | CODE-12 |

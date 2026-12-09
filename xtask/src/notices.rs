@@ -9,7 +9,8 @@
 //! fails where its bundle holds code of any other, as `vite.config.ts` says.
 //!
 //! `shell.txt` ends with the license texts of the parts that a crate carries under a license of
-//! their own, which the repository holds, as [`carried`] says.
+//! their own, which the repository holds, as [`carried`] says, and `window.txt` with those of the
+//! parts of others that the window holds as its own files, as [`own`] says.
 //!
 //! On Linux, the task also writes the notices of what the `.AppImage` carries of others' but the
 //! crates and the window's packages, as [`appimage`] says.
@@ -22,6 +23,7 @@ use crate::licenses::packages;
 
 pub mod appimage;
 pub mod carried;
+pub mod own;
 
 /// Writes the two files, and on Linux those of [`appimage::write`].
 ///
@@ -33,7 +35,8 @@ pub mod carried;
 /// [`without_placeholders`] says, or can't be written again, where `package-lock.json` can't be
 /// read as [`packages`] says,
 /// where a package's folder can't be read, where a file of a license's text in it, as
-/// [`of_the_window`] reads one, can't be read as text, where `window.txt` can't be written, and,
+/// [`of_the_window`] reads one, can't be read as text, where the window's own parts can't be
+/// added to its notices, as [`own::with_own`] says, where `window.txt` can't be written, and,
 /// on Linux, where [`appimage::write`] fails.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
@@ -62,7 +65,8 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
         })
         .map_err(|error| format!("{}: {error}", shell.display()))?;
     let window = directory.join("window.txt");
-    fs::write(&window, of_the_window(root)?)
+    let notices = of_the_window(root)?;
+    fs::write(&window, own::with_own(&notices, &own::OWN, root)?)
         .map_err(|error| format!("{}: {error}", window.display()))?;
     if cfg!(target_os = "linux") {
         appimage::write(root, &directory)?;

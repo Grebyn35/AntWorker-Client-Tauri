@@ -24,7 +24,8 @@ fn licenses_under(directory: &Path) -> Option<PathBuf> {
 }
 
 #[test]
-fn code_12_the_installed_app_holds_the_notices_of_the_crates_and_of_the_packages() {
+fn code_12_the_installed_app_holds_the_notices_of_the_crates_the_packages_and_the_windows_own_parts()
+ {
     let builds = Builds::read();
     let installed = Installed::install(&builds);
 
@@ -60,6 +61,29 @@ fn code_12_the_installed_app_holds_the_notices_of_the_crates_and_of_the_packages
         window.contains("Apache License"),
         "the notices hold the package's license text"
     );
+    for (part, text) in [
+        (
+            "\nBeautiful UI, at its commit 44a274e,",
+            "Copyright (c) 2026 Shane Levine",
+        ),
+        (
+            "\nInter, version 4.001,",
+            "Copyright (c) 2016 The Inter Project Authors",
+        ),
+        (
+            "\nJetBrains Mono,",
+            "Copyright 2020 The JetBrains Mono Project Authors",
+        ),
+    ] {
+        let block = window
+            .split("\n==== ")
+            .find(|block| block.contains(part))
+            .unwrap_or_else(|| panic!("the notices name {part:?}, which the window holds"));
+        assert!(
+            block.contains(text),
+            "the notices hold the license of {part:?}"
+        );
+    }
 }
 
 #[cfg(target_os = "linux")]

@@ -1,6 +1,6 @@
 # Starting a product
 
-How a repository that is made from the template becomes a product of its own: its name, its icon, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
+How a repository that is made from the template becomes a product of its own: its name, its icon, its look, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
 
 An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-04, or an architecture decision record (ADR), such as ADR-0009, in [docs/adr/](../adr/). The [glossary](../architecture.md#glossary) defines the terms.
 
@@ -46,6 +46,16 @@ just icons
 ```
 
 The task makes each icon of `src-tauri/icons/` again from that picture. Commit them with it.
+
+## The look
+
+The app's look is in `src/components/` alone (UI-01, ADR-0014):
+
+- `tokens.css` holds the values of the tokens, such as the colors and the radii, for the light and the dark theme.
+- `styles.css` holds the typefaces, whose files are in `fonts/`, and the rules that the page takes around the components.
+- Each component's own file holds its look, such as `button.tsx` the classes of each variant of the button.
+
+A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
 
 ## The key of the updates
 

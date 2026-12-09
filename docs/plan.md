@@ -105,7 +105,6 @@ What a developer, whoever releases, and a product that starts from the template 
 
 | What is done | What the step builds | Step | Home |
 |---|---|---|---|
-| Changing the look | No task: the guide says where the look is, which is the tokens and the components' source (ADR-0014) | 4 | `docs/guides/starting-a-product.md` |
 | Adding a language | No task: the guide says where each area's words are, and the one function that reads them, in which a product chooses which language shows (ADR-0024) | 4 | `docs/guides/starting-a-product.md` |
 | The API's address | One setting of the build, with how a development build and a release each get theirs, and the task by which a product sets its own. [On the device](#on-the-device) says what holds for the address | 5 | `docs/operations/ci.md`, and `docs/guides/starting-a-product.md` |
 | Running the app against an API | `just dev` against an API that serves the contract, and where a developer has such an API from | 5 | `docs/operations/ci.md` |

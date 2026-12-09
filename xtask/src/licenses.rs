@@ -3,8 +3,9 @@
 //!
 //! The crates' licenses are `cargo deny`'s to check, against the list in `deny.toml`. This
 //! check holds that list to the rule's own, holds `about.toml`'s list to it, and checks against
-//! it the packages whose code may reach the window's bundle, and the parts that a crate carries
-//! under a license of their own, as `xtask/src/notices/carried.rs` lists them.
+//! it the packages whose code may reach the window's bundle, the parts that a crate carries
+//! under a license of their own, as `xtask/src/notices/carried.rs` lists them, and the parts of
+//! others that the window holds as its own files, as `xtask/src/notices/own.rs` lists them.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -14,6 +15,8 @@ use serde_json::Value;
 
 use crate::failure::Failure;
 use crate::notices::carried::{CARRIED, Carried};
+use crate::notices::own::{self, OWN};
+use crate::walk;
 
 /// A package of `package-lock.json` whose code may reach the window's bundle: one that the
 /// file doesn't mark `"dev": true`. The build of the window fails where its bundle holds code
@@ -132,7 +135,7 @@ pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
 /// identifiers joined by ` OR `, with or without a `(` before the first and a `)` after the
 /// last. An identifier is a text of ASCII letters, digits, `.`, `-` and `+`, so an expression
 /// with any other text among its identifiers, such as another bracket or ` AND `, is refused.
-fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
+pub(crate) fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
     let choices = expression
         .strip_prefix('(')
         .and_then(|rest| rest.strip_suffix(')'))
@@ -154,9 +157,18 @@ fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
 /// CODE-11, where the list of `about.toml` is not the list of `deny.toml`, where
 /// `package-lock.json` can't be read as [`packages`] says, for each package of [`packages`]
 /// whose `license` is missing or is no license or choice of licenses that [`allowed`] reads as on
-/// the list, and for each part of [`CARRIED`] as [`carried_off_the_list`] says.
+/// the list, for each part of [`CARRIED`] as [`carried_off_the_list`] says, and for the parts of
+/// others that the window holds as its own files, [`OWN`], as [`own::check`] says, where the list
+/// and the repository's files ([`walk::files`]) can be read.
 pub fn check(root: &Path) -> Vec<Failure> {
-    check_against(root, &CARRIED)
+    let mut failures = check_against(root, &CARRIED);
+    if let Ok(list) = list_of_the_rule(root) {
+        match walk::files(root) {
+            Ok(files) => failures.extend(own::check(&OWN, &files, &list)),
+            Err(failure) => failures.push(failure),
+        }
+    }
+    failures
 }
 
 /// The check of [`check`], with `carried` for the parts that a crate carries.
