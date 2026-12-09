@@ -159,3 +159,62 @@ fn ops_05_a_password_that_is_not_set_is_said_with_the_way_to_try_again() {
         "{last}"
     );
 }
+
+#[test]
+fn ops_05_a_file_that_holds_no_key_sets_nothing_asks_for_no_password_and_says_what_mends_it() {
+    let (root, home, file) = made(PUBLIC, None);
+    home.write("com.acme.notes-updates.key", "not a key");
+    let hub = Stand::new(true, None);
+    let person = Person::typing(&[RIGHT]);
+
+    let (done, lines) = updating(&hub, &person, root.root(), &[], Some(home.root()));
+
+    assert!(done.is_err());
+    assert!(hub.asked.borrow().is_empty());
+    assert_eq!(
+        person.lines.borrow().len(),
+        1,
+        "the password is not asked for"
+    );
+    let all = lines.join("\n");
+    assert!(
+        all.contains(&format!(
+            "Nothing is set: the private half is no key that Tauri's signer reads ({})",
+            file.display()
+        )),
+        "{all}"
+    );
+    assert!(
+        all.contains(&format!("or move {} away", file.display())),
+        "{all}"
+    );
+    assert!(all.contains("By hand, on GitHub"), "{all}");
+}
+
+#[test]
+fn ops_05_a_key_whose_file_holds_no_key_is_made_and_no_password_is_asked_for() {
+    let root = Tree::empty();
+    root.write(SETTINGS, &settings(""));
+    let home = Tree::empty();
+    let hub = Stand::new(true, None);
+    let person = Person::typing(&[RIGHT]);
+    let no_key = |file: &Path| {
+        generate(file)?;
+        fs::write(file, "not a key").map_err(|error| error.to_string())
+    };
+
+    let (made, lines) = making(&no_key, &hub, &person, root.root(), home.root());
+
+    assert_eq!(made, Ok(()));
+    assert!(hub.asked.borrow().is_empty());
+    assert_eq!(
+        person.lines.borrow().len(),
+        1,
+        "the password is not asked for"
+    );
+    let all = lines.join("\n");
+    assert!(
+        all.contains("Nothing is set: the private half is no key"),
+        "{all}"
+    );
+}

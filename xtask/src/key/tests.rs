@@ -194,7 +194,7 @@ const RIGHT: &str = "the right password";
 /// The text of the file of the private half that the tests make.
 const PRIVATE: &str = "the private half";
 
-/// A stand-in for the check that a text is a private half: only [`PRIVATE`] is one.
+/// A stand-in for the check that a text has the form of a private half: only [`PRIVATE`] has.
 fn reads(private: &str) -> Result<(), String> {
     if private == PRIVATE {
         Ok(())
@@ -214,16 +214,21 @@ fn fits(private: &str, password: &str, public: &str) -> Result<(), String> {
     }
 }
 
-/// [`set_secrets`] through `hub`, with `person` typing, for a file of a private half: whether it
-/// set the secrets, and what it said.
-fn said_typing(hub: &Stand, person: &Person, file: &Path) -> (bool, Vec<String>) {
-    let mut lines = Vec::new();
-    let through = Through {
+/// What a task goes through in a test: `hub`, `person` typing, and the stand-ins of the checks.
+fn through<'a>(hub: &'a Stand, person: &'a Person) -> Through<'a> {
+    Through {
         hub,
         typing: person,
         reads: &reads,
         fits: &fits,
-    };
+    }
+}
+
+/// [`set_secrets`] through `hub`, with `person` typing, for a file of a private half: whether it
+/// set the secrets, and what it said.
+fn said_typing(hub: &Stand, person: &Person, file: &Path) -> (bool, Vec<String>) {
+    let mut lines = Vec::new();
+    let through = through(hub, person);
     let set = set_secrets(
         &through,
         Private::File(file),
@@ -303,6 +308,28 @@ fn generate(file: &Path) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// [`make_through`] with `generate` in the place of Tauri's command line, through `hub`, with
+/// `person` typing, in the repository at `root`, with `home` as the home directory: how it ended,
+/// and what it said.
+fn making(
+    generate: &dyn Fn(&Path) -> Result<(), String>,
+    hub: &Stand,
+    person: &Person,
+    root: &Path,
+    home: &Path,
+) -> (Result<(), String>, Vec<String>) {
+    let mut lines = Vec::new();
+    let made = make_through(
+        generate,
+        &through(hub, person),
+        root,
+        &[],
+        Some(home),
+        &mut |line| lines.push(line),
+    );
+    (made, lines)
+}
+
 #[test]
 fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the_secrets() {
     for in_a_checkout in [false, true] {
@@ -317,22 +344,9 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
             home.git(&["init", "--quiet", "--bare"]);
         }
         let hub = Stand::new(true, None);
-        let mut lines = Vec::new();
-
         let person = Person::typing(&[RIGHT]);
-        let made = make_through(
-            &generate,
-            &Through {
-                hub: &hub,
-                typing: &person,
-                reads: &reads,
-                fits: &fits,
-            },
-            root.root(),
-            &[],
-            Some(home.root()),
-            &mut |line| lines.push(line),
-        );
+
+        let (made, lines) = making(&generate, &hub, &person, root.root(), home.root());
 
         assert_eq!(made, Ok(()));
         assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings(PUBLIC)));
@@ -363,21 +377,8 @@ fn ops_05_a_key_whose_password_doesnt_fit_three_times_is_made_and_the_secrets_ar
     let home = Tree::empty();
     let hub = Stand::new(true, None);
     let person = Person::typing(&["one", "two", "three"]);
-    let mut lines = Vec::new();
 
-    let made = make_through(
-        &generate,
-        &Through {
-            hub: &hub,
-            typing: &person,
-            reads: &reads,
-            fits: &fits,
-        },
-        root.root(),
-        &[],
-        Some(home.root()),
-        &mut |line| lines.push(line),
-    );
+    let (made, lines) = making(&generate, &hub, &person, root.root(), home.root());
 
     assert_eq!(made, Ok(()));
     assert_eq!(read(&root.root().join(SETTINGS)), Ok(settings(PUBLIC)));
@@ -391,15 +392,29 @@ fn ops_05_a_key_whose_password_doesnt_fit_three_times_is_made_and_the_secrets_ar
     assert!(!all.contains("Run the task again"), "{all}");
 }
 
+/// [`secrets_through`] with the file arguments `named`, through `hub`, with `person` typing, in the
+/// repository at `root`, with `home` as the home directory: how it ended, and what it said.
+fn updating(
+    hub: &Stand,
+    person: &Person,
+    root: &Path,
+    named: &[&str],
+    home: Option<&Path>,
+) -> (Result<(), String>, Vec<String>) {
+    let mut lines = Vec::new();
+    let done = secrets_through(
+        &through(hub, person),
+        root,
+        &owned(named),
+        home,
+        &mut |line| lines.push(line),
+    );
+    (done, lines)
+}
+
+/// [`updating`], with the person typing [`RIGHT`] and what it said left out.
 fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), String> {
-    let person = Person::typing(&[RIGHT]);
-    let through = Through {
-        hub,
-        typing: &person,
-        reads: &reads,
-        fits: &fits,
-    };
-    secrets_through(&through, root, &owned(named), Some(home), &mut |_| {})
+    updating(hub, &Person::typing(&[RIGHT]), root, named, Some(home)).0
 }
 
 #[test]

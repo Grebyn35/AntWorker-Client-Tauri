@@ -1,7 +1,8 @@
-//! Whether a text is a private half of the key of the updates, and whether a private half, with a
-//! password, fits the public half that the build's settings hold (OPS-05): the password opens the
-//! private half, as Tauri's signer opens it, and the private half is the one whose public half the
-//! settings hold, which every installed app checks an update's signature against (SEC-10).
+//! Whether a text has the form of a private half of the key of the updates, and whether a private
+//! half, with a password, fits the public half that the build's settings hold (OPS-05): the
+//! password opens the private half, as Tauri's signer opens it, and the private half is the one
+//! whose public half the settings hold, which every installed app checks an update's signature
+//! against (SEC-10).
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -37,9 +38,12 @@ pub fn fits(private: &str, password: &str, public: &str) -> Result<(), String> {
     }
 }
 
-/// Fails, saying so, unless `private` is read as [`fits`] reads a private half, as far as no
-/// password is needed: base64 of a text whose second line is base64 of the fields of a private
-/// half, as the minisign format writes them.
+/// Fails, saying so, unless `private` has the form of a private half that a password opens, as
+/// far as the form is read without the password: base64 of a text whose second line is base64 of
+/// a private half's fields, which minisign's `SecretKey::from_bytes` reads from its first 158
+/// bytes, and whose key derivation, the fields' bytes 3 and 4, is scrypt's, `Sc`, as minisign asks
+/// of each key that it opens with a password. A text of that form can still be one that no
+/// password opens, as one whose other bytes were changed: [`fits`] says so, with the password.
 ///
 /// # Errors
 ///
@@ -48,8 +52,8 @@ pub fn reads(private: &str) -> Result<(), String> {
     private_box(private).map(|_| ())
 }
 
-/// The box of the private half whose text is `private`, once its fields are read as [`reads`]
-/// says. The minisign format reads the box itself only where it opens it, with the password.
+/// The box of the private half whose text is `private`, once its form is read as [`reads`] says.
+/// The minisign format reads the box itself only where it opens it, with the password.
 ///
 /// # Errors
 ///
@@ -58,13 +62,18 @@ fn private_box(private: &str) -> Result<SecretKeyBox, String> {
     let fields = |text: &str| {
         let encoded = text.lines().nth(1)?;
         let bytes = STANDARD.decode(encoded).ok()?;
-        SecretKey::from_bytes(&bytes).ok()
+        SecretKey::from_bytes(&bytes).ok()?;
+        (bytes.get(2..4) == Some(SCRYPT.as_slice())).then_some(())
     };
     text(private)
         .filter(|text| fields(text).is_some())
         .and_then(|text| SecretKeyBox::from_string(&text).ok())
         .ok_or_else(|| "the private half is no key that Tauri's signer reads".to_owned())
 }
+
+/// The key derivation of a private half that a password opens, as the fields of a private half
+/// name it.
+const SCRYPT: [u8; 2] = *b"Sc";
 
 /// The text that `encoded` is base64 of, in the standard alphabet with its padding, with the
 /// white space around it taken off.

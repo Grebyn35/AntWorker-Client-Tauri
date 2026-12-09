@@ -19,7 +19,8 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 minisign = { version = "0.10.0", default-features = false }
 # Checks a package's signature as the updater does, before a release is published (OPS-03).
 minisign-verify = { version = "0.3.0", default-features = false }
-# Reads the key's password without showing it, for the check of the key's secrets (OPS-05).
+# Reads the key's password, and its pasted private half, without showing them, for the check of
+# the key's secrets (OPS-05).
 rpassword = { version = "7.5.5", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }

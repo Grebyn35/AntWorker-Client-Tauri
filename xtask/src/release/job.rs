@@ -182,7 +182,7 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
     }
     if let Some(why) = run.misfit {
         return Err(format!(
-            "The repository's secrets {PRIVATE_KEY} and {PASSWORD} don't fit the public half in {SETTINGS}: {why}. So {version} isn't released. Set the two again from the key's file and its password, as docs/operations/updates.md says, and run this run's failed jobs again."
+            "The repository's secrets {PRIVATE_KEY} and {PASSWORD} don't fit the public half in {SETTINGS}: {why}. So {version} isn't released. Set the two again from the key and its password, as docs/operations/updates.md says, and run this run's failed jobs again."
         ));
     }
     Ok(Decision::Release(version))

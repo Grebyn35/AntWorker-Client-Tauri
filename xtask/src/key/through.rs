@@ -47,7 +47,7 @@ pub struct Through<'a> {
     pub hub: &'a dyn Hub,
     /// What the person types.
     pub typing: &'a dyn Typing,
-    /// Whether a text is a private half that Tauri's signer reads ([`super::fit::reads`]).
+    /// Whether a text has the form of a private half ([`super::fit::reads`]).
     pub reads: &'a dyn Fn(&str) -> Result<(), String>,
     /// Whether a private half's text, with a password, fits a public half
     /// ([`super::fit::fits`]).

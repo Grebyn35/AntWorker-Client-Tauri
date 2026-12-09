@@ -3,25 +3,6 @@
 
 use super::*;
 
-/// [`secrets_through`] with no file named, through `hub`, with `person` typing, in the repository
-/// at `root`, with `home` as the home directory: how it ended, and what it said.
-fn pasting(
-    hub: &Stand,
-    person: &Person,
-    root: &Path,
-    home: Option<&Path>,
-) -> (Result<(), String>, Vec<String>) {
-    let mut lines = Vec::new();
-    let through = Through {
-        hub,
-        typing: person,
-        reads: &reads,
-        fits: &fits,
-    };
-    let done = secrets_through(&through, root, &[], home, &mut |line| lines.push(line));
-    (done, lines)
-}
-
 #[test]
 fn ops_05_with_no_file_of_the_private_half_it_is_pasted_and_set_without_the_white_space_around_it()
 {
@@ -33,7 +14,7 @@ fn ops_05_with_no_file_of_the_private_half_it_is_pasted_and_set_without_the_whit
         let hub = Stand::new(true, None);
         let person = Person::typing(&["  the private half ", RIGHT]);
 
-        let (done, lines) = pasting(&hub, &person, root.root(), home);
+        let (done, lines) = updating(&hub, &person, root.root(), &[], home);
 
         assert_eq!(done, Ok(()));
         assert_eq!(
@@ -59,8 +40,8 @@ fn ops_05_a_paste_that_is_no_key_is_asked_again_and_three_set_nothing_and_ask_no
     let pasted_again = Person::typing(&["one", PRIVATE, RIGHT]);
     let pasted_never = Person::typing(&["one", "two", "three", RIGHT]);
 
-    let (done_again, _) = pasting(&again, &pasted_again, root.root(), None);
-    let (done_never, said_never) = pasting(&never, &pasted_never, root.root(), None);
+    let (done_again, _) = updating(&again, &pasted_again, root.root(), &[], None);
+    let (done_never, said_never) = updating(&never, &pasted_never, root.root(), &[], None);
 
     assert_eq!(done_again, Ok(()));
     assert_eq!(again.asked.borrow().len(), 2);
@@ -93,48 +74,12 @@ fn ops_05_a_paste_that_cant_be_read_sets_nothing() {
     root.write(SETTINGS, &settings(PUBLIC));
     let hub = Stand::new(true, None);
 
-    let (done, lines) = pasting(&hub, &Person::typing(&[]), root.root(), None);
+    let (done, lines) = updating(&hub, &Person::typing(&[]), root.root(), &[], None);
 
     assert!(done.is_err());
     assert!(hub.asked.borrow().is_empty());
     let all = lines.join("\n");
     assert!(all.contains("Nothing is set: no terminal."), "{all}");
     assert!(all.contains("`just update-secrets` sets the two"), "{all}");
-    assert!(all.contains("By hand, on GitHub"), "{all}");
-}
-
-#[test]
-fn ops_05_a_file_that_holds_no_key_sets_nothing_and_asks_for_no_password() {
-    let (root, home, file) = made(PUBLIC, None);
-    home.write("com.acme.notes-updates.key", "not a key");
-    let hub = Stand::new(true, None);
-    let person = Person::typing(&[RIGHT]);
-    let mut lines = Vec::new();
-    let through = Through {
-        hub: &hub,
-        typing: &person,
-        reads: &reads,
-        fits: &fits,
-    };
-
-    let done = secrets_through(&through, root.root(), &[], Some(home.root()), &mut |line| {
-        lines.push(line);
-    });
-
-    assert!(done.is_err());
-    assert!(hub.asked.borrow().is_empty());
-    assert_eq!(
-        person.lines.borrow().len(),
-        1,
-        "the password is not asked for"
-    );
-    let all = lines.join("\n");
-    assert!(
-        all.contains(&format!(
-            "Nothing is set: the private half is no key that Tauri's signer reads ({})",
-            file.display()
-        )),
-        "{all}"
-    );
     assert!(all.contains("By hand, on GitHub"), "{all}");
 }

@@ -34,7 +34,8 @@ pub const PASSWORD_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
 /// private half where none is named.
 const FILE_ENDS: &str = "-updates.key";
 
-/// The times that the tasks ask for the key's password before they set nothing.
+/// The times that the tasks ask for the key's password, and `just update-secrets` for its pasted
+/// private half, before they set nothing.
 const TRIES: usize = 3;
 
 /// What the tasks say of `just update-secrets` where they set the two secrets not both.
@@ -55,6 +56,17 @@ impl Private<'_> {
         match self {
             Self::File(file) => file.display().to_string(),
             Self::Pasted => "the key that you pasted".to_owned(),
+        }
+    }
+
+    /// What the person does where this private half has no private half's form ([`fit::reads`]).
+    fn mended(self) -> String {
+        match self {
+            Self::File(file) => format!(
+                "Name the file that holds the key, as in `just update-secrets <file>`, or move {} away: `just update-secrets` then asks for the key's line.",
+                file.display()
+            ),
+            Self::Pasted => AGAIN.to_owned(),
         }
     }
 
@@ -111,7 +123,8 @@ fn file_of_home(settings: &Value, home: Option<&Path>) -> Option<PathBuf> {
 /// before each thing that the person does or needs to know, and answers whether it set what the
 /// key needs: the two secrets, or [`KEY_SECRET`] alone for a key whose password is empty.
 ///
-/// It sets nothing, and asks for no password, where `through.reads` doesn't take `private`. It
+/// It sets nothing, and asks for no password, where `through.reads` doesn't take `private`, and
+/// says what mends that. It
 /// sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
 /// signed in. Where the first secret is not set, it doesn't set the second. Where the password
 /// that fits is empty, it sets [`KEY_SECRET`] alone, and says that the repository needs no
@@ -128,7 +141,7 @@ pub fn set_secrets(
     let by_hand = from.by_hand();
     if let Err(why) = (through.reads)(private) {
         say(format!("Nothing is set: {why} ({}).", from.named()));
-        say(AGAIN.to_owned());
+        say(from.mended());
         say(by_hand);
         return false;
     }

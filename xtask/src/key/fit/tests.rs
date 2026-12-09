@@ -1,3 +1,5 @@
+use minisign::KeyPair;
+
 use super::*;
 use crate::fixture::key_pairs as pairs;
 
@@ -77,4 +79,36 @@ fn ops_05_a_private_half_is_read_with_the_white_space_around_it_and_a_text_that_
     for why in unread {
         assert!(why.starts_with("the private half is no key"), "{why}");
     }
+}
+
+/// The text of a private half's file whose fields are `fields`, as Tauri's command line writes it.
+fn holding_fields(fields: &[u8]) -> String {
+    STANDARD.encode(format!(
+        "untrusted comment: a key\n{}",
+        STANDARD.encode(fields)
+    ))
+}
+
+#[test]
+fn ops_05_a_private_half_that_no_password_opens_by_its_key_derivation_is_not_read() {
+    let unencrypted = KeyPair::generate_unencrypted_keypair().expect("a key pair");
+    let unencrypted = STANDARD.encode(unencrypted.sk.to_box(None).expect("a box").to_string());
+    let mut other = vec![0; 158];
+    other[0..6].copy_from_slice(b"EdXYB2");
+
+    let unread: Vec<String> = [
+        unencrypted,
+        holding_fields(&[0; 158]),
+        holding_fields(&other),
+    ]
+    .iter()
+    .map(|text| reads(text).expect_err("refused"))
+    .collect();
+    other[2..4].copy_from_slice(b"Sc");
+    let read = reads(&holding_fields(&other));
+
+    for why in unread {
+        assert!(why.starts_with("the private half is no key"), "{why}");
+    }
+    assert_eq!(read, Ok(()), "the form alone is read without the password");
 }
