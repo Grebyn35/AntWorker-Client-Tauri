@@ -43,6 +43,8 @@ What the app tells a person about something that happened is said on the surface
 A screen checks what the person typed before it sends it only where its boards draw such a check, and otherwise sends it, and says what the API refused. While the request that a press of a button sent to change something is under way, the button shows that it is working, with the spinner (UI-09), and it takes no further press, and the fields of its form wait, until the request ends.
 
 The trace reference is the trace ID of the refusal, shown shortened, with a control that copies the whole of it. A page that fails to load is UI-08's, an action that can't be put back in one step is UI-07's, and what the app shows when it can't reach the API at its start is the board `Screen-02-Start-up.dc.html`'s. Where a board of an area draws another surface for an answer of that area, as `App-06-Files-states.dc.html` draws an upload that the API refused, that board's surface is the answer's.
+
+The plain line that says an update is ready is built of no component (UI-02), so its button `Restart to update` shows no spinner, and the line says nothing in a toast. While the restart that the button asks the shell for is under way, the button takes no further press. Where the restart fails, the line stays as it was, with the button (SHELL-016), and where the update can't be put in place, that failure is a line of the log (SHELL-014).
 - Why: a person learns once where to look for each kind of answer, and an action that is pressed once is sent once (`Dlg-12-Failures-and-answers.dc.html`, `Motion-01-Rules.dc.html`, and `Screen-03-Sign-in.dc.html` and `Screen-04-Create-account.dc.html`, whose button "shows it is working and the fields wait").
 - Check: `review`.
 

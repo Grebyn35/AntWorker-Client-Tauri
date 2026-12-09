@@ -72,9 +72,10 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What the client leaves unused of the contract, each with its reason | the list that the check of the contract's coverage reads (ADR-0002) |
 | Which advisory doesn't touch the app, each with its reason | the list that the check of the advisories reads (SEC-12) |
 | Which files the `.AppImage` may carry but the app's own, each by the package or the tool that it is of | the list that the test of the `.AppImage`'s files reads (CODE-11) |
+| The name of each span and of each metric that the app records, with a metric's kind, its unit and its attributes | the one list of them in `src-tauri/src/shell/` (CODE-22) |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | Which areas a client of the contract has to decide, and where each is decided | `docs/coverage.md` |
-| A decision between valid designs | what it settles goes into the rules, the specs and the plan it settles, and its record into an ADR (DOC-10) |
+| A decision between valid designs | what it settles goes into the rules, the architecture, the specs and the plan it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
 | A rule of how a working session works | `CLAUDE.md` |
@@ -120,8 +121,9 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 ### DOC-14 A spec covers what its area is built from
 [The plan](../plan.md#the-steps) gives each area but `components` an issue of its own in its seventh step, under which the area is built whole. The review of that issue holds the area's spec to this:
 
-- It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. Two things are excepted. An operation or a frame that the list of what the client leaves unused names has no behavior (ADR-0002). What UI-06 gives another area to answer of a general refusal has its behaviors in that area's spec, once for all the requests that UI-06 gives it.
+- It has a behavior for each operation and each frame that the plan's row gave the area, and for each answer that the contract documents for those operations. One behavior may cover several answers that the app treats alike, and says which. Two things are excepted. An operation or a frame that the list of what the client leaves unused names has no behavior (ADR-0002). What UI-06 gives another area to answer of a general refusal has its behaviors in that area's spec, once for all the requests that UI-06 gives it. The spec of `startup`, whose area holds the stream, also has one for a frame that the copy of the contract lists and that doesn't parse (SEC-09, ADR-0026).
 - It has a behavior for each state that a board draws of the area. Of the states that a board draws of another area, or of no one area, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
+- It states, as behaviors, what each row of the table of [the foundation](../architecture.md#the-foundation) that names the area's spec gives it. A state that a board draws of such a part, such as an upload under way in `App-06-Files-states.dc.html`, is drawn of the area whose spec the row names.
 - Where a screen depends on a feature of the API's capabilities, the spec has a behavior for what the screen shows while the feature is off, beside those for what it shows while it is on (ADR-0010).
 - The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.
 

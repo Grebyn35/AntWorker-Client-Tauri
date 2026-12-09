@@ -1,4 +1,4 @@
-//! The log: its two places, the file's size, a panic, and the window's lines.
+//! The log: its two places, the file's size, and a panic.
 
 use serde_json::{Value, json};
 
@@ -12,7 +12,7 @@ const LEFT: usize = 524_288;
 
 /// The start with the fewest lines: an app that no installer installed asks for no update, so
 /// its log holds the line of its start and the line that says so.
-fn quiet() -> Start {
+pub(super) fn quiet() -> Start {
     Start {
         installed: false,
         ..Start::default()
@@ -20,7 +20,7 @@ fn quiet() -> Start {
 }
 
 /// Waits until `started`, a quiet app, has written the two lines of its start.
-fn wait_for_start(started: &Started) {
+pub(super) fn wait_for_start(started: &Started) {
     started.wait_for_line("update.off");
 }
 
@@ -204,6 +204,39 @@ fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_fi
     );
 }
 
+#[test]
+fn shell_005_once_a_write_to_the_standard_output_failed_no_line_says_that_the_file_takes_no_more_lines()
+ {
+    let log = filled(SIZE - bytes_of_a_start());
+    let started = start_alone(Start {
+        log: Some(log),
+        cut_place_taken: true,
+        ..quiet()
+    });
+    wait_for_start(&started);
+    started.device.fail_next_print();
+
+    // The file is full, and its oldest lines can't go, so it takes no more from this line on.
+    send_line(&started, "window.last");
+    // The handling of a panic returns once the lines given before it are written, the line that
+    // would say that the file stopped among them.
+    let panicked = std::thread::spawn(|| panic!("the lines before this are written")).join();
+
+    assert!(panicked.is_err());
+    assert_eq!(
+        events_printed(&started, 2),
+        ["app.started", "update.off"],
+        "no line came to the standard output once a write to it failed"
+    );
+    assert!(
+        started
+            .log_lines()
+            .iter()
+            .all(|line| line["event"] != "window.last"),
+        "the file took no more lines"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 #[expect(
@@ -377,107 +410,4 @@ fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
     let line = started.wait_for_line("shell.panicked");
     assert_eq!(line["message"], "");
     assert!(!started.log_text().contains("Olivia"));
-}
-
-#[test]
-fn shell_009_a_line_of_the_windows_logger_is_in_the_log_as_the_windows() {
-    let started = start(quiet());
-
-    let answer = started.command(
-        "log",
-        json!({ "line": { "level": "error", "event": "window.error", "values": { "name": "TypeError", "at": "index.js:1:20" } } }),
-    );
-
-    assert_eq!(answer, Ok(Value::Null));
-    let line = started.wait_for_line("window.error");
-    assert_eq!(line["half"], "window");
-    assert_eq!(line["level"], "error");
-    assert_eq!(line["name"], "TypeError");
-    assert_eq!(line["at"], "index.js:1:20");
-}
-
-#[test]
-fn shell_009_a_line_at_each_level_and_with_each_kind_of_character_is_taken() {
-    let started = start(quiet());
-
-    for level in ["info", "warn", "error"] {
-        // An event and a name of each kind of character that the shell takes.
-        let event = format!("window.{level}_2");
-        let line =
-            json!({ "line": { "level": level, "event": event, "values": { "kind_9.z": "v" } } });
-        assert_eq!(started.command("log", line), Ok(Value::Null), "{level}");
-        let written = started.wait_for_line(&event);
-        assert_eq!(written["level"], level);
-        assert_eq!(written["kind_9.z"], "v");
-    }
-}
-
-/// A line of the window's logger whose event has `event` characters, with `values` values, the
-/// first under a name of `name` characters and with `value` characters.
-fn line_of(event: usize, values: usize, name: usize, value: usize) -> Value {
-    let mut held = serde_json::Map::new();
-    held.insert("n".repeat(name), Value::from("v".repeat(value)));
-    for n in 1..values {
-        held.insert(format!("more{n}"), Value::from("v"));
-    }
-    json!({ "line": { "level": "info", "event": "e".repeat(event), "values": held } })
-}
-
-#[test]
-fn shell_009_a_line_at_each_bound_is_taken_and_one_past_any_bound_is_refused() {
-    let started = start(quiet());
-
-    assert_eq!(
-        started.command("log", line_of(64, 8, 32, 256)),
-        Ok(Value::Null)
-    );
-    started.wait_for_line(&"e".repeat(64));
-    assert_eq!(started.command("log", line_of(1, 1, 1, 0)), Ok(Value::Null));
-    started.wait_for_line("e");
-
-    for past in [
-        line_of(65, 8, 32, 256),
-        line_of(64, 9, 32, 256),
-        line_of(64, 8, 33, 256),
-        line_of(64, 8, 32, 257),
-    ] {
-        assert!(started.command("log", past).is_err());
-    }
-    wait_for_start(&started);
-    assert_eq!(
-        started.log_lines().len(),
-        4,
-        "a refused line is not written"
-    );
-}
-
-#[test]
-fn shell_009_a_line_that_is_not_as_the_command_takes_it_is_refused() {
-    let started = start(quiet());
-    let refused = [
-        json!({ "line": { "level": "fatal", "event": "window.error", "values": {} } }),
-        json!({ "line": { "level": "info", "event": "Window Error", "values": {} } }),
-        json!({ "line": { "level": "info", "event": "", "values": {} } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "time": "then" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "half": "shell" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "level": "info" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "event": "e" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "Name": "v" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "": "v" } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": { "name": 4 } } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": [] } }),
-        json!({ "line": { "level": "info", "event": "window.error", "values": {}, "more": true } }),
-        json!({ "line": "window.error" }),
-        json!({}),
-    ];
-
-    for line in refused {
-        assert!(started.command("log", line.clone()).is_err(), "{line}");
-    }
-    wait_for_start(&started);
-    assert_eq!(
-        started.log_lines().len(),
-        2,
-        "a refused line is not written"
-    );
 }

@@ -6,15 +6,16 @@ A spec is written just before its area is built, and kept current with the code 
 
 ## What a spec is written from
 
-An area's spec is written from three lists, each read whole before the first behavior is written:
+An area's spec is written from four lists, each read whole before the first behavior is written:
 
 1. **The operations and the frames of the contract that [the plan](../plan.md#the-areas) gives the area.**
 2. **Every answer that those operations can give.** The contract documents each operation's statuses, and under each status of a refusal its error codes.
 3. **The boards of the design that draw something of the area,** in `design/export/`.
+4. **The rows of the table of [the foundation](../architecture.md#the-foundation) that name the area's spec,** for what each row gives it, with what the architecture and [On the device](../plan.md#on-the-device) say of each.
 
 DOC-14 says which behaviors a spec has from each list. Where no board draws a state or an answer of the area, the standards README says what the working session does ([A gap in the design](../standards/README.md#a-gap-in-the-design)).
 
-An area that holds no operation and no frame has only the third list, and what the plan says of it. An area that UI-06 gives a general refusal to answer writes its spec from that too (DOC-14).
+An area that holds no operation and no frame has only the third and the fourth list, and what the plan says of it. An area that UI-06 gives a general refusal to answer writes its spec from that too (DOC-14).
 
 ## Sections
 
