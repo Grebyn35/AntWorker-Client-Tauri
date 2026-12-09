@@ -41,12 +41,14 @@ pub struct Own {
 pub const OWN: [Own; 4] = [
     Own {
         part: "Beautiful UI, at its commit 44a274e, from which the window's components take the \
-               source of the button, the chip, the switch and the segmented control, and the \
-               values of the tokens",
+               source of the button, the chip, the switch, the segmented control, the status pill \
+               and the highlight that glides between rows, and the values of the tokens",
         files: &[
             "src/components/button.tsx",
             "src/components/chip.tsx",
+            "src/components/glide-menu.tsx",
             "src/components/segmented-control.tsx",
+            "src/components/status-pill.tsx",
             "src/components/switch.tsx",
             "src/components/tokens.css",
         ],
@@ -62,6 +64,8 @@ pub const OWN: [Own; 4] = [
         files: &[
             "src/components/css/alert-dialog.css",
             "src/components/css/alert.css",
+            "src/components/css/avatar.css",
+            "src/components/css/badge.css",
             "src/components/css/button.css",
             "src/components/css/checkbox.css",
             "src/components/css/close-button.css",
@@ -77,10 +81,13 @@ pub const OWN: [Own; 4] = [
             "src/components/css/modal.css",
             "src/components/css/popover.css",
             "src/components/css/radio.css",
+            "src/components/css/scroll-shadow.css",
             "src/components/css/search-field.css",
             "src/components/css/skeleton.css",
             "src/components/css/spinner.css",
             "src/components/css/surface.css",
+            "src/components/css/table.css",
+            "src/components/css/tabs.css",
             "src/components/css/text-field.css",
             "src/components/css/toast.css",
             "src/components/css/tooltip.css",

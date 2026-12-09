@@ -55,6 +55,14 @@ globalThis.ResizeObserver ??= class {
   disconnect(): void {}
 };
 
+// The page of a window test runs no animation, so no element has one: the indicator of the chosen
+// tab asks for its animations as it moves.
+Element.prototype.getAnimations ??= () => [];
+
+// The page of a window test draws no pixels, so a canvas gives nothing to draw on, as the
+// accessibility check asks of one, where the page's own would print that it can't.
+HTMLCanvasElement.prototype.getContext = () => null;
+
 let drawn: Root | null = null;
 
 /** What a test drew: the element that holds it, and how it draws something else there. */

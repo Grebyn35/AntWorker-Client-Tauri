@@ -1,0 +1,232 @@
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
+import { draw } from '../../tests/window/draw';
+import { expectAccessible } from '../../tests/window/page';
+import { Sidebar } from './index';
+
+/** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */
+interface Held {
+  readonly collapsed?: boolean;
+  readonly defaultCollapsed?: boolean;
+  readonly onCollapsedChange?: (collapsed: boolean) => void;
+  /** The name that the screen gives the workspace's control, where it gives one. */
+  readonly workspace?: string;
+}
+
+/** The sidebar of a workspace, as the boards draw it: its control, two items, and its footer. */
+function workspaceSidebar({ workspace, ...held }: Held = {}) {
+  return (
+    <Sidebar {...held}>
+      <Sidebar.Header>
+        <Sidebar.Workspace name="Acme" {...(workspace === undefined ? {} : { 'aria-label': workspace })} />
+        <Sidebar.CollapseButton />
+      </Sidebar.Header>
+      <Sidebar.Section aria-label="Workspace">
+        <Sidebar.Item icon="Group" href="#members" current={true}>
+          Members
+        </Sidebar.Item>
+        <Sidebar.Item icon="Folder" href="#files">
+          Files
+        </Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Spacer />
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
+        <Sidebar.Action icon="Bell" count={2} aria-label="Notifications, 2 waiting" title="Notifications" />
+      </Sidebar.Footer>
+    </Sidebar>
+  );
+}
+
+/** Presses Tab until `control` has focus, as a person walks the sidebar, and fails where it never does. */
+async function tabTo(control: HTMLElement): Promise<void> {
+  for (let stop = 0; stop < 10 && document.activeElement !== control; stop += 1) {
+    await userEvent.tab();
+  }
+  expect(document.activeElement).toBe(control);
+}
+
+/** The words of the tooltip that shows, or `null` where none does. */
+function tooltip(): string | null {
+  return screen.queryByRole('tooltip')?.textContent ?? null;
+}
+
+/** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */
+function expectFolded(folded: boolean): void {
+  const button = screen.getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
+  expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
+}
+
+test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {
+  const changed = vi.fn();
+  const { root } = draw(workspaceSidebar({ onCollapsedChange: changed }));
+  expectFolded(false);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expectFolded(true);
+  expect(changed).toHaveBeenLastCalledWith(true);
+  await expectAccessible(root);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+  expectFolded(false);
+  expect(changed).toHaveBeenLastCalledWith(false);
+});
+
+test('components_023_enter_and_space_on_the_collapse_button_fold_and_unfold_the_sidebar', async () => {
+  draw(workspaceSidebar());
+  await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+  await userEvent.keyboard('{Enter}');
+  expectFolded(true);
+
+  await userEvent.keyboard(' ');
+  expectFolded(false);
+});
+
+test('components_023_a_sidebar_that_a_screen_holds_folds_once_the_screen_says_so', async () => {
+  const changed = vi.fn();
+  const { redraw } = draw(workspaceSidebar({ collapsed: false, onCollapsedChange: changed }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expect(changed).toHaveBeenCalledWith(true);
+  expectFolded(false);
+
+  redraw(workspaceSidebar({ collapsed: true, onCollapsedChange: changed }));
+  expectFolded(true);
+});
+
+test('components_023_a_sidebar_folds_not_by_itself_as_when_the_window_narrows', () => {
+  draw(workspaceSidebar());
+
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
+  window.dispatchEvent(new Event('resize'));
+
+  expectFolded(false);
+});
+
+test('components_024_the_collapse_button_is_named_and_shows_its_name_in_a_tooltip_at_once_on_keyboard_focus', async () => {
+  const { root } = draw(workspaceSidebar());
+  expect(tooltip()).toBeNull();
+
+  await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expect(tooltip()).toBe('Collapse sidebar');
+  await expectAccessible(root);
+
+  await userEvent.keyboard('{Enter}');
+  await userEvent.tab({ shift: true });
+  await userEvent.tab();
+  expect(tooltip()).toBe('Expand sidebar');
+});
+
+test('components_024_on_the_rail_each_item_is_named_by_its_words_and_shows_them_in_a_tooltip', async () => {
+  const { root } = draw(workspaceSidebar({ defaultCollapsed: true }));
+
+  await tabTo(screen.getByRole('link', { name: 'Members' }));
+  expect(tooltip()).toBe('Members');
+  await expectAccessible(root);
+
+  await tabTo(screen.getByRole('link', { name: 'Files' }));
+  expect(tooltip()).toBe('Files');
+});
+
+test('components_024_an_item_that_shows_its_words_shows_no_tooltip', async () => {
+  draw(workspaceSidebar());
+
+  await tabTo(screen.getByRole('link', { name: 'Members' }));
+
+  expect(tooltip()).toBeNull();
+});
+
+test('components_024_on_the_rail_the_workspace_shows_its_name_in_a_tooltip_and_is_named_by_it_where_a_screen_names_it_not', async () => {
+  draw(workspaceSidebar({ defaultCollapsed: true }));
+  await tabTo(screen.getByRole('button', { name: 'Acme' }));
+  expect(tooltip()).toBe('Acme');
+
+  draw(workspaceSidebar({ defaultCollapsed: true, workspace: 'Acme, switch workspace' }));
+  await tabTo(screen.getByRole('button', { name: 'Acme, switch workspace' }));
+  expect(tooltip()).toBe('Acme');
+
+  draw(workspaceSidebar({ workspace: 'Acme, switch workspace' }));
+  await tabTo(screen.getByRole('button', { name: 'Acme, switch workspace' }));
+  expect(tooltip()).toBeNull();
+});
+
+test('components_024_the_action_is_named_by_its_aria_label_and_shows_its_title_in_a_tooltip', async () => {
+  const { root } = draw(workspaceSidebar());
+
+  await tabTo(screen.getByRole('button', { name: 'Notifications, 2 waiting' }));
+
+  expect(tooltip()).toBe('Notifications');
+  await expectAccessible(root);
+});
+
+test('components_024_an_action_with_no_title_shows_its_aria_label_in_a_tooltip', async () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Footer>
+        <Sidebar.Action icon="Bell" aria-label="Notifications" />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'Notifications' }));
+
+  expect(tooltip()).toBe('Notifications');
+});
+
+test('components_024_the_collapse_button_that_a_screen_names_shows_that_name_in_its_tooltip', async () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Header>
+        <Sidebar.CollapseButton aria-label="Fold the sidebar" />
+      </Sidebar.Header>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'Fold the sidebar' }));
+
+  expect(tooltip()).toBe('Fold the sidebar');
+});
+
+test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherever_the_sidebar_is', async () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Header>
+        <Sidebar.CollapseButton title="Fold" />
+      </Sidebar.Header>
+      <Sidebar.Section aria-label="Workspace">
+        <Sidebar.Item icon="Group" href="#members" title="The people of Acme">
+          Members
+        </Sidebar.Item>
+      </Sidebar.Section>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
+  expect(tooltip()).toBe('Fold');
+
+  await tabTo(screen.getByRole('link', { name: 'Members' }));
+  expect(tooltip()).toBe('The people of Acme');
+});
+
+test('components_024_on_the_rail_an_item_that_a_screen_names_keeps_that_name_and_one_whose_words_are_no_text_shows_no_tooltip', async () => {
+  draw(
+    <Sidebar defaultCollapsed={true}>
+      <Sidebar.Section aria-label="Workspace">
+        <Sidebar.Item icon="Group" href="#members" aria-label="Members of Acme">
+          Members
+        </Sidebar.Item>
+        <Sidebar.Item icon="Folder" href="#files" aria-label="Files">
+          <strong>Files</strong>
+        </Sidebar.Item>
+      </Sidebar.Section>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('link', { name: 'Members of Acme' }));
+  expect(tooltip()).toBe('Members');
+
+  await tabTo(screen.getByRole('link', { name: 'Files' }));
+  expect(tooltip()).toBeNull();
+});

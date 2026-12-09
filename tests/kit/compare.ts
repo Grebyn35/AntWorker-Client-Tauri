@@ -8,7 +8,11 @@
 // components and stylesheet in their place. It does so in the light and the dark theme, and for
 // each state below takes a picture of both pages, and fails where two pictures differ in a pixel.
 // The states are the preview as it is drawn, each stop that Tab reaches, and each control that
-// opens something, pressed. A pair that differs is written to `target/kit-compare/`.
+// opens something, pressed. A pair that differs is written to `target/kit-compare/`. A part that a
+// preview draws beside its component and that the client doesn't build, which `plainParts` lists,
+// is plain text on both pages, and a preview that draws another such part fails with its name.
+// What the client draws where a board asks for it and the kit draws nothing, which `boardsOnly`
+// lists, is hidden on the client's page of that preview.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -22,6 +26,13 @@ const differences = join('target', 'kit-compare');
 const origin = 'http://kit.test';
 // The most stops that Tab reaches in one preview before the walk ends.
 const mostStops = 40;
+// The parts that a preview draws beside its component, which no board uses, so that the client
+// doesn't build them: the QR code's preview writes its key with `Typography`.
+const plainParts = ['Typography'];
+// What the client draws in a preview where a board asks for it and the kit draws nothing, hidden
+// on the client's page of that preview alone: the tooltips of the sidebar's controls that show no
+// words (`Desk-02-Keyboard.dc.html`), where the kit's sidebar has none. Its tests prove them.
+const boardsOnly: ReadonlyMap<string, string> = new Map([['Sidebar', '.tooltip']]);
 
 type Theme = 'light' | 'dark';
 type Side = 'kit' | 'ours';
@@ -157,11 +168,31 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
     }
     // The frame around a preview, which the kit's stylesheet gives the element that holds it.
     await page.addStyleTag({ content: '.bui-preview { padding: 20px; }' });
+    const hidden = boardsOnly.get(preview.name);
+    if (hidden !== undefined) {
+      await page.addStyleTag({ content: `${hidden} { display: none !important; }` });
+    }
     await page.addScriptTag({ url: built.ours, type: 'module' });
     await page.waitForFunction(() => 'BeautifulUI' in window);
   }
+  // A part that a preview draws beside its component and that no board uses, which the client
+  // doesn't build, is drawn by both pages as the same plain text.
+  await page.evaluate((parts) => {
+    const kit: Record<string, unknown> = Reflect.get(window, 'BeautifulUI');
+    for (const part of parts) {
+      kit[part] = ({ children }: { children?: unknown }) => children ?? null;
+    }
+  }, plainParts);
   await page.addScriptTag({ content: preview.script });
-  await page.waitForFunction(() => (document.getElementById('root')?.childElementCount ?? 0) > 0);
+  try {
+    await page.waitForFunction(() => (document.getElementById('root')?.childElementCount ?? 0) > 0, null, {
+      timeout: 10_000,
+    });
+  } catch {
+    throw new Error(
+      `the preview of ${preview.name} drew nothing on the ${side}'s page: ${failed.join('; ')}`,
+    );
+  }
   await settle(page);
   return { page, failed };
 }
@@ -278,33 +309,44 @@ async function differingPixels(judge: Page, kit: Buffer, ours: Buffer): Promise<
   );
 }
 
-/** What holds focus on `page`, as its tag, its role and its name, or `null` for the page itself. */
-function focused(page: Page): Promise<string | null> {
+/**
+ * What holds focus on `page`: its tag, its role and its name, or `null` for the page itself, and
+ * whether it is the element that held focus at the walk's first stop.
+ */
+function focused(page: Page): Promise<{ said: string | null; again: boolean }> {
   return page.evaluate(() => {
     const held = document.activeElement;
     if (held === null || held === document.body) {
-      return null;
+      return { said: null, again: false };
+    }
+    const first: unknown = Reflect.get(window, 'firstStop');
+    if (first === undefined) {
+      Reflect.set(window, 'firstStop', held);
     }
     const name = held.getAttribute('aria-label') ?? held.textContent?.trim().slice(0, 40) ?? '';
-    return `${held.tagName.toLowerCase()} ${held.getAttribute('role') ?? ''} "${name}"`;
+    return {
+      said: `${held.tagName.toLowerCase()} ${held.getAttribute('role') ?? ''} "${name}"`,
+      again: first === held,
+    };
   });
 }
 
 /** Compares each stop that Tab reaches, until focus leaves the preview or comes back to the first. */
 async function compareStops(pair: Pair): Promise<void> {
-  let first: string | null = null;
   for (let stop = 1; stop <= mostStops; stop += 1) {
     await pair.both((page) => page.keyboard.press('Tab'));
     const kit = await focused(pair.kit.page);
     const ours = await focused(pair.ours.page);
-    if (kit !== ours) {
-      pair.differences.push({ state: `Tab stop ${stop}`, said: `focus is on ${kit} and on ${ours}` });
+    if (kit.said !== ours.said || kit.again !== ours.again) {
+      pair.differences.push({
+        state: `Tab stop ${stop}`,
+        said: `focus is on ${kit.said} and on ${ours.said}`,
+      });
       return;
     }
-    if (kit === null || kit === first) {
+    if (kit.said === null || kit.again) {
       return;
     }
-    first ??= kit;
     await pair.compare(`Tab stop ${stop}`);
   }
 }

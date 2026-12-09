@@ -1,0 +1,138 @@
+/* The badge, a count on the corner of what it marks, such as the sidebar's bell. In
+   `components.parts`, the rules of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9,
+   Apache-2.0), with their look taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .badge-anchor {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .badge--top-right {
+    position: absolute;
+    top: 0px;
+    right: 0px;
+  }
+  .badge--top-left {
+    position: absolute;
+    top: 0px;
+    left: 0px;
+  }
+  .badge--bottom-right {
+    position: absolute;
+    right: 0px;
+    bottom: 0px;
+  }
+  .badge--bottom-left {
+    position: absolute;
+    bottom: 0px;
+    left: 0px;
+  }
+}
+@layer components.look {
+  .badge-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+  .badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--surface);
+    background: var(--ink);
+    color: var(--canvas);
+  }
+  .badge--sm {
+    min-width: 10px;
+    height: 10px;
+    padding: 0;
+  }
+  .badge--sm .badge__label {
+    display: none;
+  }
+  .badge--lg {
+    min-width: 22px;
+    height: 22px;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .badge--primary.badge--default {
+    background: var(--ink);
+    color: var(--canvas);
+  }
+  .badge--primary.badge--accent {
+    background: var(--accent);
+    color: oklch(1 0 0);
+  }
+  .badge--primary.badge--success {
+    background: var(--green);
+    color: oklch(1 0 0);
+  }
+  .badge--primary.badge--warning {
+    background: var(--orange);
+    color: oklch(1 0 0);
+  }
+  .badge--primary.badge--danger {
+    background: var(--red);
+    color: oklch(1 0 0);
+  }
+  .badge--soft.badge--default,
+  .badge--secondary.badge--default {
+    background: var(--inset);
+    color: var(--ink-2);
+  }
+  .badge--soft.badge--accent,
+  .badge--secondary.badge--accent {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+  }
+  .badge--soft.badge--success,
+  .badge--secondary.badge--success {
+    background: var(--green-tint);
+    color: var(--green);
+  }
+  .badge--soft.badge--warning,
+  .badge--secondary.badge--warning {
+    background: var(--orange-tint);
+    color: var(--orange);
+  }
+  .badge--soft.badge--danger,
+  .badge--secondary.badge--danger {
+    background: var(--red-tint);
+    color: var(--red);
+  }
+  .badge--top-right {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(35%, -35%);
+  }
+  .badge--top-left {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translate(-35%, -35%);
+  }
+  .badge--bottom-right {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    transform: translate(35%, 35%);
+  }
+  .badge--bottom-left {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    transform: translate(-35%, 35%);
+  }
+}

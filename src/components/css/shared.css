@@ -72,6 +72,7 @@
     .button,
     .close-button,
     .link,
+    .tabs__tab,
     .tooltip__trigger,
     .modal__trigger,
     .alert-dialog__trigger,
@@ -82,7 +83,9 @@
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
-    :where([class*="__"], .popover, .tooltip, .toast, .skeleton, .modal, .button):not(.spinner),
+    :where([class*="__"], .popover, .tooltip, .toast, .skeleton, .modal, .button, .tabs__indicator):not(
+      .spinner
+    ),
     :where([class*="__"], .skeleton)::after {
       /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
       animation-duration: 0.01ms !important;

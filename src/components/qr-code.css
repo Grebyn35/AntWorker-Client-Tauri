@@ -1,0 +1,12 @@
+/* The QR code, from the kit's stylesheet, on a tile that stays light in the dark theme, so that a
+   camera reads it (ADR-0028). */
+@layer components.look {
+  .qr-code {
+    display: block;
+    flex-shrink: 0;
+    background: oklch(1 0 0);
+    color: oklch(0.247 0.006 258.361);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-hairline);
+  }
+}

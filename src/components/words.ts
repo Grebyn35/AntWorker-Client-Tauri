@@ -1,4 +1,5 @@
-// The `components` area's words (UI-03): how far off a time is (UI-12).
+// The `components` area's words (UI-03): how far off a time is (UI-12), and the names that the
+// sidebar and the QR code give themselves where a screen gives them none.
 
 import { words } from './language';
 
@@ -11,5 +12,9 @@ export const say = words({
     inMinutes: (count: number, written: string) => `in ${written} ${count === 1 ? 'minute' : 'minutes'}`,
     inHours: (count: number, written: string) => `in ${written} ${count === 1 ? 'hour' : 'hours'}`,
     inDays: (count: number, written: string) => `in ${written} ${count === 1 ? 'day' : 'days'}`,
+    sidebar: 'Sidebar',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
+    qrCode: 'QR code',
   },
 });

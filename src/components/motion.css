@@ -1,0 +1,78 @@
+/* The motion classes, from the kit's stylesheet, through which a screen moves what it moves
+   itself, such as a row that joins or leaves a table, with the five variables of their durations
+   (UI-09, `Motion-01-Rules.dc.html`). */
+@layer components.look {
+  :root {
+    --motion-fade: 150ms;
+    --motion-exit: 140ms;
+    --motion-rise: 200ms;
+    --motion-open: 260ms;
+    --motion-turn: 240ms;
+  }
+  .motion-fade-in {
+    animation: bui-fade-in var(--motion-fade) ease-out both;
+  }
+  .motion-fade-out {
+    animation: bui-fade-out var(--motion-exit) ease-in both;
+  }
+  .motion-rise-in {
+    animation: bui-rise-in var(--motion-rise) var(--bui-ease) both;
+  }
+  .motion-row-in {
+    overflow: hidden;
+    animation:
+      bui-row-open var(--motion-open) var(--bui-ease) both,
+      bui-rise-in var(--motion-rise) var(--bui-ease) both;
+  }
+  .motion-row-out {
+    overflow: hidden;
+    animation:
+      bui-fade-out var(--motion-exit) ease-in both,
+      bui-row-close var(--motion-open) var(--bui-ease) var(--motion-exit) both;
+  }
+  @keyframes bui-row-open {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--motion-row-height, 35px);
+    }
+  }
+  @keyframes bui-row-close {
+    from {
+      height: var(--motion-row-height, 35px);
+    }
+    to {
+      height: 0;
+    }
+  }
+  .motion-open {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--motion-open) var(--bui-ease);
+  }
+  .motion-open[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+  .motion-open > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .motion-turn {
+    display: inline-flex;
+    transition: transform var(--motion-turn) var(--bui-ease);
+  }
+  .motion-turn[data-open="true"] {
+    transform: rotate(180deg);
+  }
+  @keyframes bui-rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

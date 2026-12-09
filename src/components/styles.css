@@ -23,6 +23,8 @@
 @import "./css/skeleton.css";
 @import "./css/empty-state.css";
 @import "./css/alert.css";
+@import "./css/avatar.css";
+@import "./css/badge.css";
 @import "./css/surface.css";
 @import "./css/button.css";
 @import "./css/popover.css";
@@ -35,6 +37,14 @@
 @import "./css/modal.css";
 @import "./css/alert-dialog.css";
 @import "./css/toast.css";
+@import "./css/table.css";
+@import "./css/tabs.css";
+@import "./css/scroll-shadow.css";
+/* The look of the parts that the kit adds with none of HeroUI's, which its stylesheet holds after
+   all of the others: the sidebar, the QR code, and the motion classes. */
+@import "./sidebar.css";
+@import "./qr-code.css";
+@import "./motion.css";
 
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */
 @font-face {
@@ -106,8 +116,9 @@
   --font-mono: var(--font-mono);
 }
 
-/* What the kit gives the page around its components: its text, its selection, and the ring that
-   keyboard focus shows, which a click doesn't. */
+/* What the kit gives the page around its components: its text, its selection, the ring that
+   keyboard focus shows, which a click doesn't, and no motion while the system's setting that
+   reduces motion is on (UI-09). */
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;

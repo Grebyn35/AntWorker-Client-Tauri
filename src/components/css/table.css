@@ -1,0 +1,283 @@
+/* The table, with its header, its rows, its cells and its foot. In `components.parts`, the rules
+   of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look
+   taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .table-root {
+    position: relative;
+    display: grid;
+    width: 100%;
+    overflow: clip;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table__scroll-container {
+    overflow-x: auto;
+  }
+  .table-root--secondary .table__body:not(tbody) {
+    overflow: visible;
+  }
+  .table__content {
+    width: 100%;
+    border-collapse: separate;
+    --tw-border-spacing-x: 0px;
+    --tw-border-spacing-y: 0px;
+    border-spacing: var(--tw-border-spacing-x) var(--tw-border-spacing-y);
+  }
+  .table-root--primary .table__content {
+    overflow: clip;
+  }
+  .table__column {
+    position: relative;
+    &::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      inset-inline-end: calc(var(--spacing) * 0);
+      top: calc(1 / 2 * 100%);
+      --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+      translate: var(--tw-translate-x) var(--tw-translate-y);
+    }
+    &:last-child:not(:only-child)::after {
+      content: none;
+    }
+    &:focus-visible,
+    &[data-focus-visible="true"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  [role="row"] > [role="presentation"]:last-of-type:not(:only-of-type) > .table__column::after {
+    content: none;
+  }
+  .table__sortable-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table__sortable-column-indicator {
+    display: inline-grid;
+    place-content: center;
+    &[data-direction="descending"] {
+      rotate: 180deg;
+    }
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .table__body:not(tbody) {
+    position: relative;
+    height: 100%;
+    overflow: clip;
+  }
+  .table__row {
+    position: relative;
+    height: 100%;
+    &:focus-visible,
+    &[data-focus-visible="true"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  .table__cell {
+    height: 100%;
+    &:focus-visible,
+    &[data-focus-visible="true"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  .table__row:is(:focus-visible, [data-focus-visible="true"]) > :is(.table__cell, .table__column):only-child,
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > *:only-child
+    :is(.table__cell, .table__column) {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > :is(.table__cell, .table__column):first-child:not(:only-child),
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > *:first-child:not(:only-child)
+    :is(.table__cell, .table__column) {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > :is(.table__cell, .table__column):last-child:not(:only-child),
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > *:last-child:not(:only-child)
+    :is(.table__cell, .table__column) {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > :is(.table__cell, .table__column):not(:first-child):not(:last-child):not(:only-child),
+  .table__row:is(:focus-visible, [data-focus-visible="true"])
+    > *:not(:first-child):not(:last-child):not(:only-child)
+    :is(.table__cell, .table__column) {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .table__footer {
+    display: flex;
+    align-items: center;
+  }
+  .table__resizable-container {
+    position: relative;
+    overflow: auto;
+  }
+  .table__column-resizer {
+    position: absolute;
+    inset-inline-end: calc(var(--spacing) * 0);
+    z-index: 10;
+    --tw-translate-x: calc(1 / 2 * 100%);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+    touch-action: none;
+    &:where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) {
+      --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+      translate: var(--tw-translate-x) var(--tw-translate-y);
+    }
+    --tw-outline-style: none;
+    outline-style: none;
+    &::before {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      top: calc(1 / 2 * 100%);
+      left: calc(1 / 2 * 100%);
+    }
+    &[data-hovered="true"]::before,
+    &:hover::before,
+    &[data-resizing="true"]::before {
+      height: 100%;
+    }
+    &[data-focus-visible="true"]::before,
+    &:focus-visible::before {
+      height: 100%;
+    }
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .table__column:has(.table__column-resizer)::after {
+    content: none;
+  }
+  .table__load-more-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@layer components.look {
+  .table-root {
+    width: 100%;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .table-root--primary {
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 1px 2px oklch(0 0 0 / 0.06);
+    overflow: hidden;
+  }
+  .table__content {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .table__column {
+    height: 35px;
+    padding: 0 10px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    border-bottom: 1px solid var(--line-strong);
+    outline: none;
+  }
+  .table__column[data-allows-sorting="true"] {
+    cursor: pointer;
+  }
+  .table__column[data-allows-sorting="true"]:is(:hover, [data-hovered="true"]) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .table__sortable-column-header {
+    gap: 4px;
+  }
+  .table__sortable-column-indicator {
+    width: 13px;
+    height: 13px;
+    color: var(--ink-3);
+    transition: transform 200ms var(--bui-ease);
+  }
+  .table__sortable-column-indicator[data-direction="descending"] {
+    transform: rotate(180deg);
+  }
+  .table__cell {
+    height: 35px;
+    padding: 0 10px;
+    font-weight: 500;
+    border-bottom: 1px solid var(--line);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+    }
+    outline: none;
+    transition: background-color 120ms ease-out;
+  }
+  .table__row:last-child .table__cell {
+    border-bottom: 0;
+  }
+  .table__row:is(:hover, [data-hovered="true"]) .table__cell {
+    background: var(--hover);
+  }
+  .table__row[data-selected="true"] .table__cell {
+    background: var(--accent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    }
+  }
+  .table__row:is([aria-disabled="true"], [data-disabled="true"]) {
+    opacity: 0.5;
+  }
+  .table__row:is(:focus-visible, [data-focus-visible="true"]) .table__cell {
+    box-shadow:
+      inset 0 1px 0 var(--accent),
+      inset 0 -1px 0 var(--accent);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .table__footer {
+    padding: 8px 10px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+    font-size: 12.5px;
+  }
+  .table-root--secondary .table__column {
+    background: transparent;
+    border-bottom-color: var(--line);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .table-root--secondary .table__cell {
+    background: transparent;
+  }
+  .table__column-resizer {
+    width: 8px;
+    cursor: col-resize;
+  }
+  .table__column-resizer::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 3px;
+    width: 2px;
+    border-radius: 9999px;
+    background: transparent;
+  }
+  .table__column-resizer:is(:hover, [data-hovered="true"], [data-resizing="true"])::before {
+    background: var(--accent);
+  }
+  .table__load-more {
+    color: var(--ink-2);
+  }
+}

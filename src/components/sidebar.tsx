@@ -1,0 +1,317 @@
+// The sidebar: the kit's, from its compiled script, written in React (ADR-0028). It is 224 pixels
+// wide, and folds to a rail of icons at a press of its collapse button, and its parts are the
+// workspace's control, the sections of items, and a footer with the person's account and an
+// action, which `sidebar-parts.tsx` writes. Where the kit's sidebar gives a control a `title`, the
+// control carries HeroUI's tooltip with those words, and the collapse button carries one too
+// (UI-10).
+
+import {
+  createContext,
+  type HTMLAttributes,
+  type MouseEventHandler,
+  type ReactNode,
+  use,
+  useCallback,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
+import { cn } from './cn';
+import { GlideMenu } from './glide-menu';
+import {
+  Account,
+  AccountLabel,
+  Action,
+  ActionLabel,
+  definedOnly,
+  iconOf,
+  type SidebarButtonProps,
+  type SidebarIcon,
+  WithTooltip,
+} from './sidebar-parts';
+import { say } from './words';
+
+/** Whether the sidebar is folded to its rail, and what folds or unfolds it. */
+interface Folding {
+  readonly collapsed: boolean;
+  readonly toggle: () => void;
+}
+
+const SidebarContext = createContext<Folding>({ collapsed: false, toggle: () => undefined });
+
+/** What a sidebar takes beside an `aside` element's properties: whether it is folded to its rail. */
+export interface SidebarProps extends HTMLAttributes<HTMLElement> {
+  /** Whether the sidebar is folded, where a screen holds it; a press then folds it only through `onCollapsedChange`. */
+  readonly collapsed?: boolean;
+  /** Whether the sidebar starts folded, where no screen holds it: `false` where it is not given. */
+  readonly defaultCollapsed?: boolean;
+  /** Called at each press of the collapse button, with whether the sidebar is to be folded. */
+  readonly onCollapsedChange?: (collapsed: boolean) => void;
+}
+
+/**
+ * The sidebar, as an `aside` that its parts go in, named `Sidebar` where a screen gives it no name.
+ * A press of its collapse button folds it to its rail, and the next unfolds it, through
+ * `onCollapsedChange` where a screen holds `collapsed`, and it folds not by itself (COMPONENTS-023).
+ */
+export function Sidebar({
+  collapsed,
+  defaultCollapsed = false,
+  onCollapsedChange,
+  className,
+  children,
+  ...props
+}: SidebarProps) {
+  const [own, setOwn] = useState(defaultCollapsed);
+  const folded = collapsed ?? own;
+  const toggle = useCallback(() => {
+    if (collapsed === undefined) {
+      setOwn(!folded);
+    }
+    onCollapsedChange?.(!folded);
+  }, [collapsed, folded, onCollapsedChange]);
+  const folding = useMemo(() => ({ collapsed: folded, toggle }), [folded, toggle]);
+  return (
+    <SidebarContext value={folding}>
+      <aside
+        aria-label={say.sidebar}
+        {...props}
+        className={cn('sidebar', className)}
+        data-collapsed={folded ? 'true' : 'false'}
+      >
+        <div className="sidebar__inner">{children}</div>
+      </aside>
+    </SidebarContext>
+  );
+}
+
+/** A part of the sidebar that is a `div` of the class `name`, with what a screen puts in it. */
+function part(name: string) {
+  return ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (
+    <div {...props} className={cn(name, className)} />
+  );
+}
+
+/** What the workspace's control shows: the workspace's tile, its name, and a chevron. */
+export interface SidebarWorkspaceLabelProps {
+  readonly name?: string;
+  /** What the tile shows: the name's first letter where it is not given. */
+  readonly monogram?: string;
+  /** A picture for the tile, in place of the monogram. */
+  readonly src?: string;
+  /** A dashed tile and a muted name, for when there is no workspace. */
+  readonly placeholder?: boolean;
+  /** Whether the chevron that says that a menu opens shows: it does where this is not given. */
+  readonly chevron?: boolean;
+}
+
+/** The workspace's tile, its name and its chevron, which a screen's own trigger of a menu may hold. */
+function WorkspaceLabel({
+  name = '',
+  monogram,
+  src,
+  placeholder = false,
+  chevron = true,
+  nameId,
+}: SidebarWorkspaceLabelProps & { readonly nameId?: string }) {
+  const mark = monogram ?? name.trim().charAt(0).toUpperCase();
+  return (
+    <>
+      <span className="sidebar__tile" aria-hidden={true} data-placeholder={placeholder ? 'true' : undefined}>
+        {placeholder ? null : src ? <img src={src} alt="" /> : mark}
+      </span>
+      <span className="sidebar__workspace-name sidebar__copy" id={nameId}>
+        {name}
+      </span>
+      {chevron ? (
+        <span className="sidebar__chevron sidebar__copy" aria-hidden={true}>
+          {iconOf('NavArrowDown', 14)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The workspace's control, a button. On the rail it shows the tile alone, is named by the
+ * workspace's name where a screen gives it no name, and carries a tooltip of the name
+ * (COMPONENTS-024). A `title` that a screen gives is its tooltip's words wherever it is.
+ */
+function Workspace({
+  name,
+  monogram,
+  src,
+  chevron,
+  placeholder,
+  className,
+  children,
+  onPress,
+  onClick,
+  title,
+  ...props
+}: SidebarWorkspaceLabelProps & SidebarButtonProps) {
+  const { collapsed } = use(SidebarContext);
+  const nameId = useId();
+  const label = { name, monogram, src, chevron, placeholder, nameId };
+  // On the rail the name is hidden, and names the button only where the button points to it.
+  const named = props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined;
+  return (
+    <WithTooltip words={title ?? (collapsed ? name : undefined)}>
+      <button
+        type="button"
+        aria-labelledby={collapsed && !named && children === undefined ? nameId : undefined}
+        {...props}
+        className={cn('sidebar__workspace', className)}
+        data-placeholder={placeholder ? 'true' : undefined}
+        onClick={onClick ?? onPress}
+      >
+        {children ?? <WorkspaceLabel {...definedOnly(label)} />}
+      </button>
+    </WithTooltip>
+  );
+}
+
+/**
+ * The button that folds the sidebar to its rail, or unfolds it, at a press (COMPONENTS-023). It is
+ * named `Collapse sidebar`, or `Expand sidebar` on the rail, where a screen gives it no name, and
+ * carries a tooltip of its name, or of a `title` that a screen gives (COMPONENTS-024).
+ */
+function CollapseButton({ className, children, onPress, onClick, title, ...props }: SidebarButtonProps) {
+  const { collapsed, toggle } = use(SidebarContext);
+  const name = props['aria-label'] ?? (collapsed ? say.expandSidebar : say.collapseSidebar);
+  return (
+    <WithTooltip words={title ?? name}>
+      <button
+        type="button"
+        {...props}
+        aria-label={name}
+        aria-expanded={!collapsed}
+        className={cn('sidebar__collapse', className)}
+        onClick={(event) => {
+          onClick?.(event);
+          onPress?.(event);
+          toggle();
+        }}
+      >
+        {children ?? iconOf(collapsed ? 'SidebarExpand' : 'SidebarCollapse')}
+      </button>
+    </WithTooltip>
+  );
+}
+
+/** What a section of the sidebar takes: a `label` that shows above its rows, or an `aria-label`. */
+export interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, 'label'> {
+  readonly label?: ReactNode;
+}
+
+/**
+ * A section of items, under its label, with the highlight that glides between its rows. With a
+ * label or an `aria-label` it is a `nav`, named by either.
+ */
+function Section({ label, className, children, ...props }: SidebarSectionProps) {
+  const labelled = Boolean(label);
+  const Element = labelled || props['aria-label'] ? 'nav' : 'div';
+  return (
+    <Element
+      {...props}
+      className={cn('sidebar__section', className)}
+      aria-label={props['aria-label'] || (typeof label === 'string' ? label : undefined)}
+    >
+      {labelled ? (
+        <div className="sidebar__label sidebar__copy" aria-hidden={true}>
+          {label}
+        </div>
+      ) : null}
+      <GlideMenu
+        className="sidebar__rows"
+        highlightClassName="sidebar__highlight"
+        rowSelector=".sidebar__item"
+      >
+        {children}
+      </GlideMenu>
+    </Element>
+  );
+}
+
+/** What an item of the sidebar takes: its icon and words, where it leads, and its count. */
+export interface SidebarItemProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
+  readonly icon?: SidebarIcon;
+  /** Where the item leads: with it, the item is a link, and without it, a button. */
+  readonly href?: string;
+  /** Whether the item is the page that the person is on. */
+  readonly current?: boolean;
+  /** A quiet number, or short words, at the end of the row. */
+  readonly count?: ReactNode;
+  readonly onPress?: MouseEventHandler<HTMLElement>;
+  readonly children?: ReactNode;
+}
+
+/**
+ * An item of a section, a link where it has `href` and a button where it has none. On the rail it
+ * shows its icon alone, is named by its words where a screen gives it no name, and carries a
+ * tooltip of its words (COMPONENTS-024). A `title` that a screen gives is its tooltip's words
+ * wherever it is.
+ */
+function Item({
+  icon,
+  href,
+  current = false,
+  count,
+  children,
+  className,
+  onPress,
+  onClick,
+  title,
+  ...props
+}: SidebarItemProps) {
+  const { collapsed } = use(SidebarContext);
+  const text = typeof children === 'string' ? children : undefined;
+  const shared = {
+    ...props,
+    className: cn('sidebar__item', className),
+    'aria-current': current ? ('page' as const) : undefined,
+    'aria-label': props['aria-label'] ?? (collapsed ? text : undefined),
+    onClick: onClick ?? onPress,
+  };
+  const glyph = iconOf(icon);
+  const inner = (
+    <>
+      {glyph === null ? null : (
+        <span className="sidebar__icon" aria-hidden={true}>
+          {glyph}
+        </span>
+      )}
+      <span className="sidebar__text sidebar__copy">{children}</span>
+      {count === undefined || count === null || count === '' ? null : (
+        <span className="sidebar__count sidebar__copy">{count}</span>
+      )}
+    </>
+  );
+  return (
+    <WithTooltip words={title ?? (collapsed ? text : undefined)}>
+      {href === undefined ? (
+        <button type="button" {...shared}>
+          {inner}
+        </button>
+      ) : (
+        <a href={href} {...shared}>
+          {inner}
+        </a>
+      )}
+    </WithTooltip>
+  );
+}
+
+Sidebar.Header = part('sidebar__header');
+Sidebar.Workspace = Workspace;
+Sidebar.WorkspaceLabel = WorkspaceLabel;
+Sidebar.CollapseButton = CollapseButton;
+Sidebar.Content = part('sidebar__content');
+Sidebar.Section = Section;
+Sidebar.Item = Item;
+Sidebar.Spacer = part('sidebar__spacer');
+Sidebar.Footer = part('sidebar__footer');
+Sidebar.Account = Account;
+Sidebar.AccountLabel = AccountLabel;
+Sidebar.Action = Action;
+Sidebar.ActionLabel = ActionLabel;

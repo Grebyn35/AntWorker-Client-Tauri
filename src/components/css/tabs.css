@@ -1,0 +1,278 @@
+/* The tabs, with the line or the raised segment under the chosen one. In `components.parts`, the
+   rules of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their
+   look taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .tabs {
+    display: flex;
+    &[data-orientation="horizontal"] {
+      flex-direction: column;
+    }
+    &[data-orientation="vertical"] {
+      flex-direction: row;
+    }
+  }
+  .tabs__list-container {
+    position: relative;
+    > .tabs__list-container__scroller[data-orientation="vertical"] {
+      height: 100%;
+    }
+    > .tabs__list-container__scroll-prev,
+    > .tabs__list-container__scroll-next {
+      position: absolute;
+      z-index: 2;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+    &:has([data-orientation="horizontal"]) {
+      > .tabs__list-container__scroll-prev {
+        top: calc(1 / 2 * 100%);
+        --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+        translate: var(--tw-translate-x) var(--tw-translate-y);
+      }
+      > .tabs__list-container__scroll-next {
+        top: calc(1 / 2 * 100%);
+        --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+        translate: var(--tw-translate-x) var(--tw-translate-y);
+      }
+      > .tabs__list-container__scroll-prev,
+      > .tabs__list-container__scroll-next {
+        &:where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) {
+          rotate: 180deg;
+        }
+      }
+    }
+    &:has([data-orientation="vertical"]) {
+      > .tabs__list-container__scroll-prev {
+        left: calc(1 / 2 * 100%);
+        --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+        translate: var(--tw-translate-x) var(--tw-translate-y);
+      }
+      > .tabs__list-container__scroll-next {
+        left: calc(1 / 2 * 100%);
+        --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+        translate: var(--tw-translate-x) var(--tw-translate-y);
+      }
+    }
+    &:has(
+        > :is(
+            [data-left-scroll="true"],
+            [data-left-right-scroll="true"],
+            [data-top-scroll="true"],
+            [data-top-bottom-scroll="true"]
+          )
+      )
+      > .tabs__list-container__scroll-prev {
+      display: inline-flex;
+    }
+    &:has(
+        > :is(
+            [data-right-scroll="true"],
+            [data-left-right-scroll="true"],
+            [data-bottom-scroll="true"],
+            [data-top-bottom-scroll="true"]
+          )
+      )
+      > .tabs__list-container__scroll-next {
+      display: inline-flex;
+    }
+  }
+  .tabs__list {
+    display: inline-flex;
+    &[data-orientation="horizontal"] {
+      width: max-content;
+      min-width: 100%;
+      flex-direction: row;
+    }
+    &[data-orientation="vertical"] {
+      flex-direction: column;
+    }
+  }
+  .tabs__tab {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-tap-highlight-color: transparent;
+    z-index: 1;
+    &[data-selected="true"] {
+      .tabs__separator,
+      & + .tabs__tab .tabs__separator {
+        opacity: 0%;
+      }
+    }
+  }
+  .tabs--align-start > :is(.tabs__list-container, .tabs__list) .tabs__tab {
+    justify-content: flex-start;
+  }
+  .tabs--align-end > :is(.tabs__list-container, .tabs__list) .tabs__tab {
+    justify-content: flex-end;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .tabs__separator {
+    pointer-events: none;
+    position: absolute;
+    /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+    .tabs__list[data-orientation="horizontal"] & {
+      inset-inline-start: calc(var(--spacing) * 0);
+    }
+    /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+    .tabs__list[data-orientation="vertical"] & {
+      inset-inline-start: 5%;
+      top: 0px;
+      width: 90%;
+    }
+  }
+  .tabs__panel {
+    width: 100%;
+    --tw-outline-style: none;
+    outline-style: none;
+    &[data-exiting="true"] {
+      position: absolute;
+      inset-inline-start: calc(var(--spacing) * 0);
+      top: 0px;
+      width: 100%;
+    }
+  }
+  .tabs__indicator {
+    position: absolute;
+    inset-inline-start: calc(var(--spacing) * 0);
+    top: 0px;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .tabs--secondary > .tabs__list-container .tabs__separator {
+    display: none;
+  }
+  .tabs--secondary[data-orientation="horizontal"] > .tabs__list-container .tabs__indicator {
+    top: auto;
+    bottom: 0px;
+  }
+  .tabs--secondary[data-orientation="vertical"] > .tabs__list-container .tabs__indicator {
+    inset-inline-start: calc(var(--spacing) * 0);
+    top: 0px;
+    height: 100%;
+  }
+}
+@layer components.look {
+  .tabs {
+    gap: 12px;
+  }
+  .tabs__list {
+    padding: 2px;
+    border-radius: 9999px;
+    background: var(--line);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: color-mix(in oklch, var(--line) 60%, transparent);
+    }
+  }
+  .tabs__list[data-orientation="vertical"] {
+    border-radius: 12px;
+  }
+  .tabs__tab {
+    height: 28px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    color: var(--ink-3);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms ease-out;
+  }
+  .tabs__list[data-orientation="vertical"] .tabs__tab {
+    border-radius: 10px;
+    justify-content: flex-start;
+  }
+  .tabs__tab:not([data-selected="true"]):not([data-disabled="true"]):is(:hover, [data-hovered="true"]) {
+    color: var(--ink-2);
+  }
+  .tabs__tab[data-selected="true"] {
+    color: var(--ink);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .tabs__tab:is(:disabled, [data-disabled="true"], [aria-disabled="true"]) {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .tabs__indicator {
+    border-radius: inherit;
+    background: var(--surface);
+    box-shadow: var(--shadow-hairline);
+    transition:
+      transform 200ms var(--bui-ease),
+      width 200ms var(--bui-ease),
+      height 200ms var(--bui-ease),
+      left 200ms var(--bui-ease),
+      top 200ms var(--bui-ease);
+  }
+  .tabs__indicator[data-animation-ready="false"] {
+    transition: none;
+  }
+  .tabs__separator {
+    display: none;
+  }
+  .tabs__panel {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    outline: none;
+  }
+  .tabs__panel[data-focus-visible="true"] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .tabs--secondary > .tabs__list-container .tabs__list {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: inset 0 -1px 0 var(--line);
+    gap: 18px;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .tabs--secondary > .tabs__list-container .tabs__tab {
+    height: 34px;
+    padding: 0 2px;
+    border-radius: 0;
+  }
+  .tabs--secondary > .tabs__list-container .tabs__indicator {
+    background: var(--ink);
+    box-shadow: none;
+    border-radius: 9999px;
+  }
+  .tabs--secondary[data-orientation="horizontal"] > .tabs__list-container .tabs__indicator {
+    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    height: 2px !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    top: auto !important;
+    bottom: 0;
+  }
+  .tabs--secondary[data-orientation="vertical"] > .tabs__list-container .tabs__list {
+    box-shadow: inset -1px 0 0 var(--line);
+    gap: 0;
+  }
+  .tabs--secondary[data-orientation="vertical"] > .tabs__list-container .tabs__indicator {
+    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    width: 2px !important;
+    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    left: auto !important;
+    right: 0;
+  }
+  .tabs__list-container__scroll-prev,
+  .tabs__list-container__scroll-next {
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    color: var(--ink-3);
+    background: var(--surface);
+    box-shadow: var(--shadow-btn);
+  }
+}

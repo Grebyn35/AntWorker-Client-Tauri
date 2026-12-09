@@ -2,14 +2,14 @@
 
 ## Purpose
 
-The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, the overlays, the link, the key of a keyboard, the spinner, the skeleton, the empty state, the alert, the chip, the switch, the segmented control, and the two functions.
+The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, the overlays, the link, the key of a keyboard, the spinner, the skeleton, the empty state, the alert, the chip, the switch, the segmented control, the table, the tabs, the avatar, the status pill, the sidebar, the quick-response (QR) code, the icons and the motion classes, and the two functions.
 
 ## Boards
 
 | Board | Behaviors |
 |---|---|
-| `Desk-01-Window.dc.html` | COMPONENTS-003 to COMPONENTS-005: a date, a time and how far off a time is, as the device's region writes them. COMPONENTS-012: a date field in the same form |
-| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes. COMPONENTS-013 to COMPONENTS-018: Esc, Tab, the arrows and the letters in the overlays, where focus goes back, the tooltips, and the toasts, which take no focus. COMPONENTS-020: Space on a switch. COMPONENTS-021: ← and → on the segmented control |
+| `Desk-01-Window.dc.html` | COMPONENTS-003 to COMPONENTS-005: a date, a time and how far off a time is, as the device's region writes them. COMPONENTS-012: a date field in the same form. COMPONENTS-023: the sidebar folds when the person folds it, and never by itself |
+| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes. COMPONENTS-013 to COMPONENTS-018: Esc, Tab, the arrows and the letters in the overlays, where focus goes back, the tooltips, and the toasts, which take no focus. COMPONENTS-020: Space on a switch. COMPONENTS-021: ← and → on the segmented control. COMPONENTS-022: ← and → on tabs. COMPONENTS-024: the tooltip and the name of the sidebar's controls that show no words |
 | `Dlg-01-In-the-window.dc.html` | COMPONENTS-019: a dialog in the window, over what it covers |
 | `Dlg-10-Filters.dc.html` | COMPONENTS-012: the date fields, in the order of the device's region |
 
@@ -57,6 +57,19 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 |---|---|---|---|
 | COMPONENTS-021 | In a segmented control, → moves to the next option and ← to the one before, from the last option to the first and from the first to the last, and each chooses the option that it moves to | UI-10 | `components_021_` |
 
+### The tabs
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| COMPONENTS-022 | In a row of tabs, → moves to the next tab and ← to the one before, and each chooses the tab that it moves to, which shows its panel | UI-10 | `components_022_` |
+
+### The sidebar
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| COMPONENTS-023 | A press of the sidebar's collapse button, by a pointer, by Enter or by Space, folds the sidebar to its rail of icons, and the next unfolds it, and each calls `onCollapsedChange` with whether the sidebar is to be folded. Where a screen holds whether it is folded, by `collapsed`, the sidebar is folded while that holds, and a press changes it only through `onCollapsedChange`. The sidebar folds not by itself, as when the window narrows | UI-10 | `components_023_` |
+| COMPONENTS-024 | The sidebar's collapse button, its action, each of its items and its workspace's control carry a tooltip, which shows at once when keyboard focus reaches the control. Its words are those of the `title` that a screen gives the control, and where the screen gives none: for the collapse button, its name, which is `Collapse sidebar`, or `Expand sidebar` on the rail, where a screen gives it no name; for the action, its `aria-label`, which names it; and on the rail alone, for an item whose words are text, those words, which name it where a screen gives it no name, and for the workspace's control, the workspace's name, which names it where a screen gives it no name. Off the rail, an item and the workspace's control with no `title` carry no tooltip, and so does an item on the rail whose words are no text | UI-10 | `components_024_` |
+
 ### Dates and times
 
 | ID | Behavior | Rules | Test prefix |
@@ -80,6 +93,14 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 **The overlays** are HeroUI's parts, but for the toasts' region, which `overlays.tsx` gives the place that `Desk-01-Window.dc.html` gives the toasts, the bottom right of the window, where HeroUI's sits at the bottom's middle, and no key of its own. The tooltip's 1.5 seconds are React Aria's, which HeroUI keeps where no stylesheet sets `--tooltip-delay`, as the kit's sets none. A control that holds an icon alone takes the kit's class `primitive-icon-button`, which `styles.css` gives in no layer, as the kit's stylesheet does.
 
 **The look** is the components' stylesheet, `src/components/styles.css`, which Tailwind builds from the classes that the code uses. Its classes name the tokens of the kit, whose values are in `src/components/tokens.css`: `bg-ink` is the color of the token `ink`, in the theme that the page shows. A component joins its own classes with those that a screen gives it through `cn`, in which a class of the screen's takes the place of the component's that sets the same property. The stylesheet holds the kit's two typefaces, whose files are in `src/components/fonts/`, and the rules that the kit gives the page around its components, such as its text, the ring that keyboard focus shows, and the rule under which, while the system's setting that reduces motion is on, each animation and each transition ends at once, so that every change happens at once and the spinner stands still (UI-09).
+
+**The sidebar and the QR code** are the kit's own, which its compiled script writes in React with no part of HeroUI's, and `sidebar.tsx` and `qr-code.tsx` write them from it, with the kit's properties. Their look is the kit's rules of them, in `sidebar.css` and `qr-code.css` beside them, outside `css/`, whose names `heroUiNames` holds to HeroUI's code. `qr-matrix.ts` encodes a text as the kit's script does: as UTF-8, in byte mode, at the smallest of the 40 versions that holds it, with the mask that the kit's count of the penalties finds cheapest. A text that no version holds draws an empty tile. The sidebar's sections hold Beautiful UI's highlight that glides between rows (`glide-menu.tsx`), its account shows HeroUI's avatar, and the count of its action is HeroUI's badge. Where the kit's sidebar gives a control a `title`, which a browser shows under the pointer alone, the client's gives that control HeroUI's tooltip with the same words, and gives the collapse button one too: `Desk-02-Keyboard.dc.html` has "Every icon-only control carries the design system's Tooltip", among them "The rail's icons", "The bell" and "Collapse and expand". The workspace's control on the rail is named by the element of its name, where the kit's is named by its `title`. Whether the sidebar is folded is a property, `collapsed`, which the screen that holds it keeps.
+
+**The status pill** is Beautiful UI's, from its source at its commit `44a274e`, and **the table, the tabs and the avatar** are HeroUI's parts as they are. In `Tabs.ListContainer`, the row of tabs stands in HeroUI's box that fades its edges where there is more to scroll, whose look is in `css/` with theirs.
+
+**The icons.** `Icons` gives the 256 icons of iconoir that the kit names, under the kit's names and in its order, drawn as the kit draws them: 16 pixels wide and high with a stroke of 1.8, where a screen gives none of its own, in the color of the text around them, and hidden from a screen reader but where a screen gives one an `aria-label`. A component's `icon`, such as a sidebar item's, takes one of their names.
+
+**The motion classes** are the kit's seven, in `motion.css`, with the five variables of their durations: through them a screen moves what it moves itself (UI-09), such as a row that joins a table, `motion-row-in`, or leaves it, `motion-row-out`, after which the screen removes the row 400 milliseconds later, as the kit's README of the table says. While the system's setting that reduces motion is on, the rule that `styles.css` takes from the kit's page cuts every animation and transition to a hundredth of a millisecond, played once.
 
 **Dates and times.** `formatDate`, in `dates.ts`, writes through the webview's `Intl`, for the locale of the window's language and the device's region, as `en-SE`: the region gives the form, such as the order of the day and the month and a clock of 24 hours, and the language the months' names, as the board's `3 Dec 2026, 14:02` (`Desk-01-Window.dc.html`). The region is the shell's (SHELL-019), for the reason that [the shell's spec](shell.md#design) gives, and `followRegion` takes it. Until it is called, and where the device names no region, the locale is the language's alone. What a form holds is the webview's own data of its locale: WebKit on macOS joins a date and its time as `3 Dec 2026 at 14:02`, where WebView2, WebKitGTK and Node, in which the window tests run, write `3 Dec 2026, 14:02`. The window tests run at the time zone `UTC`, which `vite.config.ts` sets. How far off a time is reads in the area's own words, with its number written for the same locale. How it reads from an hour to under a day, in hours, is no board's: the owner decided it.
 

@@ -11,6 +11,7 @@ import './styles.css';
 export {
   Alert,
   AlertDialog,
+  Avatar,
   Checkbox,
   Description,
   Dropdown,
@@ -29,6 +30,8 @@ export {
   SearchField,
   Skeleton,
   Spinner,
+  Table,
+  Tabs,
   TextField,
   Tooltip,
   toast,
@@ -37,7 +40,11 @@ export { Button, type ButtonProps, buttonVariants } from './button';
 export { Chip, type ChipProps } from './chip';
 export { followRegion, formatDate } from './dates';
 export { DateField, FieldError, RadioGroup } from './fields';
+export { type Icon, type IconName, Icons } from './icons';
 export { language, words } from './language';
 export { Toast } from './overlays';
+export { QrCode } from './qr-code';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
+export { Sidebar } from './sidebar';
+export { StatusPill } from './status-pill';
 export { Switch, type SwitchProps } from './switch';
