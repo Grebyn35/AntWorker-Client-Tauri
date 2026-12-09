@@ -44,6 +44,8 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 
 **Words.** `words`, in `language.ts`, takes an area's phrases in each language of `Language`, and gives those of `language`, the language that the window shows (ADR-0024). An area keeps its words in `words.ts` in its directory, as the phrases that `words` gave, which its code reads, as `dates.ts` reads `say.inDays` of the area's own `words.ts`. A phrase that holds a value is a function that writes the phrase with the value. One that holds a number takes the number, which decides its form, such as `1 day` or `6 days`, and the number as the device's region writes it. The phrases of each other language have the names and the types of those of the language that the window shows, so the compiler refuses an area's words that lack a language or a phrase, or that hold a phrase more. The page's language is in `index.html`, `en` (UI-03).
 
+**The comparison with the kit.** `just kit-check` compares each component with the kit's preview of it, as `tests/kit/compare.ts` says (ADR-0003). The plan's last step deletes it.
+
 **The license texts** of what the area holds of others, Beautiful UI's source and its tokens' values and the two typefaces, are in `src/components/licenses/`, and the installed app's notices of the window end with them, as `xtask/src/notices/own.rs` lists them (CODE-12).
 
 ## Open design questions

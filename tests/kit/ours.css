@@ -1,0 +1,4 @@
+/* The client's stylesheet, with the classes that the kit's previews write around the components
+   among Tailwind's sources, as the kit's stylesheet holds them. */
+@import "../../src/components/styles.css";
+@source "../../design/kit/components";

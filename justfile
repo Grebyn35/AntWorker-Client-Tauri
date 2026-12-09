@@ -108,22 +108,23 @@ container:
 # Runs a task in a container of that image, as in `just in-container checks`.
 [group('develop')]
 in-container *task:
-    mkdir -p {{ caches }}/cargo-registry {{ caches }}/cargo-git {{ caches }}/npm {{ caches }}/tauri
+    mkdir -p {{ caches }}/cargo-registry {{ caches }}/cargo-git {{ caches }}/npm {{ caches }}/tauri {{ caches }}/ms-playwright
     docker run --rm --init --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined \
         --volume {{ justfile_directory() }}:/work \
         --volume {{ caches }}/cargo-registry:/home/tasks/.cargo/registry \
         --volume {{ caches }}/cargo-git:/home/tasks/.cargo/git \
         --volume {{ caches }}/npm:/home/tasks/.npm \
         --volume {{ caches }}/tauri:/home/tasks/.cache/tauri \
+        --volume {{ caches }}/ms-playwright:/home/tasks/.cache/ms-playwright \
         --workdir /work {{ image }} just {{ task }}
 
 # Runs the checks that need neither a built app nor a database of advisories: the formatters, the lints, the links of the doc comments, the repository's files, the licenses, and the tests of `just test`.
 [group('check')]
 checks: check-installed fmt-check lint check-doc-links check-repository licenses test
 
-# Runs what CI's jobs run on a push, on this system: the checks, the advisories, the app tests, the app from the working tree, the check of an update, and a renamed copy.
+# Runs what CI's jobs run on a push, on this system: the checks, the advisories, the app tests, the app from the working tree, the check of an update, a renamed copy, and the components beside the kit's previews.
 [group('check')]
-ci: checks advisories app-test dev-check update-check check-rename
+ci: checks advisories app-test dev-check update-check check-rename kit-check
 
 # Fails where a file of code is not as its formatter leaves it (CODE-02).
 [group('check')]
@@ -174,6 +175,12 @@ update-check: bound-build notices
 [group('check')]
 check-rename:
     {{ xtask }} check-rename
+
+# Compares each component with the kit's preview of it, in a browser that it installs first, and fails where a picture of the two differs (ADR-0003).
+[group('check')]
+kit-check:
+    npx --no playwright-core install --only-shell chromium
+    node tests/kit/compare.ts
 
 # Makes the app's icons again from src-tauri/icons/source.png, the picture that a product replaces.
 [group('generate')]

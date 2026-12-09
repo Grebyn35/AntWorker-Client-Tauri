@@ -17,7 +17,7 @@ ENV HOME=/home/tasks
 ENV PATH=/home/tasks/.cargo/bin:/home/tasks/node/bin:${PATH}
 # The directories that a run of the image may bring from the machine, made here so that they are
 # the user's own and not the system's.
-RUN mkdir -p /home/tasks/.cargo/registry /home/tasks/.cargo/git /home/tasks/.npm /home/tasks/.cache/tauri /home/tasks/pins
+RUN mkdir -p /home/tasks/.cargo/registry /home/tasks/.cargo/git /home/tasks/.npm /home/tasks/.cache/tauri /home/tasks/.cache/ms-playwright /home/tasks/pins
 WORKDIR /home/tasks/pins
 
 # rustup, at the version named here, whose installer is checked against the checksum that rustup

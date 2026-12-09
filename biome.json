@@ -2,7 +2,15 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["src/**", "tests/window/**", "index.html", "*.ts", "*.json", "!package-lock.json"]
+    "includes": [
+      "src/**",
+      "tests/window/**",
+      "tests/kit/**",
+      "index.html",
+      "*.ts",
+      "*.json",
+      "!package-lock.json"
+    ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
   "javascript": { "formatter": { "quoteStyle": "single" } },

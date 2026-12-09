@@ -9,7 +9,7 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 | Group | Holds |
 |---|---|
 | `develop` | Setting up a machine, running the app from the working tree, formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
-| `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, and `just ci`, which runs them all |
+| `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, the comparison of the components with the kit's previews, which `tests/kit/compare.ts` describes (ADR-0003), and `just ci`, which runs them all |
 | `generate` | What is made from other files of the repository: the app's icons, and the license notices |
 | `product` | What a product does once, at its start: its name, and the key of its updates ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
@@ -39,7 +39,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 
 - Rust, through rustup, which installs the toolchain that `rust-toolchain.toml` pins, and the Node.js that `.node-version` pins, with the npm that comes with it (CODE-01).
 - `just`, at the version that the `justfile` names.
-- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, the tools that unpack and pack the `.AppImage` again, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, and the driver of the system's webview. The `.AppImage` that `just build` and `just update-check` build carries files of the machine's system, which `tools/linux/appimage/files.txt` lists for Ubuntu 22.04: on another system, `just notices` fails where `dpkg-query` doesn't know a package of the list, or the machine holds no license file of it, and the build fails where `dpkg-query` lists no schema of a package that the list names for the compiled schemas (CODE-11).
+- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, the tools that unpack and pack the `.AppImage` again, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, the driver of the system's webview, and the libraries of the browser that `just kit-check` installs. The `.AppImage` that `just build` and `just update-check` build carries files of the machine's system, which `tools/linux/appimage/files.txt` lists for Ubuntu 22.04: on another system, `just notices` fails where `dpkg-query` doesn't know a package of the list, or the machine holds no license file of it, and the build fails where `dpkg-query` lists no schema of a package that the list names for the compiled schemas (CODE-11).
 - On Windows and on macOS, what Tauri's page of prerequisites names for the system, which the images of CI's runners hold: Microsoft's C++ build tools and the WebView2 runtime on Windows, and Xcode's command line tools on macOS.
 
 On such a machine, two tasks take a clone to the running app (OPS-02):
@@ -63,11 +63,11 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 
 | Job | Runs on | Tasks |
 |---|---|---|
-| Checks | Ubuntu 22.04 | `just checks`, `just advisories` |
+| Checks | Ubuntu 22.04 | `just checks`, `just advisories`, `just kit-check` |
 | Renamed copy | Ubuntu 22.04 | `just check-rename` |
 | Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just test`, `just app-test`, `just dev-check`, `just update-check` |
 
-`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check` and `just check-rename`.
+`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check`.
 
 In a run on `main`, the release job follows once these jobs have passed ([Releases](releases.md#what-the-run-does)).
 

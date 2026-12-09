@@ -29,6 +29,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: just checks
       - run: just advisories
+      - run: just kit-check
 
   renamed:
     name: Renamed copy

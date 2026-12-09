@@ -15,3 +15,5 @@ webkit2gtk-driver
 x11-utils
 xauth
 xvfb
+libnss3
+libasound2
