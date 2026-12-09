@@ -3,6 +3,8 @@ use std::cell::RefCell;
 use super::*;
 use crate::fixture::{Tree, owned};
 
+mod secrets;
+
 /// The build's settings, as the repository names them: a test that read the code's constant would
 /// pass where that is wrong (TEST-06).
 const SETTINGS: &str = "src-tauri/tauri.conf.json";
@@ -124,12 +126,19 @@ fn code_14_settings_that_are_no_json_fail_just_update_key_with_why() {
     );
 }
 
+/// What a secret was set to, as the stand-in keeps it.
+#[derive(Debug, PartialEq, Eq)]
+enum Given {
+    File(PathBuf),
+    Text(String),
+}
+
 /// A stand-in for GitHub's command line, which keeps what it was asked to set.
 struct Stand {
     signed_in: bool,
     /// The secret that it fails to set, where there is one.
     fails: Option<&'static str>,
-    asked: RefCell<Vec<(String, Option<PathBuf>)>>,
+    asked: RefCell<Vec<(String, Given)>>,
 }
 
 impl Stand {
@@ -147,10 +156,12 @@ impl Hub for Stand {
         self.signed_in
     }
 
-    fn set_secret(&self, name: &str, file: Option<&Path>) -> Result<(), String> {
-        self.asked
-            .borrow_mut()
-            .push((name.to_owned(), file.map(Path::to_path_buf)));
+    fn set_secret(&self, name: &str, value: Secret<'_>) -> Result<(), String> {
+        let given = match value {
+            Secret::File(file) => Given::File(file.to_path_buf()),
+            Secret::Text(text) => Given::Text(text.to_owned()),
+        };
+        self.asked.borrow_mut().push((name.to_owned(), given));
         if self.fails == Some(name) {
             Err("refused".to_owned())
         } else {
@@ -159,75 +170,67 @@ impl Hub for Stand {
     }
 }
 
-fn said(hub: &Stand, file: &Path) -> (bool, Vec<String>) {
+/// A stand-in for the person, who types each of its lines in turn, and then none.
+struct Person {
+    lines: RefCell<Vec<&'static str>>,
+}
+
+impl Person {
+    fn typing(lines: &[&'static str]) -> Self {
+        Self {
+            lines: RefCell::new(lines.iter().rev().copied().collect()),
+        }
+    }
+}
+
+impl Typing for Person {
+    fn password(&self, _asked: &str) -> Result<String, String> {
+        self.lines
+            .borrow_mut()
+            .pop()
+            .map(str::to_owned)
+            .ok_or_else(|| "no terminal".to_owned())
+    }
+}
+
+/// The password that fits [`fits`].
+const RIGHT: &str = "the right password";
+
+/// A stand-in for the check of a private half and its password against a public half: only
+/// [`RIGHT`] and an empty password fit, and only where the private half and the public half are
+/// given.
+fn fits(private: &str, password: &str, public: &str) -> Result<(), String> {
+    if !private.is_empty() && !public.is_empty() && (password == RIGHT || password.is_empty()) {
+        Ok(())
+    } else {
+        Err("the password doesn't open the private half".to_owned())
+    }
+}
+
+/// [`set_secrets`] through `hub`, with `person` typing, for a file of a private half: whether it
+/// set the secrets, and what it said.
+fn said_typing(hub: &Stand, person: &Person, file: &Path) -> (bool, Vec<String>) {
     let mut lines = Vec::new();
-    let set = set_secrets(hub, file, &mut |line| lines.push(line));
+    let through = Through {
+        hub,
+        typing: person,
+        fits: &fits,
+    };
+    let set = set_secrets(
+        &through,
+        file,
+        "the private half",
+        "the public half",
+        &mut |line| {
+            lines.push(line);
+        },
+    );
     (set, lines)
 }
 
-#[test]
-fn ops_05_the_private_half_is_set_from_the_file_and_then_the_password_from_what_is_typed() {
-    let hub = Stand::new(true, None);
-    let file = Path::new("/home/ada/com.acme.notes-updates.key");
-
-    let (set, lines) = said(&hub, file);
-
-    assert!(set);
-    assert_eq!(
-        *hub.asked.borrow(),
-        vec![
-            (KEY_SECRET.to_owned(), Some(file.to_path_buf())),
-            (PASSWORD_SECRET.to_owned(), None),
-        ]
-    );
-    let asks = lines
-        .iter()
-        .position(|line| line.contains("now asks for the key's password"))
-        .expect("the person is told before they are asked");
-    assert_eq!(lines.len(), asks + 2, "{lines:?}");
-}
-
-#[test]
-fn ops_05_without_the_command_line_signed_in_nothing_is_set_and_both_ways_are_said() {
-    let hub = Stand::new(false, None);
-
-    let (set, lines) = said(&hub, Path::new("/keys/notes.key"));
-
-    assert!(!set);
-    assert!(hub.asked.borrow().is_empty());
-    let all = lines.join("\n");
-    assert!(all.contains("just update-secrets"), "{all}");
-    assert!(
-        all.contains("/keys/notes.key") && all.contains(PASSWORD_SECRET),
-        "{all}"
-    );
-}
-
-#[test]
-fn ops_05_a_private_half_that_is_not_set_asks_for_no_password() {
-    let hub = Stand::new(true, Some(KEY_SECRET));
-
-    let (set, lines) = said(&hub, Path::new("/keys/notes.key"));
-
-    assert!(!set);
-    assert_eq!(hub.asked.borrow().len(), 1);
-    assert!(lines.join("\n").contains("is not set: refused"));
-}
-
-#[test]
-fn ops_05_a_password_that_is_not_set_is_said_with_the_way_to_try_again() {
-    let hub = Stand::new(true, Some(PASSWORD_SECRET));
-
-    let (set, lines) = said(&hub, Path::new("/keys/notes.key"));
-
-    assert!(!set);
-    assert_eq!(hub.asked.borrow().len(), 2);
-    let last = lines.join("\n");
-    assert!(
-        last.contains(&format!("{PASSWORD_SECRET} is not set")),
-        "{last}"
-    );
-    assert!(last.contains("just update-secrets"), "{last}");
+/// [`said_typing`], with the person typing [`RIGHT`].
+fn said(hub: &Stand, file: &Path) -> (bool, Vec<String>) {
+    said_typing(hub, &Person::typing(&[RIGHT]), file)
 }
 
 /// A repository whose settings hold `public`, and a directory with a private half's file in it,
@@ -308,9 +311,14 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
         let hub = Stand::new(true, None);
         let mut lines = Vec::new();
 
+        let person = Person::typing(&[RIGHT]);
         let made = make_through(
             &generate,
-            &hub,
+            &Through {
+                hub: &hub,
+                typing: &person,
+                fits: &fits,
+            },
             root.root(),
             &[],
             Some(home.root()),
@@ -322,7 +330,7 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
         let file = home.root().join("com.acme.notes-updates.key");
         assert_eq!(
             hub.asked.borrow()[0],
-            (KEY_SECRET.to_owned(), Some(file.clone()))
+            (KEY_SECRET.to_owned(), Given::File(file.clone()))
         );
         assert_eq!(hub.asked.borrow().len(), 2);
         let all = lines.join("\n");
@@ -339,7 +347,13 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
 }
 
 fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), String> {
-    secrets_through(hub, root, &owned(named), Some(home), &mut |_| {})
+    let person = Person::typing(&[RIGHT]);
+    let through = Through {
+        hub,
+        typing: &person,
+        fits: &fits,
+    };
+    secrets_through(&through, root, &owned(named), Some(home), &mut |_| {})
 }
 
 #[test]
@@ -349,7 +363,10 @@ fn ops_05_the_secrets_are_set_again_from_the_file_of_the_settings_key() {
         let hub = Stand::new(true, None);
 
         assert_eq!(again(&hub, root.root(), &[], home.root()), Ok(()));
-        assert_eq!(hub.asked.borrow()[0], (KEY_SECRET.to_owned(), Some(file)));
+        assert_eq!(
+            hub.asked.borrow()[0],
+            (KEY_SECRET.to_owned(), Given::File(file))
+        );
         assert_eq!(hub.asked.borrow().len(), 2);
     }
 }
@@ -409,76 +426,4 @@ fn ops_05_secrets_that_are_not_both_set_fail_the_task() {
     assert!(again(&Stand::new(false, None), root.root(), &[], home.root()).is_err());
     let hub = Stand::new(true, Some(PASSWORD_SECRET));
     assert!(again(&hub, root.root(), &[], home.root()).is_err());
-}
-
-#[test]
-fn ops_05_a_folder_inside_a_git_checkout_is_told_from_one_that_git_finds_in_none() {
-    let checkout = Tree::empty();
-    checkout.git(&["init", "--quiet"]).make_dir("keys");
-    let inside = checkout.root().join("keys");
-    let bare = Tree::empty();
-    bare.git(&["init", "--quiet", "--bare"]);
-    let plain = Tree::empty();
-    plain.make_dir("keys");
-    // Git looks no higher than the folder of the test, whatever holds it on this machine.
-    let mut below_the_test = Command::new("git");
-    below_the_test.env("GIT_CEILING_DIRECTORIES", plain.root());
-
-    let around = checkout_around(&inside)
-        .expect("git runs")
-        .expect("the folder is inside a checkout");
-    let elsewhere = checkout_around(bare.root());
-    let in_its_repository = checkout_around(&checkout.root().join(".git"));
-    let in_none = checkout_found(below_the_test, &plain.root().join("keys"));
-
-    let named = Path::new(&around)
-        .canonicalize()
-        .expect("the checkout's root");
-    assert_eq!(
-        named,
-        checkout.root().canonicalize().expect("the directory")
-    );
-    assert_eq!(elsewhere, Ok(None));
-    assert_eq!(in_its_repository, Ok(None));
-    assert_eq!(in_none, Ok(None));
-}
-
-#[test]
-fn ops_05_of_a_folder_where_git_says_neither_that_a_checkout_holds_it_nor_that_none_does_it_is_not_known()
- {
-    let owned_by_another = Tree::empty();
-    owned_by_another.git(&["init", "--quiet"]);
-    let mut git = Command::new("git");
-    git.env("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1");
-    let broken = Tree::empty();
-    broken.write(".git", "no checkout's file\n");
-
-    let refused = checkout_found(git, owned_by_another.root());
-    let unread = checkout_around(broken.root());
-
-    let refused = refused.expect_err("git refuses a checkout that another account owns");
-    assert!(refused.contains("dubious ownership"), "{refused}");
-    let unread = unread.expect_err("git reads no checkout");
-    assert!(unread.starts_with("git, run in "), "{unread}");
-    let said = checkout_said(broken.root()).unwrap_or_default();
-    assert!(
-        said.starts_with(
-            "Mind: whether the file is inside a git checkout is not known, since git, run in "
-        ),
-        "{said}"
-    );
-}
-
-#[test]
-fn ops_05_of_a_folder_where_git_cant_run_it_is_said_that_its_checkout_is_not_known() {
-    let tree = Tree::empty();
-    let gone = tree.root().join("gone");
-
-    let said = checkout_said(&gone).unwrap_or_default();
-
-    assert!(
-        said.starts_with("Mind: whether the file is inside a git checkout is not known, since git can't be run in "),
-        "{said}"
-    );
-    assert!(said.contains(&gone.display().to_string()), "{said}");
 }

@@ -14,10 +14,13 @@ publish = false
 test-support = { path = "tests/support" }
 
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
-# Signs what a test serves as an update, with a key of the test's own (TEST-03).
+# Signs what a test serves as an update, with a key of the test's own (TEST-03), and opens a
+# private half for the check of the key's secrets (OPS-05).
 minisign = { version = "0.10.0", default-features = false }
 # Checks a package's signature as the updater does, before a release is published (OPS-03).
 minisign-verify = { version = "0.3.0", default-features = false }
+# Reads the key's password without showing it, for the check of the key's secrets (OPS-05).
+rpassword = { version = "7.5.5", default-features = false }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 # Tauri's default features but `dynamic-acl`, which compiles the functions that add a grant
@@ -37,6 +40,18 @@ tokio = { version = "1.54.1", default-features = false }
 # `CARGO_PROFILE_DEV_DEBUG=full` builds with it.
 [profile.dev]
 debug = "line-tables-only"
+
+# The check of the key of the updates opens a private half through scrypt (OPS-05), which runs
+# many times slower where it is built unoptimized, as development builds and the tests' are:
+# its crates are optimized in them too.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3
+
+[profile.dev.package.pbkdf2]
+opt-level = 3
 
 [workspace.lints.rust]
 missing_docs = "deny"

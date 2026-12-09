@@ -24,7 +24,8 @@ The task runs the command line of Tauri that the repository pins, which asks for
 
 - leaves the private half in a file of the person's home directory, named for the product's identifier, as `com.acme.notes-updates.key` is, and the public half in the file of that name with `.pub` after it. `just update-key <file>` names another file for the private half;
 - writes the public half into `src-tauri/tauri.conf.json`, as `plugins.updater.pubkey`;
-- sets the repository's two secrets on GitHub, where GitHub's command line, `gh`, is on the machine and signed in: `TAURI_SIGNING_PRIVATE_KEY` from the file, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the password, which that command line asks for once more. The release job reads the two from there ([Releases](releases.md));
+- asks for the password once more, hiding what is typed, and checks it before it sets anything: the password has to open the file, and the file has to be the private half of the public half that it wrote into the settings. Where either fails, it says which, and asks again, three times at most;
+- sets the repository's two secrets on GitHub, where GitHub's command line, `gh`, is on the machine and signed in: `TAURI_SIGNING_PRIVATE_KEY` from the file, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the password, exactly as typed. Where the key was given no password, it sets the first alone. The release job reads the two from there ([Releases](releases.md));
 - says where the file is, and where it is inside a git checkout, says that too, or, where git can't tell, as in a checkout that another account owns, that this is not known (OPS-05).
 
 It refuses, and makes no key, where the settings hold a public half already, where the file is there already, or where it is inside the repository (SEC-14).
@@ -40,7 +41,7 @@ Where the task set no secret, since `gh` was not there or not signed in, its own
 just update-secrets
 ```
 
-It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. The two can also be set by hand, in the repository's settings on GitHub, under Secrets and variables, Actions: the text of the file of the private half, the one whose name doesn't end with `.pub`, as `TAURI_SIGNING_PRIVATE_KEY`, and the password that the key was given as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The file of the public half is no secret: its text is in the settings already.
+It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. It asks for the password and checks it as `just update-key` does before it sets anything. The two can also be set by hand, in the repository's settings on GitHub, under Secrets and variables, Actions: the text of the file of the private half, the one whose name doesn't end with `.pub`, as `TAURI_SIGNING_PRIVATE_KEY`, and the password that the key was given as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The file of the public half is no secret: its text is in the settings already.
 
 `just release`, with a version, refuses while the settings hold no public half, and the run of CI fails while the secrets hold no private one, where a commit asks it for a release (OPS-03, [Releases](releases.md#when-a-release-fails)).
 

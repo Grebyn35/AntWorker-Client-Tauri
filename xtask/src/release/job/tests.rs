@@ -32,6 +32,7 @@ fn asked<'a>(releases: &'a [Version], subjects: &'a [String]) -> Run<'a> {
         changelog: CHANGELOG,
         key: true,
         private_key: true,
+        misfit: None,
     }
 }
 
@@ -172,6 +173,53 @@ fn ops_03_a_release_asked_for_without_a_half_of_the_key_fails_the_run() {
         ..asked(&releases, &subjects)
     };
     assert!(decision(&no_private).unwrap_err().contains(PRIVATE_KEY));
+}
+
+#[test]
+fn ops_03_a_private_half_that_doesnt_fit_the_settings_key_is_a_misfit_and_a_missing_half_is_none() {
+    let with_key = r#"{"plugins": {"updater": {"pubkey": "dGhlIHB1YmxpYyBoYWxm"}}}"#;
+    let without_key = r#"{"plugins": {"updater": {"pubkey": " "}}}"#;
+
+    let no_key = misfit(Some("bm8ga2V5"), "", with_key).expect("read");
+    let no_private = misfit(None, "", with_key).expect("read");
+    let no_public = misfit(Some("bm8ga2V5"), "", without_key).expect("read");
+    let unread = misfit(Some("bm8ga2V5"), "", "no settings").unwrap_err();
+
+    assert!(
+        no_key.as_deref().is_some_and(|why| why.contains("no key")),
+        "{no_key:?}"
+    );
+    assert_eq!(no_private, None);
+    assert_eq!(no_public, None);
+    assert!(unread.contains("tauri.conf.json"), "{unread}");
+}
+
+#[test]
+fn ops_03_a_release_asked_for_with_secrets_that_dont_fit_the_settings_key_fails_the_run() {
+    let releases = [v("1.4.0-rc.1")];
+    let asking = owned(&["Release 1.4.0-rc.2"]);
+    let not_asking = owned(&["Another change"]);
+    let why = "the password doesn't open the private half";
+
+    let failed = decision(&Run {
+        misfit: Some(why),
+        ..asked(&releases, &asking)
+    })
+    .unwrap_err();
+    let not_asked = decision(&Run {
+        misfit: Some(why),
+        ..asked(&releases, &not_asking)
+    });
+
+    assert!(
+        failed.contains(why) && failed.contains("TAURI_SIGNING_PRIVATE_KEY_PASSWORD"),
+        "{failed}"
+    );
+    assert!(failed.contains("docs/operations/updates.md"), "{failed}");
+    assert!(
+        matches!(not_asked, Ok(Decision::Nothing(_))),
+        "{not_asked:?}"
+    );
 }
 
 /// A directory with a package of each platform of [`PLATFORMS`], signed by `key` for `version`,

@@ -4866,7 +4866,9 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "minisign",
  "minisign-verify",
+ "rpassword",
  "serde_json",
  "tempfile",
  "test-support",

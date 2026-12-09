@@ -3,12 +3,19 @@
 //! `docs/operations/updates.md` says when, and what follows.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
 use crate::builds::{read, tauri};
+
+mod checkout;
+mod fit;
+
+use checkout::checkout_said;
+pub use fit::fits;
 
 /// The build's settings, from the root.
 const SETTINGS: &str = "src-tauri/tauri.conf.json";
@@ -20,24 +27,67 @@ const NO_PUBLIC_HALF: &str = r#""pubkey": """#;
 pub const KEY_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY";
 
 /// The secret of the repository that holds the password of the private half.
-const PASSWORD_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
+pub const PASSWORD_SECRET: &str = "TAURI_SIGNING_PRIVATE_KEY_PASSWORD";
 
 /// What follows the settings' identifier in the name of the file that a task takes for the
 /// private half where none is named.
 const FILE_ENDS: &str = "-updates.key";
+
+/// The times that the tasks ask for the key's password before they set nothing.
+const TRIES: usize = 3;
+
+/// What a secret is set to.
+#[derive(Debug, Clone, Copy)]
+pub enum Secret<'a> {
+    /// What a file holds.
+    File(&'a Path),
+    /// A text.
+    Text(&'a str),
+}
 
 /// GitHub's command line, as far as the tasks use it. A test stands in for it.
 pub trait Hub {
     /// Whether the command line is on this machine, and signed in.
     fn signed_in(&self) -> bool;
 
-    /// Sets the repository's secret `name`: to what `file` holds, or, where `file` is none, to
-    /// what the person types when the command line asks.
+    /// Sets the repository's secret `name` to `value`, which the command line reads from its
+    /// standard input.
     ///
     /// # Errors
     ///
     /// Fails, with how the command line ended, where it sets no secret.
-    fn set_secret(&self, name: &str, file: Option<&Path>) -> Result<(), String>;
+    fn set_secret(&self, name: &str, value: Secret<'_>) -> Result<(), String>;
+}
+
+/// What the person types, as far as the tasks ask. A test stands in for it.
+pub trait Typing {
+    /// Asks for the key's password with `asked`, hides what the person types, and gives the line
+    /// without its end.
+    ///
+    /// # Errors
+    ///
+    /// Fails where no line can be read, as where no terminal is there to type into.
+    fn password(&self, asked: &str) -> Result<String, String>;
+}
+
+/// What setting the secrets goes through. A test stands in for each.
+pub struct Through<'a> {
+    /// GitHub's command line.
+    pub hub: &'a dyn Hub,
+    /// What the person types.
+    pub typing: &'a dyn Typing,
+    /// Whether a private half's text, with a password, fits a public half ([`fit::fits`]).
+    pub fits: &'a dyn Fn(&str, &str, &str) -> Result<(), String>,
+}
+
+/// The terminal that the task runs in.
+struct Terminal;
+
+impl Typing for Terminal {
+    fn password(&self, asked: &str) -> Result<String, String> {
+        rpassword::prompt_password(asked)
+            .map_err(|error| format!("the password can't be read: {error}"))
+    }
 }
 
 /// The command line `gh`, run in the repository, whose remote names the repository on GitHub.
@@ -56,15 +106,33 @@ impl Hub for Gh<'_> {
             .is_ok_and(|status| status.success())
     }
 
-    fn set_secret(&self, name: &str, file: Option<&Path>) -> Result<(), String> {
+    fn set_secret(&self, name: &str, value: Secret<'_>) -> Result<(), String> {
         let mut command = Command::new("gh");
         command.args(["secret", "set", name]).current_dir(self.root);
-        if let Some(file) = file {
-            let value =
-                fs::File::open(file).map_err(|error| format!("{}: {error}", file.display()))?;
-            command.stdin(Stdio::from(value));
-        }
-        let status = command.status().map_err(|error| format!("gh: {error}"))?;
+        let status = match value {
+            Secret::File(file) => {
+                let read =
+                    fs::File::open(file).map_err(|error| format!("{}: {error}", file.display()))?;
+                command
+                    .stdin(Stdio::from(read))
+                    .status()
+                    .map_err(|error| format!("gh: {error}"))?
+            }
+            Secret::Text(text) => {
+                let mut running = command
+                    .stdin(Stdio::piped())
+                    .spawn()
+                    .map_err(|error| format!("gh: {error}"))?;
+                // The input ends where it is dropped, at the end of this block.
+                running
+                    .stdin
+                    .take()
+                    .ok_or("gh: no standard input")?
+                    .write_all(text.as_bytes())
+                    .map_err(|error| format!("gh: {error}"))?;
+                running.wait().map_err(|error| format!("gh: {error}"))?
+            }
+        };
         if status.success() {
             Ok(())
         } else {
@@ -103,89 +171,57 @@ fn file_named(
     }
 }
 
-/// What git writes, in English, where it ends otherwise and finds no work tree of a checkout
-/// around the folder that it runs in: no repository holds the folder, or the folder is a bare
-/// repository, a repository's own directory, such as a checkout's `.git`, or inside one.
-const NO_CHECKOUT: [&str; 2] = [
-    "not a git repository (or any of the parent directories)",
-    "this operation must be run in a work tree",
-];
-
-/// The root of the work tree of the git checkout that holds `folder`, as git, run in `folder`,
-/// names it (`git rev-parse --show-toplevel`), where git ends well, and none where git ends
-/// otherwise and writes a text of [`NO_CHECKOUT`]. Git runs as [`checkout_found`] says.
+/// Sets the repository's two secrets through `through.hub`, once the key's password fits: it
+/// asks `through.typing` for the password, up to [`TRIES`] times, until `through.fits` takes it
+/// with `private`, the text of `file`, and `public`, the settings' public half. It then sets
+/// [`KEY_SECRET`] to what `file` holds, and [`PASSWORD_SECRET`] to that password, as typed. It
+/// gives `say` a line before each thing that the person does or needs to know, and answers
+/// whether the secrets are set.
 ///
-/// # Errors
-///
-/// Fails, naming `folder` and why, where git can't be run in `folder`, as where git is not on
-/// this machine or `folder` is not there, and where git ends otherwise and writes no text of
-/// [`NO_CHECKOUT`], as in a checkout that another account owns, with the first line that git
-/// wrote.
-fn checkout_around(folder: &Path) -> Result<Option<String>, String> {
-    checkout_found(Command::new("git"), folder)
-}
-
-/// What [`checkout_around`] gives, with `git` as the command of git. Git writes in English
-/// (`LC_ALL=C`), reads none of the settings of the machine or of the person, and none that the
-/// environment gives it, takes no repository or work tree that the environment names, so that
-/// the answer is the same whatever they say, and looks for a checkout past the end of a file
-/// system too.
-fn checkout_found(mut git: Command, folder: &Path) -> Result<Option<String>, String> {
-    let output = git
-        .args(["rev-parse", "--show-toplevel"])
-        .env("LC_ALL", "C")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env_remove("GIT_CONFIG_COUNT")
-        .env_remove("GIT_CONFIG_PARAMETERS")
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env("GIT_DISCOVERY_ACROSS_FILESYSTEM", "1")
-        .current_dir(folder)
-        .output()
-        .map_err(|error| format!("git can't be run in {}: {error}", folder.display()))?;
-    if output.status.success() {
-        return Ok(Some(
-            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
-        ));
-    }
-    let written = String::from_utf8_lossy(&output.stderr);
-    if NO_CHECKOUT.iter().any(|text| written.contains(text)) {
-        return Ok(None);
-    }
-    Err(format!(
-        "git, run in {}, says: {}",
-        folder.display(),
-        written.lines().next().unwrap_or_default().trim()
-    ))
-}
-
-/// What `update-key` says of the git checkout around `folder`, the folder of the private half:
-/// that the file is inside it, where [`checkout_around`] names one; that whether the file is
-/// inside one is not known, where [`checkout_around`] fails; and nothing where it names none.
-fn checkout_said(folder: &Path) -> Option<String> {
-    match checkout_around(folder) {
-        Ok(Some(checkout)) => Some(format!(
-            "Mind: the file is inside a git checkout, {checkout}. Take it out of there before anything adds it to that repository."
-        )),
-        Ok(None) => None,
-        Err(failed) => Some(format!(
-            "Mind: whether the file is inside a git checkout is not known, since {failed}. Where it is, take it out of there before anything adds it to that repository."
-        )),
-    }
-}
-
-/// Sets the repository's two secrets through `hub`: [`KEY_SECRET`] to what `file` holds, and then
-/// [`PASSWORD_SECRET`] to what the person types. It gives `say` a line before each thing that
-/// the person does or needs to know, and answers whether both secrets are set.
-///
-/// Where `hub` is not signed in, it sets nothing, and says both ways to set the two. Where the
-/// first secret is not set, it doesn't ask for the second.
-pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> bool {
+/// It sets nothing where no password is read or none of [`TRIES`] fits, and where `hub` is not
+/// signed in, it says both ways to set the two. Where the first secret is not set, it doesn't set
+/// the second. Where the password that fits is empty, it sets [`KEY_SECRET`] alone, and says that
+/// the repository needs no [`PASSWORD_SECRET`].
+pub fn set_secrets(
+    through: &Through<'_>,
+    file: &Path,
+    private: &str,
+    public: &str,
+    say: &mut dyn FnMut(String),
+) -> bool {
+    let hub = through.hub;
     let by_hand = format!(
-        "By hand, on GitHub, in the repository's settings: the text of {} as the secret {KEY_SECRET}, and the key's password as {PASSWORD_SECRET}.",
+        "By hand, on GitHub, in the repository's settings, under Secrets and variables, Actions: the text of {} as the secret {KEY_SECRET}, and the key's password as {PASSWORD_SECRET}.",
         file.display()
     );
+    say(format!(
+        "Type the key's password: it is checked against {} and the public half in {SETTINGS} before anything is set. What you type is hidden.",
+        file.display()
+    ));
+    let mut fitting = None;
+    for _ in 0..TRIES {
+        let typed = match through.typing.password("The key's password: ") {
+            Ok(typed) => typed,
+            Err(failed) => {
+                say(format!("Nothing is set: {failed}."));
+                return false;
+            }
+        };
+        match (through.fits)(private, &typed, public) {
+            Ok(()) => {
+                fitting = Some(typed);
+                break;
+            }
+            Err(why) => say(format!("That doesn't fit: {why}.")),
+        }
+    }
+    let Some(password) = fitting else {
+        say(format!(
+            "Nothing is set: none of the {TRIES} passwords fits the key. Run the task again with the password that the key was given."
+        ));
+        return false;
+    };
+    say("The password fits the key.".to_owned());
     if !hub.signed_in() {
         say(
             "GitHub's command line, `gh`, is not on this machine, or not signed in, so the repository's two secrets are not set.".to_owned(),
@@ -194,7 +230,7 @@ pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> b
         say(by_hand);
         return false;
     }
-    if let Err(failed) = hub.set_secret(KEY_SECRET, Some(file)) {
+    if let Err(failed) = hub.set_secret(KEY_SECRET, Secret::File(file)) {
         say(format!(
             "The secret {KEY_SECRET} is not set: {failed}. `just update-secrets` tries again."
         ));
@@ -204,10 +240,13 @@ pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> b
     say(format!(
         "The repository's secret {KEY_SECRET} is the private half now."
     ));
-    say(format!(
-        "GitHub's command line now asks for the key's password, to keep it as {PASSWORD_SECRET}: type the password that the key was given."
-    ));
-    if let Err(failed) = hub.set_secret(PASSWORD_SECRET, None) {
+    if password.is_empty() {
+        say(format!(
+            "The key has no password, so the repository needs no {PASSWORD_SECRET}: where it holds one, delete it in its settings, since the build then reads an empty password."
+        ));
+        return true;
+    }
+    if let Err(failed) = hub.set_secret(PASSWORD_SECRET, Secret::Text(&password)) {
         say(format!(
             "The secret {PASSWORD_SECRET} is not set: {failed}. `just update-secrets` tries again."
         ));
@@ -231,13 +270,17 @@ pub fn set_secrets(hub: &dyn Hub, file: &Path, say: &mut dyn FnMut(String)) -> b
 /// `"pubkey": ""` once, as where they hold a public half already, where [`file_named`] fails,
 /// where [`outside`] fails, as where the folder of the file is inside the repository or isn't
 /// there, and where the file is there already. Fails, too, where Tauri's command line fails, and after it has
-/// made the key, where the file with `.pub` after its name can't be read or the settings can't
-/// be written.
+/// made the key, where the file or the file with `.pub` after its name can't be read, or the
+/// settings can't be written.
 pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
     let mut say = |line: String| crate::output::print(&[line]);
     make_through(
         &|file| tauri(root, &["signer", "generate", "--write-keys"], &[file], &[]),
-        &Gh { root },
+        &Through {
+            hub: &Gh { root },
+            typing: &Terminal,
+            fits: &fit::fits,
+        },
         root,
         arguments,
         std::env::home_dir().as_deref(),
@@ -247,10 +290,10 @@ pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
 
 /// [`make`], with `generate` in the place of Tauri's command line, which writes the private half
 /// to the file that it is given and the public half to the file of that name with `.pub` after
-/// it, through `hub`, and with `home` as the person's home directory.
+/// it, through `through`, and with `home` as the person's home directory.
 fn make_through(
     generate: &dyn Fn(&Path) -> Result<(), String>,
-    hub: &dyn Hub,
+    through: &Through<'_>,
     root: &Path,
     arguments: &[String],
     home: Option<&Path>,
@@ -276,7 +319,8 @@ fn make_through(
     say(format!(
         "The key is made. Its public half is in {SETTINGS} now: commit that file, and push it."
     ));
-    set_secrets(hub, &file, say);
+    let private = read(&file)?;
+    set_secrets(through, &file, &private, public.trim(), say);
     say(String::new());
     say(format!("The private half is {}.", file.display()));
     say(
@@ -300,11 +344,16 @@ fn make_through(
 /// Fails, and sets nothing, where the settings can't be read, where [`file_named`] fails, where
 /// the settings are no JSON or hold no public half, where the file is not there, and where the
 /// file with `.pub` after its name is there and can't be read or holds another public half than
-/// the settings. Fails, too, where a secret is not set.
+/// the settings, and where the file can't be read. Fails, too, where a secret is not set, as where
+/// no password fits ([`set_secrets`]).
 pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
     let mut say = |line: String| crate::output::print(&[line]);
     secrets_through(
-        &Gh { root },
+        &Through {
+            hub: &Gh { root },
+            typing: &Terminal,
+            fits: &fit::fits,
+        },
         root,
         arguments,
         std::env::home_dir().as_deref(),
@@ -312,9 +361,9 @@ pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
     )
 }
 
-/// [`secrets`], through `hub`, with `home` as the person's home directory.
+/// [`secrets`], through `through`, with `home` as the person's home directory.
 fn secrets_through(
-    hub: &dyn Hub,
+    through: &Through<'_>,
     root: &Path,
     arguments: &[String],
     home: Option<&Path>,
@@ -347,7 +396,8 @@ fn secrets_through(
             file.display()
         ));
     }
-    if set_secrets(hub, &file, say) {
+    let private = read(&file)?;
+    if set_secrets(through, &file, &private, &held, say) {
         Ok(())
     } else {
         Err("the repository's two secrets are not both set".to_owned())

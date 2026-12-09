@@ -31,6 +31,9 @@ const PLATFORMS: [&str; 4] = [
 /// The secret that holds the private half of the key of the updates.
 const PRIVATE_KEY: &str = crate::key::KEY_SECRET;
 
+/// The secret that holds the password of the private half.
+const PASSWORD: &str = crate::key::PASSWORD_SECRET;
+
 /// The version of the app, as the text of [`MANIFEST`] holds it ([`super::manifest_version`]).
 ///
 /// # Errors
@@ -94,6 +97,9 @@ pub struct Run<'a> {
     pub key: bool,
     /// Whether the run's environment holds the private half.
     pub private_key: bool,
+    /// Where the private half of the run's environment, opened with its password, doesn't fit the
+    /// settings' public half, why ([`crate::key::fits`]).
+    pub misfit: Option<&'a str>,
 }
 
 /// Decides whether `run` releases the manifest's version. It releases nothing where the run is
@@ -106,7 +112,8 @@ pub struct Run<'a> {
 /// Fails, with what to do, where a commit of `run.subjects` asks for the version and it can't be
 /// released: it comes before the latest release, whether a release has it or not, it is a final
 /// release whose section the changelog lacks, or whose section lacks its upgrade notes
-/// ([`notes::lacks`]), or a half of the key of the updates is missing.
+/// ([`notes::lacks`]), or a half of the key of the updates is missing, or the private half, with
+/// its password, doesn't fit the public half (`run.misfit`).
 pub fn decision(run: &Run) -> Result<Decision, String> {
     let nothing = |why: String| Ok(Decision::Nothing(why));
     if run.git_ref != format!("refs/heads/{MAIN}") {
@@ -160,6 +167,11 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
             "The repository's secrets hold no {PRIVATE_KEY}, so {version} isn't released. Put the private half of the key there, as docs/operations/updates.md says, and run this run's failed jobs again."
         ));
     }
+    if let Some(why) = run.misfit {
+        return Err(format!(
+            "The repository's secrets {PRIVATE_KEY} and {PASSWORD} don't fit the public half in {SETTINGS}: {why}. So {version} isn't released. Set the two again from the key's file and its password, as docs/operations/updates.md says, and run this run's failed jobs again."
+        ));
+    }
     Ok(Decision::Release(version))
 }
 
@@ -171,21 +183,26 @@ pub fn decision(run: &Run) -> Result<Decision, String> {
 /// # Errors
 ///
 /// Fails where [`decision`] does, where the environment holds no `GITHUB_REF`, where what it
-/// holds as `GITHUB_REF`, [`PRIVATE_KEY`] or `GITHUB_OUTPUT` is no Unicode ([`secret`]), where
+/// holds as `GITHUB_REF`, [`PRIVATE_KEY`] or `GITHUB_OUTPUT` is no Unicode ([`secret`]), or as
+/// [`PASSWORD`] ([`password`]), where
 /// the settings are no JSON ([`super::holds_key`]), and where git or a file fails, as where
 /// [`add_output`] does.
 pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let git_ref = secret("GITHUB_REF")?.ok_or("GITHUB_REF names no ref: a run of CI sets it")?;
     let (releases, subjects) = super::released(root)?;
     let manifest = read(&root.join(MANIFEST))?;
+    let settings = read(&root.join(SETTINGS))?;
+    let private_key = secret(PRIVATE_KEY)?;
+    let misfit = misfit(private_key.as_deref(), &password()?, &settings)?;
     let decided = decision(&Run {
         git_ref: &git_ref,
         version: super::manifest_version(&manifest),
         releases: &releases,
         subjects: &subjects,
         changelog: &read(&root.join(notes::CHANGELOG))?,
-        key: super::holds_key(&read(&root.join(SETTINGS))?)?,
-        private_key: secret(PRIVATE_KEY)?.is_some(),
+        key: super::holds_key(&settings)?,
+        private_key: private_key.is_some(),
+        misfit: misfit.as_deref(),
     })?;
     let (said, version) = match decided {
         Decision::Nothing(why) => (format!("{why} This run releases nothing."), String::new()),
@@ -198,6 +215,43 @@ pub fn ready(root: &Path, _arguments: &[String]) -> Result<(), String> {
         add_output(Path::new(&output), &version)?;
     }
     Ok(())
+}
+
+/// Why `private`, the private half that the environment holds where it holds one, opened with
+/// `password`, doesn't fit the public half of `settings`, the text of the build's settings
+/// ([`crate::key::fits`]). None where it fits, and where either half is not there.
+///
+/// # Errors
+///
+/// Fails, naming the settings, where they are no JSON.
+fn misfit(private: Option<&str>, password: &str, settings: &str) -> Result<Option<String>, String> {
+    let settings: Value =
+        serde_json::from_str(settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
+    let public = settings["plugins"]["updater"]["pubkey"]
+        .as_str()
+        .unwrap_or_default();
+    match private {
+        Some(private) if !public.trim().is_empty() => {
+            Ok(crate::key::fits(private, password, public).err())
+        }
+        _ => Ok(None),
+    }
+}
+
+/// What the environment holds as [`PASSWORD`], as it holds it, or an empty password where it
+/// holds none, which is how Tauri's build reads it.
+///
+/// # Errors
+///
+/// Fails where it is no Unicode.
+fn password() -> Result<String, String> {
+    env::var_os(PASSWORD)
+        .map(OsString::into_string)
+        .transpose()
+        .map_err(|_| {
+            format!("{PASSWORD} holds a value that is no Unicode, which the task can't read")
+        })
+        .map(Option::unwrap_or_default)
 }
 
 /// Adds the line `version=` and `version` at the end of the file `output`, which it makes where
