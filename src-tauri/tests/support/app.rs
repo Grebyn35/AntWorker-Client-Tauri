@@ -238,10 +238,7 @@ pub fn build_with_updater(updater: Value) -> (bool, PathBuf, Kept) {
     let apart = NO_PANIC_ON_PURPOSE
         .read()
         .unwrap_or_else(PoisonError::into_inner);
-    let mut prepared = prepare(Start {
-        installed: false,
-        ..Start::default()
-    });
+    let mut prepared = prepare(quiet());
     prepared
         .context
         .config_mut()
@@ -356,11 +353,22 @@ pub const NEWER_VERSION: &str = "999.0.0";
 
 /// A release of [`NEWER_VERSION`] whose package is `package`, signed for that version with `key`.
 pub fn newer(key: &SigningKey, package: &[u8]) -> Offer {
+    release(key, NEWER_VERSION, package)
+}
+
+/// A release of `version` whose package is `package`, signed for that version with `key`.
+pub fn release(key: &SigningKey, version: &str, package: &[u8]) -> Offer {
     Offer::Release {
-        version: NEWER_VERSION.into(),
+        version: version.into(),
         package: package.to_vec(),
-        signature: key.sign(package, NEWER_VERSION),
+        signature: key.sign(package, version),
     }
+}
+
+/// Sends the shell of `started` a line of the window's logger whose event is `event`.
+pub fn send_line(started: &Started, event: &str) {
+    let line = json!({ "line": { "level": "info", "event": event, "values": {} } });
+    assert_eq!(started.command("log", line), Ok(Value::Null));
 }
 
 /// Waits until `look` gives something, and gives it.

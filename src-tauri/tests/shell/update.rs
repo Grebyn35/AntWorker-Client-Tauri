@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
-use crate::support::{NEWER_VERSION, Start, Started, newer, start, wait_for};
+use crate::support::{NEWER_VERSION, Start, Started, newer, release, send_line, start, wait_for};
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
 const PACKAGE: &[u8] = b"the package of a newer version";
@@ -56,8 +56,7 @@ fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_th
 /// sent after it is there.
 fn assert_asks_for_none_and_says_so_once(started: &Started) {
     started.wait_for_line("update.unavailable");
-    let after = json!({ "line": { "level": "info", "event": "window.after", "values": {} } });
-    assert_eq!(started.command("log", after), Ok(Value::Null));
+    send_line(started, "window.after");
     started.wait_for_line("window.after");
 
     let said: Vec<Value> = started
@@ -166,11 +165,9 @@ fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downl
     started.device.wait_until_shell_waits();
     let messages = started.messages("update_ready");
     let newest = "999.1.0";
-    started.updates.offer(Offer::Release {
-        version: newest.into(),
-        package: PACKAGE.to_vec(),
-        signature: started.key.sign(PACKAGE, newest),
-    });
+    started
+        .updates
+        .offer(release(&started.key, newest, PACKAGE));
 
     started.device.pass_the_wait();
 
@@ -188,11 +185,7 @@ fn shell_012_a_version_that_is_not_newer_is_not_downloaded() {
     let started = start(Start::default());
     started.device.wait_until_shell_waits();
     let same = started.version();
-    started.updates.offer(Offer::Release {
-        version: same.clone(),
-        package: PACKAGE.to_vec(),
-        signature: started.key.sign(PACKAGE, &same),
-    });
+    started.updates.offer(release(&started.key, &same, PACKAGE));
 
     started.device.pass_the_wait();
     started.updates.wait_until_asked_for_newest(2);

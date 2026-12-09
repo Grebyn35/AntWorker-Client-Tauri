@@ -3,7 +3,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Start, Started, build_with_updater, quiet, start, start_alone, wait_for, wait_for_start,
+    Start, Started, build_with_updater, quiet, send_line, start, start_alone, wait_for,
+    wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -71,12 +72,6 @@ fn events_printed(started: &Started, count: usize) -> Vec<Value> {
             serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
         })
         .collect()
-}
-
-/// Sends the shell a line of the window's logger whose event is `event`.
-fn send_line(started: &Started, event: &str) {
-    let line = json!({ "line": { "level": "info", "event": event, "values": {} } });
-    assert_eq!(started.command("log", line), Ok(Value::Null));
 }
 
 #[test]

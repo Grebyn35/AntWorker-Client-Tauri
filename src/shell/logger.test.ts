@@ -6,7 +6,7 @@ import { write } from './logger';
 afterEach(removeStandInShell);
 
 // The first line that the window gives the log is that of its start (SHELL-018), so each test
-// reads the lines after it.
+// but the last reads the lines after it.
 
 test('shell_010_an_error_that_nothing_caught_is_a_line_with_its_kind_and_its_place', async () => {
   const { shell, page } = startOnStandIn(start);
@@ -70,34 +70,6 @@ test('shell_010_a_rejection_with_what_is_no_error_is_a_line_with_its_type', asyn
   ]);
 });
 
-test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', async () => {
-  const shell = new StandInShell();
-  shell.answer('log', () => null);
-  // The page holds no element for the app, so the window's composition file throws.
-  document.body.replaceChildren();
-
-  const thrown = await import('../main').then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(thrown).toEqual(new Error('the page has no element for the app'));
-  await shell.sentTimes('log', 1);
-  window.dispatchEvent(
-    new ErrorEvent('error', {
-      error: thrown,
-      filename: 'tauri://localhost/assets/index-C7f.js',
-      lineno: 1,
-      colno: 2,
-    }),
-  );
-  await shell.sentTimes('log', 2);
-  expect(shell.inputsOf('log')).toEqual([
-    { line: { level: 'info', event: 'window.started', values: {} } },
-    { line: { level: 'error', event: 'window.error', values: { name: 'Error', at: 'index-C7f.js:1:2' } } },
-  ]);
-});
-
 test('shell_009_the_windows_logger_cuts_each_value_of_257_characters_or_more_to_256', async () => {
   const { shell } = startOnStandIn(start);
   await shell.sentTimes('log', 1);
@@ -124,4 +96,34 @@ test('shell_009_the_windows_logger_keeps_a_value_of_256_characters_whole', async
   expect(shell.inputsOf('log')[1]).toEqual({
     line: { level: 'info', event: 'window.long', values: { text: 'x'.repeat(256) } },
   });
+});
+
+// The composition file starts the area in the page that the file's tests share, so this test is the
+// file's last: the area's handlers of errors stay on that page.
+test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', async () => {
+  const shell = new StandInShell();
+  shell.answer('log', () => null);
+  // The page holds no element for the app, so the window's composition file throws.
+  document.body.replaceChildren();
+
+  const thrown = await import('../main').then(
+    () => null,
+    (error: unknown) => error,
+  );
+
+  expect(thrown).toEqual(new Error('the page has no element for the app'));
+  await shell.sentTimes('log', 1);
+  window.dispatchEvent(
+    new ErrorEvent('error', {
+      error: thrown,
+      filename: 'tauri://localhost/assets/index-C7f.js',
+      lineno: 1,
+      colno: 2,
+    }),
+  );
+  await shell.sentTimes('log', 2);
+  expect(shell.inputsOf('log')).toEqual([
+    { line: { level: 'info', event: 'window.started', values: {} } },
+    { line: { level: 'error', event: 'window.error', values: { name: 'Error', at: 'index-C7f.js:1:2' } } },
+  ]);
 });
