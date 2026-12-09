@@ -46,9 +46,32 @@
       opacity: 0;
     }
   }
+  @keyframes bui-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes bui-skeleton {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes bui-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
   :where(
     .button,
     .close-button,
+    .link,
     .tooltip__trigger,
     .modal__trigger,
     .alert-dialog__trigger,
@@ -59,8 +82,8 @@
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
-    :where([class*="__"], .popover, .tooltip, .toast, .modal, .button):not(.spinner),
-    :where([class*="__"])::after {
+    :where([class*="__"], .popover, .tooltip, .toast, .skeleton, .modal, .button):not(.spinner),
+    :where([class*="__"], .skeleton)::after {
       /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
       animation-duration: 0.01ms !important;
       /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */

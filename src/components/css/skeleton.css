@@ -1,0 +1,67 @@
+/* The skeleton, the shape of what is read while it loads. In `components.parts`, the rules of the
+   parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken
+   out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .skeleton {
+    pointer-events: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton--shimmer {
+    --skeleton-shimmer-direction: 1;
+    &:dir(rtl) {
+      --skeleton-shimmer-direction: -1;
+    }
+    &::after {
+      position: absolute;
+      inset: 0px;
+      translate: calc(var(--skeleton-shimmer-direction) * -100%) 0;
+    }
+    &:has(.skeleton) {
+      &::after {
+        content: none;
+      }
+      &::before {
+        position: absolute;
+        inset: 0px;
+        translate: calc(var(--skeleton-shimmer-direction) * -100%) 0;
+        z-index: 10;
+        pointer-events: none;
+      }
+      & .skeleton {
+        &::after {
+          content: none;
+        }
+      }
+    }
+  }
+}
+@layer components.look {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: var(--hover-2);
+  }
+  .skeleton--shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--surface), transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklch, var(--surface) 65%, transparent),
+        transparent
+      );
+    }
+    animation: bui-skeleton 1.6s ease-in-out infinite;
+  }
+  .skeleton--shimmer:has(.skeleton)::after {
+    display: none;
+  }
+  .skeleton--pulse {
+    animation: bui-pulse 1.8s ease-in-out infinite;
+  }
+}

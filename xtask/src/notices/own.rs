@@ -41,8 +41,15 @@ pub struct Own {
 pub const OWN: [Own; 4] = [
     Own {
         part: "Beautiful UI, at its commit 44a274e, from which the window's components take the \
-               source of the button and the values of the tokens",
-        files: &["src/components/button.tsx", "src/components/tokens.css"],
+               source of the button, the chip, the switch and the segmented control, and the \
+               values of the tokens",
+        files: &[
+            "src/components/button.tsx",
+            "src/components/chip.tsx",
+            "src/components/segmented-control.tsx",
+            "src/components/switch.tsx",
+            "src/components/tokens.css",
+        ],
         license: "MIT",
         typeface: false,
         source: "the file LICENSE of https://github.com/slev12397/beautiful-ui at its commit \
@@ -54,6 +61,7 @@ pub const OWN: [Own; 4] = [
                components take the rules of the layout of HeroUI's parts",
         files: &[
             "src/components/css/alert-dialog.css",
+            "src/components/css/alert.css",
             "src/components/css/button.css",
             "src/components/css/checkbox.css",
             "src/components/css/close-button.css",
@@ -63,11 +71,15 @@ pub const OWN: [Own; 4] = [
             "src/components/css/header.css",
             "src/components/css/input-group.css",
             "src/components/css/input-otp.css",
+            "src/components/css/kbd.css",
+            "src/components/css/link.css",
             "src/components/css/list-box.css",
             "src/components/css/modal.css",
             "src/components/css/popover.css",
             "src/components/css/radio.css",
             "src/components/css/search-field.css",
+            "src/components/css/skeleton.css",
+            "src/components/css/spinner.css",
             "src/components/css/surface.css",
             "src/components/css/text-field.css",
             "src/components/css/toast.css",

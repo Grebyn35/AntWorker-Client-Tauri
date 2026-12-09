@@ -1,0 +1,59 @@
+/* The spinner. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .spinner {
+    pointer-events: none;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+}
+@layer components.look {
+  .spinner {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    border: 1.5px solid currentColor;
+    @supports (color: color-mix(in lab, red, red)) {
+      border: 1.5px solid color-mix(in oklch, currentColor 25%, transparent);
+    }
+    border-top-color: currentColor;
+    color: var(--ink-2);
+    animation: bui-spin 700ms linear infinite;
+  }
+  .spinner > * {
+    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    display: none !important;
+  }
+  .spinner--sm {
+    width: 14px;
+    height: 14px;
+  }
+  .spinner--lg {
+    width: 20px;
+    height: 20px;
+    border-width: 2px;
+  }
+  .spinner--xl {
+    width: 28px;
+    height: 28px;
+    border-width: 2px;
+  }
+  .spinner--current {
+    color: currentColor;
+  }
+  .spinner--accent {
+    color: var(--accent);
+  }
+  .spinner--success {
+    color: var(--green);
+  }
+  .spinner--warning {
+    color: var(--orange);
+  }
+  .spinner--danger {
+    color: var(--red);
+  }
+}

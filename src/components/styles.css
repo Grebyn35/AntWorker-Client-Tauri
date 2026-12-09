@@ -17,6 +17,12 @@
 @import "./css/date-field.css";
 @import "./css/checkbox.css";
 @import "./css/radio.css";
+@import "./css/link.css";
+@import "./css/kbd.css";
+@import "./css/spinner.css";
+@import "./css/skeleton.css";
+@import "./css/empty-state.css";
+@import "./css/alert.css";
 @import "./css/surface.css";
 @import "./css/button.css";
 @import "./css/popover.css";
@@ -150,6 +156,20 @@
   select:focus-visible,
   [contenteditable]:focus-visible {
     outline: none;
+  }
+  /* While the system's setting that reduces motion is on, every change happens at once, and the
+     spinner stands still (UI-09). */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      animation-iteration-count: 1 !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

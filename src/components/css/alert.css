@@ -1,0 +1,75 @@
+/* The alert, a note on the state of something, with its icon, its title and its line. In
+   `components.parts`, the rules of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9,
+   Apache-2.0), with their look taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .alert {
+    display: flex;
+    width: 100%;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .alert__content {
+    display: flex;
+    height: 100%;
+    flex-grow: 1;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .alert__indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-user-select: none;
+    user-select: none;
+    [data-slot="alert-default-icon"] {
+      box-sizing: content-box;
+    }
+  }
+}
+@layer components.look {
+  .alert {
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    color: var(--ink);
+  }
+  .alert__content {
+    gap: 2px;
+  }
+  .alert__indicator {
+    width: 18px;
+    height: 18px;
+    color: var(--ink-3);
+    flex-shrink: 0;
+  }
+  .alert__indicator svg {
+    width: 17px;
+    height: 17px;
+  }
+  .alert__title {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .alert__description {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .alert--accent .alert__indicator {
+    color: var(--accent);
+  }
+  .alert--success .alert__indicator {
+    color: var(--green);
+  }
+  .alert--warning .alert__indicator {
+    color: var(--orange);
+  }
+  .alert--danger .alert__indicator {
+    color: var(--red);
+  }
+}

@@ -2,14 +2,14 @@
 
 ## Purpose
 
-The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, the overlays, and the two functions.
+The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, the overlays, the link, the key of a keyboard, the spinner, the skeleton, the empty state, the alert, the chip, the switch, the segmented control, and the two functions.
 
 ## Boards
 
 | Board | Behaviors |
 |---|---|
 | `Desk-01-Window.dc.html` | COMPONENTS-003 to COMPONENTS-005: a date, a time and how far off a time is, as the device's region writes them. COMPONENTS-012: a date field in the same form |
-| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes. COMPONENTS-013 to COMPONENTS-018: Esc, Tab, the arrows and the letters in the overlays, where focus goes back, the tooltips, and the toasts, which take no focus |
+| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes. COMPONENTS-013 to COMPONENTS-018: Esc, Tab, the arrows and the letters in the overlays, where focus goes back, the tooltips, and the toasts, which take no focus. COMPONENTS-020: Space on a switch. COMPONENTS-021: ← and → on the segmented control |
 | `Dlg-01-In-the-window.dc.html` | COMPONENTS-019: a dialog in the window, over what it covers |
 | `Dlg-10-Filters.dc.html` | COMPONENTS-012: the date fields, in the order of the device's region |
 
@@ -45,6 +45,18 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 | COMPONENTS-018 | A toast that appears takes no focus, and Alt with T, which HeroUI's toasts take, leaves focus where it is | UI-10 | `components_018_` |
 | COMPONENTS-019 | While a dialog is open, a screen reader reaches nothing of the window outside it | UI-10 | `components_019_` |
 
+### The switch
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| COMPONENTS-020 | A switch flips at each click, and at each Space while it has focus | UI-10 | `components_020_` |
+
+### The segmented control
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| COMPONENTS-021 | In a segmented control, → moves to the next option and ← to the one before, from the last option to the first and from the first to the last, and each chooses the option that it moves to | UI-10 | `components_021_` |
+
 ### Dates and times
 
 | ID | Behavior | Rules | Test prefix |
@@ -61,13 +73,13 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 
 ## Design
 
-**The components** are React's, in `src/components/`, and the area's index file gives each to the other areas (ADR-0028). A component that the kit takes from Beautiful UI is written from that kit's source, at its commit `44a274e`: the button is Beautiful UI's look on React Aria Components' button, which gives it its presses and its keys, with the kit's variant `danger`.
+**The components** are React's, in `src/components/`, and the area's index file gives each to the other areas (ADR-0028). A component that the kit takes from Beautiful UI is written from that kit's source, at its commit `44a274e`: the button is Beautiful UI's look on React Aria Components' button, which gives it its presses and its keys, with the kit's variant `danger`. The chip, the switch and the segmented control are Beautiful UI's: the switch, and each option of the segmented control, is a plain `button` element, and so a stop of Tab, as in the kit. The switch's knob is `canvas` while the switch is on, as a rule of the kit's stylesheet makes it, so that it shows on the track of `ink` in the dark theme. The segmented control takes ← and → as React Aria's tabs do, which `Desk-02-Keyboard.dc.html` gives the same keys: round from one end to the other, choosing the option that they move to.
 
-**HeroUI's parts.** A component that the kit adds on a part of HeroUI's is that part, which the area's index file gives as it is, but for three that `fields.tsx` writes over it: the field's error, which holds its words in an element whose role is `alert`, the group of radios, which takes a typed letter, and the date field, which gives React Aria the locale of `formatDate` (ADR-0028). The parts draw the kit's icons, iconoir's at 16 pixels with a stroke of 1.8, from `heroui-icons.tsx`, which the build puts in the place of HeroUI's own icons, as `kitIcons` in `vite.config.ts` says. The kit's script does the same. Their look is the stylesheets of `css/`, one for each component and one for what several share, written from the kit's stylesheet: in the layer `components.parts`, HeroUI's rules of its parts' layout, with their look taken out, and in `components.look`, which wins over them, the kit's look. The rules stand in the kit's order, which `styles.css` keeps where two files style one element. The build fails where those stylesheets name a class or a `data-slot` that HeroUI's code doesn't hold, as `heroUiNames` in `vite.config.ts` says, so that an update of HeroUI that renames a part fails before a part loses its look.
+**HeroUI's parts.** A component that the kit adds on a part of HeroUI's is that part, which the area's index file gives as it is, but for three that `fields.tsx` writes over it: the field's error, which holds its words in an element whose role is `alert`, the group of radios, which takes a typed letter, and the date field, which gives React Aria the locale of `formatDate` (ADR-0028). The parts draw the kit's icons, iconoir's at 16 pixels with a stroke of 1.8, from `heroui-icons.tsx`, which the build puts in the place of HeroUI's own icons, as `kitIcons` in `vite.config.ts` says. The kit's script does the same. Their look is the stylesheets of `css/`, one for each component and one for what several share, written from the kit's stylesheet: in the layer `components.parts`, HeroUI's rules of its parts' layout, with their look taken out, and in `components.look`, which wins over them, the kit's look. The rules stand in the kit's order, which `styles.css` keeps where two files style one element. The build fails where those stylesheets name a class or a `data-slot` that HeroUI's code doesn't hold, as `heroUiNames` in `vite.config.ts` says, so that an update of HeroUI that renames a part fails before a part loses its look. The skeleton shimmers where it is given no `animationType`. A loading bar is given `animationType="none"`, as `Desk-03-Built-from.dc.html` says, since nothing repeats but the spinner (UI-09).
 
 **The overlays** are HeroUI's parts, but for the toasts' region, which `overlays.tsx` gives the place that `Desk-01-Window.dc.html` gives the toasts, the bottom right of the window, where HeroUI's sits at the bottom's middle, and no key of its own. The tooltip's 1.5 seconds are React Aria's, which HeroUI keeps where no stylesheet sets `--tooltip-delay`, as the kit's sets none. A control that holds an icon alone takes the kit's class `primitive-icon-button`, which `styles.css` gives in no layer, as the kit's stylesheet does.
 
-**The look** is the components' stylesheet, `src/components/styles.css`, which Tailwind builds from the classes that the code uses. Its classes name the tokens of the kit, whose values are in `src/components/tokens.css`: `bg-ink` is the color of the token `ink`, in the theme that the page shows. A component joins its own classes with those that a screen gives it through `cn`, in which a class of the screen's takes the place of the component's that sets the same property. The stylesheet holds the kit's two typefaces, whose files are in `src/components/fonts/`, and the rules that the kit gives the page around its components, such as its text and the ring that keyboard focus shows.
+**The look** is the components' stylesheet, `src/components/styles.css`, which Tailwind builds from the classes that the code uses. Its classes name the tokens of the kit, whose values are in `src/components/tokens.css`: `bg-ink` is the color of the token `ink`, in the theme that the page shows. A component joins its own classes with those that a screen gives it through `cn`, in which a class of the screen's takes the place of the component's that sets the same property. The stylesheet holds the kit's two typefaces, whose files are in `src/components/fonts/`, and the rules that the kit gives the page around its components, such as its text, the ring that keyboard focus shows, and the rule under which, while the system's setting that reduces motion is on, each animation and each transition ends at once, so that every change happens at once and the spinner stands still (UI-09).
 
 **Dates and times.** `formatDate`, in `dates.ts`, writes through the webview's `Intl`, for the locale of the window's language and the device's region, as `en-SE`: the region gives the form, such as the order of the day and the month and a clock of 24 hours, and the language the months' names, as the board's `3 Dec 2026, 14:02` (`Desk-01-Window.dc.html`). The region is the shell's (SHELL-019), for the reason that [the shell's spec](shell.md#design) gives, and `followRegion` takes it. Until it is called, and where the device names no region, the locale is the language's alone. What a form holds is the webview's own data of its locale: WebKit on macOS joins a date and its time as `3 Dec 2026 at 14:02`, where WebView2, WebKitGTK and Node, in which the window tests run, write `3 Dec 2026, 14:02`. The window tests run at the time zone `UTC`, which `vite.config.ts` sets. How far off a time is reads in the area's own words, with its number written for the same locale. How it reads from an hour to under a day, in hours, is no board's: the owner decided it.
 

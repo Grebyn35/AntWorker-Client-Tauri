@@ -1,0 +1,54 @@
+/* The link, with its icon. In `components.parts`, the rules of the parts' layout from HeroUI's
+   styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`,
+   the kit's look (ADR-0028). */
+@layer components.parts {
+  .link {
+    position: relative;
+    display: inline-flex;
+    height: fit-content;
+    width: fit-content;
+    align-items: center;
+    -webkit-tap-highlight-color: transparent;
+    .link__icon {
+      pointer-events: none;
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      & svg {
+        transform: translateZ(0) var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,)
+          var(--tw-skew-y,);
+      }
+    }
+  }
+}
+@layer components.look {
+  .link {
+    gap: 3px;
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition:
+      text-decoration-color 150ms ease-out,
+      color 150ms ease-out;
+  }
+  .link:hover,
+  .link[data-hovered="true"] {
+    text-decoration-color: currentColor;
+  }
+  .link[aria-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .link__icon {
+    color: var(--ink-3);
+  }
+  .link__icon svg {
+    width: 12px;
+    height: 12px;
+  }
+}

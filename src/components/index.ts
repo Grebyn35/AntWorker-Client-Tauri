@@ -9,26 +9,35 @@ import './styles.css';
 // The components that the kit adds on HeroUI's parts, which are those parts as they are, but for
 // those that `fields.tsx` and `overlays.tsx` write over.
 export {
+  Alert,
   AlertDialog,
   Checkbox,
   Description,
   Dropdown,
+  EmptyState,
   Header,
   Input,
   InputGroup,
   InputOTP,
+  Kbd,
   Label,
+  Link,
   ListBox,
   Modal,
   Popover,
   Radio,
   SearchField,
+  Skeleton,
+  Spinner,
   TextField,
   Tooltip,
   toast,
 } from '@heroui/react';
 export { Button, type ButtonProps, buttonVariants } from './button';
+export { Chip, type ChipProps } from './chip';
 export { followRegion, formatDate } from './dates';
 export { DateField, FieldError, RadioGroup } from './fields';
 export { language, words } from './language';
 export { Toast } from './overlays';
+export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
+export { Switch, type SwitchProps } from './switch';

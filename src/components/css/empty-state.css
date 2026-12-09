@@ -1,0 +1,14 @@
+/* What a list or a page shows while it holds nothing: in `components.look`, the kit's look
+   (ADR-0028). */
+@layer components.look {
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 24px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+}

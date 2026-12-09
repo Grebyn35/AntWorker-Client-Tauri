@@ -142,6 +142,10 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   await page.evaluate((theme) => {
     document.documentElement.dataset.theme = theme;
   }, preview.theme);
+  // With transitions, such as that of the color of the ring that keyboard focus shows, the
+  // pictures of the two pages differed by a shade at some edges, at stops of Tab that changed
+  // from run to run. The pictures compare where a state rests, so neither page has transitions.
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   if (side === 'kit') {
     await page.addStyleTag({ url: '/kit/components/bundle.css' });
     await page.addScriptTag({ url: built.react, type: 'module' });
