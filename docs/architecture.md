@@ -90,7 +90,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the device's name and ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, and the pages that open elsewhere | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the device's name and ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
 | `startup` | The session and its refresh, the stream, and whether telemetry is sent | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
@@ -149,7 +149,7 @@ The design's general boards say what holds for every screen, or for every screen
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
-| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog, a menu and a popover scroll, and where the toasts sit |
+| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog, a menu and a popover scroll, where the toasts sit, and how a date and a time are written |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
 | `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`: the component that each drawn part is built from |
 
@@ -191,7 +191,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The answers to the general refusals | The areas that UI-06 names, which the composition file of each half joins to the code that sends requests (ARCH-12) | The area that UI-06 names for each |
 | The components, the kit's tokens and the motion classes | `src/components/` (UI-01, UI-02, UI-09) | `components` |
 | What the tests of more than one area share, such as the stand-ins | The directories of support that [Tests](#tests) names | None: TEST-03 and TEST-07 hold it |
-| Dates and times, and how far off a time is | `src/components/`, the one function of UI-12 | `components` |
+| Dates and times, and how far off a time is | `src/components/`, the one function of UI-12, and the device's region in `src-tauri/src/shell/`, which reads it of the system, and which reaches the function through the window's composition file (ARCH-12) | `components`, and `shell` for the region |
 | The words of the window | `src/components/`, the one function of UI-03, and each area's words in its directory | `components` for the function, and each area for its words |
 
 ## Tests
@@ -258,6 +258,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
 | Refusal | An answer of the API whose body is a problem |
+| Region | The device's region: the country or the area that the system's setting of how dates and numbers are written names, as `SE`, which the shell reads (SHELL-019), and in whose form the window writes a date, a time and a number (UI-12) |
 | Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |

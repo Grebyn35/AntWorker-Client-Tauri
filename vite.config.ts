@@ -111,6 +111,10 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The device's time zone, which a date and a time are written in, is one that every machine
+    // that runs the tests has (TEST-05).
+    // biome-ignore lint/style/useNamingConvention: the name of the variable that sets the time zone.
+    env: { TZ: 'UTC' },
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
   },

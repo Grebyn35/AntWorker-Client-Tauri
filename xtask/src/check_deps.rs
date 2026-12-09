@@ -46,7 +46,11 @@ const PRAGMA: &str = "@jsx";
 struct Declared {
     /// The name that the table gives it.
     name: String,
+    /// The table's name.
     table: String,
+    /// The table of `tables` of [`declared`] that the table is read as: its own name, or, for a
+    /// table of a target ([`target_table`]), the name after the target.
+    kind: String,
     line: usize,
 }
 
@@ -58,9 +62,10 @@ struct Declared {
 /// whose name ends with `.ts`, `.tsx` or `.css` and that is no file of the window's tests
 /// ([`check_tests::window_test`]), and [`TSCONFIG`] where the name of one of those ends with
 /// `.tsx`. It fails, too, on each line of the manifests that [`declared`] fails on, and:
-/// - on each dependency that a crate's manifest declares in a table of [`TABLES`], whose name,
-///   with `_` for each `-`, no Rust file of the crate's directory that it read names ([`names`]),
-///   or, for one of `build-dependencies`, no [`BUILD`] of that directory;
+/// - on each dependency that a crate's manifest declares in a table of [`TABLES`], or in one of
+///   a target that is read as one of them ([`target_table`]), whose name, with `_` for each `-`,
+///   no Rust file of the crate's directory that it read names ([`names`]), or, for one of
+///   `build-dependencies`, no [`BUILD`] of that directory;
 /// - on each dependency of [`WORKSPACE`]'s table [`WORKSPACE_TABLE`] that no crate's manifest
 ///   declares in a table of [`TABLES`];
 /// - where [`PACKAGE`] is no JSON, or its `dependencies` are no object, and on each package of
@@ -119,7 +124,7 @@ fn crate_dependencies(
     for dependency in dependencies {
         taken.push(dependency.name.clone());
         let name = dependency.name.replace('-', "_");
-        let for_build = dependency.table == "build-dependencies";
+        let for_build = dependency.kind == "build-dependencies";
         let named = code
             .iter()
             .any(|(path, tokens)| (!for_build || *path == build) && names(tokens, &name));
@@ -293,7 +298,8 @@ fn jsx_settings(root: &Path) -> Vec<Failure> {
 /// line. Its header is the line's text before its comment, if it holds one, as
 /// [`source::hash_comment_start`] finds it, trimmed. The table's name is the header without the
 /// `[[` at its start and the `]]` at its end, where it starts with `[[`, and otherwise without the
-/// one `[` at its start and the one `]` at its end, trimmed. In a table of `tables`, each line
+/// one `[` at its start and the one `]` at its end, trimmed. In a table of `tables`, or in one of
+/// a target that is read as one of them ([`target_table`]), each line
 /// whose text, trimmed, is neither empty nor starts with `#` declares the dependency whose name
 /// is its text up to its first `=` or `.`, trimmed: a name of letters and digits of ASCII, `-`
 /// and `_`. The check fails:
@@ -305,12 +311,14 @@ fn jsx_settings(root: &Path) -> Vec<Failure> {
 ///   `[]dependencies]`;
 /// - on a table whose name holds a part, between `.`, that ends with `dependencies` once it is
 ///   trimmed and each `"` and `'` at its ends is cut, and that is none of [`TABLES`] and
-///   [`WORKSPACE_TABLE`], such as `[target.'cfg(windows)'.dependencies]`, `["dependencies"]` or
+///   [`WORKSPACE_TABLE`], and no table of a target ([`target_table`]), such as
+///   `[target.x86_64-pc-windows-msvc.dependencies]`, `["dependencies"]` or
 ///   `[dependencies.serde]`, whose dependencies the check doesn't read.
 fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Failure>) {
     let mut dependencies = Vec::new();
     let mut failures = Vec::new();
-    let mut table: Option<String> = None;
+    // The table that the line is in, with the table of `tables` that it is read as.
+    let mut table: Option<(String, String)> = None;
     for (index, line) in text.lines().enumerate() {
         let number = index + 1;
         let trimmed = line.trim();
@@ -338,7 +346,8 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
                 ));
                 continue;
             };
-            let known = TABLES.contains(&name) || name == WORKSPACE_TABLE;
+            let known =
+                TABLES.contains(&name) || name == WORKSPACE_TABLE || target_table(name).is_some();
             let of_dependencies = name.split('.').any(|part| {
                 part.trim()
                     .trim_matches(|c| c == '"' || c == '\'')
@@ -351,10 +360,17 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
                     format!("the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"),
                 ));
             }
-            table = tables.contains(&name).then(|| name.to_owned());
+            let kind = if tables.contains(&name) {
+                Some(name)
+            } else {
+                target_table(name).filter(|kind| tables.contains(kind))
+            };
+            table = kind.map(|kind| (name.to_owned(), kind.to_owned()));
             continue;
         }
-        let Some(table) = &table else { continue };
+        let Some((table, kind)) = &table else {
+            continue;
+        };
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
@@ -367,6 +383,7 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
             dependencies.push(Declared {
                 name: name.to_owned(),
                 table: table.clone(),
+                kind: kind.clone(),
                 line: number,
             });
         } else {
@@ -378,6 +395,26 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
         }
     }
     (dependencies, failures)
+}
+
+/// The table of [`TABLES`] that a table of a target is read as, where `name` is the name of such
+/// a table: `target.`, then text between two `'` that holds no `'`, or between two `"` that holds
+/// no `"`, then `.` and a table of [`TABLES`], such as `target.'cfg(windows)'.dependencies`,
+/// which is read as `dependencies`.
+fn target_table(name: &str) -> Option<&'static str> {
+    let rest = name.strip_prefix("target.")?;
+    TABLES.into_iter().find(|table| {
+        rest.strip_suffix(table)
+            .and_then(|target| target.strip_suffix('.'))
+            .is_some_and(|target| {
+                ['\'', '"'].into_iter().any(|quote| {
+                    target
+                        .strip_prefix(quote)
+                        .and_then(|inner| inner.strip_suffix(quote))
+                        .is_some_and(|inner| !inner.is_empty() && !inner.contains(quote))
+                })
+            })
+    })
 }
 
 /// Whether `tokens` name the crate `name`: a name of it that `::` follows, or that `use` or

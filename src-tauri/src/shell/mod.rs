@@ -1,4 +1,5 @@
-//! The `shell` area's part of the shell: the window with its limits, the log, and the updates.
+//! The `shell` area's part of the shell: the window with its limits, the log, the updates, and the
+//! device's region.
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -6,6 +7,7 @@ mod device;
 mod failure;
 mod lock;
 mod log;
+mod region;
 mod update;
 mod window;
 mod window_line;
@@ -50,6 +52,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R> {
     tauri::plugin::Builder::new("shell")
         .invoke_handler(tauri::generate_handler![
             window_line::log,
+            region::region,
             update::restart_to_update,
             update::update_status,
         ])

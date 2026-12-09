@@ -36,6 +36,14 @@ export function restartToUpdate(): Promise<void> {
   return invoke<void>('plugin:shell|restart_to_update');
 }
 
+/**
+ * Asks the shell for the device's region, such as `SE`, which the system's setting of how dates
+ * and numbers are written names (SHELL-019). Answers `null` where the setting names none.
+ */
+export function region(): Promise<string | null> {
+  return invoke<string | null>('plugin:shell|region');
+}
+
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
 export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });

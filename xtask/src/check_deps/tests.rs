@@ -110,7 +110,7 @@ fn code_10_a_table_or_a_line_of_dependencies_that_the_check_doesnt_read_fails() 
     tree.replace(
         "app/Cargo.toml",
         "[build-dependencies]",
-        "[target.'cfg(windows)'.dependencies]\nwindows = \"0.1\"\n\n[dependencies.serde]\nversion = \"1\"\n\n[build-dependencies]",
+        "[target.x86_64-pc-windows-msvc.dependencies]\nwindows = \"0.1\"\n\n[dependencies.serde]\nversion = \"1\"\n\n[build-dependencies]",
     )
     .replace(
         "app/Cargo.toml",
@@ -122,8 +122,68 @@ fn code_10_a_table_or_a_line_of_dependencies_that_the_check_doesnt_read_fails() 
         &[
             "app/Cargo.toml:7: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
             "app/Cargo.toml:8: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
-            "app/Cargo.toml:13: the table [target.'cfg(windows)'.dependencies], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+            "app/Cargo.toml:13: the table [target.x86_64-pc-windows-msvc.dependencies], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
             "app/Cargo.toml:16: the table [dependencies.serde], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_dependency_of_a_targets_table_is_read_as_one_of_the_table_after_the_target() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[target.'cfg(windows)'.dependencies]\nwindows-registry = { workspace = true }\nlibc = \"0.2\"\n\n[target.\"cfg(unix)\".dev-dependencies]\nnix = \"0.29\"\n\n[target.'cfg(windows)'.build-dependencies]\nembed-resource = \"3\"\n\n[build-dependencies]",
+    )
+    .write(
+        "app/src/system.rs",
+        "#[cfg(windows)]\nfn a() {\n    let _ = windows_registry::CURRENT_USER;\n}\n",
+    )
+    .write("app/src/b.rs", "fn b() {\n    embed_resource::compile();\n}\n");
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "app/Cargo.toml:13: `libc` of [target.'cfg(windows)'.dependencies] is a dependency that no code names: no Rust file of app/ names `libc` (CODE-10)",
+            "app/Cargo.toml:16: `nix` of [target.\"cfg(unix)\".dev-dependencies] is a dependency that no code names: no Rust file of app/ names `nix` (CODE-10)",
+            "app/Cargo.toml:19: `embed-resource` of [target.'cfg(windows)'.build-dependencies] is a dependency that no code names: app/build.rs doesn't name `embed_resource` (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_targets_table_of_another_form_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[target.''.dependencies]\na = \"1\"\n\n[target.'cfg(a)\".dependencies]\nb = \"1\"\n\n[target.'cfg(a)'.dependencies.serde]\nversion = \"1\"\n\n[target . 'cfg(a)' . dependencies]\nc = \"1\"\n\n[target.'cfg(a)'.'dependencies']\nd = \"1\"\n\n[build-dependencies]",
+    );
+    let table = |name: &str| {
+        format!(
+            "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
+        )
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("app/Cargo.toml:11: {}", table("target.''.dependencies")),
+            &format!(
+                "app/Cargo.toml:14: {}",
+                table("target.'cfg(a)\".dependencies")
+            ),
+            &format!(
+                "app/Cargo.toml:17: {}",
+                table("target.'cfg(a)'.dependencies.serde")
+            ),
+            &format!(
+                "app/Cargo.toml:20: {}",
+                table("target . 'cfg(a)' . dependencies")
+            ),
+            &format!(
+                "app/Cargo.toml:23: {}",
+                table("target.'cfg(a)'.'dependencies'")
+            ),
         ],
     );
 }

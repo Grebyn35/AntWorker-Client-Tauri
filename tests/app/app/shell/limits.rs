@@ -96,31 +96,19 @@ fn shell_003_the_page_loads_nothing_from_an_address_outside_the_app() {
     );
 }
 
-/// Sends the shell `command` from the window's page, and gives `ok` or `refused` with what
-/// came back.
-fn invoke(driver: &Driver, command: &str, input: &str) -> serde_json::Value {
-    driver.run_until_done(&format!(
-        "window.__TAURI_INTERNALS__.invoke('{command}', {input}).then(
-           (answer) => done(['ok', answer]),
-           (refusal) => done(['refused', String(refusal)]));",
-    ))
-}
-
 #[test]
 fn shell_004_a_command_answers_only_where_the_window_is_granted_it_by_its_name() {
     let app = App::built();
     let driver = Driver::start(&app);
 
-    let granted = invoke(&driver, "plugin:shell|update_status", "{}");
-    let not_granted = invoke(&driver, "plugin:updater|check", "{}");
+    let granted = driver.invoke("plugin:shell|update_status", "{}");
+    let not_granted = driver.invoke("plugin:updater|check", "{}");
     // Two commands of one plugin, of which the window is granted the first and not the second.
-    let listen = invoke(
-        &driver,
+    let listen = driver.invoke(
         "plugin:event|listen",
         "{ event: 'update_ready', target: { kind: 'Any' }, handler: window.__TAURI_INTERNALS__.transformCallback(() => {}) }",
     );
-    let emit = invoke(
-        &driver,
+    let emit = driver.invoke(
         "plugin:event|emit",
         "{ event: 'update_ready', payload: { version: '9.9.9' } }",
     );

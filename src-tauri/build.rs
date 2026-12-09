@@ -3,7 +3,7 @@
 use tauri_build::{Attributes, InlinedPlugin};
 
 /// The commands of the `shell` area, each of which gets a permission of its own (SEC-04).
-const SHELL_COMMANDS: &[&str] = &["log", "restart_to_update", "update_status"];
+const SHELL_COMMANDS: &[&str] = &["log", "region", "restart_to_update", "update_status"];
 
 fn main() {
     let attributes =

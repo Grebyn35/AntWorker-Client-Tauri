@@ -1,6 +1,6 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! one time and whose waits the test ends, and an installer that installs nothing and records
-//! what it was given.
+//! one time and whose waits the test ends, an installer that installs nothing and records what it
+//! was given, and a setting of how dates and numbers are written that the test gives.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -17,8 +17,9 @@ use tokio::sync::oneshot;
 /// 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
-/// The failure that a test makes of an install, of a print, or of the read of whether an
-/// installer put the app on the device.
+/// The failure that a test makes of an install, of a print, of the read of whether an installer
+/// put the app on the device, or of the read of the setting of how dates and numbers are
+/// written.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -41,6 +42,10 @@ struct State {
     /// How many of the next writes to the standard output fail.
     prints_to_fail: usize,
     restarts: usize,
+    /// The setting of how dates and numbers are written, as the system would name it.
+    region_setting: Option<String>,
+    /// Whether the read of that setting fails.
+    region_setting_fails: bool,
 }
 
 impl TestDevice {
@@ -108,6 +113,17 @@ impl TestDevice {
     pub fn restarts(&self) -> usize {
         self.state().restarts
     }
+
+    /// Makes the setting of how dates and numbers are written `setting`, or none, which it is
+    /// until a test sets it.
+    pub fn set_region_setting(&self, setting: Option<&str>) {
+        self.state().region_setting = setting.map(str::to_owned);
+    }
+
+    /// Makes each read of the setting of how dates and numbers are written fail from here on.
+    pub fn fail_region_setting(&self) {
+        self.state().region_setting_fails = true;
+    }
 }
 
 impl Device for TestDevice {
@@ -158,5 +174,13 @@ impl Device for TestDevice {
 
     fn restart(&self, _env: &Env) {
         self.state().restarts += 1;
+    }
+
+    fn region_setting(&self) -> Result<Option<String>, FailureKind> {
+        let state = self.state();
+        if state.region_setting_fails {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        Ok(state.region_setting.clone())
     }
 }

@@ -185,6 +185,21 @@ impl Driver {
         .unwrap_or_else(|error| panic!("the script runs: {error}"))
     }
 
+    /// Sends the shell `command` with `input`, a value of JavaScript, from the window's page, as
+    /// the window's code would, and gives `["ok", answer]`, or `["refused", what came back]`.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the script throws.
+    #[must_use]
+    pub fn invoke(&self, command: &str, input: &str) -> Value {
+        self.run_until_done(&format!(
+            "window.__TAURI_INTERNALS__.invoke('{command}', {input}).then(
+               (answer) => done(['ok', answer]),
+               (refusal) => done(['refused', String(refusal)]));",
+        ))
+    }
+
     /// Presses the button that reads `words`.
     ///
     /// # Panics

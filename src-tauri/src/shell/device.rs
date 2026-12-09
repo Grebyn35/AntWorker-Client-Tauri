@@ -12,8 +12,8 @@ use tauri_plugin_updater::Update;
 use super::failure::FailureKind;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
-/// output, the clock, whether an installer put the app on the device, and the install of an
-/// update with the opening of the app again.
+/// output, the clock, whether an installer put the app on the device, the install of an update
+/// with the opening of the app again, and the setting of how dates and numbers are written.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -53,6 +53,15 @@ pub trait Device: Send + Sync + 'static {
 
     /// Opens the app again, and ends this process.
     fn restart(&self, env: &Env);
+
+    /// The system's setting of how dates and numbers are written, as the system names it, such as
+    /// `sv-SE` on Windows, `en_SE` on macOS and `sv_SE.UTF-8` on Linux, or `None` where the
+    /// system names none.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system holds a setting that can't be read.
+    fn region_setting(&self) -> Result<Option<String>, FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -96,6 +105,10 @@ impl Device for SystemDevice {
     fn restart(&self, env: &Env) {
         tauri::process::restart(env)
     }
+
+    fn region_setting(&self) -> Result<Option<String>, FailureKind> {
+        region_setting()
+    }
 }
 
 /// Whether the running program is the one that an `.AppImage` started: the build marks the
@@ -129,4 +142,40 @@ fn installed() -> Result<bool, FailureKind> {
         tauri::utils::platform::bundle_type(),
         Some(BundleType::Nsis)
     ))
+}
+
+/// The regional format, which the person chooses in the system's settings of language and
+/// region, by the name of its locale.
+#[cfg(windows)]
+fn region_setting() -> Result<Option<String>, FailureKind> {
+    windows_registry::CURRENT_USER
+        .open(r"Control Panel\International")
+        .and_then(|settings| settings.get_string("LocaleName"))
+        .map(Some)
+        .map_err(|error| FailureKind::of(&error.code()))
+}
+
+/// The region that the person chooses in the system's settings of language and region, in the
+/// identifier of the locale that the system makes of it and the language.
+#[cfg(target_os = "macos")]
+fn region_setting() -> Result<Option<String>, FailureKind> {
+    Ok(Some(
+        objc2_foundation::NSLocale::currentLocale()
+            .localeIdentifier()
+            .to_string(),
+    ))
+}
+
+/// The locale of the time, which is the first of `LC_ALL`, `LC_TIME` and `LANG` that holds a
+/// value, as the C library takes it.
+#[cfg(target_os = "linux")]
+fn region_setting() -> Result<Option<String>, FailureKind> {
+    for variable in ["LC_ALL", "LC_TIME", "LANG"] {
+        match std::env::var(variable) {
+            Ok(value) if !value.is_empty() => return Ok(Some(value)),
+            Ok(_) | Err(std::env::VarError::NotPresent) => {}
+            Err(error) => return Err(FailureKind::of(&error)),
+        }
+    }
+    Ok(None)
 }

@@ -4,4 +4,6 @@
 mod limits;
 mod log;
 #[cfg(target_os = "linux")]
+mod region;
+#[cfg(target_os = "linux")]
 mod window;

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, and the updates, with the plain line that says an update is ready.
+What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, the updates, with the plain line that says an update is ready, and the device's region.
 
 ## Contract
 
@@ -12,7 +12,7 @@ None. No behavior of the area names an operation of its row in [the plan](../pla
 
 | Board | Behaviors |
 |---|---|
-| `Desk-01-Window.dc.html` | SHELL-001: the window's title and its sizes |
+| `Desk-01-Window.dc.html` | SHELL-001: the window's title and its sizes. SHELL-019: the device's region, which dates and times follow |
 | `Desk-04-Update.dc.html` | SHELL-011 to SHELL-017: when the app asks for a newer version, what it does with one, what the window shows before the app, and what a restart does |
 
 ## Behaviors
@@ -50,13 +50,21 @@ None. No behavior of the area names an operation of its row in [the plan](../pla
 | SHELL-016 | A press of the button asks the shell for the restart. While the restart is under way, the button takes no further press. Where the restart fails, the line stays, and the button takes a press again | UI-05, UI-10 | `shell_016_` |
 | SHELL-017 | An app that the system's installer installed, which is the setup program on Windows, the disk image on macOS and the `.AppImage` on Linux, updates itself: after a press of `Restart to update`, the app that is installed is the newer version, and it is open again. An app that was closed without that press is still the version that was installed | ADR-0004, ADR-0008, SEC-10 | `shell_017_` |
 
+### The device's region
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| SHELL-019 | When the window asks, the shell answers the device's region, which the system's setting of how dates and numbers are written names after its language and any script, in two letters or three digits, in capitals: `SE` of `sv-SE`, of `en_SE`, of `sv_SE.UTF-8` and of `en_SE@rg=gbzzzz`. Where the setting names no such region, as `C.UTF-8` doesn't, and where the system holds no setting, the answer is none. Where the setting can't be read, the answer is none, and the log gets a line, `region.unread`, at `warn`, with the kind of the failure | UI-12, CODE-14, CODE-21 | `shell_019_` |
+
 ## Design
 
-**The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the three, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the one command of Tauri's own by which the window's code listens for a message. The shell holds the commands of Tauri's updater plugin too, which it asks itself, and grants the window none of them.
+**The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|region`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the four, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the one command of Tauri's own by which the window's code listens for a message. The shell holds the commands of Tauri's updater plugin too, which it asks itself, and grants the window none of them.
 
-**The device.** What a shell test stands in for of the system is behind one trait, `Device`: the directory of the log file, the standard output, the time, the passing of time, whether an installer put the app on the device, the installing of an update, and the opening of the app again. `SystemDevice` is the system itself, which gives no directory, so that the log file is in Tauri's place for an app's logs. A shell test gives the app a stand-in for it when it builds the app, takes the window's place itself, and gives the app a place that serves updates of the test's own through the build's settings (TEST-03). The log's writer makes, reads and writes the file and its directories itself, through the standard library.
+**The device.** What a shell test stands in for of the system is behind one trait, `Device`: the directory of the log file, the standard output, the time, the passing of time, whether an installer put the app on the device, the installing of an update, the opening of the app again, and the setting of how dates and numbers are written. `SystemDevice` is the system itself, which gives no directory, so that the log file is in Tauri's place for an app's logs. A shell test gives the app a stand-in for it when it builds the app, takes the window's place itself, and gives the app a place that serves updates of the test's own through the build's settings (TEST-03). The log's writer makes, reads and writes the file and its directories itself, through the standard library.
 
 **Whether an installer put the app on the device** is read from the running program: on Windows, a mark that the build puts into the program when it makes the setup program; on macOS, a program that runs from inside an `.app` bundle, wherever the bundle is, so the `.app` that `just build` leaves in the build's directory too; on Linux, the same mark for the `.AppImage`, in a program that the `.AppImage` started. On macOS the device can't tell where the system doesn't say where the running program is.
+
+**The device's region** is read from the system's own setting, which a webview doesn't always follow: with the region Sweden beside the language English, WebKit on macOS and WebKitGTK give `en-US` as `navigator.language` and as the locale of `Intl`, and so does WebView2 with the regional format `Swedish (Sweden)`, which it follows only where the format's language is the system's own, as with `English (Sweden)`. `SystemDevice` reads the regional format on Windows, which is `LocaleName` under `Control Panel\International` of the person's own part of the registry, the name that the system's `GetUserDefaultLocaleName` gives too. On macOS it reads the identifier of the current locale, which the system makes of the language and the region, as `en_SE`. On Linux it reads the first of `LC_ALL`, `LC_TIME` and `LANG` that holds a value, as the C library takes the locale of the time. Each read was run on its system, and gave `SE` of the regional formats `Swedish (Sweden)` and `English (Sweden)`, of the locales `en_SE` and `sv_SE` of macOS, and of `LC_TIME=sv_SE.UTF-8` beside `LANG=en_US.UTF-8`.
 
 **Tauri's updater** is made once, when the app starts to ask for updates. What keeps it from being made stays for as long as the app runs, such as a path that holds a symbolic link on macOS ([Where an update finds nothing](../operations/updates.md#where-an-update-finds-nothing)), so the log says so once, as `update.unavailable`.
 
