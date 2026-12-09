@@ -1,12 +1,5 @@
-use serde_json::json;
-
 use super::*;
-use crate::fixture::key_pairs;
-
-/// The text of the build's settings, with `public` as the public half of the key.
-fn holding(public: &str) -> String {
-    json!({ "plugins": { "updater": { "pubkey": public } } }).to_string()
-}
+use crate::fixture::{key_pairs, settings_holding as holding};
 
 /// A public half that is base64 of a text that is no key.
 const NO_PUBLIC_KEY: &str = "dGhlIHB1YmxpYyBoYWxm";
@@ -47,7 +40,7 @@ fn ops_03_a_public_half_that_an_installed_app_cant_read_is_said_and_one_that_it_
     let (_, public) = &key_pairs()[0];
 
     let no_key = unread_key(&holding(NO_PUBLIC_KEY)).expect("read");
-    let spaced = unread_key(&holding(&format!("{public}\n"))).expect("read");
+    let spaced = unread_key(&holding(&format!(" {public}"))).expect("read");
     let read = unread_key(&holding(public)).expect("read");
     let none = unread_key(&holding(" ")).expect("read");
 

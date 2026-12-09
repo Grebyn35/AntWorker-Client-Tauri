@@ -92,7 +92,8 @@ fn ops_05_a_key_without_a_password_sets_the_private_half_alone() {
     assert!(
         lines
             .last()
-            .is_some_and(|line| line.contains(&format!("needs no {PASSWORD_SECRET}"))),
+            .is_some_and(|line| line.contains(&format!("needs no {PASSWORD_SECRET}"))
+                && line.contains("delete it")),
         "{lines:?}"
     );
 }
@@ -106,22 +107,37 @@ fn ops_05_without_the_command_line_signed_in_nothing_is_set_and_both_ways_are_sa
     assert!(!set);
     assert!(hub.asked.borrow().is_empty());
     let all = lines.join("\n");
+    assert!(
+        all.contains("is not on this machine, or not signed in"),
+        "{all}"
+    );
     assert!(all.contains("just update-secrets"), "{all}");
     assert!(
-        all.contains("/keys/notes.key") && all.contains(PASSWORD_SECRET),
+        all.contains("By hand, on GitHub")
+            && all.contains("/keys/notes.key")
+            && all.contains(PASSWORD_SECRET),
         "{all}"
     );
 }
 
 #[test]
-fn ops_05_a_private_half_that_is_not_set_sets_no_password() {
+fn ops_05_a_private_half_that_is_not_set_sets_no_password_and_both_ways_are_said() {
     let hub = Stand::new(true, Some(KEY_SECRET));
 
     let (set, lines) = said(&hub, Path::new("/keys/notes.key"));
 
     assert!(!set);
     assert_eq!(hub.asked.borrow().len(), 1);
-    assert!(lines.join("\n").contains("is not set: refused"));
+    let all = lines.join("\n");
+    assert!(
+        all.contains(&format!("{KEY_SECRET} is not set: refused")),
+        "{all}"
+    );
+    assert!(all.contains("just update-secrets"), "{all}");
+    assert!(
+        all.contains("By hand, on GitHub") && all.contains("/keys/notes.key"),
+        "{all}"
+    );
 }
 
 #[test]
@@ -138,4 +154,8 @@ fn ops_05_a_password_that_is_not_set_is_said_with_the_way_to_try_again() {
         "{last}"
     );
     assert!(last.contains("just update-secrets"), "{last}");
+    assert!(
+        last.contains("By hand, on GitHub") && last.contains("/keys/notes.key"),
+        "{last}"
+    );
 }

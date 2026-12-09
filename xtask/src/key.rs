@@ -180,7 +180,8 @@ fn file_named(
 /// with `private`, the text of `file`, and `public`, the settings' public half. It then sets
 /// [`KEY_SECRET`] to what `file` holds, and [`PASSWORD_SECRET`] to that password, as typed. It
 /// gives `say` a line before each thing that the person does or needs to know, and answers
-/// whether the secrets are set.
+/// whether it set what the key needs: the two secrets, or [`KEY_SECRET`] alone for a key whose
+/// password is empty.
 ///
 /// It sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
 /// signed in. Where the first secret is not set, it doesn't set the second. Where the password
@@ -353,8 +354,8 @@ fn make_through(
 /// Fails, and sets nothing, where the settings can't be read, where [`file_named`] fails, where
 /// the settings are no JSON or hold no public half, where the file is not there, and where the
 /// file with `.pub` after its name is there and can't be read or holds another public half than
-/// the settings, and where the file can't be read. Fails, too, where a secret is not set, as where
-/// no password fits ([`set_secrets`]).
+/// the settings, and where the file can't be read. Fails, too, where [`set_secrets`] sets the two
+/// not both, but for a key whose password is empty, as where no password fits.
 pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
     let mut say = |line: String| crate::output::print(&[line]);
     secrets_through(

@@ -12,11 +12,9 @@ use super::job::{FILES, secret, version};
 use crate::builds::{BUNDLE, LOCKED, bundle_files, finish, json_of, read, tauri};
 
 /// The secrets of the release's build for the signature of the app on macOS and its
-/// notarization, which `docs/operations/releases.md` names. CI gives the build each secret of
-/// `.github/workflows/ci.yml` as a variable, and a secret that isn't set as an empty one. Tauri's
-/// build takes an empty `APPLE_CERTIFICATE` as a certificate to import, and fails; no run has
-/// shown what it does with each of the others where it is empty. So Tauri's command line runs
-/// without each of them that holds no value ([`unset`]).
+/// notarization, which the Signatures of `docs/operations/releases.md` names. Tauri's command
+/// line runs without each of them that holds no value ([`unset`]), for the reason that section
+/// gives.
 const APPLE_SECRETS: [&str; 6] = [
     "APPLE_CERTIFICATE",
     "APPLE_CERTIFICATE_PASSWORD",
@@ -104,8 +102,7 @@ fn certificate(root: &Path) -> Result<Option<Value>, String> {
     if cfg!(target_os = "macos") {
         // The certificate is read only to tell that the secrets hold one: the settings name the
         // identity alone, since Tauri's build imports the certificate of `APPLE_CERTIFICATE`
-        // itself, as it tries to where the variable is empty ([`APPLE_SECRETS`]). No run has shown
-        // it import a certificate (docs/operations/releases.md).
+        // itself (the Signatures of docs/operations/releases.md).
         if secret("APPLE_CERTIFICATE")?.is_none() {
             crate::output::print(&["the secrets hold no certificate for macOS: the app is signed ad hoc, with a signature that names nobody".into()]);
             return Ok(None);

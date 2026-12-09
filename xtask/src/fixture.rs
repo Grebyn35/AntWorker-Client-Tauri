@@ -129,9 +129,18 @@ pub fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
 }
 
+/// The text of the build's settings, with the identifier `com.acme.notes` and `public` as the
+/// public half of the key of the updates, written as `just update-key` reads it: the text
+/// `"pubkey": ""` where `public` is empty.
+pub fn settings_holding(public: &str) -> String {
+    format!(
+        r#"{{ "identifier": "com.acme.notes", "plugins": {{ "updater": {{ "pubkey": "{public}" }} }} }}"#
+    )
+}
+
 /// Two key pairs as Tauri's signer makes them, the first with the password `the password` and the
 /// second with an empty one: for each, the text of the private half's file, and the public half
-/// as the build's settings hold it. They are made once, since making a key opens it through
+/// as the build's settings hold it. They are made once, since making one encrypts it through
 /// scrypt.
 pub fn key_pairs() -> &'static [(String, String); 2] {
     static PAIRS: OnceLock<[(String, String); 2]> = OnceLock::new();

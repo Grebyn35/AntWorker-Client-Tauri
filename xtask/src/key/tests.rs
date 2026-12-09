@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::fixture::{Tree, owned};
+use crate::fixture::{Tree, owned, settings_holding as settings};
 
 mod secrets;
 
@@ -64,12 +64,6 @@ fn ops_05_a_file_for_the_private_half_outside_the_repository_is_taken() {
 }
 
 const PUBLIC: &str = "dGhlIHB1YmxpYyBoYWxm";
-
-fn settings(public: &str) -> String {
-    format!(
-        r#"{{ "identifier": "com.acme.notes", "plugins": {{ "updater": {{ "pubkey": "{public}" }} }} }}"#
-    )
-}
 
 #[test]
 fn ops_05_with_no_file_named_the_private_half_goes_to_the_home_directory_under_the_identifier() {

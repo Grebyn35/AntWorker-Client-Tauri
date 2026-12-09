@@ -242,7 +242,7 @@ fn password() -> Result<String, String> {
 }
 
 /// `value`, what [`PASSWORD`] holds in the environment, as it holds it, or an empty password
-/// where it holds none, which is how Tauri's build reads it.
+/// where it holds none, as OPS-03 opens the private half with.
 ///
 /// # Errors
 ///
