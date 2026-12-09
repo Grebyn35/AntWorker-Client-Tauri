@@ -11,9 +11,9 @@ The client is one desktop app, built with Tauri, in two halves:
 | Half | Written in | Holds |
 |---|---|---|
 | The shell | Rust | The program that runs on the device. It opens the window, keeps the session and its secrets, sends every request to the API, holds the stream, and does what [On the device](plan.md#on-the-device) lists |
-| The window | TypeScript | The page that the shell's window shows. It draws the screens, from the components, and holds what the screens show of the API's answers |
+| The window | TypeScript, with React (ADR-0028) | The page that the shell's window shows. It draws the screens, from the components, and holds what the screens show of the API's answers |
 
-Which libraries each half is built on is chosen when its parts are built.
+The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and Beautiful UI's, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
 
 ## What passes between the halves
 
