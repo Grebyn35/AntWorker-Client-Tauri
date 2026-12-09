@@ -3,7 +3,7 @@
 import { configure } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { testPage } from './page';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
@@ -64,6 +64,19 @@ Element.prototype.getAnimations ??= () => [];
 HTMLCanvasElement.prototype.getContext = () => null;
 
 let drawn: Root | null = null;
+
+// What a test drew goes when the test ends, in `act`. A commit that React made outside `act`, as
+// for an event that no action of the test sent, queues in React's own scheduler a flush of its
+// effects, which reads the page's `window` first: the turn of the event loop in which that
+// scheduler runs comes before the test ends, while the page is there. A test that moves the
+// clock itself would hold that turn back, so it is not waited for then.
+afterEach(async () => {
+  act(() => drawn?.unmount());
+  drawn = null;
+  if (!vi.isFakeTimers()) {
+    await new Promise((turned) => setImmediate(turned));
+  }
+});
 
 /** What a test drew: the element that holds it, and how it draws something else there. */
 export interface Drawn {
