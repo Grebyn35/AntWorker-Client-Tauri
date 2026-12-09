@@ -33,7 +33,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 |---|---|
 | 1.1 Text alternatives | UI-10: a control with no words carries a tooltip and an accessible name |
 | 1.2 Time-based media | Nothing of the client: no board plays audio or video |
-| 1.3 Adaptable | UI-02: a screen is built from the components, which take their roles and their structure from React Aria Components, through HeroUI's parts (ADR-0028) |
+| 1.3 Adaptable | UI-02: a screen is built from the components, which take their roles and their structure from the parts that ADR-0028 names |
 | 1.4 Distinguishable | The contrast of the colors: the kit's tokens, whose change is the owner's (ADR-0016, UI-01). Reflow is left out (ADR-0016). How a person makes the text larger, and the spacing of text: step 4, which builds the components' type sizes |
 | 2.1 Keyboard accessible | UI-10, from `Desk-02-Keyboard.dc.html` |
 | 2.2 Enough time | UI-05: how long each kind of toast stays. UI-09: nothing repeats but the spinner |
