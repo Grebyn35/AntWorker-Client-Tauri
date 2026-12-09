@@ -83,7 +83,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | The boards of motion | UI-09, and the spec of each area whose moments they draw |
 | The boards of the dark theme | UI-01: the tokens' values for the light and the dark theme |
 | The inventory boards, which give each operation and frame of the contract the screen that uses it | [The areas](plan.md#the-areas), and each area's spec (ADR-0002, DOC-14) |
-| The kit's tokens, typefaces and components | ADR-0003, ADR-0014, UI-01, and step 4, which builds the components |
+| The kit's tokens, typefaces and components | ADR-0003, ADR-0014, ADR-0028, UI-01, UI-02, and the [components' spec](spec/components.md), whose comparison with the kit's previews holds each component to the kit's look while the plan runs |
 | How a screen looks beside its boards | The owner's to accept (ADR-0006) |
 | A state or an answer that no board draws | ADR-0007, [A gap in the design](standards/README.md#a-gap-in-the-design) |
 
