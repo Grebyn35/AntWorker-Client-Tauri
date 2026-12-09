@@ -40,7 +40,7 @@ Where the task set no secret, since `gh` was not there or not signed in, its own
 just update-secrets
 ```
 
-It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. The two can also be set by hand, in the repository's settings on GitHub: the text of the file as the first, and the password as the second.
+It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. The two can also be set by hand, in the repository's settings on GitHub, under Secrets and variables, Actions: the text of the file of the private half, the one whose name doesn't end with `.pub`, as `TAURI_SIGNING_PRIVATE_KEY`, and the password that the key was given as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The file of the public half is no secret: its text is in the settings already.
 
 `just release`, with a version, refuses while the settings hold no public half, and the run of CI fails while the secrets hold no private one, where a commit asks it for a release (OPS-03, [Releases](releases.md#when-a-release-fails)).
 
