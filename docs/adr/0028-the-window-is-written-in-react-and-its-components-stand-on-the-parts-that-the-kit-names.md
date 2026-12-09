@@ -10,7 +10,7 @@ What the kit says of its components, in `design/kit/README.md`:
 - Where Beautiful UI, the kit that this one was made from, has a component of its own, such as the button, the switch, the chip and the segmented control, the kit's is Beautiful UI's. Beautiful UI is under the MIT license, at its commit `44a274e`, whose components are React's, styled with Tailwind's classes, which `class-variance-authority` gives each variant and `clsx` and `tailwind-merge` join (its `package.json`, `components/atoms/` and `lib/`). Of those components, the kit's compiled script puts the button alone on another part: on React Aria Components' button, whose `isDisabled` and `onPress` the kit's file of properties, `components/index.d.ts`, gives it.
 - Its compiled script reads React from the page. Its stylesheet holds Tailwind's classes that name the tokens, such as `bg-surface` and `text-ink-2`, which its README gives for the layout around the components. The boards write their layout with the tokens' variables, such as `var(--ink-2)`, in the elements' styles.
 
-React, `react-aria-components`, `@heroui/react`, `tailwindcss`, `class-variance-authority`, `clsx` and `tailwind-merge` are under the MIT or the Apache-2.0 license (npm's registry, 2026-12-09), which CODE-11's list holds. React Aria Components documents the screen readers that it is tested with (ADR-0016).
+React, `react-aria-components`, `@heroui/react`, `tailwindcss`, `class-variance-authority`, `clsx`, `tailwind-merge` and `iconoir-react` are under the MIT or the Apache-2.0 license (npm's registry, 2026-12-09), which CODE-11's list holds. React Aria Components documents the screen readers that it is tested with (ADR-0016).
 
 The alternatives were:
 
@@ -21,7 +21,7 @@ The alternatives were:
 ## Decision
 
 - **The window's code is TypeScript with React.** Each area's part of the window draws its screens as React's components, from the components of `src/components/` (UI-02).
-- **A component that the kit adds on a part of HeroUI's stands on that part,** whose behavior and accessibility are React Aria Components', and one that the kit adds with none, such as `Sidebar`, is written here in React. Its look is the client's own stylesheet in `src/components/`, written from the kit's, and no style of HeroUI's is loaded.
+- **A component that the kit adds on a part of HeroUI's stands on that part,** whose behavior and accessibility are React Aria Components', and one that the kit adds with none, such as `Sidebar`, is written here in React. Its look is the client's own stylesheet in `src/components/`, written from the kit's: HeroUI's rules of its parts' layout, with their look taken out, as the kit's stylesheet holds them, and the kit's look. No stylesheet of HeroUI's package is loaded. HeroUI's parts draw the kit's icons, iconoir's, which the window's build puts in the place of HeroUI's own, as the kit's script does.
 - **A component that the kit takes from Beautiful UI is taken as source from Beautiful UI's commit `44a274e`,** under its license, whose notice the installed app holds (CODE-12), with the libraries that its source builds its classes with. The button stands on React Aria Components' button, as the kit's does.
 - **Tailwind's classes name the tokens** in the components taken from Beautiful UI, as they do there, and in the layout around the components, as the kit's README gives them. Tailwind builds the window's stylesheet from the classes that the code uses, with the components' own rules.
 
@@ -29,7 +29,8 @@ The alternatives were:
 
 - The plain line that says an update is ready stays plain elements until the fifth step replaces it (UI-02).
 - A product changes a component by changing its source (ADR-0003), and a component's look by its stylesheet and the tokens (ADR-0014), and keeps React for its screens.
-- Which other library a part is built on, such as the icons', is chosen when the part is built.
+- Which other library a part is built on is chosen when the part is built.
+- An update of HeroUI can rename a part's class or its `data-slot`, or move its icons: the window's build fails where the stylesheets or the icons stand on a name that HeroUI's code doesn't hold, so a product finds it before a part loses its look.
 
 ## Status
 

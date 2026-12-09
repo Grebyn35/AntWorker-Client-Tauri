@@ -1,0 +1,76 @@
+/* The code boxes. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .input-otp {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+  }
+  .input-otp__group {
+    display: flex;
+    min-width: 0px;
+    align-items: center;
+  }
+  .input-otp__slot {
+    position: relative;
+    display: flex;
+    min-width: 0px;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    --tw-outline-style: none;
+    outline-style: none;
+    &[data-active="true"] {
+      z-index: 10;
+    }
+  }
+  .input-otp__slot-value {
+    transform-origin: bottom center;
+  }
+  .input-otp__caret {
+    position: absolute;
+  }
+  .input-otp__separator {
+    flex-shrink: 0;
+  }
+}
+@layer components.look {
+  .input-otp {
+    gap: 8px;
+  }
+  .input-otp__group {
+    gap: 6px;
+  }
+  .input-otp__slot {
+    width: 36px;
+    height: 40px;
+    font-size: 16px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .input-otp__slot[data-active="true"] {
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .input-otp__slot[data-invalid="true"] {
+    box-shadow: 0 0 0 1px var(--red);
+  }
+  .input-otp__slot[data-disabled="true"] {
+    opacity: 0.5;
+  }
+  .input-otp__caret {
+    width: 1.5px;
+    height: 18px;
+    border-radius: 1px;
+    background: var(--ink);
+    animation: caret-blink 1s step-end infinite;
+  }
+  .input-otp__separator {
+    width: 8px;
+    height: 1.5px;
+    border-radius: 9999px;
+    background: var(--line-strong);
+  }
+}

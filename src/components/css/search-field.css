@@ -1,0 +1,76 @@
+/* The search field. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .search-field {
+    display: flex;
+    flex-direction: column;
+    &[data-invalid="true"],
+    &[aria-invalid="true"] {
+      [data-slot="description"] {
+        display: none;
+      }
+    }
+    [data-slot="label"] {
+      width: fit-content;
+    }
+    &[data-empty="true"] {
+      [data-slot="search-field-clear-button"] {
+        pointer-events: none;
+        opacity: 0%;
+      }
+    }
+  }
+  .search-field__group {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .search-field__input {
+    flex: 1;
+    --tw-outline-style: none;
+    outline-style: none;
+    &:focus,
+    &:focus-visible {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  .search-field__search-icon {
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+  .search-field__clear-button {
+    flex-shrink: 0;
+  }
+  .search-field--full-width {
+    width: 100%;
+  }
+  .search-field__group--full-width {
+    width: 100%;
+  }
+}
+@layer components.look {
+  .search-field__search-icon {
+    margin-left: 12px;
+    width: 15px;
+    height: 15px;
+    color: var(--ink-3);
+    flex-shrink: 0;
+  }
+  .search-field__input::-webkit-search-cancel-button,
+  .search-field__input::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  .search-field__clear-button {
+    margin-right: 4px;
+    width: 24px;
+    height: 24px;
+  }
+  .search-field[data-empty="true"] [data-slot="search-field-clear-button"] {
+    visibility: hidden;
+  }
+}

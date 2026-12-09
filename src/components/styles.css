@@ -3,6 +3,21 @@
 @import "tailwindcss" source("../");
 @import "./tokens.css";
 
+/* The components' own rules, in Tailwind's layer of components: in `components.parts`, the rules
+   of the layout of HeroUI's parts, and in `components.look`, the kit's look, which wins over them.
+   The files stand in the order of the kit's stylesheet, where two of them style one element. */
+@layer components.parts, components.look;
+@import "./css/shared.css";
+@import "./css/fields.css";
+@import "./css/text-field.css";
+@import "./css/input-group.css";
+@import "./css/search-field.css";
+@import "./css/close-button.css";
+@import "./css/input-otp.css";
+@import "./css/date-field.css";
+@import "./css/checkbox.css";
+@import "./css/radio.css";
+
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */
 @font-face {
   font-family: "Inter";

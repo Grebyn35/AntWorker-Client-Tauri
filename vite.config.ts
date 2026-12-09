@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -85,6 +86,123 @@ function noticedCodeOnly(): Plugin {
   };
 }
 
+/** The module of HeroUI's own icons, which each of HeroUI's parts imports as `../icons.js`. */
+const HEROUI_ICONS = 'node_modules/@heroui/react/dist/components/icons.js';
+
+/** The module of the kit's icons, which the build puts in the place of `HEROUI_ICONS`. */
+const KIT_ICONS = 'src/components/heroui-icons.tsx';
+
+/** The names that the module at `path` exports, by `export { … }` and by `export const`. */
+function exportedNames(path: string): Set<string> {
+  const text = readFileSync(path, 'utf8');
+  const listed = [...text.matchAll(/export\s*\{([^}]*)\}/g)]
+    .flatMap((list) => list[1]?.split(',') ?? [])
+    .map(
+      (name) =>
+        name
+          .split(/\sas\s/)
+          .pop()
+          ?.trim() ?? '',
+    );
+  const declared = [...text.matchAll(/export\s+const\s+(\w+)/g)].map((name) => name[1] ?? '');
+  return new Set([...listed, ...declared].filter((name) => name !== ''));
+}
+
+/**
+ * Puts `KIT_ICONS` in the place of `HEROUI_ICONS`, so that HeroUI's parts draw the kit's icons
+ * (ADR-0028). The build fails where `HEROUI_ICONS` is not there, as after an update of HeroUI
+ * that moved it, and where it exports a name that `KIT_ICONS` doesn't.
+ */
+export function kitIcons(): Plugin {
+  return {
+    name: 'kit-icons',
+    enforce: 'pre',
+    buildStart() {
+      if (!existsSync(HEROUI_ICONS)) {
+        this.error(`HeroUI's icons are not at ${HEROUI_ICONS}, where ${KIT_ICONS} takes their place`);
+      }
+      const ours = exportedNames(KIT_ICONS);
+      const lacking = [...exportedNames(HEROUI_ICONS)].filter((name) => !ours.has(name));
+      if (lacking.length > 0) {
+        this.error(`${KIT_ICONS} lacks icons that HeroUI's parts draw: ${lacking.join(', ')}`);
+      }
+    },
+    resolveId(source, importer) {
+      const fromHeroUi =
+        importer !== undefined &&
+        normalizePath(importer).includes('/node_modules/@heroui/react/dist/components/');
+      return source === '../icons.js' && fromHeroUi ? resolve(KIT_ICONS) : null;
+    },
+  };
+}
+
+/** The directories of HeroUI's code, which gives its parts their classes and their `data-slot`. */
+const HEROUI_CODE = ['node_modules/@heroui/styles/dist', 'node_modules/@heroui/react/dist'];
+
+/** The directory of the stylesheets of the components, which style HeroUI's parts by those names. */
+const PART_STYLES = 'src/components/css';
+
+/** The text of each file under `directory` whose name ends with `.js`. */
+function scriptsUnder(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'));
+}
+
+/**
+ * The names that the stylesheet `text` styles HeroUI's parts by: each class, and each value of
+ * `data-slot` with how the selector compares it (`=`, `^=` or `$=`), outside its comments, its
+ * strings and the addresses of `url()`.
+ */
+function partNames(text: string): { classes: string[]; slots: [string, string][] } {
+  const bare = text.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/url\([^)]*\)/g, '');
+  const slots = [...bare.matchAll(/data-slot([\^$]?=)"([^"]*)"/g)].map((found): [string, string] => [
+    found[1] ?? '',
+    found[2] ?? '',
+  ]);
+  const unquoted = bare.replaceAll(/"[^"]*"/g, '');
+  const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)/g)].map((found) => found[1] ?? '');
+  return { classes, slots };
+}
+
+/**
+ * Fails the build where a stylesheet of `PART_STYLES` names a class, or a value of `data-slot`,
+ * that no word of the code of `HEROUI_CODE` is, or, for `^=` and `$=`, starts or ends with, as after
+ * an update of HeroUI that renamed a part, whose rules would then style nothing.
+ */
+export function heroUiNames(): Plugin {
+  return {
+    name: 'hero-ui-names',
+    buildStart() {
+      const words = new Set(HEROUI_CODE.flatMap(scriptsUnder).flatMap((code) => code.match(/[\w-]+/g) ?? []));
+      const known = [...words];
+      const unknown = readdirSync(PART_STYLES)
+        .filter((name) => name.endsWith('.css'))
+        .flatMap((name) => {
+          const { classes, slots } = partNames(readFileSync(join(PART_STYLES, name), 'utf8'));
+          const missing = [
+            ...classes.filter((part) => !words.has(part)).map((part) => `.${part}`),
+            ...slots
+              .filter(([compared, value]) =>
+                compared === '^='
+                  ? !known.some((word) => word.startsWith(value))
+                  : compared === '$='
+                    ? !known.some((word) => word.endsWith(value))
+                    : !words.has(value),
+              )
+              .map(([compared, value]) => `[data-slot${compared}"${value}"]`),
+          ];
+          return [...new Set(missing)].map((part) => `${name}: ${part}`);
+        });
+      if (unknown.length > 0) {
+        this.error(
+          `the components' stylesheets name parts that HeroUI's code doesn't: ${unknown.join('; ')}`,
+        );
+      }
+    },
+  };
+}
+
 /** Puts the product's name where the window's page names it. */
 function pageTitle(): Plugin {
   return {
@@ -94,7 +212,7 @@ function pageTitle(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), pageTitle(), noticedCodeOnly()],
+  plugins: [tailwindcss(), kitIcons(), heroUiNames(), pageTitle(), noticedCodeOnly()],
   // The Tauri command line reads the build's own output, so Vite leaves the terminal as it is.
   clearScreen: false,
   server: {

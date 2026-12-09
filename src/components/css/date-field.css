@@ -1,0 +1,105 @@
+/* The date field. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .date-field {
+    display: flex;
+    flex-direction: column;
+    &[data-invalid="true"],
+    &[aria-invalid="true"] {
+      [data-slot="description"] {
+        display: none;
+      }
+    }
+    [data-slot="label"] {
+      width: fit-content;
+    }
+  }
+  .date-field--full-width {
+    width: 100%;
+  }
+  .date-input-group {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .date-input-group__input {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    --tw-outline-style: none;
+    outline-style: none;
+    .date-input-group:has(.date-range-picker__range-separator) & {
+      &[slot="start"] {
+        flex: none;
+      }
+    }
+    &:focus,
+    &:focus-visible {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  .date-input-group__input-container {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    width: fit-content;
+    overflow-x: auto;
+    overflow-y: clip;
+  }
+  .date-input-group__segment {
+    display: inline-block;
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .date-input-group__prefix {
+    pointer-events: none;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+  .date-input-group__suffix {
+    pointer-events: none;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+  .date-input-group--full-width {
+    width: 100%;
+  }
+}
+@layer components.look {
+  .date-input-group__input {
+    gap: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .date-input-group__segment {
+    padding: 1px 2px;
+    border-radius: 4px;
+    color: var(--ink);
+    outline: none;
+    caret-color: transparent;
+  }
+  .date-input-group__segment[data-type="literal"] {
+    color: var(--ink-3);
+    padding: 0;
+  }
+  .date-input-group__segment[data-placeholder="true"] {
+    color: var(--ink-3);
+  }
+  .date-input-group__segment:focus,
+  .date-input-group__segment[data-focused="true"] {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+  }
+  .date-input-group__segment[data-invalid="true"]:focus {
+    background: var(--red-tint);
+    color: var(--red);
+  }
+  .date-input-group__segment[data-disabled="true"] {
+    opacity: 0.5;
+  }
+}

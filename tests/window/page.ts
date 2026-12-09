@@ -26,7 +26,15 @@ export function testPage(): TestPage {
 
 /** Fails where what `element` holds breaks a rule of the automated accessibility check. */
 export async function expectAccessible(element: Element): Promise<void> {
-  // The page of a window test draws no pixels, so the check of contrast has nothing to read.
-  const results = await axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
-  expect(results.violations).toEqual([]);
+  // While the check reads the page, a component's own timer may change what it draws, as the code
+  // boxes' do after they appear: React asks for no `act` around such a change then.
+  const acts = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+  try {
+    // The page of a window test draws no pixels, so the check of contrast has nothing to read.
+    const results = await axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
+    expect(results.violations).toEqual([]);
+  } finally {
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', acts);
+  }
 }

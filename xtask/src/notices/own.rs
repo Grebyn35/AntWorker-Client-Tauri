@@ -38,7 +38,7 @@ pub struct Own {
 }
 
 /// Each part of others that the window holds as its own files.
-pub const OWN: [Own; 3] = [
+pub const OWN: [Own; 4] = [
     Own {
         part: "Beautiful UI, at its commit 44a274e, from which the window's components take the \
                source of the button and the values of the tokens",
@@ -48,6 +48,25 @@ pub const OWN: [Own; 3] = [
         source: "the file LICENSE of https://github.com/slev12397/beautiful-ui at its commit \
                  44a274e",
         text: "src/components/licenses/beautiful-ui.txt",
+    },
+    Own {
+        part: "HeroUI's styles, version 3.2.9, from which the stylesheets of the window's \
+               components take the rules of the layout of HeroUI's parts",
+        files: &[
+            "src/components/css/checkbox.css",
+            "src/components/css/close-button.css",
+            "src/components/css/date-field.css",
+            "src/components/css/fields.css",
+            "src/components/css/input-group.css",
+            "src/components/css/input-otp.css",
+            "src/components/css/radio.css",
+            "src/components/css/search-field.css",
+            "src/components/css/text-field.css",
+        ],
+        license: "Apache-2.0",
+        typeface: false,
+        source: "the file LICENSE of the package @heroui/styles, version 3.2.9, of npm's registry",
+        text: "src/components/licenses/heroui.txt",
     },
     Own {
         part: "Inter, version 4.001, the typeface of the window's text",

@@ -24,6 +24,11 @@ export function followRegion(region: string | null): void {
   locale = region === null ? language : `${language}-${region}`;
 }
 
+/** The locale that `formatDate` writes in, in which the date field writes its parts too. */
+export function dateLocale(): string {
+  return locale;
+}
+
 /** How a time is written: its day, its day and its time, or how far off it is from now. */
 type DateForm = 'date' | 'dateTime' | 'until';
 

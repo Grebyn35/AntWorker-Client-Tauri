@@ -1,0 +1,60 @@
+/* The button that closes or clears something, such as the search field's. In `components.parts`,
+   the rules of its layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their
+   look taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .close-button {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex-shrink: 0;
+    transform-origin: center;
+    align-items: center;
+    justify-content: center;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transform: translateZ(0) var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,)
+      var(--tw-skew-y,);
+    & svg {
+      pointer-events: none;
+      flex-shrink: 0;
+      align-self: center;
+    }
+  }
+}
+@layer components.look {
+  :where(.close-button)[data-focus-visible="true"] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .close-button {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-control);
+    color: var(--ink-3);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease-out,
+      color 150ms ease-out,
+      transform 150ms ease-out;
+  }
+  .close-button:hover,
+  .close-button[data-hovered="true"] {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .close-button:active,
+  .close-button[data-pressed="true"] {
+    transform: scale(0.94);
+  }
+  .close-button:disabled,
+  .close-button[aria-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .close-button svg {
+    width: 15px;
+    height: 15px;
+  }
+}

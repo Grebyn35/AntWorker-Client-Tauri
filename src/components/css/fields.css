@@ -1,0 +1,138 @@
+/* What the fields share, from the kit's stylesheet: the box of a field, its states, and the parts
+   that sit in it. */
+@layer components.parts {
+  .checkbox > .field-error,
+  .checkbox > [data-slot="field-error"],
+  .radio > .field-error,
+  .radio > [data-slot="field-error"] {
+    height: auto;
+    min-height: 0px;
+  }
+}
+@layer components.look {
+  .textfield,
+  .search-field,
+  .date-field {
+    gap: 6px;
+  }
+  .textfield--full-width,
+  .search-field--full-width,
+  .date-field--full-width {
+    width: 100%;
+  }
+  .input,
+  .input-group,
+  .search-field__group,
+  .date-input-group,
+  .input-otp__slot {
+    border-radius: var(--radius-control);
+    background: var(--inset);
+    box-shadow: var(--shadow-hairline);
+    color: var(--ink);
+    font-size: 13px;
+    transition:
+      box-shadow 150ms ease-out,
+      background-color 150ms ease-out;
+  }
+  .input,
+  .input-group,
+  .search-field__group,
+  .date-input-group {
+    min-height: var(--bui-field-h);
+  }
+  .input::placeholder,
+  .input-group__input::placeholder,
+  .search-field__input::placeholder {
+    color: var(--ink-3);
+  }
+  :is(.input):hover:not(:focus),
+  :is(.input-group, .search-field__group, .date-input-group):hover:not(:focus-within) {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  :is(.input):focus,
+  :is(.input)[data-focused="true"],
+  :is(.input-group, .search-field__group):focus-within,
+  :is(.input-group, .search-field__group)[data-focus-within="true"],
+  .date-input-group:focus-within:not(
+    :has([data-slot="date-picker-trigger"]:focus, [data-slot="date-range-picker-trigger"]:focus)
+  ) {
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  :is(.input)[data-invalid="true"],
+  :is(.input)[aria-invalid="true"],
+  :is(.input-group, .search-field__group, .date-input-group)[data-invalid="true"],
+  :is(.textfield, .search-field, .date-field)[data-invalid="true"]
+    :is(.input, .input-group, .search-field__group, .date-input-group) {
+    box-shadow: 0 0 0 1px var(--red);
+  }
+  :is(.input, .input-group, .search-field__group, .date-input-group):is(
+    :disabled,
+    [data-disabled="true"],
+    [aria-disabled="true"]
+  ) {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  :is(
+    .input--secondary,
+    .input-group--secondary,
+    .search-field--secondary .search-field__group,
+    .date-input-group--secondary,
+    .input-otp--secondary .input-otp__slot
+  ) {
+    background: var(--field);
+    box-shadow: none;
+  }
+  .input--full-width,
+  .input-group--full-width,
+  .search-field__group--full-width,
+  .date-input-group--full-width {
+    width: 100%;
+  }
+  .input-group__input,
+  .search-field__input,
+  .date-input-group__input {
+    min-width: 0;
+    height: 100%;
+    padding: 0 12px;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  .input-group:has([data-slot="input-group-prefix"]) .input-group__input,
+  .search-field__group:has([data-slot="search-field-search-icon"]) .search-field__input,
+  .date-input-group:has([data-slot="date-input-group-prefix"]) .date-input-group__input {
+    padding-left: 6px;
+  }
+  .input-group:has([data-slot="input-group-suffix"]) .input-group__input,
+  .search-field__group:has([slot="clear"]) .search-field__input,
+  .date-input-group:has([data-slot="date-input-group-suffix"]) .date-input-group__input {
+    padding-right: 6px;
+  }
+  .input-group__prefix,
+  .input-group__suffix,
+  .date-input-group__prefix,
+  .date-input-group__suffix {
+    color: var(--ink-3);
+    font-size: 13px;
+    gap: 6px;
+  }
+  .input-group__prefix,
+  .date-input-group__prefix {
+    padding-left: 12px;
+  }
+  .input-group__suffix,
+  .date-input-group__suffix {
+    padding-right: 6px;
+  }
+  .input-group__prefix svg,
+  .input-group__suffix svg,
+  .date-input-group__prefix svg,
+  .date-input-group__suffix svg {
+    width: 15px;
+    height: 15px;
+  }
+}

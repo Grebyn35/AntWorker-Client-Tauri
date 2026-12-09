@@ -15,6 +15,7 @@ import { extname, join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { build, type Rolldown } from 'vite';
+import { heroUiNames, kitIcons } from '../../vite.config.ts';
 
 const kitFiles = join('design', 'kit');
 const differences = join('target', 'kit-compare');
@@ -40,7 +41,7 @@ async function buildPages(): Promise<Built> {
   const output = await build({
     configFile: false,
     logLevel: 'warn',
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), kitIcons(), heroUiNames()],
     build: {
       write: false,
       target: 'esnext',
@@ -204,17 +205,14 @@ class Pair {
     if (kit.equals(ours)) {
       return;
     }
-    const pixels = await differingPixels(this.judge, kit, ours);
-    if (pixels === 0) {
+    const said = await differingPixels(this.judge, kit, ours);
+    if (said === null) {
       return;
     }
     const file = `${this.preview.name}-${this.preview.theme}-${state.replaceAll(/[^a-z0-9]+/gi, '-')}`;
     writeFileSync(join(differences, `${file}-kit.png`), kit);
     writeFileSync(join(differences, `${file}-ours.png`), ours);
-    this.differences.push({
-      state,
-      said: pixels < 0 ? 'the pictures differ in size' : `${pixels} pixels differ`,
-    });
+    this.differences.push({ state, said });
   }
 
   /** Runs `act` on both pages. */
@@ -225,10 +223,10 @@ class Pair {
 }
 
 /**
- * How many pixels differ between the pictures `kit` and `ours`, as `judge` draws them, or -1
- * where their sizes differ.
+ * What differs between the pictures `kit` and `ours`, as `judge` draws them: how many pixels, and
+ * the box that holds them, or that the sizes differ, or `null` where no pixel differs.
  */
-async function differingPixels(judge: Page, kit: Buffer, ours: Buffer): Promise<number> {
+async function differingPixels(judge: Page, kit: Buffer, ours: Buffer): Promise<string | null> {
   return judge.evaluate(
     async ([one, two]) => {
       const pixels = async (png: string): Promise<ImageData> => {
@@ -243,15 +241,25 @@ async function differingPixels(judge: Page, kit: Buffer, ours: Buffer): Promise<
       };
       const [a, b] = [await pixels(one), await pixels(two)];
       if (a.width !== b.width || a.height !== b.height) {
-        return -1;
+        return `the pictures are ${a.width}x${a.height} and ${b.width}x${b.height} pixels`;
       }
       let differing = 0;
+      const box = { left: a.width, right: 0, top: a.height, bottom: 0 };
       for (let at = 0; at < a.data.length; at += 4) {
         if ([0, 1, 2, 3].some((channel) => a.data[at + channel] !== b.data[at + channel])) {
           differing += 1;
+          const [x, y] = [(at / 4) % a.width, Math.floor(at / 4 / a.width)];
+          Object.assign(box, {
+            left: Math.min(box.left, x),
+            right: Math.max(box.right, x),
+            top: Math.min(box.top, y),
+            bottom: Math.max(box.bottom, y),
+          });
         }
       }
-      return differing;
+      return differing === 0
+        ? null
+        : `${differing} pixels differ, from ${box.left},${box.top} to ${box.right},${box.bottom}`;
     },
     [kit.toString('base64'), ours.toString('base64')] as const,
   );

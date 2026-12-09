@@ -1,0 +1,277 @@
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { draw } from '../../tests/window/draw';
+import { expectAccessible } from '../../tests/window/page';
+import {
+  Button,
+  Checkbox,
+  DateField,
+  FieldError,
+  followRegion,
+  Input,
+  InputOTP,
+  Label,
+  Radio,
+  RadioGroup,
+  TextField,
+} from './index';
+
+afterEach(() => {
+  followRegion(null);
+});
+
+const error = 'Your name was changed on another device while you were typing.';
+
+/** A field of a name, invalid or not, with the words of its error. */
+function nameField(invalid: boolean) {
+  return (
+    <TextField isInvalid={invalid} defaultValue="Olivia Owner">
+      <Label>Your name</Label>
+      <Input />
+      <FieldError>{error}</FieldError>
+    </TextField>
+  );
+}
+
+test('components_007_an_invalid_field_says_the_words_of_its_error_as_an_alert', async () => {
+  const { root } = draw(nameField(true));
+
+  expect(screen.getByRole('alert').textContent).toBe(error);
+  await expectAccessible(root);
+});
+
+test('components_007_a_valid_field_shows_no_words_of_its_error', async () => {
+  const { root } = draw(nameField(false));
+
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(error)).toBeNull();
+  await expectAccessible(root);
+});
+
+test('components_008_enter_in_a_field_sends_the_form_that_it_is_in_once', async () => {
+  const sent = vi.fn((event: SubmitEvent) => event.preventDefault());
+  draw(
+    <form aria-label="Sign in" onSubmit={(event) => sent(event.nativeEvent as SubmitEvent)}>
+      <TextField>
+        <Label>Email</Label>
+        <Input />
+      </TextField>
+      <Button type="submit" variant="primary">
+        Sign in
+      </Button>
+    </form>,
+  );
+  await userEvent.click(screen.getByRole('textbox', { name: 'Email' }));
+
+  await userEvent.keyboard('owner@example.com{Enter}');
+
+  expect(sent).toHaveBeenCalledTimes(1);
+});
+
+/** A checkbox with its words, as the boards mount one. */
+function summaryCheckbox() {
+  return (
+    <Checkbox>
+      <Checkbox.Content>
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+        Weekly summary
+      </Checkbox.Content>
+    </Checkbox>
+  );
+}
+
+/** Whether the checkbox or the radio named `name` is chosen, as a screen reader reads it. */
+function chosen(role: 'checkbox' | 'radio', name: string): boolean {
+  const control = screen.getByRole(role, { name });
+  return control instanceof HTMLInputElement && control.checked;
+}
+
+test('components_009_each_click_flips_a_checkbox', async () => {
+  const { root } = draw(summaryCheckbox());
+
+  await userEvent.click(screen.getByText('Weekly summary'));
+  expect(chosen('checkbox', 'Weekly summary')).toBe(true);
+  await expectAccessible(root);
+
+  await userEvent.click(screen.getByText('Weekly summary'));
+  expect(chosen('checkbox', 'Weekly summary')).toBe(false);
+});
+
+test('components_009_each_space_flips_a_checkbox_that_has_focus', async () => {
+  draw(summaryCheckbox());
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Weekly summary' }));
+
+  await userEvent.keyboard(' ');
+  expect(chosen('checkbox', 'Weekly summary')).toBe(true);
+
+  await userEvent.keyboard(' ');
+  expect(chosen('checkbox', 'Weekly summary')).toBe(false);
+});
+
+/** The roles of the dialog that invites someone, as radios, with `chosen` chosen, or none. */
+function roles(defaultValue?: string) {
+  return (
+    <RadioGroup name="role" {...(defaultValue === undefined ? {} : { defaultValue })}>
+      <Label>Role</Label>
+      {(
+        [
+          ['admin', 'Admin'],
+          ['member', 'Member'],
+          ['viewer', 'Viewer'],
+        ] as const
+      ).map(([value, words]) => (
+        <Radio key={value} value={value}>
+          <Radio.Content>
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            {words}
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>
+  );
+}
+
+/** Fails unless the radio named `name` has focus and is the one chosen. */
+function expectOnAndChosen(name: string): void {
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name }));
+  expect(
+    screen.getAllByRole('radio').filter((radio) => radio instanceof HTMLInputElement && radio.checked),
+  ).toEqual([screen.getByRole('radio', { name })]);
+}
+
+test('components_010_down_and_up_move_to_the_next_radio_and_the_one_before_and_choose_it', async () => {
+  const { root } = draw(roles('member'));
+  await userEvent.tab();
+  expectOnAndChosen('Member');
+
+  await userEvent.keyboard('{ArrowDown}');
+  expectOnAndChosen('Viewer');
+
+  await userEvent.keyboard('{ArrowUp}');
+  expectOnAndChosen('Member');
+  await expectAccessible(root);
+});
+
+test('components_010_space_chooses_the_radio_that_has_focus', async () => {
+  draw(roles());
+  await userEvent.tab();
+  expect(chosen('radio', 'Admin')).toBe(false);
+
+  await userEvent.keyboard(' ');
+
+  expectOnAndChosen('Admin');
+});
+
+test('components_010_a_typed_letter_moves_to_the_first_radio_whose_words_start_with_it_and_chooses_it', async () => {
+  draw(roles('member'));
+  await userEvent.tab();
+
+  await userEvent.keyboard('v');
+  expectOnAndChosen('Viewer');
+
+  await userEvent.keyboard('A');
+  expectOnAndChosen('Admin');
+});
+
+/** Six code boxes, in two groups of three, as the boards draw the two-step code. */
+function codeBoxes() {
+  return (
+    <InputOTP maxLength={6} aria-label="Two-step code">
+      <InputOTP.Group>
+        <InputOTP.Slot index={0} />
+        <InputOTP.Slot index={1} />
+        <InputOTP.Slot index={2} />
+      </InputOTP.Group>
+      <InputOTP.Separator />
+      <InputOTP.Group>
+        <InputOTP.Slot index={3} />
+        <InputOTP.Slot index={4} />
+        <InputOTP.Slot index={5} />
+      </InputOTP.Group>
+    </InputOTP>
+  );
+}
+
+/** The code that the boxes hold, and the box that the next character goes into. */
+function codeState(): { code: string; box: number | null } {
+  const input = screen.getByRole('textbox', { name: 'Two-step code' });
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error('the code boxes take their characters in an input');
+  }
+  return { code: input.value, box: input.selectionStart };
+}
+
+test('components_011_a_typed_character_fills_the_box_that_has_focus_and_moves_to_the_next', async () => {
+  const { root } = draw(codeBoxes());
+  await expectAccessible(root);
+  await userEvent.tab();
+
+  await userEvent.keyboard('4');
+
+  expect(codeState()).toEqual({ code: '4', box: 1 });
+});
+
+test('components_011_left_and_right_move_between_the_boxes', async () => {
+  draw(codeBoxes());
+  await userEvent.tab();
+  await userEvent.keyboard('421');
+
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(codeState().box).toBe(2);
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(codeState().box).toBe(3);
+});
+
+test('components_011_a_pasted_code_fills_all_six_boxes_at_once', async () => {
+  draw(codeBoxes());
+  await userEvent.tab();
+
+  await userEvent.paste('421337');
+
+  expect(codeState().code).toBe('421337');
+});
+
+test('components_011_backspace_clears_a_box_and_steps_back', async () => {
+  draw(codeBoxes());
+  await userEvent.tab();
+  await userEvent.keyboard('421');
+
+  await userEvent.keyboard('{Backspace}');
+
+  expect(codeState()).toEqual({ code: '42', box: 2 });
+});
+
+/** A date field with no date in it, whose parts are named for a person. */
+function startDate() {
+  return (
+    <DateField>
+      <Label>From</Label>
+      <DateField.Group>
+        <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
+      </DateField.Group>
+    </DateField>
+  );
+}
+
+/** The parts of the date field, as a screen reader names them, in their order. */
+function dateParts(): string[] {
+  return screen.getAllByRole('spinbutton').map((part) => part.getAttribute('aria-label') ?? '');
+}
+
+test('components_012_a_date_field_writes_its_parts_in_the_order_of_the_device_s_region', async () => {
+  followRegion('SE');
+  const { root } = draw(startDate());
+  expect(dateParts()).toEqual(['year, ', 'month, ', 'day, ']);
+  await expectAccessible(root);
+
+  followRegion('US');
+  draw(startDate());
+  expect(dateParts()).toEqual(['month, ', 'day, ', 'year, ']);
+});

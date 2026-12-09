@@ -1,0 +1,74 @@
+/* The text field, with its input, its label, its description and its error. In `components.parts`,
+   the rules of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with
+   their look taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .field-error {
+    height: 0px;
+    opacity: 0%;
+    &[data-visible] {
+      height: auto;
+    }
+  }
+  .input {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .input--full-width {
+    width: 100%;
+  }
+  .textfield {
+    display: flex;
+    flex-direction: column;
+    &[data-invalid="true"],
+    &[aria-invalid="true"] {
+      [data-slot="description"] {
+        display: none;
+      }
+    }
+  }
+  .textfield--full-width {
+    width: 100%;
+    [data-slot="input"],
+    [data-slot="textarea"] {
+      width: 100%;
+    }
+  }
+}
+@layer components.look {
+  .label {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .label--required::after,
+  [data-required="true"]:not([role="group"]):not([role="radiogroup"]):not([role="checkboxgroup"])
+    > .label::after,
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  [data-required="true"]:not([data-slot="radio"]):not([data-slot="checkbox"]) > .label::after {
+    content: " *";
+    color: var(--red);
+  }
+  .label--disabled,
+  [data-disabled="true"] .label {
+    opacity: 0.5;
+  }
+  .description {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .field-error {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--red);
+  }
+  .field-error[data-visible="true"] {
+    opacity: 1;
+    animation: bui-fade-in 150ms ease-out both;
+  }
+  .input {
+    padding: 0 12px;
+    outline: none;
+  }
+}

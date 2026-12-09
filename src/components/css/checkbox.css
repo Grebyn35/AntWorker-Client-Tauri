@@ -1,0 +1,173 @@
+/* The checkbox. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .checkbox {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-tap-highlight-color: transparent;
+    & > [data-slot="description"],
+    & > [data-slot="field-error"] {
+      width: 100%;
+      min-width: 0px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    [data-slot="label"] {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    [data-slot="checkbox-default-indicator--indeterminate"] {
+      position: absolute;
+      opacity: 0%;
+    }
+  }
+  .checkbox__control {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-tap-highlight-color: transparent;
+    &::before {
+      pointer-events: none;
+      position: absolute;
+      inset: 0px;
+      z-index: 0;
+      transform-origin: center;
+      opacity: 0%;
+    }
+  }
+  .checkbox__indicator {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    & svg {
+      width: 100%;
+      height: 100%;
+      transform: translateZ(0) var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,)
+        var(--tw-skew-y,);
+    }
+  }
+  .checkbox__content {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+@layer components.look {
+  .checkbox {
+    gap: 2px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .checkbox > [data-slot="description"],
+  .checkbox > [data-slot="field-error"] {
+    padding-left: 26px;
+  }
+  .checkbox[data-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .checkbox__content {
+    gap: 8px;
+    align-items: center;
+  }
+  .checkbox__control {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border: 1px solid oklch(0.845 0.011 247.953);
+    border-radius: 6px;
+    background: oklch(1 0 0);
+    color: oklch(1 0 0);
+    transition:
+      border-color 140ms ease-out,
+      background-color 140ms ease-out,
+      transform 140ms var(--bui-ease);
+  }
+  .checkbox:hover .checkbox__control,
+  .checkbox:has([data-slot="checkbox-content"][data-hovered="true"]) .checkbox__control {
+    border-color: oklch(0.773 0.016 251.194);
+    background: oklch(0.966 0.003 228.784);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .checkbox:active .checkbox__control,
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .checkbox[data-pressed="true"] .checkbox__control {
+    transform: scale(0.96);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .checkbox[data-focus-visible="true"] .checkbox__control,
+  .checkbox:has([data-slot="checkbox-content"][data-focus-visible="true"]) .checkbox__control {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .checkbox[data-selected="true"] .checkbox__control,
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .checkbox[data-indeterminate="true"] .checkbox__control {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .checkbox[data-invalid="true"]:not([data-selected="true"]):not([data-indeterminate="true"])
+    .checkbox__control {
+    border-color: var(--red);
+  }
+  .checkbox__indicator [data-slot^="checkbox-default-indicator"] {
+    display: none;
+  }
+  .checkbox__indicator {
+    width: 12px;
+    height: 12px;
+    display: grid;
+    place-items: center;
+  }
+  .checkbox[data-selected="true"]:not([data-indeterminate="true"])
+    .checkbox__indicator:not(:has(> :not([data-slot^="checkbox-default-indicator"]))) {
+    background: currentColor;
+    -webkit-mask: var(--bui-check) center / contain no-repeat;
+    mask: var(--bui-check) center / contain no-repeat;
+  }
+  .checkbox[data-indeterminate="true"] .checkbox__indicator::before {
+    content: "";
+    display: block;
+    width: 8px;
+    height: 1.5px;
+    border-radius: 99px;
+    background: currentColor;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  [data-theme="dark"] .checkbox__control {
+    border-color: oklch(0.45 0.017 254.711);
+    background: oklch(0.346 0.015 252.294);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  [data-theme="dark"] .checkbox:hover .checkbox__control {
+    border-color: oklch(0.521 0.019 254);
+    background: oklch(0.391 0.016 251.761);
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  [data-theme="dark"] .checkbox[data-selected="true"] .checkbox__control,
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+    [data-theme="dark"]
+    .checkbox[data-indeterminate="true"]
+    .checkbox__control {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+}
