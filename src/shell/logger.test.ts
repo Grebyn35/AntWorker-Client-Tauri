@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
+import { removeStandInShell, StandInShell, startOnStandIn } from '../../tests/window/shell';
 import { start } from './index';
 import { write } from './logger';
 
@@ -67,6 +67,34 @@ test('shell_010_a_rejection_with_what_is_no_error_is_a_line_with_its_type', asyn
   await shell.sentTimes('log', 2);
   expect(shell.inputsOf('log').slice(1)).toEqual([
     { line: { level: 'error', event: 'window.rejection', values: { name: 'object' } } },
+  ]);
+});
+
+test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', async () => {
+  const shell = new StandInShell();
+  shell.answer('log', () => null);
+  // The page holds no element for the app, so the window's composition file throws.
+  document.body.replaceChildren();
+
+  const thrown = await import('../main').then(
+    () => null,
+    (error: unknown) => error,
+  );
+
+  expect(thrown).toEqual(new Error('the page has no element for the app'));
+  await shell.sentTimes('log', 1);
+  window.dispatchEvent(
+    new ErrorEvent('error', {
+      error: thrown,
+      filename: 'tauri://localhost/assets/index-C7f.js',
+      lineno: 1,
+      colno: 2,
+    }),
+  );
+  await shell.sentTimes('log', 2);
+  expect(shell.inputsOf('log')).toEqual([
+    { line: { level: 'info', event: 'window.started', values: {} } },
+    { line: { level: 'error', event: 'window.error', values: { name: 'Error', at: 'index-C7f.js:1:2' } } },
   ]);
 });
 

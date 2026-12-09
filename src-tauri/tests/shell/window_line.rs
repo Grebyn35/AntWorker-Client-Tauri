@@ -2,8 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::log::{quiet, wait_for_start};
-use crate::support::start;
+use crate::support::{quiet, start, wait_for_start};
 
 #[test]
 fn shell_009_a_line_of_the_windows_logger_is_in_the_log_as_the_windows() {

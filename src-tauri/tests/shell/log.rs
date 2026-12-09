@@ -2,27 +2,15 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Start, Started, build_with_updater, start, start_alone, wait_for};
+use crate::support::{
+    Start, Started, build_with_updater, quiet, start, start_alone, wait_for, wait_for_start,
+};
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
 const SIZE: usize = 1_048_576;
 
 /// What is left at most once the oldest lines have gone, as SHELL-007 gives it.
 const LEFT: usize = 524_288;
-
-/// The start with the fewest lines: an app that no installer installed asks for no update, so
-/// its log holds the line of its start and the line that says so.
-pub(super) fn quiet() -> Start {
-    Start {
-        installed: false,
-        ..Start::default()
-    }
-}
-
-/// Waits until `started`, a quiet app, has written the two lines of its start.
-pub(super) fn wait_for_start(started: &Started) {
-    started.wait_for_line("update.off");
-}
 
 /// A log file of `bytes` bytes, made of whole lines of JSON whose `n` counts up from 1.
 fn filled(bytes: usize) -> Vec<u8> {
@@ -284,6 +272,34 @@ fn shell_006_the_file_that_the_shell_makes_when_the_oldest_lines_go_is_the_perso
     let file = std::fs::metadata(started.log_file()).expect("the log file is there");
     assert!(started.log_bytes().len() < SIZE, "the oldest lines went");
     assert_eq!(file.permissions().mode() & 0o777, 0o600);
+}
+
+#[test]
+fn shell_007_a_part_of_a_line_at_the_files_end_goes_and_the_lines_before_it_stay() {
+    // A part longer than what the shell reads of the file's end at a time.
+    let long_part = format!("{{\"n\":3,\"pad\":\"{}", "x".repeat(5000));
+    let cases = [
+        (String::from("{\"n\":1}\n{\"n\":2}\n"), vec![1, 2]),
+        (
+            String::from("{\"n\":1}\n{\"n\":2}\n{\"n\":3,\"pad\":\"x"),
+            vec![1, 2],
+        ),
+        (format!("{{\"n\":1}}\n{{\"n\":2}}\n{long_part}"), vec![1, 2]),
+        (long_part.clone(), vec![]),
+    ];
+
+    for (log, kept) in cases {
+        let started = start(Start {
+            log: Some(log.clone().into_bytes()),
+            ..quiet()
+        });
+        wait_for_start(&started);
+        // Each line of the file is read as one JSON object, which a line joined to a part isn't.
+        let lines = started.log_lines();
+        let numbers: Vec<u64> = lines.iter().filter_map(|line| line["n"].as_u64()).collect();
+        assert_eq!(numbers, kept, "{log:.40}");
+        assert_eq!(lines.len(), kept.len() + 2, "{log:.40}");
+    }
 }
 
 #[test]

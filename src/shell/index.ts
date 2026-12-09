@@ -4,15 +4,14 @@
 // This is the area's index file (ARCH-10).
 
 import { recordUncaughtErrors, write } from './logger';
-import { showUpdateLine } from './update_line';
+
+export { showUpdateLine } from './update_line';
 
 /**
- * Starts the area in `page`: the log gets the line that says that the window started, an error
- * that nothing caught is a line of the log from here on, and `root` shows the line that says an
- * update is ready, once one is.
+ * Starts the area in `page`: an error that nothing caught is a line of the log from here on, and
+ * the log gets the line that says that the window started.
  */
-export function start(page: Window, root: HTMLElement): void {
+export function start(page: Window): void {
   recordUncaughtErrors(page);
   write('info', 'window.started', {});
-  showUpdateLine(root);
 }

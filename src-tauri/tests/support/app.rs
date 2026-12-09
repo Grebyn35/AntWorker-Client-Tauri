@@ -63,6 +63,20 @@ impl Default for Start {
     }
 }
 
+/// The start with the fewest lines: an app that no installer installed asks for no update, so
+/// its log holds the line of its start and the line that says so.
+pub fn quiet() -> Start {
+    Start {
+        installed: false,
+        ..Start::default()
+    }
+}
+
+/// Waits until `started`, a quiet app, has written the two lines of its start.
+pub fn wait_for_start(started: &Started) {
+    started.wait_for_line("update.off");
+}
+
 /// A panic of the process is a line of the log of each app that the process started, so a test
 /// that panics on purpose runs while no other test's app does: it holds this lock alone, and
 /// each other test's app shares it, the app of [`build_with_updater`] among them. A test holds

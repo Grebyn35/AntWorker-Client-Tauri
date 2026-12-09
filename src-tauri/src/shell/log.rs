@@ -9,7 +9,7 @@
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::panic;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -334,7 +334,13 @@ impl LogFile {
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.create(dir)?;
         let path = dir.join(LOG_FILE);
-        let bytes = open_to_append(&path)?.metadata()?.len();
+        let held = open_to_append(&path)?.metadata()?.len();
+        // A write that failed part way leaves a part of a line at the file's end, which the next
+        // line would join: the part goes, so that each line stays whole.
+        let bytes = whole_lines(&path, held)?;
+        if bytes < held {
+            OpenOptions::new().write(true).open(&path)?.set_len(bytes)?;
+        }
         Ok(Self { path, bytes })
     }
 
@@ -375,6 +381,33 @@ impl LogFile {
         self.bytes = kept.len() as u64;
         Ok(())
     }
+}
+
+/// How many of the `held` bytes of the file at `path` end with its last end of a line: all of
+/// them where the file ends with one, and none where it holds none. The file is read from its
+/// end, a part at a time.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
+)]
+fn whole_lines(path: &Path, held: u64) -> io::Result<u64> {
+    const PART: u64 = 4096;
+    let mut file = File::open(path)?;
+    let mut part = Vec::new();
+    let mut end = held;
+    while end > 0 {
+        let start = end.saturating_sub(PART);
+        file.seek(SeekFrom::Start(start))?;
+        part.clear();
+        Read::by_ref(&mut file)
+            .take(end - start)
+            .read_to_end(&mut part)?;
+        if let Some(last) = part.iter().rposition(|byte| *byte == b'\n') {
+            return Ok(start + last as u64 + 1);
+        }
+        end = start;
+    }
+    Ok(0)
 }
 
 /// Makes the file at `path` anew, empty, in place of one that is there, and on macOS and Linux

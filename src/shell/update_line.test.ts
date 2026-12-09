@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { expectAccessible } from '../../tests/window/page';
 import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
-import { start } from './index';
+import { showUpdateLine } from './index';
 
 afterEach(removeStandInShell);
 
-/** Starts the window's code on a stand-in for the shell that answers the status with `ready`. */
-const started = (ready: { version: string } | null) => startOnStandIn(start, ready);
+/** Shows the line on a stand-in for the shell that answers the status with `ready`. */
+const started = (ready: { version: string } | null) =>
+  startOnStandIn((_page, root) => showUpdateLine(root), ready);
 
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
   const { shell, root } = started(null);
