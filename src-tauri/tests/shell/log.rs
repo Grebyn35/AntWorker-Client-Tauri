@@ -288,6 +288,14 @@ fn shell_007_a_part_of_a_line_at_the_files_end_goes_and_the_lines_before_it_stay
             log: Some(log.clone().into_bytes()),
             ..quiet()
         });
+        // The shell cuts the file on a thread of its own before its first line, and writes each
+        // line to the standard output before the file, so the file is read once the start's two
+        // lines are printed. Where the file couldn't be opened, another line comes first.
+        assert_eq!(
+            events_printed(&started, 2),
+            ["app.started", "update.off"],
+            "{log:.40}"
+        );
         wait_for_start(&started);
         // Each line of the file is read as one JSON object, which a line joined to a part isn't.
         let lines = started.log_lines();
