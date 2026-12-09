@@ -19,7 +19,9 @@ fn ops_03_a_private_half_that_doesnt_fit_the_settings_key_is_a_misfit_and_one_th
     let unread = misfit(private, "the password", &holding(NO_PUBLIC_KEY)).expect("read");
 
     assert!(
-        no_key.as_deref().is_some_and(|why| why.contains("no key")),
+        no_key
+            .as_deref()
+            .is_some_and(|why| why.contains("doesn't have the form")),
         "{no_key:?}"
     );
     assert!(

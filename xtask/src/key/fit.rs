@@ -39,10 +39,11 @@ pub fn fits(private: &str, password: &str, public: &str) -> Result<(), String> {
 }
 
 /// Fails, saying so, unless `private` has the form of a private half that a password opens, as
-/// far as the form is read without the password: base64 of a text whose second line is base64 of
-/// a private half's fields, which minisign's `SecretKey::from_bytes` reads from its first 158
-/// bytes, and whose key derivation, the fields' bytes 3 and 4, is scrypt's, `Sc`, as minisign asks
-/// of each key that it opens with a password. A text of that form can still be one that no
+/// far as the form is read without the password: with the white space around it taken off,
+/// base64 of the standard alphabet, with its padding, of a text whose second line is base64 of
+/// that alphabet of a private half's fields, which minisign's `SecretKey::from_bytes` reads from
+/// its first 158 bytes, and whose key derivation, the fields' bytes 3 and 4, is scrypt's, `Sc`, as
+/// minisign asks of each key that it opens with a password. A text of that form can still be one that no
 /// password opens, as one whose other bytes were changed: [`fits`] says so, with the password.
 ///
 /// # Errors
@@ -57,7 +58,7 @@ pub fn reads(private: &str) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// Fails where `private` is no text of a private half that Tauri's signer writes.
+/// Fails where `private` doesn't have that form.
 fn private_box(private: &str) -> Result<SecretKeyBox, String> {
     let fields = |text: &str| {
         let encoded = text.lines().nth(1)?;
@@ -68,7 +69,9 @@ fn private_box(private: &str) -> Result<SecretKeyBox, String> {
     text(private)
         .filter(|text| fields(text).is_some())
         .and_then(|text| SecretKeyBox::from_string(&text).ok())
-        .ok_or_else(|| "the private half is no key that Tauri's signer reads".to_owned())
+        .ok_or_else(|| {
+            "the private half doesn't have the form of a key that a password opens".to_owned()
+        })
 }
 
 /// The key derivation of a private half that a password opens, as the fields of a private half

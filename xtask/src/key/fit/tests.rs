@@ -43,7 +43,11 @@ fn ops_05_a_private_or_public_half_that_is_no_key_doesnt_fit() {
     let (private, public) = &pairs()[1];
 
     for (one, other, said) in [
-        ("not base64", public.as_str(), "the private half is no key"),
+        (
+            "not base64",
+            public.as_str(),
+            "the private half doesn't have the form",
+        ),
         (
             private.as_str(),
             "not base64",
@@ -69,7 +73,7 @@ fn ops_05_a_private_half_is_read_with_the_white_space_around_it_and_a_text_that_
     let unread: Vec<String> = [
         "not base64",
         &STANDARD.encode("no key"),
-        &STANDARD.encode("untrusted comment: a key\nbm8ga2V5"),
+        &holding_fields(b"no key"),
     ]
     .iter()
     .map(|text| reads(text).expect_err("refused"))
@@ -77,11 +81,14 @@ fn ops_05_a_private_half_is_read_with_the_white_space_around_it_and_a_text_that_
 
     assert_eq!(read, Ok(()));
     for why in unread {
-        assert!(why.starts_with("the private half is no key"), "{why}");
+        assert!(
+            why.starts_with("the private half doesn't have the form"),
+            "{why}"
+        );
     }
 }
 
-/// The text of a private half's file whose fields are `fields`, as Tauri's command line writes it.
+/// The text of a private half's file whose fields are `fields`, in the form that minisign writes.
 fn holding_fields(fields: &[u8]) -> String {
     STANDARD.encode(format!(
         "untrusted comment: a key\n{}",
@@ -95,6 +102,8 @@ fn ops_05_a_private_half_that_no_password_opens_by_its_key_derivation_is_not_rea
     let unencrypted = STANDARD.encode(unencrypted.sk.to_box(None).expect("a box").to_string());
     let mut other = vec![0; 158];
     other[0..6].copy_from_slice(b"EdXYB2");
+    let mut scrypt = other.clone();
+    scrypt[2..4].copy_from_slice(b"Sc");
 
     let unread: Vec<String> = [
         unencrypted,
@@ -104,11 +113,13 @@ fn ops_05_a_private_half_that_no_password_opens_by_its_key_derivation_is_not_rea
     .iter()
     .map(|text| reads(text).expect_err("refused"))
     .collect();
-    other[2..4].copy_from_slice(b"Sc");
-    let read = reads(&holding_fields(&other));
+    let read = reads(&holding_fields(&scrypt));
 
     for why in unread {
-        assert!(why.starts_with("the private half is no key"), "{why}");
+        assert!(
+            why.starts_with("the private half doesn't have the form"),
+            "{why}"
+        );
     }
     assert_eq!(read, Ok(()), "the form alone is read without the password");
 }

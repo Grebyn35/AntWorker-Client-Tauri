@@ -38,8 +38,13 @@ const FILE_ENDS: &str = "-updates.key";
 /// private half, before they set nothing.
 const TRIES: usize = 3;
 
-/// What the tasks say of `just update-secrets` where they set the two secrets not both.
-const AGAIN: &str = "`just update-secrets` sets the two again, from the key's file or its pasted line, once a password that fits is typed.";
+/// What the tasks say of `just update-secrets` where they set the two secrets not both, but for
+/// the case of [`FROM_THE_KEY`].
+const AGAIN: &str = "`just update-secrets` sets the two again, from the key's file or its pasted line, with the key's password.";
+
+/// What the tasks say of `just update-secrets` where the private half has no private half's form
+/// ([`fit::reads`]).
+const FROM_THE_KEY: &str = "`just update-secrets <file>` sets the two from the file that holds the key. Given no file, it takes the one in your home directory where that is there, and otherwise asks for the key's line.";
 
 /// Where the private half that the secrets are set from comes from.
 #[derive(Debug, Clone, Copy)]
@@ -56,17 +61,6 @@ impl Private<'_> {
         match self {
             Self::File(file) => file.display().to_string(),
             Self::Pasted => "the key that you pasted".to_owned(),
-        }
-    }
-
-    /// What the person does where this private half has no private half's form ([`fit::reads`]).
-    fn mended(self) -> String {
-        match self {
-            Self::File(file) => format!(
-                "Name the file that holds the key, as in `just update-secrets <file>`, or move {} away: `just update-secrets` then asks for the key's line.",
-                file.display()
-            ),
-            Self::Pasted => AGAIN.to_owned(),
         }
     }
 
@@ -124,7 +118,7 @@ fn file_of_home(settings: &Value, home: Option<&Path>) -> Option<PathBuf> {
 /// key needs: the two secrets, or [`KEY_SECRET`] alone for a key whose password is empty.
 ///
 /// It sets nothing, and asks for no password, where `through.reads` doesn't take `private`, and
-/// says what mends that. It
+/// says [`FROM_THE_KEY`]. It
 /// sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
 /// signed in. Where the first secret is not set, it doesn't set the second. Where the password
 /// that fits is empty, it sets [`KEY_SECRET`] alone, and says that the repository needs no
@@ -141,7 +135,7 @@ pub fn set_secrets(
     let by_hand = from.by_hand();
     if let Err(why) = (through.reads)(private) {
         say(format!("Nothing is set: {why} ({}).", from.named()));
-        say(from.mended());
+        say(FROM_THE_KEY.to_owned());
         say(by_hand);
         return false;
     }
@@ -375,7 +369,7 @@ fn secrets_through(
             |file| format!("No file of the private half is at {}", file.display()),
         );
         say(format!(
-            "{looked}, so paste the key instead: the one line of letters and digits that its file holds, from where you keep it. What you paste is hidden."
+            "{looked}, so paste the key instead: the one line that its file holds, from where you keep it. What you paste is hidden."
         ));
         match pasted(through, say) {
             Some(private) => set_secrets(through, Private::Pasted, &private, &held, say),
@@ -411,9 +405,9 @@ fn pasted(through: &Through<'_>, say: &mut dyn FnMut(String)) -> Option<String> 
         }
     }
     say(format!(
-        "Nothing is set: none of the {TRIES} lines that were pasted is a key that Tauri's signer reads."
+        "Nothing is set: none of the {TRIES} lines that were pasted has the form of a private half."
     ));
-    say(AGAIN.to_owned());
+    say(FROM_THE_KEY.to_owned());
     say(Private::Pasted.by_hand());
     None
 }

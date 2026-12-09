@@ -179,13 +179,13 @@ fn ops_05_a_file_that_holds_no_key_sets_nothing_asks_for_no_password_and_says_wh
     let all = lines.join("\n");
     assert!(
         all.contains(&format!(
-            "Nothing is set: the private half is no key that Tauri's signer reads ({})",
+            "Nothing is set: the private half doesn't have the form of a key that a password opens ({})",
             file.display()
         )),
         "{all}"
     );
     assert!(
-        all.contains(&format!("or move {} away", file.display())),
+        all.contains("`just update-secrets <file>` sets the two"),
         "{all}"
     );
     assert!(all.contains("By hand, on GitHub"), "{all}");
@@ -193,8 +193,7 @@ fn ops_05_a_file_that_holds_no_key_sets_nothing_asks_for_no_password_and_says_wh
 
 #[test]
 fn ops_05_a_key_whose_file_holds_no_key_is_made_and_no_password_is_asked_for() {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(""));
+    let root = repository("");
     let home = Tree::empty();
     let hub = Stand::new(true, None);
     let person = Person::typing(&[RIGHT]);
@@ -214,7 +213,34 @@ fn ops_05_a_key_whose_file_holds_no_key_is_made_and_no_password_is_asked_for() {
     );
     let all = lines.join("\n");
     assert!(
-        all.contains("Nothing is set: the private half is no key"),
+        all.contains("Nothing is set: the private half doesn't have the form"),
         "{all}"
+    );
+    assert!(
+        all.contains("`just update-secrets <file>` sets the two"),
+        "{all}"
+    );
+    assert!(all.contains("By hand, on GitHub"), "{all}");
+}
+
+#[test]
+fn ops_05_a_file_that_is_named_and_there_is_the_one_set_where_the_home_directory_holds_one_too() {
+    let (root, home, _home_file) = made(PUBLIC, None);
+    home.write("named.key", PRIVATE);
+    let named = home.root().join("named.key");
+    let hub = Stand::new(true, None);
+
+    let (done, _) = updating(
+        &hub,
+        &Person::typing(&[RIGHT]),
+        root.root(),
+        &[&named.display().to_string()],
+        Some(home.root()),
+    );
+
+    assert_eq!(done, Ok(()));
+    assert_eq!(
+        hub.asked.borrow()[0],
+        (KEY_SECRET.to_owned(), Given::File(named))
     );
 }

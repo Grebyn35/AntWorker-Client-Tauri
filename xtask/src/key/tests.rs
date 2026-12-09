@@ -199,7 +199,7 @@ fn reads(private: &str) -> Result<(), String> {
     if private == PRIVATE {
         Ok(())
     } else {
-        Err("the private half is no key that Tauri's signer reads".to_owned())
+        Err("the private half doesn't have the form of a key that a password opens".to_owned())
     }
 }
 
@@ -246,11 +246,17 @@ fn said(hub: &Stand, file: &Path) -> (bool, Vec<String>) {
     said_typing(hub, &Person::typing(&[RIGHT]), file)
 }
 
+/// A repository whose settings hold `public` as the public half.
+fn repository(public: &str) -> Tree {
+    let root = Tree::empty();
+    root.write(SETTINGS, &settings(public));
+    root
+}
+
 /// A repository whose settings hold `public`, and a directory with a private half's file in it,
 /// beside the file of `beside` as its public half where that is given.
 fn made(public: &str, beside: Option<&str>) -> (Tree, Tree, PathBuf) {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(public));
+    let root = repository(public);
     let home = Tree::empty();
     home.write("com.acme.notes-updates.key", PRIVATE);
     if let Some(beside) = beside {
@@ -333,8 +339,7 @@ fn making(
 #[test]
 fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the_secrets() {
     for in_a_checkout in [false, true] {
-        let root = Tree::empty();
-        root.write(SETTINGS, &settings(""));
+        let root = repository("");
         let home = Tree::empty();
         // Git finds no checkout around a bare repository, wherever the system's temporary
         // directory is.
@@ -372,8 +377,7 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
 #[test]
 fn ops_05_a_key_whose_password_doesnt_fit_three_times_is_made_and_the_secrets_are_left_to_just_update_secrets()
  {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(""));
+    let root = repository("");
     let home = Tree::empty();
     let hub = Stand::new(true, None);
     let person = Person::typing(&["one", "two", "three"]);

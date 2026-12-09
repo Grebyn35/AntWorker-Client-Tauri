@@ -6,8 +6,7 @@ use super::*;
 #[test]
 fn ops_05_with_no_file_of_the_private_half_it_is_pasted_and_set_without_the_white_space_around_it()
 {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(PUBLIC));
+    let root = repository(PUBLIC);
     let home = Tree::empty();
 
     for home in [Some(home.root()), None] {
@@ -33,8 +32,7 @@ fn ops_05_with_no_file_of_the_private_half_it_is_pasted_and_set_without_the_whit
 
 #[test]
 fn ops_05_a_paste_that_is_no_key_is_asked_again_and_three_set_nothing_and_ask_no_password() {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(PUBLIC));
+    let root = repository(PUBLIC);
     let again = Stand::new(true, None);
     let never = Stand::new(true, None);
     let pasted_again = Person::typing(&["one", PRIVATE, RIGHT]);
@@ -61,7 +59,10 @@ fn ops_05_a_paste_that_is_no_key_is_asked_again_and_three_set_nothing_and_ask_no
     );
     let all = said_never.join("\n");
     assert!(all.contains("Nothing is set: none of the 3 lines"), "{all}");
-    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    assert!(
+        all.contains("`just update-secrets <file>` sets the two"),
+        "{all}"
+    );
     assert!(
         all.contains("By hand, on GitHub") && all.contains(PASSWORD_SECRET),
         "{all}"
@@ -70,8 +71,7 @@ fn ops_05_a_paste_that_is_no_key_is_asked_again_and_three_set_nothing_and_ask_no
 
 #[test]
 fn ops_05_a_paste_that_cant_be_read_sets_nothing() {
-    let root = Tree::empty();
-    root.write(SETTINGS, &settings(PUBLIC));
+    let root = repository(PUBLIC);
     let hub = Stand::new(true, None);
 
     let (done, lines) = updating(&hub, &Person::typing(&[]), root.root(), &[], None);
