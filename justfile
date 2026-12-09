@@ -195,7 +195,7 @@ rename name identifier updates:
 update-key file="": packages
     {{ xtask }} update-key {{ if file == "" { "" } else { quote(file) } }}
 
-# Sets the repository's two secrets again from the file of the key's private half (OPS-05).
+# Sets the repository's two secrets again from the key's private half, its file or its pasted text (OPS-05).
 [group('product')]
 update-secrets file="":
     {{ xtask }} update-secrets {{ if file == "" { "" } else { quote(file) } }}

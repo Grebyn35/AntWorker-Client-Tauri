@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use super::*;
 use crate::fixture::{Tree, owned, settings_holding as settings};
 
+mod pasted;
 mod secrets;
 
 /// The build's settings, as the repository names them: a test that read the code's constant would
@@ -178,7 +179,7 @@ impl Person {
 }
 
 impl Typing for Person {
-    fn password(&self, _asked: &str) -> Result<String, String> {
+    fn hidden(&self, _asked: &str) -> Result<String, String> {
         self.lines
             .borrow_mut()
             .pop()
@@ -192,6 +193,15 @@ const RIGHT: &str = "the right password";
 
 /// The text of the file of the private half that the tests make.
 const PRIVATE: &str = "the private half";
+
+/// A stand-in for the check that a text is a private half: only [`PRIVATE`] is one.
+fn reads(private: &str) -> Result<(), String> {
+    if private == PRIVATE {
+        Ok(())
+    } else {
+        Err("the private half is no key that Tauri's signer reads".to_owned())
+    }
+}
 
 /// A stand-in for the check of a private half and its password against a public half: only
 /// [`RIGHT`] and an empty password fit, and only [`PRIVATE`] with [`PUBLIC`], so that a task that
@@ -211,11 +221,18 @@ fn said_typing(hub: &Stand, person: &Person, file: &Path) -> (bool, Vec<String>)
     let through = Through {
         hub,
         typing: person,
+        reads: &reads,
         fits: &fits,
     };
-    let set = set_secrets(&through, file, PRIVATE, PUBLIC, &mut |line| {
-        lines.push(line);
-    });
+    let set = set_secrets(
+        &through,
+        Private::File(file),
+        PRIVATE,
+        PUBLIC,
+        &mut |line| {
+            lines.push(line);
+        },
+    );
     (set, lines)
 }
 
@@ -308,6 +325,7 @@ fn ops_05_a_key_that_is_made_puts_its_public_half_into_the_settings_and_sets_the
             &Through {
                 hub: &hub,
                 typing: &person,
+                reads: &reads,
                 fits: &fits,
             },
             root.root(),
@@ -352,6 +370,7 @@ fn ops_05_a_key_whose_password_doesnt_fit_three_times_is_made_and_the_secrets_ar
         &Through {
             hub: &hub,
             typing: &person,
+            reads: &reads,
             fits: &fits,
         },
         root.root(),
@@ -377,6 +396,7 @@ fn again(hub: &Stand, root: &Path, named: &[&str], home: &Path) -> Result<(), St
     let through = Through {
         hub,
         typing: &person,
+        reads: &reads,
         fits: &fits,
     };
     secrets_through(&through, root, &owned(named), Some(home), &mut |_| {})

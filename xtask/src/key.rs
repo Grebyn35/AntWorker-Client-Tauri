@@ -3,9 +3,7 @@
 //! `docs/operations/updates.md` says when, and what follows.
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
@@ -13,9 +11,12 @@ use crate::builds::{read, tauri};
 
 mod checkout;
 mod fit;
+mod through;
 
 use checkout::checkout_said;
 pub use fit::fits;
+use through::{Gh, Terminal};
+pub use through::{Hub, Secret, Through, Typing};
 
 /// The build's settings, from the root.
 const SETTINGS: &str = "src-tauri/tauri.conf.json";
@@ -36,112 +37,36 @@ const FILE_ENDS: &str = "-updates.key";
 /// The times that the tasks ask for the key's password before they set nothing.
 const TRIES: usize = 3;
 
-/// What the tasks say of `just update-secrets` where no password that fits was typed.
-const AGAIN: &str =
-    "`just update-secrets` sets the two from the file, once a password that fits is typed.";
+/// What the tasks say of `just update-secrets` where they set the two secrets not both.
+const AGAIN: &str = "`just update-secrets` sets the two again, from the key's file or its pasted line, once a password that fits is typed.";
 
-/// What a secret is set to.
+/// Where the private half that the secrets are set from comes from.
 #[derive(Debug, Clone, Copy)]
-pub enum Secret<'a> {
-    /// What a file holds.
+pub enum Private<'a> {
+    /// A file, which holds its text.
     File(&'a Path),
-    /// A text.
-    Text(&'a str),
+    /// The person, who pasted its text.
+    Pasted,
 }
 
-/// GitHub's command line, as far as the tasks use it. A test stands in for it.
-pub trait Hub {
-    /// Whether the command line is on this machine, and signed in.
-    fn signed_in(&self) -> bool;
-
-    /// Sets the repository's secret `name` to `value`, which the command line reads from its
-    /// standard input.
-    ///
-    /// # Errors
-    ///
-    /// Fails, with how the command line ended, where it sets no secret.
-    fn set_secret(&self, name: &str, value: Secret<'_>) -> Result<(), String>;
-}
-
-/// What the person types, as far as the tasks ask. A test stands in for it.
-pub trait Typing {
-    /// Asks for the key's password with `asked`, hides what the person types, and gives the line
-    /// without its end.
-    ///
-    /// # Errors
-    ///
-    /// Fails where no line can be read, as where no terminal is there to type into.
-    fn password(&self, asked: &str) -> Result<String, String>;
-}
-
-/// What setting the secrets goes through. A test stands in for each.
-pub struct Through<'a> {
-    /// GitHub's command line.
-    pub hub: &'a dyn Hub,
-    /// What the person types.
-    pub typing: &'a dyn Typing,
-    /// Whether a private half's text, with a password, fits a public half ([`fit::fits`]).
-    pub fits: &'a dyn Fn(&str, &str, &str) -> Result<(), String>,
-}
-
-/// The terminal that the task runs in.
-struct Terminal;
-
-impl Typing for Terminal {
-    fn password(&self, asked: &str) -> Result<String, String> {
-        rpassword::prompt_password(asked)
-            .map_err(|error| format!("the password can't be read: {error}"))
-    }
-}
-
-/// The command line `gh`, run in the repository, whose remote names the repository on GitHub.
-struct Gh<'a> {
-    root: &'a Path,
-}
-
-impl Hub for Gh<'_> {
-    fn signed_in(&self) -> bool {
-        Command::new("gh")
-            .args(["auth", "status"])
-            .current_dir(self.root)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
-    }
-
-    fn set_secret(&self, name: &str, value: Secret<'_>) -> Result<(), String> {
-        let mut command = Command::new("gh");
-        command.args(["secret", "set", name]).current_dir(self.root);
-        let status = match value {
-            Secret::File(file) => {
-                let read =
-                    fs::File::open(file).map_err(|error| format!("{}: {error}", file.display()))?;
-                command
-                    .stdin(Stdio::from(read))
-                    .status()
-                    .map_err(|error| format!("gh: {error}"))?
-            }
-            Secret::Text(text) => {
-                let mut running = command
-                    .stdin(Stdio::piped())
-                    .spawn()
-                    .map_err(|error| format!("gh: {error}"))?;
-                // The input ends where it is dropped, at the end of this statement, before the wait.
-                running
-                    .stdin
-                    .take()
-                    .ok_or("gh: no standard input")?
-                    .write_all(text.as_bytes())
-                    .map_err(|error| format!("gh: {error}"))?;
-                running.wait().map_err(|error| format!("gh: {error}"))?
-            }
-        };
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("gh secret set ended with {status}"))
+impl Private<'_> {
+    /// How the private half is named to the person.
+    fn named(self) -> String {
+        match self {
+            Self::File(file) => file.display().to_string(),
+            Self::Pasted => "the key that you pasted".to_owned(),
         }
+    }
+
+    /// How the two secrets are set by hand, from this private half.
+    fn by_hand(self) -> String {
+        let text = match self {
+            Self::File(file) => format!("the text of {}", file.display()),
+            Self::Pasted => "the key's line, as you keep it,".to_owned(),
+        };
+        format!(
+            "By hand, on GitHub, in the repository's settings, under Secrets and variables, Actions: {text} as the secret {KEY_SECRET}, and the key's password as {PASSWORD_SECRET}."
+        )
     }
 }
 
@@ -160,53 +85,60 @@ fn file_named(
 ) -> Result<PathBuf, String> {
     match arguments {
         [file] => Ok(PathBuf::from(file)),
-        [] => {
-            let settings = settings_of(settings)?;
-            match (home, settings["identifier"].as_str()) {
-                (Some(home), Some(identifier)) => Ok(home.join(format!("{identifier}{FILE_ENDS}"))),
-                _ => Err(format!(
-                    "just {task} finds no place of its own for the private half on this machine: name a file, outside the repository"
-                )),
-            }
-        }
+        [] => file_of_home(&settings_of(settings)?, home).ok_or_else(|| {
+            format!(
+                "just {task} finds no place of its own for the private half on this machine: name a file, outside the repository"
+            )
+        }),
         _ => Err(format!(
             "just {task} takes one file for the private half, or none"
         )),
     }
 }
 
+/// The file in `home` whose name is the `identifier` of `settings`, the JSON of the build's
+/// settings, and [`FILE_ENDS`], where `home` is one and the settings name an identifier.
+fn file_of_home(settings: &Value, home: Option<&Path>) -> Option<PathBuf> {
+    let identifier = settings["identifier"].as_str()?;
+    Some(home?.join(format!("{identifier}{FILE_ENDS}")))
+}
+
 /// Sets the repository's two secrets through `through.hub`, once the key's password fits: it
 /// asks `through.typing` for the password, up to [`TRIES`] times, until `through.fits` takes it
-/// with `private`, the text of `file`, and `public`, the settings' public half. It then sets
-/// [`KEY_SECRET`] to what `file` holds, and [`PASSWORD_SECRET`] to that password, as typed. It
-/// gives `say` a line before each thing that the person does or needs to know, and answers
-/// whether it set what the key needs: the two secrets, or [`KEY_SECRET`] alone for a key whose
-/// password is empty.
+/// with `private`, the text of the private half that `from` names, and `public`, the settings'
+/// public half. It then sets [`KEY_SECRET`] to that private half, what the file holds or the text
+/// that was pasted, and [`PASSWORD_SECRET`] to that password, as typed. It gives `say` a line
+/// before each thing that the person does or needs to know, and answers whether it set what the
+/// key needs: the two secrets, or [`KEY_SECRET`] alone for a key whose password is empty.
 ///
-/// It sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
+/// It sets nothing, and asks for no password, where `through.reads` doesn't take `private`. It
+/// sets nothing where no password is read, where none of [`TRIES`] fits, and where `hub` is not
 /// signed in. Where the first secret is not set, it doesn't set the second. Where the password
 /// that fits is empty, it sets [`KEY_SECRET`] alone, and says that the repository needs no
 /// [`PASSWORD_SECRET`]. Where it sets the two not both but for that, it says why, and both ways to
 /// set them: `just update-secrets`, and by hand.
 pub fn set_secrets(
     through: &Through<'_>,
-    file: &Path,
+    from: Private<'_>,
     private: &str,
     public: &str,
     say: &mut dyn FnMut(String),
 ) -> bool {
     let hub = through.hub;
-    let by_hand = format!(
-        "By hand, on GitHub, in the repository's settings, under Secrets and variables, Actions: the text of {} as the secret {KEY_SECRET}, and the key's password as {PASSWORD_SECRET}.",
-        file.display()
-    );
+    let by_hand = from.by_hand();
+    if let Err(why) = (through.reads)(private) {
+        say(format!("Nothing is set: {why} ({}).", from.named()));
+        say(AGAIN.to_owned());
+        say(by_hand);
+        return false;
+    }
     say(format!(
         "Type the key's password: it is checked against {} and the public half in {SETTINGS} before anything is set. What you type is hidden.",
-        file.display()
+        from.named()
     ));
     let mut fitting = None;
     for _ in 0..TRIES {
-        let typed = match through.typing.password("The key's password: ") {
+        let typed = match through.typing.hidden("The key's password: ") {
             Ok(typed) => typed,
             Err(failed) => {
                 say(format!("Nothing is set: {failed}."));
@@ -240,7 +172,11 @@ pub fn set_secrets(
         say(by_hand);
         return false;
     }
-    if let Err(failed) = hub.set_secret(KEY_SECRET, Secret::File(file)) {
+    let key = match from {
+        Private::File(file) => Secret::File(file),
+        Private::Pasted => Secret::Text(private),
+    };
+    if let Err(failed) = hub.set_secret(KEY_SECRET, key) {
         say(format!(
             "The secret {KEY_SECRET} is not set: {failed}. `just update-secrets` tries again."
         ));
@@ -289,6 +225,7 @@ pub fn make(root: &Path, arguments: &[String]) -> Result<(), String> {
         &Through {
             hub: &Gh { root },
             typing: &Terminal,
+            reads: &fit::reads,
             fits: &fit::fits,
         },
         root,
@@ -330,7 +267,7 @@ fn make_through(
         "The key is made. Its public half is in {SETTINGS} now: commit that file, and push it."
     ));
     let private = read(&file)?;
-    set_secrets(through, &file, &private, public.trim(), say);
+    set_secrets(through, Private::File(&file), &private, public.trim(), say);
     say(String::new());
     say(format!("The private half is {}.", file.display()));
     say(
@@ -347,14 +284,17 @@ fn make_through(
     Ok(())
 }
 
-/// Sets the repository's two secrets again, from the file of [`file_named`] ([`set_secrets`]).
+/// Sets the repository's two secrets again ([`set_secrets`]), from the file that the one argument
+/// names, or, with none, from the file of [`file_of_home`] where it is there, and otherwise from
+/// the private half that the person pastes ([`pasted`]).
 ///
 /// # Errors
 ///
-/// Fails, and sets nothing, where the settings can't be read, where [`file_named`] fails, where
-/// the settings are no JSON or hold no public half, where the file is not there, and where the
-/// file with `.pub` after its name is there and can't be read or holds another public half than
-/// the settings, and where the file can't be read. Fails, too, where [`set_secrets`] sets the two
+/// Fails, and sets nothing, where the settings can't be read, where they are no JSON or hold no
+/// public half, where there is more than one argument, where the file that the argument names is
+/// not there, where the file with `.pub` after its name is there and can't be read or holds
+/// another public half than the settings, where the file can't be read, and where nothing that
+/// [`pasted`] asks for is taken. Fails, too, where [`set_secrets`] sets the two
 /// not both, but for a key whose password is empty, as where no password fits.
 pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
     let mut say = |line: String| crate::output::print(&[line]);
@@ -362,6 +302,7 @@ pub fn secrets(root: &Path, arguments: &[String]) -> Result<(), String> {
         &Through {
             hub: &Gh { root },
             typing: &Terminal,
+            reads: &fit::reads,
             fits: &fit::fits,
         },
         root,
@@ -380,9 +321,8 @@ fn secrets_through(
     say: &mut dyn FnMut(String),
 ) -> Result<(), String> {
     let settings = read(&root.join(SETTINGS))?;
-    let file = file_named("update-secrets", arguments, &settings, home)?;
-    let held = settings_of(&settings)?;
-    let held = held["plugins"]["updater"]["pubkey"]
+    let parsed = settings_of(&settings)?;
+    let held = parsed["plugins"]["updater"]["pubkey"]
         .as_str()
         .unwrap_or_default()
         .trim()
@@ -392,26 +332,77 @@ fn secrets_through(
             "{SETTINGS} holds no public half of a key yet: `just update-key` makes the key, and sets the secrets too"
         ));
     }
-    if !file.is_file() {
-        return Err(format!(
-            "{} is not there: name the file that holds the private half",
-            file.display()
+    let file = match arguments {
+        [] => file_of_home(&parsed, home).filter(|file| file.is_file()),
+        _ => {
+            let file = file_named("update-secrets", arguments, &settings, home)?;
+            if !file.is_file() {
+                return Err(format!(
+                    "{} is not there: name the file that holds the private half",
+                    file.display()
+                ));
+            }
+            Some(file)
+        }
+    };
+    let set = if let Some(file) = file {
+        let beside = PathBuf::from(format!("{}.pub", file.display()));
+        if beside.is_file() && read(&beside)?.trim() != held {
+            return Err(format!(
+                "{} is the public half of another key than the one in {SETTINGS}, so {} is not the private half that the installed apps ask for: nothing is set",
+                beside.display(),
+                file.display()
+            ));
+        }
+        let private = read(&file)?;
+        set_secrets(through, Private::File(&file), &private, &held, say)
+    } else {
+        let looked = file_of_home(&parsed, home).map_or_else(
+            || "No file of the private half is named".to_owned(),
+            |file| format!("No file of the private half is at {}", file.display()),
+        );
+        say(format!(
+            "{looked}, so paste the key instead: the one line of letters and digits that its file holds, from where you keep it. What you paste is hidden."
         ));
-    }
-    let beside = PathBuf::from(format!("{}.pub", file.display()));
-    if beside.is_file() && read(&beside)?.trim() != held {
-        return Err(format!(
-            "{} is the public half of another key than the one in {SETTINGS}, so {} is not the private half that the installed apps ask for: nothing is set",
-            beside.display(),
-            file.display()
-        ));
-    }
-    let private = read(&file)?;
-    if set_secrets(through, &file, &private, &held, say) {
+        match pasted(through, say) {
+            Some(private) => set_secrets(through, Private::Pasted, &private, &held, say),
+            None => false,
+        }
+    };
+    if set {
         Ok(())
     } else {
         Err("the repository's two secrets are not both set".to_owned())
     }
+}
+
+/// The private half's text, which `through.typing` asks the person to paste, up to [`TRIES`]
+/// times, until `through.reads` takes it, with the white space around it taken off. None, said to
+/// `say` with both ways to set the secrets, where no line can be read, and where none of
+/// [`TRIES`] is taken.
+fn pasted(through: &Through<'_>, say: &mut dyn FnMut(String)) -> Option<String> {
+    for _ in 0..TRIES {
+        let typed = match through.typing.hidden("The key: ") {
+            Ok(typed) => typed,
+            Err(failed) => {
+                say(format!("Nothing is set: {failed}."));
+                say(AGAIN.to_owned());
+                say(Private::Pasted.by_hand());
+                return None;
+            }
+        };
+        let typed = typed.trim();
+        match (through.reads)(typed) {
+            Ok(()) => return Some(typed.to_owned()),
+            Err(why) => say(format!("That is no key: {why}.")),
+        }
+    }
+    say(format!(
+        "Nothing is set: none of the {TRIES} lines that were pasted is a key that Tauri's signer reads."
+    ));
+    say(AGAIN.to_owned());
+    say(Private::Pasted.by_hand());
+    None
 }
 
 /// The JSON of `settings`, the text of the build's settings.

@@ -35,13 +35,13 @@ What its owner then does:
 1. Commits `src-tauri/tauri.conf.json`, and pushes it.
 2. Puts the file and the password where they keep their passwords, and deletes the file. GitHub shows a secret to nobody again, so that copy is the one that can be read, and the key is then in the two places that ADR-0009 names.
 
-Where the task didn't set both secrets, but for a key without a password, it says why: no password could be read, none of the three that were typed fit, `gh` was not there or not signed in, or `gh` failed. Its owner mends that, installing `gh` and signing in with `gh auth login` where it was missing, and sets the two from the file with the task:
+Where the task didn't set both secrets, but for a key without a password, it says why: the file held no private half, no password could be read, none of the three that were typed fit, `gh` was not there or not signed in, or `gh` failed. Its owner mends that, installing `gh` and signing in with `gh auth login` where it was missing, and sets the two with the task:
 
 ```
 just update-secrets
 ```
 
-It takes the same file, or the one that it is given, and refuses where the settings hold no public half, where the file is not there, or where the public half beside the file is another than the settings'. It asks for the password and checks it as `just update-key` does before it sets anything. The two can also be set by hand, in the repository's settings on GitHub, under Secrets and variables, Actions: the text of the file of the private half, the one whose name doesn't end with `.pub`, as `TAURI_SIGNING_PRIVATE_KEY`, and the password that the key was given as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The file of the public half is no secret: its text is in the settings already.
+It takes the file that it is given, or else the same file, where that is there. Where neither is, as once the file is deleted, it asks for the private half instead: its owner pastes the line that the file held, from where they keep it with the password. What is pasted is hidden, and is taken only where it is a private half, three tries at most. The task refuses where the settings hold no public half, where the file that it is given is not there, or where the public half beside the file is another than the settings', and sets nothing where the file holds no private half. It asks for the password and checks it as `just update-key` does before it sets anything. The two can also be set by hand, in the repository's settings on GitHub, under Secrets and variables, Actions: the text of the file of the private half, the one whose name doesn't end with `.pub`, as `TAURI_SIGNING_PRIVATE_KEY`, and the password that the key was given as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The file of the public half is no secret: its text is in the settings already.
 
 `just release`, with a version, refuses while the settings hold no public half, and the run of CI fails while the secrets hold no private one, where a commit asks it for a release (OPS-03, [Releases](releases.md#when-a-release-fails)).
 

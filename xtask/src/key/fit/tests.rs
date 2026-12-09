@@ -58,3 +58,23 @@ fn ops_05_a_private_or_public_half_that_is_no_key_doesnt_fit() {
         assert!(misfit.starts_with(said), "{one} {other}: {misfit}");
     }
 }
+
+#[test]
+fn ops_05_a_private_half_is_read_with_the_white_space_around_it_and_a_text_that_is_no_key_is_not() {
+    let (private, _) = &pairs()[0];
+
+    let read = reads(&format!(" {private}\n"));
+    let unread: Vec<String> = [
+        "not base64",
+        &STANDARD.encode("no key"),
+        &STANDARD.encode("untrusted comment: a key\nbm8ga2V5"),
+    ]
+    .iter()
+    .map(|text| reads(text).expect_err("refused"))
+    .collect();
+
+    assert_eq!(read, Ok(()));
+    for why in unread {
+        assert!(why.starts_with("the private half is no key"), "{why}");
+    }
+}
