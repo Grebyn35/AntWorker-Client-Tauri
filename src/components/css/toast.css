@@ -1,0 +1,344 @@
+/* The toasts, and the region that holds them. In `components.parts`, the rules of the parts'
+   layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in
+   `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .toast-region {
+    pointer-events: none;
+    position: fixed;
+    z-index: var(--z-index-toast);
+    --tw-outline-style: none;
+    outline-style: none;
+    width: calc(100vw - 2rem);
+    @media (width >= 40rem) {
+      width: auto;
+    }
+    @media (width >= 40rem) {
+      min-width: var(--toast-width);
+    }
+    display: block;
+  }
+  .toast-region--bottom {
+    left: calc(1 / 2 * 100%);
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .toast-region--top {
+    left: calc(1 / 2 * 100%);
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .toast {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    --toast-y: var(--offset-collapsed, 0px);
+    --toast-enter: 0%;
+    --toast-scale: var(--scale-collapsed, 1);
+    height: var(--toast-height, auto);
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: flex-start;
+    justify-content: flex-start;
+    @media (width >= 40rem) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+  }
+  .toast[data-entering="true"] {
+    --toast-enter: -100%;
+  }
+  .toast--bottom,
+  .toast--bottom-start,
+  .toast--bottom-end {
+    --dir: -1;
+    bottom: 0;
+    transform-origin: bottom center;
+    &[data-expanded="true"]::after {
+      top: calc(-1 * var(--gap, 12px) - 1px);
+      bottom: 0;
+    }
+  }
+  .toast--top,
+  .toast--top-start,
+  .toast--top-end {
+    --dir: 1;
+    top: 0;
+    transform-origin: top center;
+    &[data-expanded="true"]::after {
+      top: 0;
+      bottom: calc(-1 * var(--gap, 12px) - 1px);
+    }
+  }
+  .toast:not([data-frontmost="true"]):not([data-expanded="true"]) {
+    --toast-y: var(--offset-collapsed, 0px);
+    height: var(--front-height, 0px);
+    overflow: hidden;
+    .toast__close-button {
+      pointer-events: none;
+      opacity: 0%;
+    }
+  }
+  .toast[data-expanded="true"] {
+    --toast-y: var(--offset-expanded, 0px);
+    --toast-scale: 1;
+    height: var(--toast-height, auto);
+  }
+  .toast[data-expanded="true"]::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+  }
+  .toast[data-exiting="true"] {
+    opacity: 0%;
+  }
+  .toast[data-exiting="true"][data-frontmost="true"] {
+    --toast-enter: -100%;
+    --toast-scale: 1;
+  }
+  .toast[data-exiting="true"][data-expanded="true"]:not([data-frontmost="true"]) {
+    --toast-scale: 0.96;
+  }
+  .toast[data-exiting="true"]:not([data-expanded="true"]):not([data-frontmost="true"]) {
+    --toast-scale: calc(var(--scale-collapsed, 1) * 0.96);
+  }
+  .toast[data-hidden="true"] {
+    pointer-events: none;
+    display: grid;
+    opacity: 0%;
+  }
+  .toast__content {
+    grid-column-start: 2;
+    grid-row-start: 1;
+    display: flex;
+    min-width: 0px;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: center;
+  }
+  .toast__indicator {
+    grid-column-start: 1;
+    grid-row-start: 1;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    -webkit-user-select: none;
+    user-select: none;
+    [data-slot="toast-default-icon"] {
+      box-sizing: content-box;
+    }
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .toast__close-button {
+    pointer-events: none;
+    position: absolute;
+    opacity: 0%;
+  }
+  .toast[data-frontmost="true"]:hover .toast__close-button,
+  .toast[data-expanded="true"]:hover .toast__close-button,
+  .toast[data-frontmost="true"][data-hovered="true"] .toast__close-button,
+  .toast[data-expanded="true"][data-hovered="true"] .toast__close-button {
+    pointer-events: auto;
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .toast[data-exiting="true"] .toast__close-button {
+    pointer-events: none;
+    opacity: 0%;
+  }
+  .toast__action {
+    grid-column-start: 2;
+    grid-row-start: 2;
+    justify-self: flex-start;
+    @media (width >= 40rem) {
+      grid-column-start: 3;
+    }
+    @media (width >= 40rem) {
+      grid-row-start: 1;
+    }
+  }
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  .toast:not(:has(.toast__indicator)) {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    @media (width >= 40rem) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+  .toast:not(:has(.toast__indicator)) .toast__content {
+    grid-column-start: 1;
+  }
+  .toast:not(:has(.toast__indicator)) .toast__action {
+    grid-column-start: 1;
+    @media (width >= 40rem) {
+      grid-column-start: 2;
+    }
+  }
+  @supports (-webkit-touch-callout: none) {
+    .toast-region.toast-region--bottom,
+    .toast-region.toast-region--bottom-start,
+    .toast-region.toast-region--bottom-end {
+      width: 0px;
+      min-width: 0px;
+    }
+    .toast-region--bottom .toast {
+      inset-inline-end: auto;
+      width: min(var(--toast-width), calc(100vw - 2rem));
+      --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+      translate: var(--tw-translate-x) var(--tw-translate-y);
+      &:where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) {
+        --tw-translate-x: calc(1 / 2 * 100%);
+        translate: var(--tw-translate-x) var(--tw-translate-y);
+      }
+    }
+    .toast-region--bottom-start .toast,
+    .toast-region--bottom-end .toast {
+      width: min(var(--toast-width), calc(100vw - 2rem));
+    }
+    .toast-region--bottom-start .toast {
+      inset-inline-end: auto;
+    }
+    .toast-region--bottom-end .toast {
+      inset-inline-start: auto;
+    }
+    .toast-region--bottom:focus-visible,
+    .toast-region--bottom[data-focus-visible="true"],
+    .toast-region--bottom-start:focus-visible,
+    .toast-region--bottom-start[data-focus-visible="true"],
+    .toast-region--bottom-end:focus-visible,
+    .toast-region--bottom-end[data-focus-visible="true"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+}
+@layer components.look {
+  .toast-region--bottom,
+  .toast-region--bottom-start,
+  .toast-region--bottom-end {
+    bottom: 16px;
+  }
+  .toast-region--top,
+  .toast-region--top-start,
+  .toast-region--top-end {
+    top: 16px;
+  }
+  .toast-region--bottom-start,
+  .toast-region--top-start {
+    left: 16px;
+  }
+  .toast-region--bottom-end,
+  .toast-region--top-end {
+    right: 16px;
+  }
+  .toast {
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-overlay);
+    color: var(--ink);
+    font-size: 13px;
+    --toast-ease: var(--bui-ease);
+    --toast-translate-duration: 500ms;
+    --toast-height-duration: 500ms;
+    --toast-opacity-duration: 260ms;
+    transform: translateY(calc(var(--dir, 1) * (var(--toast-y) + var(--toast-enter))))
+      scale(var(--toast-scale));
+    transition:
+      transform var(--toast-translate-duration) var(--toast-ease),
+      height var(--toast-height-duration) var(--toast-ease),
+      opacity var(--toast-opacity-duration) ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .toast[data-entering="true"] {
+    opacity: 0;
+    --toast-scale: 0.96;
+  }
+  .toast[data-exiting="true"][data-frontmost="true"] {
+    --toast-translate-duration: 280ms;
+    --toast-opacity-duration: 200ms;
+    --toast-scale: 0.96;
+  }
+  .toast[data-exiting="true"]:not([data-frontmost="true"]) {
+    --toast-translate-duration: 220ms;
+    --toast-opacity-duration: 180ms;
+  }
+  .toast > :not([data-slot="toast-close"]) {
+    transition: opacity 200ms ease-out;
+  }
+  .toast:not([data-frontmost="true"]):not([data-expanded="true"]) > :not([data-slot="toast-close"]) {
+    opacity: 0;
+  }
+  .toast[data-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .toast__indicator[data-swapped="true"] > :not([data-slot="spinner"]) {
+    animation: bui-pop-in 200ms var(--bui-ease) both;
+  }
+  .toast__content {
+    gap: 2px;
+  }
+  .toast__title {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .toast__description {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .toast__indicator {
+    color: var(--ink-3);
+    width: 18px;
+    height: 18px;
+  }
+  .toast__indicator svg {
+    width: 17px;
+    height: 17px;
+  }
+  .toast--accent .toast__indicator {
+    color: var(--accent);
+  }
+  .toast--success .toast__indicator {
+    color: var(--green);
+  }
+  .toast--warning .toast__indicator {
+    color: var(--orange);
+  }
+  .toast--danger .toast__indicator {
+    color: var(--red);
+  }
+  .toast {
+    padding-right: 40px;
+  }
+  .toast__close-button {
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    color: var(--ink-3);
+    opacity: 1;
+    pointer-events: auto;
+    transition:
+      background-color 140ms ease-out,
+      color 140ms ease-out,
+      opacity 150ms ease-out;
+  }
+  .toast__close-button:is(:hover, [data-hovered="true"]) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .toast__close-button svg {
+    width: 12px;
+    height: 12px;
+  }
+  .toast__action {
+    height: 27px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}

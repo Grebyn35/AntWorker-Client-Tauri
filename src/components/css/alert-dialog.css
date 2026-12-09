@@ -1,0 +1,102 @@
+/* The confirmation, a dialog that asks before an action. In `components.parts`, the rules of the
+   parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken
+   out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .alert-dialog__trigger {
+    display: inline-block;
+  }
+  .alert-dialog__backdrop {
+    position: fixed;
+    inset: 0px;
+    z-index: var(--z-index-overlay);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: var(--visual-viewport-height);
+    width: 100%;
+  }
+  .alert-dialog__container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: var(--visual-viewport-height);
+    width: 100%;
+    min-width: 0px;
+    flex: 1;
+    @media (width >= 40rem) {
+      width: fit-content;
+    }
+    pointer-events: none;
+  }
+  .alert-dialog__dialog {
+    position: relative;
+    display: flex;
+    min-height: 0px;
+    width: 100%;
+    flex-direction: column;
+    max-height: 100%;
+    --tw-outline-style: none;
+    outline-style: none;
+    overflow: clip;
+    pointer-events: auto;
+  }
+  .alert-dialog__dialog--cover {
+    height: 100%;
+    min-height: 100%;
+    width: 100%;
+  }
+  .alert-dialog__header {
+    display: flex;
+    flex-direction: column;
+  }
+  .alert-dialog__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    [data-slot="alert-dialog-default-icon"] {
+      box-sizing: content-box;
+    }
+  }
+  .alert-dialog__body {
+    min-height: 0px;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .alert-dialog__footer {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .alert-dialog__close-trigger {
+    position: absolute;
+  }
+}
+@layer components.look {
+  .alert-dialog__icon--accent {
+    background: var(--accent-tint);
+    color: var(--accent);
+    box-shadow: none;
+  }
+  .alert-dialog__icon--success {
+    background: var(--green-tint);
+    color: var(--green);
+    box-shadow: none;
+  }
+  .alert-dialog__icon--warning {
+    background: var(--orange-tint);
+    color: var(--orange);
+    box-shadow: none;
+  }
+  .alert-dialog__icon--danger {
+    background: var(--red-tint);
+    color: var(--red);
+    box-shadow: none;
+  }
+}

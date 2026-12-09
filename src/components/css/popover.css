@@ -1,0 +1,36 @@
+/* The popover. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .popover {
+    transform-origin: var(--trigger-anchor-point);
+    &[data-exiting="true"],
+    &[data-exiting="true"][data-placement] {
+      pointer-events: none;
+    }
+  }
+  .popover__dialog {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .popover__trigger {
+    display: inline-block;
+  }
+}
+@layer components.look {
+  .popover__dialog {
+    padding: 12px 14px;
+    outline: none;
+    gap: 4px;
+  }
+  .popover__heading {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  [data-slot="popover-overlay-arrow"] svg {
+    fill: var(--surface);
+    stroke: var(--line);
+    stroke-width: 1px;
+  }
+}

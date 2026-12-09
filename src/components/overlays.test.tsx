@@ -1,0 +1,294 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, type ReactNode } from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { draw } from '../../tests/window/draw';
+import { expectAccessible } from '../../tests/window/page';
+import {
+  Button,
+  buttonVariants,
+  Dropdown,
+  Input,
+  Label,
+  ListBox,
+  Modal,
+  Popover,
+  TextField,
+  Toast,
+  Tooltip,
+  toast,
+} from './index';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** A popover of a plan's details, which a button opens. */
+function planPopover() {
+  return (
+    <Popover>
+      <Popover.Trigger className={buttonVariants()}>Plan details</Popover.Trigger>
+      <Popover.Content placement="bottom start">
+        <Popover.Dialog>
+          <Popover.Heading>Team plan</Popover.Heading>
+          <p>5 of 10 seats used.</p>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  );
+}
+
+/** A menu of a member's actions, which a button opens. */
+function memberMenu() {
+  return (
+    <Dropdown>
+      <Dropdown.Trigger className={buttonVariants()} aria-label="Member actions">
+        Actions
+      </Dropdown.Trigger>
+      <Dropdown.Popover placement="bottom start">
+        <Dropdown.Menu>
+          {['Edit role', 'Resend invite', 'Copy email', 'Remove from workspace'].map((words) => (
+            <Dropdown.Item key={words} id={words} textValue={words}>
+              <Label>{words}</Label>
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+/** A dialog that invites someone, which a button opens, and which holds `inside`. */
+function inviteDialog(inside: ReactNode = planPopover()) {
+  return (
+    <Modal>
+      <Modal.Trigger className={buttonVariants()}>Invite people</Modal.Trigger>
+      <Modal.Backdrop>
+        <Modal.Container>
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading>Invite someone to Acme</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <TextField>
+                <Label>Email</Label>
+                <Input />
+              </TextField>
+              {inside}
+            </Modal.Body>
+            <Modal.Footer>
+              <Button slot="close">Cancel</Button>
+              <Button variant="primary">Send invitation</Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
+test('components_013_esc_closes_an_open_popover_and_focus_returns_to_its_control', async () => {
+  const { root } = draw(planPopover());
+  await userEvent.click(screen.getByRole('button', { name: 'Plan details' }));
+  await expectAccessible(screen.getByRole('dialog', { name: 'Team plan' }));
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan details' })),
+  );
+  await expectAccessible(root);
+});
+
+test('components_013_esc_closes_an_open_menu_and_focus_returns_to_its_control', async () => {
+  draw(memberMenu());
+  await userEvent.click(screen.getByRole('button', { name: 'Member actions' }));
+  await expectAccessible(screen.getByRole('menu'));
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(screen.queryByRole('menu')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Member actions' })),
+  );
+});
+
+test('components_013_esc_closes_the_topmost_of_a_popover_in_a_dialog_then_the_dialog', async () => {
+  draw(inviteDialog());
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  await expectAccessible(screen.getByRole('dialog', { name: 'Invite someone to Acme' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Plan details' }));
+  await expectAccessible(screen.getByRole('dialog', { name: 'Team plan' }));
+
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Team plan' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan details' })),
+  );
+
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite people' })),
+  );
+});
+
+test('components_014_tab_and_shift_tab_stay_inside_an_open_dialog', async () => {
+  draw(inviteDialog(null));
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  const inside = screen.getByRole('dialog', { name: 'Invite someone to Acme' });
+  const stops: (Element | null)[] = [];
+
+  for (let stop = 0; stop < 4; stop += 1) {
+    await userEvent.tab();
+    stops.push(document.activeElement);
+  }
+  for (let stop = 0; stop < 4; stop += 1) {
+    await userEvent.tab({ shift: true });
+    stops.push(document.activeElement);
+  }
+
+  expect(stops.every((element) => element !== null && inside.contains(element))).toBe(true);
+});
+
+/** Fails unless the row named `name` of the menu or the list has focus. */
+function expectOnRow(role: 'menuitem' | 'option', name: string): void {
+  expect(document.activeElement).toBe(screen.getByRole(role, { name }));
+}
+
+test('components_015_down_and_up_move_through_a_menus_rows', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  expectOnRow('menuitem', 'Edit role');
+
+  await userEvent.keyboard('{ArrowDown}');
+  expectOnRow('menuitem', 'Resend invite');
+
+  await userEvent.keyboard('{ArrowUp}');
+  expectOnRow('menuitem', 'Edit role');
+});
+
+test('components_015_a_typed_letter_moves_to_the_first_row_of_a_menu_that_starts_with_it', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+
+  await userEvent.keyboard('c');
+
+  expectOnRow('menuitem', 'Copy email');
+});
+
+/** A list of workspaces to choose from. */
+function workspaceList() {
+  return (
+    <ListBox aria-label="Workspaces" selectionMode="single">
+      {['Northwind', 'Acme Labs', 'Globex'].map((name) => (
+        <ListBox.Item key={name} id={name} textValue={name}>
+          {name}
+        </ListBox.Item>
+      ))}
+    </ListBox>
+  );
+}
+
+test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
+  const { root } = draw(workspaceList());
+  await userEvent.tab();
+  expectOnRow('option', 'Northwind');
+
+  await userEvent.keyboard('{ArrowDown}');
+  expectOnRow('option', 'Acme Labs');
+
+  await userEvent.keyboard('{ArrowUp}');
+  expectOnRow('option', 'Northwind');
+  await expectAccessible(root);
+});
+
+test('components_016_a_typed_letter_moves_to_the_first_choice_that_starts_with_it', async () => {
+  draw(workspaceList());
+  await userEvent.tab();
+
+  await userEvent.keyboard('g');
+
+  expectOnRow('option', 'Globex');
+});
+
+/** A control with no words, which a tooltip names. */
+function copyLink() {
+  return (
+    <Tooltip>
+      <Tooltip.Trigger aria-label="Copy link">
+        <svg aria-hidden="true" width={16} height={16} />
+      </Tooltip.Trigger>
+      <Tooltip.Content>Copy link</Tooltip.Content>
+    </Tooltip>
+  );
+}
+
+test('components_017_a_tooltip_shows_1_5_seconds_after_the_pointer_comes_over_its_control', async () => {
+  vi.useFakeTimers();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { root } = draw(copyLink());
+  // A person's pointer has pressed the page before, as React Aria reads how the person moves.
+  await user.click(root);
+
+  await user.hover(screen.getByRole('button', { name: 'Copy link' }));
+  act(() => {
+    vi.advanceTimersByTime(1499);
+  });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
+  expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
+});
+
+test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus', async () => {
+  const { root } = draw(copyLink());
+
+  await userEvent.tab();
+
+  expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
+  await expectAccessible(root);
+});
+
+test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts', async () => {
+  draw(
+    <div>
+      <Button>Rename</Button>
+      <Toast.Provider />
+    </div>,
+  );
+  await userEvent.tab();
+
+  act(() => {
+    toast('Workspace renamed', { description: 'Everyone will see the new name.' });
+  });
+  expect(screen.getByText('Workspace renamed')).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+
+  await userEvent.keyboard('{Alt>}t{/Alt}');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+  await expectAccessible(screen.getByRole('region'));
+});
+
+test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_nothing_of_the_window_outside_it', async () => {
+  draw(
+    <div>
+      <Button>Members</Button>
+      {inviteDialog(null)}
+    </div>,
+  );
+
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Members' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByRole('button', { name: 'Members' })).toBeDefined();
+});

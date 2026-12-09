@@ -1,0 +1,148 @@
+/* What the dialog and the confirmation share, from the kit's stylesheet: the backdrop, the
+   dialog's box, its parts and their spacing. */
+@layer components.look {
+  .modal__backdrop,
+  .alert-dialog__backdrop {
+    font-size: 14px;
+  }
+  .modal__backdrop--opaque,
+  .alert-dialog__backdrop--opaque {
+    background: oklch(0 0 0 / 0.3);
+  }
+  .modal__backdrop--blur,
+  .alert-dialog__backdrop--blur {
+    background: oklch(0 0 0 / 0.3);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  .modal__backdrop--transparent,
+  .alert-dialog__backdrop--transparent {
+    background: transparent;
+  }
+  [data-theme="dark"]
+    :is(
+      .modal__backdrop--opaque,
+      .alert-dialog__backdrop--opaque,
+      .modal__backdrop--blur,
+      .alert-dialog__backdrop--blur
+    ) {
+    background: oklch(0 0 0 / 0.55);
+  }
+  :is(.modal__backdrop, .alert-dialog__backdrop)[data-entering="true"] {
+    animation: bui-fade-in 200ms ease-out both;
+  }
+  :is(.modal__backdrop, .alert-dialog__backdrop)[data-exiting="true"] {
+    animation: bui-fade-out 140ms ease-in both;
+  }
+  .modal__container,
+  .alert-dialog__container {
+    padding: 16px;
+  }
+  @media (min-width: 640px) {
+    .modal__container,
+    .alert-dialog__container {
+      padding: 32px;
+    }
+  }
+  :is(.modal__container, .alert-dialog__container)[data-entering="true"] {
+    animation: bui-pop-in 250ms var(--bui-ease) both;
+  }
+  :is(.modal__container, .alert-dialog__container)[data-exiting="true"] {
+    animation: bui-pop-out 140ms ease-in both;
+  }
+  .modal__dialog,
+  .alert-dialog__dialog {
+    border-radius: var(--radius-window);
+    background: var(--surface);
+    box-shadow: var(--shadow-overlay);
+    color: var(--ink);
+    padding: 24px;
+  }
+  :is(.modal__dialog, .alert-dialog__dialog)[data-placement="center"],
+  :is(.modal__dialog, .alert-dialog__dialog)[data-placement="auto"] {
+    margin: auto 0;
+  }
+  :is(.modal__dialog, .alert-dialog__dialog)[data-placement="top"] {
+    margin-bottom: auto;
+  }
+  :is(.modal__dialog, .alert-dialog__dialog)[data-placement="bottom"] {
+    margin-top: auto;
+  }
+  .modal__dialog--xs,
+  .alert-dialog__dialog--xs {
+    max-width: 320px;
+  }
+  .modal__dialog--sm,
+  .alert-dialog__dialog--sm {
+    max-width: 400px;
+  }
+  .modal__dialog--md,
+  .alert-dialog__dialog--md {
+    max-width: 460px;
+  }
+  .modal__dialog--lg,
+  .alert-dialog__dialog--lg {
+    max-width: 640px;
+  }
+  .modal__dialog--cover,
+  .alert-dialog__dialog--cover {
+    max-width: none;
+  }
+  .modal__header,
+  .alert-dialog__header {
+    gap: 10px;
+    padding-right: 28px;
+  }
+  .modal__heading,
+  .alert-dialog__heading {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .modal__icon,
+  .alert-dialog__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-card);
+    background: var(--inset);
+    box-shadow: var(--shadow-hairline);
+    color: var(--ink-2);
+  }
+  .modal__icon svg,
+  .alert-dialog__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .modal__body,
+  .alert-dialog__body {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .modal__body,
+  .alert-dialog__body {
+    margin: -4px;
+    padding: 4px;
+  }
+  .modal__footer,
+  .alert-dialog__footer {
+    gap: 8px;
+  }
+  .modal__header + .modal__body,
+  .alert-dialog__header + .alert-dialog__body {
+    margin-top: 4px;
+  }
+  .modal__header + .modal__footer,
+  .modal__body + .modal__footer,
+  .alert-dialog__header + .alert-dialog__footer,
+  .alert-dialog__body + .alert-dialog__footer {
+    margin-top: 20px;
+  }
+  .modal__close-trigger,
+  .alert-dialog__close-trigger {
+    top: 14px;
+    right: 14px;
+  }
+}

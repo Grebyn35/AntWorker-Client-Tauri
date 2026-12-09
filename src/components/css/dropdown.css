@@ -1,0 +1,136 @@
+/* The menu that a control opens, with its items and its sections. In `components.parts`, the rules
+   of the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look
+   taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .dropdown {
+    display: flex;
+    flex-direction: column;
+  }
+  .dropdown__trigger {
+    display: inline-block;
+    --tw-outline-style: none;
+    outline-style: none;
+    transform: translateZ(0) var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,)
+      var(--tw-skew-y,);
+  }
+  .dropdown__popover {
+    transform-origin: var(--trigger-anchor-point);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    min-width: min(calc(var(--spacing) * 55), 100%, calc(100svw - 2rem));
+    &:focus-visible:not([data-focused]),
+    &[data-focus-visible="true"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+    &[data-exiting="true"],
+    &[data-exiting="true"][data-placement] {
+      pointer-events: none;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      &[data-placement]:not([data-exiting="true"]) {
+        /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+        clip-path: none !important;
+        /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+        mask-image: none !important;
+      }
+    }
+    [data-slot="dropdown-menu"] {
+      --tw-outline-style: none;
+      outline-style: none;
+    }
+  }
+  .dropdown__menu {
+    position: relative;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    overflow: clip;
+    [data-slot="separator"] {
+      width: 94%;
+    }
+  }
+  .menu-item {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-tap-highlight-color: transparent;
+    [data-slot="label"] {
+      pointer-events: none;
+      width: fit-content;
+      max-width: 100%;
+      min-width: 0px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    [data-slot="description"] {
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    > svg {
+      flex-shrink: 0;
+    }
+    > :has([data-slot="label"]) {
+      min-width: 0px;
+    }
+    &:active,
+    &[data-pressed="true"] {
+      will-change: transform;
+    }
+  }
+  .menu-item__indicator {
+    position: absolute;
+    top: calc(1 / 2 * 100%);
+    display: flex;
+    flex-shrink: 0;
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+    align-items: center;
+    justify-content: center;
+    [data-slot="menu-item-indicator--dot"] {
+      opacity: 0%;
+    }
+  }
+  .menu-item[data-has-submenu="true"] .menu-item__indicator--submenu {
+    inset-inline-start: auto;
+  }
+  .menu-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .menu {
+    position: relative;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    overflow: clip;
+    [data-slot="separator"] {
+      width: 94%;
+    }
+  }
+}
+@layer components.look {
+  .dropdown__popover {
+    padding: 6px;
+    min-width: 180px;
+  }
+  .menu-item [data-slot="menu-item-indicator--dot"] {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0;
+  }
+  .menu-item:is([aria-checked="true"], [data-selected="true"]) [data-slot="menu-item-indicator--dot"] {
+    opacity: 1;
+  }
+  .menu-item__indicator--submenu {
+    color: var(--ink-3);
+  }
+}

@@ -1,0 +1,34 @@
+/* The tooltip. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .tooltip {
+    transform-origin: var(--trigger-anchor-point);
+    word-break: break-all;
+    &[data-exiting="true"],
+    &[data-exiting="true"][data-placement] {
+      pointer-events: none;
+    }
+  }
+  .tooltip__trigger {
+    display: inline-block;
+  }
+}
+@layer components.look {
+  .tooltip {
+    max-width: 260px;
+    padding: 5px 9px;
+    border: 1px solid var(--tooltip-border);
+    border-radius: 8px;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-fg);
+    box-shadow: var(--shadow-overlay);
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .tooltip [data-slot="overlay-arrow"] svg {
+    fill: var(--tooltip-bg);
+    stroke: var(--tooltip-border);
+    stroke-width: 1px;
+  }
+}

@@ -1,0 +1,57 @@
+/* The list of choices, with its items and its sections. In `components.parts`, the rules of the
+   parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken
+   out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .list-box-item {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-start;
+    --tw-outline-style: none;
+    outline-style: none;
+    -webkit-tap-highlight-color: transparent;
+    [data-slot="label"] {
+      pointer-events: none;
+      width: fit-content;
+      max-width: 100%;
+      min-width: 0px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    [data-slot="description"] {
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    > svg {
+      flex-shrink: 0;
+    }
+    > :has([data-slot="label"]) {
+      min-width: 0px;
+    }
+  }
+  .list-box-item__indicator {
+    position: absolute;
+    top: calc(1 / 2 * 100%);
+    display: flex;
+    flex-shrink: 0;
+    --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+    align-items: center;
+    justify-content: center;
+  }
+  .list-box-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .list-box {
+    position: relative;
+    width: 100%;
+    overflow: clip;
+    [data-slot="separator"][data-orientation="horizontal"] {
+      width: 94%;
+    }
+  }
+}

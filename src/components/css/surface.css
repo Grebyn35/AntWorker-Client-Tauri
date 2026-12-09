@@ -1,0 +1,28 @@
+/* The surface that a popover, a menu and a dialog stand on. In `components.parts`, the rules of
+   the parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look
+   taken out; in `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .surface {
+    position: relative;
+  }
+}
+@layer components.look {
+  .surface {
+    border-radius: var(--radius-card);
+  }
+  .surface--default {
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+  .surface--secondary {
+    background: var(--inset);
+    box-shadow: var(--shadow-hairline);
+  }
+  .surface--tertiary {
+    background: var(--canvas);
+    box-shadow: var(--shadow-hairline);
+  }
+  .surface--transparent {
+    background: transparent;
+  }
+}

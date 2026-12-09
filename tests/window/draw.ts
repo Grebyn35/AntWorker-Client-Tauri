@@ -3,6 +3,7 @@
 import { configure } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { vi } from 'vitest';
 import { testPage } from './page';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
@@ -33,8 +34,11 @@ configure({
     try {
       const done = await action();
       // The work that the action left for the next turn of the event loop, such as React Aria's
-      // end of a press, which a timer set for no time at all runs.
-      await new Promise((turned) => setTimeout(turned));
+      // end of a press, which a timer set for no time at all runs. A test that moves the clock
+      // itself runs that timer as it moves the clock.
+      if (!vi.isFakeTimers()) {
+        await new Promise((turned) => setTimeout(turned));
+      }
       return done;
     } finally {
       actsInTests(true);
@@ -42,8 +46,14 @@ configure({
   },
 });
 
-// The page of a window test lays nothing out, so no element stands at any point of it.
+// The page of a window test lays nothing out, so no element stands at any point of it, and no
+// element's size changes.
 document.elementFromPoint ??= () => null;
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
 
 let drawn: Root | null = null;
 

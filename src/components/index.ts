@@ -6,20 +6,29 @@
 
 import './styles.css';
 
-// The fields that the kit adds on HeroUI's parts, which are those parts as they are, but for the
-// three of `fields.tsx`.
+// The components that the kit adds on HeroUI's parts, which are those parts as they are, but for
+// those that `fields.tsx` and `overlays.tsx` write over.
 export {
+  AlertDialog,
   Checkbox,
   Description,
+  Dropdown,
+  Header,
   Input,
   InputGroup,
   InputOTP,
   Label,
+  ListBox,
+  Modal,
+  Popover,
   Radio,
   SearchField,
   TextField,
+  Tooltip,
+  toast,
 } from '@heroui/react';
 export { Button, type ButtonProps, buttonVariants } from './button';
 export { followRegion, formatDate } from './dates';
 export { DateField, FieldError, RadioGroup } from './fields';
 export { language, words } from './language';
+export { Toast } from './overlays';

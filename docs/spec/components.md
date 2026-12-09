@@ -2,14 +2,15 @@
 
 ## Purpose
 
-The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, and the two functions.
+The components that the screens are built from (UI-02), with the kit's tokens, and the two functions that the components and the screens share, for dates and times (UI-12) and for words (UI-03) ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the button, the fields, the overlays, and the two functions.
 
 ## Boards
 
 | Board | Behaviors |
 |---|---|
 | `Desk-01-Window.dc.html` | COMPONENTS-003 to COMPONENTS-005: a date, a time and how far off a time is, as the device's region writes them. COMPONENTS-012: a date field in the same form |
-| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes |
+| `Desk-02-Keyboard.dc.html` | COMPONENTS-001: Enter and Space on a button. COMPONENTS-007: a field's error line as an alert. COMPONENTS-008: Enter in a field. COMPONENTS-009: Space on a checkbox. COMPONENTS-010: ↓, ↑, a typed letter and Space on radios. COMPONENTS-011: the keys and the paste of the code boxes. COMPONENTS-013 to COMPONENTS-018: Esc, Tab, the arrows and the letters in the overlays, where focus goes back, the tooltips, and the toasts, which take no focus |
+| `Dlg-01-In-the-window.dc.html` | COMPONENTS-019: a dialog in the window, over what it covers |
 | `Dlg-10-Filters.dc.html` | COMPONENTS-012: the date fields, in the order of the device's region |
 
 ## Behaviors
@@ -32,6 +33,18 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 | COMPONENTS-011 | In the code boxes, a typed character fills the box that has focus and moves to the next one, ← and → move to the box before and to the next one, a pasted code fills all six boxes at once, and Backspace clears the box before the one that has focus and moves to it | UI-10 | `components_011_` |
 | COMPONENTS-012 | A date field writes its parts in the order that the device's region gives, in the locale of `formatDate`: with the region `SE`, the year, the month and the day, and with the region `US`, the month, the day and the year | UI-12 | `components_012_` |
 
+### The overlays
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| COMPONENTS-013 | Esc closes the topmost open dialog, menu or popover, and focus goes back to the control that opened it | UI-10 | `components_013_` |
+| COMPONENTS-014 | Tab and Shift+Tab move focus only among the controls of an open dialog | UI-10 | `components_014_` |
+| COMPONENTS-015 | In an open menu, ↓ and ↑ move to the next row and to the one before, and a typed letter moves to the first row whose words start with it | UI-10 | `components_015_` |
+| COMPONENTS-016 | In a list of choices, ↓ and ↑ move to the next choice and to the one before, and a typed letter moves to the first choice whose words start with it | UI-10 | `components_016_` |
+| COMPONENTS-017 | A tooltip shows 1.5 seconds after a pointer comes over its control, and at once when its control has keyboard focus | UI-10 | `components_017_` |
+| COMPONENTS-018 | A toast that appears takes no focus, and Alt with T, which HeroUI's toasts take, leaves focus where it is | UI-10 | `components_018_` |
+| COMPONENTS-019 | While a dialog is open, a screen reader reaches nothing of the window outside it | UI-10 | `components_019_` |
+
 ### Dates and times
 
 | ID | Behavior | Rules | Test prefix |
@@ -51,6 +64,8 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 **The components** are React's, in `src/components/`, and the area's index file gives each to the other areas (ADR-0028). A component that the kit takes from Beautiful UI is written from that kit's source, at its commit `44a274e`: the button is Beautiful UI's look on React Aria Components' button, which gives it its presses and its keys, with the kit's variant `danger`.
 
 **HeroUI's parts.** A component that the kit adds on a part of HeroUI's is that part, which the area's index file gives as it is, but for three that `fields.tsx` writes over it: the field's error, which holds its words in an element whose role is `alert`, the group of radios, which takes a typed letter, and the date field, which gives React Aria the locale of `formatDate` (ADR-0028). The parts draw the kit's icons, iconoir's at 16 pixels with a stroke of 1.8, from `heroui-icons.tsx`, which the build puts in the place of HeroUI's own icons, as `kitIcons` in `vite.config.ts` says. The kit's script does the same. Their look is the stylesheets of `css/`, one for each component and one for what several share, written from the kit's stylesheet: in the layer `components.parts`, HeroUI's rules of its parts' layout, with their look taken out, and in `components.look`, which wins over them, the kit's look. The rules stand in the kit's order, which `styles.css` keeps where two files style one element. The build fails where those stylesheets name a class or a `data-slot` that HeroUI's code doesn't hold, as `heroUiNames` in `vite.config.ts` says, so that an update of HeroUI that renames a part fails before a part loses its look.
+
+**The overlays** are HeroUI's parts, but for the toasts' region, which `overlays.tsx` gives the place that `Desk-01-Window.dc.html` gives the toasts, the bottom right of the window, where HeroUI's sits at the bottom's middle, and no key of its own. The tooltip's 1.5 seconds are React Aria's, which HeroUI keeps where no stylesheet sets `--tooltip-delay`, as the kit's sets none. A control that holds an icon alone takes the kit's class `primitive-icon-button`, which `styles.css` gives in no layer, as the kit's stylesheet does.
 
 **The look** is the components' stylesheet, `src/components/styles.css`, which Tailwind builds from the classes that the code uses. Its classes name the tokens of the kit, whose values are in `src/components/tokens.css`: `bg-ink` is the color of the token `ink`, in the theme that the page shows. A component joins its own classes with those that a screen gives it through `cn`, in which a class of the screen's takes the place of the component's that sets the same property. The stylesheet holds the kit's two typefaces, whose files are in `src/components/fonts/`, and the rules that the kit gives the page around its components, such as its text and the ring that keyboard focus shows.
 

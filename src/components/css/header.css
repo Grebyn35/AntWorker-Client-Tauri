@@ -1,0 +1,17 @@
+/* The heading of a section of a list of choices. In `components.parts`, the rules of the parts'
+   layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in
+   `components.look`, the kit's look (ADR-0028). */
+@layer components.parts {
+  .header {
+    width: 100%;
+  }
+}
+@layer components.look {
+  .header {
+    padding: 8px 8px 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 0;
+  }
+}

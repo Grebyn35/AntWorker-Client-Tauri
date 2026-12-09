@@ -1,0 +1,117 @@
+/* The dialog. In `components.parts`, the rules of the parts' layout from HeroUI's styles
+   (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
+   look (ADR-0028). */
+@layer components.parts {
+  .modal__trigger {
+    display: inline-block;
+  }
+  .modal__backdrop {
+    position: fixed;
+    inset: 0px;
+    z-index: var(--z-index-overlay);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: var(--visual-viewport-height);
+    width: 100%;
+  }
+  .modal__container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: var(--visual-viewport-height);
+    width: 100%;
+    min-width: 0px;
+    flex: 1;
+    @media (width >= 40rem) {
+      width: fit-content;
+    }
+    pointer-events: none;
+  }
+  .modal__container--scroll-outside {
+    height: auto;
+    min-height: var(--visual-viewport-height);
+    overflow-y: visible;
+  }
+  .modal__backdrop:has(.modal__container--scroll-outside) {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+  .modal__dialog {
+    position: relative;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    --tw-outline-style: none;
+    outline-style: none;
+    pointer-events: auto;
+  }
+  .modal__dialog--scroll-inside {
+    max-height: 100%;
+    min-height: 0px;
+    overflow: clip;
+  }
+  .modal__dialog--scroll-outside {
+    height: auto;
+    min-height: 0px;
+    flex-shrink: 0;
+  }
+  .modal__dialog--cover {
+    height: 100%;
+    min-height: 100%;
+    width: 100%;
+  }
+  .modal__dialog--full {
+    height: 100%;
+    min-height: 100%;
+    width: 100%;
+  }
+  .modal__header {
+    display: flex;
+    flex-direction: column;
+  }
+  .modal__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .modal__body {
+    min-height: 0px;
+    flex: 1;
+    overflow: visible;
+  }
+  .modal__body--scroll-inside {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal__body--scroll-outside {
+    overflow-y: visible;
+  }
+  .modal__footer {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .modal__close-trigger {
+    position: absolute;
+  }
+}
+@layer components.look {
+  .modal__dialog--full {
+    max-width: none;
+    border-radius: 0;
+  }
+  .modal__container--full {
+    padding: 0;
+  }
+  .modal__body--scroll-inside {
+    margin-right: -12px;
+    padding-right: 12px;
+  }
+}

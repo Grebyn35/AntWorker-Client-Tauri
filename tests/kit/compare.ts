@@ -47,7 +47,16 @@ async function buildPages(): Promise<Built> {
       target: 'esnext',
       minify: false,
       modulePreload: false,
-      rolldownOptions: { input: { ours: 'tests/kit/ours.tsx', react: 'tests/kit/react.ts' } },
+      rolldownOptions: {
+        input: { ours: 'tests/kit/ours.tsx', react: 'tests/kit/react.ts' },
+        // The packages' modules that start with "use client", a word for a server that a page for
+        // the browser has no use for, would each print a warning that the bundle drops it.
+        onLog: (level, log, handle) => {
+          if (log.code !== 'MODULE_LEVEL_DIRECTIVE') {
+            handle(level, log);
+          }
+        },
+      },
     },
   });
   const outputs = (Array.isArray(output) ? output : [output]) as Rolldown.RolldownOutput[];

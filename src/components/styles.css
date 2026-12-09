@@ -17,6 +17,18 @@
 @import "./css/date-field.css";
 @import "./css/checkbox.css";
 @import "./css/radio.css";
+@import "./css/surface.css";
+@import "./css/button.css";
+@import "./css/popover.css";
+@import "./css/tooltip.css";
+@import "./css/menus.css";
+@import "./css/dropdown.css";
+@import "./css/list-box.css";
+@import "./css/header.css";
+@import "./css/dialogs.css";
+@import "./css/modal.css";
+@import "./css/alert-dialog.css";
+@import "./css/toast.css";
 
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */
 @font-face {
@@ -139,4 +151,16 @@
   [contenteditable]:focus-visible {
     outline: none;
   }
+}
+
+/* A control that holds an icon alone, such as the trigger of a tooltip, as the boards and the
+   kit's stylesheet give it this class. It is in no layer, as the kit's is, so that it wins over a
+   part's own layout. */
+.primitive-icon-button {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
 }
