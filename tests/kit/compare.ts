@@ -1,5 +1,5 @@
 // The comparison of the client's components with the kit's previews of them (ADR-0003), which
-// `just kit-compare` runs. It reads the kit's files in `design/kit/` and nothing else of
+// `just kit-check` runs. It reads the kit's files in `design/kit/` and nothing else of
 // `design/`, and the plan's last step deletes it with this directory.
 //
 // For each component that `src/components/index.ts` gives under a name that the kit has a
@@ -12,7 +12,8 @@
 // preview draws beside its component and that the client doesn't build, which `plainParts` lists,
 // is plain text on both pages, and a preview that draws another such part fails with its name.
 // What the client draws where a board asks for it and the kit draws nothing, which `boardsOnly`
-// lists, is hidden on the client's page of that preview.
+// lists, is hidden on the client's page of that preview. The owner's changes to the kit's look,
+// `src/components/css/changes.css`, are given to the kit's page too.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -22,6 +23,8 @@ import { build, type Rolldown } from 'vite';
 import { heroUiNames, kitIcons } from '../../vite.config.ts';
 
 const kitFiles = join('design', 'kit');
+// The owner's changes to the kit's look, which the client's stylesheet holds last.
+const ownersChanges = join('src', 'components', 'css', 'changes.css');
 const differences = join('target', 'kit-compare');
 const origin = 'http://kit.test';
 // The most stops that Tab reaches in one preview before the walk ends.
@@ -103,6 +106,9 @@ async function serve(context: BrowserContext, built: Built): Promise<void> {
     if (path === '/page.html') {
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' });
     }
+    if (path === '/changes.css') {
+      return route.fulfill({ contentType: 'text/css', body: readFileSync(ownersChanges) });
+    }
     const body = path.startsWith('/kit/')
       ? readKit(path.slice('/kit/'.length))
       : (built.files.get(path) ?? null);
@@ -159,6 +165,7 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   if (side === 'kit') {
     await page.addStyleTag({ url: '/kit/components/bundle.css' });
+    await page.addStyleTag({ url: '/changes.css' });
     await page.addScriptTag({ url: built.react, type: 'module' });
     await page.waitForFunction(() => 'ReactDOM' in window);
     await page.addScriptTag({ url: '/kit/components/bundle.js' });

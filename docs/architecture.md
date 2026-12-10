@@ -171,7 +171,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | Telemetry | `src-tauri/src/shell/`, which sends it, and `src/shell/`, through which the window records it. `src-tauri/src/startup/` tells the shell whether to send, from the capabilities and the person's consent | `shell`, and `startup` for whether it sends |
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |
-| What the person chose on this device | `src-tauri/src/shell/`, the device store, which `navigation` uses for the theme and the folded sidebar, and `workspaces` for the workspace that was open last | `navigation`, and `workspaces` for the workspace that was open last |
+| What the person chose on this device | `src-tauri/src/shell/`, the device store, which `navigation` uses for the theme and the folded sidebar, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window | `navigation`, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window |
 | Files | `src-tauri/src/shell/`, and `src/shell/`, which holds the uploads and the downloads under way for each area that has one, with what `Dlg-08-Upload.dc.html` and `App-06-Files-states.dc.html` draw of them | `shell` |
 | The clipboard | `src-tauri/src/shell/`, where the sender makes the public link of a file that a screen copies, from the file's `content_url` and the API's address, which the sender alone holds (ARCH-03) | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |

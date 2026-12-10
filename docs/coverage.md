@@ -34,12 +34,12 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | 1.1 Text alternatives | UI-10: a control with no words carries a tooltip and an accessible name |
 | 1.2 Time-based media | Nothing of the client: no board plays audio or video |
 | 1.3 Adaptable | UI-02: a screen is built from the components, which take their roles and their structure from the parts that ADR-0028 names |
-| 1.4 Distinguishable | The contrast of the colors: the kit's tokens, whose change is the owner's (ADR-0016, UI-01). Reflow is left out (ADR-0016). How a person makes the text larger, and the spacing of text: step 4, which builds the components' type sizes |
+| 1.4 Distinguishable | The contrast of the colors: the kit's tokens, whose change is the owner's (ADR-0016, UI-01). Reflow is left out (ADR-0016). How a person makes the text larger: the zoom of the window, which [On the device](plan.md#on-the-device) gives The window. The spacing of text: no statement, since the client gives a person no way to change it, which clause 11.1.4.12 of EN 301 549 binds, and which the clause's second note doesn't ask the client to build |
 | 2.1 Keyboard accessible | UI-10, from `Desk-02-Keyboard.dc.html` |
 | 2.2 Enough time | UI-05: how long each kind of toast stays. UI-09: nothing repeats but the spinner |
 | 2.3 Seizures and physical reactions | UI-09 |
 | 2.4 Navigable | UI-10: the order of focus, its ring, and where it starts. SHELL-001: the window's title |
-| 2.5 Input modalities | UI-10: nothing works by pointer alone. The size of what a pointer presses: step 4 |
+| 2.5 Input modalities | UI-10: nothing works by pointer alone. The size of what a pointer presses: UI-11, and the components' targets, which the [components' spec](spec/components.md#design) says of |
 | 3.1 Readable | UI-03, ADR-0024 and ADR-0029: the window's words, in English, kept apart from its code, and those that React Aria writes itself, in the window's language |
 | 3.2 Predictable | UI-02 and UI-05: one component and one surface for each kind of thing. The window's frame, which the `navigation` area holds |
 | 3.3 Input assistance | UI-05: what the API refused is said beside its field. UI-07: a confirmation. `Desk-02-Keyboard.dc.html`: a code is pasted into its six boxes at once |
@@ -97,7 +97,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `security/index.mdx`, `security/lifecycle.mdx` | The threat model and the map of the security bar (SEC-16) |
 | `security/capabilities.mdx`, `security/permissions.mdx`, `security/scope.mdx`, `security/runtime-authority.mdx`, `learn/Security/capabilities-for-windows-and-platforms.mdx`, `learn/Security/using-plugin-permissions.mdx`, `learn/Security/writing-plugin-permissions.mdx` | SEC-04, and [The code, by area](architecture.md#the-code-by-area): an area's commands, each with a permission of its own |
 | `security/csp.mdx` | SEC-03 |
-| `security/http-headers.mdx` | Which headers the window's own files are served with, beside the content policy: step 4, which brings the window's first packages beside Tauri's own |
+| `security/http-headers.mdx` | SEC-03: the window's own files carry the content policy, and no header of the setting `app.security.headers` |
 | `security/asset-protocol.mdx` | SEC-03, ARCH-02: the window loads pictures from the app's files and from what the bridge hands it |
 | `develop/configuration-files.mdx` | `src-tauri/tauri.conf.json`, in which ARCH-14 places the product's name and identifier, and OPS-04 |
 | `develop/icons.mdx` | OPS-01, and [The icon](guides/starting-a-product.md#the-icon). The template's own icon: step 8 |

@@ -46,6 +46,9 @@
 @import "./qr-code.css";
 @import "./motion.css";
 
+/* The owner's changes to the kit's look, which win over the kit's rules above. */
+@import "./css/changes.css";
+
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */
 @font-face {
   font-family: "Inter";

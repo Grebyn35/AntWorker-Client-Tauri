@@ -32,6 +32,9 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// `ws://` and the host and port of `build.devUrl`, where that address is `http://` and
 /// `localhost` or `127.0.0.1` with a port, and for `'unsafe-inline'` in `style-src`.
 ///
+/// It fails where `app.security` holds `headers`, Tauri's setting of the headers of the window's
+/// own files.
+///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing, where a key of `plugins.updater` that starts with `dangerous`
 /// is `true`, and where `plugins.updater.requireSignedVersion` is not `true`.
@@ -75,6 +78,9 @@ pub fn check(root: &Path) -> Vec<Failure> {
     }
     for failure in development_policy(&settings) {
         fail(failure);
+    }
+    if settings["app"]["security"].get("headers").is_some() {
+        fail("`app.security.headers` sets headers of the window's files beside the content policy (SEC-03)".into());
     }
 
     let updater = &settings["plugins"]["updater"];
@@ -195,6 +201,20 @@ mod tests {
         let tree = Tree::empty();
         tree.write("src-tauri/tauri.conf.json", &settings.to_string());
         check(tree.root())
+    }
+
+    #[test]
+    fn sec_03_settings_that_hold_headers_fail_and_settings_without_them_pass() {
+        assert!(failures_with(|_| {}).is_empty());
+        for headers in [
+            json!({ "X-Content-Type-Options": "nosniff" }),
+            json!({ "Permissions-Policy": null }),
+            json!({}),
+        ] {
+            let failures =
+                failures_with(|settings| settings["app"]["security"]["headers"] = headers);
+            assert_eq!(failures.len(), 1, "{failures:?}");
+        }
     }
 
     #[test]

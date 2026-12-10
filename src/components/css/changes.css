@@ -1,0 +1,11 @@
+/* The owner's changes to the kit's look, over the kit's rules, outside the layers so that they win
+   over the components' own. `just kit-check` gives the kit's page this file too, so that the
+   comparison holds every other pixel to the kit's. */
+
+/* Each part of a date field that a pointer presses is at least 24 by 24 pixels, as WCAG 2.5.8
+   asks (UI-11), where the kit's parts are as narrow and as low as their text. */
+.date-input-group__segment:not([data-type="literal"]) {
+  min-width: 24px;
+  line-height: 22px;
+  text-align: center;
+}
