@@ -1,5 +1,6 @@
-//! `check-deps`: each dependency that a crate's manifest or `package.json` declares is used, and
-//! each of the workspace's table is declared, as [`check`] says (CODE-10).
+//! `check-deps`: each dependency that a crate's manifest declares, and each of the `dependencies`
+//! of `package.json`, is used, and each of the workspace's table is declared, as [`check`] says
+//! (CODE-10).
 
 use std::path::Path;
 

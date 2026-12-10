@@ -140,12 +140,6 @@
   .sidebar[data-collapsed="true"] .sidebar__workspace {
     flex: 0 0 36px;
   }
-  .sidebar[data-collapsed="true"] .sidebar__workspace.sidebar__copy {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-    visibility: visible;
-  }
   .sidebar__label.sidebar__copy {
     transition:
       opacity 180ms ease-out,
@@ -327,6 +321,12 @@
   .sidebar[data-collapsed="true"] .sidebar__action {
     margin-bottom: 44px;
     transform: translateX(calc(var(--sidebar-rail-width) / 2 - 16px - (var(--sidebar-width) - 40px)));
+  }
+  /* On the rail the footer holds the action before the account, so that Tab reaches them top to
+     bottom (UI-10): the action stays after the account in the footer's row, where the kit draws
+     it, and the rule above sets it above the avatar. */
+  .sidebar[data-collapsed="true"] .sidebar__footer > .sidebar__action {
+    order: 1;
   }
   .sidebar__action-anchor {
     display: flex;

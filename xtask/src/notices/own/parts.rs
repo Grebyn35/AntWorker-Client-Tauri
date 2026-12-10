@@ -67,7 +67,6 @@ pub const OWN: [Own; 4] = [
             "src/components/css/search-field.css",
             "src/components/css/skeleton.css",
             "src/components/css/spinner.css",
-            "src/components/css/surface.css",
             "src/components/css/table.css",
             "src/components/css/tabs.css",
             "src/components/css/text-field.css",

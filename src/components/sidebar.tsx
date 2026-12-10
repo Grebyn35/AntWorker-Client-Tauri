@@ -6,8 +6,9 @@
 // (UI-10).
 
 import {
-  createContext,
+  Children,
   type HTMLAttributes,
+  isValidElement,
   type MouseEventHandler,
   type ReactNode,
   use,
@@ -26,18 +27,11 @@ import {
   definedOnly,
   iconOf,
   type SidebarButtonProps,
+  SidebarContext,
   type SidebarIcon,
   WithTooltip,
 } from './sidebar-parts';
 import { say } from './words';
-
-/** Whether the sidebar is folded to its rail, and what folds or unfolds it. */
-interface Folding {
-  readonly collapsed: boolean;
-  readonly toggle: () => void;
-}
-
-const SidebarContext = createContext<Folding>({ collapsed: false, toggle: () => undefined });
 
 /** What a sidebar takes beside an `aside` element's properties: whether it is folded to its rail. */
 export interface SidebarProps extends HTMLAttributes<HTMLElement> {
@@ -82,6 +76,23 @@ export function Sidebar({
         <div className="sidebar__inner">{children}</div>
       </aside>
     </SidebarContext>
+  );
+}
+
+/**
+ * The sidebar's footer, which holds the account and the action. On the rail, where the action
+ * stands above the account, it holds each action before what else it holds, so that Tab reaches
+ * them in the order in which they stand, top to bottom (UI-10, COMPONENTS-030): `sidebar.css`
+ * keeps each where it is drawn.
+ */
+function Footer({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
+  const { collapsed } = use(SidebarContext);
+  const held = Children.toArray(children);
+  const isAction = (child: (typeof held)[number]) => isValidElement(child) && child.type === Action;
+  return (
+    <div {...props} className={cn('sidebar__footer', className)}>
+      {collapsed ? [...held.filter(isAction), ...held.filter((child) => !isAction(child))] : held}
+    </div>
   );
 }
 
@@ -332,7 +343,7 @@ Sidebar.Content = part('sidebar__content');
 Sidebar.Section = Section;
 Sidebar.Item = Item;
 Sidebar.Spacer = part('sidebar__spacer');
-Sidebar.Footer = part('sidebar__footer');
+Sidebar.Footer = Footer;
 Sidebar.Account = Account;
 Sidebar.AccountLabel = AccountLabel;
 Sidebar.Action = Action;

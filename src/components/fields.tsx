@@ -27,7 +27,7 @@ export function FieldError({ children, ...props }: FieldErrorProps) {
 /**
  * Moves to the next radio of the group, after the one that has focus, whose words start with the
  * letter that was typed, or else to the first such radio of the group, and chooses it, as ↑ and ↓
- * do, as React Aria's menus and lists move at a typed letter (COMPONENTS-010).
+ * do, as React Aria's menus and lists move at a letter typed alone (COMPONENTS-010).
  */
 function jumpToLetter(this: HTMLDivElement, event: KeyboardEvent): void {
   const letter = event.key.toLocaleLowerCase();

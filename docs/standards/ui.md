@@ -107,5 +107,5 @@ The accessibility bar is Levels A and AA of version 2.2 of the Web Content Acces
 
 ### UI-12 Dates and times follow the device's region
 A date or a time reads as the device's region gives it: in a list and in details in one form, with the month's name, and in a field in the order in which the region writes a date in numbers. How far off one is, such as an invitation's end in 6 days, or a wait of 12 minutes before the person can try again, reads in the client's words (UI-03), with its number as the region writes numbers. A screen formats each through the one function for it, in `src/components/`, and not by itself.
-- Why: a date, and a time that is near, read the same wherever they stand (`Desk-01-Window.dc.html`).
+- Why: a date, and a time that is near, read as the person's region writes them wherever they stand, and a field takes a date in the order in which the person writes one in numbers, where `Desk-01-Window.dc.html` has fields and lists in one format.
 - Check: `review`.

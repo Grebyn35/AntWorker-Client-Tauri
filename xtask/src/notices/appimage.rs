@@ -1,5 +1,6 @@
-//! On Linux, the notices of what the `.AppImage` carries of others' but the crates and the
-//! window's packages (CODE-11, CODE-12), from the list of its files, [`FILES`]:
+//! On Linux, the notices of what the `.AppImage` carries of others' but the crates, the window's
+//! packages and the window's own parts of others (CODE-11, CODE-12), from the list of its files,
+//! [`FILES`]:
 //!
 //! - `system.txt`, which names the system, the packages of the list with their source packages
 //!   and their files, and where their source is had, and the license file of each of those

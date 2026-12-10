@@ -21,7 +21,8 @@ export interface QrCodeProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
 
 /**
  * The QR code of `value`, as an image, which a screen names by its `aria-label` with what scanning
- * it does. A value that no version of a QR code holds draws an empty tile.
+ * it does, and which is named `QR code` where a screen names it not (COMPONENTS-025). A value that
+ * no version of a QR code holds draws an empty tile (COMPONENTS-028).
  */
 export function QrCode({ value, size = 160, level = 'M', margin = 4, className, ...props }: QrCodeProps) {
   const quiet = Math.max(0, margin);

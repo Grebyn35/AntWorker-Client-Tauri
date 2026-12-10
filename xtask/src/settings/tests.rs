@@ -382,3 +382,21 @@ fn sec_10_a_setting_that_loosens_the_updates_fails() {
         1
     );
 }
+
+#[test]
+fn sec_04_settings_that_grant_capabilities_beside_their_files_fail() {
+    for capabilities in [
+        json!(["main"]),
+        json!([{ "identifier": "inline", "windows": ["main"], "permissions": ["core:default"] }]),
+    ] {
+        let own = failures_with(|settings| {
+            settings["app"]["security"]["capabilities"] = capabilities.clone()
+        });
+        assert_eq!(own.len(), 1, "{own:?}");
+        let bundled = failures_with_bundle(
+            |_| {},
+            &json!({ "app": { "security": { "capabilities": capabilities } } }),
+        );
+        assert_eq!(bundled.len(), 1, "{bundled:?}");
+    }
+}

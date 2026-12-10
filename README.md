@@ -1,6 +1,6 @@
 # AntWorker Client
 
-The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client is being built, in the steps of its plan: what is built so far opens a window, keeps a log, and updates itself from the repository's releases. The repository holds the plan, the client's architecture, the rules of the work, the design that the client is written from, and the code with its tests and its checks.
+The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client is being built, in the steps of its plan: what is built so far opens a window, keeps a log, updates itself from the repository's releases, and holds the components that the screens are built from. The repository holds the plan, the client's architecture, the rules of the work, the design that the client is written from, and the code with its tests and its checks.
 
 [The plan](docs/plan.md) says what the client is built from, and in which steps: a Tauri app, written against the contract of the AntWorker API and nothing else of an API.
 
@@ -33,7 +33,7 @@ just checks   # runs the checks that need neither a built app, nor a database of
 
 ## Starting a product
 
-No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far: its name, its icon and the key of its updates.
+No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far, such as its name, its icon, its look, its language and the key of its updates.
 
 ## License and suggestions
 

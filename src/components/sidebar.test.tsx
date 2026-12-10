@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
@@ -74,14 +75,17 @@ test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_ne
 });
 
 test('components_023_enter_and_space_on_the_collapse_button_fold_and_unfold_the_sidebar', async () => {
-  draw(workspaceSidebar());
+  const changed = vi.fn();
+  draw(workspaceSidebar({ onCollapsedChange: changed }));
   await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
   await userEvent.keyboard('{Enter}');
   expectFolded(true);
+  expect(changed).toHaveBeenLastCalledWith(true);
 
   await userEvent.keyboard(' ');
   expectFolded(false);
+  expect(changed).toHaveBeenLastCalledWith(false);
 });
 
 test('components_023_a_sidebar_that_a_screen_holds_folds_once_the_screen_says_so', async () => {
@@ -120,12 +124,24 @@ test('components_024_the_collapse_button_is_named_and_shows_its_name_in_a_toolti
 });
 
 /**
- * Hides the sidebar's words, as `sidebar.css` hides them on the rail, which the window tests don't
- * load: a control of the rail is then named by what names it apart from its words.
+ * Hides what `sidebar.css` hides, as a webview does with the stylesheet, which the page of a window
+ * test doesn't apply (TEST-03): each element that a rule of it which sets `visibility: hidden`
+ * matches, such as the words of the rail. A control of the rail is then named by what names it
+ * apart from its words.
  */
 function hideWordsAsTheRailDoes(): void {
-  for (const words of document.querySelectorAll<HTMLElement>('.sidebar__copy')) {
-    words.style.visibility = 'hidden';
+  // The window tests run from the repository's root, as `just test` starts them.
+  const rail = readFileSync('src/components/sidebar.css', 'utf8');
+  const rules = rail.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+  let count = 0;
+  for (const [, selector] of rules.matchAll(/([^{}]+)\{[^{}]*visibility:\s*hidden[^{}]*\}/g)) {
+    for (const hidden of document.querySelectorAll<HTMLElement>(selector?.trim() ?? '')) {
+      hidden.style.visibility = 'hidden';
+      count += 1;
+    }
+  }
+  if (count === 0) {
+    throw new Error('sidebar.css hides nothing of the sidebar that is drawn');
   }
 }
 
@@ -261,4 +277,81 @@ test('components_024_a_collapse_button_that_a_screen_names_by_another_element_ke
   await tabTo(screen.getByRole('button', { name: 'Fold the panel' }));
 
   expect(tooltip()).toBe('Fold');
+});
+
+test('components_024_on_the_rail_a_title_that_a_screen_gives_is_the_tooltip_in_the_place_of_the_words', async () => {
+  draw(
+    <Sidebar defaultCollapsed={true}>
+      <Sidebar.Header>
+        <Sidebar.Workspace name="Acme" title="Switch workspace" />
+      </Sidebar.Header>
+      <Sidebar.Section aria-label="Workspace">
+        <Sidebar.Item icon="Group" href="#members" title="The people of Acme">
+          Members
+        </Sidebar.Item>
+      </Sidebar.Section>
+    </Sidebar>,
+  );
+  hideWordsAsTheRailDoes();
+
+  await tabTo(screen.getByRole('button', { name: 'Acme' }));
+  expect(tooltip()).toBe('Switch workspace');
+
+  await tabTo(screen.getByRole('link', { name: 'Members' }));
+  expect(tooltip()).toBe('The people of Acme');
+});
+
+test('components_024_on_the_rail_the_account_shows_its_name_in_a_tooltip_and_is_named_by_it_where_a_screen_names_it_not', async () => {
+  draw(
+    <Sidebar defaultCollapsed={true}>
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" chevron={false} />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+  hideWordsAsTheRailDoes();
+
+  await tabTo(screen.getByRole('button', { name: 'Olivia Owner' }));
+
+  expect(tooltip()).toBe('Olivia Owner');
+});
+
+test('components_024_the_account_that_shows_its_name_shows_no_tooltip', async () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" chevron={false} />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: /Olivia Owner/ }));
+
+  expect(tooltip()).toBeNull();
+});
+
+/** The names of the footer's controls in the order in which Tab reaches them, from the page's start. */
+async function footerStops(): Promise<string[]> {
+  const footer = screen.getByRole('button', { name: 'Olivia Owner, account menu' }).parentElement;
+  const stops: string[] = [];
+  for (let stop = 0; stop < 20 && stops.length < 2; stop += 1) {
+    await userEvent.tab();
+    const held = document.activeElement;
+    if (held !== null && footer?.contains(held)) {
+      stops.push(held.getAttribute('aria-label') ?? '');
+    }
+  }
+  return stops;
+}
+
+test('components_030_on_the_rail_tab_reaches_the_action_which_stands_above_the_account_before_the_account', async () => {
+  draw(workspaceSidebar({ defaultCollapsed: true }));
+
+  expect(await footerStops()).toEqual(['Notifications, 2 waiting', 'Olivia Owner, account menu']);
+});
+
+test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_the_action_beside_it', async () => {
+  draw(workspaceSidebar());
+
+  expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
 });

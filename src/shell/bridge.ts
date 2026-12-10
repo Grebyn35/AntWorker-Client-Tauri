@@ -38,7 +38,8 @@ export function restartToUpdate(): Promise<void> {
 
 /**
  * Asks the shell for the device's region, such as `SE`, which the system's setting of how dates
- * and numbers are written names (SHELL-019). Answers `null` where the setting names none.
+ * and numbers are written names (SHELL-019). Answers `null` where the setting names none, where
+ * the system holds no setting, and where the setting can't be read, which the shell's log says.
  */
 export function region(): Promise<string | null> {
   return invoke<string | null>('plugin:shell|region');

@@ -13,7 +13,7 @@
 //! parts of others that the window holds as its own files, as [`own`] says.
 //!
 //! On Linux, the task also writes the notices of what the `.AppImage` carries of others' but the
-//! crates and the window's packages, as [`appimage`] says.
+//! crates, the window's packages and the window's own parts of others, as [`appimage`] says.
 
 use std::fs;
 use std::path::Path;

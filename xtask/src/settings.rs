@@ -40,8 +40,9 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// settings ([`failures_of`]).
 ///
 /// It fails where `app.security.csp` is no object, lacks `default-src` with the value `'none'`
-/// or `script-src` with the value `'self'`, or holds, in any directive, a source that is not one
-/// of [`SOURCES`], such as a host, a scheme like `https:`, `*`, or one with `unsafe` in it.
+/// or `script-src` with the value `'self'`, holds a directive that is no text, or holds, in any
+/// directive, a source that is not one of [`SOURCES`], such as a host, a scheme like `https:`,
+/// `*`, or one with `unsafe` in it.
 ///
 /// It fails where `app.security` holds `dev-csp`, which Tauri reads as `devCsp` and the check
 /// doesn't read. Where `app.security` holds `devCsp`, it fails where `devCsp` is no object, where it lacks a
@@ -51,10 +52,12 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// `localhost` or `127.0.0.1` with a port, and for `'unsafe-inline'` in `style-src`.
 ///
 /// It fails where `app.security` holds `headers`, Tauri's setting of the headers of the window's
-/// own files.
+/// own files, and where it holds `capabilities`, Tauri's setting of capabilities, which grants
+/// commands beside the files of `src-tauri/capabilities/` that the check of the grants reads
+/// alone (`xtask/src/window.rs`, SEC-04).
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
-/// the list is empty or missing, where a key of `plugins.updater` that starts with `dangerous`
+/// the list is empty or missing or is no list, where a key of `plugins.updater` that starts with `dangerous`
 /// is `true`, and where `plugins.updater.requireSignedVersion` is not `true`.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = system_settings(root);
@@ -180,6 +183,9 @@ fn failures_of(settings: &Value) -> Vec<String> {
     }
     if settings["app"]["security"].get("headers").is_some() {
         fail("`app.security.headers` sets headers of the window's files beside the content policy (SEC-03)".into());
+    }
+    if settings["app"]["security"].get("capabilities").is_some() {
+        fail("`app.security.capabilities` grants commands beside the files of `src-tauri/capabilities/`, which the check of the grants reads alone (SEC-04)".into());
     }
 
     let updater = &settings["plugins"]["updater"];

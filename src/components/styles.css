@@ -11,8 +11,8 @@
 @import "./css/fields.css";
 @import "./css/text-field.css";
 @import "./css/input-group.css";
-@import "./css/search-field.css";
 @import "./css/close-button.css";
+@import "./css/search-field.css";
 @import "./css/input-otp.css";
 @import "./css/date-field.css";
 @import "./css/checkbox.css";
@@ -25,7 +25,6 @@
 @import "./css/alert.css";
 @import "./css/avatar.css";
 @import "./css/badge.css";
-@import "./css/surface.css";
 @import "./css/button.css";
 @import "./css/popover.css";
 @import "./css/tooltip.css";
@@ -49,7 +48,7 @@
 /* The components in the colors of the system's contrast theme, which win over the kit's rules. */
 @import "./css/forced-colors.css";
 
-/* The owner's changes to the kit's look, which win over the kit's rules above. */
+/* The template's changes to the kit's look, which win over the kit's rules above. */
 @import "./css/changes.css";
 
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */

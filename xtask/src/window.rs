@@ -1,6 +1,8 @@
 //! What the text of the two halves shows of the window's limits: that each command is granted
 //! by its name, in each place that names commands (SEC-04), and that the window's code sets no
-//! markup from a string (SEC-05).
+//! markup from a string (SEC-05). The grants are read in the files of `src-tauri/capabilities/`;
+//! the check of the settings (`settings.rs`) refuses the capabilities that Tauri's settings could
+//! hold beside them.
 
 use std::collections::BTreeSet;
 use std::fs;

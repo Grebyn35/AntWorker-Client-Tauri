@@ -4,7 +4,7 @@ import { configure } from '@testing-library/dom';
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, vi } from 'vitest';
-import { WindowLocale } from '../../src/components';
+import { toast, WindowLocale } from '../../src/components';
 import { testPage } from './page';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
@@ -74,6 +74,9 @@ let drawn: Root | null = null;
 afterEach(async () => {
   act(() => drawn?.unmount());
   drawn = null;
+  // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
+  // with the test, so that no test meets another's (TEST-05).
+  act(() => toast.clear());
   if (!vi.isFakeTimers()) {
     await new Promise((turned) => setImmediate(turned));
   }

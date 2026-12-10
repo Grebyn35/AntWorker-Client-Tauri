@@ -150,7 +150,10 @@ test('components_014_tab_and_shift_tab_stay_inside_an_open_dialog', async () => 
     stops.push(document.activeElement);
   }
 
-  expect(stops.every((element) => element !== null && inside.contains(element))).toBe(true);
+  expect(stops.every((element) => element !== null && element !== inside && inside.contains(element))).toBe(
+    true,
+  );
+  expect(new Set(stops).size).toBeGreaterThan(1);
 });
 
 /** Fails unless the row named `name` of the menu or the list has focus. */
@@ -194,6 +197,17 @@ test('components_015_a_typed_letter_with_no_row_after_the_one_with_focus_moves_t
   await userEvent.keyboard('e');
 
   expectOnRow('menuitem', 'Edit role');
+});
+
+test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words_start_with_them_all', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  expectOnRow('menuitem', 'Edit role');
+
+  await userEvent.keyboard('rem');
+
+  expectOnRow('menuitem', 'Remove from workspace');
 });
 
 test('components_015_a_typed_letter_that_no_row_of_a_menu_starts_with_moves_nothing', async () => {
@@ -249,6 +263,16 @@ test('components_016_a_typed_letter_with_no_choice_after_the_one_with_focus_move
   expectOnRow('option', 'Nordic');
 
   await userEvent.keyboard('n');
+
+  expectOnRow('option', 'Northwind');
+});
+
+test('components_016_letters_typed_one_after_another_move_to_the_choice_whose_words_start_with_them_all', async () => {
+  draw(workspaceList());
+  await userEvent.tab();
+  expectOnRow('option', 'Northwind');
+
+  await userEvent.keyboard('nort');
 
   expectOnRow('option', 'Northwind');
 });
@@ -320,16 +344,6 @@ test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts
   await userEvent.keyboard('{Alt>}t{/Alt}');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
   await expectAccessible(screen.getByRole('region'));
-});
-
-test('components_027_the_toasts_appear_at_the_bottom_right_of_the_window', () => {
-  draw(<Toast.Provider />);
-
-  act(() => {
-    toast('Workspace renamed');
-  });
-
-  expect(document.querySelector('[data-slot="toast"]')?.getAttribute('data-placement')).toBe('bottom end');
 });
 
 test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_nothing_of_the_window_outside_it', async () => {

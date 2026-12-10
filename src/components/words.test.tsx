@@ -184,8 +184,8 @@ test('components_025_a_toast_that_waits_shows_the_spinner_named_loading', async 
   await expectAccessible(screen.getByRole('region'));
 });
 
-test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_where_a_screen_names_them_not', () => {
-  draw(
+test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_where_a_screen_names_them_not', async () => {
+  const { root } = draw(
     <div>
       <Sidebar />
       <QrCode value="otpauth://totp/Northwind:ava?secret=JBSWY3DPEHPK3PXP" />
@@ -194,10 +194,11 @@ test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_w
 
   expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeDefined();
   expect(screen.getByRole('img', { name: 'QR code' })).toBeDefined();
+  await expectAccessible(root);
 });
 
-test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_names', () => {
-  draw(
+test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_names', async () => {
+  const { root } = draw(
     <div>
       <Sidebar aria-label="Workspace navigation" />
       <QrCode
@@ -209,4 +210,5 @@ test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_na
 
   expect(screen.getByRole('complementary', { name: 'Workspace navigation' })).toBeDefined();
   expect(screen.getByRole('img', { name: 'Scan to add Northwind' })).toBeDefined();
+  await expectAccessible(root);
 });

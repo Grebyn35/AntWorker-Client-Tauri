@@ -13,7 +13,7 @@ The client is one desktop app, built with Tauri, in two halves:
 | The shell | Rust | The program that runs on the device. It opens the window, keeps the session and its secrets, sends every request to the API, holds the stream, and does what [On the device](plan.md#on-the-device) lists |
 | The window | TypeScript, with React (ADR-0028) | The page that the shell's window shows. It draws the screens, from the components, and holds what the screens show of the API's answers |
 
-The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and those of Beautiful UI, the library of components that the design's kit is made from, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them. The few that the kit adds with neither, the sidebar and the quick-response (QR) code, are written in React alone (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
+The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and those of Beautiful UI, the library of components that the design's kit is made from, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them. The kit's own components, the sidebar and the quick-response (QR) code, are written here in React from the kit's script, with what they hold of HeroUI's parts and of Beautiful UI's (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
 
 ## What passes between the halves
 
@@ -96,7 +96,7 @@ The areas in the two halves:
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
 | Each other area | None | Its screens |
 
-An area is used from outside its directory through its index file alone (ARCH-10), and which area may use which is a short list (ARCH-11):
+An area is used from outside its directory through its index file alone, but by the build's settings and a task's code, which may name a file of it that they build or compare (ARCH-10), and which area may use which is a short list (ARCH-11):
 
 | Area | May use |
 |---|---|
@@ -142,16 +142,16 @@ The design's general boards say what holds for every screen, or for every screen
 
 | Board | Rules | Behaviors |
 |---|---|---|
-| `Dlg-01-In-the-window.dc.html` | None | `components`: a dialog opens inside the window, over a backdrop |
+| `Dlg-01-In-the-window.dc.html` | None | `components`: what a screen reader reaches of an open dialog, and, in its Design, that a dialog opens inside the window, over a backdrop |
 | `Dlg-06-Confirmations.dc.html` | UI-07: when a confirmation is asked, what it says, and how it ends | Each confirmation that it draws, in the area whose action it confirms |
 | `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
 | `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action or whose news the toast is, and in `shell` for the toast that says there is no connection. `invitations`: the state that it draws of the dialog that invites someone |
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
-| `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`, in its Design: the motion classes, and the settings that it lists |
+| `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`, in its Design: the motion classes |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
-| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: where the toasts sit, and how a date and a time are written, and, in its Design, how a dialog, a menu and a popover scroll |
+| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a date and a time are written, and, in its Design, where the toasts sit and how a dialog and a menu scroll, and as an open question how a popover does |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
-| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`, in its Purpose: the components that it names, from which a screen builds each part that it draws |
+| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | None: the components that it names are those that `components` builds |
 
 ## The foundation
 
@@ -244,7 +244,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Frame | One event of the stream, with a name that the contract's event catalog lists |
 | General board | A board that says what holds for every screen, or for every screen of a kind, such as every list |
 | General refusal | A refusal whose code starts with `request.`, which the contract documents for operations of several areas |
-| Index file | The one file of an area's directory through which code outside the directory uses the area |
+| Index file | The one file of an area's directory through which code outside the directory uses the area, but for the build's settings and a task's code, which may name a file of it (ARCH-10) |
 | Kit | The set of components that the design's boards are built with, in `design/kit/` |
 | Loopback address | An address that reaches only the device itself |
 | Member | A user who belongs to a workspace, with a role in it |

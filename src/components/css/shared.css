@@ -1,13 +1,13 @@
-/* What the components' stylesheets share, from the kit's stylesheet: its variables, its keyframes,
-   and the motion that the system's setting that reduces motion takes away (UI-09). */
+/* What the components' stylesheets share, from the kit's stylesheet: its variables and its
+   keyframes. The rule of `styles.css` takes their motion away while the system's setting that
+   reduces motion is on (UI-09). */
 @layer components.look {
   :root {
     --radius-field: var(--radius-control);
-    --z-index-overlay: 100000;
     --z-index-toast: 100001;
     --bui-ease: cubic-bezier(0.23, 1, 0.32, 1);
     --bui-filled-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    --bui-field-h: 36px;
+    --bui-field-h: var(--control-height);
     /* The mark of a checked checkbox, the kit's, from a file of the app's own, since the content
        policy lets a picture come from those alone (SEC-03). */
     --bui-check: url("./check.svg");
@@ -83,23 +83,6 @@
   )[data-focus-visible="true"] {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :where([class*="__"], .popover, .tooltip, .toast, .skeleton, .modal, .button, .tabs__indicator):not(
-      .spinner
-    ),
-    :where([class*="__"], .skeleton)::after {
-      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
-      animation-duration: 0.01ms !important;
-      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
-      animation-iteration-count: 1 !important;
-      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
-      transition-duration: 0.01ms !important;
-      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
-      animation-delay: 0s !important;
-      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
-      transition-delay: 0s !important;
-    }
   }
   :is(.popover, .dropdown__popover, .tooltip)[data-entering="true"] {
     animation: bui-pop-in 180ms var(--bui-ease) both;

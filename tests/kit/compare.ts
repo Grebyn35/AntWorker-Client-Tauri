@@ -13,8 +13,9 @@
 // preview draws beside its component and that the client doesn't build, which `plainParts` lists,
 // is plain text on both pages, and a preview that draws another such part fails with its name.
 // What the client draws where a board asks for it and the kit draws nothing, which `boardsOnly`
-// lists, is hidden on the client's page of that preview. The owner's changes to the kit's look,
-// `src/components/css/changes.css`, are given to the kit's page too.
+// lists, is hidden on the client's page of that preview. The template's changes to the kit's
+// look, `src/components/css/changes.css`, are given to the kit's page too, and so is the client's
+// order of the sidebar's footer on the rail (`railFooterAsTheClients`).
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -24,7 +25,7 @@ import { build, type Rolldown } from 'vite';
 import { heroUiNames, kitIcons } from '../../vite.config.ts';
 
 const kitFiles = join('design', 'kit');
-// The owner's changes to the kit's look, which the client's stylesheet holds last.
+// The template's changes to the kit's look, which the client's stylesheet holds last.
 const ownersChanges = join('src', 'components', 'css', 'changes.css');
 const differences = join('target', 'kit-compare');
 const origin = 'http://kit.test';
@@ -189,9 +190,12 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   // A part that a preview draws beside its component and that no board uses, which the client
   // doesn't build, is drawn by both pages as the same plain text.
   await page.evaluate((parts) => {
-    const kit: Record<string, unknown> = Reflect.get(window, 'BeautifulUI');
+    const kit: unknown = Reflect.get(window, 'BeautifulUI');
+    if (typeof kit !== 'object' || kit === null) {
+      throw new Error('the page gives no components under the name of the kit');
+    }
     for (const part of parts) {
-      kit[part] = ({ children }: { children?: unknown }) => children ?? null;
+      Reflect.set(kit, part, ({ children }: { children?: unknown }) => children ?? null);
     }
   }, plainParts);
   await page.addScriptTag({ content: preview.script });
@@ -204,8 +208,32 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
       `the preview of ${preview.name} drew nothing on the ${side}'s page: ${failed.join('; ')}`,
     );
   }
+  if (side === 'kit' && preview.name === 'Sidebar') {
+    await railFooterAsTheClients(page);
+  }
   await settle(page);
   return { page, failed };
+}
+
+/**
+ * Gives the kit's page the order of the rail's footer that the client draws: on the rail, the
+ * client's footer holds the action, which stands above the account, before the account, so that
+ * Tab reaches them top to bottom (UI-10), and `sidebar.css` keeps the action where the kit draws
+ * it. The kit's footer holds the account first. With the same order and the same rule on the
+ * kit's page, the comparison holds every other stop of Tab, and every pixel, to the kit's.
+ */
+async function railFooterAsTheClients(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const footer of document.querySelectorAll('.sidebar[data-collapsed="true"] .sidebar__footer')) {
+      const action = footer.querySelector(':scope > .sidebar__action');
+      if (action !== null) {
+        footer.prepend(action);
+      }
+    }
+  });
+  await page.addStyleTag({
+    content: '.sidebar[data-collapsed="true"] .sidebar__footer > .sidebar__action { order: 1; }',
+  });
 }
 
 /** Waits for the page's typefaces, and for two frames, so that what it draws rests. */
