@@ -298,6 +298,40 @@ fn arch_11_a_path_to_a_brace_or_a_star_outside_the_areas_directories_is_not_read
 }
 
 #[test]
+fn arch_09_the_directories_of_the_types_of_the_contract_pass() {
+    let tree = laid_out();
+    tree.write("src-tauri/src/contract/mod.rs", "pub mod schemas;\n")
+        .write("src-tauri/src/contract/schemas.rs", "pub struct Member;\n")
+        .write(
+            "src/contract/index.ts",
+            "export type * from './schemas.ts';\n",
+        )
+        .write("src/contract/schemas.ts", "export type Member = string;\n");
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn arch_10_an_area_imports_the_types_of_the_contract_through_their_index_file() {
+    let tree = laid_out();
+    tree.write("src/contract/index.ts", "export type * from './schemas.ts';\n")
+        .write("src/contract/schemas.ts", "export type Member = string;\n")
+        .write(
+            "src/members/a.ts",
+            "import type { Member } from '../contract/index';\nimport type { Role } from '../contract';\nimport type { User } from '../contract/schemas';\n",
+        )
+        .write(
+            "src-tauri/src/members/part.rs",
+            "pub struct Thing(crate::contract::schemas::Member);\n",
+        );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "src/members/a.ts:3: imports `../contract/schemas`, which reaches src/contract/schemas past the area's index file (ARCH-10)",
+        ],
+    );
+}
+
+#[test]
 fn arch_11_an_import_into_a_directory_named_for_no_area_fails() {
     let tree = laid_out();
     tree.write(

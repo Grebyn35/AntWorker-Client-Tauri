@@ -58,7 +58,7 @@ The `startup` area's part of the shell holds the stream, as [On the device](plan
 | `src-tauri/src/<area>/` | The area's part of the shell |
 | `src/<area>/` | The area's part of the window |
 | `contract/` | The copy of the contract, and the list of what the client leaves unused of it (ADR-0002) |
-| `src-tauri/src/contract/`, `src/contract/` | The types that a task makes from the copy of the contract, in each half (ARCH-04) |
+| `src-tauri/src/contract/`, `src/contract/` | The types that a task makes from the copy of the contract, in each half (ARCH-04), which each area and each composition file may use |
 | `design/` | The design's export and the kit, a reference that the app's build doesn't read (ADR-0011) |
 
 Each half has one composition file beside its areas' directories, which names the areas and joins them (ARCH-12): `src-tauri/src/lib.rs` and `src/main.ts`.

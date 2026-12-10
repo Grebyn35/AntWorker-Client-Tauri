@@ -6,6 +6,7 @@ use std::path::Path;
 use super::{MayUse, SHELL, SHELL_TESTS, WINDOW, WINDOW_FILE};
 use crate::failure::Failure;
 use crate::source::{self, Kind, Lang, Token};
+use crate::types;
 use crate::walk;
 
 /// The one file of the window that may import a package of Tauri's (ARCH-01).
@@ -31,7 +32,9 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 ///   import of the window that leads into `src/<other>/`, or a path of Rust from the crate's root
 ///   whose next part is `<other>`;
 /// - (ARCH-11) on each import of a file of `src/<area>/` that leads into `src/<dir>/`, where
-///   `<dir>` is named for no area, as `../lib/index` does from `src/members/`;
+///   `<dir>` is named for no area, as `../lib/index` does from `src/members/`, but for
+///   [`types::TYPESCRIPT_DIR`], the types that are made from the copy of the contract, which
+///   each area may import as it imports an area that it may use;
 /// - on each `import(` of a file of [`WINDOW`] whose first argument is no string, and, in a file
 ///   of `src-tauri/src/<area>/` or `src-tauri/tests/<area>/`, on each path of Rust from the
 ///   crate's root whose next part is `{` or `*`, which the check can't read. In the other files
@@ -165,6 +168,9 @@ fn window_file(
                 line,
                 format!("imports `{specifier}`, which reaches {target} past the area's index file (ARCH-10)"),
             ));
+        }
+        if format!("{WINDOW}{other}/") == types::TYPESCRIPT_DIR {
+            continue;
         }
         if let Some(refused) = refused_use(own, other, areas, may_use) {
             failures.push(Failure::at(path, line, refused));

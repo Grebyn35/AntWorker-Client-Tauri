@@ -33,6 +33,7 @@ mod repo;
 mod settings;
 mod setup;
 mod source;
+mod types;
 mod walk;
 mod window;
 
@@ -51,11 +52,12 @@ type Task = fn(&Path, &[String]) -> Result<(), String>;
 
 /// The checks that read the repository's files and run no other program, each by the name that
 /// runs it. `checks` runs them all.
-const CHECKS: [(&str, Check); 10] = [
+const CHECKS: [(&str, Check); 11] = [
     ("check-docs", check_docs::check),
     ("check-tests", check_tests::check),
     ("check-deps", check_deps::check),
     ("check-contract", check_contract::check),
+    ("check-types", types::check),
     ("check-lines", check_lines::check),
     ("check-layout", check_layout::check),
     ("check-pins", check_pins::check),
@@ -72,11 +74,12 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 14] = [
+const TASKS: [(&str, &str, Task); 15] = [
     ("setup", "", setup::check),
     ("installed", "", installed::check),
     ("notices", "", notices::write),
     ("icons", "", icons::make),
+    ("contract", "[file]", types::run),
     ("build", "", builds::build),
     ("build-for-update-check", "", builds::build_for_update_check),
     ("rename", "<name> <identifier> <updates>", rename::run),

@@ -22,7 +22,7 @@ One module of the shell, the sender, in `src-tauri/src/shell/`, sends every requ
 ### ARCH-04 A request names an operation of the copy of the contract
 The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the sender sends no request to the API that is not an operation of the copy. A task makes those types from the copy, into the directory `contract/` of each half, and a run of CI fails where that directory holds other than what the task makes of the copy.
 - Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check, also the day after the copy changed.
-- Check: `review`.
+- Check: `ci: check-repository`, for the directories of the types, as far as `xtask/src/types.rs` says what it reads, and `review`.
 
 ### ARCH-05 A request ends for the window as an answer or as one failure value
 A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has three kinds:
@@ -65,7 +65,7 @@ The code of an area is in the area's directory of each half, which [The code, by
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-10 An area is used through its index file alone, but by the build and the tasks
-Code of the halves outside an area's directory, and a test of the window or of the shell outside it, uses the area only through the directory's index file, and reaches no other file of it. The build's settings and a task's code may name and read any file of an area, as `vite.config.ts` names the components' icons and stylesheets (ADR-0028), as the comparison with the kit builds the components' stylesheet with the kit's previews among its sources, and as a check reads the files that it checks.
+Code of the halves outside an area's directory, and a test of the window or of the shell outside it, uses the area only through the directory's index file, and reaches no other file of it. The window's code uses the types that are made from the copy of the contract (ARCH-04) the same way, through `src/contract/index.ts`. The build's settings and a task's code may name and read any file of an area, as `vite.config.ts` names the components' icons and stylesheets (ADR-0028), as the comparison with the kit builds the components' stylesheet with the kit's previews among its sources, and as a check reads the files that it checks.
 - Why: what an area offers the others is read in one file, and the rest of it changes freely (ADR-0013).
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 

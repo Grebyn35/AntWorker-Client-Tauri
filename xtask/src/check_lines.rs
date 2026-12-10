@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::failure::Failure;
-use crate::walk;
+use crate::{types, walk};
 
 /// The number of lines that a file reaches only by breaking the rule.
 pub const LINES: usize = 500;
@@ -20,7 +20,9 @@ const ENDINGS: [&str; 4] = [".rs", ".ts", ".tsx", ".css"];
 
 /// Fails where [`walk::files`] fails, with that failure alone, and otherwise on each file of
 /// [`FILES`], and each file whose name ends with one of [`ENDINGS`] under one of [`DIRS`], as
-/// [`walk::files`] finds them, that can't be read or has [`LINES`] lines or more. A line is what
+/// [`walk::files`] finds them, that can't be read or has [`LINES`] lines or more. It reads no
+/// file of the types that are made from the copy of the contract, under [`types::RUST_DIR`] or
+/// [`types::TYPESCRIPT_DIR`], which a tool generates and no rule of CODE holds. A line is what
 /// ends with a line feed, and the text after the last line feed where there is any: a file of 499
 /// lines that ends with a line feed passes, and one of 499 lines and a 500th without one fails.
 pub fn check(root: &Path) -> Vec<Failure> {
@@ -30,9 +32,12 @@ pub fn check(root: &Path) -> Vec<Failure> {
     };
     let mut failures = Vec::new();
     for path in files {
+        let generated =
+            path.starts_with(types::RUST_DIR) || path.starts_with(types::TYPESCRIPT_DIR);
         let read = FILES.contains(&path.as_str())
             || (DIRS.iter().any(|dir| path.starts_with(dir))
-                && ENDINGS.iter().any(|ending| path.ends_with(ending)));
+                && ENDINGS.iter().any(|ending| path.ends_with(ending))
+                && !generated);
         if !read {
             continue;
         }
@@ -111,6 +116,20 @@ mod tests {
             &check(tree.root()),
             &[
                 "src-tauri/src/lib.rs: 500 lines: a file of code or of tests has fewer than 500 (CODE-08)",
+            ],
+        );
+    }
+
+    #[test]
+    fn code_08_the_types_of_the_contract_are_not_read() {
+        let tree = Tree::empty();
+        tree.write("src-tauri/src/contract/schemas.rs", &lines(500))
+            .write("src/contract/schemas.ts", &lines(500))
+            .write("src-tauri/src/contracts/a.rs", &lines(500));
+        assert_failures(
+            &check(tree.root()),
+            &[
+                "src-tauri/src/contracts/a.rs: 500 lines: a file of code or of tests has fewer than 500 (CODE-08)",
             ],
         );
     }

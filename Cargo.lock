@@ -369,6 +369,7 @@ dependencies = [
  "test-support",
  "time",
  "tokio",
+ "uuid",
  "windows-registry",
 ]
 

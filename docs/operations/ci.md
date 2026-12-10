@@ -18,6 +18,12 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 
 `just check-repository` runs the checks of the program in `xtask/` that read the repository's files and run no other program, but for the check of the licenses, which `just licenses` runs after `cargo deny`. `just tools` installs the tools of the tasks at the versions that the `justfile` pins, as `just setup` does, and `just notices` writes the license notices into `target/notices/`, as `just build` does before it builds (CODE-12). Each check says, in the comment above it in that program, what it reads and what it fails on.
 
+## The copy of the contract
+
+The copy of the contract, `contract/openapi.json`, is the contract of an API that the client is built against, and the client uses nothing of an API that the copy doesn't hold (ADR-0002). `just contract <file>` takes the contract at `<file>`, such as the `openapi.json` that an API publishes, as the copy, once it has made the types of both halves from it, and `just contract` alone makes the types again from the copy as it stands. Either way, the task writes the types of each half into `src-tauri/src/contract/` and `src/contract/`, in place of what those directories held (ARCH-04), then runs `check-contract`, and fails with its failures, such as an operation of the copy that no area holds ([The areas](../plan.md#the-areas)).
+
+`check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. Which forms of the copy the task makes types from, and what a type checks of a value, `xtask/src/types.rs` says: the task fails on a form that it doesn't read, and names where the form stands in the copy.
+
 ## The checks
 
 The tasks of CI that the rules' `Check` lines name, each with the rules that name it (DOC-12):
@@ -27,7 +33,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The formatters of both halves: rustfmt, with `rustfmt.toml`, and Biome | `fmt-check` | CODE-02 |
 | The lints of both halves, with warnings as errors: Clippy, with `clippy.toml` and `src-tauri/clippy.toml`, the type check of TypeScript, and Biome's | `lint` | CODE-04, CODE-05, CODE-06, CODE-07, CODE-14, CODE-15, CODE-16, CODE-17, CODE-18, CODE-19, CODE-20, DOC-02, SEC-05, TEST-05 |
 | The links of the doc comments, in the documentation that rustdoc builds of the workspace's crates | `check-doc-links` | DOC-12 |
-| The checks of `xtask` that read the repository's files and run no other program, but the check of the licenses, each of which says in its doc comment what it reads | `check-repository` | ARCH-01, ARCH-09, ARCH-10, ARCH-11, CODE-01, CODE-07, CODE-08, CODE-10, DOC-01, DOC-04, DOC-05, DOC-06, DOC-08, DOC-09, DOC-10, DOC-12, DOC-14, DOC-15, SEC-03, SEC-04, SEC-05, SEC-10 |
+| The checks of `xtask` that read the repository's files and run no other program, but the check of the licenses, each of which says in its doc comment what it reads | `check-repository` | ARCH-01, ARCH-04, ARCH-09, ARCH-10, ARCH-11, CODE-01, CODE-07, CODE-08, CODE-10, DOC-01, DOC-04, DOC-05, DOC-06, DOC-08, DOC-09, DOC-10, DOC-12, DOC-14, DOC-15, SEC-03, SEC-04, SEC-05, SEC-10 |
 | The licenses of the dependencies of both halves and of the parts of others that the window holds as its own files, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds a module that is neither a file of the window's own nor one of a package whose license text the installed app carries, and where a stylesheet of the bundle holds the text `data:`, as `vite.config.ts` says | `app-test` | CODE-12, SEC-03 |

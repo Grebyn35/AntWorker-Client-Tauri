@@ -182,6 +182,11 @@ kit-check:
     npx --no playwright-core install --only-shell chromium
     node tests/kit/compare.ts
 
+# Takes the contract at the file, where one is given, as the copy, makes the types of both halves from the copy, and names what of it no area holds (ARCH-04).
+[group('generate')]
+contract *file:
+    {{ xtask }} contract {{ file }}
+
 # Makes the app's icons again from src-tauri/icons/source.png, the picture that a product replaces.
 [group('generate')]
 icons:

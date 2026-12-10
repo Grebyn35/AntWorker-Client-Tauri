@@ -68,7 +68,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | The stream, its frames and `Last-Event-ID` | [On the device](plan.md#on-the-device): The stream. ARCH-07, ARCH-13 |
 | Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
-| What a newer contract adds within its version | ARCH-07. The plan's line A newer contract of [With the repository](plan.md#with-the-repository): step 5 |
+| What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
 | The device's name, its ID and the device tokens | [On the device](plan.md#on-the-device): The device's name and ID. Which device token goes with a sign-in once the device holds more than one: step 5 |
 | A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |
 | The API's address | [On the device](plan.md#on-the-device): Requests to the API. How a build gets its address: the plan's line The API's address of [With the repository](plan.md#with-the-repository), step 5 |

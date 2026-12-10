@@ -3,6 +3,7 @@
 //! This is the shell's composition file (ARCH-12): it names each area that has a part in the
 //! shell, and joins the areas into one app.
 
+pub mod contract;
 mod shell;
 
 use std::sync::Arc;

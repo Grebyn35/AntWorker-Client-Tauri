@@ -1,0 +1,185 @@
+//! `contract`: takes a newer contract as the copy, and makes the types of each half from the
+//! copy (ARCH-04). `check-types`: the types of each half are what `contract` makes of the copy.
+//!
+//! The types are made from the forms of the copy that [`model`] and [`paths`] read, and each
+//! other form fails the task, which names where it stands in the copy. A type of the shell checks
+//! a value's type, its `format` where that is `uuid`, `date-time`, `int32` or `int64`, that it is
+//! one of its `enum`'s values, and that an integer whose `minimum` is 0 or more is no less than 0.
+//! It checks nothing else that the schema's keywords bound, such as a text's length or its
+//! pattern, which are the API's to hold.
+
+mod model;
+mod paths;
+mod rust;
+mod typescript;
+
+pub use rust::DIR as RUST_DIR;
+pub use typescript::DIR as TYPESCRIPT_DIR;
+
+#[cfg(test)]
+mod tests;
+
+use std::fs;
+use std::path::Path;
+
+use serde_json::Value;
+
+use crate::check_contract::{self, CONTRACT};
+use crate::failure::Failure;
+use crate::{output, walk};
+
+/// What the types are made from.
+pub struct Model {
+    pub schemas: Vec<model::Named>,
+    pub frames: Vec<paths::Frame>,
+    pub operations: Vec<paths::Operation>,
+}
+
+/// A form of the copy that no type is made from: where it stands in the copy, as a JSON
+/// pointer, and what it is.
+#[derive(Debug)]
+pub struct Unread {
+    at: String,
+    what: String,
+}
+
+impl Unread {
+    /// The form at `at` of the copy, which is `what`.
+    pub fn at(at: &str, what: impl Into<String>) -> Self {
+        Self {
+            at: at.to_owned(),
+            what: what.into(),
+        }
+    }
+
+    /// The failure of [`CONTRACT`] that says it.
+    fn failure(&self) -> Failure {
+        Failure::file(CONTRACT, format!("{} {}", self.at, self.what))
+    }
+}
+
+/// `text` in the form of a name of a type: each run of letters and digits with its first letter
+/// in capitals, and nothing between them, as `member.joined` gives `MemberJoined`.
+pub fn pascal(text: &str) -> String {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_ascii_uppercase().to_string() + chars.as_str()
+            })
+        })
+        .collect()
+}
+
+/// Reads the copy of the contract into what the types are made from.
+fn read(text: &str) -> Result<Model, Failure> {
+    let contract: Value = serde_json::from_str(text)
+        .map_err(|error| Failure::file(CONTRACT, format!("is no JSON: {error}")))?;
+    let read = || -> Result<Model, Unread> {
+        Ok(Model {
+            schemas: model::schemas(&contract)?,
+            frames: paths::frames(&contract)?,
+            operations: paths::operations(&contract)?,
+        })
+    };
+    read().map_err(|unread| unread.failure())
+}
+
+/// The files that `contract` makes of the contract `text`, each by its path from the root, with
+/// its text.
+fn files_of(text: &str) -> Result<Vec<(String, String)>, Failure> {
+    let model = read(text)?;
+    let mut files = rust::files(&model).map_err(|unread| unread.failure())?;
+    files.extend(typescript::files(&model).map_err(|unread| unread.failure())?);
+    Ok(files)
+}
+
+/// The files that `contract` makes of the copy at `root`, each by its path from the root, with
+/// its text.
+fn made(root: &Path) -> Result<Vec<(String, String)>, Failure> {
+    files_of(&walk::read(root, CONTRACT)?)
+}
+
+/// Fails where [`made`] fails, with that failure alone, and otherwise on each file that it makes
+/// whose text in the repository is other, and on each other file of the directories of the
+/// types, [`rust::DIR`] and [`typescript::DIR`], as [`walk::files`] finds them.
+pub fn check(root: &Path) -> Vec<Failure> {
+    let files = match made(root) {
+        Ok(files) => files,
+        Err(failure) => return vec![failure],
+    };
+    let found = match walk::files(root) {
+        Ok(found) => found,
+        Err(failure) => return vec![failure],
+    };
+    let mut failures = Vec::new();
+    for (path, text) in &files {
+        if fs::read_to_string(root.join(path)).ok().as_deref() != Some(text.as_str()) {
+            failures.push(Failure::file(
+                path,
+                "is not what `just contract` makes of the copy of the contract (ARCH-04)",
+            ));
+        }
+    }
+    let other = found
+        .iter()
+        .filter(|path| path.starts_with(rust::DIR) || path.starts_with(typescript::DIR))
+        .filter(|path| !files.iter().any(|(made, _)| made == *path));
+    for path in other {
+        failures.push(Failure::file(
+            path,
+            "is no file that `just contract` makes of the copy of the contract (ARCH-04)",
+        ));
+    }
+    failures
+}
+
+/// Takes the file at `arguments`' one path, where it names one, as the copy of the contract,
+/// once the types of both halves are made from it, writes the types that the copy makes in place
+/// of what the directories of the types held, and fails with what `check-contract` finds of the
+/// copy, such as an operation that no area holds.
+///
+/// # Errors
+///
+/// Fails where the file can't be read or the types can't be made from it, which leaves the copy
+/// as it was, where the copy or a type can't be written, and where `check-contract` fails, with
+/// its failures.
+pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
+    match arguments {
+        [] => {}
+        [file] => {
+            let text = fs::read_to_string(file)
+                .map_err(|error| format!("{file} can't be read: {error}"))?;
+            files_of(&text).map_err(|failure| failure.to_string().replacen(CONTRACT, file, 1))?;
+            fs::write(root.join(CONTRACT), text)
+                .map_err(|error| format!("{CONTRACT} can't be written: {error}"))?;
+        }
+        _ => return Err("`contract` takes one file at most".to_owned()),
+    }
+    let files = made(root).map_err(|failure| failure.to_string())?;
+    for dir in [rust::DIR, typescript::DIR] {
+        match fs::remove_dir_all(root.join(dir)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("{dir} can't be removed: {error}"));
+            }
+            _ => {}
+        }
+        fs::create_dir_all(root.join(dir))
+            .map_err(|error| format!("{dir} can't be made: {error}"))?;
+    }
+    for (path, text) in files {
+        fs::write(root.join(&path), text)
+            .map_err(|error| format!("{path} can't be written: {error}"))?;
+    }
+    let failures: Vec<String> = check_contract::check(root)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        output::print(&failures);
+        Err("the types are written, and `check-contract` names what of the copy no area holds (ADR-0002)".to_owned())
+    }
+}

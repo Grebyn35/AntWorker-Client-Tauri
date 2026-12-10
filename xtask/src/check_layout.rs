@@ -10,6 +10,7 @@ use std::path::Path;
 use crate::failure::Failure;
 use crate::markdown;
 use crate::repo;
+use crate::types;
 use crate::walk;
 
 /// The document that holds the list of which area may use which.
@@ -140,9 +141,11 @@ fn may_use(root: &Path, areas: &[String]) -> Result<MayUse, Vec<Failure>> {
 ///   [`SHELL_FILES`], and each file directly in [`WINDOW`] but [`WINDOW_FILE`]; once on each
 ///   directory directly in [`SHELL`] or in [`WINDOW`] that holds a file and is named for no area,
 ///   and once on each directory directly in [`SHELL_TESTS`] that holds a file, is named for no
-///   area and isn't [`SHELL_TESTS_SUPPORT`]. A file that a tool generates, which ARCH-09 lets
-///   stand outside the areas' directories, is no exception in [`SHELL`] or [`WINDOW`]: the check
-///   fails on it there as on another file;
+///   area and isn't [`SHELL_TESTS_SUPPORT`]. The directories of the types that are made from the
+///   copy of the contract, [`types::RUST_DIR`] and [`types::TYPESCRIPT_DIR`], are no such
+///   directory. Another file that a tool generates, which ARCH-09 lets stand outside the areas'
+///   directories, is no exception in [`SHELL`] or [`WINDOW`]: the check fails on it there as on
+///   another file;
 /// - on what [`uses::check`] fails on.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
@@ -177,7 +180,8 @@ pub fn check(root: &Path) -> Vec<Failure> {
             }
             Some((first, _)) if !areas.iter().any(|area| area == first) && Some(first) != other => {
                 let directory = format!("{dir}{first}/");
-                if !named.contains(&directory) {
+                let types = directory == types::RUST_DIR || directory == types::TYPESCRIPT_DIR;
+                if !types && !named.contains(&directory) {
                     failures.push(Failure::file(
                         &directory,
                         "a directory named for no area of the plan (ARCH-09)",
