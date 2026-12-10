@@ -24,7 +24,7 @@
     animation: bui-spin 700ms linear infinite;
   }
   .spinner > * {
-    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    /* biome-ignore lint/complexity/noImportantStyles: the kit draws the spinner as the ring of its own element, and hides what HeroUI's spinner draws inside it over any rule that shows it, as the kit's stylesheet does */
     display: none !important;
   }
   .spinner--sm {

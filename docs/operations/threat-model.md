@@ -4,7 +4,7 @@ What could go wrong for the client's security, and which rule or behavior answer
 
 ## What the client is
 
-One desktop app, in two halves ([the architecture](../architecture.md#the-two-halves)): the shell, a program that runs as the person on their device, and the window, a page that the system's webview draws. What is built of it opens a window, keeps a log, and updates itself.
+One desktop app, in two halves ([the architecture](../architecture.md#the-two-halves)): the shell, a program that runs as the person on their device, and the window, a page that the system's webview draws. What is built of it opens a window, keeps a log, updates itself, and tells the window the device's region, which it reads of the system's settings (SHELL-019).
 
 ## What is worth protecting
 
@@ -20,7 +20,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 |---|---|
 | The network, between the app and the place that serves updates | The file that names the newest version, and that version's package |
 | The window and the shell | The commands that the window sends, and the messages that the shell sends |
-| The app and the other programs of the device | The app's files, its log file, and its environment |
+| The app and the other programs of the device | The app's files, its log file, its environment, and the system's settings that it reads, such as the region of the setting of how dates are written |
 | The repository and what it is built from | The crates, the packages, the tools of the build, and the actions and runners of CI |
 
 ## Threats

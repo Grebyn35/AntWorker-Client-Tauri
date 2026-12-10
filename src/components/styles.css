@@ -174,8 +174,8 @@
   [contenteditable]:focus-visible {
     outline: none;
   }
-  /* While the system's setting that reduces motion is on, every change happens at once, and the
-     spinner stands still (UI-09). */
+  /* While the system's setting that reduces motion is on, every change happens at once, with no
+     delay, and the spinner stands still (UI-09). */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -186,6 +186,10 @@
       animation-iteration-count: 1 !important;
       /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
       transition-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      animation-delay: 0s !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      transition-delay: 0s !important;
     }
   }
 }

@@ -118,7 +118,7 @@ in-container *task:
         --volume {{ caches }}/ms-playwright:/home/tasks/.cache/ms-playwright \
         --workdir /work {{ image }} just {{ task }}
 
-# Runs the checks that need neither a built app nor a database of advisories: the formatters, the lints, the links of the doc comments, the repository's files, the licenses, and the tests of `just test`.
+# Runs the checks that need neither a built app, nor a database of advisories, nor a browser: the formatters, the lints, the links of the doc comments, the repository's files, the licenses, and the tests of `just test`.
 [group('check')]
 checks: check-installed fmt-check lint check-doc-links check-repository licenses test
 

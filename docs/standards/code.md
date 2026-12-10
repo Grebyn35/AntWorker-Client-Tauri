@@ -29,7 +29,7 @@ The shell's code passes Clippy with no warning. The window's code passes the Typ
 - Check: `ci: lint`.
 
 ### CODE-05 A check is silenced on one line, with its reason
-A lint or a compiler's check is silenced only for the one item or line that needs it, with the reason beside it. The window's code uses no `any`, and no comment that turns the compiler's checks off for a file.
+A lint or a compiler's check is silenced only for the one item or line that needs it, with the reason beside it. A setting of the compiler that silences a check for each file of a kind, which no setting narrows to one file, such as TypeScript's `skipLibCheck` for the packages' declaration files, stands in the compiler's settings, with its reason in the message of the commit that sets it, since the settings are JSON, which holds no comment. The window's code uses no `any`, and no comment that turns the compiler's checks off for a file.
 - Why: the type checks are what holds a screen to the contract (ARCH-04), and a silenced check with no reason can't be reviewed.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, and `review`.
 

@@ -112,7 +112,7 @@ test('components_009_each_space_flips_a_checkbox_that_has_focus', async () => {
   expect(chosen('checkbox', 'Weekly summary')).toBe(false);
 });
 
-/** The roles of the dialog that invites someone, as radios, with `chosen` chosen, or none. */
+/** The roles of the dialog that invites someone, as radios, with `defaultValue` chosen, or none. */
 function roles(defaultValue?: string) {
   return (
     <RadioGroup name="role" {...(defaultValue === undefined ? {} : { defaultValue })}>
@@ -168,14 +168,49 @@ test('components_010_space_chooses_the_radio_that_has_focus', async () => {
   expectOnAndChosen('Admin');
 });
 
-test('components_010_a_typed_letter_moves_to_the_first_radio_whose_words_start_with_it_and_chooses_it', async () => {
-  draw(roles('member'));
+/** Radios whose words share their first letters, and one that holds a letter not at its start. */
+function sharedLetters() {
+  return (
+    <RadioGroup name="role" defaultValue="Admin">
+      <Label>Role</Label>
+      {['Admin', 'Commenter', 'Member', 'Moderator', 'Viewer'].map((words) => (
+        <Radio key={words} value={words}>
+          <Radio.Content>
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            {words}
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>
+  );
+}
+
+test('components_010_a_typed_letter_moves_to_the_next_radio_whose_words_start_with_it_and_chooses_it', async () => {
+  draw(sharedLetters());
   await userEvent.tab();
+  expectOnAndChosen('Admin');
 
-  await userEvent.keyboard('v');
-  expectOnAndChosen('Viewer');
+  await userEvent.keyboard('m');
+  expectOnAndChosen('Member');
 
-  await userEvent.keyboard('A');
+  await userEvent.keyboard('m');
+  expectOnAndChosen('Moderator');
+});
+
+test('components_010_a_typed_letter_with_no_radio_after_the_one_with_focus_moves_to_the_first_whose_words_start_with_it', async () => {
+  draw(sharedLetters());
+  await userEvent.tab();
+  await userEvent.keyboard('m');
+  await userEvent.keyboard('m');
+  expectOnAndChosen('Moderator');
+
+  await userEvent.keyboard('M');
+  expectOnAndChosen('Member');
+
+  await userEvent.keyboard('V');
+  await userEvent.keyboard('a');
   expectOnAndChosen('Admin');
 });
 

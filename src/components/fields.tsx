@@ -25,16 +25,18 @@ export function FieldError({ children, ...props }: FieldErrorProps) {
 }
 
 /**
- * Moves to the first radio of the group whose words start with the letter that was typed, and
- * chooses it, as ↑ and ↓ do (COMPONENTS-010).
+ * Moves to the next radio of the group, after the one that has focus, whose words start with the
+ * letter that was typed, or else to the first such radio of the group, and chooses it, as ↑ and ↓
+ * do, as React Aria's menus and lists move at a typed letter (COMPONENTS-010).
  */
 function jumpToLetter(this: HTMLDivElement, event: KeyboardEvent): void {
   const letter = event.key.toLocaleLowerCase();
   if (letter.length !== 1 || letter.trim() === '' || event.ctrlKey || event.metaKey || event.altKey) {
     return;
   }
-  const radios = this.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)');
-  const match = Array.from(radios).find((radio) =>
+  const radios = Array.from(this.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)'));
+  const focused = radios.findIndex((radio) => radio === document.activeElement);
+  const match = [...radios.slice(focused + 1), ...radios.slice(0, focused + 1)].find((radio) =>
     (radio.closest('label')?.textContent ?? '').trim().toLocaleLowerCase().startsWith(letter),
   );
   if (match !== undefined) {
@@ -50,8 +52,8 @@ function takeLetters(group: HTMLDivElement): () => void {
 }
 
 /**
- * A group of radios, of which one is chosen: ↑ and ↓ move through them, and a typed letter
- * jumps to the first one whose words start with it (COMPONENTS-010).
+ * A group of radios, of which one is chosen: ↑ and ↓ move through them, and a typed letter moves
+ * to the next one whose words start with it, round to the first (COMPONENTS-010).
  */
 export function RadioGroup(props: Omit<RadioGroupProps, 'ref'>) {
   return <HeroRadioGroup ref={takeLetters} {...props} />;

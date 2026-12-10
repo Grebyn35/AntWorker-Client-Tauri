@@ -53,9 +53,10 @@ The app's look is in `src/components/` alone (UI-01, ADR-0014):
 
 - `tokens.css` holds the values of the tokens, such as the colors and the radii, for the light and the dark theme.
 - `styles.css` holds the typefaces, whose files are in `fonts/`, and the rules that the page takes around the components.
-- Each component's own file holds its look, such as `button.tsx` the classes of each variant of the button.
+- The look of a component that stands on a part of HeroUI's is its stylesheet in `css/`, such as `css/checkbox.css`, and the look of one that the kit takes from Beautiful UI is in its own file, such as `button.tsx` the classes of each variant of the button. `sidebar.css`, `qr-code.css` and `motion.css` hold the look of the sidebar, of the quick-response (QR) code and of the motion classes.
+- `css/changes.css` holds the changes to the kit's look that the template makes, among them the values that the tokens take while the system asks for more contrast, and `css/forced-colors.css` what the components draw in the colors of the system's contrast theme.
 
-A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen. The values that the tokens take while the system asks for more contrast are written from those of `tokens.css`, in `css/changes.css`, as the [spec of `components`](../spec/components.md#design) says: a value that changes in `tokens.css` changes there too. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
+A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen, and in the values that the tokens take while the system asks for more contrast, which read those of `tokens.css`, as the [spec of `components`](../spec/components.md#design) says. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
 
 ## The language
 

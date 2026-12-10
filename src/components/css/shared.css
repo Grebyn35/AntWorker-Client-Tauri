@@ -8,7 +8,9 @@
     --bui-ease: cubic-bezier(0.23, 1, 0.32, 1);
     --bui-filled-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     --bui-field-h: 36px;
-    --bui-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
+    /* The mark of a checked checkbox, the kit's, from a file of the app's own, since the content
+       policy lets a picture come from those alone (SEC-03). */
+    --bui-check: url("./check.svg");
   }
   @keyframes bui-pop-in {
     from {
@@ -93,6 +95,10 @@
       animation-iteration-count: 1 !important;
       /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
       transition-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      animation-delay: 0s !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+      transition-delay: 0s !important;
     }
   }
   :is(.popover, .dropdown__popover, .tooltip)[data-entering="true"] {
@@ -103,14 +109,5 @@
   }
   :is(.list-box, .menu, .dropdown__menu, .popover__dialog, .modal__dialog, .alert-dialog__dialog) {
     outline: none;
-  }
-  @keyframes caret-blink {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0;
-    }
   }
 }

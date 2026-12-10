@@ -172,13 +172,34 @@ function Workspace({
 }
 
 /**
- * The button that folds the sidebar to its rail, or unfolds it, at a press (COMPONENTS-023). It is
- * named `Collapse sidebar`, or `Expand sidebar` on the rail, where a screen gives it no name, and
- * carries a tooltip of its name, or of a `title` that a screen gives (COMPONENTS-024).
+ * What the button that folds the sidebar takes: a screen that names it by another element, with
+ * `aria-labelledby`, gives it a `title` too, which its tooltip shows, since the tooltip can't read
+ * that element's words.
  */
-function CollapseButton({ className, children, onPress, onClick, title, ...props }: SidebarButtonProps) {
+type SidebarCollapseButtonProps = SidebarButtonProps &
+  (
+    | { readonly 'aria-labelledby'?: undefined }
+    | { readonly 'aria-labelledby': string; readonly title: string }
+  );
+
+/**
+ * The button that folds the sidebar to its rail, or unfolds it, at a press (COMPONENTS-023). It is
+ * named by the `aria-label` or the `aria-labelledby` that a screen gives it, and otherwise
+ * `Collapse sidebar`, or `Expand sidebar` on the rail, and carries a tooltip of the `title` that a
+ * screen gives it, or else of its name (COMPONENTS-024).
+ */
+function CollapseButton({
+  className,
+  children,
+  onPress,
+  onClick,
+  title,
+  ...props
+}: SidebarCollapseButtonProps) {
   const { collapsed, toggle } = use(SidebarContext);
-  const name = props['aria-label'] ?? (collapsed ? say.expandSidebar : say.collapseSidebar);
+  const labelled = props['aria-labelledby'] !== undefined;
+  const name =
+    props['aria-label'] ?? (labelled ? undefined : collapsed ? say.expandSidebar : say.collapseSidebar);
   return (
     <WithTooltip words={title ?? name}>
       <button
@@ -206,7 +227,8 @@ export interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, '
 
 /**
  * A section of items, under its label, with the highlight that glides between its rows. With a
- * label or an `aria-label` it is a `nav`, named by either.
+ * label or an `aria-label` it is a `nav`, named by its `aria-label`, or else by a label that is
+ * text.
  */
 function Section({ label, className, children, ...props }: SidebarSectionProps) {
   const labelled = Boolean(label);

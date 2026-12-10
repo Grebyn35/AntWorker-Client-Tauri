@@ -1,6 +1,6 @@
-/* The list of choices, with its items and its sections. In `components.parts`, the rules of the
+/* The list of choices, with its items and its sections: in `components.parts`, the rules of the
    parts' layout from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken
-   out; in `components.look`, the kit's look (ADR-0028). */
+   out. Its look is the kit's in `menus.css`, which the menu shares (ADR-0028). */
 @layer components.parts {
   .list-box-item {
     position: relative;

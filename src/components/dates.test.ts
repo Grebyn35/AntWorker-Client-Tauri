@@ -27,6 +27,18 @@ function until(left: number): string {
   return formatDate(new Date(AT.getTime() + left), 'until');
 }
 
+test('components_003_a_date_and_a_time_read_at_the_devices_time_zone', () => {
+  followRegion('SE');
+  const zone = process.env.TZ;
+  // The device's time zone for this test alone, 9 hours ahead of UTC, which the others run at.
+  process.env.TZ = 'Asia/Tokyo';
+  try {
+    expect(formatDate(AT, 'dateTime')).toBe('3 Dec 2026, 23:02');
+  } finally {
+    process.env.TZ = zone;
+  }
+});
+
 test('components_003_a_date_and_a_time_read_in_the_form_of_the_devices_region', () => {
   followRegion('SE');
   const sweden = [formatDate(AT, 'date'), formatDate(AT, 'dateTime')];

@@ -119,8 +119,19 @@ test('components_024_the_collapse_button_is_named_and_shows_its_name_in_a_toolti
   expect(tooltip()).toBe('Expand sidebar');
 });
 
+/**
+ * Hides the sidebar's words, as `sidebar.css` hides them on the rail, which the window tests don't
+ * load: a control of the rail is then named by what names it apart from its words.
+ */
+function hideWordsAsTheRailDoes(): void {
+  for (const words of document.querySelectorAll<HTMLElement>('.sidebar__copy')) {
+    words.style.visibility = 'hidden';
+  }
+}
+
 test('components_024_on_the_rail_each_item_is_named_by_its_words_and_shows_them_in_a_tooltip', async () => {
   const { root } = draw(workspaceSidebar({ defaultCollapsed: true }));
+  hideWordsAsTheRailDoes();
 
   await tabTo(screen.getByRole('link', { name: 'Members' }));
   expect(tooltip()).toBe('Members');
@@ -140,10 +151,12 @@ test('components_024_an_item_that_shows_its_words_shows_no_tooltip', async () =>
 
 test('components_024_on_the_rail_the_workspace_shows_its_name_in_a_tooltip_and_is_named_by_it_where_a_screen_names_it_not', async () => {
   draw(workspaceSidebar({ defaultCollapsed: true }));
+  hideWordsAsTheRailDoes();
   await tabTo(screen.getByRole('button', { name: 'Acme' }));
   expect(tooltip()).toBe('Acme');
 
   draw(workspaceSidebar({ defaultCollapsed: true, workspace: 'Acme, switch workspace' }));
+  hideWordsAsTheRailDoes();
   await tabTo(screen.getByRole('button', { name: 'Acme, switch workspace' }));
   expect(tooltip()).toBe('Acme');
 
@@ -193,6 +206,7 @@ test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherev
   draw(
     <Sidebar>
       <Sidebar.Header>
+        <Sidebar.Workspace name="Acme" title="Switch workspace" />
         <Sidebar.CollapseButton title="Fold" />
       </Sidebar.Header>
       <Sidebar.Section aria-label="Workspace">
@@ -202,6 +216,9 @@ test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherev
       </Sidebar.Section>
     </Sidebar>,
   );
+
+  await tabTo(screen.getByRole('button', { name: 'Acme' }));
+  expect(tooltip()).toBe('Switch workspace');
 
   await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
   expect(tooltip()).toBe('Fold');
@@ -229,4 +246,19 @@ test('components_024_on_the_rail_an_item_that_a_screen_names_keeps_that_name_and
 
   await tabTo(screen.getByRole('link', { name: 'Files' }));
   expect(tooltip()).toBeNull();
+});
+
+test('components_024_a_collapse_button_that_a_screen_names_by_another_element_keeps_that_name_and_shows_its_title', async () => {
+  draw(
+    <Sidebar>
+      <span id="fold-words">Fold the panel</span>
+      <Sidebar.Header>
+        <Sidebar.CollapseButton aria-labelledby="fold-words" title="Fold" />
+      </Sidebar.Header>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'Fold the panel' }));
+
+  expect(tooltip()).toBe('Fold');
 });

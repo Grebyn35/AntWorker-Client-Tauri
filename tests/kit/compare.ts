@@ -8,7 +8,8 @@
 // components and stylesheet in their place. It does so in the light and the dark theme, and for
 // each state below takes a picture of both pages, and fails where two pictures differ in a pixel.
 // The states are the preview as it is drawn, each stop that Tab reaches, and each control that
-// opens something, pressed. A pair that differs is written to `target/kit-compare/`. A part that a
+// opens something, pressed. A preview whose walk of Tab reaches `mostStops` stops without ending
+// fails, since the stops after it would go uncompared. A pair that differs is written to `target/kit-compare/`. A part that a
 // preview draws beside its component and that the client doesn't build, which `plainParts` lists,
 // is plain text on both pages, and a preview that draws another such part fails with its name.
 // What the client draws where a board asks for it and the kit draws nothing, which `boardsOnly`
@@ -27,7 +28,7 @@ const kitFiles = join('design', 'kit');
 const ownersChanges = join('src', 'components', 'css', 'changes.css');
 const differences = join('target', 'kit-compare');
 const origin = 'http://kit.test';
-// The most stops that Tab reaches in one preview before the walk ends.
+// The most stops of Tab that the comparison walks in one preview.
 const mostStops = 40;
 // The parts that a preview draws beside its component, which no board uses, so that the client
 // doesn't build them: the QR code's preview writes its key with `Typography`.
@@ -61,6 +62,8 @@ async function buildPages(): Promise<Built> {
       target: 'esnext',
       minify: false,
       modulePreload: false,
+      // As the window's build does, a picture that a stylesheet names stays a file of its own.
+      assetsInlineLimit: 0,
       rolldownOptions: {
         input: { ours: 'tests/kit/ours.tsx', react: 'tests/kit/react.ts' },
         // The packages' modules that start with "use client", a word for a server that a page for
@@ -96,6 +99,7 @@ async function buildPages(): Promise<Built> {
 const types: Readonly<Record<string, string>> = {
   '.css': 'text/css',
   '.js': 'text/javascript',
+  '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
 };
 
@@ -159,9 +163,9 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   await page.evaluate((theme) => {
     document.documentElement.dataset.theme = theme;
   }, preview.theme);
-  // With transitions, such as that of the color of the ring that keyboard focus shows, the
-  // pictures of the two pages differed by a shade at some edges, at stops of Tab that changed
-  // from run to run. The pictures compare where a state rests, so neither page has transitions.
+  // The pictures compare where a state rests, so neither page has transitions: a picture taken
+  // while a transition runs, such as that of the color of the ring that keyboard focus shows,
+  // holds a shade between two states.
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   if (side === 'kit') {
     await page.addStyleTag({ url: '/kit/components/bundle.css' });
@@ -356,6 +360,10 @@ async function compareStops(pair: Pair): Promise<void> {
     }
     await pair.compare(`Tab stop ${stop}`);
   }
+  pair.differences.push({
+    state: `Tab stop ${mostStops}`,
+    said: `the walk of Tab ended not within ${mostStops} stops, so the stops after it went uncompared`,
+  });
 }
 
 /** Compares each control that opens something, such as a menu or a dialog, pressed, then closed. */
@@ -406,9 +414,12 @@ async function clientNames(context: BrowserContext, built: Built): Promise<strin
   await page.goto(`${origin}/page.html`);
   await page.addScriptTag({ url: built.ours, type: 'module' });
   await page.waitForFunction(() => 'BeautifulUI' in window);
-  const names = await page.evaluate(() =>
-    Object.keys(Reflect.get(window, 'BeautifulUI')).filter((name) => /^[A-Z]/.test(name)),
-  );
+  const names = await page.evaluate(() => {
+    const kit: unknown = Reflect.get(window, 'BeautifulUI');
+    return typeof kit === 'object' && kit !== null
+      ? Object.keys(kit).filter((name) => /^[A-Z]/.test(name))
+      : [];
+  });
   await page.close();
   return names.sort();
 }

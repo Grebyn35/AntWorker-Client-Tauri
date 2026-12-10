@@ -86,7 +86,7 @@ function noticedCodeOnly(): Plugin {
   };
 }
 
-/** The module of HeroUI's own icons, which each of HeroUI's parts imports as `../icons.js`. */
+/** The module of HeroUI's own icons, which each of HeroUI's parts imports by a path from its own directory. */
 const HEROUI_ICONS = 'node_modules/@heroui/react/dist/components/icons.js';
 
 /** The module of the kit's icons, which the build puts in the place of `HEROUI_ICONS`. */
@@ -203,6 +203,29 @@ export function heroUiNames(): Plugin {
   };
 }
 
+/**
+ * Fails the window's build where a stylesheet of its bundle holds the text `data:`, in any case:
+ * the content policy lets a picture or a typeface come from the app's own files alone, and
+ * refuses a `data:` URL, which a stylesheet can name in `url()` and in `image-set()` alike
+ * (SEC-03). A stylesheet of the window holds the text nowhere else.
+ */
+function ownFilesOnly(): Plugin {
+  return {
+    name: 'own-files-only',
+    generateBundle(_options, bundle) {
+      const inlined = Object.values(bundle)
+        .filter((file) => file.type === 'asset' && file.fileName.endsWith('.css'))
+        .filter((file) => file.type === 'asset' && /data:/i.test(String(file.source)))
+        .map((file) => file.fileName);
+      if (inlined.length > 0) {
+        this.error(
+          `the window's stylesheets name a data: URL, which the content policy refuses (SEC-03): ${inlined.join(', ')}`,
+        );
+      }
+    },
+  };
+}
+
 /** Puts the product's name where the window's page names it. */
 function pageTitle(): Plugin {
   return {
@@ -212,7 +235,7 @@ function pageTitle(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), kitIcons(), heroUiNames(), pageTitle(), noticedCodeOnly()],
+  plugins: [tailwindcss(), kitIcons(), heroUiNames(), pageTitle(), noticedCodeOnly(), ownFilesOnly()],
   // The Tauri command line reads the build's own output, so Vite leaves the terminal as it is.
   clearScreen: false,
   server: {
@@ -226,6 +249,9 @@ export default defineConfig({
     // The bundle is one module, which preloads none, so Vite's code that would preload others in
     // an older webview stays out of it (CODE-12).
     modulePreload: { polyfill: false },
+    // A picture or a typeface that a stylesheet names stays a file of the app's own, and is never
+    // written into the stylesheet as a `data:` URL, which the content policy refuses (SEC-03).
+    assetsInlineLimit: 0,
   },
   test: {
     environment: 'jsdom',

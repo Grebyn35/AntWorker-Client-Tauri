@@ -29,9 +29,9 @@
     }
     @media (hover: none) and (pointer: coarse) {
       &[data-placement]:not([data-exiting="true"]) {
-        /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+        /* biome-ignore lint/complexity/noImportantStyles: on a screen that a finger presses, the menu shows whole, over any clip of its placement, as the kit's stylesheet has it */
         clip-path: none !important;
-        /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+        /* biome-ignore lint/complexity/noImportantStyles: on a screen that a finger presses, the menu shows whole, over any mask of its placement, as the kit's stylesheet has it */
         mask-image: none !important;
       }
     }

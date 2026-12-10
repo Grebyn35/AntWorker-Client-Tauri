@@ -4,7 +4,19 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { AlertDialog, buttonVariants, EmptyState, Kbd, Modal, Spinner, Tabs, Toast, toast } from './index';
+import {
+  AlertDialog,
+  buttonVariants,
+  EmptyState,
+  Kbd,
+  Modal,
+  QrCode,
+  Sidebar,
+  Spinner,
+  Tabs,
+  Toast,
+  toast,
+} from './index';
 
 test('components_025_the_spinner_is_named_loading_where_a_screen_names_it_not', async () => {
   const { root, redraw } = draw(<Spinner />);
@@ -170,4 +182,31 @@ test('components_025_a_toast_that_waits_shows_the_spinner_named_loading', async 
   expect(screen.getByText('Uploading')).toBeDefined();
   expect(screen.getByRole('status', { name: 'Loading' })).toBeDefined();
   await expectAccessible(screen.getByRole('region'));
+});
+
+test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_where_a_screen_names_them_not', () => {
+  draw(
+    <div>
+      <Sidebar />
+      <QrCode value="otpauth://totp/Northwind:ava?secret=JBSWY3DPEHPK3PXP" />
+    </div>,
+  );
+
+  expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeDefined();
+  expect(screen.getByRole('img', { name: 'QR code' })).toBeDefined();
+});
+
+test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_names', () => {
+  draw(
+    <div>
+      <Sidebar aria-label="Workspace navigation" />
+      <QrCode
+        value="otpauth://totp/Northwind:ava?secret=JBSWY3DPEHPK3PXP"
+        aria-label="Scan to add Northwind"
+      />
+    </div>,
+  );
+
+  expect(screen.getByRole('complementary', { name: 'Workspace navigation' })).toBeDefined();
+  expect(screen.getByRole('img', { name: 'Scan to add Northwind' })).toBeDefined();
 });

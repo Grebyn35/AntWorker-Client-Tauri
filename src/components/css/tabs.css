@@ -249,9 +249,9 @@
     border-radius: 9999px;
   }
   .tabs--secondary[data-orientation="horizontal"] > .tabs__list-container .tabs__indicator {
-    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    /* biome-ignore lint/complexity/noImportantStyles: the line under a chosen tab of the variant `secondary` is 2 pixels high at the bottom, over the size and place that HeroUI's rule of the indicator gives it, as the kit's stylesheet has it */
     height: 2px !important;
-    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    /* biome-ignore lint/complexity/noImportantStyles: the line under a chosen tab of the variant `secondary` is 2 pixels high at the bottom, over the size and place that HeroUI's rule of the indicator gives it, as the kit's stylesheet has it */
     top: auto !important;
     bottom: 0;
   }
@@ -260,9 +260,9 @@
     gap: 0;
   }
   .tabs--secondary[data-orientation="vertical"] > .tabs__list-container .tabs__indicator {
-    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    /* biome-ignore lint/complexity/noImportantStyles: the line beside a chosen tab of the variant `secondary` in a column is 2 pixels wide at the right, over the size and place that HeroUI's rule of the indicator gives it, as the kit's stylesheet has it */
     width: 2px !important;
-    /* biome-ignore lint/complexity/noImportantStyles: the setting that reduces motion holds over each part's own animation (UI-09) */
+    /* biome-ignore lint/complexity/noImportantStyles: the line beside a chosen tab of the variant `secondary` in a column is 2 pixels wide at the right, over the size and place that HeroUI's rule of the indicator gives it, as the kit's stylesheet has it */
     left: auto !important;
     right: 0;
   }

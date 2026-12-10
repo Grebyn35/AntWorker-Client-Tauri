@@ -6,10 +6,10 @@ import { type ReactNode, useRef, useState } from 'react';
 /** What the gliding highlight takes: the rows, and the classes of its list and of the highlight. */
 interface GlideMenuProps {
   readonly children: ReactNode;
-  readonly className?: string;
-  readonly highlightClassName?: string;
+  readonly className: string;
+  readonly highlightClassName: string;
   /** What a row is, as a selector: the highlight moves to the row of what the pointer or focus is on. */
-  readonly rowSelector?: string;
+  readonly rowSelector: string;
 }
 
 /** Where the highlight stands, from the top of the list, and how tall it is. */
@@ -20,14 +20,9 @@ interface Box {
 
 /**
  * One highlight behind a list of rows, which glides to the row under the pointer and to the row
- * that has focus, and fades once neither is in the list.
+ * that has focus, and fades once the pointer leaves the list, or focus leaves it.
  */
-export function GlideMenu({
-  children,
-  className = '',
-  highlightClassName = 'inset-x-0 rounded-[8px] bg-hover',
-  rowSelector = '[data-menu-row]',
-}: GlideMenuProps) {
+export function GlideMenu({ children, className, highlightClassName, rowSelector }: GlideMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [visible, setVisible] = useState(false);
@@ -60,7 +55,7 @@ export function GlideMenu({
           setVisible(false);
         }
       }}
-      className={`group/glide-menu relative ${className}`}
+      className={`relative ${className}`}
     >
       <span
         aria-hidden={true}

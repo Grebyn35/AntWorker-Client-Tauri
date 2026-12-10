@@ -44,7 +44,8 @@ A test replaces nothing of the code that its level names as real. What stands in
 - the window, in a shell test, in whose place the test sends the shell its commands and takes its messages;
 - the device: what the shell reaches of the system, such as its store of secrets, its browser, its file picker, its save panel and its clipboard;
 - a provider, for which a stand-in answers on a loopback address;
-- the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009).
+- the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009);
+- in a window test, what a webview gives the page and the page of the test lacks, such as `ResizeObserver`, `elementFromPoint`, a canvas to draw on, the language of `navigator` and the window's width, which `tests/window/draw.ts` and the test give it.
 - Why: a test that replaces the code under test proves the replacement (ADR-0018).
 - Check: `review`.
 

@@ -28,7 +28,7 @@ A machine needs what [docs/operations/ci.md](docs/operations/ci.md#what-a-machin
 just          # lists the tasks, by group, each with a line of what it does
 just setup    # checks the machine, then installs the tools and the window's packages
 just dev      # runs the app from the working tree
-just checks   # runs the checks that need neither a built app nor a database of advisories
+just checks   # runs the checks that need neither a built app, nor a database of advisories, nor a browser
 ```
 
 ## Starting a product
@@ -37,4 +37,4 @@ No product can start from the template yet: the client is being built, and the p
 
 ## License and suggestions
 
-The template has no license: anyone may read it, and nobody but its owner may build on it. What `design/` holds of others' work keeps the license it came under, and [design/README.md](design/README.md) lists what the kit's README names of it. An issue or a pull request that suggests a change is read as time allows, and none is promised an answer or a merge.
+The template has no license: anyone may read it, and nobody but its owner may build on it. What `design/` holds of others' work keeps the license it came under, and [design/README.md](design/README.md) lists what the kit's README names of it. So does what `src/components/` holds of others' work, Beautiful UI's source, HeroUI's rules of its parts' layout and the two typefaces, whose license texts are in `src/components/licenses/`. An issue or a pull request that suggests a change is read as time allows, and none is promised an answer or a merge.

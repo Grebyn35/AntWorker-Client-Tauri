@@ -74,7 +74,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 |---|---|
 | `just setup` | Checks the machine's Rust, Node.js and, on Linux, the system's libraries, then installs the tools and the window's packages |
 | `just fmt` | Formats the code of both halves |
-| `just checks` | Runs the checks that need neither a built app nor a database of advisories: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
+| `just checks` | Runs the checks that need neither a built app, nor a database of advisories, nor a browser: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests, the window tests and the tests of the checks |
 | `just ci` | Runs what CI's jobs run on a push but the release job's, on this system: `just checks`, `just advisories`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check` |
 | `just advisories` | Fails while a dependency has an advisory that a database lists, a vulnerability or another kind |
 | `just app-test` | Builds the app as the app tests run it, and runs them |

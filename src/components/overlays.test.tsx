@@ -171,21 +171,46 @@ test('components_015_down_and_up_move_through_a_menus_rows', async () => {
   expectOnRow('menuitem', 'Edit role');
 });
 
-test('components_015_a_typed_letter_moves_to_the_first_row_of_a_menu_that_starts_with_it', async () => {
+test('components_015_a_typed_letter_moves_to_the_next_row_of_a_menu_that_starts_with_it', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  expectOnRow('menuitem', 'Edit role');
+
+  await userEvent.keyboard('r');
+  expectOnRow('menuitem', 'Resend invite');
+
+  await userEvent.keyboard('r');
+  expectOnRow('menuitem', 'Remove from workspace');
+});
+
+test('components_015_a_typed_letter_with_no_row_after_the_one_with_focus_moves_to_the_first_that_starts_with_it', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+  expectOnRow('menuitem', 'Remove from workspace');
+
+  await userEvent.keyboard('e');
+
+  expectOnRow('menuitem', 'Edit role');
+});
+
+test('components_015_a_typed_letter_that_no_row_of_a_menu_starts_with_moves_nothing', async () => {
   draw(memberMenu());
   await userEvent.tab();
   await userEvent.keyboard('{Enter}');
 
-  await userEvent.keyboard('c');
+  await userEvent.keyboard('v');
 
-  expectOnRow('menuitem', 'Copy email');
+  expectOnRow('menuitem', 'Edit role');
 });
 
 /** A list of workspaces to choose from. */
 function workspaceList() {
   return (
     <ListBox aria-label="Workspaces" selectionMode="single">
-      {['Northwind', 'Acme Labs', 'Globex'].map((name) => (
+      {['Northwind', 'Acme Labs', 'Globex', 'Nordic'].map((name) => (
         <ListBox.Item key={name} id={name} textValue={name}>
           {name}
         </ListBox.Item>
@@ -207,13 +232,34 @@ test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
   await expectAccessible(root);
 });
 
-test('components_016_a_typed_letter_moves_to_the_first_choice_that_starts_with_it', async () => {
+test('components_016_a_typed_letter_moves_to_the_next_choice_that_starts_with_it', async () => {
+  draw(workspaceList());
+  await userEvent.tab();
+  expectOnRow('option', 'Northwind');
+
+  await userEvent.keyboard('n');
+
+  expectOnRow('option', 'Nordic');
+});
+
+test('components_016_a_typed_letter_with_no_choice_after_the_one_with_focus_moves_to_the_first_that_starts_with_it', async () => {
+  draw(workspaceList());
+  await userEvent.tab();
+  await userEvent.keyboard('n');
+  expectOnRow('option', 'Nordic');
+
+  await userEvent.keyboard('n');
+
+  expectOnRow('option', 'Northwind');
+});
+
+test('components_016_a_typed_letter_that_no_choice_starts_with_moves_nothing', async () => {
   draw(workspaceList());
   await userEvent.tab();
 
-  await userEvent.keyboard('g');
+  await userEvent.keyboard('b');
 
-  expectOnRow('option', 'Globex');
+  expectOnRow('option', 'Northwind');
 });
 
 /** A control with no words, which a tooltip names. */
@@ -274,6 +320,16 @@ test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts
   await userEvent.keyboard('{Alt>}t{/Alt}');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
   await expectAccessible(screen.getByRole('region'));
+});
+
+test('components_027_the_toasts_appear_at_the_bottom_right_of_the_window', () => {
+  draw(<Toast.Provider />);
+
+  act(() => {
+    toast('Workspace renamed');
+  });
+
+  expect(document.querySelector('[data-slot="toast"]')?.getAttribute('data-placement')).toBe('bottom end');
 });
 
 test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_nothing_of_the_window_outside_it', async () => {

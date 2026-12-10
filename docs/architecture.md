@@ -13,7 +13,7 @@ The client is one desktop app, built with Tauri, in two halves:
 | The shell | Rust | The program that runs on the device. It opens the window, keeps the session and its secrets, sends every request to the API, holds the stream, and does what [On the device](plan.md#on-the-device) lists |
 | The window | TypeScript, with React (ADR-0028) | The page that the shell's window shows. It draws the screens, from the components, and holds what the screens show of the API's answers |
 
-The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and Beautiful UI's, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
+The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and those of Beautiful UI, the library of components that the design's kit is made from, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them. The few that the kit adds with neither, the sidebar and the quick-response (QR) code, are written in React alone (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
 
 ## What passes between the halves
 
@@ -138,7 +138,7 @@ The `startup` area's part of the window reads the capabilities and holds what th
 
 UI-02 says what a screen is built from, and UI-01 where its look is (ADR-0014).
 
-The design's general boards say what holds for every screen, or for every screen of a kind. Each of these has its home in a rule, or in the behaviors of an area's spec:
+The design's general boards say what holds for every screen, or for every screen of a kind. Each of these has its home in a rule, or in an area's spec: in its behaviors, or, for what no window test can see, such as how a part moves or scrolls, in its Design:
 
 | Board | Rules | Behaviors |
 |---|---|---|
@@ -147,15 +147,15 @@ The design's general boards say what holds for every screen, or for every screen
 | `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
 | `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action or whose news the toast is, and in `shell` for the toast that says there is no connection. `invitations`: the state that it draws of the dialog that invites someone |
 | `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
-| `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`: the motion classes, and the settings that it lists |
+| `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`, in its Design: the motion classes, and the settings that it lists |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
-| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: how a dialog, a menu and a popover scroll, where the toasts sit, and how a date and a time are written |
+| `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme. `components`: where the toasts sit, and how a date and a time are written, and, in its Design, how a dialog, a menu and a popover scroll |
 | `Desk-02-Keyboard.dc.html` | UI-10: its six rules, and where focus starts | `components`: the keys of each component |
-| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`: the component that each drawn part is built from |
+| `Desk-03-Built-from.dc.html` | UI-02: what is a component and what is layout | `components`, in its Purpose: the components that it names, from which a screen builds each part that it draws |
 
 ## The foundation
 
-The foundation is what more than one area stands on (ADR-0023). The table holds each part of it, and each duty of [On the device](plan.md#on-the-device), which is a part of it where more than one area uses it, with where each lives in the code and which area's spec states it as behaviors when it is built. [The plan](plan.md#the-steps) says which step builds each. A part that lives in an area lives in one that each area which uses it may use (ARCH-11), and what an area does for another that the list doesn't let it use reaches it through a composition file (ARCH-12).
+The foundation is what more than one area stands on (ADR-0023). The table holds each part of it, and each duty of [On the device](plan.md#on-the-device), which is a part of it where more than one area uses it, with where each lives in the code and which area's spec states it when it is built: as behaviors, or, for what no window test can see, such as how a part moves, in its Design. [The plan](plan.md#the-steps) says which step builds each. A part that lives in an area lives in one that each area which uses it may use (ARCH-11), and what an area does for another that the list doesn't let it use reaches it through a composition file (ARCH-12).
 
 | Part | Lives in | Stated by |
 |---|---|---|

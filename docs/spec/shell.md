@@ -74,7 +74,7 @@ None. No behavior of the area names an operation of its row in [the plan](../pla
 
 **The line in the window.** `Desk-04-Update.dc.html` draws the line before the app with its words in a status, and the line of the sidebar with a status that a screen reader hears as its table's row of what a screen reader hears. The plain line takes the first one's words for the eye, and the table's words for a screen reader (UI-10). The status that a screen reader hears is in the page before it says anything, so that its change is announced. The line's words are hidden from a screen reader, and the words that a screen reader hears are hidden from the eye.
 
-**The tests that read the window through a driver** are `shell_001_` to `shell_004_`, and they run on Linux (ADR-0021). The test of SHELL-017 runs on each system: it presses the button through the driver on Linux, and through the system's accessibility interface on macOS and on Windows.
+**The tests that read the window through a driver** are `shell_001_` to `shell_004_`, and the test of SHELL-019 that reads the region of the locale's variables, and they run on Linux (ADR-0021). The test of SHELL-017 runs on each system: it presses the button through the driver on Linux, and through the system's accessibility interface on macOS and on Windows.
 
 ## Open design questions
 
