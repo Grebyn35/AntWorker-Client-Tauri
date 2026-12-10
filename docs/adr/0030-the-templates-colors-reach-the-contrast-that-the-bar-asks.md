@@ -27,4 +27,4 @@ The alternatives were to keep the kit's values and list each pair that falls sho
 
 ## Status
 
-Proposed.
+Accepted.
