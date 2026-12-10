@@ -27,7 +27,8 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
       className={cn(
         'relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200',
         'forced-colors:border forced-colors:border-[ButtonText]',
-        checked ? 'bg-ink forced-colors:border-[Highlight] forced-colors:bg-[Highlight]' : 'bg-line-strong',
+        // Off, the track takes `edge`, which reaches 3:1 on what it stands on (ADR-0030).
+        checked ? 'bg-ink forced-colors:border-[Highlight] forced-colors:bg-[Highlight]' : 'bg-edge',
       )}
     >
       <span

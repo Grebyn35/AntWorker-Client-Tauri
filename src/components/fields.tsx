@@ -1,7 +1,7 @@
 // The fields whose behavior is the client's beside what HeroUI's parts give: the error of a
 // field, which says its words as an alert (UI-10), and the group of radios, in which a typed
-// letter jumps (UI-10). The other fields are HeroUI's parts as they are, which the area's index
-// file gives.
+// letter jumps (UI-10). The search field is `search-field.tsx`'s, and the other fields are
+// HeroUI's parts as they are, which the area's index file gives.
 
 import {
   type FieldErrorProps,

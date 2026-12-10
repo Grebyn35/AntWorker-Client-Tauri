@@ -225,17 +225,22 @@ test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of
   }
 });
 
-test('components_031_tab_reaches_the_tabs_and_no_button_that_scrolls_their_row', async () => {
-  draw(settingsTabs(false));
-  const reached: (Element | null)[] = [];
-  for (let stop = 0; stop < 4; stop += 1) {
-    await userEvent.tab();
-    reached.push(document.activeElement);
-  }
+test('components_031_tab_reaches_the_tabs_and_no_button_that_scrolls_their_row_or_their_column', async () => {
+  for (const [column, names] of [
+    [false, ['Scroll tabs left', 'Scroll tabs right']],
+    [true, ['Scroll tabs up', 'Scroll tabs down']],
+  ] as const) {
+    draw(settingsTabs(column));
+    const reached: (Element | null)[] = [];
+    for (let stop = 0; stop < 4; stop += 1) {
+      await userEvent.tab();
+      reached.push(document.activeElement);
+    }
 
-  expect(reached).toContain(screen.getByRole('tab', { name: 'General' }));
-  for (const name of ['Scroll tabs left', 'Scroll tabs right']) {
-    expect(reached).not.toContain(screen.getByRole('button', { name }));
+    expect(reached).toContain(screen.getByRole('tab', { name: 'General' }));
+    for (const name of names) {
+      expect(reached).not.toContain(screen.getByRole('button', { name }));
+    }
   }
 });
 

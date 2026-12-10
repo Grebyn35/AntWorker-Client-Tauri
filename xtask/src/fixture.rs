@@ -67,6 +67,14 @@ impl Tree {
             .to_string()
     }
 
+    /// Why the file at `path`, relative to the root, can't be written, as the system's writing of
+    /// it says.
+    pub fn write_error(&self, path: &str) -> String {
+        fs::write(self.dir.path().join(path), b"")
+            .expect_err("the file can't be written")
+            .to_string()
+    }
+
     /// Removes the file at `path`, relative to the root.
     pub fn remove(&self, path: &str) -> &Self {
         fs::remove_file(self.dir.path().join(path)).expect("the file is removed");

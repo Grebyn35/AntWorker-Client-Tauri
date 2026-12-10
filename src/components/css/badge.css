@@ -18,21 +18,6 @@
     top: 0px;
     right: 0px;
   }
-  .badge--top-left {
-    position: absolute;
-    top: 0px;
-    left: 0px;
-  }
-  .badge--bottom-right {
-    position: absolute;
-    right: 0px;
-    bottom: 0px;
-  }
-  .badge--bottom-left {
-    position: absolute;
-    bottom: 0px;
-    left: 0px;
-  }
 }
 @layer components.look {
   .badge-anchor {
@@ -52,20 +37,6 @@
     background: var(--ink);
     color: var(--canvas);
   }
-  .badge--sm {
-    min-width: 10px;
-    height: 10px;
-    padding: 0;
-  }
-  .badge--sm .badge__label {
-    display: none;
-  }
-  .badge--lg {
-    min-width: 22px;
-    height: 22px;
-    font-size: 12px;
-    padding: 0 6px;
-  }
   .badge--primary.badge--default {
     background: var(--ink);
     color: var(--canvas);
@@ -78,61 +49,14 @@
     background: var(--green);
     color: oklch(1 0 0);
   }
-  .badge--primary.badge--warning {
-    background: var(--orange);
-    color: oklch(1 0 0);
-  }
   .badge--primary.badge--danger {
     background: var(--red);
     color: oklch(1 0 0);
-  }
-  .badge--soft.badge--default,
-  .badge--secondary.badge--default {
-    background: var(--inset);
-    color: var(--ink-2);
-  }
-  .badge--soft.badge--accent,
-  .badge--secondary.badge--accent {
-    background: var(--accent-tint);
-    color: var(--accent-ink);
-  }
-  .badge--soft.badge--success,
-  .badge--secondary.badge--success {
-    background: var(--green-tint);
-    color: var(--green);
-  }
-  .badge--soft.badge--warning,
-  .badge--secondary.badge--warning {
-    background: var(--orange-tint);
-    color: var(--orange);
-  }
-  .badge--soft.badge--danger,
-  .badge--secondary.badge--danger {
-    background: var(--red-tint);
-    color: var(--red);
   }
   .badge--top-right {
     position: absolute;
     top: 0;
     right: 0;
     transform: translate(35%, -35%);
-  }
-  .badge--top-left {
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform: translate(-35%, -35%);
-  }
-  .badge--bottom-right {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    transform: translate(35%, 35%);
-  }
-  .badge--bottom-left {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    transform: translate(-35%, 35%);
   }
 }

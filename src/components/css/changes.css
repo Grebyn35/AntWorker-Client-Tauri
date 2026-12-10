@@ -33,29 +33,35 @@
   outline-offset: -2px;
 }
 
-/* Words stand at a contrast of 4.5:1 or more on what they stand on, as WCAG 1.4.3 asks (UI-11),
-   where the kit's values give less: the owner's decision of review #44 (ADR-0016). Words in
-   `ink-3` take the kit's `ink-2`, and the colors on which white words stand, or that words are
-   written in on their tints, take a darker value in the light theme: each the lightest of its
-   hue and chroma that reaches 4.6:1 in each of its pairs. In the dark theme, red takes a lighter
-   value, so that a red pill's words reach it on their tint, and the initials of an avatar that
-   is neither soft nor given a color take `canvas`, which reach 7:1 on its box of `ink-2`. The
-   words of a button filled with the accent, green or red are `button.tsx`'s. */
-:root,
-[data-theme="light"] {
-  --ink-3: var(--ink-2);
-  --accent: oklch(0.565 0.205 254.947);
-  --accent-ink: oklch(0.539 0.187 255.617);
-  --green: oklch(0.514 0.155 150.883);
-  --orange: oklch(0.552 0.179 49.902);
-  --red: oklch(0.554 0.192 23.042);
-}
-[data-theme="dark"] {
-  --ink-3: var(--ink-2);
-  --red: oklch(0.717 0.18 21.433);
-}
-[data-theme="dark"] .avatar:not(.avatar--soft) .avatar__fallback--default {
+/* Words, and the edges that show a control, stand at the contrast that WCAG 1.4.3 and 1.4.11 ask,
+   4.5:1 and 3:1 (UI-11), with the values of `tokens.css` that ADR-0030 gives (the components'
+   spec, Design). In the dark theme, words that stand on a fill of `accent`, `green` or `red`, as
+   a badge's, or on the box of an avatar that isn't soft, take `canvas`, as `button.tsx` gives its
+   filled buttons' words. The box of a checkbox and of a radio that isn't chosen, nor invalid, takes
+   `edge` as its edge, and so does a field's, at rest and under the pointer. */
+[data-theme="dark"]
+  :is(
+    .badge--primary:is(.badge--accent, .badge--success, .badge--danger),
+    .avatar:not(.avatar--soft) .avatar__fallback,
+    .button--danger
+  ) {
   color: var(--canvas);
+}
+.checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"]) .checkbox__control,
+.radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked)) .radio__control {
+  border-color: var(--edge);
+}
+:is(.input, .input-group, .search-field__group, .date-input-group, .input-otp__slot) {
+  --shadow-hairline: 0 0 0 1px var(--edge);
+  --line-strong: var(--edge);
+}
+
+/* A row of a menu or of a list of choices that the keys are on shows the ring of keyboard focus
+   inside its edges, as UI-10 asks, where the kit's stylesheet shows it by the row's background
+   alone. */
+:is(.list-box-item, .menu-item):is(:focus-visible, [data-focus-visible="true"]) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* The row of tabs fades its edges where there is more to scroll, as HeroUI's box draws it: the
@@ -114,39 +120,33 @@
 }
 
 /* While the system asks for more contrast, as macOS's Increase contrast and GNOME's High Contrast
-   do (`prefers-contrast: more`), where no board draws such a look: the lines and the edges take the
-   kit's value of `ink-3`, `kit-ink-3`, and the text that is secondary, `ink-2` and `ink-3`, takes
-   that of `ink`, in the theme that the page shows. The edges that the kit draws as the ring of a
-   shadow's token take it as that ring, over the shadow's depth, and those that it draws in a color
-   of its own, the box of a checkbox or of a radio that isn't chosen and the ring of an avatar, take
-   it as well. An avatar that is neither soft nor given a color has a box of `ink`, on which its
-   initials take the color of `surface` in the light theme, as they do without the setting, and of
-   `canvas` in the dark one. A field's placeholder takes the kit's value of `ink-2`, `kit-ink-2`, so
-   that an empty field doesn't read as one that holds the words. */
+   do (`prefers-contrast: more`), where no board draws such a look: the lines and the edges take
+   `edge`, and the text that is secondary, `ink-2` and `ink-3`, takes the value of `ink`, in the
+   theme that the page shows. The edges that the kit draws as the ring of a shadow's token take
+   `edge` as that ring, over the shadow's depth, and so does the ring of an avatar. An avatar that
+   is neither soft nor given a color has a box of `ink`, on which its initials take the color of
+   `surface` in the light theme, as they do without the setting, and of `canvas` in the dark one.
+   A field's placeholder takes the kit's value of `ink-2`, `kit-ink-2`, so that an empty field
+   doesn't read as one that holds the words. */
 @media (prefers-contrast: more) {
   :root,
   [data-theme="light"],
   [data-theme="dark"] {
     --ink-2: var(--ink);
     --ink-3: var(--ink);
-    --line: var(--kit-ink-3);
-    --line-strong: var(--kit-ink-3);
-    --line-soft: var(--kit-ink-3);
+    --line: var(--edge);
+    --line-strong: var(--edge);
+    --line-soft: var(--edge);
     --tooltip-muted: var(--tooltip-fg);
-    --tooltip-border: var(--kit-ink-3);
-    --shadow-hairline: 0 0 0 1px var(--kit-ink-3);
-    --shadow-btn: 0 0 0 1px var(--kit-ink-3), var(--shadow-btn-depth);
-    --shadow-card: 0 0 0 1px var(--kit-ink-3), var(--shadow-card-depth);
-    --shadow-raised: 0 0 0 1px var(--kit-ink-3), var(--shadow-raised-depth);
-    --shadow-overlay: 0 0 0 1px var(--kit-ink-3), var(--shadow-overlay-depth);
-  }
-  .checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"])
-    .checkbox__control,
-  .radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked)) .radio__control {
-    border-color: var(--kit-ink-3);
+    --tooltip-border: var(--edge);
+    --shadow-hairline: 0 0 0 1px var(--edge);
+    --shadow-btn: 0 0 0 1px var(--edge), var(--shadow-btn-depth);
+    --shadow-card: 0 0 0 1px var(--edge), var(--shadow-card-depth);
+    --shadow-raised: 0 0 0 1px var(--edge), var(--shadow-raised-depth);
+    --shadow-overlay: 0 0 0 1px var(--edge), var(--shadow-overlay-depth);
   }
   .avatar {
-    box-shadow: 0 0 0 1px var(--kit-ink-3);
+    box-shadow: 0 0 0 1px var(--edge);
   }
   .avatar:not(.avatar--soft) .avatar__fallback--default {
     color: var(--surface);

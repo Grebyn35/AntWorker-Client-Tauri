@@ -398,4 +398,7 @@
   .sidebar__item:is([aria-current="page"], [data-current="true"]) * {
     color: HighlightText;
   }
+  .sidebar__item:is([aria-current="page"], [data-current="true"]):focus-visible {
+    outline-color: HighlightText;
+  }
 }

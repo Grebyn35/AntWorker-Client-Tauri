@@ -31,11 +31,6 @@
     align-items: center;
     --tw-outline-style: none;
     outline-style: none;
-    .date-input-group:has(.date-range-picker__range-separator) & {
-      &[slot="start"] {
-        flex: none;
-      }
-    }
     &:focus,
     &:focus-visible {
       --tw-outline-style: none;

@@ -133,7 +133,10 @@ fn sec_05_a_line_that_sets_text_passes() {
 fn sec_05_a_file_whose_ending_is_in_capitals_is_read_or_refused_as_in_lowercase() {
     let tree = repository("", "", "", "");
     tree.write("src/a.TS", "const a = 1;\nelement.innerHTML = name;\n")
-        .write("src/c.Tsx", "const c = <p>{name}</p>;\n")
+        .write(
+            "src/c.Tsx",
+            "const c = <p>{name}</p>;\nconst d = <iframe srcdoc={name} />;\n",
+        )
         .write("src/b.Js", "export const b = 1;\n");
 
     let mut failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
@@ -145,6 +148,8 @@ fn sec_05_a_file_whose_ending_is_in_capitals_is_read_or_refused_as_in_lowercase(
             "src/a.TS:2: `innerHTML` sets markup from a string, or runs one as code (SEC-05)"
                 .to_owned(),
             format!("src/b.Js: {NO_TYPESCRIPT_FAILURE}"),
+            "src/c.Tsx:2: `srcdoc` sets markup from a string, or runs one as code (SEC-05)"
+                .to_owned(),
         ]
     );
 }

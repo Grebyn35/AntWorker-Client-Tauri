@@ -92,6 +92,7 @@
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-edge: var(--edge);
   --color-line-soft: var(--line-soft);
   --color-field: var(--field);
   --color-accent: var(--accent);

@@ -9,7 +9,7 @@
     --bui-filled-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     --bui-field-h: var(--control-height);
     /* The mark of a checked checkbox, the kit's, from a file of the app's own, since the content
-       policy lets a picture come from those alone (SEC-03). */
+       policy takes no `data:` URL, in which the kit's stylesheet writes it (SEC-03). */
     --bui-check: url("./check.svg");
   }
   @keyframes bui-pop-in {

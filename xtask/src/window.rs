@@ -1,9 +1,12 @@
 //! What the text of the two halves shows of the window's limits: that each command is granted
 //! by its name, in each place that names commands (SEC-04), and that the window's code sets no
 //! markup from a string (SEC-05), in the files that [`check`] says. The grants are read in the
-//! files of `src-tauri/capabilities/`, and [`check`] refuses the other places of the shell's
-//! code that it names, which register commands, add a capability, or set where the capabilities
-//! are read; the check of the settings (`settings.rs`) refuses `app.security.capabilities` in the
+//! files of `src-tauri/capabilities/`, and [`check`] refuses, in the shell's code, the texts that
+//! it names, but for the list of commands that it reads in an area's `mod.rs`: the names of
+//! the items that make or take the handler of commands, of Tauri's trait `Plugin` and of its
+//! method that extends commands, of the function that adds a capability, and of the setting of
+//! the glob pattern by which the capabilities are found, as Tauri's documentation says of each.
+//! The check of the settings (`settings.rs`) refuses `app.security.capabilities` in the
 //! build's settings, `src-tauri/tauri.conf.json`, alone and with the settings of an installer's
 //! build merged into them, as it says.
 
@@ -35,21 +38,28 @@ const MARKUP_WORDS: [&str; 10] = [
 /// name's ending is compared with them in lowercase.
 const SCRIPTS: [&str; 6] = [".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 
-/// The texts of the shell's code that register commands or make their handler: the name of
-/// `invoke_handler`, which `tauri::Builder` and `tauri::plugin::Builder` have, and Tauri's macro
-/// that makes the handler that it takes.
+/// The texts of the shell's code that register commands or make their handler, which the check
+/// refuses outside an area's `mod.rs`, as [`check`] says: the name of `invoke_handler`, which
+/// `tauri::Builder` and `tauri::plugin::Builder` have, and Tauri's macro that makes the handler
+/// that it takes.
 const REGISTERS: [&str; 2] = ["invoke_handler", "generate_handler!"];
 
+/// The words that the check refuses in the shell's code, an area's `mod.rs` among its files, as
+/// [`check`] says: the name of Tauri's trait `Plugin`, and that of its method `extend_api`, which
+/// its documentation says extends commands to `tauri::Builder::invoke_handler`.
+const PLUGIN: [&str; 2] = ["Plugin", "extend_api"];
+
 /// What opens the list of commands that the check reads in an area's `mod.rs`, which follows
-/// each `invoke_handler` there and its `(`.
+/// each `invoke_handler` there as [`handlers_read`] says.
 const HANDLER: &str = "tauri::generate_handler![";
 
-/// The setting of `tauri_build::Attributes` that holds a pattern of paths, from which the source
-/// of tauri-build 2.8.0 parses the capabilities in place of `./capabilities/**/*`.
+/// The text that the check refuses in `src-tauri/build.rs`, as [`check`] says: the name of the
+/// setting of `tauri_build::Attributes` that tauri-build's documentation says sets the glob
+/// pattern by which the capabilities are found.
 const CAPABILITIES_PATTERN: &str = "capabilities_path_pattern";
 
-/// The function of the `Manager` of tauri 2.13.0 that adds a capability to the app's while it
-/// runs, as its source has it.
+/// The text that the check refuses in the shell's code, as [`check`] says: the name of the
+/// function of Tauri's `Manager` that its documentation says adds a capability to the app.
 const ADD_CAPABILITY: &str = "add_capability";
 
 /// The failure of a file whose name ends with one of [`SCRIPTS`].
@@ -73,21 +83,23 @@ const CAPABILITY_FORMS: &str = "the check reads a file of one capability alone, 
 /// It fails, too, on each place whose set it can't read, which it then leaves out of the
 /// comparison: where `src-tauri/build.rs` or `src/shell/bridge.ts` can't be read as text; where
 /// `src-tauri/src` or an entry of it can't be read, or an area's `mod.rs` can't be read as text,
-/// or holds an `invoke_handler` that `(` and [`HANDLER`] don't follow, with no more than
-/// whitespace between them ([`handlers_read`]), whose commands the check doesn't read; and where
-/// `src-tauri/capabilities/` or an entry of it can't be read, or an entry of it can't be read as
-/// text, is no JSON, or holds JSON that is no object, or an object that holds `capabilities`: the
-/// check reads a file of one capability, where Tauri also reads a list of capabilities from a
-/// file that holds a list, or an object that holds `capabilities`. Of the files of
-/// `src-tauri/capabilities/` that it reads, it fails on each permission that is no text, and on
-/// each one that holds no `:allow-`.
+/// or holds an `invoke_handler` that isn't followed right after it by `(` and then, after
+/// whitespace or none, by [`HANDLER`] ([`handlers_read`]), whose commands the check doesn't read;
+/// and where `src-tauri/capabilities/` or an entry of it can't be read, or an entry of it can't
+/// be read as text, is no JSON, or holds JSON that is no object, or an object that holds
+/// `capabilities`: the check reads a file of one capability, where Tauri also reads a list of
+/// capabilities from a file that holds a list, or an object that holds `capabilities`. Of the
+/// files of `src-tauri/capabilities/` that it reads, it fails on each permission that is no text,
+/// and on each one that holds no `:allow-`.
 ///
-/// It fails, too, where `src-tauri/build.rs` holds [`CAPABILITIES_PATTERN`], whose capabilities
-/// the check doesn't read. Where it read the set of `src-tauri/src`, it fails on each directory
-/// under it that can't be read, and, of the files under it, at any depth: on each one that can't
-/// be read as text; on each one but an area's `mod.rs` whose text holds a text of [`REGISTERS`],
-/// such as an `invoke_handler` in `src-tauri/src/lib.rs`, whose commands the check doesn't read;
-/// and on each one whose text holds [`ADD_CAPABILITY`], whose capability the check doesn't read.
+/// It fails, too, where `src-tauri/build.rs` holds [`CAPABILITIES_PATTERN`]. Where it read the
+/// set of `src-tauri/src`, it fails on each directory under it that can't be read, and, of the
+/// files under it, at any depth: on each one that can't be read as text; on each one but an
+/// area's `mod.rs` whose text holds a text of [`REGISTERS`], such as an `invoke_handler` in
+/// `src-tauri/src/lib.rs`, whose commands the check doesn't read; on each one, an area's `mod.rs`
+/// among them, whose text holds a word of [`PLUGIN`], as [`holds_word`] reads one, such as
+/// `Plugin` in `impl<R: Runtime> Plugin<R> for Area`; and on each one whose text holds
+/// [`ADD_CAPABILITY`].
 ///
 /// For the markup it reads each file under `src/` whose name ends with `.ts` or `.tsx`, in any
 /// case, such as `a.TS`, and fails on each line of it that holds one of [`MARKUP_WORDS`], and on
@@ -148,7 +160,7 @@ fn built(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>, S
     if text.contains(CAPABILITIES_PATTERN) {
         failures.push(Failure::file(
             "src-tauri/build.rs",
-            format!("`{CAPABILITIES_PATTERN}` sets where the capabilities are read, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
+            format!("`{CAPABILITIES_PATTERN}`, the setting of `tauri_build::Attributes` that its documentation says sets the glob pattern by which the capabilities are found: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
         ));
     }
     let mut commands = BTreeSet::new();
@@ -189,7 +201,7 @@ fn handled(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>,
         };
         if !handlers_read(&text) {
             return Err(format!(
-                "{area}/mod.rs: an `invoke_handler` that `(` and `{HANDLER}` don't follow, whose commands the check doesn't read (SEC-04)"
+                "{area}/mod.rs: an `invoke_handler` that isn't followed right after it by `(` and then, after whitespace or none, by `{HANDLER}`, whose commands the check doesn't read (SEC-04)"
             ));
         }
         for (at, _) in text.match_indices(HANDLER) {
@@ -210,8 +222,8 @@ fn handled(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>,
     Ok(commands)
 }
 
-/// Whether each `invoke_handler` of `text`, an area's `mod.rs`, is followed by `(`, whitespace
-/// or none, and [`HANDLER`], whose list the check reads.
+/// Whether each `invoke_handler` of `text`, an area's `mod.rs`, is followed right after it by `(`
+/// and then, after whitespace or none, by [`HANDLER`], whose list the check reads.
 fn handlers_read(text: &str) -> bool {
     let word = REGISTERS[0];
     text.match_indices(word).all(|(at, _)| {
@@ -223,8 +235,9 @@ fn handlers_read(text: &str) -> bool {
 
 /// Adds a failure for each directory under `directory`, the shell's code, that can't be read, for
 /// each file there that can't be read as text, for each file there but one of `indexes`, the
-/// areas' `mod.rs`, whose text holds a text of [`REGISTERS`], and for each file there whose text
-/// holds [`ADD_CAPABILITY`].
+/// areas' `mod.rs`, whose text holds a text of [`REGISTERS`], for each file there whose text holds
+/// a word of [`PLUGIN`], as [`holds_word`] reads one, and for each file there whose text holds
+/// [`ADD_CAPABILITY`].
 fn elsewhere(directory: &Path, root: &Path, indexes: &[PathBuf], failures: &mut Vec<Failure>) {
     for path in files_under(directory, root, failures) {
         let file = relative(&path, root);
@@ -246,13 +259,29 @@ fn elsewhere(directory: &Path, root: &Path, indexes: &[PathBuf], failures: &mut 
                 format!("`{word}`, which registers commands or makes their handler, outside an area's `mod.rs`, where the check doesn't read the commands: it reads the list of `{HANDLER}` in `src-tauri/src/<area>/mod.rs` (SEC-04)"),
             ));
         }
+        if let Some(word) = PLUGIN.iter().find(|word| holds_word(&text, word)) {
+            failures.push(Failure::file(
+                &file,
+                format!("`{word}`, the name of Tauri's trait `Plugin` or of its method `extend_api`, which its documentation says extends commands to `tauri::Builder::invoke_handler`: the check doesn't read such commands, and reads the list of `{HANDLER}` in `src-tauri/src/<area>/mod.rs` (SEC-04)"),
+            ));
+        }
         if text.contains(ADD_CAPABILITY) {
             failures.push(Failure::file(
                 &file,
-                format!("`{ADD_CAPABILITY}` adds a capability while the app runs, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
+                format!("`{ADD_CAPABILITY}`, the function of Tauri's `Manager` that its documentation says adds a capability to the app: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
             ));
         }
     }
+}
+
+/// Whether `text` holds `word` where no character that is alphanumeric, as
+/// [`char::is_alphanumeric`] reads one, or `_` stands right before it or right after it.
+fn holds_word(text: &str, word: &str) -> bool {
+    let joins = |character: char| character.is_alphanumeric() || character == '_';
+    text.match_indices(word).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(joins)
+            && !text[at + word.len()..].chars().next().is_some_and(joins)
+    })
 }
 
 fn granted(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>, String> {

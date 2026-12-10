@@ -12,7 +12,7 @@ How the client gets built: what it is built from, the steps and what each ends w
 | What the app does on the device | [On the device](#on-the-device), and the boards `Desk-01-Window.dc.html` and `Desk-04-Update.dc.html` |
 | What a developer, whoever releases, and a product do with the repository | [With the repository](#with-the-repository) (ADR-0022) |
 
-The design's export and the kit are in the repository as a reference, and the app's build reads no file of `design/` (ADR-0011). Of the kit, the client takes the values of its tokens and its two typefaces as they are (ADR-0003). The repository holds a copy of the contract, in `contract/`.
+The design's export and the kit are in the repository as a reference, and the app's build reads no file of `design/` (ADR-0011). Of the kit, the client takes the values of its tokens, but those that give words or a control's edge less contrast than the accessibility bar asks (ADR-0030), and its two typefaces as they are (ADR-0003). The repository holds a copy of the contract, in `contract/`.
 
 ## The steps
 

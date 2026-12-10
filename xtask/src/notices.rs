@@ -55,9 +55,32 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     if !status.success() {
         return Err(format!("cargo about failed: {status}"));
     }
-    fs::read_to_string(&shell)
-        .map_err(|error| error.to_string())
-        .and_then(|notices| carried::with_carried(&notices, &carried::CARRIED, root))
+    let crates =
+        fs::read_to_string(&shell).map_err(|error| format!("{}: {error}", shell.display()))?;
+    write_texts(root, &directory, &crates, &carried::CARRIED, &own::OWN)?;
+    if cfg!(target_os = "linux") {
+        appimage::write(root, &directory)?;
+    }
+    Ok(())
+}
+
+/// Writes `shell.txt` into `directory` again, from `crates`, the notices of the crates that
+/// `cargo about` wrote there, with the parts of `carried`, and then `window.txt`, with the
+/// notices of the window's packages and the parts of `own`.
+///
+/// # Errors
+///
+/// Fails, with what failed, as [`write()`] says, from where the parts that a crate carries can't
+/// be added to `crates` to where `window.txt` can't be written.
+fn write_texts(
+    root: &Path,
+    directory: &Path,
+    crates: &str,
+    carried: &[carried::Carried],
+    own: &[own::Own],
+) -> Result<(), String> {
+    let shell = directory.join("shell.txt");
+    carried::with_carried(crates, carried, root)
         .and_then(|notices| {
             without_placeholders(&notices)?;
             fs::write(&shell, notices).map_err(|error| error.to_string())
@@ -65,11 +88,8 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", shell.display()))?;
     let window = directory.join("window.txt");
     let notices = of_the_window(root)?;
-    fs::write(&window, own::with_own(&notices, &own::OWN, root)?)
+    fs::write(&window, own::with_own(&notices, own, root)?)
         .map_err(|error| format!("{}: {error}", window.display()))?;
-    if cfg!(target_os = "linux") {
-        appimage::write(root, &directory)?;
-    }
     Ok(())
 }
 
@@ -179,6 +199,8 @@ fn without_placeholders(notices: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::fixture::Tree;
 
@@ -273,6 +295,65 @@ mod tests {
         assert_eq!(
             of_the_window(root.root()),
             Err(format!("{}: {error}", folder.join("LICENSE").display()))
+        );
+    }
+
+    /// The directory of the notices in `tree`: `target/notices/`.
+    fn notices_of(tree: &Tree) -> PathBuf {
+        tree.root().join("target").join("notices")
+    }
+
+    #[test]
+    fn code_14_the_notices_fail_with_why_where_their_directory_cant_be_made() {
+        let tree = Tree::empty();
+        tree.write(
+            "target/notices",
+            "a file where the directory of the notices goes\n",
+        );
+        let directory = notices_of(&tree);
+        let why = fs::create_dir_all(&directory)
+            .expect_err("a file stands where the directory goes")
+            .to_string();
+
+        let written = write(tree.root(), &[]);
+
+        assert_eq!(written, Err(format!("{}: {why}", directory.display())));
+    }
+
+    /// A tree whose lock file names no package of the window, with a directory at
+    /// `target/notices/<name>`, where [`write_texts`] writes a file.
+    fn notices_over_a_directory(name: &str) -> Tree {
+        let tree = Tree::empty();
+        tree.write("package-lock.json", r#"{"packages": {"": {}}}"#)
+            .make_dir(&format!("target/notices/{name}"));
+        tree
+    }
+
+    #[test]
+    fn code_14_the_notices_fail_with_why_where_shell_txt_cant_be_written_again() {
+        let tree = notices_over_a_directory("shell.txt");
+        let directory = notices_of(&tree);
+        let why = tree.write_error("target/notices/shell.txt");
+
+        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[]);
+
+        assert_eq!(
+            written,
+            Err(format!("{}: {why}", directory.join("shell.txt").display()))
+        );
+    }
+
+    #[test]
+    fn code_14_the_notices_fail_with_why_where_window_txt_cant_be_written() {
+        let tree = notices_over_a_directory("window.txt");
+        let directory = notices_of(&tree);
+        let why = tree.write_error("target/notices/window.txt");
+
+        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[]);
+
+        assert_eq!(
+            written,
+            Err(format!("{}: {why}", directory.join("window.txt").display()))
         );
     }
 

@@ -1,0 +1,17 @@
+/* What the client draws in place of the kit's, which `compare.ts` gives the kit's page after the
+   client's tokens and changes to the kit's look, so that the comparison holds every other pixel to
+   the kit's. */
+
+/* The words of a button filled with the accent, green or red in the dark theme, and the track of
+   an off switch, as `button.tsx` and `switch.tsx` draw them (ADR-0030). */
+[data-theme="dark"] :is(.bg-accent, .bg-green, .bg-red).text-white {
+  color: var(--canvas);
+}
+[role="switch"].bg-line-strong {
+  background-color: var(--edge);
+}
+
+/* The order of the rail's footer, as `sidebar.css` keeps it, with `railFooterAsTheClients`. */
+.sidebar[data-collapsed="true"] .sidebar__footer > .sidebar__action {
+  order: 1;
+}

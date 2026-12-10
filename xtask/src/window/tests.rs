@@ -8,13 +8,21 @@ const CAPABILITY_FORMS_FAILURE: &str = "the check reads a file of one capability
 
 /// Why the check fails on an area's `mod.rs` that holds an `invoke_handler` whose list it doesn't
 /// read.
-const UNREAD_HANDLER: &str = "an `invoke_handler` that `(` and `tauri::generate_handler![` don't follow, whose commands the check doesn't read (SEC-04)";
+const UNREAD_HANDLER: &str = "an `invoke_handler` that isn't followed right after it by `(` and then, after whitespace or none, by `tauri::generate_handler![`, whose commands the check doesn't read (SEC-04)";
 
-/// The failure of a build script that sets where the capabilities are read.
-const PATTERN: &str = "`capabilities_path_pattern` sets where the capabilities are read, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+/// The failure of a build script that holds `capabilities_path_pattern`.
+const PATTERN: &str = "`capabilities_path_pattern`, the setting of `tauri_build::Attributes` that its documentation says sets the glob pattern by which the capabilities are found: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
 
-/// The failure of a file of the shell's code that adds a capability while the app runs.
-const ADDED: &str = "`add_capability` adds a capability while the app runs, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+/// The failure of a file of the shell's code that holds `add_capability`.
+const ADDED: &str = "`add_capability`, the function of Tauri's `Manager` that its documentation says adds a capability to the app: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+
+/// The failure of a file of the shell's code whose text holds `word`, `Plugin` or `extend_api`,
+/// as a word.
+fn plugin(word: &str) -> String {
+    format!(
+        "`{word}`, the name of Tauri's trait `Plugin` or of its method `extend_api`, which its documentation says extends commands to `tauri::Builder::invoke_handler`: the check doesn't read such commands, and reads the list of `tauri::generate_handler![` in `src-tauri/src/<area>/mod.rs` (SEC-04)"
+    )
+}
 
 /// The failure of a file of the shell's code, but an area's `mod.rs`, whose text holds `word`.
 fn registers(word: &str) -> String {
@@ -194,7 +202,7 @@ fn sec_04_a_file_of_the_shells_code_that_registers_commands_outside_an_areas_mod
 }
 
 #[test]
-fn sec_04_an_invoke_handler_of_an_areas_mod_rs_that_the_list_doesnt_follow_fails() {
+fn sec_04_an_invoke_handler_of_an_areas_mod_rs_whose_list_the_check_doesnt_read_fails() {
     let tree = with_log();
     tree.write(
         "src-tauri/src/shell/mod.rs",
@@ -222,7 +230,7 @@ fn sec_04_an_invoke_handler_of_an_areas_mod_rs_that_the_list_doesnt_follow_fails
 }
 
 #[test]
-fn sec_04_a_build_script_that_sets_where_the_capabilities_are_read_fails() {
+fn sec_04_a_build_script_that_holds_capabilities_path_pattern_fails() {
     let tree = repository("", "", "", "");
     assert_eq!(check(tree.root()), Vec::new());
 
@@ -238,7 +246,7 @@ fn sec_04_a_build_script_that_sets_where_the_capabilities_are_read_fails() {
 }
 
 #[test]
-fn sec_04_a_capability_that_the_shells_code_adds_while_the_app_runs_fails() {
+fn sec_04_a_file_of_the_shells_code_that_holds_add_capability_fails() {
     let tree = repository("", "", "", "");
     tree.write(
         "src-tauri/src/lib.rs",
@@ -262,6 +270,44 @@ fn sec_04_a_capability_that_the_shells_code_adds_while_the_app_runs_fails() {
             Failure::file("src-tauri/src/shell/mod.rs", ADDED),
         ]
     );
+}
+
+#[test]
+fn sec_04_a_file_of_the_shells_code_that_names_tauris_plugin_or_its_extend_api_fails() {
+    let tree = with_log();
+    tree.write("src-tauri/src/lib.rs", "use tauri::plugin::Plugin as Hook;\n")
+        .write(
+            "src-tauri/src/shell/mod.rs",
+            "fn plugin() {\n    builder().invoke_handler(tauri::generate_handler![log::log]);\n}\nimpl<R: Runtime> Plugin<R> for Shell {\n    fn name(&self) -> &'static str {\n        \"shell\"\n    }\n}\n",
+        )
+        .write(
+            "src-tauri/src/shell/api.rs",
+            "macro_rules! api {\n    () => {\n        fn extend_api(&mut self, invoke: Invoke<R>) -> bool {\n            false\n        }\n    };\n}\n",
+        );
+
+    assert_eq!(
+        sorted(&tree),
+        [
+            Failure::file("src-tauri/src/lib.rs", plugin("Plugin")),
+            Failure::file("src-tauri/src/shell/api.rs", plugin("extend_api")),
+            Failure::file("src-tauri/src/shell/mod.rs", plugin("Plugin")),
+        ]
+    );
+}
+
+#[test]
+fn sec_04_a_name_of_the_shells_code_that_holds_plugin_or_extend_api_in_a_longer_name_passes() {
+    let tree = with_log();
+    tree.write(
+        "src-tauri/src/shell/mod.rs",
+        "use tauri::plugin::{PluginApi, TauriPlugin};\nfn plugin<R: Runtime>() -> TauriPlugin<R> {\n    tauri::plugin::Builder::new(\"shell\")\n        .invoke_handler(tauri::generate_handler![log::log])\n        .build()\n}\n",
+    )
+    .write(
+        "src-tauri/src/shell/names.rs",
+        "struct Plugin_a;\nstruct a_Plugin;\nstruct PluginÖ;\nstruct ÖPlugin;\nfn extend_apis() {}\nfn my_extend_api() {}\n",
+    );
+
+    assert_eq!(check(tree.root()), Vec::new());
 }
 
 #[test]

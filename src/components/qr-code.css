@@ -1,5 +1,6 @@
 /* The QR code, from the kit's stylesheet, on a tile that stays light in the dark theme, so that a
-   camera reads it (ADR-0028). */
+   camera reads it (ADR-0028), and keeps its colors in the system's contrast theme, for the same
+   reason. */
 @layer components.look {
   .qr-code {
     display: block;
@@ -8,5 +9,10 @@
     color: oklch(0.247 0.006 258.361);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-hairline);
+  }
+}
+@media (forced-colors: active) {
+  .qr-code {
+    forced-color-adjust: none;
   }
 }

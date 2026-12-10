@@ -60,6 +60,9 @@
   :is(.list-box-item, .menu-item):is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) * {
     color: HighlightText;
   }
+  :is(.list-box-item, .menu-item):is(:focus-visible, [data-focus-visible="true"]) {
+    outline-color: HighlightText;
+  }
 
   /* The row and the cell of a table that the keys are on. */
   .table__row:is(:focus-visible, [data-focus-visible="true"]),
@@ -68,12 +71,18 @@
     outline-offset: -2px;
   }
 
-  /* A row of a table that is chosen. */
+  /* A row of a table that is chosen, whose ring of keyboard focus, of the row or of a cell, is
+     drawn in `HighlightText` on it. */
   .table__row[data-selected="true"] .table__cell,
   .table__row[data-selected="true"] .table__cell * {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+  .table__row[data-selected="true"]:is(:focus-visible, [data-focus-visible="true"]),
+  .table__row[data-selected="true"] .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
+    outline-color: HighlightText;
+    box-shadow: none;
   }
 
   /* The chosen tab: the raised segment behind it, with its words on it, or the line under it. */

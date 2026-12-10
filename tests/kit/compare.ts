@@ -13,9 +13,9 @@
 // preview draws beside its component and that the client doesn't build, which `plainParts` lists,
 // is plain text on both pages, and a preview that draws another such part fails with its name.
 // What the client draws where a board asks for it and the kit draws nothing, which `boardsOnly`
-// lists, is hidden on the client's page of that preview. The template's changes to the kit's
-// look, `src/components/css/changes.css`, are given to the kit's page too, and so is the client's
-// order of the sidebar's footer on the rail (`railFooterAsTheClients`).
+// lists, is hidden on the client's page of that preview. The kit's page is given the client's
+// tokens, its changes to the kit's look, and what it draws in place of the kit's (`ownersFiles`,
+// `railFooterAsTheClients`).
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -25,8 +25,12 @@ import { build, type Rolldown } from 'vite';
 import { heroUiNames, kitIcons } from '../../vite.config.ts';
 
 const kitFiles = join('design', 'kit');
-// The template's changes to the kit's look, which the client's stylesheet holds last.
-const ownersChanges = join('src', 'components', 'css', 'changes.css');
+// The client's files that the kit's page is given, by their paths on the pages' origin.
+const ownersFiles: ReadonlyMap<string, string> = new Map([
+  ['/tokens.css', join('src', 'components', 'tokens.css')],
+  ['/changes.css', join('src', 'components', 'css', 'changes.css')],
+  ['/as-the-clients.css', join('tests', 'kit', 'as-the-clients.css')],
+]);
 const differences = join('target', 'kit-compare');
 const origin = 'http://kit.test';
 // The most stops of Tab that the comparison walks in one preview.
@@ -111,8 +115,9 @@ async function serve(context: BrowserContext, built: Built): Promise<void> {
     if (path === '/page.html') {
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' });
     }
-    if (path === '/changes.css') {
-      return route.fulfill({ contentType: 'text/css', body: readFileSync(ownersChanges) });
+    const owners = ownersFiles.get(path);
+    if (owners !== undefined) {
+      return route.fulfill({ contentType: 'text/css', body: readFileSync(owners) });
     }
     const body = path.startsWith('/kit/')
       ? readKit(path.slice('/kit/'.length))
@@ -170,11 +175,9 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
   if (side === 'kit') {
     await page.addStyleTag({ url: '/kit/components/bundle.css' });
-    await page.addStyleTag({ url: '/changes.css' });
-    // The words of the client's filled buttons in the dark theme, which `button.tsx` writes in `canvas`.
-    await page.addStyleTag({
-      content: '[data-theme="dark"] :is(.bg-accent, .bg-green, .bg-red).text-white { color: var(--canvas); }',
-    });
+    for (const owners of ownersFiles.keys()) {
+      await page.addStyleTag({ url: owners });
+    }
     await page.addScriptTag({ url: built.react, type: 'module' });
     await page.waitForFunction(() => 'ReactDOM' in window);
     await page.addScriptTag({ url: '/kit/components/bundle.js' });
@@ -223,8 +226,8 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
  * Gives the kit's page the order of the rail's footer that the client draws: on the rail, the
  * client's footer holds the action, which stands above the account, before the account, so that
  * Tab reaches them top to bottom (UI-10), and `sidebar.css` keeps the action where the kit draws
- * it. The kit's footer holds the account first. With the same order and the same rule on the
- * kit's page, the comparison holds every other stop of Tab, and every pixel, to the kit's.
+ * it, as `as-the-clients.css` does here. The kit's footer holds the account first. With the same
+ * order and rule, the comparison holds every other stop of Tab, and every pixel, to the kit's.
  */
 async function railFooterAsTheClients(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -234,9 +237,6 @@ async function railFooterAsTheClients(page: Page): Promise<void> {
         footer.prepend(action);
       }
     }
-  });
-  await page.addStyleTag({
-    content: '.sidebar[data-collapsed="true"] .sidebar__footer > .sidebar__action { order: 1; }',
   });
 }
 

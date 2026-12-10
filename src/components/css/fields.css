@@ -53,9 +53,7 @@
   :is(.input)[data-focused="true"],
   :is(.input-group, .search-field__group):focus-within,
   :is(.input-group, .search-field__group)[data-focus-within="true"],
-  .date-input-group:focus-within:not(
-    :has([data-slot="date-picker-trigger"]:focus, [data-slot="date-range-picker-trigger"]:focus)
-  ) {
+  .date-input-group:focus-within {
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--accent);
   }
