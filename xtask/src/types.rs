@@ -7,6 +7,12 @@
 //! one of its `enum`'s values, and that an integer whose `minimum` is 0 or more is no less than 0.
 //! It checks nothing else that the schema's keywords bound, such as a text's length or its
 //! pattern, which are the API's to hold.
+//!
+//! The task writes each file as rustfmt, or Biome, would write it: `just fmt-check` reads the
+//! files that `check-types` compares with what the task makes, so a file that the formatter would
+//! write otherwise fails one of the two. [`rust`] writes an array, a tuple or an empty struct as
+//! rustfmt does at its widths, and [`typescript`] writes a union over several lines where Biome
+//! would, and fails on a field whose line Biome would break.
 
 mod model;
 mod paths;
