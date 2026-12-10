@@ -34,8 +34,8 @@ const JSX_RUNTIME: &str = "react/jsx-runtime";
 /// `references`, of which Vite's transform takes the settings of the one that includes the file.
 const TSCONFIG_REFUSED: [&str; 2] = ["extends", "references"];
 
-/// What the name of each file of Vite's settings starts with. Vite reads `vite.config.js` and
-/// `vite.config.mjs`, where one is there, in place of [`check_tests::VITE_CONFIG`].
+/// What the name of each file of Vite's settings starts with. Vite reads vite.config.js and
+/// vite.config.mjs, where one is there, in place of [`check_tests::VITE_CONFIG`].
 const VITE_CONFIG_START: &str = "vite.config.";
 
 /// The names of Vite's settings of its transform: `oxc`, `esbuild`, which Vite turns into those

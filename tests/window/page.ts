@@ -1,6 +1,9 @@
-// The page that a window test draws the window's code in (TEST-02), and the automated
-// accessibility check that each drawn state passes (UI-11).
+// The page that a window test draws the window's code in (TEST-02), the automated accessibility
+// check that each drawn state passes (UI-11), and how a test walks the page by its keys and reads
+// the tooltip that shows.
 
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { expect } from 'vitest';
 
@@ -37,4 +40,21 @@ export async function expectAccessible(element: Element): Promise<void> {
   } finally {
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', acts);
   }
+}
+
+/** Presses Tab until `control` has focus, as a person walks the page, and fails where it never does. */
+export async function tabTo(control: HTMLElement): Promise<void> {
+  for (let stop = 0; stop < 10 && document.activeElement !== control; stop += 1) {
+    await userEvent.tab();
+  }
+  expect(document.activeElement).toBe(control);
+}
+
+/**
+ * The words of the tooltip that shows, or `null` where none does. A tooltip of a control in an open
+ * dialog stands outside the dialog, where React Aria hides it from a screen reader, as it hides
+ * everything outside the dialog, so the tooltip is read whether or not it is hidden so.
+ */
+export function tooltip(): string | null {
+  return screen.queryByRole('tooltip', { hidden: true })?.textContent ?? null;
 }

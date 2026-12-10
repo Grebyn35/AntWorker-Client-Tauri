@@ -1,6 +1,7 @@
 /* The template's changes to the kit's look, over the kit's rules, outside the layers so that they win
    over the components' own. `just kit-check` gives the kit's page this file too, so that the
-   comparison holds every other pixel to the kit's. */
+   comparison holds every other pixel to the kit's. The rules that fade the ends of a row of tabs
+   are HeroUI's, from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0). */
 
 /* Each part of a date field that a pointer presses is at least 24 by 24 pixels, as WCAG 2.5.8
    asks (UI-11), where the kit's parts are as narrow and as low as their text. */
@@ -10,14 +11,14 @@
   text-align: center;
 }
 
-/* A column's header and the handle that resizes a column, which the keys reach, show the ring of
-   keyboard focus, as every control does (UI-10), where the kit's stylesheet takes the ring away. */
-.table__column:is(:focus-visible, [data-focus-visible="true"]) {
+/* A tab, a column's header and the handle that resizes a column, which the keys reach, show the
+   ring of keyboard focus inside their edges, as every control shows the ring (UI-10), where the
+   kit's stylesheet takes the ring away. */
+.tabs__tab[data-focus-visible="true"],
+.table__column:is(:focus-visible, [data-focus-visible="true"]),
+.table__column-resizer:is(:focus-visible, [data-focus-visible="true"]) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-.table__column-resizer:is(:focus-visible, [data-focus-visible="true"])::before {
-  background: var(--accent);
 }
 
 /* The row of tabs fades its edges where there is more to scroll, as HeroUI's box draws it: the
@@ -81,8 +82,10 @@
    takes that of `ink`, in the theme that the page shows. The edges that the kit draws as the ring
    of a shadow's token take it as that ring, over the shadow's depth, and those that it draws in a
    color of its own, the box of a checkbox or of a radio that isn't chosen and the ring of an
-   avatar, take it as well. A field's placeholder takes the kit's value of `ink-2`, `kit-ink-2`,
-   so that an empty field doesn't read as one that holds the words. */
+   avatar, take it as well. The initials of an avatar that is neither soft nor given a color,
+   whose box takes `ink-3` and so `ink`, take the color of `surface`, as they do in the light
+   theme without the setting. A field's placeholder takes the kit's value of `ink-2`,
+   `kit-ink-2`, so that an empty field doesn't read as one that holds the words. */
 @media (prefers-contrast: more) {
   :root,
   [data-theme="light"],
@@ -107,6 +110,9 @@
   }
   .avatar {
     box-shadow: 0 0 0 1px var(--kit-ink-3);
+  }
+  .avatar:not(.avatar--soft) .avatar__fallback--default {
+    color: var(--surface);
   }
   .input::placeholder,
   .input-group__input::placeholder,

@@ -1,20 +1,21 @@
 // The sidebar's footer, with the person's account and an action, such as the bell, and what the
-// sidebar's parts share: their icons, their tooltips and their buttons' properties (ADR-0028).
+// sidebar's parts share: their icons, their folding and their buttons' properties (ADR-0028).
 
-import { Avatar, Badge, Tooltip } from '@heroui/react';
+import { Avatar, Badge } from '@heroui/react';
 import {
   type ButtonHTMLAttributes,
-  type ComponentProps,
   createContext,
+  type Key,
   type MouseEventHandler,
   type ReactElement,
   type ReactNode,
   use,
   useId,
+  useLayoutEffect,
 } from 'react';
-import { Focusable } from 'react-aria-components';
 import { cn } from './cn';
 import { type IconName, Icons } from './icons';
+import { WithTooltip } from './with-tooltip';
 
 /** An icon of the sidebar: the name of one of `Icons`, or an element. */
 export type SidebarIcon = IconName | ReactElement;
@@ -36,25 +37,6 @@ export function iconOf(icon: SidebarIcon | undefined, size?: number): ReactNode 
   return icon ?? null;
 }
 
-/**
- * `control` with HeroUI's tooltip of `words`, which shows at once when keyboard focus reaches it,
- * and after a moment under the pointer, or with none, where `words` is `undefined`.
- */
-export function WithTooltip({
-  words,
-  children,
-}: {
-  readonly words: string | undefined;
-  readonly children: ComponentProps<typeof Focusable>['children'];
-}) {
-  return (
-    <Tooltip isDisabled={words === undefined}>
-      <Focusable>{children}</Focusable>
-      <Tooltip.Content placement="right">{words}</Tooltip.Content>
-    </Tooltip>
-  );
-}
-
 /** Whether the sidebar is folded to its rail, and what folds or unfolds it. */
 export interface Folding {
   readonly collapsed: boolean;
@@ -63,6 +45,26 @@ export interface Folding {
 
 /** The sidebar's folding, which each of its parts reads. */
 export const SidebarContext = createContext<Folding>({ collapsed: false, toggle: () => undefined });
+
+/**
+ * What the footer gives each thing that it holds: the thing's key, and the call that says that the
+ * thing of that key holds the action, which returns the call that says that it holds it no more.
+ */
+export interface FooterPlace {
+  readonly key: Key;
+  readonly hold: (key: Key) => () => void;
+}
+
+/** The place in the footer of what holds the caller, where the caller stands in a footer. */
+export const FooterContext = createContext<FooterPlace | undefined>(undefined);
+
+/** Tells the footer, where the caller stands in one, that what it holds there holds the action. */
+function useHeldAsAction(): void {
+  const place = use(FooterContext);
+  const key = place?.key;
+  const hold = place?.hold;
+  useLayoutEffect(() => (key === undefined || hold === undefined ? undefined : hold(key)), [key, hold]);
+}
 
 /** What a button of the sidebar takes: a button's properties, and `onPress`, which `onClick` is too. */
 export interface SidebarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -90,7 +92,11 @@ export interface SidebarAccountLabelProps {
   readonly chevron?: boolean;
 }
 
-/** The person's avatar, their name and the three dots, which a screen's own trigger of a menu may hold. */
+/**
+ * The person's avatar, their name and the three dots, which a screen's own trigger of a menu may
+ * hold. That trigger is the screen's control, which carries the name and the tooltip that the
+ * screen gives it (UI-10): on the rail the name that it shows is hidden.
+ */
 export function AccountLabel({ name = '', nameId, initials, src, chevron = true }: SidebarAccountLabelProps) {
   const letters =
     initials ??
@@ -122,8 +128,8 @@ export function AccountLabel({ name = '', nameId, initials, src, chevron = true 
 /**
  * The account's control, a button in the footer, which shows the avatar alone on the rail. It
  * carries a tooltip of the `title` that a screen gives it, and on the rail, where it gives none,
- * of the person's name, which names the button there where a screen names it not
- * (COMPONENTS-024).
+ * of the person's name, which names the button there where a screen gives it neither a name nor
+ * what it shows (COMPONENTS-024).
  */
 export function Account({
   name,
@@ -141,7 +147,7 @@ export function Account({
   const nameId = useId();
   const named = props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined;
   return (
-    <WithTooltip words={title ?? (collapsed && name ? name : undefined)}>
+    <WithTooltip placement="right" words={title ?? (collapsed && name ? name : undefined)}>
       <button
         type="button"
         aria-labelledby={collapsed && !named && children === undefined && name ? nameId : undefined}
@@ -169,8 +175,14 @@ function hasCount(count: ReactNode): boolean {
   return count !== undefined && count !== null && count !== '' && count !== 0 && count !== '0';
 }
 
-/** The action's icon, with its count as HeroUI's badge, which a screen's own trigger may hold. */
+/**
+ * The action's icon, with its count as HeroUI's badge, which a screen's own trigger may hold. That
+ * trigger is the screen's control, which carries the name and the tooltip that the screen gives
+ * it (UI-10), and the footer holds what holds it before the account on the rail, as it does the
+ * action (COMPONENTS-030).
+ */
 export function ActionLabel({ icon, count, color }: SidebarActionLabelProps) {
+  useHeldAsAction();
   return (
     <Badge.Anchor className="sidebar__action-anchor">
       <span className="sidebar__icon" aria-hidden={true}>
@@ -197,8 +209,8 @@ type SidebarActionNaming =
   | { readonly 'aria-labelledby': string; readonly title: string; readonly 'aria-label'?: undefined };
 
 /**
- * The action beside the account, such as the bell, a button whose `aria-label` names it, which
- * carries a tooltip of its `title`, or of its `aria-label` where it has no `title`
+ * The action beside the account, such as the bell, a button named as `SidebarActionNaming` says,
+ * which carries a tooltip of its `title`, or of its `aria-label` where it has no `title`
  * (COMPONENTS-024). On the rail it sits above the avatar.
  */
 export function Action({
@@ -215,8 +227,9 @@ export function Action({
   Omit<SidebarButtonProps, 'color' | 'aria-label' | 'aria-labelledby' | 'title'> &
   SidebarActionNaming) {
   const name = props['aria-label'] ?? (props['aria-labelledby'] === undefined ? title : undefined);
+  useHeldAsAction();
   return (
-    <WithTooltip words={title ?? name}>
+    <WithTooltip placement="right" words={title ?? name}>
       <button
         type="button"
         {...props}

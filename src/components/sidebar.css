@@ -322,9 +322,9 @@
     margin-bottom: 44px;
     transform: translateX(calc(var(--sidebar-rail-width) / 2 - 16px - (var(--sidebar-width) - 40px)));
   }
-  /* On the rail the footer holds the action before the account, so that Tab reaches them top to
-     bottom (UI-10): the action stays after the account in the footer's row, where the kit draws
-     it, and the rule above sets it above the avatar. */
+  /* On the rail the footer holds what holds the action before the account, so that Tab reaches
+     them top to bottom (UI-10): an action that the footer holds directly stays after the account
+     in the footer's row, where the kit draws it, and the rule above sets it above the avatar. */
   .sidebar[data-collapsed="true"] .sidebar__footer > .sidebar__action {
     order: 1;
   }

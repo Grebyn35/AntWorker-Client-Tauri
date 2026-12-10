@@ -9,6 +9,7 @@ import {
   Children,
   type HTMLAttributes,
   isValidElement,
+  type Key,
   type MouseEventHandler,
   type ReactNode,
   use,
@@ -25,12 +26,13 @@ import {
   Action,
   ActionLabel,
   definedOnly,
+  FooterContext,
   iconOf,
   type SidebarButtonProps,
   SidebarContext,
   type SidebarIcon,
-  WithTooltip,
 } from './sidebar-parts';
+import { WithTooltip } from './with-tooltip';
 import { say } from './words';
 
 /** What a sidebar takes beside an `aside` element's properties: whether it is folded to its rail. */
@@ -81,17 +83,43 @@ export function Sidebar({
 
 /**
  * The sidebar's footer, which holds the account and the action. On the rail, where the action
- * stands above the account, it holds each action before what else it holds, so that Tab reaches
- * them in the order in which they stand, top to bottom (UI-10, COMPONENTS-030): `sidebar.css`
- * keeps each where it is drawn.
+ * stands above the account, it holds each thing that holds the action, `Sidebar.Action` or a
+ * screen's own trigger that holds `Sidebar.ActionLabel`, before what else it holds, so that Tab
+ * reaches them in the order in which they stand, top to bottom (UI-10, COMPONENTS-030):
+ * `sidebar.css` keeps an action that the footer holds directly where it is drawn.
  */
 function Footer({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   const { collapsed } = use(SidebarContext);
-  const held = Children.toArray(children);
-  const isAction = (child: (typeof held)[number]) => isValidElement(child) && child.type === Action;
+  const [actions, setActions] = useState<ReadonlyMap<Key, number>>(() => new Map());
+  const hold = useCallback((key: Key) => {
+    const count = (by: number) =>
+      setActions((held) => {
+        const next = new Map(held);
+        const times = (next.get(key) ?? 0) + by;
+        if (times > 0) {
+          next.set(key, times);
+        } else {
+          next.delete(key);
+        }
+        return next;
+      });
+    count(1);
+    return () => count(-1);
+  }, []);
+  const placed = Children.toArray(children).map((child) =>
+    isValidElement(child) && child.key !== null ? (
+      <FooterContext key={child.key} value={{ key: child.key, hold }}>
+        {child}
+      </FooterContext>
+    ) : (
+      child
+    ),
+  );
+  const holdsAction = (child: ReactNode) =>
+    isValidElement(child) && child.key !== null && actions.has(child.key);
   return (
     <div {...props} className={cn('sidebar__footer', className)}>
-      {collapsed ? [...held.filter(isAction), ...held.filter((child) => !isAction(child))] : held}
+      {collapsed ? [...placed.filter(holdsAction), ...placed.filter((child) => !holdsAction(child))] : placed}
     </div>
   );
 }
@@ -116,7 +144,11 @@ export interface SidebarWorkspaceLabelProps {
   readonly chevron?: boolean;
 }
 
-/** The workspace's tile, its name and its chevron, which a screen's own trigger of a menu may hold. */
+/**
+ * The workspace's tile, its name and its chevron, which a screen's own trigger of a menu may hold.
+ * That trigger is the screen's control, which carries the name and the tooltip that the screen
+ * gives it (UI-10): on the rail the name that it shows is hidden.
+ */
 function WorkspaceLabel({
   name = '',
   monogram,
@@ -145,8 +177,9 @@ function WorkspaceLabel({
 
 /**
  * The workspace's control, a button. On the rail it shows the tile alone, is named by the
- * workspace's name where a screen gives it no name, and carries a tooltip of the name
- * (COMPONENTS-024). A `title` that a screen gives is its tooltip's words wherever it is.
+ * workspace's name where a screen gives it neither a name nor what it shows, and carries a
+ * tooltip of the name (COMPONENTS-024). A `title` that a screen gives is its tooltip's words
+ * wherever it is.
  */
 function Workspace({
   name,
@@ -167,7 +200,7 @@ function Workspace({
   // On the rail the name is hidden, and names the button only where the button points to it.
   const named = props['aria-label'] !== undefined || props['aria-labelledby'] !== undefined;
   return (
-    <WithTooltip words={title ?? (collapsed ? name : undefined)}>
+    <WithTooltip placement="right" words={title ?? (collapsed ? name : undefined)}>
       <button
         type="button"
         aria-labelledby={collapsed && !named && children === undefined ? nameId : undefined}
@@ -212,7 +245,7 @@ function CollapseButton({
   const name =
     props['aria-label'] ?? (labelled ? undefined : collapsed ? say.expandSidebar : say.collapseSidebar);
   return (
-    <WithTooltip words={title ?? name}>
+    <WithTooltip placement="right" words={title ?? name}>
       <button
         type="button"
         {...props}
@@ -321,7 +354,7 @@ function Item({
     </>
   );
   return (
-    <WithTooltip words={title ?? (collapsed ? text : undefined)}>
+    <WithTooltip placement="right" words={title ?? (collapsed ? text : undefined)}>
       {href === undefined ? (
         <button type="button" {...shared}>
           {inner}

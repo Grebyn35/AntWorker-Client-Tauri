@@ -78,6 +78,12 @@
     outline-offset: -2px;
   }
 
+  /* The line of the handle that resizes a column, under the pointer and while it resizes. */
+  .table__column-resizer:is(:hover, [data-hovered="true"], [data-resizing="true"])::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
   /* A skeleton, which shows where something is loading by its shape alone, and the spinner's
      ring, whose turning part stands apart from the rest. */
   .skeleton {

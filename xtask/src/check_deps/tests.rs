@@ -7,6 +7,16 @@ mod jsx;
 /// The failure of a line that starts a table, which the check doesn't read.
 const TABLE_LINE: &str = "a table's line that the check doesn't read: it reads `[name]` or `[[name]]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
 
+/// The failure of a key outside the tables whose dependencies the check reads.
+const KEY_OUTSIDE: &str = "a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)";
+
+/// The failure of the table `name`, whose dependencies the check doesn't read.
+fn unread_table(name: &str) -> String {
+    format!(
+        "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
+    )
+}
+
 /// A repository whose crate `app` and whose window name each dependency that they declare.
 fn named() -> Tree {
     let tree = Tree::empty();
@@ -156,8 +166,11 @@ fn code_10_a_table_or_a_line_of_dependencies_that_the_check_doesnt_read_fails() 
         &[
             "app/Cargo.toml:7: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
             "app/Cargo.toml:8: a line of [dependencies] that declares no dependency that the check reads: one dependency to a line, `name = ...` (CODE-10)",
-            "app/Cargo.toml:13: the table [target.x86_64-pc-windows-msvc.dependencies], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
-            "app/Cargo.toml:16: the table [dependencies.serde], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+            &format!(
+                "app/Cargo.toml:13: {}",
+                unread_table("target.x86_64-pc-windows-msvc.dependencies")
+            ),
+            &format!("app/Cargo.toml:16: {}", unread_table("dependencies.serde")),
         ],
     );
 }
@@ -193,31 +206,60 @@ fn code_10_a_targets_table_of_another_form_fails() {
         "[build-dependencies]",
         "[target.''.dependencies]\na = \"1\"\n\n[target.'cfg(a)\".dependencies]\nb = \"1\"\n\n[target.'cfg(a)'.dependencies.serde]\nversion = \"1\"\n\n[target . 'cfg(a)' . dependencies]\nc = \"1\"\n\n[target.'cfg(a)'.'dependencies']\nd = \"1\"\n\n[build-dependencies]",
     );
-    let table = |name: &str| {
-        format!(
-            "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
-        )
-    };
     assert_failures(
         &check(tree.root()),
         &[
-            &format!("app/Cargo.toml:11: {}", table("target.''.dependencies")),
+            &format!(
+                "app/Cargo.toml:11: {}",
+                unread_table("target.''.dependencies")
+            ),
             &format!(
                 "app/Cargo.toml:14: {}",
-                table("target.'cfg(a)\".dependencies")
+                unread_table("target.'cfg(a)\".dependencies")
             ),
             &format!(
                 "app/Cargo.toml:17: {}",
-                table("target.'cfg(a)'.dependencies.serde")
+                unread_table("target.'cfg(a)'.dependencies.serde")
             ),
             &format!(
                 "app/Cargo.toml:20: {}",
-                table("target . 'cfg(a)' . dependencies")
+                unread_table("target . 'cfg(a)' . dependencies")
             ),
             &format!(
                 "app/Cargo.toml:23: {}",
-                table("target.'cfg(a)'.'dependencies'")
+                unread_table("target.'cfg(a)'.'dependencies'")
             ),
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_key_of_dependencies_outside_the_tables_that_the_check_reads_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[package]\n",
+        "dependencies.serde = \"1\"\n\n[package]\ndescription = \"it lists no dependencies\"\n",
+    )
+    .replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[target.'cfg(windows)']\ndependencies.x = \"1\"\n\n[target]\n'cfg(unix)' = { dependencies = { x = \"1\" } }\n'cfg(unix)'.dependencies.y = \"1\"\n\n[build-dependencies]",
+    )
+    .replace(
+        "Cargo.toml",
+        "members = [\"app\"]\n",
+        "members = [\"app\"]\ndependencies.base64 = \"0.23\"\ndependencies = { base64 = \"0.23\" }\nexclude = [\n    \"a.dependencies\"\n]\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("Cargo.toml:3: {KEY_OUTSIDE}"),
+            &format!("Cargo.toml:4: {KEY_OUTSIDE}"),
+            &format!("app/Cargo.toml:1: {KEY_OUTSIDE}"),
+            &format!("app/Cargo.toml:15: {KEY_OUTSIDE}"),
+            &format!("app/Cargo.toml:18: {KEY_OUTSIDE}"),
+            &format!("app/Cargo.toml:19: {KEY_OUTSIDE}"),
         ],
     );
 }
@@ -257,17 +299,12 @@ fn code_10_a_line_of_a_table_that_the_check_cannot_read_fails() {
         "[build-dependencies]",
         "[dependencies]#no space\nbase64 = \"0.23\"\n\n[\"dependencies\"]\nonce_cell = \"1\"\n\n[ 'dev-dependencies' ]\n\n[dependencies\nlog = \"0.4\"\n\n[package] [dependencies]\n\n[build-dependencies]",
     );
-    let table = |name: &str| {
-        format!(
-            "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
-        )
-    };
     assert_failures(
         &check(tree.root()),
         &[
             &format!("app/Cargo.toml:11: {TABLE_LINE}"),
-            &format!("app/Cargo.toml:14: {}", table("\"dependencies\"")),
-            &format!("app/Cargo.toml:17: {}", table("'dev-dependencies'")),
+            &format!("app/Cargo.toml:14: {}", unread_table("\"dependencies\"")),
+            &format!("app/Cargo.toml:17: {}", unread_table("'dev-dependencies'")),
             &format!("app/Cargo.toml:19: {TABLE_LINE}"),
             &format!("app/Cargo.toml:22: {TABLE_LINE}"),
         ],

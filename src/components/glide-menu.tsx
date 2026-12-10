@@ -2,6 +2,7 @@
 // (its file components/primitives/GlideMenu.tsx), which the sidebar's sections hold (ADR-0028).
 
 import { type ReactNode, useRef, useState } from 'react';
+import { cn } from './cn';
 
 /** What the gliding highlight takes: the rows, and the classes of its list and of the highlight. */
 interface GlideMenuProps {
@@ -55,11 +56,11 @@ export function GlideMenu({ children, className, highlightClassName, rowSelector
           setVisible(false);
         }
       }}
-      className={`relative ${className}`}
+      className={cn('relative', className)}
     >
       <span
         aria-hidden={true}
-        className={`pointer-events-none absolute ${highlightClassName}`}
+        className={cn('pointer-events-none absolute', highlightClassName)}
         style={{
           top: box?.top ?? 0,
           height: box?.height ?? 0,

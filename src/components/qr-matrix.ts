@@ -1,5 +1,7 @@
 // The modules of a QR code (ISO/IEC 18004) for a text, in byte mode, at the smallest of the 40
-// versions that holds it, as the kit's script encodes one (ADR-0028).
+// versions that holds it, as the kit's script encodes one (ADR-0028): the encoding is that of
+// Project Nayuki's QR Code generator library, release 1.8.0 (MIT), as the kit's script holds it,
+// whose notice is in `src/components/licenses/qr-code-generator.txt`.
 
 /** How much of the code may be lost and still be read: about 7, 15, 25 or 30 percent. */
 export type Level = 'L' | 'M' | 'Q' | 'H';

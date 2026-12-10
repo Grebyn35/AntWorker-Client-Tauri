@@ -183,6 +183,15 @@ mod tests {
     use super::*;
     use crate::fixture::Tree;
 
+    /// What `notices` hold after the first `header`, up to the next line that starts with
+    /// `==== `: the rest of the block of the package that `header` names.
+    fn block_of<'a>(notices: &'a str, header: &str) -> &'a str {
+        let (_, after) = notices
+            .split_once(header)
+            .unwrap_or_else(|| panic!("the notices hold {header}"));
+        after.split("\n==== ").next().unwrap_or_default()
+    }
+
     #[test]
     fn code_12_a_package_that_the_lock_file_nests_under_another_gives_its_own_files() {
         let root = Tree::empty();
@@ -207,8 +216,7 @@ mod tests {
             ("==== a 2.0.0 ====", "the license of a 2.0.0"),
             ("==== b 1.0.0 ====", "the license of b"),
         ] {
-            let (_, after) = notices.split_once(block).expect("the package's block");
-            let own = after.split("\n==== ").next().unwrap_or_default();
+            let own = block_of(&notices, block);
             assert!(own.contains(text), "{block}: {own}");
         }
     }
@@ -228,12 +236,13 @@ mod tests {
 
         let notices = of_the_window(root.root()).expect("the notices");
 
-        let (_, after) = notices.split_once("==== a 1.0.0 ====").expect("a's block");
-        let own = after.split("\n==== ").next().unwrap_or_default();
-        assert_eq!(own, format!("\nLicense: MIT\n{NO_TEXT}"));
-        let (_, after) = notices.split_once("==== b 2.0.0 ====").expect("b's block");
-        assert!(after.contains("the license of b"), "{after}");
-        assert!(!after.contains(NO_TEXT), "{after}");
+        assert_eq!(
+            block_of(&notices, "==== a 1.0.0 ===="),
+            format!("\nLicense: MIT\n{NO_TEXT}")
+        );
+        let b = block_of(&notices, "==== b 2.0.0 ====");
+        assert!(b.contains("the license of b"), "{b}");
+        assert!(!b.contains(NO_TEXT), "{b}");
     }
 
     /// A text of the crates' notices, as `about.hbs` gives it, with a block for each `(header,

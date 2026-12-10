@@ -20,7 +20,7 @@ pub struct Own {
 }
 
 /// Each part of others that the window holds as its own files.
-pub const OWN: [Own; 4] = [
+pub const OWN: [Own; 5] = [
     Own {
         part: "Beautiful UI, at its commit 44a274e, from which the window's components take the \
                source of the button, the chip, the switch, the segmented control, the status pill \
@@ -42,13 +42,15 @@ pub const OWN: [Own; 4] = [
     },
     Own {
         part: "HeroUI's styles, version 3.2.9, from which the stylesheets of the window's \
-               components take the rules of the layout of HeroUI's parts",
+               components take the rules of the layout of HeroUI's parts, and those that fade the \
+               ends of a row of tabs where there is more to scroll",
         files: &[
             "src/components/css/alert-dialog.css",
             "src/components/css/alert.css",
             "src/components/css/avatar.css",
             "src/components/css/badge.css",
             "src/components/css/button.css",
+            "src/components/css/changes.css",
             "src/components/css/checkbox.css",
             "src/components/css/close-button.css",
             "src/components/css/date-field.css",
@@ -94,5 +96,15 @@ pub const OWN: [Own; 4] = [
         typeface: true,
         source: "the file OFL.txt of https://github.com/JetBrains/JetBrainsMono",
         text: "src/components/licenses/jetbrains-mono.txt",
+    },
+    Own {
+        part: "Project Nayuki's QR Code generator library, release 1.8.0, from which the window's \
+               components take how they encode a text into the modules of a QR code",
+        files: &["src/components/qr-matrix.ts"],
+        license: "MIT",
+        typeface: false,
+        source: "the head of the file typescript-javascript/qrcodegen.ts of \
+                 https://github.com/nayuki/QR-Code-generator at its tag v1.8.0",
+        text: "src/components/licenses/qr-code-generator.txt",
     },
 ];

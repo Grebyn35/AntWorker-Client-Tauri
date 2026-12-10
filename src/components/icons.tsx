@@ -282,7 +282,7 @@ function asTheKitDraws(glyph: Icon): Icon {
       width={16}
       height={16}
       strokeWidth={1.8}
-      {...(props['aria-label'] ? {} : { 'aria-hidden': true })}
+      {...(props['aria-label']?.trim() ? {} : { 'aria-hidden': true })}
       {...props}
     />
   );

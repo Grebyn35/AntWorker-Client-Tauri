@@ -1,8 +1,8 @@
 // The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
 // right of the window (`Desk-01-Window.dc.html`), takes no key of the app's own
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and the two
-// dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029). The other overlays
-// are HeroUI's parts as they are, which the area's index file gives.
+// dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029) and carry a tooltip
+// (UI-10). The other overlays are HeroUI's parts as they are, which the area's index file gives.
 
 import {
   type AlertDialogCloseTriggerProps,
@@ -11,6 +11,7 @@ import {
   Toast as HeroToast,
   type ModalCloseTriggerProps,
   type ToastProviderProps,
+  Tooltip,
 } from '@heroui/react';
 import { Spinner } from './spinner';
 import { say } from './words';
@@ -77,9 +78,26 @@ function closeName(labelledBy: string | undefined): { readonly 'aria-label'?: st
   return labelledBy === undefined ? { 'aria-label': say.close } : {};
 }
 
-/** The button that closes a dialog, named in the area's words where a screen names it not. */
-function ModalCloseTrigger(props: ModalCloseTriggerProps) {
-  return <HeroModal.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />;
+/**
+ * How a screen names the button that closes a dialog or a confirmation: by an `aria-label`, by
+ * none, and then it is named `Close`, or by another element, with `aria-labelledby`, and then with
+ * a `title` too, which its tooltip shows, since the tooltip can't read that element's words.
+ */
+type CloseNaming =
+  | { readonly 'aria-labelledby'?: never; readonly title?: string }
+  | { readonly 'aria-labelledby': string; readonly title: string };
+
+/**
+ * The button that closes a dialog, named in the area's words where a screen names it not, with
+ * HeroUI's tooltip of its `title`, or of its name where it has no `title` (COMPONENTS-031).
+ */
+function ModalCloseTrigger({ title, ...props }: ModalCloseTriggerProps & CloseNaming) {
+  return (
+    <Tooltip>
+      <HeroModal.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />
+      <Tooltip.Content>{title ?? props['aria-label'] ?? say.close}</Tooltip.Content>
+    </Tooltip>
+  );
 }
 
 /** A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger`. */
@@ -98,9 +116,17 @@ Modal.Body = HeroModal.Body;
 Modal.Footer = HeroModal.Footer;
 Modal.CloseTrigger = ModalCloseTrigger;
 
-/** The button that closes a confirmation, named in the area's words where a screen names it not. */
-function AlertDialogCloseTrigger(props: AlertDialogCloseTriggerProps) {
-  return <HeroAlertDialog.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />;
+/**
+ * The button that closes a confirmation, named in the area's words where a screen names it not,
+ * with HeroUI's tooltip of its `title`, or of its name where it has no `title` (COMPONENTS-031).
+ */
+function AlertDialogCloseTrigger({ title, ...props }: AlertDialogCloseTriggerProps & CloseNaming) {
+  return (
+    <Tooltip>
+      <HeroAlertDialog.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />
+      <Tooltip.Content>{title ?? props['aria-label'] ?? say.close}</Tooltip.Content>
+    </Tooltip>
+  );
 }
 
 /** A confirmation, as HeroUI's parts draw it, with `AlertDialogCloseTrigger`. */

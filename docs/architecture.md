@@ -13,7 +13,7 @@ The client is one desktop app, built with Tauri, in two halves:
 | The shell | Rust | The program that runs on the device. It opens the window, keeps the session and its secrets, sends every request to the API, holds the stream, and does what [On the device](plan.md#on-the-device) lists |
 | The window | TypeScript, with React (ADR-0028) | The page that the shell's window shows. It draws the screens, from the components, and holds what the screens show of the API's answers |
 
-The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and those of Beautiful UI, the library of components that the design's kit is made from, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them. The kit's own components, the sidebar and the quick-response (QR) code, are written here in React from the kit's script, with what they hold of HeroUI's parts and of Beautiful UI's (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
+The window's components stand on the parts that the kit names: HeroUI's, whose behavior and accessibility are React Aria Components', and those of Beautiful UI, the library of components that the design's kit is made from, taken as source, with Tailwind's classes naming the tokens in those and in the layout around them. The kit's own components, the sidebar and the quick-response (QR) code, are written here in React from the kit's script, with what they hold of HeroUI's parts, of Beautiful UI's and, in the QR code, of Project Nayuki's QR Code generator (ADR-0028). Which other library a part of either half is built on is chosen when the part is built.
 
 ## What passes between the halves
 
@@ -96,7 +96,7 @@ The areas in the two halves:
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
 | Each other area | None | Its screens |
 
-An area is used from outside its directory through its index file alone, but by the build's settings and a task's code, which may name a file of it that they build or compare (ARCH-10), and which area may use which is a short list (ARCH-11):
+An area is used from outside its directory through its index file alone, but by the build's settings and a task's code, which may name and read any file of it (ARCH-10), and which area may use which is a short list (ARCH-11):
 
 | Area | May use |
 |---|---|
@@ -244,7 +244,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Frame | One event of the stream, with a name that the contract's event catalog lists |
 | General board | A board that says what holds for every screen, or for every screen of a kind, such as every list |
 | General refusal | A refusal whose code starts with `request.`, which the contract documents for operations of several areas |
-| Index file | The one file of an area's directory through which code outside the directory uses the area, but for the build's settings and a task's code, which may name a file of it (ARCH-10) |
+| Index file | The one file of an area's directory through which code outside the directory uses the area, but for the build's settings and a task's code, which may name and read any file of it (ARCH-10) |
 | Kit | The set of components that the design's boards are built with, in `design/kit/` |
 | Loopback address | An address that reaches only the device itself |
 | Member | A user who belongs to a workspace, with a role in it |

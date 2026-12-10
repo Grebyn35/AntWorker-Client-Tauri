@@ -3,8 +3,8 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
-import { Sidebar } from './index';
+import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import { Popover, Sidebar } from './index';
 
 /** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */
 interface Held {
@@ -13,10 +13,15 @@ interface Held {
   readonly onCollapsedChange?: (collapsed: boolean) => void;
   /** The name that the screen gives the workspace's control, where it gives one. */
   readonly workspace?: string;
+  /**
+   * Whether the action is the screen's own trigger of a popover, which holds the action's label,
+   * as the kit's README composes one, in place of `Sidebar.Action`.
+   */
+  readonly ownAction?: boolean;
 }
 
 /** The sidebar of a workspace, as the boards draw it: its control, two items, and its footer. */
-function workspaceSidebar({ workspace, ...held }: Held = {}) {
+function workspaceSidebar({ workspace, ownAction = false, ...held }: Held = {}) {
   return (
     <Sidebar {...held}>
       <Sidebar.Header>
@@ -34,23 +39,21 @@ function workspaceSidebar({ workspace, ...held }: Held = {}) {
       <Sidebar.Spacer />
       <Sidebar.Footer>
         <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
-        <Sidebar.Action icon="Bell" count={2} aria-label="Notifications, 2 waiting" title="Notifications" />
+        {ownAction ? (
+          <Popover>
+            <Popover.Trigger className="sidebar__action" aria-label="Notifications, 2 waiting">
+              <Sidebar.ActionLabel icon="Bell" count={2} />
+            </Popover.Trigger>
+            <Popover.Content>
+              <Popover.Dialog>Nothing new</Popover.Dialog>
+            </Popover.Content>
+          </Popover>
+        ) : (
+          <Sidebar.Action icon="Bell" count={2} aria-label="Notifications, 2 waiting" title="Notifications" />
+        )}
       </Sidebar.Footer>
     </Sidebar>
   );
-}
-
-/** Presses Tab until `control` has focus, as a person walks the sidebar, and fails where it never does. */
-async function tabTo(control: HTMLElement): Promise<void> {
-  for (let stop = 0; stop < 10 && document.activeElement !== control; stop += 1) {
-    await userEvent.tab();
-  }
-  expect(document.activeElement).toBe(control);
-}
-
-/** The words of the tooltip that shows, or `null` where none does. */
-function tooltip(): string | null {
-  return screen.queryByRole('tooltip')?.textContent ?? null;
 }
 
 /** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */
@@ -230,6 +233,9 @@ test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherev
           Members
         </Sidebar.Item>
       </Sidebar.Section>
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" title="Your account" chevron={false} />
+      </Sidebar.Footer>
     </Sidebar>,
   );
 
@@ -241,9 +247,12 @@ test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherev
 
   await tabTo(screen.getByRole('link', { name: 'Members' }));
   expect(tooltip()).toBe('The people of Acme');
+
+  await tabTo(screen.getByRole('button', { name: /Olivia Owner/ }));
+  expect(tooltip()).toBe('Your account');
 });
 
-test('components_024_on_the_rail_an_item_that_a_screen_names_keeps_that_name_and_one_whose_words_are_no_text_shows_no_tooltip', async () => {
+test('components_024_on_the_rail_an_item_and_an_account_that_a_screen_names_keep_those_names_and_an_item_whose_words_are_no_text_shows_no_tooltip', async () => {
   draw(
     <Sidebar defaultCollapsed={true}>
       <Sidebar.Section aria-label="Workspace">
@@ -254,14 +263,28 @@ test('components_024_on_the_rail_an_item_that_a_screen_names_keeps_that_name_and
           <strong>Files</strong>
         </Sidebar.Item>
       </Sidebar.Section>
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
+        <Sidebar.Account name="Omar Admin">
+          <span>Your place</span>
+        </Sidebar.Account>
+      </Sidebar.Footer>
     </Sidebar>,
   );
+  hideWordsAsTheRailDoes();
 
   await tabTo(screen.getByRole('link', { name: 'Members of Acme' }));
   expect(tooltip()).toBe('Members');
 
   await tabTo(screen.getByRole('link', { name: 'Files' }));
   expect(tooltip()).toBeNull();
+
+  await tabTo(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+  expect(tooltip()).toBe('Olivia Owner');
+
+  // An account that a screen gives what it shows is named by that, and not by the name.
+  await tabTo(screen.getByRole('button', { name: 'Your place' }));
+  expect(tooltip()).toBe('Omar Admin');
 });
 
 test('components_024_a_collapse_button_that_a_screen_names_by_another_element_keeps_that_name_and_shows_its_title', async () => {
@@ -290,6 +313,9 @@ test('components_024_on_the_rail_a_title_that_a_screen_gives_is_the_tooltip_in_t
           Members
         </Sidebar.Item>
       </Sidebar.Section>
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" title="Your account" chevron={false} />
+      </Sidebar.Footer>
     </Sidebar>,
   );
   hideWordsAsTheRailDoes();
@@ -299,6 +325,9 @@ test('components_024_on_the_rail_a_title_that_a_screen_gives_is_the_tooltip_in_t
 
   await tabTo(screen.getByRole('link', { name: 'Members' }));
   expect(tooltip()).toBe('The people of Acme');
+
+  await tabTo(screen.getByRole('button', { name: 'Olivia Owner' }));
+  expect(tooltip()).toBe('Your account');
 });
 
 test('components_024_on_the_rail_the_account_shows_its_name_in_a_tooltip_and_is_named_by_it_where_a_screen_names_it_not', async () => {
@@ -352,6 +381,18 @@ test('components_030_on_the_rail_tab_reaches_the_action_which_stands_above_the_a
 
 test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_the_action_beside_it', async () => {
   draw(workspaceSidebar());
+
+  expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
+});
+
+test('components_030_on_the_rail_tab_reaches_a_screen_s_own_trigger_that_holds_the_action_s_label_before_the_account', async () => {
+  draw(workspaceSidebar({ defaultCollapsed: true, ownAction: true }));
+
+  expect(await footerStops()).toEqual(['Notifications, 2 waiting', 'Olivia Owner, account menu']);
+});
+
+test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_a_screen_s_own_trigger_of_the_action', async () => {
+  draw(workspaceSidebar({ ownAction: true }));
 
   expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
 });

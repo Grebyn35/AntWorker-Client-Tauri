@@ -210,6 +210,33 @@ test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words
   expectOnRow('menuitem', 'Remove from workspace');
 });
 
+/**
+ * Opens `page`'s menu or list by the keys, then types `first`, moves the clock by `wait`
+ * milliseconds, and types `second`, as a person does, with the clock in the test's hands.
+ */
+async function typeApart(page: ReactNode, opens: boolean, first: string, wait: number, second: string) {
+  vi.useFakeTimers();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  draw(page);
+  await user.tab();
+  if (opens) {
+    await user.keyboard('{Enter}');
+  }
+  await user.keyboard(first);
+  act(() => {
+    vi.advanceTimersByTime(wait);
+  });
+  await user.keyboard(second);
+}
+
+test('components_015_a_letter_typed_within_a_second_of_the_last_adds_to_the_search_and_one_typed_a_second_after_starts_anew', async () => {
+  await typeApart(memberMenu(), true, 'r', 999, 'e');
+  expectOnRow('menuitem', 'Resend invite');
+
+  await typeApart(memberMenu(), true, 'r', 1000, 'e');
+  expectOnRow('menuitem', 'Edit role');
+});
+
 test('components_015_a_typed_letter_that_no_row_of_a_menu_starts_with_moves_nothing', async () => {
   draw(memberMenu());
   await userEvent.tab();
@@ -275,6 +302,14 @@ test('components_016_letters_typed_one_after_another_move_to_the_choice_whose_wo
   await userEvent.keyboard('nort');
 
   expectOnRow('option', 'Northwind');
+});
+
+test('components_016_a_letter_typed_within_a_second_of_the_last_adds_to_the_search_and_one_typed_a_second_after_starts_anew', async () => {
+  await typeApart(workspaceList(), false, 'n', 999, 'g');
+  expectOnRow('option', 'Nordic');
+
+  await typeApart(workspaceList(), false, 'n', 1000, 'g');
+  expectOnRow('option', 'Globex');
 });
 
 test('components_016_a_typed_letter_that_no_choice_starts_with_moves_nothing', async () => {

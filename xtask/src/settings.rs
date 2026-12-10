@@ -1,8 +1,8 @@
 //! The build's settings, `src-tauri/tauri.conf.json`, alone and with the settings of an
-//! installer's build merged into them, held to what the rules say of an installed build: the
-//! window's content policy (SEC-03), and where the app asks for updates (SEC-10). [`check`] says
-//! what it reads, and what it refuses of the policy of a build whose window loads its code from
-//! the development server, `app.security.devCsp`.
+//! installer's build merged into them, held to what the rules say of them: the window's content
+//! policy and the headers of its own files (SEC-03), the capabilities that grant the window
+//! commands (SEC-04), and where the app asks for updates (SEC-10). [`check`] says what it reads,
+//! and what it refuses of each.
 
 use std::fs;
 use std::path::Path;
@@ -19,6 +19,9 @@ const SETTINGS: &str = "src-tauri/tauri.conf.json";
 /// system: `tauri.<system>.conf.json`, and, where the features of Tauri's crates read those
 /// forms, `tauri.<system>.conf.json5` and `Tauri.<system>.toml`.
 const SYSTEMS: [&str; 5] = ["macos", "windows", "linux", "android", "ios"];
+
+/// The failure of settings that hold `app.security.capabilities`, as [`check`] says.
+const CAPABILITIES: &str = "`app.security.capabilities` is Tauri's setting of the capabilities that the app takes, which the check of the grants doesn't read: a capability of its list grants commands beside the files of `src-tauri/capabilities/`, and a list that isn't empty leaves out each capability of those files that it doesn't name, where the check reads every file of that directory as granted (SEC-04)";
 
 /// The one address that the content policy may name: Tauri's own way from the window's page to
 /// the shell on Windows, which leaves the app for no host.
@@ -52,9 +55,12 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// `localhost` or `127.0.0.1` with a port, and for `'unsafe-inline'` in `style-src`.
 ///
 /// It fails where `app.security` holds `headers`, Tauri's setting of the headers of the window's
-/// own files, and where it holds `capabilities`, Tauri's setting of capabilities, which grants
-/// commands beside the files of `src-tauri/capabilities/` that the check of the grants reads
-/// alone (`xtask/src/window.rs`, SEC-04).
+/// own files, and where it holds `capabilities`, Tauri's setting of the capabilities that the app
+/// takes, which the check of the grants (`xtask/src/window.rs`, SEC-04) doesn't read: each entry
+/// of its list is a capability, which grants commands beside the files of
+/// `src-tauri/capabilities/`, or the identifier of a capability of those files, and a list that
+/// isn't empty leaves out each capability of those files that it doesn't name, where the check of
+/// the grants reads every file of that directory as granted.
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing or is no list, where a key of `plugins.updater` that starts with `dangerous`
@@ -141,7 +147,7 @@ fn system_settings(root: &Path) -> Vec<Failure> {
         .map(|path| {
             Failure::file(
                 &path,
-                "settings of one system, which Tauri may merge into the build's on that system, and the check doesn't read (SEC-03, SEC-10)",
+                "settings of one system, which Tauri may merge into the build's on that system, and the check doesn't read (SEC-03, SEC-04, SEC-10)",
             )
         })
         .collect()
@@ -185,7 +191,7 @@ fn failures_of(settings: &Value) -> Vec<String> {
         fail("`app.security.headers` sets headers of the window's files beside the content policy (SEC-03)".into());
     }
     if settings["app"]["security"].get("capabilities").is_some() {
-        fail("`app.security.capabilities` grants commands beside the files of `src-tauri/capabilities/`, which the check of the grants reads alone (SEC-04)".into());
+        fail(CAPABILITIES.into());
     }
 
     let updater = &settings["plugins"]["updater"];

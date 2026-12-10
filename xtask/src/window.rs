@@ -1,11 +1,13 @@
 //! What the text of the two halves shows of the window's limits: that each command is granted
 //! by its name, in each place that names commands (SEC-04), and that the window's code sets no
-//! markup from a string (SEC-05). The grants are read in the files of `src-tauri/capabilities/`;
-//! the check of the settings (`settings.rs`) refuses the capabilities that Tauri's settings could
-//! hold beside them.
+//! markup from a string (SEC-05), in the files that [`check`] says. The grants are read in the
+//! files of `src-tauri/capabilities/`; the check of the settings (`settings.rs`) refuses
+//! `app.security.capabilities` in the build's settings, `src-tauri/tauri.conf.json`, alone and
+//! with the settings of an installer's build merged into them, as it says.
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use serde_json::Value;
@@ -26,19 +28,42 @@ const MARKUP_WORDS: [&str; 10] = [
     "eval(",
 ];
 
+/// The endings of the names of the files of script that the check of the markup refuses, whose
+/// lines it doesn't read: JavaScript's, and TypeScript's modules of ECMAScript and of CommonJS.
+const SCRIPTS: [&str; 6] = [".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
+
+/// The failure of a file whose name ends with one of [`SCRIPTS`].
+const NO_TYPESCRIPT: &str = "a file of script whose lines the check doesn't read: write the window's code in `.ts` or `.tsx` files (SEC-05)";
+
+/// Why the check fails on a file of `src-tauri/capabilities/` whose JSON is no object, or is an
+/// object that holds `capabilities`.
+const CAPABILITY_FORMS: &str = "the check reads a file of one capability alone, a JSON object that holds no `capabilities`, where Tauri also reads a list of capabilities from a file that holds a list, or an object that holds `capabilities` (SEC-04)";
+
 /// Checks the commands' names and the window's code, and gives each failure.
 ///
-/// For the commands it reads four texts, and fails where the four sets of `area|command` that
-/// they give differ: each string of a `const <AREA>_COMMANDS: &[&str] = &[...]` of
+/// For the commands it reads four places, and fails where the sets of `area|command` that they
+/// give differ: each string of a `const <AREA>_COMMANDS: &[&str] = &[...]` of
 /// `src-tauri/build.rs`; each path's last name in a `tauri::generate_handler![...]` of
-/// `src-tauri/src/<area>/mod.rs`; each permission `<area>:allow-<command>` of a file of
-/// `src-tauri/capabilities/`, with `-` read as `_`; and each `'plugin:<area>|<command>'` of
+/// `src-tauri/src/<area>/mod.rs`, for each entry `<area>` of `src-tauri/src` under which a
+/// `mod.rs` is there; each permission `<area>:allow-<command>` of the list `permissions` of a file
+/// of `src-tauri/capabilities/`, with `-` read as `_`; and each `'plugin:<area>|<command>'` of
 /// `src/shell/bridge.ts`. A permission that starts with `core:` is Tauri's own, and is no part
-/// of the sets. It also fails on a permission that holds no `:allow-`.
+/// of the sets.
+///
+/// It fails, too, on each place whose set it can't read, which it then leaves out of the
+/// comparison: where `src-tauri/build.rs` or `src/shell/bridge.ts` can't be read as text; where
+/// `src-tauri/src` or an entry of it can't be read, or a `mod.rs` that is there under an entry
+/// can't be read as text; and where `src-tauri/capabilities/` or an entry of it can't be read, or
+/// an entry of it can't be read as text, is no JSON, or holds JSON that is no object, or an object
+/// that holds `capabilities`: the check reads a file of one capability, where Tauri also reads a
+/// list of capabilities from a file that holds a list, or an object that holds `capabilities`. Of
+/// the files of `src-tauri/capabilities/` that it reads, it fails on each permission that is no
+/// text, and on each one that holds no `:allow-`.
 ///
 /// For the markup it fails on each line of a `.ts` or `.tsx` file under `src/` that holds one of
-/// [`MARKUP_WORDS`], on each directory under `src/`, and `src/` itself, that can't be read, and
-/// on each `.ts` or `.tsx` file under `src/` that can't be read or isn't UTF-8.
+/// [`MARKUP_WORDS`], on each directory under `src/`, and `src/` itself, that can't be read, on
+/// each `.ts` or `.tsx` file under `src/` that can't be read or isn't UTF-8, and on each file
+/// under `src/` whose name ends with one of [`SCRIPTS`].
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let sets = [
@@ -113,11 +138,17 @@ fn handled(root: &Path) -> Result<BTreeSet<String>, String> {
     let mut commands = BTreeSet::new();
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
-        let index = entry.path().join("mod.rs");
-        let Ok(text) = fs::read_to_string(&index) else {
-            continue;
-        };
         let area = entry.file_name().to_string_lossy().into_owned();
+        let text = match fs::read_to_string(entry.path().join("mod.rs")) {
+            Ok(text) => text,
+            // The entry is no directory, or holds no `mod.rs`.
+            Err(error)
+                if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
+            {
+                continue;
+            }
+            Err(error) => return Err(format!("{area}/mod.rs: {error}")),
+        };
         let opens = "tauri::generate_handler![";
         for (at, _) in text.match_indices(opens) {
             let rest = &text[at + opens.len()..];
@@ -146,6 +177,12 @@ fn granted(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>,
         let text = fs::read_to_string(&path).map_err(|error| format!("{name}: {error}"))?;
         let grants: Value =
             serde_json::from_str(&text).map_err(|error| format!("{name}: {error}"))?;
+        if grants
+            .as_object()
+            .is_none_or(|grants| grants.contains_key("capabilities"))
+        {
+            return Err(format!("{name}: {CAPABILITY_FORMS}"));
+        }
         for permission in grants["permissions"].as_array().into_iter().flatten() {
             let Some(permission) = permission.as_str() else {
                 failures.push(Failure::file(
@@ -183,8 +220,9 @@ fn sent(root: &Path) -> Result<BTreeSet<String>, String> {
 }
 
 /// Adds a failure for each line of a `.ts` or `.tsx` file under `directory` that holds a word of
-/// [`MARKUP_WORDS`], for each directory there, `directory` among them, that can't be read, and
-/// for each `.ts` or `.tsx` file there that can't be read or isn't UTF-8.
+/// [`MARKUP_WORDS`], for each directory there, `directory` among them, that can't be read, for
+/// each `.ts` or `.tsx` file there that can't be read or isn't UTF-8, and for each file there
+/// whose name ends with one of [`SCRIPTS`].
 fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -207,8 +245,11 @@ fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
                 continue;
             }
         };
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
         if path.is_dir() {
             markup(&path, root, failures);
+        } else if SCRIPTS.iter().any(|ending| name.ends_with(ending)) {
+            failures.push(Failure::file(&relative(&path, root), NO_TYPESCRIPT));
         } else if path
             .extension()
             .is_some_and(|extension| extension == "ts" || extension == "tsx")
@@ -247,163 +288,4 @@ fn relative(path: &Path, root: &Path) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixture::Tree;
-
-    /// A repository in which the four places name the commands that are given.
-    fn repository(built: &str, handled: &str, granted: &str, sent: &str) -> Tree {
-        let tree = Tree::empty();
-        tree.write(
-            "src-tauri/build.rs",
-            &format!("const SHELL_COMMANDS: &[&str] = &[{built}];\n"),
-        )
-        .write(
-            "src-tauri/src/shell/mod.rs",
-            &format!("fn plugin() {{ tauri::generate_handler![{handled}]; }}\n"),
-        )
-        .write(
-            "src-tauri/capabilities/main.json",
-            &format!("{{\"permissions\": [{granted}]}}"),
-        )
-        .write("src/shell/bridge.ts", sent);
-        tree
-    }
-
-    #[test]
-    fn sec_04_commands_that_each_place_names_pass() {
-        let tree = repository(
-            "\"log\", \"update_status\"",
-            "log::log, update::update_status,",
-            "\"core:event:allow-listen\", \"shell:allow-log\", \"shell:allow-update-status\"",
-            "invoke('plugin:shell|log'); invoke('plugin:shell|update_status');",
-        );
-
-        assert_eq!(check(tree.root()), Vec::new());
-    }
-
-    #[test]
-    fn sec_04_a_command_that_the_window_never_sends_fails() {
-        let tree = repository(
-            "\"log\", \"update_status\"",
-            "log::log, update::update_status",
-            "\"shell:allow-log\", \"shell:allow-update-status\"",
-            "invoke('plugin:shell|log');",
-        );
-
-        let failures = check(tree.root());
-
-        assert_eq!(failures.len(), 1, "{failures:?}");
-        assert!(failures[0].message.contains("shell|update_status"));
-    }
-
-    #[test]
-    fn sec_04_a_command_that_is_sent_and_not_granted_fails() {
-        let tree = repository("\"log\"", "log::log", "", "invoke('plugin:shell|log');");
-
-        assert_eq!(check(tree.root()).len(), 1);
-    }
-
-    #[test]
-    fn sec_04_a_grant_of_a_group_of_commands_fails() {
-        for group in [
-            "\"core:default\"",
-            "\"shell:default\"",
-            "\"core:event:default\"",
-            "{\"identifier\": \"shell:allow-log\"}",
-        ] {
-            let tree = repository("", "", group, "");
-            assert_eq!(check(tree.root()).len(), 1, "{group}");
-        }
-    }
-
-    #[test]
-    fn sec_05_a_line_that_sets_markup_from_a_string_fails() {
-        let tree = repository("", "", "", "");
-        tree.write(
-            "src/shell/page.ts",
-            "const a = 1;\nelement.innerHTML = name;\nnew Function(name)();\n",
-        );
-
-        let failures = check(tree.root());
-
-        assert_eq!(failures.len(), 2, "{failures:?}");
-        assert!(
-            failures[0]
-                .to_string()
-                .starts_with("src/shell/page.ts:2: `innerHTML`")
-        );
-        assert!(
-            failures[1]
-                .to_string()
-                .starts_with("src/shell/page.ts:3: `new Function`")
-        );
-    }
-
-    #[test]
-    fn sec_05_a_line_of_a_tsx_file_that_sets_markup_from_a_string_fails() {
-        let tree = repository("", "", "", "");
-        tree.write(
-            "src/components/a.tsx",
-            "const a = <p>{name}</p>;\nconst b = <div dangerouslySetInnerHTML={{ __html: name }} />;\n",
-        )
-        .write("src/components/b.jsx", "<div dangerouslySetInnerHTML={x} />;\n");
-
-        let failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
-
-        assert_eq!(
-            failures,
-            [
-                "src/components/a.tsx:2: `dangerouslySetInnerHTML` sets markup from a string, or runs one as code (SEC-05)"
-            ]
-        );
-    }
-
-    #[test]
-    fn sec_05_a_file_of_the_window_that_is_no_text_fails() {
-        let tree = repository("", "", "", "");
-        tree.write_bytes("src/shell/page.ts", b"element.innerHTML = name;\n\xff\n")
-            .write_bytes("src/shell/view.tsx", b"const a = <p />;\n\xff\n");
-
-        let mut failures: Vec<String> =
-            check(tree.root()).iter().map(ToString::to_string).collect();
-        failures.sort();
-
-        assert_eq!(failures.len(), 2, "{failures:?}");
-        for (failure, path) in failures
-            .iter()
-            .zip(["src/shell/page.ts", "src/shell/view.tsx"])
-        {
-            assert!(
-                failure.starts_with(&format!("{path}: can't be read as text: ")),
-                "{failures:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn sec_05_a_directory_of_the_window_that_cant_be_read_fails() {
-        let tree = repository("", "", "", "");
-        fs::remove_dir_all(tree.root().join("src")).expect("the directory is removed");
-
-        let failures = check(tree.root());
-
-        assert!(
-            failures.iter().any(|failure| failure
-                .to_string()
-                .starts_with("src: the directory can't be read: ")),
-            "{failures:?}"
-        );
-    }
-
-    #[test]
-    fn sec_05_a_line_that_sets_text_passes() {
-        let tree = repository("", "", "", "");
-        tree.write(
-            "src/shell/page.ts",
-            "element.textContent = name;\nelement.replaceChildren(other);\n",
-        );
-
-        assert_eq!(check(tree.root()), Vec::new());
-    }
-}
+mod tests;

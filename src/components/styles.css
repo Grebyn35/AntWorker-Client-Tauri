@@ -39,8 +39,9 @@
 @import "./css/table.css";
 @import "./css/tabs.css";
 @import "./css/scroll-shadow.css";
-/* The look of the parts that the kit adds with none of HeroUI's, which its stylesheet holds after
-   all of the others: the sidebar, the QR code, and the motion classes. */
+/* The look of the parts that the kit adds, which its stylesheet holds after all of the others:
+   the sidebar, which holds HeroUI's avatar, badge and tooltip, the QR code, and the motion
+   classes. */
 @import "./sidebar.css";
 @import "./qr-code.css";
 @import "./motion.css";

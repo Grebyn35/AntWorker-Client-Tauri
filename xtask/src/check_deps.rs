@@ -140,7 +140,7 @@ fn workspace(root: &Path, taken: &[String]) -> Vec<Failure> {
 }
 
 /// The dependencies that the tables of `tables` declare in `text`, the manifest at `path`, and a
-/// failure for each line of them that the check doesn't read.
+/// failure for each line that the check fails on, as the list below says.
 ///
 /// A line whose text, trimmed, starts with `[` starts a table, which goes on to the next such
 /// line. Its header is the line's text before its comment, if it holds one, as
@@ -158,10 +158,17 @@ fn workspace(root: &Path, taken: &[String]) -> Vec<Failure> {
 ///   it starts with `[[`, or whose table's name holds `[` or `]`, such as `[dependencies[]` or
 ///   `[]dependencies]`;
 /// - on a table whose name holds a part, between `.`, that ends with `dependencies` once it is
-///   trimmed and each `"` and `'` at its ends is cut, and that is none of [`TABLES`] and
-///   [`WORKSPACE_TABLE`], and no table of a target ([`target_table`]), such as
+///   trimmed and each `"` and `'` at its ends is cut ([`of_dependencies`]), and that is none of
+///   [`TABLES`] and [`WORKSPACE_TABLE`], and no table of a target ([`target_table`]), such as
 ///   `[target.x86_64-pc-windows-msvc.dependencies]`, `["dependencies"]` or
-///   `[dependencies.serde]`, whose dependencies the check doesn't read.
+///   `[dependencies.serde]`, whose dependencies the check doesn't read;
+/// - on a line outside a table of `tables`, and outside one of a target that is read as one of
+///   them, whose text, trimmed, is neither empty nor starts with `#`, and that holds a key that
+///   holds such a part ([`of_dependencies`]): a key is the text before an `=` of the line, from
+///   the `{`, `,` or `=` before it, or from the line's start. Such are `dependencies.serde = "1"`
+///   before the first table, `dependencies = { base64 = "0.23" }` under `[workspace]`, and
+///   `'cfg(windows)' = { dependencies = { x = "1" } }` under `[target]`, which Cargo reads as
+///   tables of dependencies.
 fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Failure>) {
     let mut dependencies = Vec::new();
     let mut failures = Vec::new();
@@ -172,21 +179,7 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
         let trimmed = line.trim();
         if trimmed.starts_with('[') {
             table = None;
-            let header = source::hash_comment_start(line)
-                .map_or(line, |at| &line[..at])
-                .trim();
-            let name = header
-                .strip_prefix("[[")
-                .map_or_else(
-                    || {
-                        header
-                            .strip_prefix('[')
-                            .and_then(|rest| rest.strip_suffix(']'))
-                    },
-                    |rest| rest.strip_suffix("]]"),
-                )
-                .map(str::trim);
-            let Some(name) = name.filter(|name| !name.contains(['[', ']'])) else {
+            let Some(name) = table_name(line) else {
                 failures.push(Failure::at(
                     path,
                     number,
@@ -196,12 +189,7 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
             };
             let known =
                 TABLES.contains(&name) || name == WORKSPACE_TABLE || target_table(name).is_some();
-            let of_dependencies = name.split('.').any(|part| {
-                part.trim()
-                    .trim_matches(|c| c == '"' || c == '\'')
-                    .ends_with("dependencies")
-            });
-            if of_dependencies && !known {
+            if of_dependencies(name) && !known {
                 failures.push(Failure::at(
                     path,
                     number,
@@ -216,12 +204,25 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
             table = kind.map(|kind| (name.to_owned(), kind.to_owned()));
             continue;
         }
-        let Some((table, kind)) = &table else {
-            continue;
-        };
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
+        let Some((table, kind)) = &table else {
+            let mut keys = trimmed.match_indices('=').map(|(at, _)| {
+                let before = &trimmed[..at];
+                before
+                    .rfind(['{', ',', '='])
+                    .map_or(before, |from| &before[from + 1..])
+            });
+            if keys.any(of_dependencies) {
+                failures.push(Failure::at(
+                    path,
+                    number,
+                    "a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+                ));
+            }
+            continue;
+        };
         let name = trimmed.split(['=', '.']).next().unwrap_or_default().trim();
         let is_name = !name.is_empty()
             && name
@@ -243,6 +244,36 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
         }
     }
     (dependencies, failures)
+}
+
+/// The name of the table that `line` starts, as [`declared`] reads it, or nothing where the line
+/// is one that it fails on as a table's line that it doesn't read.
+fn table_name(line: &str) -> Option<&str> {
+    let header = source::hash_comment_start(line)
+        .map_or(line, |at| &line[..at])
+        .trim();
+    header
+        .strip_prefix("[[")
+        .map_or_else(
+            || {
+                header
+                    .strip_prefix('[')
+                    .and_then(|rest| rest.strip_suffix(']'))
+            },
+            |rest| rest.strip_suffix("]]"),
+        )
+        .map(str::trim)
+        .filter(|name| !name.contains(['[', ']']))
+}
+
+/// Whether `name`, a table's name or a line's key, holds a part, between `.`, that ends with
+/// `dependencies` once it is trimmed and each `"` and `'` at its ends is cut.
+fn of_dependencies(name: &str) -> bool {
+    name.split('.').any(|part| {
+        part.trim()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .ends_with("dependencies")
+    })
 }
 
 /// The table of [`TABLES`] that a table of a target is read as, where `name` is the name of such

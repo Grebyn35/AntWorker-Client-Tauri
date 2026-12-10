@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
 import {
   AlertDialog,
   buttonVariants,
@@ -28,8 +28,13 @@ test('components_025_the_spinner_is_named_loading_where_a_screen_names_it_not', 
   expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
 });
 
-/** How a screen names a close button: by words of its own, by an element, or not at all. */
-type CloseName = { readonly 'aria-label'?: string; readonly 'aria-labelledby'?: string };
+/**
+ * How a screen names a close button: by words of its own, by an element, and then with a `title`,
+ * or not at all, with a `title` or none.
+ */
+type CloseName =
+  | { readonly 'aria-label'?: string; readonly 'aria-labelledby'?: never; readonly title?: string }
+  | { readonly 'aria-labelledby': string; readonly title: string };
 
 /** A dialog that a button opens, whose close button a screen names as `name` says. */
 function renameDialog(name: CloseName = {}) {
@@ -59,7 +64,7 @@ test('components_025_a_dialog_s_close_button_is_named_close_where_a_screen_names
   expect(screen.getByRole('button', { name: 'Close' })).toBeDefined();
   await expectAccessible(screen.getByRole('dialog', { name: 'Rename the workspace' }));
 
-  draw(renameDialog({ 'aria-labelledby': 'leave-renaming' }));
+  draw(renameDialog({ 'aria-labelledby': 'leave-renaming', title: 'Leave renaming' }));
   await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
   expect(screen.getByRole('button', { name: 'Leave renaming' })).toBeDefined();
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
@@ -98,7 +103,7 @@ test('components_025_a_confirmation_s_close_button_is_named_close_where_a_screen
   expect(screen.getByRole('button', { name: 'Close' })).toBeDefined();
   await expectAccessible(screen.getByRole('alertdialog', { name: 'Leave Acme?' }));
 
-  draw(leaveConfirmation({ 'aria-labelledby': 'stay-in-acme' }));
+  draw(leaveConfirmation({ 'aria-labelledby': 'stay-in-acme', title: 'Stay in Acme' }));
   await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
   expect(screen.getByRole('button', { name: 'Stay in Acme' })).toBeDefined();
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
@@ -123,10 +128,12 @@ test('components_025_a_key_s_symbol_has_the_key_s_name_as_its_title_where_a_scre
   const { root, redraw } = draw(
     <Kbd>
       <Kbd.Abbr keyValue="command" />
+      <Kbd.Abbr keyValue="shift" />
       <Kbd.Content>K</Kbd.Content>
     </Kbd>,
   );
   expect(screen.getByTitle('Command').textContent).toBe('⌘');
+  expect(screen.getByTitle('Shift').textContent).toBe('⇧');
   await expectAccessible(root);
 
   redraw(
@@ -136,6 +143,28 @@ test('components_025_a_key_s_symbol_has_the_key_s_name_as_its_title_where_a_scre
   );
   expect(screen.getByTitle('Command key').textContent).toBe('⌘');
   expect(screen.queryByTitle('Command')).toBeNull();
+});
+
+test('components_031_the_close_button_of_a_dialog_and_of_a_confirmation_carries_a_tooltip_of_its_title_or_else_of_its_name', async () => {
+  const dialogs = [
+    { page: renameDialog, opener: 'Rename', labelId: 'leave-renaming', labelWords: 'Leave renaming' },
+    { page: leaveConfirmation, opener: 'Leave', labelId: 'stay-in-acme', labelWords: 'Stay in Acme' },
+  ];
+  for (const { page, opener, labelId, labelWords } of dialogs) {
+    const cases: readonly [CloseName, string, string][] = [
+      [{}, 'Close', 'Close'],
+      [{ 'aria-label': 'Stop here' }, 'Stop here', 'Stop here'],
+      [{ title: 'Close and forget' }, 'Close', 'Close and forget'],
+      [{ 'aria-labelledby': labelId, title: 'Go back' }, labelWords, 'Go back'],
+    ];
+    for (const [name, buttonName, words] of cases) {
+      draw(page(name));
+      await tabTo(screen.getByRole('button', { name: opener }));
+      await userEvent.keyboard('{Enter}');
+      await tabTo(screen.getByRole('button', { name: buttonName }));
+      expect(tooltip(), `${opener} ${JSON.stringify(name)}`).toBe(words);
+    }
+  }
 });
 
 /** Tabs of a workspace's settings in a box that scrolls them, in a row or, where `column`, a column. */
@@ -166,6 +195,26 @@ test('components_025_the_buttons_that_scroll_a_row_of_tabs_are_named_for_the_way
 
   redraw(settingsTabs(true));
   expect(buttonNames()).toEqual(['Scroll tabs up', 'Scroll tabs down']);
+});
+
+test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of_its_name_and_stays_out_of_the_tab_order', async () => {
+  const { root, redraw } = draw(settingsTabs(false));
+  // A person's pointer has pressed the page before, as React Aria reads how the person moves.
+  await userEvent.click(root);
+  for (const [column, names] of [
+    [false, ['Scroll tabs left', 'Scroll tabs right']],
+    [true, ['Scroll tabs up', 'Scroll tabs down']],
+  ] as const) {
+    redraw(settingsTabs(column));
+    for (const name of names) {
+      const button = screen.getByRole('button', { name });
+      // The first tooltip shows after its delay, and each next one at once, as the pointer moves
+      // from control to control.
+      await userEvent.hover(button);
+      await waitFor(() => expect(tooltip()).toBe(name), { timeout: 2500 });
+      expect(button.getAttribute('tabindex')).toBe('-1');
+    }
+  }
 });
 
 test('components_025_a_toast_that_waits_shows_the_spinner_named_loading', async () => {
