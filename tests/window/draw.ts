@@ -1,9 +1,10 @@
 // What draws React's components in a window test.
 
 import { configure } from '@testing-library/dom';
-import { act, type ReactNode } from 'react';
+import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, vi } from 'vitest';
+import { WindowLocale } from '../../src/components';
 import { testPage } from './page';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
@@ -85,13 +86,17 @@ export interface Drawn {
   redraw(node: ReactNode): void;
 }
 
-/** Draws `node` in a page of the test's own, in place of what an earlier test drew. */
+/**
+ * Draws `node` in a page of the test's own, in place of what an earlier test drew, inside
+ * `WindowLocale`, as the window's composition file draws the window.
+ */
 export function draw(node: ReactNode): Drawn {
   act(() => drawn?.unmount());
   const { root } = testPage();
   const created = createRoot(root);
   drawn = created;
-  const redraw = (next: ReactNode): void => act(() => created.render(next));
+  const redraw = (next: ReactNode): void =>
+    act(() => created.render(createElement(WindowLocale, null, next)));
   redraw(node);
   return { root, redraw };
 }

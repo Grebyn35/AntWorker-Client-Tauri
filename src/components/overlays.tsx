@@ -1,17 +1,58 @@
-// The toasts, whose region is the client's beside what HeroUI's part gives: it sits at the bottom
-// right of the window (`Desk-01-Window.dc.html`), and takes no key of the app's own
-// (`Desk-02-Keyboard.dc.html`). The other overlays are HeroUI's parts as they are, which the
-// area's index file gives.
+// The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
+// right of the window (`Desk-01-Window.dc.html`), takes no key of the app's own
+// (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and the two
+// dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029). The other overlays
+// are HeroUI's parts as they are, which the area's index file gives.
 
-import { Toast as HeroToast, type ToastProviderProps } from '@heroui/react';
+import {
+  type AlertDialogCloseTriggerProps,
+  AlertDialog as HeroAlertDialog,
+  Modal as HeroModal,
+  Toast as HeroToast,
+  type ModalCloseTriggerProps,
+  type ToastProviderProps,
+} from '@heroui/react';
+import { Spinner } from './spinner';
+import { say } from './words';
+
+/** What the region gives the function that draws each of its toasts. */
+type QueuedToast = Parameters<Extract<ToastProviderProps['children'], (...args: never[]) => unknown>>[0];
+
+/**
+ * A toast of the region's queue, as HeroUI's region draws one where it is given nothing to draw,
+ * but with the area's spinner in the place of HeroUI's while the toast waits (COMPONENTS-025).
+ */
+function queuedToast({ toast }: QueuedToast) {
+  const { actionProps, description, indicator, isLoading, title, variant } = toast.content;
+  return (
+    <HeroToast toast={toast} variant={variant}>
+      {indicator === null ? null : (
+        <HeroToast.Indicator variant={variant}>
+          {isLoading ? <Spinner color="current" size="sm" /> : indicator}
+        </HeroToast.Indicator>
+      )}
+      <HeroToast.Content>
+        {title ? <HeroToast.Title>{title}</HeroToast.Title> : null}
+        {description ? <HeroToast.Description>{description}</HeroToast.Description> : null}
+      </HeroToast.Content>
+      {actionProps?.children ? <HeroToast.ActionButton {...actionProps} /> : null}
+      <HeroToast.CloseButton />
+    </HeroToast>
+  );
+}
 
 /**
  * The region that holds the toasts, mounted once: at the bottom right of the window, over
  * everything else, and with no key that moves focus to it, where HeroUI's has Alt and T
- * (COMPONENTS-018).
+ * (COMPONENTS-018). It draws each toast as `queuedToast` does, where a screen gives it no
+ * `children`.
  */
-function ToastProvider(props: ToastProviderProps) {
-  return <HeroToast.Provider placement="bottom end" hotkey={[]} {...props} />;
+function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps) {
+  return (
+    <HeroToast.Provider placement="bottom end" hotkey={[]} {...props}>
+      {children}
+    </HeroToast.Provider>
+  );
 }
 
 /** A toast, with the parts of HeroUI's, but for the region, which is `ToastProvider`. */
@@ -27,3 +68,53 @@ Toast.ActionButton = HeroToast.ActionButton;
 Toast.CloseButton = HeroToast.CloseButton;
 Toast.Queue = HeroToast.Queue;
 Toast.toast = HeroToast.toast;
+
+/**
+ * The name of a dialog's close button: the area's `Close`, where a screen names the button by no
+ * element of its own, as HeroUI's close button is named `Close` then (COMPONENTS-025).
+ */
+function closeName(labelledBy: string | undefined): { readonly 'aria-label'?: string } {
+  return labelledBy === undefined ? { 'aria-label': say.close } : {};
+}
+
+/** The button that closes a dialog, named in the area's words where a screen names it not. */
+function ModalCloseTrigger(props: ModalCloseTriggerProps) {
+  return <HeroModal.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />;
+}
+
+/** A dialog in the window, as HeroUI's parts draw it, with `ModalCloseTrigger`. */
+export function Modal(props: Parameters<typeof HeroModal>[0]) {
+  return <HeroModal {...props} />;
+}
+Modal.Root = Modal;
+Modal.Trigger = HeroModal.Trigger;
+Modal.Backdrop = HeroModal.Backdrop;
+Modal.Container = HeroModal.Container;
+Modal.Dialog = HeroModal.Dialog;
+Modal.Header = HeroModal.Header;
+Modal.Icon = HeroModal.Icon;
+Modal.Heading = HeroModal.Heading;
+Modal.Body = HeroModal.Body;
+Modal.Footer = HeroModal.Footer;
+Modal.CloseTrigger = ModalCloseTrigger;
+
+/** The button that closes a confirmation, named in the area's words where a screen names it not. */
+function AlertDialogCloseTrigger(props: AlertDialogCloseTriggerProps) {
+  return <HeroAlertDialog.CloseTrigger {...closeName(props['aria-labelledby'])} {...props} />;
+}
+
+/** A confirmation, as HeroUI's parts draw it, with `AlertDialogCloseTrigger`. */
+export function AlertDialog(props: Parameters<typeof HeroAlertDialog>[0]) {
+  return <HeroAlertDialog {...props} />;
+}
+AlertDialog.Root = AlertDialog;
+AlertDialog.Trigger = HeroAlertDialog.Trigger;
+AlertDialog.Backdrop = HeroAlertDialog.Backdrop;
+AlertDialog.Container = HeroAlertDialog.Container;
+AlertDialog.Dialog = HeroAlertDialog.Dialog;
+AlertDialog.Header = HeroAlertDialog.Header;
+AlertDialog.Heading = HeroAlertDialog.Heading;
+AlertDialog.Body = HeroAlertDialog.Body;
+AlertDialog.Footer = HeroAlertDialog.Footer;
+AlertDialog.Icon = HeroAlertDialog.Icon;
+AlertDialog.CloseTrigger = AlertDialogCloseTrigger;

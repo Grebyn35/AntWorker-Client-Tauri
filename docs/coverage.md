@@ -40,7 +40,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | 2.3 Seizures and physical reactions | UI-09 |
 | 2.4 Navigable | UI-10: the order of focus, its ring, and where it starts. SHELL-001: the window's title |
 | 2.5 Input modalities | UI-10: nothing works by pointer alone. The size of what a pointer presses: step 4 |
-| 3.1 Readable | UI-03 and ADR-0024: the window's words, in English, kept apart from its code |
+| 3.1 Readable | UI-03, ADR-0024 and ADR-0029: the window's words, in English, kept apart from its code, and those that React Aria writes itself, in the window's language |
 | 3.2 Predictable | UI-02 and UI-05: one component and one surface for each kind of thing. The window's frame, which the `navigation` area holds |
 | 3.3 Input assistance | UI-05: what the API refused is said beside its field. UI-07: a confirmation. `Desk-02-Keyboard.dc.html`: a code is pasted into its six boxes at once |
 | 4.1 Compatible | UI-10: what appears by itself is announced, as an alert or as a status. UI-11: the automated check of each state that a window test draws |
@@ -155,7 +155,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What is done with the repository | OPS-01, ADR-0022, [The tasks](operations/ci.md#the-tasks), and [With the repository](plan.md#with-the-repository) for what isn't built yet |
 | What a product sets once: its name, its identifier, its icon and the key of its updates | OPS-04, OPS-05, [the guide to starting a product](guides/starting-a-product.md) |
 | A product's look | ADR-0014, UI-01 |
-| A product's language | ADR-0024, UI-03, and [The language](guides/starting-a-product.md#the-language) |
+| A product's language | ADR-0024, ADR-0029, UI-03, and [The language](guides/starting-a-product.md#the-language) |
 | A product's API, and the address that its builds send to | The plan's line The API's address of [With the repository](plan.md#with-the-repository): step 5 |
 | Adding an area | The plan's line Adding an area of [With the repository](plan.md#with-the-repository): step 6 |
 | A part of the client that a product leaves out | ADR-0010: a screen follows the API's capabilities, and no part is removed |

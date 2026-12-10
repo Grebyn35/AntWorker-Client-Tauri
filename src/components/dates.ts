@@ -24,7 +24,7 @@ export function followRegion(region: string | null): void {
   locale = region === null ? language : `${language}-${region}`;
 }
 
-/** The locale that `formatDate` writes in, in which the date field writes its parts too. */
+/** The locale that `formatDate` writes in, in which `WindowLocale` has React Aria's parts write too. */
 export function dateLocale(): string {
   return locale;
 }

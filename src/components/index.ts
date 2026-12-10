@@ -7,31 +7,26 @@
 import './styles.css';
 
 // The components that the kit adds on HeroUI's parts, which are those parts as they are, but for
-// those that `fields.tsx` and `overlays.tsx` write over.
+// those that the area writes over, which come from the files below.
 export {
   Alert,
-  AlertDialog,
   Avatar,
   Checkbox,
+  DateField,
   Description,
   Dropdown,
-  EmptyState,
   Header,
   Input,
   InputGroup,
   InputOTP,
-  Kbd,
   Label,
   Link,
   ListBox,
-  Modal,
   Popover,
   Radio,
   SearchField,
   Skeleton,
-  Spinner,
   Table,
-  Tabs,
   TextField,
   Tooltip,
   toast,
@@ -39,12 +34,17 @@ export {
 export { Button, type ButtonProps, buttonVariants } from './button';
 export { Chip, type ChipProps } from './chip';
 export { followRegion, formatDate } from './dates';
-export { DateField, FieldError, RadioGroup } from './fields';
+export { EmptyState, type EmptyStateProps } from './empty-state';
+export { FieldError, RadioGroup } from './fields';
 export { type Icon, type IconName, Icons } from './icons';
+export { Kbd, type KbdProps } from './kbd';
 export { language, words } from './language';
-export { Toast } from './overlays';
+export { WindowLocale } from './locale';
+export { AlertDialog, Modal, Toast } from './overlays';
 export { QrCode } from './qr-code';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
 export { Sidebar } from './sidebar';
+export { Spinner, type SpinnerProps } from './spinner';
 export { StatusPill } from './status-pill';
 export { Switch, type SwitchProps } from './switch';
+export { Tabs } from './tabs';

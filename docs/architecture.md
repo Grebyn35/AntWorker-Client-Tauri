@@ -191,8 +191,8 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The answers to the general refusals | The areas that UI-06 names, which the composition file of each half joins to the code that sends requests (ARCH-12) | The area that UI-06 names for each |
 | The components, the kit's tokens and the motion classes | `src/components/` (UI-01, UI-02, UI-09) | `components` |
 | What the tests of more than one area share, such as the stand-ins | The directories of support that [Tests](#tests) names | None: TEST-03 and TEST-07 hold it |
-| Dates and times, and how far off a time is | `src/components/`, the one function of UI-12, and the device's region in `src-tauri/src/shell/`, which reads it of the system, and which reaches the function through the window's composition file (ARCH-12) | `components`, and `shell` for the region |
-| The words of the window | `src/components/`, the one function of UI-03, and each area's words in its directory | `components` for the function, and each area for its words |
+| Dates and times, and how far off a time is | `src/components/`, the one function of UI-12, and the device's region in `src-tauri/src/shell/`, which reads it of the system, and which reaches the function through the window's composition file before the file draws the window (ARCH-12) | `components`, and `shell` for the region |
+| The words of the window | `src/components/`, the one function of UI-03, and each area's words in its directory. `WindowLocale`, in `src/components/`, in which the window's composition file draws everything, gives React Aria's parts the locale of the one function of UI-12, for the words that React Aria writes itself (ADR-0029) | `components` for the function and `WindowLocale`, and each area for its words |
 
 ## Tests
 

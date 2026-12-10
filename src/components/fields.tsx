@@ -1,18 +1,14 @@
 // The fields whose behavior is the client's beside what HeroUI's parts give: the error of a
-// field, which says its words as an alert (UI-10), the group of radios, in which a typed letter
-// jumps (UI-10), and the date field, which writes its parts in the order of the device's region
-// (UI-12). The other fields are HeroUI's parts as they are, which the area's index file gives.
+// field, which says its words as an alert (UI-10), and the group of radios, in which a typed
+// letter jumps (UI-10). The other fields are HeroUI's parts as they are, which the area's index
+// file gives.
 
 import {
-  type DateFieldProps,
   type FieldErrorProps,
-  DateField as HeroDateField,
   FieldError as HeroFieldError,
   RadioGroup as HeroRadioGroup,
   type RadioGroupProps,
 } from '@heroui/react';
-import { type DateValue, I18nProvider } from 'react-aria-components';
-import { dateLocale } from './dates';
 
 /**
  * The words of a field's error, which the field shows while it is invalid, as an alert, so that
@@ -60,23 +56,3 @@ function takeLetters(group: HTMLDivElement): () => void {
 export function RadioGroup(props: Omit<RadioGroupProps, 'ref'>) {
   return <HeroRadioGroup ref={takeLetters} {...props} />;
 }
-
-/**
- * A date field, whose parts stand in the order, and with the marks between them, that the
- * device's region gives, as `formatDate` writes a date (COMPONENTS-012). Its parts are HeroUI's:
- * `DateField.Group`, `DateField.Input` and the others.
- */
-export function DateField<T extends DateValue>(props: DateFieldProps<T>) {
-  return (
-    <I18nProvider locale={dateLocale()}>
-      <HeroDateField {...props} />
-    </I18nProvider>
-  );
-}
-DateField.Root = DateField;
-DateField.Group = HeroDateField.Group;
-DateField.Input = HeroDateField.Input;
-DateField.InputContainer = HeroDateField.InputContainer;
-DateField.Segment = HeroDateField.Segment;
-DateField.Prefix = HeroDateField.Prefix;
-DateField.Suffix = HeroDateField.Suffix;
