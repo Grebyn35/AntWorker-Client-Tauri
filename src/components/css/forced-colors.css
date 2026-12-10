@@ -79,6 +79,9 @@
     background: Highlight;
     color: HighlightText;
   }
+  .table__row[data-selected="true"] .table__cell:first-child {
+    background-image: none;
+  }
   .table__row[data-selected="true"]:is(:focus-visible, [data-focus-visible="true"]),
   .table__row[data-selected="true"] .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
     outline-color: HighlightText;

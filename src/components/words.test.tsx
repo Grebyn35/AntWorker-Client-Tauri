@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import { expectAccessible, moveClock, pointerWithClock, tabTo, tooltip } from '../../tests/window/page';
 import {
   AlertDialog,
   buttonVariants,
@@ -199,11 +199,8 @@ test('components_025_the_buttons_that_scroll_a_row_of_tabs_are_named_for_the_way
 });
 
 test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of_its_name_under_the_pointer', async () => {
-  vi.useFakeTimers();
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { root, redraw } = draw(settingsTabs(false));
-  // A person's pointer has pressed the page before, as React Aria reads how the person moves.
-  await user.click(root);
+  const user = await pointerWithClock(root);
   for (const [column, names] of [
     [false, ['Scroll tabs left', 'Scroll tabs right']],
     [true, ['Scroll tabs up', 'Scroll tabs down']],
@@ -212,14 +209,10 @@ test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of
     for (const name of names) {
       const button = screen.getByRole('button', { name });
       await user.hover(button);
-      act(() => {
-        vi.advanceTimersByTime(1500);
-      });
+      moveClock(1500);
       expect(tooltip()).toBe(name);
       await user.unhover(button);
-      act(() => {
-        vi.advanceTimersByTime(1500);
-      });
+      moveClock(1500);
       expect(tooltip()).toBeNull();
     }
   }
@@ -258,16 +251,12 @@ function memberSearch() {
 }
 
 test('components_031_the_button_that_clears_a_search_field_carries_a_tooltip_of_its_name_under_the_pointer_and_tab_reaches_it_not', async () => {
-  vi.useFakeTimers();
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { root } = draw(memberSearch());
-  await user.click(root);
+  const user = await pointerWithClock(root);
   const clear = screen.getByRole('button', { name: 'Clear search' });
 
   await user.hover(clear);
-  act(() => {
-    vi.advanceTimersByTime(1500);
-  });
+  moveClock(1500);
   expect(tooltip()).toBe('Clear search');
 
   const reached: (Element | null)[] = [];

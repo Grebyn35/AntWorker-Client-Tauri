@@ -1,9 +1,9 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, pointerWithClock } from '../../tests/window/page';
 import {
   Button,
   buttonVariants,
@@ -206,22 +206,31 @@ test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words
   expectOnRow('menuitem', 'Remove from workspace');
 });
 
+test('components_015_a_letter_with_which_the_letters_typed_start_no_row_moves_nothing_and_the_next_starts_anew', async () => {
+  draw(memberMenu());
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+
+  await userEvent.keyboard('rx');
+  expectOnRow('menuitem', 'Resend invite');
+
+  await userEvent.keyboard('c');
+  expectOnRow('menuitem', 'Copy email');
+});
+
 /**
  * Opens `page`'s menu or list by the keys, then types `first`, moves the clock by `wait`
  * milliseconds, and types `second`, as a person does, with the clock in the test's hands.
  */
 async function typeApart(page: ReactNode, opens: boolean, first: string, wait: number, second: string) {
-  vi.useFakeTimers();
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const user = personWithClock();
   draw(page);
   await user.tab();
   if (opens) {
     await user.keyboard('{Enter}');
   }
   await user.keyboard(first);
-  act(() => {
-    vi.advanceTimersByTime(wait);
-  });
+  moveClock(wait);
   await user.keyboard(second);
 }
 
@@ -300,6 +309,17 @@ test('components_016_letters_typed_one_after_another_move_to_the_choice_whose_wo
   expectOnRow('option', 'Northwind');
 });
 
+test('components_016_a_letter_with_which_the_letters_typed_start_no_choice_moves_nothing_and_the_next_starts_anew', async () => {
+  draw(workspaceList());
+  await userEvent.tab();
+
+  await userEvent.keyboard('nx');
+  expectOnRow('option', 'Nordic');
+
+  await userEvent.keyboard('a');
+  expectOnRow('option', 'Acme Labs');
+});
+
 test('components_016_a_letter_typed_within_a_second_of_the_last_adds_to_the_search_and_one_typed_a_second_after_starts_anew', async () => {
   await typeApart(workspaceList(), false, 'n', 999, 'g');
   expectOnRow('option', 'Nordic');
@@ -330,21 +350,14 @@ function copyLink() {
 }
 
 test('components_017_a_tooltip_shows_1_5_seconds_after_the_pointer_comes_over_its_control', async () => {
-  vi.useFakeTimers();
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { root } = draw(copyLink());
-  // A person's pointer has pressed the page before, as React Aria reads how the person moves.
-  await user.click(root);
+  const user = await pointerWithClock(root);
 
   await user.hover(screen.getByRole('button', { name: 'Copy link' }));
-  act(() => {
-    vi.advanceTimersByTime(1499);
-  });
+  moveClock(1499);
   expect(screen.queryByRole('tooltip')).toBeNull();
 
-  act(() => {
-    vi.advanceTimersByTime(1);
-  });
+  moveClock(1);
   expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
 });
 

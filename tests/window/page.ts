@@ -1,11 +1,12 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
-// check that each drawn state passes (UI-11), and how a test walks the page by its keys and reads
-// the tooltip that shows.
+// check that each drawn state passes (UI-11), how a test walks the page by its keys and reads the
+// tooltip that shows, and the person whose clock the test moves (TEST-05).
 
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { expect } from 'vitest';
+import { act } from 'react';
+import { expect, vi } from 'vitest';
 
 /** A page of a test's own: the element that the app is drawn in, and the page that holds it. */
 export interface TestPage {
@@ -42,7 +43,7 @@ export async function expectAccessible(element: Element): Promise<void> {
   }
 }
 
-/** Presses Tab until `control` has focus, as a person walks the page, and fails where it never does. */
+/** Presses Tab until `control` has focus, as a person walks the page, and fails where it hasn't after 10 presses. */
 export async function tabTo(control: HTMLElement): Promise<void> {
   for (let stop = 0; stop < 10 && document.activeElement !== control; stop += 1) {
     await userEvent.tab();
@@ -57,4 +58,30 @@ export async function tabTo(control: HTMLElement): Promise<void> {
  */
 export function tooltip(): string | null {
   return screen.queryByRole('tooltip', { hidden: true })?.textContent ?? null;
+}
+
+/**
+ * A person at the page, whose clock the test moves, as TEST-05 asks where the code counts time:
+ * the page's timers wait until `moveClock` moves them.
+ */
+export function personWithClock(): ReturnType<typeof userEvent.setup> {
+  vi.useFakeTimers();
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/**
+ * A person as `personWithClock` gives one, whose pointer has pressed `root` before, as React Aria
+ * reads how the person moves.
+ */
+export async function pointerWithClock(root: Element): Promise<ReturnType<typeof userEvent.setup>> {
+  const person = personWithClock();
+  await person.click(root);
+  return person;
+}
+
+/** Moves the page's clock by `milliseconds`. */
+export function moveClock(milliseconds: number): void {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
 }
