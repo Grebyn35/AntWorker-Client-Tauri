@@ -1,6 +1,12 @@
 use super::*;
 use crate::fixture::{Tree, owned};
 
+/// The build's settings.
+const BUILD_SETTINGS: &str = "src-tauri/tauri.conf.json";
+
+/// The settings that the app tests' builds take.
+const APP_TEST_SETTINGS: &str = "tests/app/tauri.conf.json";
+
 fn named(name: &str, identifier: &str, updates: &str) -> Result<Names, String> {
     names(&owned(&[name, identifier, updates]))
 }
@@ -146,8 +152,8 @@ const TEST_SETTINGS_TEXT: &str = "{\n  \"identifier\": \"example.old.product.tes
 /// A tree that holds the two files of settings, [`SETTINGS_TEXT`] and [`TEST_SETTINGS_TEXT`].
 fn settings() -> Tree {
     let tree = Tree::empty();
-    tree.write(SETTINGS, SETTINGS_TEXT)
-        .write(TEST_SETTINGS, TEST_SETTINGS_TEXT);
+    tree.write(BUILD_SETTINGS, SETTINGS_TEXT)
+        .write(APP_TEST_SETTINGS, TEST_SETTINGS_TEXT);
     tree
 }
 
@@ -209,15 +215,15 @@ fn ops_04_the_task_writes_both_files_of_settings_and_no_other() {
     )
     .expect("the product is renamed");
 
-    let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
+    let settings = fs::read_to_string(tree.root().join(BUILD_SETTINGS)).expect("the settings");
     assert!(settings.contains("\"identifier\": \"com.acme.notes\""));
     assert_eq!(
-        fs::read_to_string(tree.root().join(TEST_SETTINGS)).expect("the tests' settings"),
+        fs::read_to_string(tree.root().join(APP_TEST_SETTINGS)).expect("the tests' settings"),
         "{\n  \"identifier\": \"com.acme.notes.test\"\n}\n"
     );
     assert_eq!(
         walk::files(tree.root()).expect("the tree's files"),
-        [SETTINGS, TEST_SETTINGS]
+        [BUILD_SETTINGS, APP_TEST_SETTINGS]
     );
 }
 
@@ -225,7 +231,7 @@ fn ops_04_the_task_writes_both_files_of_settings_and_no_other() {
 fn ops_04_a_refused_name_changes_no_file() {
     let tree = settings();
     // The tests' settings hold no identifier, so the task can't set it.
-    tree.write(TEST_SETTINGS, "{}\n");
+    tree.write(APP_TEST_SETTINGS, "{}\n");
 
     assert!(run(tree.root(), &owned(&["Acme", "com.acme.app", "acme/notes"])).is_err());
     assert!(
@@ -237,11 +243,11 @@ fn ops_04_a_refused_name_changes_no_file() {
     );
 
     assert_eq!(
-        fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings"),
+        fs::read_to_string(tree.root().join(BUILD_SETTINGS)).expect("the settings"),
         SETTINGS_TEXT
     );
     assert_eq!(
-        fs::read_to_string(tree.root().join(TEST_SETTINGS)).expect("the tests' settings"),
+        fs::read_to_string(tree.root().join(APP_TEST_SETTINGS)).expect("the tests' settings"),
         "{}\n"
     );
 }
@@ -273,7 +279,7 @@ fn ops_04_a_checkout_in_which_a_tag_names_a_release_is_not_renamed() {
 
         assert!(refused.contains("has released v"), "{refused}");
         assert_eq!(
-            fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings"),
+            fs::read_to_string(tree.root().join(BUILD_SETTINGS)).expect("the settings"),
             SETTINGS_TEXT
         );
     }
@@ -287,7 +293,7 @@ fn ops_04_a_checkout_whose_tags_name_no_release_is_renamed() {
 
         run(tree.root(), &acme).expect("the product is renamed");
 
-        let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
+        let settings = fs::read_to_string(tree.root().join(BUILD_SETTINGS)).expect("the settings");
         assert!(settings.contains("\"productName\": \"Acme Notes\""));
     }
 }
@@ -303,6 +309,6 @@ fn ops_04_a_checkout_with_no_commit_yet_is_renamed() {
     )
     .expect("the product is renamed");
 
-    let settings = fs::read_to_string(tree.root().join(SETTINGS)).expect("the settings");
+    let settings = fs::read_to_string(tree.root().join(BUILD_SETTINGS)).expect("the settings");
     assert!(settings.contains("\"productName\": \"Acme Notes\""));
 }

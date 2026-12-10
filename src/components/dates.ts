@@ -35,9 +35,10 @@ type DateForm = 'date' | 'dateTime' | 'until';
 /**
  * Writes `at` in `form`, in the device's time zone: with the region `SE`, its day as
  * `3 Dec 2026`, its day and its time as the webview's `Intl` joins them, as `3 Dec 2026, 14:02`
- * where the window tests run, and how far off it is as `in 6 days`. How far off reads in minutes while it is, rounded up to a whole minute, under 60 of
- * them, in hours while it is, rounded up to a whole hour, under 24 of them, and in days, rounded
- * up to a whole day, from there, and never less than 1 minute.
+ * where the window tests run, and how far off it is as `in 6 days`. How far off reads in minutes
+ * while it is, rounded up to a whole minute, under 60 of them, in hours while it is, rounded up
+ * to a whole hour, under 24 of them, and in days, rounded up to a whole day, from there, and
+ * never less than 1 minute.
  */
 export function formatDate(at: Date, form: DateForm): string {
   switch (form) {

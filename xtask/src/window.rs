@@ -1,14 +1,16 @@
 //! What the text of the two halves shows of the window's limits: that each command is granted
 //! by its name, in each place that names commands (SEC-04), and that the window's code sets no
 //! markup from a string (SEC-05), in the files that [`check`] says. The grants are read in the
-//! files of `src-tauri/capabilities/`; the check of the settings (`settings.rs`) refuses
-//! `app.security.capabilities` in the build's settings, `src-tauri/tauri.conf.json`, alone and
-//! with the settings of an installer's build merged into them, as it says.
+//! files of `src-tauri/capabilities/`, and [`check`] refuses the other places of the shell's
+//! code that it names, which register commands, add a capability, or set where the capabilities
+//! are read; the check of the settings (`settings.rs`) refuses `app.security.capabilities` in the
+//! build's settings, `src-tauri/tauri.conf.json`, alone and with the settings of an installer's
+//! build merged into them, as it says.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -29,8 +31,26 @@ const MARKUP_WORDS: [&str; 10] = [
 ];
 
 /// The endings of the names of the files of script that the check of the markup refuses, whose
-/// lines it doesn't read: JavaScript's, and TypeScript's modules of ECMAScript and of CommonJS.
+/// lines it doesn't read: JavaScript's, and TypeScript's modules of ECMAScript and of CommonJS. A
+/// name's ending is compared with them in lowercase.
 const SCRIPTS: [&str; 6] = [".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
+
+/// The texts of the shell's code that register commands or make their handler: the name of
+/// `invoke_handler`, which `tauri::Builder` and `tauri::plugin::Builder` have, and Tauri's macro
+/// that makes the handler that it takes.
+const REGISTERS: [&str; 2] = ["invoke_handler", "generate_handler!"];
+
+/// What opens the list of commands that the check reads in an area's `mod.rs`, which follows
+/// each `invoke_handler` there and its `(`.
+const HANDLER: &str = "tauri::generate_handler![";
+
+/// The setting of `tauri_build::Attributes` that holds a pattern of paths, from which the source
+/// of tauri-build 2.8.0 parses the capabilities in place of `./capabilities/**/*`.
+const CAPABILITIES_PATTERN: &str = "capabilities_path_pattern";
+
+/// The function of the `Manager` of tauri 2.13.0 that adds a capability to the app's while it
+/// runs, as its source has it.
+const ADD_CAPABILITY: &str = "add_capability";
 
 /// The failure of a file whose name ends with one of [`SCRIPTS`].
 const NO_TYPESCRIPT: &str = "a file of script whose lines the check doesn't read: write the window's code in `.ts` or `.tsx` files (SEC-05)";
@@ -44,31 +64,41 @@ const CAPABILITY_FORMS: &str = "the check reads a file of one capability alone, 
 /// For the commands it reads four places, and fails where the sets of `area|command` that they
 /// give differ: each string of a `const <AREA>_COMMANDS: &[&str] = &[...]` of
 /// `src-tauri/build.rs`; each path's last name in a `tauri::generate_handler![...]` of
-/// `src-tauri/src/<area>/mod.rs`, for each entry `<area>` of `src-tauri/src` under which a
-/// `mod.rs` is there; each permission `<area>:allow-<command>` of the list `permissions` of a file
-/// of `src-tauri/capabilities/`, with `-` read as `_`; and each `'plugin:<area>|<command>'` of
-/// `src/shell/bridge.ts`. A permission that starts with `core:` is Tauri's own, and is no part
-/// of the sets.
+/// `src-tauri/src/<area>/mod.rs`, an area's `mod.rs`, for each entry `<area>` of `src-tauri/src`
+/// under which a `mod.rs` is there; each permission `<area>:allow-<command>` of the list
+/// `permissions` of a file of `src-tauri/capabilities/`, with `-` read as `_`; and each
+/// `'plugin:<area>|<command>'` of `src/shell/bridge.ts`. A permission that starts with `core:` is
+/// Tauri's own, and is no part of the sets.
 ///
 /// It fails, too, on each place whose set it can't read, which it then leaves out of the
 /// comparison: where `src-tauri/build.rs` or `src/shell/bridge.ts` can't be read as text; where
-/// `src-tauri/src` or an entry of it can't be read, or a `mod.rs` that is there under an entry
-/// can't be read as text; and where `src-tauri/capabilities/` or an entry of it can't be read, or
-/// an entry of it can't be read as text, is no JSON, or holds JSON that is no object, or an object
-/// that holds `capabilities`: the check reads a file of one capability, where Tauri also reads a
-/// list of capabilities from a file that holds a list, or an object that holds `capabilities`. Of
-/// the files of `src-tauri/capabilities/` that it reads, it fails on each permission that is no
-/// text, and on each one that holds no `:allow-`.
+/// `src-tauri/src` or an entry of it can't be read, or an area's `mod.rs` can't be read as text,
+/// or holds an `invoke_handler` that `(` and [`HANDLER`] don't follow, with no more than
+/// whitespace between them ([`handlers_read`]), whose commands the check doesn't read; and where
+/// `src-tauri/capabilities/` or an entry of it can't be read, or an entry of it can't be read as
+/// text, is no JSON, or holds JSON that is no object, or an object that holds `capabilities`: the
+/// check reads a file of one capability, where Tauri also reads a list of capabilities from a
+/// file that holds a list, or an object that holds `capabilities`. Of the files of
+/// `src-tauri/capabilities/` that it reads, it fails on each permission that is no text, and on
+/// each one that holds no `:allow-`.
 ///
-/// For the markup it fails on each line of a `.ts` or `.tsx` file under `src/` that holds one of
-/// [`MARKUP_WORDS`], on each directory under `src/`, and `src/` itself, that can't be read, on
-/// each `.ts` or `.tsx` file under `src/` that can't be read or isn't UTF-8, and on each file
-/// under `src/` whose name ends with one of [`SCRIPTS`].
+/// It fails, too, where `src-tauri/build.rs` holds [`CAPABILITIES_PATTERN`], whose capabilities
+/// the check doesn't read. Where it read the set of `src-tauri/src`, it fails on each directory
+/// under it that can't be read, and, of the files under it, at any depth: on each one that can't
+/// be read as text; on each one but an area's `mod.rs` whose text holds a text of [`REGISTERS`],
+/// such as an `invoke_handler` in `src-tauri/src/lib.rs`, whose commands the check doesn't read;
+/// and on each one whose text holds [`ADD_CAPABILITY`], whose capability the check doesn't read.
+///
+/// For the markup it reads each file under `src/` whose name ends with `.ts` or `.tsx`, in any
+/// case, such as `a.TS`, and fails on each line of it that holds one of [`MARKUP_WORDS`], and on
+/// each such file that can't be read or isn't UTF-8. It fails, too, on each directory under
+/// `src/`, and `src/` itself, that can't be read, and on each file under `src/` whose name ends
+/// with one of [`SCRIPTS`], in any case, such as `b.Js`.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = Vec::new();
     let sets = [
-        ("src-tauri/build.rs", built(root)),
-        ("src-tauri/src", handled(root)),
+        ("src-tauri/build.rs", built(root, &mut failures)),
+        ("src-tauri/src", handled(root, &mut failures)),
         ("src-tauri/capabilities", granted(root, &mut failures)),
         ("src/shell/bridge.ts", sent(root)),
     ];
@@ -89,7 +119,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
             }
         }
     }
-    markup(&root.join("src"), root, &mut failures);
+    markup(root, &mut failures);
     failures
 }
 
@@ -113,8 +143,14 @@ fn strings_after<'a>(text: &'a str, opens: &str) -> Vec<&'a str> {
     strings
 }
 
-fn built(root: &Path) -> Result<BTreeSet<String>, String> {
+fn built(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>, String> {
     let text = read(root, "src-tauri/build.rs")?;
+    if text.contains(CAPABILITIES_PATTERN) {
+        failures.push(Failure::file(
+            "src-tauri/build.rs",
+            format!("`{CAPABILITIES_PATTERN}` sets where the capabilities are read, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
+        ));
+    }
     let mut commands = BTreeSet::new();
     for line in text.lines() {
         let Some(area) = line
@@ -132,14 +168,16 @@ fn built(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(commands)
 }
 
-fn handled(root: &Path) -> Result<BTreeSet<String>, String> {
+fn handled(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>, String> {
     let directory = root.join("src-tauri").join("src");
     let entries = fs::read_dir(&directory).map_err(|error| error.to_string())?;
     let mut commands = BTreeSet::new();
+    let mut indexes = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
         let area = entry.file_name().to_string_lossy().into_owned();
-        let text = match fs::read_to_string(entry.path().join("mod.rs")) {
+        let index = entry.path().join("mod.rs");
+        let text = match fs::read_to_string(&index) {
             Ok(text) => text,
             // The entry is no directory, or holds no `mod.rs`.
             Err(error)
@@ -149,9 +187,13 @@ fn handled(root: &Path) -> Result<BTreeSet<String>, String> {
             }
             Err(error) => return Err(format!("{area}/mod.rs: {error}")),
         };
-        let opens = "tauri::generate_handler![";
-        for (at, _) in text.match_indices(opens) {
-            let rest = &text[at + opens.len()..];
+        if !handlers_read(&text) {
+            return Err(format!(
+                "{area}/mod.rs: an `invoke_handler` that `(` and `{HANDLER}` don't follow, whose commands the check doesn't read (SEC-04)"
+            ));
+        }
+        for (at, _) in text.match_indices(HANDLER) {
+            let rest = &text[at + HANDLER.len()..];
             let list = rest.find(']').map_or(rest, |to| &rest[..to]);
             for path in list
                 .split(',')
@@ -162,8 +204,55 @@ fn handled(root: &Path) -> Result<BTreeSet<String>, String> {
                 commands.insert(format!("{area}|{command}"));
             }
         }
+        indexes.push(index);
     }
+    elsewhere(&directory, root, &indexes, failures);
     Ok(commands)
+}
+
+/// Whether each `invoke_handler` of `text`, an area's `mod.rs`, is followed by `(`, whitespace
+/// or none, and [`HANDLER`], whose list the check reads.
+fn handlers_read(text: &str) -> bool {
+    let word = REGISTERS[0];
+    text.match_indices(word).all(|(at, _)| {
+        text[at + word.len()..]
+            .strip_prefix('(')
+            .is_some_and(|rest| rest.trim_start().starts_with(HANDLER))
+    })
+}
+
+/// Adds a failure for each directory under `directory`, the shell's code, that can't be read, for
+/// each file there that can't be read as text, for each file there but one of `indexes`, the
+/// areas' `mod.rs`, whose text holds a text of [`REGISTERS`], and for each file there whose text
+/// holds [`ADD_CAPABILITY`].
+fn elsewhere(directory: &Path, root: &Path, indexes: &[PathBuf], failures: &mut Vec<Failure>) {
+    for path in files_under(directory, root, failures) {
+        let file = relative(&path, root);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                failures.push(Failure::file(
+                    &file,
+                    format!("can't be read as text: {error}"),
+                ));
+                continue;
+            }
+        };
+        if !indexes.contains(&path)
+            && let Some(word) = REGISTERS.iter().find(|word| text.contains(**word))
+        {
+            failures.push(Failure::file(
+                &file,
+                format!("`{word}`, which registers commands or makes their handler, outside an area's `mod.rs`, where the check doesn't read the commands: it reads the list of `{HANDLER}` in `src-tauri/src/<area>/mod.rs` (SEC-04)"),
+            ));
+        }
+        if text.contains(ADD_CAPABILITY) {
+            failures.push(Failure::file(
+                &file,
+                format!("`{ADD_CAPABILITY}` adds a capability while the app runs, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)"),
+            ));
+        }
+    }
 }
 
 fn granted(root: &Path, failures: &mut Vec<Failure>) -> Result<BTreeSet<String>, String> {
@@ -219,41 +308,17 @@ fn sent(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(commands)
 }
 
-/// Adds a failure for each line of a `.ts` or `.tsx` file under `directory` that holds a word of
-/// [`MARKUP_WORDS`], for each directory there, `directory` among them, that can't be read, for
-/// each `.ts` or `.tsx` file there that can't be read or isn't UTF-8, and for each file there
-/// whose name ends with one of [`SCRIPTS`].
-fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
-    let entries = match fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) => {
-            failures.push(Failure::file(
-                &relative(directory, root),
-                format!("the directory can't be read: {error}"),
-            ));
-            return;
-        }
-    };
-    for entry in entries {
-        let path = match entry {
-            Ok(entry) => entry.path(),
-            Err(error) => {
-                failures.push(Failure::file(
-                    &relative(directory, root),
-                    format!("the directory can't be read: {error}"),
-                ));
-                continue;
-            }
-        };
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if path.is_dir() {
-            markup(&path, root, failures);
-        } else if SCRIPTS.iter().any(|ending| name.ends_with(ending)) {
+/// Adds the failures of the markup, as [`check`] says.
+fn markup(root: &Path, failures: &mut Vec<Failure>) {
+    for path in files_under(&root.join("src"), root, failures) {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        if SCRIPTS.iter().any(|ending| name.ends_with(ending)) {
             failures.push(Failure::file(&relative(&path, root), NO_TYPESCRIPT));
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "ts" || extension == "tsx")
-        {
+        } else if name.ends_with(".ts") || name.ends_with(".tsx") {
             let file = relative(&path, root);
             let text = match fs::read_to_string(&path) {
                 Ok(text) => text,
@@ -276,6 +341,33 @@ fn markup(directory: &Path, root: &Path, failures: &mut Vec<Failure>) {
             }
         }
     }
+}
+
+/// The files under `directory`, at any depth, after adding to `failures` a failure for each
+/// directory there, `directory` among them, that can't be read.
+fn files_under(directory: &Path, root: &Path, failures: &mut Vec<Failure>) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let unread = |error: std::io::Error| {
+        Failure::file(
+            &relative(directory, root),
+            format!("the directory can't be read: {error}"),
+        )
+    };
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(unread(error));
+            return files;
+        }
+    };
+    for entry in entries {
+        match entry.map(|entry| entry.path()) {
+            Ok(path) if path.is_dir() => files.extend(files_under(&path, root, failures)),
+            Ok(path) => files.push(path),
+            Err(error) => failures.push(unread(error)),
+        }
+    }
+    files
 }
 
 /// The path of `path` from `root`, with `/` between its parts.

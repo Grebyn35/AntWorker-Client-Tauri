@@ -59,6 +59,14 @@ impl Tree {
         self
     }
 
+    /// Why the file at `path`, relative to the root, can't be read as text, as the system's
+    /// reading of it says.
+    pub fn text_error(&self, path: &str) -> String {
+        fs::read_to_string(self.dir.path().join(path))
+            .expect_err("the file can't be read as text")
+            .to_string()
+    }
+
     /// Removes the file at `path`, relative to the root.
     pub fn remove(&self, path: &str) -> &Self {
         fs::remove_file(self.dir.path().join(path)).expect("the file is removed");

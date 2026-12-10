@@ -20,7 +20,6 @@ import {
   ListBox as HeroUiListBox,
   Popover as HeroUiPopover,
   Radio as HeroUiRadio,
-  SearchField as HeroUiSearchField,
   Skeleton as HeroUiSkeleton,
   Table as HeroUiTable,
   TextField as HeroUiTextField,
@@ -47,9 +46,9 @@ export const Avatar = HeroUiAvatar;
  */
 export const Checkbox = HeroUiCheckbox;
 /**
- * A field of a date, in its parts, the day, the month and the year, in the order that the device's
- * region gives them (COMPONENTS-012): HeroUI's `DateField` and its parts, with HeroUI's
- * properties.
+ * A field of a date, in its parts, the day, the month and the year, which writes them, in the
+ * window that `WindowLocale` holds, in the order that the device's region gives them
+ * (COMPONENTS-012): HeroUI's `DateField` and its parts, with HeroUI's properties.
  */
 export const DateField = HeroUiDateField;
 /**
@@ -100,11 +99,6 @@ export const Popover = HeroUiPopover;
  */
 export const Radio = HeroUiRadio;
 /**
- * A field that a person types a search in, with the button that clears it: HeroUI's `SearchField`
- * and its parts, with HeroUI's properties.
- */
-export const SearchField = HeroUiSearchField;
-/**
  * The shape of what is loading, in its place, which shimmers where it is given no `animationType`:
  * HeroUI's `Skeleton`, with HeroUI's properties.
  */
@@ -140,6 +134,7 @@ export { language, words } from './language';
 export { WindowLocale } from './locale';
 export { AlertDialog, Modal, Toast } from './overlays';
 export { QrCode } from './qr-code';
+export { SearchField } from './search-field';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
 export { Sidebar } from './sidebar';
 export { Spinner, type SpinnerProps } from './spinner';

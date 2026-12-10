@@ -1,19 +1,46 @@
+use std::path::Path;
+
 use super::check;
 use crate::fixture::{Tree, assert_failures};
-use crate::walk;
 
 mod jsx;
 
 /// The failure of a line that starts a table, which the check doesn't read.
 const TABLE_LINE: &str = "a table's line that the check doesn't read: it reads `[name]` or `[[name]]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
 
-/// The failure of a key outside the tables whose dependencies the check reads.
-const KEY_OUTSIDE: &str = "a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)";
+/// The tables of a crate's manifest whose dependencies the check reads, as its failures name
+/// them.
+const CRATE_TABLES: &str = "[dependencies], [dev-dependencies] or [build-dependencies]";
 
-/// The failure of the table `name`, whose dependencies the check doesn't read.
-fn unread_table(name: &str) -> String {
+/// The table of the root's manifest whose dependencies the check reads, as its failures name it.
+const ROOT_TABLE: &str = "[workspace.dependencies]";
+
+/// The failure of a key outside the tables whose dependencies the check reads, of a manifest whose
+/// tables that the check reads are `tables`.
+fn key_outside(tables: &str) -> String {
     format!(
-        "the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"
+        "a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in {tables} (CODE-10)"
+    )
+}
+
+/// The failure of the table `name` of a manifest whose tables that the check reads are `tables`,
+/// whose dependencies the check doesn't read.
+fn unread_table_of(name: &str, tables: &str) -> String {
+    format!(
+        "the table [{name}], whose dependencies the check doesn't read: declare each in {tables} (CODE-10)"
+    )
+}
+
+/// The failure of the table `name` of a crate's manifest, whose dependencies the check doesn't
+/// read.
+fn unread_table(name: &str) -> String {
+    unread_table_of(name, CRATE_TABLES)
+}
+
+/// The failure of a package of the window's `dependencies` that no file of its code imports.
+fn unimported(name: &str) -> String {
+    format!(
+        "package.json: `{name}` of `dependencies` is a package that no file of the window's code imports (CODE-10)"
     )
 }
 
@@ -141,10 +168,7 @@ fn code_10_a_package_that_no_file_of_the_windows_code_imports_fails() {
     .write("src/a.test.ts", "import { html } from 'lit';\n");
     assert_failures(
         &check(tree.root()),
-        &[
-            "package.json: `@tauri-apps/api` of `dependencies` is a package that no file of the window's code imports (CODE-10)",
-            "package.json: `lit` of `dependencies` is a package that no file of the window's code imports (CODE-10)",
-        ],
+        &[&unimported("@tauri-apps/api"), &unimported("lit")],
     );
 }
 
@@ -254,12 +278,12 @@ fn code_10_a_key_of_dependencies_outside_the_tables_that_the_check_reads_fails()
     assert_failures(
         &check(tree.root()),
         &[
-            &format!("Cargo.toml:3: {KEY_OUTSIDE}"),
-            &format!("Cargo.toml:4: {KEY_OUTSIDE}"),
-            &format!("app/Cargo.toml:1: {KEY_OUTSIDE}"),
-            &format!("app/Cargo.toml:15: {KEY_OUTSIDE}"),
-            &format!("app/Cargo.toml:18: {KEY_OUTSIDE}"),
-            &format!("app/Cargo.toml:19: {KEY_OUTSIDE}"),
+            &format!("Cargo.toml:3: {}", key_outside(ROOT_TABLE)),
+            &format!("Cargo.toml:4: {}", key_outside(ROOT_TABLE)),
+            &format!("app/Cargo.toml:1: {}", key_outside(CRATE_TABLES)),
+            &format!("app/Cargo.toml:15: {}", key_outside(CRATE_TABLES)),
+            &format!("app/Cargo.toml:18: {}", key_outside(CRATE_TABLES)),
+            &format!("app/Cargo.toml:19: {}", key_outside(CRATE_TABLES)),
         ],
     );
 }
@@ -329,22 +353,19 @@ fn code_10_a_table_whose_name_keeps_a_bracket_fails() {
     );
 }
 
+/// The failure of the file at `path`, from `tree`'s root, that can't be read as text.
+fn no_text(tree: &Tree, path: &str) -> String {
+    format!("{path}: can't be read as text: {}", tree.text_error(path))
+}
+
 #[test]
 fn code_10_a_file_of_code_that_cant_be_read_fails() {
     let tree = named();
     tree.write_bytes("app/src/b.rs", b"fn b() {}\n\xff\n")
         .write_bytes("src/b.ts", b"export const b = 1;\n\xff\n");
-    let failures: Vec<String> = ["app/src/b.rs", "src/b.ts"]
-        .iter()
-        .map(|path| {
-            walk::read(tree.root(), path)
-                .expect_err("the file is no text")
-                .to_string()
-        })
-        .collect();
     assert_failures(
         &check(tree.root()),
-        &failures.iter().map(String::as_str).collect::<Vec<_>>(),
+        &[&no_text(&tree, "app/src/b.rs"), &no_text(&tree, "src/b.ts")],
     );
 }
 
@@ -355,5 +376,89 @@ fn code_10_dependencies_of_the_window_that_are_no_object_fail() {
     assert_failures(
         &check(tree.root()),
         &["package.json: `dependencies` is no object"],
+    );
+}
+
+#[test]
+fn code_10_a_table_of_dependencies_of_the_root_but_the_workspaces_fails() {
+    let tree = named();
+    tree.replace(
+        "Cargo.toml",
+        "[workspace.lints.rust]",
+        "[package]\nname = \"root\"\n\n[dependencies]\nbase64 = \"0.23\"\n\n[target.'cfg(windows)'.dependencies]\nlibc = \"0.2\"\n\n[workspace.lints.rust]",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!(
+                "Cargo.toml:13: {}",
+                unread_table_of("dependencies", ROOT_TABLE)
+            ),
+            &format!(
+                "Cargo.toml:16: {}",
+                unread_table_of("target.'cfg(windows)'.dependencies", ROOT_TABLE)
+            ),
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_table_of_the_workspaces_dependencies_in_a_crate_fails() {
+    let tree = named();
+    tree.replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[workspace.dependencies]\nlibc = \"0.2\"\n\n[build-dependencies]",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[&format!(
+            "app/Cargo.toml:11: {}",
+            unread_table("workspace.dependencies")
+        )],
+    );
+}
+
+#[test]
+fn code_10_the_manifests_of_the_repository_are_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+
+    let failures = check(&root);
+
+    let at_manifests: Vec<String> = failures
+        .iter()
+        .filter(|failure| failure.path.ends_with("Cargo.toml"))
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(at_manifests, Vec::<String>::new());
+}
+
+#[test]
+fn code_14_a_manifest_that_is_no_text_fails_with_why() {
+    for manifest in ["Cargo.toml", "app/Cargo.toml"] {
+        let tree = named();
+        tree.write_bytes(manifest, b"[package]\n\xff\n");
+
+        let failures = check(tree.root());
+
+        assert!(
+            failures
+                .iter()
+                .any(|failure| failure.to_string() == no_text(&tree, manifest)),
+            "{manifest}: {failures:?}"
+        );
+    }
+}
+
+#[test]
+fn code_14_the_windows_packages_that_cant_be_read_or_are_no_json_fail_with_why() {
+    let tree = named();
+    tree.write_bytes("package.json", b"{ \"dependencies\": {} }\n\xff\n");
+    assert_failures(&check(tree.root()), &[&no_text(&tree, "package.json")]);
+
+    tree.write("package.json", "{ \"dependencies\": ");
+    assert_failures(
+        &check(tree.root()),
+        &["package.json: no JSON: EOF while parsing a value at line 1 column 18"],
     );
 }

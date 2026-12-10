@@ -1,6 +1,28 @@
 use super::*;
 use crate::fixture::Tree;
 
+mod markup;
+
+/// Why the check fails on a file of `src-tauri/capabilities/` that holds a list of capabilities.
+const CAPABILITY_FORMS_FAILURE: &str = "the check reads a file of one capability alone, a JSON object that holds no `capabilities`, where Tauri also reads a list of capabilities from a file that holds a list, or an object that holds `capabilities` (SEC-04)";
+
+/// Why the check fails on an area's `mod.rs` that holds an `invoke_handler` whose list it doesn't
+/// read.
+const UNREAD_HANDLER: &str = "an `invoke_handler` that `(` and `tauri::generate_handler![` don't follow, whose commands the check doesn't read (SEC-04)";
+
+/// The failure of a build script that sets where the capabilities are read.
+const PATTERN: &str = "`capabilities_path_pattern` sets where the capabilities are read, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+
+/// The failure of a file of the shell's code that adds a capability while the app runs.
+const ADDED: &str = "`add_capability` adds a capability while the app runs, which the check doesn't read: it reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+
+/// The failure of a file of the shell's code, but an area's `mod.rs`, whose text holds `word`.
+fn registers(word: &str) -> String {
+    format!(
+        "`{word}`, which registers commands or makes their handler, outside an area's `mod.rs`, where the check doesn't read the commands: it reads the list of `tauri::generate_handler![` in `src-tauri/src/<area>/mod.rs` (SEC-04)"
+    )
+}
+
 /// A repository in which the four places name the commands that are given.
 fn repository(built: &str, handled: &str, granted: &str, sent: &str) -> Tree {
     let tree = Tree::empty();
@@ -10,7 +32,9 @@ fn repository(built: &str, handled: &str, granted: &str, sent: &str) -> Tree {
     )
     .write(
         "src-tauri/src/shell/mod.rs",
-        &format!("fn plugin() {{ tauri::generate_handler![{handled}]; }}\n"),
+        &format!(
+            "fn plugin() {{ builder().invoke_handler(tauri::generate_handler![{handled}]); }}\n"
+        ),
     )
     .write(
         "src-tauri/capabilities/main.json",
@@ -91,7 +115,7 @@ fn sec_04_a_file_of_the_grants_that_holds_a_list_of_capabilities_fails() {
             check(tree.root()),
             [Failure::file(
                 "src-tauri/capabilities",
-                format!("main.json: {CAPABILITY_FORMS}")
+                format!("main.json: {CAPABILITY_FORMS_FAILURE}")
             )],
             "{list}"
         );
@@ -106,8 +130,7 @@ fn code_14_a_mod_rs_of_the_shells_code_that_is_no_text_fails_with_why_and_a_miss
     assert_eq!(check(tree.root()), Vec::new());
 
     tree.write_bytes("src-tauri/src/other/mod.rs", b"mod a;\n\xff\n");
-    let error = fs::read_to_string(tree.root().join("src-tauri/src/other/mod.rs"))
-        .expect_err("the file is no text");
+    let error = tree.text_error("src-tauri/src/other/mod.rs");
 
     assert_eq!(
         check(tree.root()),
@@ -118,123 +141,190 @@ fn code_14_a_mod_rs_of_the_shells_code_that_is_no_text_fails_with_why_and_a_miss
     );
 }
 
-#[test]
-fn sec_05_a_line_that_sets_markup_from_a_string_fails() {
-    let tree = repository("", "", "", "");
-    tree.write(
-        "src/shell/page.ts",
-        "const a = 1;\nelement.innerHTML = name;\nnew Function(name)();\n",
-    );
+/// A repository in which the four places name the command `shell|log`.
+fn with_log() -> Tree {
+    repository(
+        "\"log\"",
+        "log::log",
+        "\"shell:allow-log\"",
+        "invoke('plugin:shell|log');",
+    )
+}
 
-    let failures = check(tree.root());
-
-    assert_eq!(failures.len(), 2, "{failures:?}");
-    assert!(
-        failures[0]
-            .to_string()
-            .starts_with("src/shell/page.ts:2: `innerHTML`")
-    );
-    assert!(
-        failures[1]
-            .to_string()
-            .starts_with("src/shell/page.ts:3: `new Function`")
-    );
+/// The failures of `check` on `tree`, in the order of their files' paths.
+fn sorted(tree: &Tree) -> Vec<Failure> {
+    let mut failures = check(tree.root());
+    failures.sort_by(|a, b| a.path.cmp(&b.path));
+    failures
 }
 
 #[test]
-fn sec_05_a_line_of_a_tsx_file_that_sets_markup_from_a_string_fails() {
-    let tree = repository("", "", "", "");
+fn sec_04_a_file_of_the_shells_code_that_registers_commands_outside_an_areas_mod_rs_fails() {
+    let tree = with_log();
+    tree.write("src-tauri/src/main.rs", "fn main() {\n    app::run();\n}\n");
+    assert_eq!(check(tree.root()), Vec::new());
+
     tree.write(
-        "src/components/a.tsx",
-        "const a = <p>{name}</p>;\nconst b = <div dangerouslySetInnerHTML={{ __html: name }} />;\n",
+        "src-tauri/src/lib.rs",
+        "fn run() {\n    tauri::Builder::default().invoke_handler(handlers());\n}\n",
+    )
+    .write(
+        "src-tauri/src/shell/inner.rs",
+        "fn handlers() {\n    tauri::generate_handler![other];\n}\n",
+    )
+    .write(
+        "src-tauri/src/shell/deep/mod.rs",
+        "fn a() {\n    b.invoke_handler(tauri::generate_handler![other]);\n}\n",
     );
 
-    let failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
-
     assert_eq!(
-        failures,
+        sorted(&tree),
         [
-            "src/components/a.tsx:2: `dangerouslySetInnerHTML` sets markup from a string, or runs one as code (SEC-05)"
+            Failure::file("src-tauri/src/lib.rs", registers("invoke_handler")),
+            Failure::file(
+                "src-tauri/src/shell/deep/mod.rs",
+                registers("invoke_handler")
+            ),
+            Failure::file(
+                "src-tauri/src/shell/inner.rs",
+                registers("generate_handler!")
+            ),
         ]
     );
 }
 
 #[test]
-fn sec_05_a_file_of_script_of_the_window_whose_lines_the_check_doesnt_read_fails() {
-    let tree = repository("", "", "", "");
-    tree.write("src/components/a.js", "export const a = 1;\n")
-        .write(
-            "src/components/b.jsx",
-            "<div dangerouslySetInnerHTML={x} />;\n",
-        )
-        .write("src/c.mjs", "export const c = 1;\n")
-        .write("src/shell/d.cjs", "module.exports = 1;\n")
-        .write("src/shell/h.mts", "export const h = 1;\n")
-        .write("src/shell/i.cts", "export const i = 1;\n")
-        .write("src/components/e.json", "{}\n")
-        .write("src/components/f.js.map", "{}\n")
-        .write("src/components/g.css", ".g {}\n");
-
-    let mut failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
-    failures.sort();
-
-    assert_eq!(
-        failures,
-        [
-            "src/c.mjs",
-            "src/components/a.js",
-            "src/components/b.jsx",
-            "src/shell/d.cjs",
-            "src/shell/h.mts",
-            "src/shell/i.cts"
-        ]
-        .map(|path| format!("{path}: {NO_TYPESCRIPT}"))
+fn sec_04_an_invoke_handler_of_an_areas_mod_rs_that_the_list_doesnt_follow_fails() {
+    let tree = with_log();
+    tree.write(
+        "src-tauri/src/shell/mod.rs",
+        "fn plugin() {\n    builder.invoke_handler(\n        tauri::generate_handler![log::log],\n    );\n}\n",
     );
-}
+    assert_eq!(check(tree.root()), Vec::new());
 
-#[test]
-fn sec_05_a_file_of_the_window_that_is_no_text_fails() {
-    let tree = repository("", "", "", "");
-    tree.write_bytes("src/shell/page.ts", b"element.innerHTML = name;\n\xff\n")
-        .write_bytes("src/shell/view.tsx", b"const a = <p />;\n\xff\n");
+    for text in [
+        "fn plugin() {\n    builder.invoke_handler(handlers());\n}\n",
+        "fn plugin() {\n    builder.invoke_handler (tauri::generate_handler![log::log]);\n}\n",
+        "fn plugin() {\n    builder.invoke_handler(tauri::generate_handler!(log::log));\n}\n",
+        "fn plugin() {\n    builder.invoke_handler(tauri::generate_handler![log::log]).invoke_handler(more());\n}\n",
+    ] {
+        tree.write("src-tauri/src/shell/mod.rs", text);
 
-    let mut failures: Vec<String> = check(tree.root()).iter().map(ToString::to_string).collect();
-    failures.sort();
-
-    assert_eq!(failures.len(), 2, "{failures:?}");
-    for (failure, path) in failures
-        .iter()
-        .zip(["src/shell/page.ts", "src/shell/view.tsx"])
-    {
-        assert!(
-            failure.starts_with(&format!("{path}: can't be read as text: ")),
-            "{failures:?}"
+        assert_eq!(
+            check(tree.root()),
+            [Failure::file(
+                "src-tauri/src",
+                format!("shell/mod.rs: {UNREAD_HANDLER}")
+            )],
+            "{text}"
         );
     }
 }
 
 #[test]
-fn sec_05_a_directory_of_the_window_that_cant_be_read_fails() {
+fn sec_04_a_build_script_that_sets_where_the_capabilities_are_read_fails() {
     let tree = repository("", "", "", "");
-    fs::remove_dir_all(tree.root().join("src")).expect("the directory is removed");
+    assert_eq!(check(tree.root()), Vec::new());
 
-    let failures = check(tree.root());
+    tree.write(
+        "src-tauri/build.rs",
+        "const SHELL_COMMANDS: &[&str] = &[];\nfn main() {\n    Attributes::new().capabilities_path_pattern(\"./capabilities/app/*.json\");\n}\n",
+    );
 
-    assert!(
-        failures.iter().any(|failure| failure
-            .to_string()
-            .starts_with("src: the directory can't be read: ")),
-        "{failures:?}"
+    assert_eq!(
+        check(tree.root()),
+        [Failure::file("src-tauri/build.rs", PATTERN)]
     );
 }
 
 #[test]
-fn sec_05_a_line_that_sets_text_passes() {
+fn sec_04_a_capability_that_the_shells_code_adds_while_the_app_runs_fails() {
     let tree = repository("", "", "", "");
     tree.write(
-        "src/shell/page.ts",
-        "element.textContent = name;\nelement.replaceChildren(other);\n",
+        "src-tauri/src/lib.rs",
+        "fn a(app: &App) {\n    app.run();\n}\n",
+    );
+    assert_eq!(check(tree.root()), Vec::new());
+
+    tree.write(
+        "src-tauri/src/lib.rs",
+        "fn a(app: &App) {\n    app.add_capability(capability());\n}\n",
+    )
+    .write(
+        "src-tauri/src/shell/mod.rs",
+        "fn plugin() {\n    builder().invoke_handler(tauri::generate_handler![]);\n    app.add_capability(c);\n}\n",
     );
 
-    assert_eq!(check(tree.root()), Vec::new());
+    assert_eq!(
+        sorted(&tree),
+        [
+            Failure::file("src-tauri/src/lib.rs", ADDED),
+            Failure::file("src-tauri/src/shell/mod.rs", ADDED),
+        ]
+    );
+}
+
+#[test]
+fn code_14_a_file_of_the_commands_that_is_no_text_fails_with_why() {
+    for (path, failures) in [
+        ("src-tauri/build.rs", &[("src-tauri/build.rs", "")][..]),
+        (
+            "src/shell/bridge.ts",
+            &[
+                ("src/shell/bridge.ts", ""),
+                ("src/shell/bridge.ts", "can't be read as text: "),
+            ],
+        ),
+        (
+            "src-tauri/capabilities/main.json",
+            &[("src-tauri/capabilities", "main.json: ")],
+        ),
+        (
+            "src-tauri/src/shell/log.rs",
+            &[("src-tauri/src/shell/log.rs", "can't be read as text: ")],
+        ),
+    ] {
+        let tree = repository("", "", "", "");
+        tree.write_bytes(path, b"const A: u8 = 1;\n\xff\n");
+        let error = tree.text_error(path);
+
+        assert_eq!(
+            check(tree.root()),
+            failures
+                .iter()
+                .map(|(place, why)| Failure::file(place, format!("{why}{error}")))
+                .collect::<Vec<_>>(),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn code_14_a_directory_of_the_commands_that_cant_be_read_fails_with_why() {
+    for directory in ["src-tauri/src", "src-tauri/capabilities"] {
+        let tree = repository("", "", "", "");
+        let path = tree.root().join(directory);
+        fs::remove_dir_all(&path).expect("the directory is removed");
+        let error = fs::read_dir(&path).expect_err("the directory is gone");
+
+        assert_eq!(
+            check(tree.root()),
+            [Failure::file(directory, error.to_string())],
+            "{directory}"
+        );
+    }
+}
+
+#[test]
+fn code_14_a_file_of_the_grants_that_is_no_json_fails_with_why() {
+    let tree = repository("", "", "", "");
+    tree.write("src-tauri/capabilities/main.json", "{\"permissions\": [");
+
+    assert_eq!(
+        check(tree.root()),
+        [Failure::file(
+            "src-tauri/capabilities",
+            "main.json: EOF while parsing a list at line 1 column 17"
+        )]
+    );
 }

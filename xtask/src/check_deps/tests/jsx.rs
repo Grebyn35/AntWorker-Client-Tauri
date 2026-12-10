@@ -1,6 +1,6 @@
 //! The tests of what `check-deps` reads of the window's JSX.
 
-use super::named;
+use super::{named, unimported};
 use crate::check_deps::check;
 use crate::fixture::{Tree, assert_failures};
 
@@ -27,13 +27,6 @@ fn with_jsx() -> Tree {
         "import tailwindcss from '@tailwindcss/vite';\nexport default defineConfig({ plugins: [tailwindcss()], test: { environment: 'jsdom' } });\n",
     );
     tree
-}
-
-/// The failure of a package of the window's `dependencies` that no file of its code imports.
-fn unimported(name: &str) -> String {
-    format!(
-        "package.json: `{name}` of `dependencies` is a package that no file of the window's code imports (CODE-10)"
-    )
 }
 
 #[test]

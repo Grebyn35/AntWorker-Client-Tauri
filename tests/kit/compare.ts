@@ -171,6 +171,10 @@ async function open(context: BrowserContext, built: Built, side: Side, preview: 
   if (side === 'kit') {
     await page.addStyleTag({ url: '/kit/components/bundle.css' });
     await page.addStyleTag({ url: '/changes.css' });
+    // The words of the client's filled buttons in the dark theme, which `button.tsx` writes in `canvas`.
+    await page.addStyleTag({
+      content: '[data-theme="dark"] :is(.bg-accent, .bg-green, .bg-red).text-white { color: var(--canvas); }',
+    });
     await page.addScriptTag({ url: built.react, type: 'module' });
     await page.waitForFunction(() => 'ReactDOM' in window);
     await page.addScriptTag({ url: '/kit/components/bundle.js' });

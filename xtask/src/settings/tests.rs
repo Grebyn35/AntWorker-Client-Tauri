@@ -3,6 +3,17 @@ use serde_json::json;
 use super::*;
 use crate::fixture::Tree;
 
+mod development;
+
+/// The build's settings.
+const BUILD_SETTINGS: &str = "src-tauri/tauri.conf.json";
+
+/// The settings of the build of an installer.
+const INSTALLER_SETTINGS: &str = "src-tauri/tauri.bundle.conf.json";
+
+/// The failure of settings that hold `app.security.capabilities`.
+const CAPABILITIES_SETTING: &str = "`app.security.capabilities` is Tauri's setting of the capabilities that the app takes, which the check of the grants doesn't read: a capability of its list grants commands beside the files of `src-tauri/capabilities/`, and a list that isn't empty leaves out each capability of those files that it doesn't name, where the check reads every file of that directory as granted (SEC-04)";
+
 /// The settings of the build of an installer that the repository holds: where Tauri's bundler
 /// takes the notices from.
 fn bundle() -> Value {
@@ -29,7 +40,8 @@ fn right() -> Value {
 /// Writes `settings` into `tree` as the build's settings, and `bundle` as the settings of the
 /// build of an installer.
 fn write_settings<'a>(tree: &'a Tree, settings: &str, bundle: &str) -> &'a Tree {
-    tree.write(SETTINGS, settings).write(BUNDLE, bundle)
+    tree.write(BUILD_SETTINGS, settings)
+        .write(INSTALLER_SETTINGS, bundle)
 }
 
 /// The failures of a repository whose settings are the right ones, changed by `change`, and whose
@@ -85,7 +97,11 @@ fn sec_03_a_header_or_a_looser_policy_in_the_installers_settings_fails() {
             installers["app"] = change["app"].clone();
         });
 
-        assert_eq!(failures, [Failure::file(BUNDLE, failure)], "{change}");
+        assert_eq!(
+            failures,
+            [Failure::file(INSTALLER_SETTINGS, failure)],
+            "{change}"
+        );
     }
 }
 
@@ -109,28 +125,29 @@ fn sec_10_a_setting_of_the_installers_that_loosens_the_updates_fails() {
             installers["plugins"] = json!({ "updater": updater.clone() });
         });
 
-        assert_eq!(failures, [Failure::file(BUNDLE, failure)], "{updater}");
+        assert_eq!(
+            failures,
+            [Failure::file(INSTALLER_SETTINGS, failure)],
+            "{updater}"
+        );
     }
 }
 
 #[test]
 fn sec_03_settings_of_an_installer_or_of_one_system_that_the_check_doesnt_read_fail() {
     let tree = Tree::empty();
-    tree.write(SETTINGS, "{}");
+    tree.write(BUILD_SETTINGS, "{}");
     let failures = check(tree.root());
     assert!(
         failures
             .iter()
-            .any(|failure| failure.to_string().starts_with(&format!("{BUNDLE}: "))),
+            .any(|failure| failure.path == INSTALLER_SETTINGS),
         "{failures:?}"
     );
     write_settings(&tree, &right().to_string(), "{ \"bundle\": ");
     let failures = check(tree.root());
     assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(
-        failures[0].to_string().starts_with(&format!("{BUNDLE}: ")),
-        "{failures:?}"
-    );
+    assert_eq!(failures[0].path, INSTALLER_SETTINGS, "{failures:?}");
 
     for name in [
         "tauri.linux.conf.json",
@@ -213,6 +230,61 @@ fn sec_03_a_policy_that_names_a_scheme_or_a_host_without_its_scheme_fails() {
     }
 }
 
+/// The failure of `key`, a key of the policy that `policy` names, which is no directive's name.
+fn no_directive(policy: &str, key: &str) -> Failure {
+    Failure::file(
+        BUILD_SETTINGS,
+        format!(
+            "{policy} key {key:?} is no directive's name, which Tauri writes into the policy's text as it stands (SEC-03)"
+        ),
+    )
+}
+
+#[test]
+fn sec_03_a_key_of_the_policy_that_is_no_directives_name_fails() {
+    for key in [
+        "img-src https://x.example",
+        "font-src;img-src",
+        "img--src",
+        "Img-src",
+    ] {
+        let failures =
+            failures_with(|settings| settings["app"]["security"]["csp"][key] = json!("'self'"));
+
+        assert_eq!(
+            failures,
+            [no_directive("the content policy's", key)],
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn sec_03_keys_that_are_directives_names_pass_in_both_policies() {
+    let failures = failures_with(|settings| {
+        let security = &mut settings["app"]["security"];
+        security["csp"]["base-uri"] = json!("'none'");
+        security["csp"]["upgrade-insecure-requests"] = json!("");
+        security["devCsp"] = security["csp"].clone();
+    });
+
+    assert_eq!(failures, Vec::new());
+}
+
+#[test]
+fn code_14_build_settings_that_are_no_json_fail_with_why() {
+    let tree = Tree::empty();
+    write_settings(&tree, "{ \"app\": ", &bundle().to_string());
+
+    assert_eq!(
+        check(tree.root()),
+        [Failure::file(
+            BUILD_SETTINGS,
+            "EOF while parsing a value at line 1 column 9"
+        )]
+    );
+}
+
 #[test]
 fn sec_03_a_policy_as_one_text_or_with_no_default_fails() {
     assert!(
@@ -226,142 +298,6 @@ fn sec_03_a_policy_as_one_text_or_with_no_default_fails() {
         .is_empty()
     );
     assert!(!failures_with(|settings| settings["app"]["security"] = json!({})).is_empty());
-}
-
-/// The address of the development server that the tests give the settings, `build.devUrl`.
-const SERVER: &str = "http://localhost:1420";
-
-/// The failures of settings whose development server is at `server`, and whose development
-/// build's policy is the installed build's, changed by `change`.
-fn development_with(server: &str, change: impl FnOnce(&mut Value)) -> Vec<Failure> {
-    failures_with(|settings| {
-        settings["build"] = json!({ "devUrl": server });
-        let mut policy = settings["app"]["security"]["csp"].clone();
-        change(&mut policy);
-        settings["app"]["security"]["devCsp"] = policy;
-    })
-}
-
-/// The failures of settings whose development server is at `server`, and whose development
-/// build's policy is the installed build's, but for `directive`, which holds `value`.
-fn development(server: &str, directive: &str, value: Value) -> Vec<Failure> {
-    development_with(server, |policy| policy[directive] = value)
-}
-
-#[test]
-fn sec_03_the_development_builds_policy_adds_the_servers_address_and_inline_styles_alone() {
-    assert_eq!(
-        development(
-            SERVER,
-            "connect-src",
-            json!("ipc: http://ipc.localhost ws://localhost:1420")
-        ),
-        Vec::new()
-    );
-    assert_eq!(
-        development(SERVER, "img-src", json!("'self' http://localhost:1420")),
-        Vec::new()
-    );
-    assert_eq!(
-        development(SERVER, "style-src", json!("'self' 'unsafe-inline'")),
-        Vec::new()
-    );
-    for (directive, sources) in [
-        ("script-src", "'self' 'unsafe-inline'"),
-        ("script-src", "'self' 'unsafe-eval'"),
-        ("style-src", "'self' 'unsafe-eval'"),
-        ("connect-src", "ws://localhost:1421"),
-        ("connect-src", "ws://example.com:1420"),
-        ("img-src", "https://example.com"),
-        ("default-src", "*"),
-    ] {
-        assert_eq!(
-            development(SERVER, directive, json!(sources)).len(),
-            1,
-            "{directive} {sources}"
-        );
-    }
-}
-
-#[test]
-fn sec_03_a_development_server_that_is_no_loopback_address_adds_nothing() {
-    for address in [
-        "http://example.com:1420",
-        "https://localhost:1420",
-        "http://localhost",
-    ] {
-        let failures = development(
-            address,
-            "connect-src",
-            json!("ipc: http://ipc.localhost ws://localhost:1420"),
-        );
-        assert_eq!(failures.len(), 1, "{address}");
-    }
-}
-
-#[test]
-fn sec_03_a_directive_of_the_development_builds_policy_that_is_no_text_fails() {
-    let failures = development(SERVER, "default-src", json!(["'none'"]));
-
-    assert_eq!(
-        failures,
-        [Failure::file(
-            SETTINGS,
-            "the development build's content policy's `default-src` is no text (SEC-03)"
-        )]
-    );
-}
-
-#[test]
-fn sec_03_a_development_builds_policy_that_lacks_a_directive_of_the_installed_builds_fails() {
-    let failures = development_with(SERVER, |policy| *policy = json!({ "script-src": "'self'" }));
-
-    let lacks = |directive: &str| {
-        Failure::file(
-            "src-tauri/tauri.conf.json",
-            format!(
-                "the development build's content policy lacks `{directive}`, which the installed build's holds (SEC-03)"
-            ),
-        )
-    };
-    assert_eq!(
-        failures,
-        [
-            lacks("connect-src"),
-            lacks("default-src"),
-            lacks("img-src"),
-            lacks("style-src"),
-        ]
-    );
-}
-
-#[test]
-fn sec_03_a_development_builds_policy_that_is_no_object_fails() {
-    for policy in [
-        json!("default-src 'none'"),
-        json!(["default-src 'none'"]),
-        json!(null),
-    ] {
-        let failures = development_with(SERVER, |development| *development = policy.clone());
-
-        assert_eq!(
-            failures,
-            [Failure::file(
-                "src-tauri/tauri.conf.json",
-                "`app.security.devCsp` is no object of directives (SEC-03)"
-            )],
-            "{policy}"
-        );
-    }
-}
-
-#[test]
-fn sec_03_a_development_builds_policy_under_tauris_other_name_for_it_fails() {
-    let failures = failures_with(|settings| {
-        settings["app"]["security"]["dev-csp"] = json!({ "script-src": "*" })
-    });
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
 }
 
 #[test]
@@ -411,10 +347,14 @@ fn sec_04_settings_that_name_a_capability_of_the_files_or_hold_one_of_their_own_
             installers["app"] = json!({ "security": { "capabilities": capabilities } })
         });
 
-        assert_eq!(own, [Failure::file(SETTINGS, CAPABILITIES)], "{own:?}");
+        assert_eq!(
+            own,
+            [Failure::file(BUILD_SETTINGS, CAPABILITIES_SETTING)],
+            "{own:?}"
+        );
         assert_eq!(
             bundled,
-            [Failure::file(BUNDLE, CAPABILITIES)],
+            [Failure::file(INSTALLER_SETTINGS, CAPABILITIES_SETTING)],
             "{bundled:?}"
         );
     }

@@ -158,10 +158,12 @@ fn workspace(root: &Path, taken: &[String]) -> Vec<Failure> {
 ///   it starts with `[[`, or whose table's name holds `[` or `]`, such as `[dependencies[]` or
 ///   `[]dependencies]`;
 /// - on a table whose name holds a part, between `.`, that ends with `dependencies` once it is
-///   trimmed and each `"` and `'` at its ends is cut ([`of_dependencies`]), and that is none of
-///   [`TABLES`] and [`WORKSPACE_TABLE`], and no table of a target ([`target_table`]), such as
-///   `[target.x86_64-pc-windows-msvc.dependencies]`, `["dependencies"]` or
-///   `[dependencies.serde]`, whose dependencies the check doesn't read;
+///   trimmed and each `"` and `'` at its ends is cut ([`of_dependencies`]), and that is no table
+///   of `tables`, and no table of a target that is read as one of them, whose dependencies the
+///   check doesn't read: such as `[target.x86_64-pc-windows-msvc.dependencies]`,
+///   `["dependencies"]` or `[dependencies.serde]` in a crate's manifest, `[workspace.dependencies]`
+///   there too, and `[dependencies]` or `[target.'cfg(windows)'.dependencies]` in [`WORKSPACE`],
+///   whose `tables` are [`WORKSPACE_TABLE`] alone;
 /// - on a line outside a table of `tables`, and outside one of a target that is read as one of
 ///   them, whose text, trimmed, is neither empty nor starts with `#`, and that holds a key that
 ///   holds such a part ([`of_dependencies`]): a key is the text before an `=` of the line, from
@@ -169,6 +171,9 @@ fn workspace(root: &Path, taken: &[String]) -> Vec<Failure> {
 ///   before the first table, `dependencies = { base64 = "0.23" }` under `[workspace]`, and
 ///   `'cfg(windows)' = { dependencies = { x = "1" } }` under `[target]`, which Cargo reads as
 ///   tables of dependencies.
+///
+/// A failure of the last two kinds names the tables of `tables` ([`table_names`]), in which the
+/// check reads the dependencies that a manifest declares.
 fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Failure>) {
     let mut dependencies = Vec::new();
     let mut failures = Vec::new();
@@ -187,20 +192,18 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
                 ));
                 continue;
             };
-            let known =
-                TABLES.contains(&name) || name == WORKSPACE_TABLE || target_table(name).is_some();
-            if of_dependencies(name) && !known {
-                failures.push(Failure::at(
-                    path,
-                    number,
-                    format!("the table [{name}], whose dependencies the check doesn't read: declare each in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)"),
-                ));
-            }
             let kind = if tables.contains(&name) {
                 Some(name)
             } else {
                 target_table(name).filter(|kind| tables.contains(kind))
             };
+            if of_dependencies(name) && kind.is_none() {
+                failures.push(Failure::at(
+                    path,
+                    number,
+                    format!("the table [{name}], whose dependencies the check doesn't read: declare each in {} (CODE-10)", table_names(tables)),
+                ));
+            }
             table = kind.map(|kind| (name.to_owned(), kind.to_owned()));
             continue;
         }
@@ -218,7 +221,7 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
                 failures.push(Failure::at(
                     path,
                     number,
-                    "a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in [dependencies], [dev-dependencies] or [build-dependencies] (CODE-10)",
+                    format!("a key outside the tables whose dependencies the check reads, with a part that ends with `dependencies`: declare each dependency in {} (CODE-10)", table_names(tables)),
                 ));
             }
             continue;
@@ -244,6 +247,16 @@ fn declared(path: &str, text: &str, tables: &[&str]) -> (Vec<Declared>, Vec<Fail
         }
     }
     (dependencies, failures)
+}
+
+/// The names of `tables`, each between `[` and `]`, joined by `, ` and, before the last, ` or `:
+/// `[dependencies], [dev-dependencies] or [build-dependencies]` for [`TABLES`].
+fn table_names(tables: &[&str]) -> String {
+    let names: Vec<String> = tables.iter().map(|table| format!("[{table}]")).collect();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => names.concat(),
+    }
 }
 
 /// The name of the table that `line` starts, as [`declared`] reads it, or nothing where the line

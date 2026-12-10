@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import {
@@ -18,10 +18,6 @@ import {
   Tooltip,
   toast,
 } from './index';
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 /** A popover of a plan's details, which a button opens. */
 function planPopover() {

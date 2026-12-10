@@ -35,7 +35,8 @@ function jumpToLetter(this: HTMLDivElement, event: KeyboardEvent): void {
     return;
   }
   const radios = Array.from(this.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)'));
-  const focused = radios.findIndex((radio) => radio === document.activeElement);
+  const active = document.activeElement;
+  const focused = active instanceof HTMLInputElement ? radios.indexOf(active) : -1;
   const match = [...radios.slice(focused + 1), ...radios.slice(0, focused + 1)].find((radio) =>
     (radio.closest('label')?.textContent ?? '').trim().toLocaleLowerCase().startsWith(letter),
   );

@@ -45,10 +45,15 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// It fails where `app.security.csp` is no object, lacks `default-src` with the value `'none'`
 /// or `script-src` with the value `'self'`, holds a directive that is no text, or holds, in any
 /// directive, a source that is not one of [`SOURCES`], such as a host, a scheme like `https:`,
-/// `*`, or one with `unsafe` in it.
+/// `*`, or one with `unsafe` in it. It fails, too, on each of its keys that is no directive's
+/// name, as [`is_directive`] reads one, such as `img-src https://x.example` or
+/// `font-src;img-src`: Tauri's `Csp` writes each key into the policy's text as it stands,
+/// followed by the key's sources, so that what follows the key's first name is read there as
+/// sources and directives.
 ///
 /// It fails where `app.security` holds `dev-csp`, which Tauri reads as `devCsp` and the check
-/// doesn't read. Where `app.security` holds `devCsp`, it fails where `devCsp` is no object, where it lacks a
+/// doesn't read. Where `app.security` holds `devCsp`, it fails where `devCsp` is no object, on
+/// each of its keys that is no directive's name, as [`is_directive`] reads one, where it lacks a
 /// directive that `app.security.csp` holds, and where a directive of it is no text, or holds a
 /// source that the same directive of `app.security.csp` doesn't hold, but for `http://` or
 /// `ws://` and the host and port of `build.devUrl`, where that address is `http://` and
@@ -167,6 +172,11 @@ fn failures_of(settings: &Value) -> Vec<String> {
                 fail("the content policy's `script-src` is not `'self'` (SEC-03)".into());
             }
             for (directive, sources) in policy {
+                if !is_directive(directive) {
+                    fail(format!(
+                        "the content policy's key {directive:?} is no directive's name, which Tauri writes into the policy's text as it stands (SEC-03)"
+                    ));
+                }
                 let Some(sources) = sources.as_str() else {
                     fail(format!(
                         "the content policy's `{directive}` is no text (SEC-03)"
@@ -261,6 +271,11 @@ fn development_policy(settings: &Value) -> Vec<String> {
             })
         });
     for (directive, sources) in development {
+        if !is_directive(directive) {
+            failures.push(format!(
+                "the development build's content policy's key {directive:?} is no directive's name, which Tauri writes into the policy's text as it stands (SEC-03)"
+            ));
+        }
         let Some(sources) = sources.as_str() else {
             failures.push(format!(
                 "the development build's content policy's `{directive}` is no text (SEC-03)"
@@ -284,6 +299,14 @@ fn development_policy(settings: &Value) -> Vec<String> {
         }
     }
     failures
+}
+
+/// Whether `name`, a key of a content policy's object, is a directive's name as [`check`] reads
+/// one: lowercase ASCII letters, with a single `-` between two of them, such as `default-src` or
+/// `upgrade-insecure-requests`.
+fn is_directive(name: &str) -> bool {
+    name.split('-')
+        .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_lowercase()))
 }
 
 #[cfg(test)]

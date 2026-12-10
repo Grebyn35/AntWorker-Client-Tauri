@@ -117,6 +117,18 @@ mod tests {
     use super::*;
     use crate::fixture::Tree;
 
+    /// The file of the list, where its failures are.
+    const PARTS: &str = "xtask/src/notices/own/parts.rs";
+
+    /// The lines before the blocks of the window's own parts.
+    const BEFORE_THE_BLOCKS: &str = "
+The license texts of parts of others that the window holds as its own files.
+
+Each block below starts with a line that holds the part's license between two runs of four
+equals signs. It names the part, the files of the window that hold it, and where the text was
+read, and then gives the text.
+";
+
     /// A typeface `t`, whose text is in `licenses/t.txt`.
     const TYPEFACE: Own = Own {
         part: "t, a typeface",
@@ -159,7 +171,7 @@ mod tests {
         assert_eq!(
             failures,
             [Failure::file(
-                LIST,
+                PARTS,
                 "c, a part of code is under `OFL-1.1`, which is not on the list of CODE-11"
             )]
         );
@@ -175,14 +187,14 @@ mod tests {
         assert_eq!(
             failures,
             [Failure::file(
-                LIST,
+                PARTS,
                 "fonts/t.woff2, a file of t, a typeface, is no file of the repository"
             )]
         );
         assert_eq!(
             texts,
             [Failure::file(
-                LIST,
+                PARTS,
                 "licenses/t.txt, a file of t, a typeface, is no file of the repository"
             )]
         );
@@ -234,7 +246,7 @@ mod tests {
         assert_eq!(
             notices,
             format!(
-                "the packages' notices\n{INTRODUCTION}\n==== OFL-1.1 ====\nt, a typeface\nFiles: \
+                "the packages' notices\n{BEFORE_THE_BLOCKS}\n==== OFL-1.1 ====\nt, a typeface\nFiles: \
                  fonts/t.woff2\nText: t's own page\n\nthe license of t\n"
             )
         );

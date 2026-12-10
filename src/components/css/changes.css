@@ -11,9 +11,21 @@
   text-align: center;
 }
 
+/* The handle that resizes a column spans its header's height and is 24 pixels wide, as HeroUI's
+   rule of it has it, with its line in the middle, where the kit's stylesheet leaves its height out
+   and makes it 8 pixels wide, so that a pointer reaches it (UI-11, WCAG 2.5.8). */
+.table__column-resizer {
+  top: 0;
+  bottom: 0;
+  width: 24px;
+}
+.table__column-resizer::before {
+  left: 11px;
+}
+
 /* A tab, a column's header and the handle that resizes a column, which the keys reach, show the
-   ring of keyboard focus inside their edges, as every control shows the ring (UI-10), where the
-   kit's stylesheet takes the ring away. */
+   ring of keyboard focus inside their edges, as UI-10 asks, where the kit's stylesheet takes the
+   ring away. */
 .tabs__tab[data-focus-visible="true"],
 .table__column:is(:focus-visible, [data-focus-visible="true"]),
 .table__column-resizer:is(:focus-visible, [data-focus-visible="true"]) {
@@ -21,9 +33,34 @@
   outline-offset: -2px;
 }
 
+/* Words stand at a contrast of 4.5:1 or more on what they stand on, as WCAG 1.4.3 asks (UI-11),
+   where the kit's values give less: the owner's decision of review #44 (ADR-0016). Words in
+   `ink-3` take the kit's `ink-2`, and the colors on which white words stand, or that words are
+   written in on their tints, take a darker value in the light theme: each the lightest of its
+   hue and chroma that reaches 4.6:1 in each of its pairs. In the dark theme, red takes a lighter
+   value, so that a red pill's words reach it on their tint, and the initials of an avatar that
+   is neither soft nor given a color take `canvas`, which reach 7:1 on its box of `ink-2`. The
+   words of a button filled with the accent, green or red are `button.tsx`'s. */
+:root,
+[data-theme="light"] {
+  --ink-3: var(--ink-2);
+  --accent: oklch(0.565 0.205 254.947);
+  --accent-ink: oklch(0.539 0.187 255.617);
+  --green: oklch(0.514 0.155 150.883);
+  --orange: oklch(0.552 0.179 49.902);
+  --red: oklch(0.554 0.192 23.042);
+}
+[data-theme="dark"] {
+  --ink-3: var(--ink-2);
+  --red: oklch(0.717 0.18 21.433);
+}
+[data-theme="dark"] .avatar:not(.avatar--soft) .avatar__fallback--default {
+  color: var(--canvas);
+}
+
 /* The row of tabs fades its edges where there is more to scroll, as HeroUI's box draws it: the
-   kit's stylesheet leaves out HeroUI's sizes of the fade and of the scrollbar, the two lengths
-   that the box's scroll drives, and their keyframes, without which no fade draws. */
+   kit's stylesheet leaves out HeroUI's size of the scrollbar and offset of the fade, the two
+   lengths that the box's scroll drives, and their keyframes, without which no fade draws. */
 @property --scroll-shadow-start-fade {
   syntax: "<length>";
   inherits: false;
@@ -77,15 +114,15 @@
 }
 
 /* While the system asks for more contrast, as macOS's Increase contrast and GNOME's High Contrast
-   do (`prefers-contrast: more`), where no board draws such a look: the lines and the edges take
-   the kit's value of `ink-3`, `kit-ink-3`, and the text that is secondary, `ink-2` and `ink-3`,
-   takes that of `ink`, in the theme that the page shows. The edges that the kit draws as the ring
-   of a shadow's token take it as that ring, over the shadow's depth, and those that it draws in a
-   color of its own, the box of a checkbox or of a radio that isn't chosen and the ring of an
-   avatar, take it as well. The initials of an avatar that is neither soft nor given a color,
-   whose box takes `ink-3` and so `ink`, take the color of `surface`, as they do in the light
-   theme without the setting. A field's placeholder takes the kit's value of `ink-2`,
-   `kit-ink-2`, so that an empty field doesn't read as one that holds the words. */
+   do (`prefers-contrast: more`), where no board draws such a look: the lines and the edges take the
+   kit's value of `ink-3`, `kit-ink-3`, and the text that is secondary, `ink-2` and `ink-3`, takes
+   that of `ink`, in the theme that the page shows. The edges that the kit draws as the ring of a
+   shadow's token take it as that ring, over the shadow's depth, and those that it draws in a color
+   of its own, the box of a checkbox or of a radio that isn't chosen and the ring of an avatar, take
+   it as well. An avatar that is neither soft nor given a color has a box of `ink`, on which its
+   initials take the color of `surface` in the light theme, as they do without the setting, and of
+   `canvas` in the dark one. A field's placeholder takes the kit's value of `ink-2`, `kit-ink-2`, so
+   that an empty field doesn't read as one that holds the words. */
 @media (prefers-contrast: more) {
   :root,
   [data-theme="light"],

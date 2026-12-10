@@ -1,9 +1,8 @@
 // The sidebar: the kit's, from its compiled script, written in React (ADR-0028). It is 224 pixels
 // wide, and folds to a rail of icons at a press of its collapse button, and its parts are the
 // workspace's control, the sections of items, and a footer with the person's account and an
-// action, which `sidebar-parts.tsx` writes. Where the kit's sidebar gives a control a `title`, the
-// control carries HeroUI's tooltip with those words, and the collapse button carries one too
-// (UI-10).
+// action, which `sidebar-parts.tsx` writes. Which of its controls carry HeroUI's tooltip, and of
+// which words, is COMPONENTS-024's (UI-10).
 
 import {
   Children,
@@ -314,9 +313,9 @@ export interface SidebarItemProps extends Omit<HTMLAttributes<HTMLElement>, 'chi
 
 /**
  * An item of a section, a link where it has `href` and a button where it has none. On the rail it
- * shows its icon alone, is named by its words where a screen gives it no name, and carries a
- * tooltip of its words (COMPONENTS-024). A `title` that a screen gives is its tooltip's words
- * wherever it is.
+ * shows its icon alone, and, where its words are text, is named by them where a screen gives it no
+ * name, and carries a tooltip of them (COMPONENTS-024). A `title` that a screen gives is its
+ * tooltip's words wherever it is.
  */
 function Item({
   icon,

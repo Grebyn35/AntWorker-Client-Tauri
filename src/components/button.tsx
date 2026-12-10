@@ -24,10 +24,12 @@ export const buttonVariants = cva(
         primary: `bg-ink text-canvas hover:opacity-90 dark:bg-ink dark:text-canvas ${filledShadow}`,
         secondary: 'bg-surface text-ink shadow-btn hover:bg-inset aria-expanded:bg-hover',
         ghost: 'bg-hover-2 text-ink hover:bg-line-strong',
-        accent: `bg-accent text-white hover:bg-accent-ink ${filledShadow}`,
-        success: `bg-green text-white hover:brightness-95 ${filledShadow}`,
+        // The filled colors' words are `canvas` in the dark theme, where white on the fill reaches
+        // less than the contrast of 4.5:1 that UI-11 asks (the components' spec, Design).
+        accent: `bg-accent text-white dark:text-canvas hover:bg-accent-ink ${filledShadow}`,
+        success: `bg-green text-white dark:text-canvas hover:brightness-95 ${filledShadow}`,
         // The one action of a confirmation that destroys something for good.
-        danger: `bg-red text-white hover:opacity-90 ${filledShadow}`,
+        danger: `bg-red text-white dark:text-canvas hover:opacity-90 ${filledShadow}`,
         // Transparent until the pointer is over it, for a row of actions.
         quiet: 'text-ink hover:bg-hover',
       },

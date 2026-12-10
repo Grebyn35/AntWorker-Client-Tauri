@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
 import {
@@ -11,6 +11,7 @@ import {
   Kbd,
   Modal,
   QrCode,
+  SearchField,
   Sidebar,
   Spinner,
   Tabs,
@@ -197,10 +198,12 @@ test('components_025_the_buttons_that_scroll_a_row_of_tabs_are_named_for_the_way
   expect(buttonNames()).toEqual(['Scroll tabs up', 'Scroll tabs down']);
 });
 
-test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of_its_name_and_stays_out_of_the_tab_order', async () => {
+test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of_its_name_under_the_pointer', async () => {
+  vi.useFakeTimers();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { root, redraw } = draw(settingsTabs(false));
   // A person's pointer has pressed the page before, as React Aria reads how the person moves.
-  await userEvent.click(root);
+  await user.click(root);
   for (const [column, names] of [
     [false, ['Scroll tabs left', 'Scroll tabs right']],
     [true, ['Scroll tabs up', 'Scroll tabs down']],
@@ -208,13 +211,67 @@ test('components_031_each_button_that_scrolls_a_row_of_tabs_carries_a_tooltip_of
     redraw(settingsTabs(column));
     for (const name of names) {
       const button = screen.getByRole('button', { name });
-      // The first tooltip shows after its delay, and each next one at once, as the pointer moves
-      // from control to control.
-      await userEvent.hover(button);
-      await waitFor(() => expect(tooltip()).toBe(name), { timeout: 2500 });
-      expect(button.getAttribute('tabindex')).toBe('-1');
+      await user.hover(button);
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(tooltip()).toBe(name);
+      await user.unhover(button);
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(tooltip()).toBeNull();
     }
   }
+});
+
+test('components_031_tab_reaches_the_tabs_and_no_button_that_scrolls_their_row', async () => {
+  draw(settingsTabs(false));
+  const reached: (Element | null)[] = [];
+  for (let stop = 0; stop < 4; stop += 1) {
+    await userEvent.tab();
+    reached.push(document.activeElement);
+  }
+
+  expect(reached).toContain(screen.getByRole('tab', { name: 'General' }));
+  for (const name of ['Scroll tabs left', 'Scroll tabs right']) {
+    expect(reached).not.toContain(screen.getByRole('button', { name }));
+  }
+});
+
+/** A search field that holds a search, as a screen draws one. */
+function memberSearch() {
+  return (
+    <SearchField aria-label="Search members" defaultValue="Ada">
+      <SearchField.Group>
+        <SearchField.SearchIcon />
+        <SearchField.Input />
+        <SearchField.ClearButton />
+      </SearchField.Group>
+    </SearchField>
+  );
+}
+
+test('components_031_the_button_that_clears_a_search_field_carries_a_tooltip_of_its_name_under_the_pointer_and_tab_reaches_it_not', async () => {
+  vi.useFakeTimers();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const { root } = draw(memberSearch());
+  await user.click(root);
+  const clear = screen.getByRole('button', { name: 'Clear search' });
+
+  await user.hover(clear);
+  act(() => {
+    vi.advanceTimersByTime(1500);
+  });
+  expect(tooltip()).toBe('Clear search');
+
+  const reached: (Element | null)[] = [];
+  for (let stop = 0; stop < 3; stop += 1) {
+    await user.tab();
+    reached.push(document.activeElement);
+  }
+  expect(reached).toContain(screen.getByRole('searchbox', { name: 'Search members' }));
+  expect(reached).not.toContain(clear);
 });
 
 test('components_025_a_toast_that_waits_shows_the_spinner_named_loading', async () => {

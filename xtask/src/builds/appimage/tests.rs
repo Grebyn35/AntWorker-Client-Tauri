@@ -94,8 +94,8 @@ fn code_11_the_build_takes_out_the_typelibs_the_copies_of_license_files_and_the_
     let taken = take_out(&files).expect("taken out");
 
     assert_eq!(taken, 5);
-    assert!(!files.join(TYPELIBS).exists());
-    assert!(!files.join(DOCS).exists());
+    assert!(!files.join("usr/lib/girepository-1.0").exists());
+    assert!(!files.join("usr/share/doc").exists());
     assert!(
         !files
             .join("usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/io-wmf.a")

@@ -3,10 +3,10 @@
 //!
 //! The crates' licenses are `cargo deny`'s to check, against the list in `deny.toml`. This
 //! check holds that list to the rule's own, holds `about.toml`'s list to it, and checks against
-//! it the packages whose code may reach the window's bundle, the parts that a crate carries
-//! under a license of their own, as `xtask/src/notices/carried.rs` lists them, and the parts of
-//! others that the window holds as its own files, as `xtask/src/notices/own/parts.rs` lists
-//! them.
+//! it the packages whose code may reach the window's bundle and the parts that a crate carries
+//! under a license of their own, as `xtask/src/notices/carried.rs` lists them. It checks against
+//! the rule's own list the parts of others that the window holds as its own files, as
+//! `xtask/src/notices/own/parts.rs` lists them. [`check`] says what it fails on.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -41,15 +41,15 @@ pub struct Package {
 ///
 /// # Errors
 ///
-/// Fails where `file` can't be read, where it holds no line `key = [`, or no line `]` after it,
-/// and where a line between is none of those that it reads.
+/// Fails, with why, where `file` can't be read, where it holds no line `key = [`, or no line `]`
+/// after it, and where a line between is none of those that it reads.
 pub fn list_of(root: &Path, file: &str, key: &str) -> Result<BTreeSet<String>, String> {
-    let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;
+    let text = fs::read_to_string(root.join(file)).map_err(|error| error.to_string())?;
     let opens = format!("{key} = [");
     let from = text
         .lines()
         .position(|line| line.trim() == opens)
-        .ok_or_else(|| format!("{file}: no line `{opens}`"))?;
+        .ok_or_else(|| format!("no line `{opens}`"))?;
     let mut list = BTreeSet::new();
     for line in text.lines().skip(from + 1) {
         let line = line.trim();
@@ -68,25 +68,30 @@ pub fn list_of(root: &Path, file: &str, key: &str) -> Result<BTreeSet<String>, S
     Err(format!("the list `{key}` has no end"))
 }
 
-/// The licenses that the rule CODE-11 lists for a dependency: in `docs/standards/code.md`, what
+/// The file of the rule CODE-11, from the root.
+const RULE: &str = "docs/standards/code.md";
+
+/// The lock file of the window's packages, from the root.
+pub const LOCK: &str = "package-lock.json";
+
+/// The licenses that the rule CODE-11 lists for a dependency: in [`RULE`], what
 /// stands between `is under a license of this list: ` and the next `.` followed by a space, cut
 /// at each `, ` and at ` and `.
 ///
 /// # Errors
 ///
-/// Fails where the file can't be read, or holds no such text.
+/// Fails, with why, where the file can't be read, or holds no such text.
 pub fn list_of_the_rule(root: &Path) -> Result<BTreeSet<String>, String> {
-    let file = "docs/standards/code.md";
-    let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;
+    let text = fs::read_to_string(root.join(RULE)).map_err(|error| error.to_string())?;
     let opens = "is under a license of this list: ";
     let from = text
         .find(opens)
-        .ok_or_else(|| format!("{file}: no text `{opens}`"))?
+        .ok_or_else(|| format!("no text `{opens}`"))?
         + opens.len();
     let rest = &text[from..];
     let ends = rest
         .find(". ")
-        .ok_or_else(|| format!("{file}: the list of CODE-11 has no end"))?;
+        .ok_or_else(|| "the list of CODE-11 has no end".to_owned())?;
     Ok(rest[..ends]
         .replace(" and ", ", ")
         .split(", ")
@@ -94,20 +99,19 @@ pub fn list_of_the_rule(root: &Path) -> Result<BTreeSet<String>, String> {
         .collect())
 }
 
-/// The packages of `package-lock.json` that the file doesn't mark `"dev": true`, but for the
-/// repository's own, whose path is empty.
+/// The packages of [`LOCK`] that the file doesn't mark `"dev": true`, but for the repository's
+/// own, whose path is empty.
 ///
 /// # Errors
 ///
-/// Fails where the file can't be read, where it is no JSON or holds no object `packages`, and
-/// where a package of it has no `version` that is a text.
+/// Fails, with why, where the file can't be read, where it is no JSON or holds no object
+/// `packages`, and where a package of it has no `version` that is a text.
 pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
-    let file = "package-lock.json";
-    let text = fs::read_to_string(root.join(file)).map_err(|error| format!("{file}: {error}"))?;
-    let lock: Value = serde_json::from_str(&text).map_err(|error| format!("{file}: {error}"))?;
+    let text = fs::read_to_string(root.join(LOCK)).map_err(|error| error.to_string())?;
+    let lock: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     let held = lock["packages"]
         .as_object()
-        .ok_or_else(|| format!("{file}: no `packages`"))?;
+        .ok_or_else(|| "no `packages`".to_owned())?;
     let mut packages = Vec::new();
     for (path, package) in held {
         // The entry with no path is the repository's own package.
@@ -121,7 +125,7 @@ pub fn packages(root: &Path) -> Result<Vec<Package>, String> {
             .to_owned();
         let version = package["version"]
             .as_str()
-            .ok_or_else(|| format!("{file}: {path} has no version"))?;
+            .ok_or_else(|| format!("{path} has no version"))?;
         packages.push(Package {
             path: path.clone(),
             name,
@@ -153,14 +157,20 @@ pub(crate) fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
 
 /// Checks the lists and the window's packages, and gives each failure.
 ///
-/// It fails where a list can't be read, as [`list_of_the_rule`] and [`list_of`] say, and then
-/// checks no package. Otherwise it fails where the list of `deny.toml` is not the list of
-/// CODE-11, where the list of `about.toml` is not the list of `deny.toml`, where
-/// `package-lock.json` can't be read as [`packages`] says, for each package of [`packages`]
-/// whose `license` is missing or is no license or choice of licenses that [`allowed`] reads as on
-/// the list, for each part of [`CARRIED`] as [`carried_off_the_list`] says, and for the parts of
-/// others that the window holds as its own files, [`OWN`], as [`own::check`] says, where the list
-/// and the repository's files ([`walk::files`]) can be read.
+/// It reads three lists: CODE-11's own in [`RULE`], as [`list_of_the_rule`] says, the list
+/// `allow` of `deny.toml` and the list `accepted` of `about.toml`, as [`list_of`] says. It fails
+/// on each of the three that can't be read, at its file, with why. Where one of them can't be
+/// read, it compares no list with another, and checks no package and no part of [`CARRIED`].
+/// Where all three are read, it fails where the list of `deny.toml` is not the list of CODE-11,
+/// where the list of `about.toml` is not the list of `deny.toml`, where [`LOCK`] can't be read
+/// as [`packages`] says, for each package of [`packages`] whose `license` is missing or is no
+/// license or choice of licenses that [`allowed`] reads as on the list of `deny.toml`, and for
+/// each part of [`CARRIED`] as [`carried_off_the_list`] says, against the list of `deny.toml`.
+///
+/// Where CODE-11's own list is read, whether the other two are read or not, it fails where the
+/// repository's files can't be found, as [`walk::files`] says, and otherwise for the parts of
+/// others that the window holds as its own files, [`OWN`], as [`own::check`] says, against
+/// CODE-11's list.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = check_against(root, &CARRIED);
     if let Ok(list) = list_of_the_rule(root) {
@@ -172,7 +182,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
     failures
 }
 
-/// The check of [`check`], with `carried` for the parts that a crate carries.
+/// The check of [`check`] but for [`OWN`], with `carried` for the parts that a crate carries.
 fn check_against(root: &Path, carried: &[Carried]) -> Vec<Failure> {
     let mut failures = Vec::new();
     let lists = (
@@ -200,7 +210,7 @@ fn check_against(root: &Path, carried: &[Carried]) -> Vec<Failure> {
         }
         (rule, deny, about) => {
             let unread = [
-                ("docs/standards/code.md", rule.err()),
+                (RULE, rule.err()),
                 ("deny.toml", deny.err()),
                 ("about.toml", about.err()),
             ];
@@ -212,27 +222,26 @@ fn check_against(root: &Path, carried: &[Carried]) -> Vec<Failure> {
             return failures;
         }
     };
-    let lock = "package-lock.json";
     match packages(root) {
         Ok(packages) => {
             for package in packages {
                 match &package.license {
                     Some(license) if allowed(license, &list) => {}
                     Some(license) => failures.push(Failure::file(
-                        lock,
+                        LOCK,
                         format!(
                             "{} {} is under `{license}`, which is not on the list of CODE-11",
                             package.name, package.version
                         ),
                     )),
                     None => failures.push(Failure::file(
-                        lock,
+                        LOCK,
                         format!("{} {} names no license", package.name, package.version),
                     )),
                 }
             }
         }
-        Err(error) => failures.push(Failure::file(lock, error)),
+        Err(error) => failures.push(Failure::file(LOCK, error)),
     }
     failures.extend(carried_off_the_list(carried, &list));
     failures
@@ -257,138 +266,4 @@ fn carried_off_the_list(carried: &[Carried], list: &BTreeSet<String>) -> Vec<Fai
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixture::Tree;
-
-    /// A repository's directory with the three lists and a lock file.
-    fn repository(rule: &str, deny: &str, about: &str, lock: &str) -> Tree {
-        let root = Tree::empty();
-        root.write(
-            "docs/standards/code.md",
-            &format!(
-                "### CODE-11 Licenses\nEach part is under a license of this list: {rule}. A typeface may also be under OFL-1.1.\n"
-            ),
-        )
-        .write("deny.toml", &format!("[licenses]\nallow = [\n{deny}]\n"))
-        .write("about.toml", &format!("accepted = [\n{about}]\n"))
-        .write("package-lock.json", lock);
-        root
-    }
-
-    const TWO: &str = "    \"MIT\",\n    \"Apache-2.0\",\n";
-    const NO_PACKAGES: &str = r#"{"packages": {"": {}}}"#;
-
-    /// A part that the crate `w` carries, under `license`.
-    fn carried(license: &'static str) -> Carried {
-        Carried {
-            part: "w.lib, the part of w",
-            carrier: "w",
-            version: "1.0.0",
-            license,
-            source: "w's own page",
-            file: "licenses/w.txt",
-        }
-    }
-
-    #[test]
-    fn code_11_a_part_that_a_crate_carries_under_a_license_off_the_list_fails() {
-        let root = repository("MIT and Apache-2.0", TWO, TWO, NO_PACKAGES);
-
-        let failures = check_against(root.root(), &[carried("GPL-3.0"), carried("MIT")]);
-
-        assert_eq!(failures.len(), 1, "{failures:?}");
-        let failure = format!("{:?}", failures[0]);
-        assert!(failure.contains("w.lib, the part of w"), "{failure}");
-        assert!(failure.contains("GPL-3.0"), "{failure}");
-    }
-
-    #[test]
-    fn code_11_lists_that_agree_and_packages_on_the_list_pass() {
-        let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "MIT"},
-            "node_modules/b": {"version": "2.0.0", "license": "(GPL-3.0 OR Apache-2.0)"},
-            "node_modules/c": {"version": "3.0.0", "license": "GPL-3.0", "dev": true}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
-
-        assert_eq!(check_against(root.root(), &[]), Vec::new());
-    }
-
-    #[test]
-    fn code_11_a_package_under_a_license_off_the_list_fails() {
-        let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "GPL-3.0"}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
-
-        let failures = check_against(root.root(), &[]);
-
-        assert_eq!(failures.len(), 1);
-        assert!(
-            failures[0].message.contains("a 1.0.0 is under `GPL-3.0`"),
-            "{failures:?}"
-        );
-    }
-
-    #[test]
-    fn code_11_a_package_that_names_no_license_fails() {
-        let lock = r#"{"packages": {"": {}, "node_modules/@scope/a": {"version": "1.0.0"}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
-
-        let failures = check_against(root.root(), &[]);
-
-        assert_eq!(
-            failures,
-            [Failure::file(
-                "package-lock.json",
-                "@scope/a 1.0.0 names no license"
-            )]
-        );
-    }
-
-    #[test]
-    fn code_11_a_license_that_only_holds_a_listed_one_in_its_name_fails() {
-        let lock = r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "MIT AND GPL-3.0"},
-            "node_modules/b": {"version": "1.0.0", "license": "MIT-0"}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
-
-        assert_eq!(check_against(root.root(), &[]).len(), 2);
-    }
-
-    #[test]
-    fn code_11_brackets_that_enclose_less_than_the_whole_or_what_is_no_identifier_fail() {
-        let lock = r#"{"packages": {"": {},
-            "node_modules/a": {"version": "1.0.0", "license": "(Apache-2.0 OR MIT) AND (GPL-3.0 OR AGPL-3.0)"},
-            "node_modules/b": {"version": "1.0.0", "license": "MIT OR (GPL-3.0)"},
-            "node_modules/c": {"version": "1.0.0", "license": "((MIT))"},
-            "node_modules/d": {"version": "1.0.0", "license": "MIT OR GPL-3.0 WITH Classpath-exception-2.0"},
-            "node_modules/e": {"version": "1.0.0", "license": "(MIT OR GPL-3.0"}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, lock);
-
-        let failures = check_against(root.root(), &[]);
-
-        assert_eq!(failures.len(), 5, "{failures:?}");
-        let allowed_too = r#"{"packages": {"": {},
-            "node_modules/a": {"version": "1.0.0", "license": "(GPL-3.0 OR MIT)"},
-            "node_modules/b": {"version": "1.0.0", "license": "GPL-2.0+ OR Apache-2.0"}}}"#;
-        let root = repository("MIT and Apache-2.0", TWO, TWO, allowed_too);
-        assert_eq!(check_against(root.root(), &[]), Vec::new());
-    }
-
-    #[test]
-    fn code_11_a_list_of_a_tool_that_is_not_the_rules_fails() {
-        let more = "    \"MIT\",\n    \"Apache-2.0\",\n    \"GPL-3.0\",\n";
-        let root = repository("MIT and Apache-2.0", more, TWO, NO_PACKAGES);
-
-        let failures = check_against(root.root(), &[]);
-
-        assert_eq!(failures.len(), 2, "{failures:?}");
-        assert!(
-            failures[0]
-                .to_string()
-                .starts_with("deny.toml: the list `allow` is not the list of CODE-11")
-        );
-        assert!(
-            failures[1]
-                .to_string()
-                .starts_with("about.toml: the list `accepted` is not deny.toml's `allow`")
-        );
-    }
-}
+mod tests;

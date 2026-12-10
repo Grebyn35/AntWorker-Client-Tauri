@@ -66,20 +66,19 @@ HTMLCanvasElement.prototype.getContext = () => null;
 
 let drawn: Root | null = null;
 
-// What a test drew goes when the test ends, in `act`. A commit that React made outside `act`, as
-// for an event that no action of the test sent, queues in React's own scheduler a flush of its
-// effects, which reads the page's `window` first: the turn of the event loop in which that
-// scheduler runs comes before the test ends, while the page is there. A test that moves the
-// clock itself would hold that turn back, so it is not waited for then.
+// What a test drew goes when the test ends, in `act`, once the clock is the real one again where
+// the test moved it itself. A commit that React made outside `act`, as for an event that no action
+// of the test sent, queues in React's own scheduler a flush of its effects, which reads the page's
+// `window` first: the turn of the event loop in which that scheduler runs comes before the test
+// ends, while the page is there.
 afterEach(async () => {
+  vi.useRealTimers();
   act(() => drawn?.unmount());
   drawn = null;
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05).
   act(() => toast.clear());
-  if (!vi.isFakeTimers()) {
-    await new Promise((turned) => setImmediate(turned));
-  }
+  await new Promise((turned) => setImmediate(turned));
 });
 
 /** What a test drew: the element that holds it, and how it draws something else there. */

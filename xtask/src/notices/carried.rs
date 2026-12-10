@@ -119,6 +119,16 @@ mod tests {
     use super::*;
     use crate::fixture::Tree;
 
+    /// The lines before the blocks of the carried parts.
+    const BEFORE_THE_BLOCKS: &str = "
+The license texts of parts that a crate above carries under a license of their own, whose
+text neither the crate's package nor its source repository holds.
+
+Each block below starts with a line that holds the part's license between two runs of four
+equals signs. It names the part, where the text was read, and the crate that carries the part,
+and then gives the text.
+";
+
     /// A part that the crate `w` carries at 1.0.0, whose text is in `licenses/w.txt`.
     const PART: Carried = Carried {
         part: "w.lib, the part of w",
@@ -146,7 +156,7 @@ mod tests {
         let with = with_carried(&crates, &[PART], root.root()).expect("the notices");
 
         let (before, after) = with
-            .split_once(INTRODUCTION)
+            .split_once(BEFORE_THE_BLOCKS)
             .expect("the introduction follows the crates' notices");
         assert_eq!(before, crates);
         assert_eq!(

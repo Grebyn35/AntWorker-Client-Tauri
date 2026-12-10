@@ -252,9 +252,14 @@ test('components_024_a_title_that_a_screen_gives_a_control_is_its_tooltip_wherev
   expect(tooltip()).toBe('Your account');
 });
 
-test('components_024_on_the_rail_an_item_and_an_account_that_a_screen_names_keep_those_names_and_an_item_whose_words_are_no_text_shows_no_tooltip', async () => {
+test('components_024_on_the_rail_the_controls_that_a_screen_names_or_gives_what_they_show_keep_those_names_and_an_item_whose_words_are_no_text_shows_no_tooltip', async () => {
   draw(
     <Sidebar defaultCollapsed={true}>
+      <Sidebar.Header>
+        <Sidebar.Workspace name="Acme">
+          <span>Our place</span>
+        </Sidebar.Workspace>
+      </Sidebar.Header>
       <Sidebar.Section aria-label="Workspace">
         <Sidebar.Item icon="Group" href="#members" aria-label="Members of Acme">
           Members
@@ -273,6 +278,9 @@ test('components_024_on_the_rail_an_item_and_an_account_that_a_screen_names_keep
   );
   hideWordsAsTheRailDoes();
 
+  await tabTo(screen.getByRole('button', { name: 'Our place' }));
+  expect(tooltip()).toBe('Acme');
+
   await tabTo(screen.getByRole('link', { name: 'Members of Acme' }));
   expect(tooltip()).toBe('Members');
 
@@ -282,7 +290,8 @@ test('components_024_on_the_rail_an_item_and_an_account_that_a_screen_names_keep
   await tabTo(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   expect(tooltip()).toBe('Olivia Owner');
 
-  // An account that a screen gives what it shows is named by that, and not by the name.
+  // A workspace's control and an account that a screen gives what they show are named by that,
+  // and not by the name, which their tooltips show.
   await tabTo(screen.getByRole('button', { name: 'Your place' }));
   expect(tooltip()).toBe('Omar Admin');
 });

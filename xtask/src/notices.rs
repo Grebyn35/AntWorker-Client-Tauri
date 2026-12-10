@@ -19,7 +19,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use crate::licenses::packages;
+use crate::licenses::{LOCK, packages};
 
 pub mod appimage;
 pub mod carried;
@@ -32,11 +32,10 @@ pub mod own;
 /// Fails, with what failed, where `target/notices/` can't be made, where `cargo about` can't run
 /// or fails, where `shell.txt` can't be read, where the parts that a crate carries can't be added
 /// to it, as [`carried::with_carried`] says, where it then holds a text of [`PLACEHOLDERS`], as
-/// [`without_placeholders`] says, or can't be written again, where `package-lock.json` can't be
-/// read as [`packages`] says,
-/// where a package's folder can't be read, where a file of a license's text in it, as
-/// [`of_the_window`] reads one, can't be read as text, where the window's own parts can't be
-/// added to its notices, as [`own::with_own`] says, where `window.txt` can't be written, and,
+/// [`without_placeholders`] says, or can't be written again, where [`LOCK`] can't be read as
+/// [`packages`] says, where a package's folder can't be read, where a file of a license's text in
+/// it, as [`of_the_window`] reads one, can't be read as text, where the window's own parts can't
+/// be added to its notices, as [`own::with_own`] says, where `window.txt` can't be written, and,
 /// on Linux, where [`appimage::write`] fails.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
@@ -83,7 +82,7 @@ fn of_the_window(root: &Path) -> Result<String, String> {
     let mut notices = String::from(
         "The license texts of the packages that the window is built from.\n\nEach block below starts with a line that holds a package's name and version between two runs\nof four equals signs, and gives the package's license and then its files of license texts and\nnotices. The source of each package is had from https://www.npmjs.com/package/ and the\npackage's name.\n",
     );
-    for package in packages(root)? {
+    for package in packages(root).map_err(|error| format!("{LOCK}: {error}"))? {
         let directory = root.join(&package.path);
         let mut files = Vec::new();
         let entries = fs::read_dir(&directory)
@@ -183,6 +182,10 @@ mod tests {
     use super::*;
     use crate::fixture::Tree;
 
+    /// What the notices say of a package whose folder holds no file of a license's text.
+    const NO_LICENSE_TEXT: &str =
+        "\nThe package holds no file of a license's text, and the app holds no code of it.\n";
+
     /// What `notices` hold after the first `header`, up to the next line that starts with
     /// `==== `: the rest of the block of the package that `header` names.
     fn block_of<'a>(notices: &'a str, header: &str) -> &'a str {
@@ -238,11 +241,39 @@ mod tests {
 
         assert_eq!(
             block_of(&notices, "==== a 1.0.0 ===="),
-            format!("\nLicense: MIT\n{NO_TEXT}")
+            format!("\nLicense: MIT\n{NO_LICENSE_TEXT}")
         );
         let b = block_of(&notices, "==== b 2.0.0 ====");
         assert!(b.contains("the license of b"), "{b}");
-        assert!(!b.contains(NO_TEXT), "{b}");
+        assert!(!b.contains(NO_LICENSE_TEXT), "{b}");
+    }
+
+    #[test]
+    fn code_14_the_notices_of_the_window_fail_with_why_where_a_file_that_they_read_cant_be_read() {
+        let root = Tree::empty();
+        let error = root.text_error("package-lock.json");
+        assert_eq!(
+            of_the_window(root.root()),
+            Err(format!("package-lock.json: {error}"))
+        );
+
+        root.write(
+            "package-lock.json",
+            r#"{"packages": {"": {}, "node_modules/a": {"version": "1.0.0", "license": "MIT"}}}"#,
+        );
+        let folder = root.root().join("node_modules/a");
+        let error = fs::read_dir(&folder).expect_err("no folder");
+        assert_eq!(
+            of_the_window(root.root()),
+            Err(format!("{}: {error}", folder.display()))
+        );
+
+        root.write_bytes("node_modules/a/LICENSE", b"MIT\n\xff\n");
+        let error = root.text_error("node_modules/a/LICENSE");
+        assert_eq!(
+            of_the_window(root.root()),
+            Err(format!("{}: {error}", folder.join("LICENSE").display()))
+        );
     }
 
     /// A text of the crates' notices, as `about.hbs` gives it, with a block for each `(header,

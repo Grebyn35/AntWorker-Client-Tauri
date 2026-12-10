@@ -262,7 +262,7 @@ fn code_12_another_version_of_the_command_line_or_none_fails_the_tools_texts() {
             "{\"packages\": {\"node_modules/@tauri-apps/cli\": {\"version\": 2}}}".to_owned(),
             "no version",
         ),
-        ("not json".to_owned(), LOCK),
+        ("not json".to_owned(), "package-lock.json: "),
     ] {
         let error = read_for_the_cli(&lock).expect_err(&lock);
 

@@ -1,5 +1,8 @@
-use super::{GLOSSARY, check};
+use super::check;
 use crate::fixture::{Tree, assert_failures};
+
+/// The document that holds the glossary.
+const GLOSSARY: &str = "docs/architecture.md";
 
 /// A glossary that lists API and URL as acronyms that a developer knows, and MIT as a name.
 const LISTS: &str = "# Architecture\n\n## Glossary\n\nThe documents assume that a developer knows these acronyms, and don't spell them out: API and URL. These names are written in capitals, and are no acronyms to spell out: MIT.\n";

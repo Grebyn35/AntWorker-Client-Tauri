@@ -15,7 +15,7 @@
   :is(.input, .input-group, .search-field__group, .date-input-group, .input-otp__slot) {
     border: 1px solid FieldText;
   }
-  .button {
+  :is(.button, .tabs__list-container__scroll-prev, .tabs__list-container__scroll-next) {
     border: 1px solid ButtonBorder;
   }
   :is(.popover, .dropdown__popover, .modal__dialog, .alert-dialog__dialog, .toast) {
@@ -61,6 +61,21 @@
     color: HighlightText;
   }
 
+  /* The row and the cell of a table that the keys are on. */
+  .table__row:is(:focus-visible, [data-focus-visible="true"]),
+  .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A row of a table that is chosen. */
+  .table__row[data-selected="true"] .table__cell,
+  .table__row[data-selected="true"] .table__cell * {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
   /* The chosen tab: the raised segment behind it, with its words on it, or the line under it. */
   .tabs__indicator {
     background: Highlight;
@@ -70,12 +85,8 @@
     forced-color-adjust: none;
     color: HighlightText;
   }
-
-  /* The row and the cell of a table that the keys are on. */
-  .table__row:is(:focus-visible, [data-focus-visible="true"]),
-  .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+  .tabs:not(.tabs--secondary) .tabs__tab[data-selected="true"][data-focus-visible="true"] {
+    outline-color: HighlightText;
   }
 
   /* The line of the handle that resizes a column, under the pointer and while it resizes. */
