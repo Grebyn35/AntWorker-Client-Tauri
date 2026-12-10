@@ -55,7 +55,7 @@ The app's look is in `src/components/` alone (UI-01, ADR-0014):
 - `styles.css` holds the typefaces, whose files are in `fonts/`, and the rules that the page takes around the components.
 - Each component's own file holds its look, such as `button.tsx` the classes of each variant of the button.
 
-A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
+A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen. The values that the tokens take while the system asks for more contrast are written from those of `tokens.css`, in `css/changes.css`, as the [spec of `components`](../spec/components.md#design) says: a value that changes in `tokens.css` changes there too. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
 
 ## The language
 

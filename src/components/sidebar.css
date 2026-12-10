@@ -386,3 +386,16 @@
     animation: bui-pop-in 180ms var(--bui-ease) both;
   }
 }
+
+/* The sidebar's row of the page that is open, in the colors of the system's contrast theme, as
+   `css/forced-colors.css` draws the chosen rows of the other components. */
+@media (forced-colors: active) {
+  .sidebar__item:is([aria-current="page"], [data-current="true"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .sidebar__item:is([aria-current="page"], [data-current="true"]) * {
+    color: HighlightText;
+  }
+}

@@ -1,0 +1,90 @@
+/* The components in the colors of the system's contrast theme, which the page reads as
+   `forced-colors: active`. In that mode the theme's colors take the place of the page's, and a
+   state or an edge that the kit draws with a background or a shadow alone doesn't show, so
+   these rules draw it in the theme's system colors: what is chosen, current, or under the pointer
+   or the keys in `Highlight` with its words in `HighlightText`, and the box of a field, of a
+   button and of what opens over the page in `FieldText`, `ButtonBorder` and `CanvasText`. The
+   sidebar's row of the open page, the button, the switch and the segmented control have their
+   rules beside their look, in `sidebar.css` and in their classes. An element whose words
+   stand on `Highlight` takes `forced-color-adjust: none`, with the colors of what it holds given
+   here, since otherwise the page's color is drawn behind its words. The rules hold only in that
+   mode, outside the layers, so that they win over the kit's (the components' spec, Design). */
+@media (forced-colors: active) {
+  /* A box that the kit draws with a shadow alone: a field's, a button's, and that of what opens
+     over the page. */
+  :is(.input, .input-group, .search-field__group, .date-input-group, .input-otp__slot) {
+    border: 1px solid FieldText;
+  }
+  .button {
+    border: 1px solid ButtonBorder;
+  }
+  :is(.popover, .dropdown__popover, .modal__dialog, .alert-dialog__dialog, .toast) {
+    border: 1px solid CanvasText;
+  }
+
+  /* A field that holds focus, and the part of a code or of a date that the keys are on. */
+  :is(.input):focus,
+  :is(.input)[data-focused="true"],
+  :is(.input-group, .search-field__group, .date-input-group):focus-within,
+  :is(.input-group, .search-field__group)[data-focus-within="true"],
+  .input-otp__slot[data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .date-input-group__segment:is(:focus, [data-focused="true"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* A checkbox that is checked, or neither checked nor unchecked, and a radio that is chosen. */
+  :is(.checkbox[data-selected="true"], .checkbox[data-indeterminate="true"]) .checkbox__control,
+  :is(.radio[data-selected], .radio:has(input:checked)) .radio__control {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .checkbox[data-selected="true"]:not([data-indeterminate="true"])
+    .checkbox__indicator:not(:has(> :not([data-slot^="checkbox-default-indicator"]))),
+  .checkbox[data-indeterminate="true"] .checkbox__indicator::before,
+  :is(.radio[data-selected], .radio:has(input:checked)) .radio__indicator:empty::before {
+    background: HighlightText;
+  }
+
+  /* The row of a list or of a menu that the pointer or the keys are on. The sidebar's row of the
+     page that is open is in `sidebar.css`. */
+  :is(.list-box-item, .menu-item):is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  :is(.list-box-item, .menu-item):is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) * {
+    color: HighlightText;
+  }
+
+  /* The chosen tab: the raised segment behind it, with its words on it, or the line under it. */
+  .tabs__indicator {
+    background: Highlight;
+  }
+  .tabs:not(.tabs--secondary) .tabs__tab[data-selected="true"],
+  .tabs:not(.tabs--secondary) .tabs__tab[data-selected="true"] * {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+
+  /* The row and the cell of a table that the keys are on. */
+  .table__row:is(:focus-visible, [data-focus-visible="true"]),
+  .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A skeleton, which shows where something is loading by its shape alone, and the spinner's
+     ring, whose turning part stands apart from the rest. */
+  .skeleton {
+    background: GrayText;
+  }
+  .spinner {
+    border-color: GrayText;
+    border-top-color: CanvasText;
+  }
+}

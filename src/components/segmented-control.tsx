@@ -48,14 +48,18 @@ export function SegmentedControl<T extends string>({
   };
   return (
     <div
-      className={cn('relative inline-grid h-8 select-none rounded-full bg-line/60 p-0.5', className)}
+      className={cn(
+        'relative inline-grid h-8 select-none rounded-full bg-line/60 p-0.5',
+        'forced-colors:border forced-colors:border-[ButtonBorder]',
+        className,
+      )}
       style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
       role="tablist"
       onKeyDown={move}
     >
       <span
         aria-hidden={true}
-        className="absolute inset-y-0.5 rounded-full bg-surface shadow-hairline transition-transform duration-200"
+        className="absolute inset-y-0.5 rounded-full bg-surface shadow-hairline transition-transform duration-200 forced-colors:bg-[Highlight]"
         style={{
           width: `calc((100% - 4px) / ${options.length})`,
           left: 2,
@@ -72,7 +76,9 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(option)}
           className={cn(
             'relative z-10 rounded-full px-3 text-[13px] font-medium transition-colors duration-150',
-            option === value ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
+            option === value
+              ? 'text-ink forced-color-adjust-none forced-colors:text-[HighlightText]'
+              : 'text-ink-3 hover:text-ink-2',
           )}
         >
           {option}

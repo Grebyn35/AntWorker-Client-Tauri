@@ -26,14 +26,15 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
       onClick={() => onChange(!checked)}
       className={cn(
         'relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200',
-        checked ? 'bg-ink' : 'bg-line-strong',
+        'forced-colors:border forced-colors:border-[ButtonText]',
+        checked ? 'bg-ink forced-colors:border-[Highlight] forced-colors:bg-[Highlight]' : 'bg-line-strong',
       )}
     >
       <span
         className={cn(
           'absolute top-0.5 left-0.5 size-5 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.2)]',
           'transition-transform duration-200',
-          checked ? 'bg-canvas' : 'bg-white',
+          checked ? 'bg-canvas forced-colors:bg-[HighlightText]' : 'bg-white forced-colors:bg-[ButtonText]',
         )}
         style={{
           transform: checked ? 'translateX(16px)' : 'translateX(0)',

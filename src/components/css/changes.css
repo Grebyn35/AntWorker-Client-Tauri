@@ -9,3 +9,101 @@
   line-height: 22px;
   text-align: center;
 }
+
+/* While the system asks for more contrast, as macOS's Increase contrast and GNOME's High Contrast
+   do (`prefers-contrast: more`), the lines and the edges take the value of `ink-3`, and the text
+   that is secondary, `ink-2` and `ink-3`, takes that of `ink`, in each theme: the owner's
+   decision, where no board draws such a look. The edges that the kit draws as the first shadow of
+   a token are that shadow's ring, and those that it draws with a color of its own, the box of a
+   checkbox or of a radio that isn't chosen and the ring of an avatar, take the same value. A
+   field's placeholder takes the value of `ink-2` instead, the owner's decision too, so that an
+   empty field doesn't read as one that holds the words. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="light"] {
+    --ink-2: oklch(0.247 0.006 258.361);
+    --ink-3: oklch(0.247 0.006 258.361);
+    --line: oklch(0.695 0.009 264.505);
+    --line-strong: oklch(0.695 0.009 264.505);
+    --line-soft: oklch(0.695 0.009 264.505);
+    --tooltip-muted: oklch(0.976 0.002 247.839);
+    --tooltip-border: oklch(0.695 0.009 264.505);
+    --shadow-hairline: 0 0 0 1px oklch(0.695 0.009 264.505);
+    --shadow-btn: 0 0 0 1px oklch(0.695 0.009 264.505), 0 0 4px 0 rgba(0, 0, 0, 0.04);
+    --shadow-card:
+      0 0 0 1px oklch(0.695 0.009 264.505), 0 18px 47px 0 rgba(0, 0, 0, 0.03), 0 7.5px 19px 0 rgba(
+        0,
+        0,
+        0,
+        0.02
+      ), 0 4px 10.5px 0 rgba(0, 0, 0, 0.02), 0 2.3px 5.8px 0 rgba(0, 0, 0, 0.01), 0 1.2px 3.1px 0 rgba(
+        0,
+        0,
+        0,
+        0.01
+      ), 0 0.5px 1.3px 0 rgba(0, 0, 0, 0.01);
+    --shadow-raised:
+      0 0 0 1px oklch(0.695 0.009 264.505), 0 17.54px 23.39px 0 rgba(0, 0, 0, 0.04), 0 9.4px 12.5px 0 rgba(
+        0,
+        0,
+        0,
+        0.03
+      ), 0 5.25px 7px 0 rgba(0, 0, 0, 0.02), 0 2.79px 3.72px -2px rgba(0, 0, 0, 0.01), 0 1.16px 1.5px 0 rgba(
+        0,
+        0,
+        0,
+        0.01
+      );
+    --shadow-overlay:
+      0 0 0 1px oklch(0.695 0.009 264.505), 0 25px 50px 0 rgba(0, 0, 0, 0.05), 0 12px 24px 0 rgba(
+        0,
+        0,
+        0,
+        0.04
+      ), 0 6px 12px 0 rgba(0, 0, 0, 0.03), 0 3px 6px 0 rgba(0, 0, 0, 0.02), 0 1.5px 3px 0 rgba(0, 0, 0, 0.02);
+  }
+  [data-theme="dark"] {
+    --ink-2: oklch(0.964 0.002 247.839);
+    --ink-3: oklch(0.964 0.002 247.839);
+    --line: oklch(0.541 0.01 264.484);
+    --line-strong: oklch(0.541 0.01 264.484);
+    --line-soft: oklch(0.541 0.01 264.484);
+    --tooltip-muted: oklch(0.964 0.002 247.839);
+    --tooltip-border: oklch(0.541 0.01 264.484);
+    --shadow-hairline: 0 0 0 1px oklch(0.541 0.01 264.484);
+    --shadow-btn: 0 0 0 1px oklch(0.541 0.01 264.484), 0 1px 2px oklch(0 0 0 / 0.3);
+    --shadow-card:
+      0 0 0 1px oklch(0.541 0.01 264.484), 0 1px 2px oklch(0 0 0 / 0.2), 0 2px 6px oklch(0 0 0 / 0.2);
+    --shadow-raised: 0 0 0 1px oklch(0.541 0.01 264.484), 0 2px 10px oklch(0 0 0 / 0.22);
+    --shadow-overlay: 0 0 0 1px oklch(0.541 0.01 264.484), 0 8px 28px oklch(0 0 0 / 0.34);
+  }
+  .checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"])
+    .checkbox__control,
+  .radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked)) .radio__control {
+    border-color: oklch(0.695 0.009 264.505);
+  }
+  [data-theme="dark"]
+    .checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"])
+    .checkbox__control,
+  [data-theme="dark"]
+    .radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked))
+    .radio__control {
+    border-color: oklch(0.541 0.01 264.484);
+  }
+  .avatar {
+    box-shadow: 0 0 0 1px oklch(0.695 0.009 264.505);
+  }
+  [data-theme="dark"] .avatar {
+    box-shadow: 0 0 0 1px oklch(0.541 0.01 264.484);
+  }
+  .input::placeholder,
+  .input-group__input::placeholder,
+  .search-field__input::placeholder,
+  .date-input-group__segment[data-placeholder="true"] {
+    color: oklch(0.506 0.01 264.477);
+  }
+  [data-theme="dark"] :is(.input, .input-group__input, .search-field__input)::placeholder,
+  [data-theme="dark"] .date-input-group__segment[data-placeholder="true"] {
+    color: oklch(0.731 0.008 260.731);
+  }
+}
