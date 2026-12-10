@@ -5,7 +5,8 @@
 //! check holds that list to the rule's own, holds `about.toml`'s list to it, and checks against
 //! it the packages whose code may reach the window's bundle, the parts that a crate carries
 //! under a license of their own, as `xtask/src/notices/carried.rs` lists them, and the parts of
-//! others that the window holds as its own files, as `xtask/src/notices/own.rs` lists them.
+//! others that the window holds as its own files, as `xtask/src/notices/own/parts.rs` lists
+//! them.
 
 use std::collections::BTreeSet;
 use std::fs;

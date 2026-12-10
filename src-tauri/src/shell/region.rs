@@ -16,8 +16,8 @@ use super::log::Log;
 pub struct Region(String);
 
 /// Answers the device's region, which the system's setting of how dates and numbers are written
-/// names (SHELL-019). The answer is none where the setting names no region, and where it can't
-/// be read, which is then a line of the log.
+/// names (SHELL-019). The answer is none where the system holds no setting, where the setting
+/// names no region, and where it can't be read, which is then a line of the log.
 #[tauri::command]
 pub fn region(device: State<'_, Arc<dyn Device>>, log: State<'_, Arc<Log>>) -> Option<Region> {
     match device.region_setting() {

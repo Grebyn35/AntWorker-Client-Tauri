@@ -3,12 +3,11 @@
 
 use std::path::Path;
 
-use serde_json::Value;
-
-use crate::check_tests;
 use crate::failure::Failure;
-use crate::source::{self, Kind, Lang, Token};
+use crate::source::{self, Lang, Token};
 use crate::walk;
+
+mod packages;
 
 /// The workspace's manifest.
 const WORKSPACE: &str = "Cargo.toml";
@@ -21,26 +20,6 @@ const TABLES: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependenci
 
 /// The build script of a crate, from its directory.
 const BUILD: &str = "build.rs";
-
-/// The window's packages.
-const PACKAGE: &str = "package.json";
-
-/// The directory of the window's code.
-const WINDOW: &str = "src/";
-
-/// The settings of the window's compiler, which say what a file of JSX imports.
-const TSCONFIG: &str = "tsconfig.json";
-
-/// The value of `compilerOptions.jsx` of [`TSCONFIG`] under which the compiler makes each file of
-/// JSX import [`JSX_RUNTIME`], whose text names no `react`.
-const REACT_JSX: &str = "react-jsx";
-
-/// What the compiler makes each file of JSX import under [`REACT_JSX`].
-const JSX_RUNTIME: &str = "react/jsx-runtime";
-
-/// What the name of each pragma of JSX starts with: a comment, such as
-/// `/** @jsxImportSource preact */`, that sets what a file's JSX imports.
-const PRAGMA: &str = "@jsx";
 
 /// A dependency that a table of a manifest declares.
 struct Declared {
@@ -57,27 +36,15 @@ struct Declared {
 /// Fails where the repository's files can't be found ([`walk::files`]), with that failure alone,
 /// and otherwise on each file that it reads and can't read as text ([`walk::read`]): each crate's
 /// manifest, a file named `Cargo.toml` other than [`WORKSPACE`], each file whose name ends with
-/// `.rs` in the directory of a crate whose manifest it read, [`WORKSPACE`], [`PACKAGE`], and,
-/// where [`PACKAGE`]'s `dependencies` are an object, the window's code: each file of [`WINDOW`]
-/// whose name ends with `.ts`, `.tsx` or `.css` and that is no file of the window's tests
-/// ([`check_tests::window_test`]), and [`TSCONFIG`] where the name of one of those ends with
-/// `.tsx`. It fails, too, on each line of the manifests that [`declared`] fails on, and:
+/// `.rs` in the directory of a crate whose manifest it read, and [`WORKSPACE`]. It fails, too, on
+/// each line of the manifests that [`declared`] fails on, and:
 /// - on each dependency that a crate's manifest declares in a table of [`TABLES`], or in one of
 ///   a target that is read as one of them ([`target_table`]), whose name, with `_` for each `-`,
 ///   no Rust file of the crate's directory that it read names ([`names`]), or, for one of
 ///   `build-dependencies`, no [`BUILD`] of that directory;
 /// - on each dependency of [`WORKSPACE`]'s table [`WORKSPACE_TABLE`] that no crate's manifest
-///   declares in a table of [`TABLES`];
-/// - where [`PACKAGE`] is no JSON, or its `dependencies` are no object, and on each package of
-///   its `dependencies` that the window's code, of the files that it read, doesn't import: no
-///   string ([`source::lex`]) of those files is the package's name, or starts with it and `/`,
-///   where [`JSX_RUNTIME`] counts as such a string once the name of one of those files ends with
-///   `.tsx`, since the compiler makes each such file import it under `"jsx": "react-jsx"`;
-/// - where the name of a file of the window's code ends with `.tsx`: where [`TSCONFIG`] is no
-///   JSON, where it has no `compilerOptions` whose `jsx` is the string [`REACT_JSX`], and where
-///   its `compilerOptions` have a `jsxImportSource`, and on each comment ([`source::lex`]) of
-///   such a file that holds [`PRAGMA`] in any case, such as `/** @jsxImportSource preact */`,
-///   since under each of them a file's JSX may import what the check doesn't read.
+///   declares in a table of [`TABLES`], or in one of a target that is read as one of them;
+/// - on each failure of the window's packages, as [`packages::check`] says.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -92,7 +59,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
         failures.extend(crate_dependencies(root, &files, manifest, &mut taken));
     }
     failures.extend(workspace(root, &taken));
-    failures.extend(window(root, &files));
+    failures.extend(packages::check(root, &files));
     failures
 }
 
@@ -167,126 +134,6 @@ fn workspace(root: &Path, taken: &[String]) -> Vec<Failure> {
                 ),
             ));
         }
-    }
-    failures
-}
-
-/// The failures of [`PACKAGE`]'s `dependencies`, as [`check`] says.
-fn window(root: &Path, files: &[String]) -> Vec<Failure> {
-    let package: Value = match walk::read(root, PACKAGE)
-        .map(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
-    {
-        Ok(Ok(package)) => package,
-        Ok(Err(error)) => return vec![Failure::file(PACKAGE, format!("no JSON: {error}"))],
-        Err(failure) => return vec![failure],
-    };
-    let Some(dependencies) = package.get("dependencies").map(Value::as_object) else {
-        return Vec::new();
-    };
-    let Some(dependencies) = dependencies else {
-        return vec![Failure::file(PACKAGE, "`dependencies` is no object")];
-    };
-    let mut failures = Vec::new();
-    let strings = window_strings(root, files, &mut failures);
-    let unimported = dependencies
-        .keys()
-        .filter(|name| {
-            !strings.iter().any(|text| {
-                text == *name
-                    || text
-                        .strip_prefix(name.as_str())
-                        .is_some_and(|rest| rest.starts_with('/'))
-            })
-        })
-        .map(|name| {
-            Failure::file(
-                PACKAGE,
-                format!(
-                    "`{name}` of `dependencies` is a package that no file of the window's code imports (CODE-10)"
-                ),
-            )
-        });
-    failures.extend(unimported);
-    failures
-}
-
-/// The strings of the window's code, as [`check`] reads them, with [`JSX_RUNTIME`] where it read
-/// a file whose name ends with `.tsx`, after adding to `failures` each failure of reading those
-/// files, of their comments that hold [`PRAGMA`], and of [`TSCONFIG`] ([`jsx_settings`]).
-fn window_strings(root: &Path, files: &[String], failures: &mut Vec<Failure>) -> Vec<String> {
-    let mut strings: Vec<String> = Vec::new();
-    let mut jsx = false;
-    for path in files.iter().filter(|path| path.starts_with(WINDOW)) {
-        let read = |lang: &Lang| {
-            *lang == Lang::Css || (lang.is_typescript() && check_tests::window_test(path).is_none())
-        };
-        let Some(lang) = Lang::of(path).filter(read) else {
-            continue;
-        };
-        let lexed = match walk::read(root, path) {
-            Ok(text) => source::lex(lang, &text),
-            Err(failure) => {
-                failures.push(failure);
-                continue;
-            }
-        };
-        if lang == Lang::Tsx {
-            jsx = true;
-            let pragmas = lexed
-                .comments
-                .iter()
-                .filter(|comment| comment.text.to_lowercase().contains(PRAGMA));
-            failures.extend(pragmas.map(|comment| {
-                Failure::at(
-                    path,
-                    comment.line,
-                    format!("a comment that holds `{PRAGMA}`, which may set what the file's JSX imports, which the check doesn't read: it counts the file as importing `{JSX_RUNTIME}` (CODE-10)"),
-                )
-            }));
-        }
-        strings.extend(
-            lexed
-                .tokens
-                .into_iter()
-                .filter_map(|token| match token.kind {
-                    Kind::Str(text) => Some(text),
-                    _ => None,
-                }),
-        );
-    }
-    if jsx {
-        failures.extend(jsx_settings(root));
-        strings.push(JSX_RUNTIME.to_owned());
-    }
-    strings
-}
-
-/// The failures of [`TSCONFIG`]'s settings of JSX, as [`check`] says.
-fn jsx_settings(root: &Path) -> Vec<Failure> {
-    let settings: Value = match walk::read(root, TSCONFIG)
-        .map(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
-    {
-        Ok(Ok(settings)) => settings,
-        Ok(Err(error)) => return vec![Failure::file(TSCONFIG, format!("no JSON: {error}"))],
-        Err(failure) => return vec![failure],
-    };
-    let options = settings.get("compilerOptions");
-    let mut failures = Vec::new();
-    if options
-        .and_then(|options| options.get("jsx"))
-        .and_then(Value::as_str)
-        != Some(REACT_JSX)
-    {
-        failures.push(Failure::file(
-            TSCONFIG,
-            format!("`compilerOptions` have no `\"jsx\": \"{REACT_JSX}\"`, under which the check counts each file of the window's code whose name ends with `.tsx` as importing `{JSX_RUNTIME}` (CODE-10)"),
-        ));
-    }
-    if options.is_some_and(|options| options.get("jsxImportSource").is_some()) {
-        failures.push(Failure::file(
-            TSCONFIG,
-            format!("`compilerOptions` have a `jsxImportSource`, which sets what JSX imports, which the check doesn't read: it counts each file of the window's code whose name ends with `.tsx` as importing `{JSX_RUNTIME}` (CODE-10)"),
-        ));
     }
     failures
 }

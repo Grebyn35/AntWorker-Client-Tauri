@@ -144,7 +144,7 @@ The components that the screens are built from (UI-02), with the kit's tokens, a
 
 **Targets.** Review checks them, since the page of a window test draws nothing (UI-11). In the kit's previews, in both themes, as drawn and with each control that opens something pressed, each target of a pointer that a component draws is at least 24 by 24 pixels, or spaced, as WCAG 2.5.8 allows (UI-11): a circle 24 pixels across, around the middle of each that is smaller, meets no other target and no such circle of another, as of the label of a checkbox or of a radio, 19.5 pixels high, or the text box of an input group or of a search field, 16 pixels high. A screen keeps its targets so, under UI-11.
 
-**The license texts** of what the area holds of others, Beautiful UI's source and its tokens' values, HeroUI's rules of its parts' layout and the two typefaces, are in `src/components/licenses/`, and the installed app's notices of the window end with them, as `xtask/src/notices/own.rs` lists them (CODE-12).
+**The license texts** of what the area holds of others, Beautiful UI's source and its tokens' values, HeroUI's rules of its parts' layout and the two typefaces, are in `src/components/licenses/`, and the installed app's notices of the window end with them, as `xtask/src/notices/own/parts.rs` lists them (CODE-12).
 
 ## Open design questions
 

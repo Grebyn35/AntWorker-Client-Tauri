@@ -56,7 +56,7 @@ The app's look is in `src/components/` alone (UI-01, ADR-0014):
 - The look of a component that stands on a part of HeroUI's is its stylesheet in `css/`, such as `css/checkbox.css`, and the look of one that the kit takes from Beautiful UI is in its own file, such as `button.tsx` the classes of each variant of the button. `sidebar.css`, `qr-code.css` and `motion.css` hold the look of the sidebar, of the quick-response (QR) code and of the motion classes.
 - `css/changes.css` holds the changes to the kit's look that the template makes, among them the values that the tokens take while the system asks for more contrast, and `css/forced-colors.css` what the components draw in the colors of the system's contrast theme.
 
-A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen, and in the values that the tokens take while the system asks for more contrast, which read those of `tokens.css`, as the [spec of `components`](../spec/components.md#design) says. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own.rs`, which `just licenses` holds to the list of CODE-11.
+A screen names a token through a class of Tailwind's, such as `bg-ink`, so a value that changes in `tokens.css` changes on every screen, and in the values that the tokens take while the system asks for more contrast, which read those of `tokens.css`, as the [spec of `components`](../spec/components.md#design) says. A typeface that changes takes its license's text in `licenses/`, and its line in `xtask/src/notices/own/parts.rs`, which `just licenses` holds to the list of CODE-11.
 
 ## The language
 

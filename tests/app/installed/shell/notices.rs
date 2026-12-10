@@ -6,6 +6,14 @@ use std::path::{Path, PathBuf};
 
 use app_support::{Builds, Installed};
 
+/// The parts of others that the window holds as its own files, from the one list of them.
+#[expect(
+    dead_code,
+    reason = "the test reads of each part the name that its block gives it and the file of its license's text"
+)]
+#[path = "../../../../xtask/src/notices/own/parts.rs"]
+mod parts;
+
 /// The directory named `licenses` under `directory`, at any depth.
 fn licenses_under(directory: &Path) -> Option<PathBuf> {
     for entry in std::fs::read_dir(directory).expect("the directory can be read") {
@@ -61,27 +69,18 @@ fn code_12_the_installed_app_holds_the_notices_of_the_crates_the_packages_and_th
         window.contains("Apache License"),
         "the notices hold the package's license text"
     );
-    for (part, text) in [
-        (
-            "\nBeautiful UI, at its commit 44a274e,",
-            "Copyright (c) 2026 Shane Levine",
-        ),
-        (
-            "\nInter, version 4.001,",
-            "Copyright (c) 2016 The Inter Project Authors",
-        ),
-        (
-            "\nJetBrains Mono,",
-            "Copyright 2020 The JetBrains Mono Project Authors",
-        ),
-    ] {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for each in &parts::OWN {
+        let text = std::fs::read_to_string(repository.join(each.text))
+            .expect("the repository holds the text of the part's license");
         let block = window
             .split("\n==== ")
-            .find(|block| block.contains(part))
-            .unwrap_or_else(|| panic!("the notices name {part:?}, which the window holds"));
+            .find(|block| block.contains(&format!("\n{}\n", each.part)))
+            .unwrap_or_else(|| panic!("the notices name {:?}, which the window holds", each.part));
         assert!(
-            block.contains(text),
-            "the notices hold the license of {part:?}"
+            block.contains(&text),
+            "the notices hold the license of {:?}",
+            each.part
         );
     }
 }

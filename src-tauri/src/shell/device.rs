@@ -56,7 +56,7 @@ pub trait Device: Send + Sync + 'static {
 
     /// The system's setting of how dates and numbers are written, as the system names it, such as
     /// `sv-SE` on Windows, `en_SE` on macOS and `sv_SE.UTF-8` on Linux, or `None` where the
-    /// system names none.
+    /// system holds none.
     ///
     /// # Errors
     ///
@@ -145,15 +145,32 @@ fn installed() -> Result<bool, FailureKind> {
 }
 
 /// The regional format, which the person chooses in the system's settings of language and
-/// region, by the name of its locale.
+/// region, by the name of its locale: the value `LocaleName` of the key
+/// `Control Panel\International` ([`registry_string`]).
 #[cfg(windows)]
 fn region_setting() -> Result<Option<String>, FailureKind> {
-    windows_registry::CURRENT_USER
-        .open(r"Control Panel\International")
-        .and_then(|settings| settings.get_string("LocaleName"))
-        .map(Some)
-        .map_err(|error| FailureKind::of(&error.code()))
+    registry_string(r"Control Panel\International", "LocaleName")
 }
+
+/// The value `name` of the key `path` of the person's own part of the registry: `None` where the
+/// registry holds no such key or no such value, which `windows-registry` gives as the HRESULT
+/// [`NOT_FOUND`], and the kind of the error where it fails otherwise.
+#[cfg(windows)]
+fn registry_string(path: &str, name: &str) -> Result<Option<String>, FailureKind> {
+    match windows_registry::CURRENT_USER
+        .open(path)
+        .and_then(|key| key.get_string(name))
+    {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.code().0 == NOT_FOUND => Ok(None),
+        Err(error) => Err(FailureKind::of(&error.code())),
+    }
+}
+
+/// The HRESULT with which `windows-registry` fails where the registry holds no key, or no value,
+/// of the name that it reads: the system's `ERROR_FILE_NOT_FOUND`, 2, as an HRESULT.
+#[cfg(windows)]
+const NOT_FOUND: i32 = 0x8007_0002_u32.cast_signed();
 
 /// The region that the person chooses in the system's settings of language and region, in the
 /// identifier of the locale that the system makes of it and the language.

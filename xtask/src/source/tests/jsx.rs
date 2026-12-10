@@ -204,3 +204,14 @@ fn doc_09_an_element_that_doesnt_close_is_punctuation_and_what_follows_it_is_cod
     );
     assert_eq!(strings(Lang::Tsx, text), ["</p>"]);
 }
+
+#[test]
+fn code_10_the_elements_of_a_file_are_those_that_close_each_by_the_line_it_starts_on() {
+    let text = "type F = <T>(x: T) => T;\nconst a = <p>{b && <i />}</p>;\nconst c = d < e;\nconst f = <T,>(x: T) => x;\nconst g = <>\n<br/></>;\nconst h = <q>\n";
+
+    let elements = lex(Lang::Tsx, text).elements;
+    let typescript = lex(Lang::TypeScript, "const a = <p />;\n").elements;
+
+    assert_eq!(elements, [2, 2, 5, 6]);
+    assert_eq!(typescript, Vec::<usize>::new());
+}

@@ -106,6 +106,9 @@ pub struct Lexed {
     pub comments: Vec<Comment>,
     /// The tokens of the code, which for [`Lang::Hash`] are none.
     pub tokens: Vec<Token>,
+    /// The line that each element of JSX starts on, in the order of their starts: each element
+    /// that [`Lang::Tsx`] reads, which is one that closes, and none in a file of another kind.
+    pub elements: Vec<usize>,
 }
 
 /// Reads `text`, a file of the kind `lang`, as the doc comment of `lang` says.
@@ -113,7 +116,7 @@ pub fn lex(lang: Lang, text: &str) -> Lexed {
     match lang {
         Lang::Hash => Lexed {
             comments: hash_comments(text),
-            tokens: Vec::new(),
+            ..Lexed::default()
         },
         _ => lexer::lex(lang, text),
     }

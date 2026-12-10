@@ -24,7 +24,7 @@ const WINDOW_EXTENSIONS: [&str; 2] = ["ts", "tsx"];
 
 /// The settings of the window's build and of its tests, whose `include` the check reads
 /// ([`window_place`]).
-const VITE_CONFIG: &str = "vite.config.ts";
+pub const VITE_CONFIG: &str = "vite.config.ts";
 
 /// The names that the check refuses wherever they stand in the code of [`VITE_CONFIG`]: settings
 /// whose values it doesn't read.

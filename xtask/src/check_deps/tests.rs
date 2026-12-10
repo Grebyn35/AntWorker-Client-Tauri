@@ -2,6 +2,8 @@ use super::check;
 use crate::fixture::{Tree, assert_failures};
 use crate::walk;
 
+mod jsx;
+
 /// The failure of a line that starts a table, which the check doesn't read.
 const TABLE_LINE: &str = "a table's line that the check doesn't read: it reads `[name]` or `[[name]]`, with no `[` or `]` in the name, and after it nothing but a comment that a space or a tab stands before (CODE-10)";
 
@@ -83,6 +85,38 @@ fn code_10_a_dependency_of_the_workspace_that_no_crate_takes_fails() {
         &check(tree.root()),
         &[
             "Cargo.toml:8: `base64` of [workspace.dependencies] is a dependency that no crate takes (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_dependency_of_the_workspace_that_a_crate_takes_in_a_targets_table_alone_passes() {
+    let tree = named();
+    tree.replace(
+        "Cargo.toml",
+        "tempfile = \"3\"\n",
+        "tempfile = \"3\"\nwindows-registry = \"0.6\"\nobjc2-foundation = \"0.3\"\n",
+    )
+    .replace(
+        "app/Cargo.toml",
+        "[build-dependencies]",
+        "[target.'cfg(windows)'.dependencies]\nwindows-registry = { workspace = true }\n\n[target.'cfg(target_os = \"macos\")'.dependencies]\nobjc2-foundation = { workspace = true }\n\n[build-dependencies]",
+    )
+    .write(
+        "app/src/system.rs",
+        "fn a() {\n    let _ = windows_registry::CURRENT_USER;\n    let _ = objc2_foundation::NSLocale::currentLocale();\n}\n",
+    );
+    assert_failures(&check(tree.root()), &[]);
+
+    tree.replace(
+        "app/Cargo.toml",
+        "[target.'cfg(windows)'.dependencies]\nwindows-registry = { workspace = true }\n",
+        "",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "Cargo.toml:8: `windows-registry` of [workspace.dependencies] is a dependency that no crate takes (CODE-10)",
         ],
     );
 }
@@ -284,149 +318,5 @@ fn code_10_dependencies_of_the_window_that_are_no_object_fail() {
     assert_failures(
         &check(tree.root()),
         &["package.json: `dependencies` is no object"],
-    );
-}
-
-/// [`named`], whose window's `dependencies` add packages that a file of JSX and a stylesheet
-/// import, and whose `tsconfig.json` sets `"jsx": "react-jsx"`.
-fn with_jsx() -> Tree {
-    let tree = named();
-    tree.write(
-        "package.json",
-        r#"{ "dependencies": { "@tauri-apps/api": "2.0.0", "lit": "3.0.0", "react": "19.0.0", "react-aria-components": "1.0.0", "tailwindcss": "4.0.0" } }"#,
-    )
-    .write(
-        "tsconfig.json",
-        r#"{ "compilerOptions": { "strict": true, "jsx": "react-jsx" } }"#,
-    )
-    .write(
-        "src/components/button.tsx",
-        "import { Button } from 'react-aria-components';\nexport const b = <Button>it's</Button>;\n",
-    )
-    .write("src/components/styles.css", "@import \"tailwindcss\";\n");
-    tree
-}
-
-/// The failure of a package of the window's `dependencies` that no file of its code imports.
-fn unimported(name: &str) -> String {
-    format!(
-        "package.json: `{name}` of `dependencies` is a package that no file of the window's code imports (CODE-10)"
-    )
-}
-
-#[test]
-fn code_10_a_package_that_a_file_of_jsx_or_a_stylesheet_imports_passes() {
-    assert_failures(&check(with_jsx().root()), &[]);
-}
-
-#[test]
-fn code_10_a_package_that_a_test_or_the_text_of_jsx_alone_names_fails() {
-    let tree = with_jsx();
-    tree.remove("src/components/button.tsx")
-        .remove("src/components/styles.css")
-        .remove("tsconfig.json")
-        .write(
-            "src/components/button.test.tsx",
-            "import { Button } from 'react-aria-components';\nimport 'tailwindcss';\nconst a = <Button />;\n",
-        );
-    assert_failures(
-        &check(tree.root()),
-        &[
-            &unimported("react"),
-            &unimported("react-aria-components"),
-            &unimported("tailwindcss"),
-        ],
-    );
-
-    let tree = with_jsx();
-    tree.write(
-        "src/components/button.tsx",
-        "export const b = <p>'react-aria-components' \"tailwindcss\"</p>;\n",
-    )
-    .write("src/components/styles.css", "/* \"tailwindcss\" */\n");
-    assert_failures(
-        &check(tree.root()),
-        &[
-            &unimported("react-aria-components"),
-            &unimported("tailwindcss"),
-        ],
-    );
-}
-
-#[test]
-fn code_10_settings_of_jsx_that_the_check_doesnt_read_fail() {
-    let no_jsx = "tsconfig.json: `compilerOptions` have no `\"jsx\": \"react-jsx\"`, under which the check counts each file of the window's code whose name ends with `.tsx` as importing `react/jsx-runtime` (CODE-10)";
-    let source = "tsconfig.json: `compilerOptions` have a `jsxImportSource`, which sets what JSX imports, which the check doesn't read: it counts each file of the window's code whose name ends with `.tsx` as importing `react/jsx-runtime` (CODE-10)";
-    for (settings, failures) in [
-        (
-            r#"{ "compilerOptions": { "strict": true } }"#,
-            &[no_jsx][..],
-        ),
-        (r#"{ "compilerOptions": { "jsx": "preserve" } }"#, &[no_jsx]),
-        (r#"{ "jsx": "react-jsx" }"#, &[no_jsx]),
-        (
-            r#"{ "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "preact" } }"#,
-            &[source],
-        ),
-        (
-            r#"{ "compilerOptions": { "jsx": "react", "jsxImportSource": "react" } }"#,
-            &[no_jsx, source],
-        ),
-    ] {
-        let tree = with_jsx();
-        tree.write("tsconfig.json", settings);
-        assert_failures(&check(tree.root()), failures);
-    }
-
-    let tree = with_jsx();
-    tree.write("tsconfig.json", "{ // a comment\n}");
-    let failures = check(tree.root());
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(
-        failures[0]
-            .to_string()
-            .starts_with("tsconfig.json: no JSON: "),
-        "{failures:?}"
-    );
-    tree.remove("tsconfig.json");
-    let failures = check(tree.root());
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(
-        failures[0].to_string().starts_with("tsconfig.json: "),
-        "{failures:?}"
-    );
-
-    let tree = with_jsx();
-    tree.remove("src/components/button.tsx")
-        .write(
-            "src/components/button.ts",
-            "import { Button } from 'react-aria-components';\nimport 'react';\n",
-        )
-        .write(
-            "tsconfig.json",
-            r#"{ "compilerOptions": { "jsxImportSource": "preact" } }"#,
-        );
-    assert_failures(&check(tree.root()), &[]);
-}
-
-#[test]
-fn code_10_a_pragma_of_jsx_in_a_file_of_the_windows_code_fails() {
-    let tree = with_jsx();
-    tree.write(
-        "src/components/button.tsx",
-        "/** @jsxImportSource preact */\nimport { Button } from 'react-aria-components';\n// @JSXRuntime classic\nexport const b = <Button>{/* @jsx h */}</Button>;\n",
-    )
-    .write(
-        "src/components/button.test.tsx",
-        "/** @jsxImportSource preact */\nconst a = <p />;\n",
-    );
-    let pragma = "a comment that holds `@jsx`, which may set what the file's JSX imports, which the check doesn't read: it counts the file as importing `react/jsx-runtime` (CODE-10)";
-    assert_failures(
-        &check(tree.root()),
-        &[
-            &format!("src/components/button.tsx:1: {pragma}"),
-            &format!("src/components/button.tsx:3: {pragma}"),
-            &format!("src/components/button.tsx:4: {pragma}"),
-        ],
     );
 }

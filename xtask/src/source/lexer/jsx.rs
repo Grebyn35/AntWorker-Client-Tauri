@@ -49,11 +49,16 @@ impl Lexer {
     }
 
     /// Reads the element that starts at the `<` here ([`Lexer::element`]). Where it doesn't
-    /// close, it reads the `<` as punctuation alone, and puts back the tokens, the comments and
-    /// the line that it had before the element, so that what follows the `<` is read again.
+    /// close, it reads the `<` as punctuation alone, and puts back the tokens, the comments, the
+    /// elements and the line that it had before the element, so that what follows the `<` is read
+    /// again.
     pub(super) fn element_or_punct(&mut self) {
         let (at, line) = (self.at, self.line);
-        let (tokens, comments) = (self.out.tokens.len(), self.out.comments.len());
+        let (tokens, comments, elements) = (
+            self.out.tokens.len(),
+            self.out.comments.len(),
+            self.out.elements.len(),
+        );
         if !self.failed.contains(&at) && self.element() {
             return;
         }
@@ -62,16 +67,18 @@ impl Lexer {
         self.line = line;
         self.out.tokens.truncate(tokens);
         self.out.comments.truncate(comments);
+        self.out.elements.truncate(elements);
         self.bump();
         self.push(line, Kind::Punct('<'));
     }
 
     /// Reads an element from its `<` to the end of its closing tag, or of its opening tag where
-    /// `/>` ends it: whether it closed, which it doesn't where neither a name nor `>` follows the
-    /// `<` ([`Lexer::tag_name`]), where [`Lexer::opening_tag`] gives `None`, or where
-    /// [`Lexer::children`] gives `false`.
+    /// `/>` ends it, after adding its line to the elements: whether it closed, which it doesn't
+    /// where neither a name nor `>` follows the `<` ([`Lexer::tag_name`]), where
+    /// [`Lexer::opening_tag`] gives `None`, or where [`Lexer::children`] gives `false`.
     fn element(&mut self) -> bool {
         let line = self.line;
+        self.out.elements.push(line);
         self.bump();
         self.push(line, Kind::Punct('<'));
         let Some(name) = self.tag_name() else {
