@@ -46,11 +46,12 @@
 @import "./qr-code.css";
 @import "./motion.css";
 
-/* The components in the colors of the system's contrast theme, which win over the kit's rules. */
-@import "./css/forced-colors.css";
-
 /* The template's changes to the kit's look, which win over the kit's rules above. */
 @import "./css/changes.css";
+
+/* The components in the colors of the system's contrast theme, which win over the kit's rules and
+   the template's changes. */
+@import "./css/forced-colors.css";
 
 /* The two typefaces of the kit, which the tokens `font-sans` and `font-mono` name. */
 @font-face {

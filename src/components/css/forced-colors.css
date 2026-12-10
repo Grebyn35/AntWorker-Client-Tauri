@@ -1,14 +1,14 @@
 /* The components in the colors of the system's contrast theme, which the page reads as
    `forced-colors: active`. In that mode the theme's colors take the place of the page's, and a
-   state or an edge that the kit draws with a background or a shadow alone doesn't show, so
-   these rules draw it in the theme's system colors: what is chosen, current, or under the pointer
-   or the keys in `Highlight` with its words in `HighlightText`, and the box of a field, of a
-   button and of what opens over the page in `FieldText`, `ButtonBorder` and `CanvasText`. The
-   sidebar's row of the open page, the button, the switch and the segmented control have their
-   rules beside their look, in `sidebar.css` and in their classes. An element whose words
-   stand on `Highlight` takes `forced-color-adjust: none`, with the colors of what it holds given
-   here, since otherwise the page's color is drawn behind its words. The rules hold only in that
-   mode, outside the layers, so that they win over the kit's (the components' spec, Design). */
+   state or an edge that the kit draws with a background or a shadow alone doesn't show: these
+   rules draw those that the components' spec names in its Design, "The system's contrast theme"
+   and "Focus, boxes and loading in the contrast theme", in the theme's system colors, and leave
+   to the theme those that it names in "Left to the contrast theme". The sidebar's row of the open
+   page, the button, the switch and the segmented control have their rules beside their look, in
+   `sidebar.css` and in their classes. An element whose words stand on `Highlight` takes
+   `forced-color-adjust: none`, with the colors of what it holds given here, since otherwise the
+   page's color is drawn behind its words. The rules hold only in that mode, outside the layers,
+   after the template's changes, so that they win over the kit's rules and over those changes. */
 @media (forced-colors: active) {
   /* A box that the kit draws with a shadow alone: a field's, a button's, and that of what opens
      over the page. */
@@ -82,6 +82,9 @@
   .table__row[data-selected="true"]:is(:focus-visible, [data-focus-visible="true"]),
   .table__row[data-selected="true"] .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
     outline-color: HighlightText;
+  }
+  .table__row[data-selected="true"]:is(:focus-visible, [data-focus-visible="true"]) .table__cell,
+  .table__row[data-selected="true"] .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
     box-shadow: none;
   }
 

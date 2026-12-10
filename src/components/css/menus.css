@@ -101,9 +101,4 @@
   .menu-section {
     padding: 2px 0;
   }
-  :is(.list-box, .menu, .dropdown__menu) [data-slot="separator"] {
-    height: 1px;
-    margin: 4px 0;
-    background: var(--line);
-  }
 }

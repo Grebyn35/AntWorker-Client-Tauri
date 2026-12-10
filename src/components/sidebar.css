@@ -381,7 +381,7 @@
     outline-offset: -2px;
     border-radius: 8px;
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .sidebar__action .sidebar__badge.badge {
     animation: bui-pop-in 180ms var(--bui-ease) both;
   }

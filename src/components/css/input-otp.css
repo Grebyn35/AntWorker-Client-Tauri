@@ -1,6 +1,7 @@
 /* The code boxes. In `components.parts`, the rules of the parts' layout from HeroUI's styles
    (`@heroui/styles` 3.2.9, Apache-2.0), with their look taken out; in `components.look`, the kit's
-   look (ADR-0028). */
+   look (ADR-0028), but for the blink of the caret, which the kit's stylesheet gives it and which
+   this file leaves out, since nothing repeats but the spinner (UI-09). */
 @layer components.parts {
   .input-otp {
     position: relative;

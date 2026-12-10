@@ -50,8 +50,5 @@
     position: relative;
     width: 100%;
     overflow: clip;
-    [data-slot="separator"][data-orientation="horizontal"] {
-      width: 94%;
-    }
   }
 }

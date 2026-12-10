@@ -44,7 +44,7 @@
   .label--required::after,
   [data-required="true"]:not([role="group"]):not([role="radiogroup"]):not([role="checkboxgroup"])
     > .label::after,
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   [data-required="true"]:not([data-slot="radio"]):not([data-slot="checkbox"]) > .label::after {
     content: " *";
     color: var(--red);

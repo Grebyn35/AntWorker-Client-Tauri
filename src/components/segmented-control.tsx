@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden={true}
-        className="absolute inset-y-0.5 rounded-full bg-surface shadow-hairline transition-transform duration-200 forced-colors:bg-[Highlight]"
+        className="absolute inset-y-0.5 rounded-full bg-surface shadow-hairline [--shadow-hairline:0_0_0_1px_var(--edge)] transition-transform duration-200 forced-colors:bg-[Highlight]"
         style={{
           width: `calc((100% - 4px) / ${options.length})`,
           left: 2,

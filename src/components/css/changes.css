@@ -3,6 +3,21 @@
    comparison holds every other pixel to the kit's. The rules that fade the ends of a row of tabs
    are HeroUI's, from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0). */
 
+/* HeroUI's rules of its parts' layout set one of Tailwind's `--tw-translate-x` and
+   `--tw-translate-y` and read both, which Tailwind registers only in a stylesheet that one of its
+   classes that move a part uses, as HeroUI's and the kit's stylesheets do: registered here, with
+   no move where a rule sets none, so that such a rule moves its part. */
+@property --tw-translate-x {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-translate-y {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* Each part of a date field that a pointer presses is at least 24 by 24 pixels, as WCAG 2.5.8
    asks (UI-11), where the kit's parts are as narrow and as low as their text. */
 .date-input-group__segment:not([data-type="literal"]) {
@@ -33,19 +48,20 @@
   outline-offset: -2px;
 }
 
-/* Words, and the edges that show a control, stand at the contrast that WCAG 1.4.3 and 1.4.11 ask,
-   4.5:1 and 3:1 (UI-11), with the values of `tokens.css` that ADR-0030 gives (the components'
-   spec, Design). In the dark theme, words that stand on a fill of `accent`, `green` or `red`, as
-   a badge's, or on the box of an avatar that isn't soft, take `canvas`, as `button.tsx` gives its
-   filled buttons' words. The box of a checkbox and of a radio that isn't chosen, nor invalid, takes
-   `edge` as its edge, and so does a field's, at rest and under the pointer. */
+/* Words, and the edges and the marks that show a control and its state, stand at the contrast
+   that the bar asks, with the values of `tokens.css` that ADR-0030 gives, as the components' spec
+   says in its Design, "Words and edges stand at the contrast that the bar asks". */
 [data-theme="dark"]
   :is(
     .badge--primary:is(.badge--accent, .badge--success, .badge--danger),
     .avatar:not(.avatar--soft) .avatar__fallback,
-    .button--danger
+    .button--danger,
+    .checkbox__control
   ) {
   color: var(--canvas);
+}
+[data-theme="dark"] .radio__indicator:empty::before {
+  background: var(--canvas);
 }
 .checkbox:not([data-selected="true"], [data-indeterminate="true"], [data-invalid="true"]) .checkbox__control,
 .radio:not([data-selected], [data-invalid="true"]):not(:has(input:checked)) .radio__control {
@@ -54,6 +70,42 @@
 :is(.input, .input-group, .search-field__group, .date-input-group, .input-otp__slot) {
   --shadow-hairline: 0 0 0 1px var(--edge);
   --line-strong: var(--edge);
+}
+:is(
+  .input--secondary,
+  .input-group--secondary,
+  .search-field--secondary .search-field__group,
+  .date-input-group--secondary,
+  .input-otp--secondary .input-otp__slot:not([data-active="true"], [data-invalid="true"])
+) {
+  box-shadow: 0 0 0 1px var(--edge);
+}
+/* A field of the variant `secondary` shows the ring of keyboard focus and that of an error, as the
+   other fields do (UI-10), where the kit's rule of the variant, which comes after theirs, takes
+   both away. */
+.input--secondary:is(:focus, [data-focused="true"]),
+:is(.input-group--secondary, .date-input-group--secondary):is(:focus-within, [data-focus-within="true"]),
+.search-field--secondary .search-field__group:is(:focus-within, [data-focus-within="true"]) {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.input--secondary:is([data-invalid="true"], [aria-invalid="true"]),
+:is(.input-group--secondary, .date-input-group--secondary)[data-invalid="true"],
+.search-field--secondary[data-invalid="true"] .search-field__group,
+:is(.textfield, .date-field)[data-invalid="true"]
+  :is(.input--secondary, .input-group--secondary, .date-input-group--secondary) {
+  box-shadow: 0 0 0 1px var(--red);
+}
+.tabs:not(.tabs--secondary) .tabs__indicator {
+  --shadow-hairline: 0 0 0 1px var(--edge);
+}
+.table__row[data-selected="true"] .table__cell:first-child {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 2px 100%;
+  background-repeat: no-repeat;
+}
+.table__row[data-selected="true"] .table__cell:first-child:dir(rtl) {
+  background-position: right;
 }
 
 /* A row of a menu or of a list of choices that the keys are on shows the ring of keyboard focus
@@ -119,15 +171,8 @@
   }
 }
 
-/* While the system asks for more contrast, as macOS's Increase contrast and GNOME's High Contrast
-   do (`prefers-contrast: more`), where no board draws such a look: the lines and the edges take
-   `edge`, and the text that is secondary, `ink-2` and `ink-3`, takes the value of `ink`, in the
-   theme that the page shows. The edges that the kit draws as the ring of a shadow's token take
-   `edge` as that ring, over the shadow's depth, and so does the ring of an avatar. An avatar that
-   is neither soft nor given a color has a box of `ink`, on which its initials take the color of
-   `surface` in the light theme, as they do without the setting, and of `canvas` in the dark one.
-   A field's placeholder takes the kit's value of `ink-2`, `kit-ink-2`, so that an empty field
-   doesn't read as one that holds the words. */
+/* While the system asks for more contrast (`prefers-contrast: more`), as the components' spec says
+   in its Design, "While the system asks for more contrast". */
 @media (prefers-contrast: more) {
   :root,
   [data-theme="light"],
@@ -135,7 +180,6 @@
     --ink-2: var(--ink);
     --ink-3: var(--ink);
     --line: var(--edge);
-    --line-strong: var(--edge);
     --line-soft: var(--edge);
     --tooltip-muted: var(--tooltip-fg);
     --tooltip-border: var(--edge);

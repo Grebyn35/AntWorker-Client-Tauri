@@ -46,9 +46,6 @@
     width: 100%;
     flex-direction: column;
     overflow: clip;
-    [data-slot="separator"] {
-      width: 94%;
-    }
   }
   .menu-item {
     position: relative;
@@ -110,9 +107,6 @@
     width: 100%;
     flex-direction: column;
     overflow: clip;
-    [data-slot="separator"] {
-      width: 94%;
-    }
   }
 }
 @layer components.look {

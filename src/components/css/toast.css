@@ -129,7 +129,7 @@
       box-sizing: content-box;
     }
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .toast__close-button {
     pointer-events: none;
     position: absolute;
@@ -141,7 +141,7 @@
   .toast[data-expanded="true"][data-hovered="true"] .toast__close-button {
     pointer-events: auto;
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .toast[data-exiting="true"] .toast__close-button {
     pointer-events: none;
     opacity: 0%;
@@ -157,7 +157,7 @@
       grid-row-start: 1;
     }
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .toast:not(:has(.toast__indicator)) {
     grid-template-columns: repeat(1, minmax(0, 1fr));
     @media (width >= 40rem) {

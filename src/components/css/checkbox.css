@@ -105,21 +105,21 @@
     border-color: oklch(0.773 0.016 251.194);
     background: oklch(0.966 0.003 228.784);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .checkbox:active .checkbox__control,
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .checkbox[data-pressed="true"] .checkbox__control {
     transform: scale(0.96);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .checkbox[data-focus-visible="true"] .checkbox__control,
   .checkbox:has([data-slot="checkbox-content"][data-focus-visible="true"]) .checkbox__control {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .checkbox[data-selected="true"] .checkbox__control,
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .checkbox[data-indeterminate="true"] .checkbox__control {
     border-color: var(--accent);
     background: var(--accent);
@@ -151,19 +151,19 @@
     border-radius: 99px;
     background: currentColor;
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   [data-theme="dark"] .checkbox__control {
     border-color: oklch(0.45 0.017 254.711);
     background: oklch(0.346 0.015 252.294);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   [data-theme="dark"] .checkbox:hover .checkbox__control {
     border-color: oklch(0.521 0.019 254);
     background: oklch(0.391 0.016 251.761);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   [data-theme="dark"] .checkbox[data-selected="true"] .checkbox__control,
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
     [data-theme="dark"]
     .checkbox[data-indeterminate="true"]
     .checkbox__control {

@@ -60,7 +60,7 @@
       rotate: 180deg;
     }
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .table__body:not(tbody) {
     position: relative;
     height: 100%;
@@ -152,7 +152,7 @@
       height: 100%;
     }
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .table__column:has(.table__column-resizer)::after {
     content: none;
   }
@@ -242,7 +242,7 @@
       inset 0 1px 0 var(--accent),
       inset 0 -1px 0 var(--accent);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .table__cell:is(:focus-visible, [data-focus-visible="true"]) {
     box-shadow: inset 0 0 0 1.5px var(--accent);
   }
@@ -256,7 +256,7 @@
     background: transparent;
     border-bottom-color: var(--line);
   }
-  /* biome-ignore lint/style/noDescendingSpecificity: the kit's order, which decides which of the two rules wins where both match */
+  /* biome-ignore lint/style/noDescendingSpecificity: the kit's rules, in its order: where both match, the earlier one, which is the more specific, wins */
   .table-root--secondary .table__cell {
     background: transparent;
   }

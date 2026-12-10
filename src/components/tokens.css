@@ -21,7 +21,7 @@
   --ink-3: var(--ink-2);
   --line: oklch(0.946 0.003 264.542);
   --line-strong: oklch(0.912 0.005 258.326);
-  --edge: oklch(0.631 0.011 247.953);
+  --edge: oklch(0.61 0.011 247.953);
   --line-soft: oklch(0.966 0.002 264.542);
   --field: oklch(0.961 0.001 286.375);
   --accent: oklch(0.565 0.205 254.947);
@@ -79,7 +79,7 @@
   --ink-3: var(--ink-2);
   --line: oklch(0.308 0.006 258.354);
   --line-strong: oklch(0.356 0.007 264.474);
-  --edge: oklch(0.543 0.007 264.474);
+  --edge: oklch(0.59 0.007 264.474);
   --line-soft: oklch(0.278 0.006 258.354);
   --field: oklch(0.293 0.006 271.223);
   --accent: oklch(0.68 0.173 253.301);
