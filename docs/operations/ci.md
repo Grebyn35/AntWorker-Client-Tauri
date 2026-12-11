@@ -22,6 +22,8 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 
 The copy of the contract, `contract/openapi.json`, is the contract of an API that the client is built against, and the client uses nothing of an API that the copy doesn't hold (ADR-0002). `just contract <file>` takes the contract at `<file>`, such as the `openapi.json` that an API publishes, as the copy, once it has made the types of both halves from it, and `just contract` alone makes the types again from the copy as it stands. Either way, the task writes the types of each half into `src-tauri/src/contract/` and `src/contract/`, in place of what those directories held (ARCH-04), then runs `check-contract`, and fails with its failures, such as an operation of the copy that no area holds ([The areas](../plan.md#the-areas)).
 
+The file that `just contract` takes is the contract of a release of the API, as the release's tag holds it, and not that of a commit between two releases: the copy is the AntWorker API's `openapi.json` at its tag `v0.1.0-rc.13`.
+
 `check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. Which forms of the copy the task makes types from, and what a type checks of a value, `xtask/src/types.rs` says: the task fails on a form that it doesn't read, and names where the form stands in the copy.
 
 ## The checks
