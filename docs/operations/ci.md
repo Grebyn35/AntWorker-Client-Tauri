@@ -1,6 +1,6 @@
 # CI and the tasks
 
-How the client is set up, built, checked and tested: the tasks, what they need on a machine, how the app runs against an API, and what CI runs.
+How the client is set up, built, checked and tested: the tasks, what they need on a machine, and what CI runs.
 
 ## The tasks
 
@@ -64,12 +64,6 @@ After a pull that moved a tool's version in the `justfile`, or `package-lock.jso
 The seven tasks that OPS-06 names as bounding the build's directory, `target/`, keep it within a size: past it, the next of them removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
-
-## Running the app against an API
-
-`just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). The AntWorker API of the release that the copy of the contract is from ([The copy of the contract](#the-copy-of-the-contract)) answers there, and serves that contract, where it runs on the same machine by the quickstart of its README, in a clone of [its repository](https://github.com/Grebyn35/AntWorker-API-Rust) at the release's tag. So does the API of a product that is made from it, where it serves the contract of the product's copy. The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
-
-An API at another address, such as a product's API on a server of its own, is named in `plugins.shell.api` of `src-tauri/tauri.conf.json`, which `just api-address` leaves as it is (OPS-08). A development build sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other ([the `shell` spec](../spec/shell.md#design)).
 
 ## What CI runs
 
