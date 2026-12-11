@@ -49,7 +49,7 @@ Run `just checks`, then commit.
 
 ## The icon
 
-Replace `src-tauri/icons/source.png` with the product's own picture: a square one with transparency, 1024 by 1024, in the format of the template's file. Then:
+Replace `src-tauri/icons/source.png`, the template's plain square, with the product's own picture: a square one with transparency, 1024 by 1024, in the format of the template's file. Then:
 
 ```
 just icons

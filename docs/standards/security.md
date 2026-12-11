@@ -95,7 +95,7 @@ CI fails while a dependency of either half has an advisory that a database lists
 
 ### SEC-13 No cryptography of the client's own
 The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers. A comparison with a secret takes the same time wherever the two values differ, as the listener's comparison of a sign-in's `state` with its own does (SEC-08). The TLS of the shell's connections is `rustls`'s, with `ring`: `deny.toml` bans the crates `openssl`, `openssl-sys`, `native-tls`, `aws-lc-rs` and `aws-lc-sys`, so a dependency that would bring one of them fails `just licenses`.
-- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of.
+- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of. ring has no post-quantum key exchange, for which rustls marks ring's provider as deprecated: the owner chose to keep ring until rustls removes that provider, or the API's deployments offer such an exchange.
 - Check: `ci: licenses`, for the crates that `deny.toml` bans, and `review`.
 
 ### SEC-14 The repository's files and the built app hold no secret

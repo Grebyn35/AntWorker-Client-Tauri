@@ -100,7 +100,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `security/http-headers.mdx` | SEC-03: the window's own files carry the content policy, and no header of the setting `app.security.headers` |
 | `security/asset-protocol.mdx` | SEC-03, ARCH-02: the window loads pictures from the app's files and from what the bridge hands it |
 | `develop/configuration-files.mdx` | `src-tauri/tauri.conf.json`, in which ARCH-14 places the product's name and identifier, and OPS-04 |
-| `develop/icons.mdx` | OPS-01, and [The icon](guides/starting-a-product.md#the-icon). The template's own icon: step 8 |
+| `develop/icons.mdx` | OPS-01, and [The icon](guides/starting-a-product.md#the-icon), which names the template's own, a plain square |
 | `develop/resources.mdx` | CODE-12: the license notices that the installed app holds |
 | `develop/state-management.mdx` | ARCH-12, ARCH-13 |
 | `develop/updating-dependencies.mdx` | CODE-01. The plan's line Updates of the dependencies of [With the repository](plan.md#with-the-repository): step 8 |
