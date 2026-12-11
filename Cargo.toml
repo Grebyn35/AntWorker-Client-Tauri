@@ -24,6 +24,9 @@ dbus-secret-service = { version = "4.2.0", default-features = false }
 # The entries of the store of secrets on Windows and macOS, which the stores of those systems
 # below give (SEC-01).
 keyring-core = { version = "1.1.0", default-features = false }
+# A number from the system's generator of random numbers, which picks the sender's wait between
+# the tries of a request (SHELL-037). `uuid` already takes it for an ID of version 4.
+getrandom = { version = "0.4.3", default-features = false }
 # Signs what a test serves as an update, with a key of the test's own (TEST-03), and opens a
 # private half for the check of the key's secrets (OPS-05).
 minisign = { version = "0.10.0", default-features = false }

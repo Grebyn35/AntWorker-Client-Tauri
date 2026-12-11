@@ -372,6 +372,7 @@ version = "0.1.0-rc.2"
 dependencies = [
  "apple-native-keyring-store",
  "dbus-secret-service",
+ "getrandom 0.4.3",
  "keyring-core",
  "objc2-foundation",
  "reqwest",

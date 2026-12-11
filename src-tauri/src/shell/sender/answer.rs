@@ -41,6 +41,23 @@ pub struct Refusal {
     retry_after: Option<u64>,
 }
 
+impl Refusal {
+    /// The answer's status.
+    pub const fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// The problem's code.
+    pub fn code(&self) -> &str {
+        &self.code
+    }
+
+    /// The seconds that the answer's `Retry-After` asks to wait, where it has one.
+    pub const fn retry_after(&self) -> Option<u64> {
+        self.retry_after
+    }
+}
+
 /// A field error of a refusal: the JSON Pointer of the field, and why it failed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldRefusal {
@@ -160,31 +177,42 @@ pub fn trace_id(headers: &HeaderMap) -> Option<String> {
     is_id.then(|| id.to_owned())
 }
 
-/// Writes the line of the log about a request of `operation` that ended as `ended`: at `info`,
+/// Writes the line of the log about the try of a request of `operation` whose number among the
+/// request's tries, from 1, is `tried`, and which ended as `ended`: at `info`,
 /// `request.answered`, where an answer came that the copy documents, a refusal among them, at
 /// `error`, `request.undocumented`, where an answer came that it doesn't, and at `warn`,
-/// `request.unanswered`, with the kind of the failure, where none came. Each names the operation,
-/// and one about an answer its status, and the trace ID that the answer gave, where it gave one:
-/// a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing` gave
-/// ([`trace_id`]) (CODE-21).
+/// `request.unanswered`, with the kind of the failure, where none came. Each names the operation
+/// and the try, and one about an answer its status, and the trace ID that the answer gave, where
+/// it gave one: a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing`
+/// gave ([`trace_id`]) (CODE-21).
 pub fn log(
     log: &Log,
     operation: &Operation,
+    tried: u32,
     ended: &Result<OperationAnswer, Unread>,
     traced: Option<&str>,
 ) {
+    let tried = tried.to_string();
     let (status, trace_id) = match ended {
         Ok(answer) => (answer.status, traced),
         Err(Unread::Refused(refusal)) => (refusal.status, Some(refusal.trace_id.as_str())),
         Err(Unread::Undocumented(status)) => (*status, traced),
         Err(Unread::NoAnswer(kind)) => {
-            let values = [("operation", operation.name), ("kind", kind.name())];
+            let values = [
+                ("operation", operation.name),
+                ("try", tried.as_str()),
+                ("kind", kind.name()),
+            ];
             log.warn("request.unanswered", &values);
             return;
         }
     };
     let status = status.to_string();
-    let mut values = vec![("operation", operation.name), ("status", status.as_str())];
+    let mut values = vec![
+        ("operation", operation.name),
+        ("try", tried.as_str()),
+        ("status", status.as_str()),
+    ];
     if let Some(trace_id) = trace_id {
         values.push(("trace_id", trace_id));
     }

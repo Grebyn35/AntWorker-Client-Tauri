@@ -188,7 +188,8 @@ fn followed_schema(schema: &Value) -> &Value {
 /// Checks `reply`, which a test sets for `operation`, against the copy: its status is one that
 /// the copy documents for the operation, and its body is of a media type that the copy documents
 /// for that status, and is what that media type's schema describes, or none where the copy
-/// documents none. A reply of [`Reply::undocumented`] or [`Reply::silent`] isn't checked.
+/// documents none. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`]
+/// isn't checked.
 ///
 /// # Panics
 ///
@@ -238,7 +239,7 @@ pub fn check_reply(operation: &str, reply: &Reply) {
 impl Reply {
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     fn checked(&self) -> bool {
-        self.checked && !self.silent
+        self.checked && !self.silent && !self.closed
     }
 
     /// The media type of the reply's body, where it has one.

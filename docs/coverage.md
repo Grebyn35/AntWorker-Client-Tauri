@@ -57,7 +57,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Secrets, Fresh tokens and Leaving a session. ARCH-08, and SHELL-027 to SHELL-032 of [the `shell` spec](spec/shell.md#the-sessions-tokens) for what is built |
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
-| A request that fails on its way, with `Idempotency-Key` and `Retry-After` | [On the device](plan.md#on-the-device): A request that fails on its way |
+| A request that fails on its way, with `Idempotency-Key` and `Retry-After` | [On the device](plan.md#on-the-device): A request that fails on its way. SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) for what is built |
 | The headers that only inform: `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location` | [The API, through the shell](architecture.md#the-api-through-the-shell): no code reads them |
 | A change sent with `If-Match`, from an `etag` | ARCH-13, and UI-06 for `request.precondition_failed` |
 | A read sent with `If-None-Match`, and an answer of `304` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. ARCH-13, SEC-19 |

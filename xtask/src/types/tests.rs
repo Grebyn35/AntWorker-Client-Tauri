@@ -55,6 +55,9 @@ const FORMS: &str = r##"{
       },
       "post": {
         "x-access": "user",
+        "parameters": [
+          { "in": "header", "name": "Idempotency-Key", "schema": { "type": "string" } }
+        ],
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SignIn" } } }, "required": true },
         "responses": {
           "201": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Given" } } } },
@@ -408,9 +411,9 @@ fn arch_04_the_shells_types_read_each_form() {
     let operations = made_of(&forms(), &format!("{RUST_DIR}operations.rs"));
     for expected in [
         "pub const OPERATIONS: [Operation; 4] = [",
-        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        body: &[],\n        successes: &[204],\n        media: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
+        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        idempotency_key: false,\n        body: &[],\n        successes: &[204],\n        media: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
         "        media: &[(200, \"image/png\"), (200, \"image/webp\")],",
-        "        body: &[\"application/json\"],\n        successes: &[201],",
+        "        idempotency_key: true,\n        body: &[\"application/json\"],\n        successes: &[201],",
         "        refusals: &[(500, \"request.internal_error\")],",
     ] {
         assert!(operations.contains(expected), "{expected}\n\n{operations}");

@@ -14,9 +14,10 @@ use super::failure::FailureKind;
 use super::secrets;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
-/// output, the clock, whether an installer put the app on the device, the install of an update
-/// with the opening of the app again, the setting of how dates and numbers are written, the
-/// system's store of secrets, the directory of the device store, and the device's name.
+/// output, the clock, the generator of random numbers, whether an installer put the app on the
+/// device, the install of an update with the opening of the app again, the setting of how dates
+/// and numbers are written, the system's store of secrets, the directory of the device store, and
+/// the device's name.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -35,6 +36,13 @@ pub trait Device: Send + Sync + 'static {
 
     /// Completes once `time` has passed.
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>>;
+
+    /// A number from the system's generator of random numbers.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the generator gives none.
+    fn random(&self) -> Result<u32, FailureKind>;
 
     /// Whether an installer put this app on the device, as the system's device reads it from the
     /// running program. An app that none did has no installed app to update.
@@ -133,6 +141,10 @@ impl Device for SystemDevice {
     )]
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>> {
         Box::pin(tokio::time::sleep(time))
+    }
+
+    fn random(&self) -> Result<u32, FailureKind> {
+        getrandom::u32().map_err(|error| FailureKind::of(&error))
     }
 
     fn installed(&self) -> Result<bool, FailureKind> {

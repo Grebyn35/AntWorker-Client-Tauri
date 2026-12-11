@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -308,6 +309,29 @@ impl Started {
     /// the answer, or the failure.
     pub fn send(&self, request: Value) -> Result<Value, Value> {
         send_in(&self.window(), request)
+    }
+
+    /// Sends the shell `request` from a thread of its own, as [`Started::send`] does, moves the
+    /// clock past each of the `waits` waits that the shell begins between its tries, and gives the
+    /// answer, or the failure, with the length of each wait.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the shell begins fewer waits, or where the request doesn't end after them.
+    pub fn send_through_waits(
+        &self,
+        request: Value,
+        waits: usize,
+    ) -> (Result<Value, Value>, Vec<Duration>) {
+        let window = self.window();
+        let sent = thread::spawn(move || send_in(&window, request));
+        let mut lengths = Vec::new();
+        for _ in 0..waits {
+            // The request's 30 seconds are one wait, and a wait between tries the second.
+            lengths.push(self.device.wait_until_shell_is_in_waits(2));
+            self.device.pass_the_last_wait();
+        }
+        (sent.join().expect("the request ends"), lengths)
     }
 
     /// Takes the messages of `name` that the shell sends from here on.

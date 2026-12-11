@@ -50,10 +50,13 @@ pub const BODIES: [&str; 2] = [JSON, "application/merge-patch+json"];
 /// window's request holds.
 pub const IF_MATCH: &str = "If-Match";
 
+/// The header that carries the key of an action, which the sender makes ([`Operation::keyed`]).
+pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
+
 /// The headers of a request that the window's request doesn't hold, beside [`IF_MATCH`]: the
 /// key of an action that the sender makes, the trace's context, which is the sender's, and
 /// `If-None-Match`, which no request carries ([`Operation::window`]).
-pub const SENDERS_HEADERS: [&str; 3] = ["Idempotency-Key", "traceparent", "If-None-Match"];
+pub const SENDERS_HEADERS: [&str; 3] = [IDEMPOTENCY_KEY, "traceparent", "If-None-Match"];
 
 /// An operation of the copy.
 pub struct Operation {
@@ -88,6 +91,14 @@ impl Operation {
             .iter()
             .all(|success| success.media.is_empty() || success.json.is_some());
         body && answers
+    }
+
+    /// Whether it takes the header [`IDEMPOTENCY_KEY`], whose key the sender makes and sends again
+    /// with each try of a request.
+    pub fn keyed(&self) -> bool {
+        self.parameters
+            .iter()
+            .any(|parameter| parameter.place == Place::Header && parameter.name == IDEMPOTENCY_KEY)
     }
 }
 

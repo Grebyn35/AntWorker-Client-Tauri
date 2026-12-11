@@ -61,14 +61,13 @@ pub struct {schema} {{
     text
 }
 
-/// The text of `operations.rs`.
-pub fn operations(operations: &[Operation]) -> String {
-    let mut text = format!(
-        "//! The operations of the copy of the contract, as `just contract` makes them (ARCH-04).
+/// The start of `operations.rs`, before the list of the operations.
+const OPERATIONS_START: &str =
+    "//! The operations of the copy of the contract, as `just contract` makes them (ARCH-04).
 
 /// The method of an operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method {{
+pub enum Method {
     /// `GET`.
     Get,
     /// `POST`.
@@ -79,11 +78,11 @@ pub enum Method {{
     Patch,
     /// `DELETE`.
     Delete,
-}}
+}
 
 /// Who may send an operation: its `x-access`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OperationAccess {{
+pub enum OperationAccess {
     /// `public`: anyone.
     Public,
     /// `user`: a signed-in user.
@@ -92,19 +91,21 @@ pub enum OperationAccess {{
     Workspace,
     /// `superadmin`: a superadmin.
     Superadmin,
-}}
+}
 
 /// An operation of the copy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Operation {{
+pub struct Operation {
     /// Its method and its path, as `GET /v1/capabilities`.
     pub name: &'static str,
     /// Its method.
     pub method: Method,
-    /// Its path, with its parameters in braces, as `/v1/workspaces/{{workspace_id}}`.
+    /// Its path, with its parameters in braces, as `/v1/workspaces/{workspace_id}`.
     pub path: &'static str,
     /// Its `x-access`.
     pub access: OperationAccess,
+    /// Whether it takes the header `Idempotency-Key`.
+    pub idempotency_key: bool,
     /// Each media type of the body of its request: none where it takes no body.
     pub body: &'static [&'static str],
     /// Each status of an answer that is no problem.
@@ -114,9 +115,14 @@ pub struct Operation {{
     pub media: &'static [(u16, &'static str)],
     /// Each code of a problem that it answers, with the problem's status.
     pub refusals: &'static [(u16, &'static str)],
-}}
+}
 
-/// Each operation of the copy, in the order of their names.
+";
+
+/// The text of `operations.rs`.
+pub fn operations(operations: &[Operation]) -> String {
+    let mut text = format!(
+        "{OPERATIONS_START}/// Each operation of the copy, in the order of their names.
 pub const OPERATIONS: [Operation; {}] = [
 ",
         operations.len()
@@ -153,12 +159,14 @@ pub const OPERATIONS: [Operation; {}] = [
         method: Method::{},
         path: \"{}\",
         access: OperationAccess::{},
+        idempotency_key: {},
 {}{}{}{}    }},
 ",
             operation.name,
             method_name(operation.method),
             operation.path,
             pascal(&operation.access),
+            operation.keyed(),
             list("body", &body),
             list("successes", &successes),
             list("media", &media),

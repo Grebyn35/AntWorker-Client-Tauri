@@ -1,21 +1,22 @@
 //! The sender: the one module of the shell that sends every request to the API, and holds the
 //! API's address that the app was built for (ARCH-03). The window sends an operation of the copy
 //! of the contract through the command [`send`] (ARCH-04), which ends for the window as the
-//! answer or as a [`SendFailure`] (ARCH-05).
+//! answer or as a [`SendFailure`] (ARCH-05), after the tries of [`tries`].
 
 mod answer;
 mod installation;
 mod session;
+mod tries;
 
 use std::future::{Future, poll_fn};
 use std::net::IpAddr;
 use std::path::PathBuf;
-use std::pin::pin;
+use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue, IF_MATCH};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH};
 use reqwest::redirect::Policy;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
@@ -32,18 +33,22 @@ use crate::contract::operations::{Method, OPERATIONS, Operation, OperationAccess
 use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::schemas::{DeviceId, DeviceName};
 
-use answer::Refusal;
+use answer::{Refusal, Unread};
 pub use installation::DEVICE_STORE;
 use installation::Installation;
 use session::Session;
+use tries::Keys;
 
 /// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
 /// whose body is longer is no answer that the copy of the contract documents.
 pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
 
-/// How long the sender waits for an answer, from the request's start to the end of the answer's
-/// body, before the request ends with no answer.
+/// How long the sender waits for an answer, from the start of a request's first try to the end
+/// of the answer's body, before the request ends with no answer, and with no further try.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
+
+/// The header that carries the key of a request of an operation that takes one (SHELL-038).
+const IDEMPOTENCY_KEY: HeaderName = HeaderName::from_static("idempotency-key");
 
 /// The area's settings in the build's settings, `plugins.shell`.
 #[derive(Debug, Deserialize)]
@@ -68,7 +73,8 @@ pub struct OperationAnswer {
 pub enum SendFailure {
     /// An answer whose body is a problem.
     Refusal(Refusal),
-    /// No answer: the request reached no API, or its answer didn't end within [`ANSWER_WAIT`].
+    /// No answer: the request's last try reached no API, or got no answer, or its answer didn't
+    /// end within [`ANSWER_WAIT`].
     NoAnswer,
     /// An answer that is no problem, and no answer that the copy of the contract documents for
     /// the operation, which [`answer`] says the forms of.
@@ -87,6 +93,7 @@ pub struct Sender {
     address: Url,
     session: Session,
     installation: Installation,
+    keys: Keys,
 }
 
 /// The fields of a body that the shell alone holds of the device: the installation's ID, and
@@ -140,12 +147,15 @@ impl Sender {
             address,
             session,
             installation: Installation::new(data_dir),
+            keys: Keys::default(),
         })
     }
 
-    /// Sends `request`, and reads its answer, waiting through `device` for [`ANSWER_WAIT`] at
-    /// most. The log gets the line that [`answer::log`] says, and the session takes what
-    /// [`Sender::take_session`] says of the answer.
+    /// Sends `request`, and reads its answer, in as many tries as [`tries::again`] says, each
+    /// with the key that [`Keys::take`] gives where the operation takes one, all within
+    /// [`ANSWER_WAIT`] of the first try's start, through `device`. The log gets the line of each
+    /// try that [`answer::log`] says, the keys keep the key that [`Keys::keep`] says, and the
+    /// session takes what [`Sender::take_session`] says of the answer.
     async fn send(
         &self,
         request: &OperationRequest,
@@ -165,32 +175,54 @@ impl Sender {
             }),
             _ => None,
         };
-        let mut exchange = pin!(self.exchange(operation, request, &parts, fields.as_ref()));
-        let mut waited = device.wait(ANSWER_WAIT);
-        let ended = poll_fn(|context| match exchange.as_mut().poll(context) {
-            Poll::Ready(ended) => Poll::Ready(ended),
-            Poll::Pending => waited
-                .as_mut()
-                .poll(context)
-                .map(|()| Err(FailureKind::of(&Unanswered::Waited))),
-        })
-        .await;
-        let (ended, traced) = match ended {
-            Ok(answered) => (
-                answer::read(operation, &answered),
-                answer::trace_id(&answered.headers),
-            ),
-            Err(kind) => (Err(answer::Unread::NoAnswer(kind)), None),
+        let key = operation
+            .idempotency_key
+            .then(|| self.keys.take(operation, &parts));
+        let mut deadline = device.wait(ANSWER_WAIT);
+        let mut tried = 1;
+        let ended = loop {
+            let exchange =
+                self.exchange(operation, request, &parts, fields.as_ref(), key.as_deref());
+            let Some(exchanged) = within(exchange, deadline.as_mut()).await else {
+                let ended = Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Waited)));
+                answer::log(log, operation, tried, &ended, None);
+                break ended;
+            };
+            let (ended, traced, unconnected) = match exchanged {
+                Ok(answered) => (
+                    answer::read(operation, &answered),
+                    answer::trace_id(&answered.headers),
+                    false,
+                ),
+                Err(NoAnswer::Unconnected) => (
+                    Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Connect))),
+                    None,
+                    true,
+                ),
+                Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, false),
+            };
+            answer::log(log, operation, tried, &ended, traced.as_deref());
+            let Some(wait) = tries::again(operation, &ended, unconnected, tried, device.as_ref())
+            else {
+                break ended;
+            };
+            if within(device.wait(wait), deadline.as_mut()).await.is_none() {
+                break ended;
+            }
+            tried += 1;
         };
-        answer::log(log, operation, &ended, traced.as_deref());
-        let mut ended = ended.map_err(answer::Unread::failure)?;
+        if let Some(key) = key {
+            self.keys.keep(operation, &parts, key, &ended);
+        }
+        let mut ended = ended.map_err(Unread::failure)?;
         self.take_session(operation, &mut ended);
         Ok(ended)
     }
 
     /// Takes the session's tokens out of `answered`, an answer of `operation` that is a
     /// `SessionResponse` holding both, and keeps them (SHELL-027), or ends the session where
-    /// `operation` is one of [`ENDING`] and the answer's status is 204 (SHELL-031).
+    /// `operation` is one of [`ENDING`] and the answer's status is 204 (SHELL-031), with each key
+    /// that the sender kept (SHELL-038).
     fn take_session(&self, operation: &Operation, answered: &mut OperationAnswer) {
         match &mut answered.body {
             AnswerBody::SessionResponse(response) => {
@@ -199,7 +231,10 @@ impl Sender {
                     self.session.keep(access_token, refresh_token);
                 }
             }
-            _ if answered.status == 204 && ENDING.contains(&operation.name) => self.session.end(),
+            _ if answered.status == 204 && ENDING.contains(&operation.name) => {
+                self.session.end();
+                self.keys.clear();
+            }
             _ => {}
         }
     }
@@ -247,15 +282,17 @@ impl Sender {
         Ok(Some(std::mem::take(&mut *bytes)))
     }
 
-    /// Sends the request of `operation` whose parts are `parts`, and reads its answer's status,
-    /// its headers and at most [`ANSWER_BOUND`] bytes of its body.
+    /// Sends a try of the request of `operation` whose parts are `parts`, with `key` as its
+    /// `Idempotency-Key` where it has one, and reads its answer's status, its headers and at most
+    /// [`ANSWER_BOUND`] bytes of its body.
     async fn exchange(
         &self,
         operation: &'static Operation,
         request: &OperationRequest,
         parts: &Value,
         fields: Option<&DeviceFields>,
-    ) -> Result<answer::Answered, FailureKind> {
+        key: Option<&str>,
+    ) -> Result<answer::Answered, NoAnswer> {
         let url = url(&self.address, operation, parts);
         let body = self.body(operation, request, parts, fields)?;
         let mut request = self.client.request(method(operation.method), url);
@@ -272,6 +309,10 @@ impl Sender {
         if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
             let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
             request = request.header(IF_MATCH, etag);
+        }
+        if let Some(key) = key {
+            let key = HeaderValue::from_str(key).map_err(|error| FailureKind::of(&error))?;
+            request = request.header(IDEMPOTENCY_KEY, key);
         }
         let mut response = request.send().await.map_err(|error| unanswered(&error))?;
         let mut body = Zeroizing::new(Vec::new());
@@ -364,7 +405,35 @@ fn bearer(token: &Secret) -> Result<HeaderValue, FailureKind> {
     Ok(value)
 }
 
-/// How a request got no answer, which is the kind of its failure that the log names.
+/// Completes as `future` does, or with `None` once `deadline` has passed, whichever is first.
+async fn within<F: Future>(
+    future: F,
+    mut deadline: Pin<&mut (dyn Future<Output = ()> + Send)>,
+) -> Option<F::Output> {
+    let mut future = pin!(future);
+    poll_fn(|context| match future.as_mut().poll(context) {
+        Poll::Ready(output) => Poll::Ready(Some(output)),
+        Poll::Pending => deadline.as_mut().poll(context).map(|()| None),
+    })
+    .await
+}
+
+/// How a try got no answer.
+enum NoAnswer {
+    /// No connection to the API's address could be made, so none of the request reached the API.
+    Unconnected,
+    /// Another failure, of the kind, before the request was sent or after it may have reached the
+    /// API.
+    Lost(FailureKind),
+}
+
+impl From<FailureKind> for NoAnswer {
+    fn from(kind: FailureKind) -> Self {
+        Self::Lost(kind)
+    }
+}
+
+/// How a try got no answer, which is the kind of its failure that the log names.
 #[derive(Debug)]
 enum Unanswered {
     /// No connection to the API.
@@ -379,10 +448,11 @@ enum Unanswered {
     Other,
 }
 
-/// The kind of `error`, a failure of a request, as [`Unanswered`] names it.
-fn unanswered(error: &reqwest::Error) -> FailureKind {
+/// How `error`, a failure of a try, got no answer: [`NoAnswer::Unconnected`] where no connection
+/// could be made, and otherwise of the kind that [`Unanswered`] names.
+fn unanswered(error: &reqwest::Error) -> NoAnswer {
     let kind = if error.is_connect() {
-        Unanswered::Connect
+        return NoAnswer::Unconnected;
     } else if error.is_body() || error.is_decode() {
         Unanswered::Body
     } else if error.is_request() {
@@ -390,7 +460,7 @@ fn unanswered(error: &reqwest::Error) -> FailureKind {
     } else {
         Unanswered::Other
     };
-    FailureKind::of(&kind)
+    NoAnswer::Lost(FailureKind::of(&kind))
 }
 
 /// The method of HTTP of `method`.

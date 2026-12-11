@@ -1,5 +1,6 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! one time and whose waits the test ends, an installer that installs nothing and records what it
+//! one time and whose waits the test ends, a generator of random numbers that gives the number
+//! that the test gives, an installer that installs nothing and records what it
 //! was given, a setting of how dates and numbers are written that the test gives, a store of
 //! secrets in memory, whose calls the test can make fail, a directory of the device store of the
 //! test's own, and a device's name that the test gives.
@@ -25,8 +26,9 @@ const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 pub const DEVICE_NAME: &str = "Ada's laptop";
 
 /// The failure that a test makes of an install, of a print, of the read of whether an installer
-/// put the app on the device, or of the read of the setting of how dates and numbers are
-/// written.
+/// put the app on the device, of the read of the setting of how dates and numbers are written,
+/// of a call of the store of secrets, of the read of the device's name, or of the generator of
+/// random numbers.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -42,8 +44,11 @@ pub struct TestDevice {
 #[derive(Default)]
 struct State {
     printed: Vec<String>,
-    /// Each wait that the shell is in: its length, and what ends it.
+    /// Each wait that the shell began, in the order in which it began: its length, and what ends
+    /// it, which is closed where the shell has dropped the wait.
     waits: Vec<(Duration, oneshot::Sender<()>)>,
+    /// The number that the generator of random numbers gives, or `None` where it gives none.
+    random: Option<u32>,
     /// The version and the package of each update that the shell gave to install.
     installs: Vec<(String, Vec<u8>)>,
     install_fails: bool,
@@ -89,6 +94,7 @@ impl TestDevice {
             installed,
             state: Mutex::new(State {
                 device_name: Some(DEVICE_NAME.to_owned()),
+                random: Some(0),
                 ..State::default()
             }),
         })
@@ -131,21 +137,57 @@ impl TestDevice {
         self.state().prints_to_fail = 1;
     }
 
-    /// Waits until the shell waits for a length of time, and gives that length.
+    /// Makes the number that the generator of random numbers gives `number`, or none, where it
+    /// fails. It is 0 until a test sets it.
+    pub fn set_random(&self, number: Option<u32>) {
+        self.state().random = number;
+    }
+
+    /// Each wait that the shell is in, in the order in which it began: those that it has dropped
+    /// are gone.
+    fn live_waits(&self) -> MutexGuard<'_, State> {
+        let mut state = self.state();
+        state.waits.retain(|(_, ends)| !ends.is_closed());
+        state
+    }
+
+    /// Waits until the shell waits for a length of time, and gives the length of the first wait
+    /// that it is in.
     pub fn wait_until_shell_waits(&self) -> Duration {
         super::wait_for("the shell waits for a length of time", || {
-            self.state().waits.first().map(|(time, _)| *time)
+            self.live_waits().waits.first().map(|(time, _)| *time)
+        })
+    }
+
+    /// Waits until the shell is in `count` waits for a length of time, and gives the length of the
+    /// one that began last.
+    pub fn wait_until_shell_is_in_waits(&self, count: usize) -> Duration {
+        super::wait_for(&format!("the shell is in {count} waits"), || {
+            let state = self.live_waits();
+            (state.waits.len() >= count)
+                .then(|| state.waits.last().map(|(time, _)| *time))
+                .flatten()
         })
     }
 
     /// How many waits for a length of time the shell is in.
     pub fn waits(&self) -> usize {
-        self.state().waits.len()
+        self.live_waits().waits.len()
     }
 
-    /// Moves the clock past the wait that the shell is in.
+    /// Moves the clock past the first wait that the shell is in.
     pub fn pass_the_wait(&self) {
-        let (_, ends) = self.state().waits.remove(0);
+        let (_, ends) = self.live_waits().waits.remove(0);
+        ends.send(()).expect("the shell still waits");
+    }
+
+    /// Moves the clock past the wait that the shell began last, of those that it is in.
+    pub fn pass_the_last_wait(&self) {
+        let (_, ends) = self
+            .live_waits()
+            .waits
+            .pop()
+            .expect("the shell is in a wait");
         ends.send(()).expect("the shell still waits");
     }
 
@@ -235,6 +277,12 @@ impl Device for TestDevice {
                 std::future::pending::<()>().await;
             }
         })
+    }
+
+    fn random(&self) -> Result<u32, FailureKind> {
+        self.state()
+            .random
+            .ok_or_else(|| FailureKind::of(&TestFailure))
     }
 
     fn installed(&self) -> Result<bool, FailureKind> {

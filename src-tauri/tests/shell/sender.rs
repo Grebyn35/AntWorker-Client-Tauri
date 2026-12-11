@@ -7,7 +7,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
-use crate::support::{DEVICE_NAME, Start, Started, quiet, send_in, start, wait_for_start};
+use crate::support::{
+    DEVICE_NAME, Start, Started, quiet, send_in, start, wait_for, wait_for_start,
+};
 
 /// A workspace's ID.
 const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -266,33 +268,49 @@ fn shell_023_a_field_that_the_copy_doesnt_document_is_passed_over() {
 }
 
 #[test]
-fn shell_024_where_nothing_answers_at_the_apis_address_the_request_has_no_answer() {
+fn shell_024_where_no_connection_to_the_apis_address_can_be_made_the_request_has_no_answer() {
     let started = started_with(Start {
         api_reachable: false,
         ..quiet()
     });
 
-    let answer = started.send(change_role("admin"));
+    // The two waits are those between the three tries (SHELL-036).
+    let (answer, _) = started.send_through_waits(change_role("admin"), 2);
 
     assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
 }
 
 #[test]
-fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer() {
+fn shell_024_where_the_connection_ends_before_the_answer_the_request_has_no_answer() {
     let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::silent());
+    started.api.reply(CHANGE_ROLE, Reply::closed());
+
+    let answer = started.send(change_role("admin"));
+
+    assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(started.api.requests().len(), 1);
+}
+
+#[test]
+fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_further_try() {
+    let started = started();
+    started.api.reply(MEMBERS, Reply::silent());
 
     let window = started.window();
-    let sent = thread::spawn(move || send_in(&window, change_role("admin")));
+    let request = json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } });
+    let sent = thread::spawn(move || send_in(&window, request));
     assert_eq!(
         started.device.wait_until_shell_waits(),
         Duration::from_secs(30)
     );
+    drop(started.api.wait_for_requests(1));
     assert!(!sent.is_finished());
     started.device.pass_the_wait();
+    wait_for("the request ends", || sent.is_finished().then_some(()));
     let answer = sent.join().expect("the request ends");
 
     assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(started.api.requests().len(), 1);
 }
 
 #[test]
@@ -338,6 +356,7 @@ fn shell_026_an_answer_is_a_line_with_its_operation_its_status_and_its_trace_id(
     for (line, status) in lines.iter().zip(["200", "412"]) {
         assert_eq!(line["level"], "info");
         assert_eq!(line["operation"], CHANGE_ROLE);
+        assert_eq!(line["try"], "1");
         assert_eq!(line["status"], status);
         assert_eq!(line["trace_id"], TRACE_ID);
     }
@@ -373,19 +392,20 @@ fn shell_026_an_undocumented_answer_is_an_error_line_and_no_answer_a_warning() {
         api_reachable: false,
         ..quiet()
     });
-    unreachable
-        .send(change_role("admin"))
-        .expect_err("no answer comes");
+    let (answer, _) = unreachable.send_through_waits(change_role("admin"), 2);
+    answer.expect_err("no answer comes");
 
     let undocumented = started.wait_for_line("request.undocumented");
     let unanswered = unreachable.wait_for_line("request.unanswered");
 
     assert_eq!(undocumented["level"], "error");
     assert_eq!(undocumented["operation"], CHANGE_ROLE);
+    assert_eq!(undocumented["try"], "1");
     assert_eq!(undocumented["status"], "200");
     assert_eq!(undocumented["trace_id"], TRACE_ID);
     assert_eq!(unanswered["level"], "warn");
     assert_eq!(unanswered["operation"], CHANGE_ROLE);
+    assert_eq!(unanswered["try"], "1");
     assert_eq!(unanswered["kind"], "Connect");
 }
 

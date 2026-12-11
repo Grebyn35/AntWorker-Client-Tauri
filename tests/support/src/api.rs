@@ -30,6 +30,7 @@ pub struct Reply {
     headers: Vec<(String, String)>,
     body: Vec<u8>,
     silent: bool,
+    closed: bool,
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     checked: bool,
 }
@@ -50,6 +51,7 @@ impl Reply {
             headers: traced(),
             body: Vec::new(),
             silent: false,
+            closed: false,
             checked: true,
         }
     }
@@ -105,6 +107,15 @@ impl Reply {
         }
     }
 
+    /// No answer: the stand-in takes the request, and closes the connection.
+    #[must_use]
+    pub fn closed() -> Self {
+        Self {
+            closed: true,
+            ..Self::empty(200)
+        }
+    }
+
     /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
     #[must_use]
     pub fn untraced(mut self) -> Self {
@@ -127,6 +138,7 @@ impl Reply {
             headers,
             body,
             silent: false,
+            closed: false,
             checked: true,
         }
     }
@@ -155,8 +167,9 @@ pub struct StandInApi {
 
 #[derive(Default)]
 struct State {
-    /// What each operation is answered, by its name.
-    replies: BTreeMap<String, Reply>,
+    /// What each operation is answered, by its name: the next request with the first reply, and
+    /// each after it with the next, but for the last, which answers each request from then on.
+    replies: BTreeMap<String, Vec<Reply>>,
     /// Each request that came, in the order in which they came.
     received: Vec<Received>,
     /// Why each request that the copy doesn't take is none that it takes.
@@ -164,7 +177,7 @@ struct State {
 }
 
 /// The stand-in's state, also after a test panicked while it held the lock: each change under
-/// the lock is one insert or one push, so what the lock holds is whole.
+/// the lock is one insert, one push or one removal, so what the lock holds is whole.
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -210,10 +223,24 @@ impl StandInApi {
     /// Panics where the copy names no such operation, and where it documents no such answer of
     /// it, but for a reply of [`Reply::undocumented`] or [`Reply::silent`].
     pub fn reply(&self, operation: &str, reply: Reply) {
-        request::check_reply(operation, &reply);
+        self.replies(operation, vec![reply]);
+    }
+
+    /// Answers the next requests of `operation` with `replies`, one each, in their order, and
+    /// each request after them with the last, from here on.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `replies` is empty, and where [`StandInApi::reply`] would panic for one of
+    /// them.
+    pub fn replies(&self, operation: &str, replies: Vec<Reply>) {
+        assert!(!replies.is_empty(), "the stand-in answers with a reply");
+        for reply in &replies {
+            request::check_reply(operation, reply);
+        }
         locked(&self.state)
             .replies
-            .insert(operation.to_owned(), reply);
+            .insert(operation.to_owned(), replies);
     }
 
     /// Each request that the stand-in took, in the order in which they came.
@@ -275,7 +302,13 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         let mut state = locked(state);
         state.received.push(received);
         match checked {
-            Ok(operation) => state.replies.get(&operation).cloned(),
+            Ok(operation) => state.replies.get_mut(&operation).and_then(|replies| {
+                if replies.len() > 1 {
+                    Some(replies.remove(0))
+                } else {
+                    replies.first().cloned()
+                }
+            }),
             Err(why) => {
                 state.refused.push(why);
                 None
@@ -283,6 +316,9 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         }
     };
     let reply = reply.unwrap_or_else(|| Reply::empty(501));
+    if reply.closed {
+        return;
+    }
     if reply.silent {
         // The connection stays open while the stand-in keeps the stream, which it reads until
         // the client closes it.

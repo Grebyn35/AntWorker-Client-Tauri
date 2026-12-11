@@ -16,6 +16,7 @@ serde_json = { workspace = true }
 tauri-build = { workspace = true }
 
 [dependencies]
+getrandom = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }
 rustls-platform-verifier = { workspace = true }
