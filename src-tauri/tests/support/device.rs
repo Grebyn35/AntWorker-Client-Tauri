@@ -1,7 +1,8 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
 //! one time and whose waits the test ends, an installer that installs nothing and records what it
-//! was given, a setting of how dates and numbers are written that the test gives, and a store of
-//! secrets in memory, whose calls the test can make fail.
+//! was given, a setting of how dates and numbers are written that the test gives, a store of
+//! secrets in memory, whose calls the test can make fail, a directory of the device store of the
+//! test's own, and a device's name that the test gives.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -20,6 +21,9 @@ use zeroize::Zeroizing;
 /// 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
+/// The name that the system gives the computer, until a test sets another.
+pub const DEVICE_NAME: &str = "Ada's laptop";
+
 /// The failure that a test makes of an install, of a print, of the read of whether an installer
 /// put the app on the device, or of the read of the setting of how dates and numbers are
 /// written.
@@ -29,6 +33,7 @@ struct TestFailure;
 /// What a test sets of the device before the app starts.
 pub struct TestDevice {
     log_dir: PathBuf,
+    data_dir: PathBuf,
     /// Whether an installer put the app on the device, or `None` where the device can't tell.
     installed: Option<bool>,
     state: Mutex<State>,
@@ -53,6 +58,10 @@ struct State {
     secrets: BTreeMap<(String, String), String>,
     /// The calls of the store of secrets that fail.
     secrets_fail: Vec<SecretCall>,
+    /// The name that the system gives the computer, or `None` where it gives none.
+    device_name: Option<String>,
+    /// Whether the read of the device's name fails.
+    device_name_fails: bool,
 }
 
 /// A call of the store of secrets.
@@ -71,11 +80,34 @@ impl TestDevice {
     /// is `Some(true)`, and didn't where it is `Some(false)`. Where it is `None`, the device can't
     /// tell, and [`Device::installed`] fails.
     pub fn new(log_dir: PathBuf, installed: Option<bool>) -> Arc<Self> {
+        let data_dir = log_dir
+            .parent()
+            .map_or_else(|| log_dir.join("data"), |app| app.join("data"));
         Arc::new(Self {
             log_dir,
+            data_dir,
             installed,
-            state: Mutex::default(),
+            state: Mutex::new(State {
+                device_name: Some(DEVICE_NAME.to_owned()),
+                ..State::default()
+            }),
         })
+    }
+
+    /// The directory of the device store.
+    pub fn data_dir(&self) -> PathBuf {
+        self.data_dir.clone()
+    }
+
+    /// Makes the name that the system gives the computer `name`, or none, which it is
+    /// [`DEVICE_NAME`] until a test sets it.
+    pub fn set_device_name(&self, name: Option<&str>) {
+        self.state().device_name = name.map(str::to_owned);
+    }
+
+    /// Makes each read of the device's name fail from here on.
+    pub fn fail_device_name(&self) {
+        self.state().device_name_fails = true;
     }
 
     /// What the device holds, also after a test panicked while it held the lock: each change
@@ -249,5 +281,17 @@ impl Device for TestDevice {
             .secrets
             .remove(&(app.to_owned(), name.to_owned()));
         Ok(())
+    }
+
+    fn data_dir(&self) -> Option<PathBuf> {
+        Some(self.data_dir.clone())
+    }
+
+    fn device_name(&self) -> Result<Option<String>, FailureKind> {
+        let state = self.state();
+        if state.device_name_fails {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        Ok(state.device_name.clone())
     }
 }

@@ -29,8 +29,9 @@ keyring-core = { version = "1.1.0", default-features = false }
 minisign = { version = "0.10.0", default-features = false }
 # Checks a package's signature as the updater does, before a release is published (OPS-03).
 minisign-verify = { version = "0.3.0", default-features = false }
-# Reads the region that the person chose on macOS, for the device's region (SHELL-019).
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSLocale", "NSString"] }
+# Reads the region that the person chose on macOS, for the device's region (SHELL-019), and the
+# computer's name, for the device's name (SHELL-034).
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSHost", "NSLocale", "NSString"] }
 # Sends the requests to the API, as Tauri's updater does, through the proxy that the system names
 # (ADR-0025): TLS is rustls's, with no provider of reqwest's own, since the sender gives it ring's
 # (SEC-13).

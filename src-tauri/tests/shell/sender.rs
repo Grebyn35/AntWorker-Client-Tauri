@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
-use crate::support::{Start, Started, quiet, send_in, start, wait_for_start};
+use crate::support::{DEVICE_NAME, Start, Started, quiet, send_in, start, wait_for_start};
 
 /// A workspace's ID.
 const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -428,8 +428,20 @@ fn sec_02_the_window_gets_no_token_of_a_session_and_gives_no_field_of_the_device
         answer,
         Ok(json!({ "operation": SIGN_IN, "status": 201, "body": session }))
     );
+    // The body holds the shell's own ID and the device's name (SHELL-034), and none of the
+    // three that the window gave.
+    let mut body = started.api.requests()[0].json();
+    let id = body
+        .as_object_mut()
+        .and_then(|body| body.remove("device_id"))
+        .expect("the body holds an ID");
+    assert!(
+        id.as_str()
+            .is_some_and(|id| uuid::Uuid::try_parse(id).is_ok()),
+        "{id}"
+    );
     assert_eq!(
-        started.api.requests()[0].json(),
-        json!({ "email": "ada@example.com", "password": "correct horse" })
+        body,
+        json!({ "email": "ada@example.com", "password": "correct horse", "device_name": DEVICE_NAME })
     );
 }

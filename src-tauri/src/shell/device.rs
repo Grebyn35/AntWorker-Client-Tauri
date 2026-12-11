@@ -15,8 +15,8 @@ use super::secrets;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
 /// output, the clock, whether an installer put the app on the device, the install of an update
-/// with the opening of the app again, the setting of how dates and numbers are written, and the
-/// system's store of secrets.
+/// with the opening of the app again, the setting of how dates and numbers are written, the
+/// system's store of secrets, the directory of the device store, and the device's name.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -93,6 +93,18 @@ pub trait Device: Send + Sync + 'static {
     /// Fails, with the kind of the failure, where the store can't be reached, or can't remove
     /// what it holds there.
     fn remove_secret(&self, app: &str, name: &str) -> Result<(), FailureKind>;
+
+    /// The directory that holds the device store. `None` leaves it to the system's own place for
+    /// an app's data.
+    fn data_dir(&self) -> Option<PathBuf>;
+
+    /// The name that the system gives the computer, or `None` where it gives none. It may block
+    /// its thread, as while it reads a file.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system holds a name that can't be read.
+    fn device_name(&self) -> Result<Option<String>, FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -151,6 +163,67 @@ impl Device for SystemDevice {
 
     fn remove_secret(&self, app: &str, name: &str) -> Result<(), FailureKind> {
         secrets::remove(app, name)
+    }
+
+    fn data_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn device_name(&self) -> Result<Option<String>, FailureKind> {
+        device_name()
+    }
+}
+
+/// The computer's name as its DNS host name: the value `Hostname` of the key
+/// `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters` of the machine's part of the
+/// registry.
+#[cfg(windows)]
+fn device_name() -> Result<Option<String>, FailureKind> {
+    match windows_registry::LOCAL_MACHINE
+        .open(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters")
+        .and_then(|key| key.get_string("Hostname"))
+    {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.code().0 == NOT_FOUND => Ok(None),
+        Err(error) => Err(FailureKind::of(&error.code())),
+    }
+}
+
+/// The computer's name that the person sets in the system's settings, which the current host's
+/// `localizedName` gives.
+#[cfg(target_os = "macos")]
+fn device_name() -> Result<Option<String>, FailureKind> {
+    Ok(objc2_foundation::NSHost::currentHost()
+        .localizedName()
+        .map(|name| name.to_string()))
+}
+
+/// The computer's pretty name, `PRETTY_HOSTNAME` of `/etc/machine-info`, where that file names
+/// one, and otherwise its host name, the text of `/proc/sys/kernel/hostname`.
+#[cfg(target_os = "linux")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the sender reads the device's name where the async runtime puts blocking work (CODE-07)"
+)]
+fn device_name() -> Result<Option<String>, FailureKind> {
+    let read = |path: &str| match std::fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(FailureKind::of(&error.kind())),
+    };
+    let pretty = read("/etc/machine-info")?.and_then(|info| {
+        info.lines().find_map(|line| {
+            let value = line.strip_prefix("PRETTY_HOSTNAME=")?;
+            let value = value
+                .strip_prefix('"')
+                .and_then(|value| value.strip_suffix('"'))
+                .unwrap_or(value);
+            (!value.is_empty()).then(|| value.to_owned())
+        })
+    });
+    match pretty {
+        Some(name) => Ok(Some(name)),
+        None => Ok(read("/proc/sys/kernel/hostname")?.map(|name| name.trim().to_owned())),
     }
 }
 

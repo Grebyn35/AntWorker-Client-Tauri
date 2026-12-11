@@ -4,10 +4,12 @@
 //! answer or as a [`SendFailure`] (ARCH-05).
 
 mod answer;
+mod installation;
 mod session;
 
 use std::future::{Future, poll_fn};
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 use std::task::Poll;
@@ -28,8 +30,11 @@ use super::log::Log;
 use crate::contract::Secret;
 use crate::contract::operations::{Method, OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
+use crate::contract::schemas::{DeviceId, DeviceName};
 
 use answer::Refusal;
+pub use installation::DEVICE_STORE;
+use installation::Installation;
 use session::Session;
 
 /// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
@@ -81,11 +86,20 @@ pub struct Sender {
     client: reqwest::Client,
     address: Url,
     session: Session,
+    installation: Installation,
+}
+
+/// The fields of a body that the shell alone holds of the device: the installation's ID, and
+/// the device's name where the system gives one (SHELL-034).
+struct DeviceFields {
+    id: DeviceId,
+    name: Option<DeviceName>,
 }
 
 impl Sender {
     /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
-    /// `device`, whose store of secrets keeps the session's tokens. Its connections check a
+    /// `device`, whose store of secrets keeps the session's tokens, and whose device store, in
+    /// `data_dir` where the system names it, keeps the installation's ID. Its connections check a
     /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go
     /// through the proxy that the system names but to a loopback address (ADR-0025), and follow
     /// no redirect.
@@ -97,6 +111,7 @@ impl Sender {
     pub fn new(
         address: Url,
         app: String,
+        data_dir: Option<PathBuf>,
         device: Arc<dyn Device>,
         log: Arc<Log>,
     ) -> Result<Self, FailureKind> {
@@ -124,6 +139,7 @@ impl Sender {
             client,
             address,
             session,
+            installation: Installation::new(data_dir),
         })
     }
 
@@ -140,7 +156,16 @@ impl Sender {
             return Err(SendFailure::Undocumented);
         };
         self.session.read(device, log).await;
-        let mut exchange = pin!(self.exchange(operation, request, &parts));
+        let fields = match request {
+            OperationRequest::PostV1Sessions { .. }
+            | OperationRequest::PostV1SessionsProvider { .. }
+            | OperationRequest::PostV1Users { .. } => Some(DeviceFields {
+                id: self.installation.id(log).await,
+                name: installation::device_name(device, log).await,
+            }),
+            _ => None,
+        };
+        let mut exchange = pin!(self.exchange(operation, request, &parts, fields.as_ref()));
         let mut waited = device.wait(ANSWER_WAIT);
         let ended = poll_fn(|context| match exchange.as_mut().poll(context) {
             Poll::Ready(ended) => Poll::Ready(ended),
@@ -181,19 +206,38 @@ impl Sender {
 
     /// The body of `request`, of `operation`, as JSON, where the operation takes one: `parts`'
     /// `body`, but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
-    /// token that the session keeps (SHELL-029).
+    /// token that the session keeps (SHELL-029), and for the sign-ins and the registration, whose
+    /// bodies are the request's with `fields` (SHELL-034).
     fn body(
         &self,
         operation: &Operation,
         request: &OperationRequest,
         parts: &Value,
+        fields: Option<&DeviceFields>,
     ) -> Result<Option<Vec<u8>>, FailureKind> {
         let mut bytes = Zeroizing::new(Vec::new());
+        let id = || fields.map(|fields| fields.id.clone());
+        let name = || fields.and_then(|fields| fields.name.clone());
         let written = match (request, parts.get("body")) {
             _ if operation.body.is_empty() => return Ok(None),
             (OperationRequest::PostV1SessionsRefresh { body }, _) => {
                 let mut body = body.clone();
                 body.refresh_token = self.session.refresh_token();
+                serde_json::to_writer(&mut *bytes, &body)
+            }
+            (OperationRequest::PostV1Sessions { body }, _) => {
+                let mut body = body.clone();
+                (body.device_id, body.device_name) = (id(), name());
+                serde_json::to_writer(&mut *bytes, &body)
+            }
+            (OperationRequest::PostV1SessionsProvider { body }, _) => {
+                let mut body = body.clone();
+                (body.device_id, body.device_name) = (id(), name());
+                serde_json::to_writer(&mut *bytes, &body)
+            }
+            (OperationRequest::PostV1Users { body }, _) => {
+                let mut body = body.clone();
+                (body.device_id, body.device_name) = (id(), name());
                 serde_json::to_writer(&mut *bytes, &body)
             }
             (_, Some(body)) => serde_json::to_writer(&mut *bytes, body),
@@ -210,9 +254,10 @@ impl Sender {
         operation: &'static Operation,
         request: &OperationRequest,
         parts: &Value,
+        fields: Option<&DeviceFields>,
     ) -> Result<answer::Answered, FailureKind> {
         let url = url(&self.address, operation, parts);
-        let body = self.body(operation, request, parts)?;
+        let body = self.body(operation, request, parts, fields)?;
         let mut request = self.client.request(method(operation.method), url);
         if let (Some(media), Some(body)) = (operation.body.first(), body) {
             request = request

@@ -22,7 +22,7 @@ use tauri::{AppHandle, Builder, Manager, Runtime};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
-pub use sender::{ANSWER_BOUND, ANSWER_WAIT};
+pub use sender::{ANSWER_BOUND, ANSWER_WAIT, DEVICE_STORE};
 pub use update::UPDATE_CHECK_EVERY;
 
 use log::Log;
@@ -65,9 +65,11 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
         .setup(move |app, api| {
             let log = Arc::new(Log::open(app, Arc::clone(&device))?);
             log::record_panics(Arc::clone(&log));
+            let data_dir = device.data_dir().or_else(|| app.path().app_data_dir().ok());
             let sender = Sender::new(
                 api.config().api.clone(),
                 app.config().identifier.clone(),
+                data_dir,
                 Arc::clone(&device),
                 Arc::clone(&log),
             )
