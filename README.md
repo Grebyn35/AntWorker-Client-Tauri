@@ -1,6 +1,6 @@
 # AntWorker Client
 
-The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client is being built, in the steps of its plan: what is built so far opens a window, keeps a log, updates itself from the repository's releases, and holds the components that the screens are built from. The repository holds the plan, the client's architecture, the rules of the work, the design that the client is written from, and the code with its tests and its checks.
+The repository in which a desktop client for workspace-based products is built, as a template that a product starts from. The client is being built, in the steps of its plan: what is built so far opens a window, keeps a log, updates itself from the repository's releases, holds the components that the screens are built from, sends the API's operations from the shell, with the session's tokens kept in the system's store of secrets, and reads the API's capabilities at its start. The repository holds the plan, the client's architecture, the rules of the work, the design that the client is written from, and the code with its tests and its checks.
 
 [The plan](docs/plan.md) says what the client is built from, and in which steps: a Tauri app, written against the contract of the AntWorker API and nothing else of an API.
 
