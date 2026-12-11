@@ -192,6 +192,10 @@ fn device_name() -> Result<Option<String>, FailureKind> {
 /// The computer's name that the person sets in the system's settings, which the current host's
 /// `localizedName` gives.
 #[cfg(target_os = "macos")]
+#[expect(
+    deprecated,
+    reason = "NSHost is deprecated, and the one other call that gives this name, `SCDynamicStore::computer_name`, is `unsafe` (CODE-06)"
+)]
 fn device_name() -> Result<Option<String>, FailureKind> {
     Ok(objc2_foundation::NSHost::currentHost()
         .localizedName()

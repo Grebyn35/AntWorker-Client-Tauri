@@ -16,9 +16,36 @@ enum StoreFailure {
     /// The store couldn't read what it held, which held the secret's bytes.
     #[cfg(any(windows, target_os = "macos"))]
     BadDataFormat,
-    /// Another failure of the store, by its name.
+    /// `keyring-core`'s `PlatformFailure`.
     #[cfg(any(windows, target_os = "macos"))]
-    Store(&'static str),
+    PlatformFailure,
+    /// `keyring-core`'s `NoStorageAccess`.
+    #[cfg(any(windows, target_os = "macos"))]
+    NoStorageAccess,
+    /// `keyring-core`'s `NoEntry`.
+    #[cfg(any(windows, target_os = "macos"))]
+    NoEntry,
+    /// `keyring-core`'s `BadStoreFormat`.
+    #[cfg(any(windows, target_os = "macos"))]
+    BadStoreFormat,
+    /// `keyring-core`'s `TooLong`.
+    #[cfg(any(windows, target_os = "macos"))]
+    TooLong,
+    /// `keyring-core`'s `Invalid`.
+    #[cfg(any(windows, target_os = "macos"))]
+    Invalid,
+    /// `keyring-core`'s `Ambiguous`.
+    #[cfg(any(windows, target_os = "macos"))]
+    Ambiguous,
+    /// `keyring-core`'s `NoDefaultStore`.
+    #[cfg(any(windows, target_os = "macos"))]
+    NoDefaultStore,
+    /// `keyring-core`'s `NotSupportedByStore`.
+    #[cfg(any(windows, target_os = "macos"))]
+    NotSupportedByStore,
+    /// A variant that `keyring-core` adds after 1.1.0.
+    #[cfg(any(windows, target_os = "macos"))]
+    Other,
 }
 
 /// `bytes`, what the store held, as text: the bytes are cleared where they are no text in UTF-8.
@@ -69,16 +96,16 @@ mod native {
         FailureKind::of(&match error {
             Error::BadEncoding(_) => StoreFailure::BadEncoding,
             Error::BadDataFormat(..) => StoreFailure::BadDataFormat,
-            Error::PlatformFailure(_) => StoreFailure::Store("PlatformFailure"),
-            Error::NoStorageAccess(_) => StoreFailure::Store("NoStorageAccess"),
-            Error::NoEntry => StoreFailure::Store("NoEntry"),
-            Error::BadStoreFormat(_) => StoreFailure::Store("BadStoreFormat"),
-            Error::TooLong(..) => StoreFailure::Store("TooLong"),
-            Error::Invalid(..) => StoreFailure::Store("Invalid"),
-            Error::Ambiguous(_) => StoreFailure::Store("Ambiguous"),
-            Error::NoDefaultStore => StoreFailure::Store("NoDefaultStore"),
-            Error::NotSupportedByStore(_) => StoreFailure::Store("NotSupportedByStore"),
-            _ => StoreFailure::Store("Other"),
+            Error::PlatformFailure(_) => StoreFailure::PlatformFailure,
+            Error::NoStorageAccess(_) => StoreFailure::NoStorageAccess,
+            Error::NoEntry => StoreFailure::NoEntry,
+            Error::BadStoreFormat(_) => StoreFailure::BadStoreFormat,
+            Error::TooLong(..) => StoreFailure::TooLong,
+            Error::Invalid(..) => StoreFailure::Invalid,
+            Error::Ambiguous(_) => StoreFailure::Ambiguous,
+            Error::NoDefaultStore => StoreFailure::NoDefaultStore,
+            Error::NotSupportedByStore(_) => StoreFailure::NotSupportedByStore,
+            _ => StoreFailure::Other,
         })
     }
 
