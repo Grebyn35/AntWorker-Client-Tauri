@@ -11,7 +11,7 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 | `develop` | Setting up a machine, running the app from the working tree, formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
 | `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, the comparison of the components with the kit's previews, which `tests/kit/compare.ts` describes (ADR-0003), and `just ci`, which runs them all |
 | `generate` | What is made from other files of the repository: the app's icons, and the license notices |
-| `product` | What a product does once, at its start: its name, and the key of its updates ([the guide](../guides/starting-a-product.md)) |
+| `product` | What a product sets of its own: its name and the key of its updates, once, at its start, and the API that its installers reach ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
 
 `just fmt` formats the code of both halves as `just checks` holds it. `just build` builds this system's installer, with the license notices in it (CODE-12), as `just update-check` builds its own, and where the environment holds no `TAURI_SIGNING_PRIVATE_KEY`, which only the key's holder has, it says so and builds as OPS-01 says. The release job builds a release's installers by a task of its own ([Releases](releases.md)).

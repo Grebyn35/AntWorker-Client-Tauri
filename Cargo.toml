@@ -45,6 +45,9 @@ tauri-plugin-updater = { version = "2.14.1", default-features = false, features 
 tempfile = { version = "3.27.0", default-features = false, features = ["getrandom"] }
 time = { version = "0.3.55", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", default-features = false }
+# Reads an API's address as the app does, through tauri's `Url`, for the task that sets it
+# (OPS-08).
+url = { version = "2.5.9", default-features = false, features = ["std"] }
 # Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09).
 uuid = { version = "1.29.3", default-features = false, features = ["serde", "std"] }
 # Reads the regional format that the person chose on Windows, for the device's region

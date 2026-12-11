@@ -8,6 +8,7 @@
 //! where it can't run.
 
 mod advisories;
+mod api_address;
 mod builds;
 mod check_bans;
 mod check_contract;
@@ -74,7 +75,7 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 15] = [
+const TASKS: [(&str, &str, Task); 16] = [
     ("setup", "", setup::check),
     ("installed", "", installed::check),
     ("notices", "", notices::write),
@@ -84,6 +85,7 @@ const TASKS: [(&str, &str, Task); 15] = [
     ("build-for-update-check", "", builds::build_for_update_check),
     ("rename", "<name> <identifier> <updates>", rename::run),
     ("check-rename", "", rename::check),
+    ("api-address", "<address>", api_address::run),
     ("update-key", "[file]", key::make),
     ("update-secrets", "[file]", key::secrets),
     ("release", "[version]", release::run),

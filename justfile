@@ -202,6 +202,11 @@ notices:
 rename name identifier updates:
     {{ xtask }} rename {{ quote(name) }} {{ quote(identifier) }} {{ quote(updates) }}
 
+# Sets the API that the product's installers reach, as in `just api-address https://api.acme.example` (OPS-08).
+[group('product')]
+api-address address:
+    {{ xtask }} api-address {{ quote(address) }}
+
 # Makes the key pair that signs the product's updates, once, and sets the repository's two secrets from it (OPS-05).
 [group('product')]
 update-key file="": packages

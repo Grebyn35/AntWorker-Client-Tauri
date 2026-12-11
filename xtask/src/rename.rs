@@ -119,7 +119,12 @@ pub fn names(arguments: &[String]) -> Result<Names, String> {
 
 /// `settings` with `value` as the text of `key`: in the one place where `settings` holds
 /// `"<key>": "`, what stands up to the next `"` is replaced.
-fn with_text(file: &str, settings: &str, key: &str, value: &str) -> Result<String, String> {
+///
+/// # Errors
+///
+/// Fails, naming `file`, where `settings` holds `"<key>": "` other than once, and where no `"`
+/// follows it.
+pub fn with_text(file: &str, settings: &str, key: &str, value: &str) -> Result<String, String> {
     let start = format!("\"{key}\": \"");
     let places: Vec<usize> = settings.match_indices(&start).map(|(at, _)| at).collect();
     let [at] = places.as_slice() else {

@@ -1,6 +1,6 @@
 # Starting a product
 
-How a repository that is made from the template becomes a product of its own: its name, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
+How a repository that is made from the template becomes a product of its own: its name, the API that it reaches, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
 
 An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-04, or an architecture decision record (ADR), such as ADR-0009, in [docs/adr/](../adr/). The [glossary](../architecture.md#glossary) defines the terms.
 
@@ -36,6 +36,16 @@ A product is named before its first release, and the task refuses once a tag nam
 | Another identifier | The app is the newer version, and keeps its log in the place that the new identifier names. The log that it kept before stays where it was | The same | The same |
 
 The template has no task for a rename after a release: a product that renames itself then meets what the table shows.
+
+## The API
+
+```
+just api-address https://api.acme.example
+```
+
+The task writes the address of the product's API into the settings of an installer's build, `src-tauri/tauri.bundle.conf.json`, in the form in which the app reads it (OPS-08). The app that an installer of `just build` or of a release installs then sends its requests there, and until the task runs, it sends them to the API that the template's installers reach. A development build sends its requests to the address that `src-tauri/tauri.conf.json` names, which the task leaves as it is, and [the `shell` spec](../spec/shell.md#design) says which addresses each build may name. The task takes an address over HTTPS alone, and takes one after a release too, as where the product's API moves. It changes no setting that `just rename` changes, so either of the two can come first.
+
+Run `just checks`, then commit.
 
 ## The icon
 

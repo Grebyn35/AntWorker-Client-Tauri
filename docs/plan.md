@@ -105,7 +105,6 @@ What a developer, whoever releases, and a product that starts from the template 
 
 | What is done | What the step builds | Step | Home |
 |---|---|---|---|
-| The API's address | One setting of the build, with how a development build and a release each get theirs, and the task by which a product sets its own. [On the device](#on-the-device) says what holds for the address | 5 | `docs/operations/ci.md`, and `docs/guides/starting-a-product.md` |
 | Running the app against an API | `just dev` against an API that serves the contract, and where a developer has such an API from | 5 | `docs/operations/ci.md` |
 | Adding an area | A task that writes a new area's directories, its spec and its lines of the composition files, a check that a copy of the repository with such an area passes the checks, and the guide, which says where each piece of an area goes | 6 | `docs/guides/adding-an-area.md` |
 | Updates of the dependencies | Proposals, each week, for the pins that a service can read, each checked by CI as any change is, and the list of the pins that move by hand (CODE-01) | 8 | `docs/operations/ci.md` |
