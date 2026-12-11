@@ -1,8 +1,9 @@
 # Runs the repository's tasks on each pull request and on each push to main (CODE-03): the
 # checks, the checks of a renamed copy, and on each system that the client is built for, the
-# tests, the app tests, the app from the working tree, and the check of an installed app's
-# update. A run on main whose every job passed then releases the version that a commit asks
-# for, if one does (OPS-03). docs/operations/ci.md and docs/operations/releases.md describe both.
+# lints, which read the code that only that system compiles too, the tests, the app tests, the
+# app from the working tree, and the check of an installed app's update. A run on main whose
+# every job passed then releases the version that a commit asks for, if one does (OPS-03).
+# docs/operations/ci.md and docs/operations/releases.md describe both.
 name: CI
 
 on:
@@ -51,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+      - run: just lint
       - run: just test
       - run: just app-test
       - run: just dev-check

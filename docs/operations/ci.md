@@ -73,9 +73,9 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 |---|---|---|
 | Checks | Ubuntu 22.04 | `just checks`, `just advisories`, `just kit-check` |
 | Renamed copy | Ubuntu 22.04 | `just check-rename` |
-| Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just test`, `just app-test`, `just dev-check`, `just update-check` |
+| Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just lint`, `just test`, `just app-test`, `just dev-check`, `just update-check` |
 
-`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check`.
+`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just lint` and `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check`.
 
 In a run on `main`, the release job follows once these jobs have passed ([Releases](releases.md#what-the-run-does)).
 
