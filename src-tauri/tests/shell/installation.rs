@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::{DEVICE_NAME, Started, quiet, start, wait_for_start};
+use crate::support::{DEVICE_NAME, Started, quiet, start, wait_for, wait_for_start};
 
 const SIGN_IN: &str = "POST /v1/sessions";
 const PROVIDER: &str = "POST /v1/sessions/provider";
@@ -178,10 +178,26 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
 
     assert!(is_uuid_v4(&first["device_id"]), "{first}");
     assert_eq!(second["device_id"], first["device_id"]);
-    // The read fails first, as the file stands where its directory would be.
-    let lines = started.wait_for_lines("device_store.failed", 2);
-    assert_eq!(lines[0]["what"], "read");
-    assert_eq!(lines[1]["what"], "write");
+    // The write fails, and on macOS and Linux the read before it too, where the system says
+    // that the path's directory is a file; on Windows it says that the file isn't there.
+    let failed = || {
+        started
+            .log_lines()
+            .into_iter()
+            .filter(|line| line["event"] == "device_store.failed")
+            .map(|line| line["what"].clone())
+            .collect::<Vec<Value>>()
+    };
+    let lines = wait_for("the line of the failed write", || {
+        let lines = failed();
+        lines.contains(&json!("write")).then_some(lines)
+    });
+    let expected = if cfg!(unix) {
+        vec![json!("read"), json!("write")]
+    } else {
+        vec![json!("write")]
+    };
+    assert_eq!(lines, expected);
 }
 
 #[test]
