@@ -9,12 +9,12 @@ These rules cover what every area relies on. Where a rule guards a duty of [On t
 ### SEC-01 A secret is written to no file, and its memory is cleared
 The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
 - Why: the secrets are kept where the line Secrets of [On the device](../plan.md#on-the-device) says, so a copy of the app's files holds none (ADR-0005, ADR-0015).
-- Check: `review`.
+- Check: `ci: check-repository`, for the types that are made from the copy of the contract, as far as `xtask/src/types.rs` says what they hold of a secret, and `review`.
 
 ### SEC-02 No secret reaches the window
 No answer of a command and no message carries a session's token or a device token. The shell takes them out of an answer of the API before it passes the answer on.
 - Why: the window draws what the API gives, so code that got into it must find nothing that outlasts the window (ADR-0005).
-- Check: `review`.
+- Check: `ci: check-repository`, for the types that are made from the copy of the contract, as far as `xtask/src/types.rs` says what they hold of a secret, `test`, and `review`.
 
 ## The window
 

@@ -1,0 +1,136 @@
+//! The fields that the shell alone holds (SEC-01, SEC-02): which side of a request each schema is
+//! on, and what each field of it is to the window.
+
+use std::collections::BTreeSet;
+
+use super::model::{Schema, Shape};
+use super::{Model, Unread};
+
+/// The fields that hold a secret, the session's tokens and the device tokens, by their names.
+/// Their type in the shell is `Secret`, the window's types lack them, and the shell writes one
+/// only into the body of a request that it sends the API.
+pub const SECRETS: [&str; 4] = [
+    "access_token",
+    "refresh_token",
+    "device_token",
+    "device_tokens",
+];
+
+/// The fields of a request's body that the sender adds, by their names: the device's ID and its
+/// name. The window's request lacks them.
+pub const DEVICE: [&str; 2] = ["device_id", "device_name"];
+
+/// What a field is to the window.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// A field that the window's types hold.
+    Window,
+    /// A field of [`SECRETS`].
+    Secret,
+    /// A field of [`DEVICE`] in a request's body.
+    Device,
+}
+
+/// The schemas that the body of a request reaches, and those that a success's body or a frame
+/// reaches, each by its name, at any depth.
+pub struct Sides {
+    requests: BTreeSet<String>,
+    answers: BTreeSet<String>,
+}
+
+impl Sides {
+    /// The sides of the schemas of `model`.
+    ///
+    /// # Errors
+    ///
+    /// Fails on a schema that both a request's body and an answer reach, and that holds a field
+    /// of [`SECRETS`] or [`DEVICE`], which would be the window's on one side and not on the
+    /// other.
+    pub fn of(model: &Model) -> Result<Self, Unread> {
+        let mut requests = BTreeSet::new();
+        let mut answers = BTreeSet::new();
+        for operation in &model.operations {
+            if let Some((_, shape)) = operation.body.as_ref().and_then(|body| body.json.as_ref()) {
+                reach(model, shape, &mut requests);
+            }
+            for shape in operation.successes.iter().filter_map(|s| s.json.as_ref()) {
+                reach(model, shape, &mut answers);
+            }
+        }
+        for frame in &model.frames {
+            reach(model, &Shape::Schema(frame.payload.clone()), &mut answers);
+        }
+        let both = requests.intersection(&answers).find(|name| {
+            model.schemas.iter().any(|named| {
+                named.name == **name
+                    && matches!(&named.schema, Schema::Object(fields) if fields.iter().any(|field| {
+                        SECRETS.contains(&field.name.as_str()) || DEVICE.contains(&field.name.as_str())
+                    }))
+            })
+        });
+        match both {
+            Some(name) => Err(Unread::at(
+                &format!("/components/schemas/{name}"),
+                "is a request's body and an answer's, and holds a field that the shell alone holds",
+            )),
+            None => Ok(Self { requests, answers }),
+        }
+    }
+
+    /// What the field `field` of the schema `schema` is to the window.
+    pub fn held(&self, schema: &str, field: &str) -> Held {
+        if SECRETS.contains(&field) {
+            Held::Secret
+        } else if DEVICE.contains(&field) && self.is_request(schema) {
+            Held::Device
+        } else {
+            Held::Window
+        }
+    }
+
+    /// Whether the body of a request reaches the schema `schema`, and no answer does.
+    pub fn is_request(&self, schema: &str) -> bool {
+        self.requests.contains(schema) && !self.answers.contains(schema)
+    }
+}
+
+/// Adds to `reached` each schema of `model` that `shape` names, at any depth.
+fn reach(model: &Model, shape: &Shape, reached: &mut BTreeSet<String>) {
+    match shape {
+        Shape::Schema(name) | Shape::List(name) => {
+            if reached.insert(name.clone())
+                && let Some(named) = model.schemas.iter().find(|named| named.name == *name)
+            {
+                match &named.schema {
+                    Schema::Object(fields) => {
+                        for field in fields {
+                            reach(model, &field.shape, reached);
+                        }
+                    }
+                    Schema::Union { members, .. } => {
+                        for member in members {
+                            reach(model, &Shape::Schema(member.clone()), reached);
+                        }
+                    }
+                    Schema::Scalar(inner) => reach(model, inner, reached),
+                    Schema::Enum(_) => {}
+                }
+            }
+        }
+        Shape::Array(inner) | Shape::Map(inner) | Shape::Nullable(inner) => {
+            reach(model, inner, reached);
+        }
+        Shape::Object(fields) => {
+            for field in fields {
+                reach(model, &field.shape, reached);
+            }
+        }
+        Shape::Text
+        | Shape::Uuid
+        | Shape::Time
+        | Shape::Integer(_)
+        | Shape::Boolean
+        | Shape::Enum(_)
+        | Shape::Any => {}
+    }
+}

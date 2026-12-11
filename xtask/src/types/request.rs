@@ -1,0 +1,140 @@
+//! The parameters of an operation's request and its body, in the forms that the types are made
+//! from (ARCH-04). [`parameters`] and [`body`] fail on each form that they don't name.
+
+use serde_json::Value;
+
+use super::Unread;
+use super::model::{self, Shape};
+use super::paths::{BODIES, Body, Parameter, Place};
+
+/// The keywords of a parameter that the types read, beside those of [`model::shape`]'s words.
+const PARAMETER: [&str; 7] = [
+    "in",
+    "name",
+    "required",
+    "schema",
+    "description",
+    "style",
+    "explode",
+];
+
+/// Reads the parameters of `operation`, at `at`, an operation on `path`: each of `parameters`
+/// that stands in the path, the query or a header, with the shape of its schema. A parameter of
+/// the path is required, and the path names each in braces. A query's parameter that is an array
+/// has the `style` `form` and `explode` false, which writes its values apart by commas, and no
+/// other parameter has either.
+pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Parameter>, Unread> {
+    let Some(listed) = operation.get("parameters") else {
+        return Ok(Vec::new());
+    };
+    let listed = listed
+        .as_array()
+        .ok_or_else(|| Unread::at(&format!("{at}/parameters"), "is no list"))?;
+    let mut read = Vec::new();
+    for (index, parameter) in listed.iter().enumerate() {
+        let parameter_at = format!("{at}/parameters/{index}");
+        let unread = |what: &str| Unread::at(&parameter_at, what);
+        if let Some(key) = parameter
+            .as_object()
+            .ok_or_else(|| unread("is no object"))?
+            .keys()
+            .find(|key| !PARAMETER.contains(&key.as_str()))
+        {
+            return Err(unread(&format!(
+                "holds `{key}`, which no type is made from"
+            )));
+        }
+        let name = parameter
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| unread("has no `name`"))?;
+        let place = match parameter.get("in").and_then(Value::as_str) {
+            Some("path") => Place::Path,
+            Some("query") => Place::Query,
+            Some("header") => Place::Header,
+            _ => return Err(unread("is in none of the path, the query and a header")),
+        };
+        let required = parameter.get("required") == Some(&Value::Bool(true));
+        let shape = model::shape(
+            parameter.get("schema").unwrap_or(&Value::Null),
+            &format!("{parameter_at}/schema"),
+        )?;
+        let styled = (
+            parameter.get("style").and_then(Value::as_str),
+            parameter.get("explode"),
+        );
+        let is_array = matches!(shape, Shape::Array(_));
+        match (place, is_array, styled) {
+            (Place::Query, true, (Some("form"), Some(Value::Bool(false))))
+            | (_, false, (None, None)) => {}
+            _ => {
+                return Err(unread(
+                    "is no array of the query of the `style` `form` without `explode`, and has either",
+                ));
+            }
+        }
+        if place == Place::Path && (!required || !path.contains(&format!("{{{name}}}"))) {
+            return Err(unread(
+                "is a parameter of the path that it requires and names in braces, and isn't",
+            ));
+        }
+        read.push(Parameter {
+            name: name.to_owned(),
+            place,
+            shape,
+            required,
+        });
+    }
+    let named = path
+        .split('{')
+        .skip(1)
+        .filter_map(|part| part.split_once('}'));
+    match named.map(|(name, _)| name).find(|name| {
+        !read
+            .iter()
+            .any(|p| p.place == Place::Path && p.name == *name)
+    }) {
+        Some(name) => Err(Unread::at(
+            at,
+            format!("names `{name}` in its path, and has no parameter of the path of that name"),
+        )),
+        None => Ok(read),
+    }
+}
+
+/// Reads the body of the request of `operation`, at `at`: a `requestBody` that the operation
+/// requires, of one or more media types, the schema of each of [`BODIES`] that [`model::shape`]
+/// reads.
+pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
+    let Some(body) = operation.get("requestBody") else {
+        return Ok(None);
+    };
+    let body_at = format!("{at}/requestBody");
+    let unread = |what: &str| Unread::at(&body_at, what);
+    if let Some(key) = body
+        .as_object()
+        .ok_or_else(|| unread("is no object"))?
+        .keys()
+        .find(|key| !["content", "required", "description"].contains(&key.as_str()))
+    {
+        return Err(unread(&format!(
+            "holds `{key}`, which no type is made from"
+        )));
+    }
+    if body.get("required") != Some(&Value::Bool(true)) {
+        return Err(unread("is a body that the operation doesn't require"));
+    }
+    let content = model::object(body.get("content"), &format!("{body_at}/content"))?;
+    let mut json = None;
+    for (kind, media) in content {
+        if BODIES.contains(&kind.as_str()) {
+            let schema_at = format!("{body_at}/content/{}/schema", kind.replace('/', "~1"));
+            let shape = model::shape(media.get("schema").unwrap_or(&Value::Null), &schema_at)?;
+            json = Some((kind.clone(), shape));
+        }
+    }
+    Ok(Some(Body {
+        media: content.keys().cloned().collect(),
+        json: json.filter(|_| content.len() == 1),
+    }))
+}

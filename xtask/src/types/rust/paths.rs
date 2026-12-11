@@ -105,6 +105,8 @@ pub struct Operation {{
     pub path: &'static str,
     /// Its `x-access`.
     pub access: OperationAccess,
+    /// Each media type of the body of its request: none where it takes no body.
+    pub body: &'static [&'static str],
     /// Each status of an answer that is no problem.
     pub successes: &'static [u16],
     /// Each media type of the body of an answer of [`Operation::successes`], with its status: none
@@ -123,16 +125,22 @@ pub const OPERATIONS: [Operation; {}] = [
         let successes: Vec<Vec<String>> = operation
             .successes
             .iter()
-            .map(|(status, _)| vec![status.to_string()])
+            .map(|success| vec![success.status.to_string()])
             .collect();
         let media: Vec<Vec<String>> = operation
             .successes
             .iter()
-            .flat_map(|(status, media)| {
-                media
+            .flat_map(|success| {
+                success
+                    .media
                     .iter()
-                    .map(move |kind| vec![status.to_string(), format!("\"{kind}\"")])
+                    .map(move |kind| vec![success.status.to_string(), format!("\"{kind}\"")])
             })
+            .collect();
+        let body: Vec<Vec<String>> = operation
+            .body
+            .iter()
+            .flat_map(|body| body.media.iter().map(|kind| vec![format!("\"{kind}\"")]))
             .collect();
         let refusals: Vec<Vec<String>> = operation
             .refusals
@@ -145,12 +153,13 @@ pub const OPERATIONS: [Operation; {}] = [
         method: Method::{},
         path: \"{}\",
         access: OperationAccess::{},
-{}{}{}    }},
+{}{}{}{}    }},
 ",
             operation.name,
             method_name(operation.method),
             operation.path,
             pascal(&operation.access),
+            list("body", &body),
             list("successes", &successes),
             list("media", &media),
             list("refusals", &refusals),

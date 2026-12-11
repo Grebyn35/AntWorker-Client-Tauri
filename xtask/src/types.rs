@@ -1,12 +1,22 @@
 //! `contract`: takes a newer contract as the copy, and makes the types of each half from the
 //! copy (ARCH-04). `check-types`: the types of each half are what `contract` makes of the copy.
 //!
-//! The types are made from the forms of the copy that [`model`] and [`paths`] read, and each
-//! other form fails the task, which names where it stands in the copy. A type of the shell checks
-//! a value's type, its `format` where that is `uuid`, `date-time`, `int32` or `int64`, that it is
-//! one of its `enum`'s values, and that an integer whose `minimum` is 0 or more is no less than 0.
-//! It checks nothing else that the schema's keywords bound, such as a text's length or its
-//! pattern, which are the API's to hold.
+//! The types are made from the forms of the copy that [`model`], [`paths`] and [`request`] read,
+//! and each other form fails the task, which names where it stands in the copy. A type of the
+//! shell checks a value's type, its `format` where that is `uuid`, `date-time`, `int32` or
+//! `int64`, that it is one of its `enum`'s values, and that an integer whose `minimum` is 0 or
+//! more is no less than 0. It checks nothing else that the schema's keywords bound, such as a
+//! text's length or its pattern, which are the API's to hold.
+//!
+//! The operations that [`paths::Operation::window`] names are those that the window sends
+//! through the shell. Each has a request of its own type, of the parameters of its path and its
+//! query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
+//! body of each of its answers that is no problem into the type that the copy gives that status.
+//! A field that [`held`] names as the shell's alone is in no type of the window's: a secret,
+//! whose type in the shell, `Secret`, has no `Serialize` and clears its memory when it is
+//! dropped, which the shell's type of an answer never writes and the type of a request's body
+//! never reads, and a field of the device in a request's body, which that type never reads
+//! either (SEC-01, SEC-02).
 //!
 //! The task writes each file as rustfmt, or Biome, would write it: `just fmt-check` reads the
 //! files that `check-types` compares with what the task makes, so a file that the formatter would
@@ -14,8 +24,10 @@
 //! rustfmt does at its widths, and [`typescript`] writes a union over several lines where Biome
 //! would, and fails on a field whose line Biome would break.
 
+mod held;
 mod model;
 mod paths;
+mod request;
 mod rust;
 mod typescript;
 

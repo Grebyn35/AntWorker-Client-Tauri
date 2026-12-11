@@ -4,4 +4,5 @@
 
 export type * from './frames.ts';
 export * from './operations.ts';
+export type * from './requests.ts';
 export type * from './schemas.ts';

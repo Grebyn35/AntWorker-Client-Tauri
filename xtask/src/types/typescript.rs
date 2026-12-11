@@ -2,6 +2,9 @@
 //! (ARCH-04). Each type describes the value that the shell passes the window, which is the JSON
 //! that the shell's type of the same name writes.
 
+mod requests;
+
+use super::held::{Held, Sides};
 use super::model::{Field, Schema, Shape};
 use super::paths::{Frame, Id, Operation};
 use super::{Model, Unread, pascal};
@@ -18,11 +21,16 @@ const WIDTH: usize = 110;
 ///
 /// Fails where a type would have a name that [`super::rust`] doesn't give it.
 pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
+    let sides = Sides::of(model)?;
     Ok(vec![
         (format!("{DIR}index.ts"), INDEX.to_owned()),
-        (format!("{DIR}schemas.ts"), schemas(model)?),
+        (format!("{DIR}schemas.ts"), schemas(model, &sides)?),
         (format!("{DIR}frames.ts"), frames(&model.frames)),
         (format!("{DIR}operations.ts"), operations(&model.operations)),
+        (
+            format!("{DIR}requests.ts"),
+            requests::file(&model.operations)?,
+        ),
     ])
 }
 
@@ -34,11 +42,12 @@ const INDEX: &str =
 
 export type * from './frames.ts';
 export * from './operations.ts';
+export type * from './requests.ts';
 export type * from './schemas.ts';
 ";
 
 /// The text of `schemas.ts`.
-fn schemas(model: &Model) -> Result<String, Unread> {
+fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
     let mut text = String::from(
         "// The schemas of the copy of the contract, as `just contract` makes them (ARCH-04). Each type
 // names the schema that it is made from, which the copy says the meaning of.
@@ -55,13 +64,15 @@ export interface List<T> {
         let name = &named.name;
         text.push('\n');
         match &named.schema {
-            Schema::Object(fields) => interface(
-                &mut text,
-                name,
-                &format!("The schema `{name}`."),
-                fields,
-                &at,
-            )?,
+            Schema::Object(fields) => {
+                let held: Vec<Field> = fields
+                    .iter()
+                    .filter(|field| sides.held(name, &field.name) == Held::Window)
+                    .cloned()
+                    .collect();
+                let doc = format!("The schema `{name}`.");
+                interface(&mut text, name, &doc, &held, &at, "")?;
+            }
             Schema::Enum(values) => {
                 alias(
                     &mut text,
@@ -75,7 +86,7 @@ export interface List<T> {
                 alias(&mut text, name, &doc, members);
             }
             Schema::Scalar(shape) => {
-                let kind = kind(shape, name, &at)?;
+                let kind = kind(shape, "", name, &at)?;
                 alias(&mut text, name, &format!("The schema `{name}`."), &[kind]);
             }
         }
@@ -83,13 +94,15 @@ export interface List<T> {
     Ok(text)
 }
 
-/// Writes the interface `name` of `fields`, or the type of an empty object where it has none.
+/// Writes the interface `name` of `fields`, or the type of an empty object where it has none,
+/// and starts the name of a schema of the copy, and of `List`, with `prefix`.
 fn interface(
     out: &mut String,
     name: &str,
     doc: &str,
     fields: &[Field],
     at: &str,
+    prefix: &str,
 ) -> Result<(), Unread> {
     if fields.is_empty() {
         out.push_str(&format!(
@@ -103,7 +116,7 @@ fn interface(
             Shape::Nullable(inner) => (true, &**inner),
             other => (false, other),
         };
-        let kind = kind(inner, &format!("{name}{}", pascal(&field.name)), at)?;
+        let kind = kind(inner, prefix, &format!("{name}{}", pascal(&field.name)), at)?;
         let line = match (field.required, nullable) {
             (true, false) => format!("  {}: {kind};", field.name),
             (true, true) => format!("  {}: {kind} | null;", field.name),
@@ -126,23 +139,24 @@ fn interface(
 }
 
 /// The type of TypeScript of `shape`, in the field of the type `inline_name` names, which an
-/// object inline in it may not be.
-fn kind(shape: &Shape, inline_name: &str, at: &str) -> Result<String, Unread> {
+/// object inline in it may not be, which starts the name of a schema of the copy, and of `List`,
+/// with `prefix`.
+fn kind(shape: &Shape, prefix: &str, inline_name: &str, at: &str) -> Result<String, Unread> {
     Ok(match shape {
-        Shape::Schema(name) => name.clone(),
-        Shape::List(name) => format!("List<{name}>"),
+        Shape::Schema(name) => format!("{prefix}{name}"),
+        Shape::List(name) => format!("{prefix}List<{prefix}{name}>"),
         Shape::Text | Shape::Uuid | Shape::Time => "string".to_owned(),
         Shape::Integer(_) => "number".to_owned(),
         Shape::Boolean => "boolean".to_owned(),
         Shape::Enum(values) => literals(values).join(" | "),
         Shape::Array(items) => match &**items {
             Shape::Enum(values) if values.len() > 1 => {
-                format!("({})[]", kind(items, inline_name, at)?)
+                format!("({})[]", kind(items, prefix, inline_name, at)?)
             }
-            Shape::Nullable(_) => format!("({})[]", kind(items, inline_name, at)?),
-            _ => format!("{}[]", kind(items, inline_name, at)?),
+            Shape::Nullable(_) => format!("({})[]", kind(items, prefix, inline_name, at)?),
+            _ => format!("{}[]", kind(items, prefix, inline_name, at)?),
         },
-        Shape::Map(values) => format!("Record<string, {}>", kind(values, inline_name, at)?),
+        Shape::Map(values) => format!("Record<string, {}>", kind(values, prefix, inline_name, at)?),
         Shape::Object(_) => {
             return Err(Unread::at(
                 at,
@@ -151,7 +165,7 @@ fn kind(shape: &Shape, inline_name: &str, at: &str) -> Result<String, Unread> {
                 ),
             ));
         }
-        Shape::Nullable(inner) => format!("{} | null", kind(inner, inline_name, at)?),
+        Shape::Nullable(inner) => format!("{} | null", kind(inner, prefix, inline_name, at)?),
         Shape::Any => "unknown".to_owned(),
     })
 }

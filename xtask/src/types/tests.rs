@@ -1,5 +1,7 @@
 use std::fs;
 
+mod requests;
+
 use super::{RUST_DIR, TYPESCRIPT_DIR, check, files_of, run};
 use crate::check_contract::CONTRACT;
 use crate::fixture::{Tree, assert_failures};
@@ -13,6 +15,13 @@ const FORMS: &str = r##"{
       "get": {
         "x-access": "workspace",
         "x-permission": "members.read",
+        "parameters": [
+          { "in": "query", "name": "cursor", "schema": { "type": "string" } },
+          { "explode": false, "in": "query", "name": "ids", "schema": { "items": { "format": "uuid", "type": "string" }, "type": "array" }, "style": "form" },
+          { "in": "query", "name": "from", "schema": { "format": "date-time", "type": "string" } },
+          { "in": "query", "name": "role", "schema": { "$ref": "#/components/schemas/Role" } },
+          { "in": "header", "name": "traceparent", "schema": { "type": "string" } }
+        ],
         "responses": {
           "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/List_Member" } } } },
           "404": { "content": { "application/problem+json": { "schema": { "allOf": [
@@ -26,6 +35,10 @@ const FORMS: &str = r##"{
       "delete": {
         "x-access": "workspace",
         "x-permission": "members.remove",
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "$ref": "#/components/schemas/MemberId" } },
+          { "in": "header", "name": "If-Match", "schema": { "type": "string" } }
+        ],
         "responses": {
           "204": { "description": "Removed." },
           "403": { "content": { "application/problem+json": { "schema": { "allOf": [
@@ -42,8 +55,9 @@ const FORMS: &str = r##"{
       },
       "post": {
         "x-access": "user",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SignIn" } } }, "required": true },
         "responses": {
-          "201": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Member" } } } },
+          "201": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Given" } } } },
           "500": { "$ref": "#/components/responses/Internal" }
         }
       }
@@ -68,6 +82,15 @@ const FORMS: &str = r##"{
       },
       "Entry": { "description": "An entry.", "oneOf": [{ "$ref": "#/components/schemas/Added" }, { "$ref": "#/components/schemas/Removed" }] },
       "Frame": { "oneOf": [{ "$ref": "#/components/schemas/JoinedFrame" }, { "$ref": "#/components/schemas/LeftFrame" }] },
+      "Given": {
+        "properties": {
+          "access_token": { "type": "string" },
+          "device_tokens": { "items": { "type": "string" }, "type": "array" },
+          "user_id": { "$ref": "#/components/schemas/MemberId" }
+        },
+        "required": ["user_id", "device_tokens"],
+        "type": "object"
+      },
       "Joined": { "properties": { "user_id": { "$ref": "#/components/schemas/MemberId" } }, "required": ["user_id"], "type": "object" },
       "JoinedFrame": {
         "properties": {
@@ -124,6 +147,15 @@ const FORMS: &str = r##"{
         { "properties": { "action": { "enum": ["thing.removed"], "type": "string" } }, "type": "object" }
       ] },
       "Role": { "enum": ["owner", "member"], "type": "string" },
+      "SignIn": {
+        "properties": {
+          "device_id": { "type": ["string", "null"] },
+          "device_token": { "type": "string" },
+          "email": { "type": "string" }
+        },
+        "required": ["email"],
+        "type": "object"
+      },
       "Timestamp": { "format": "date-time", "type": "string" }
     }
   }
@@ -330,6 +362,12 @@ fn arch_04_each_form_that_the_task_does_not_read_fails() {
             "/components/schemas/Entry has no field that each member requires with another one value",
         ),
     ];
+    assert_unread(&cases);
+}
+
+/// Asserts that the contract that each case makes of [`forms`], by replacing its first text with
+/// its second once, fails the task with its third.
+fn assert_unread(cases: &[(&str, &str, &str)]) {
     for (old, new, expected) in cases {
         let contract = forms().replacen(old, new, 1);
         assert_ne!(contract, forms(), "{old}");
@@ -342,7 +380,7 @@ fn arch_04_each_form_that_the_task_does_not_read_fails() {
 fn arch_04_the_shells_types_read_each_form() {
     let schemas = made_of(&forms(), &format!("{RUST_DIR}schemas.rs"));
     for expected in [
-        "use super::{Fields, Json};",
+        "use super::{Fields, Json, Secret};",
         "    #[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub avatar_url: Option<String>,",
         "    pub counts: Fields<u64>,",
         "    pub details: Fields<Json>,",
@@ -370,8 +408,9 @@ fn arch_04_the_shells_types_read_each_form() {
     let operations = made_of(&forms(), &format!("{RUST_DIR}operations.rs"));
     for expected in [
         "pub const OPERATIONS: [Operation; 4] = [",
-        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        successes: &[204],\n        media: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
+        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        body: &[],\n        successes: &[204],\n        media: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
         "        media: &[(200, \"image/png\"), (200, \"image/webp\")],",
+        "        body: &[\"application/json\"],\n        successes: &[201],",
         "        refusals: &[(500, \"request.internal_error\")],",
     ] {
         assert!(operations.contains(expected), "{expected}\n\n{operations}");

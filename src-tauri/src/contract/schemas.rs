@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Fields, Json};
+use super::{Fields, Json, Secret};
 
 /// A page of a list: each schema of the copy whose name starts with `List_`, of the schema that
 /// the rest of its name names.
@@ -2293,21 +2293,24 @@ pub struct ProviderReauthenticationRequest {
 }
 
 /// The schema `ProviderSignInRequest`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderSignInRequest {
     /// `code`.
     pub code: String,
     /// `code_verifier`.
     pub code_verifier: String,
     /// `device_id`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `device_tokens`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_tokens: Option<Vec<String>>,
+    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_tokens: Option<Vec<Secret>>,
     /// `provider`.
     pub provider: String,
     /// `redirect_uri`.
@@ -2478,21 +2481,24 @@ pub struct RecoveryCodesResponse {
 }
 
 /// The schema `RefreshRequest`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RefreshRequest {
     /// `refresh_token`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refresh_token: Option<String>,
+    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<Secret>,
 }
 
 /// The schema `RegistrationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RegistrationRequest {
     /// `device_id`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `email`.
     pub email: EmailAddress,
@@ -2962,12 +2968,12 @@ pub enum SessionRefreshedEntryResourceType {
 }
 
 /// The schema `SessionResponse`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionResponse {
     /// `access_token`.
     #[serde(default, deserialize_with = "super::some")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub access_token: Option<String>,
+    #[serde(skip_serializing)]
+    pub access_token: Option<Secret>,
     /// `access_token_expires_at`.
     pub access_token_expires_at: Timestamp,
     /// `authenticated_at`.
@@ -2982,8 +2988,8 @@ pub struct SessionResponse {
     pub device_name: Option<DeviceName>,
     /// `device_token`.
     #[serde(default, deserialize_with = "super::some")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub device_token: Option<String>,
+    #[serde(skip_serializing)]
+    pub device_token: Option<Secret>,
     /// `email_verification_required`.
     pub email_verification_required: bool,
     /// `expires_at`.
@@ -2995,8 +3001,8 @@ pub struct SessionResponse {
     pub provider: Option<String>,
     /// `refresh_token`.
     #[serde(default, deserialize_with = "super::some")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub refresh_token: Option<String>,
+    #[serde(skip_serializing)]
+    pub refresh_token: Option<Secret>,
     /// `refresh_token_expires_at`.
     pub refresh_token_expires_at: Timestamp,
     /// `second_factor_setup_required`.
@@ -3167,17 +3173,20 @@ pub struct SignInProvider {
 }
 
 /// The schema `SignInRequest`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignInRequest {
     /// `device_id`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_deserializing)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `device_token`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_token: Option<String>,
+    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_token: Option<Secret>,
     /// `email`.
     pub email: EmailAddress,
     /// `password`.

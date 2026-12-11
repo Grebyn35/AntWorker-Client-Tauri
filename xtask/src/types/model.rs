@@ -53,6 +53,7 @@ pub enum Schema {
 }
 
 /// A field of an object.
+#[derive(Clone)]
 pub struct Field {
     pub name: String,
     pub shape: Shape,
@@ -61,6 +62,7 @@ pub struct Field {
 }
 
 /// The shape of a value.
+#[derive(Clone)]
 pub enum Shape {
     /// The schema of the copy of that name.
     Schema(String),

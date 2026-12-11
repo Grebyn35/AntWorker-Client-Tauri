@@ -3,8 +3,8 @@
 
 use serde_json::{Map, Value};
 
-use super::Unread;
 use super::model::{self, SCHEMAS, Shape};
+use super::{Unread, request};
 
 /// The keys of a path of the copy that are operations, each with the method that it names.
 pub const METHODS: [(&str, Method); 5] = [
@@ -39,6 +39,22 @@ pub enum Id {
     Absent,
 }
 
+/// The media type of JSON, of a body that [`model::shape`] reads the schema of.
+pub const JSON: &str = "application/json";
+
+/// The media types of a request's body that the window's request holds: JSON, and a JSON Merge
+/// Patch, whose `null` removes a field.
+pub const BODIES: [&str; 2] = [JSON, "application/merge-patch+json"];
+
+/// The header that carries the `etag` of what a change is sent against (ARCH-13), which the
+/// window's request holds.
+pub const IF_MATCH: &str = "If-Match";
+
+/// The headers of a request that the window's request doesn't hold, beside [`IF_MATCH`]: the
+/// key of an action that the sender makes, the trace's context, which is the sender's, and
+/// `If-None-Match`, which no request carries ([`Operation::window`]).
+pub const SENDERS_HEADERS: [&str; 3] = ["Idempotency-Key", "traceparent", "If-None-Match"];
+
 /// An operation of the copy.
 pub struct Operation {
     /// Its method and its path, as `GET /v1/capabilities`.
@@ -49,11 +65,64 @@ pub struct Operation {
     pub access: String,
     /// Its `x-permission`, where it has one.
     pub permission: Option<String>,
-    /// The answers that are no problem, each by its status, with the media types of its body,
-    /// none where it documents no `content`.
-    pub successes: Vec<(u16, Vec<String>)>,
+    /// Its parameters, in the order of the copy.
+    pub parameters: Vec<Parameter>,
+    /// The body of its request, where it takes one.
+    pub body: Option<Body>,
+    /// The answers that are no problem, each by its status.
+    pub successes: Vec<Success>,
     /// The codes of the problems that it answers, each with its status.
     pub refusals: Vec<(u16, String)>,
+}
+
+impl Operation {
+    /// Whether the window sends it through the shell, as a request that holds its parameters and
+    /// its body: the operations whose request's body, where they take one, has one media type of
+    /// [`BODIES`], and whose answers that are no problem each have no body, or one of the one
+    /// media type [`JSON`]. The others, such as an upload, a download and the stream, take or
+    /// give bytes that are no JSON.
+    pub fn window(&self) -> bool {
+        let body = self.body.as_ref().is_none_or(|body| body.json.is_some());
+        let answers = self
+            .successes
+            .iter()
+            .all(|success| success.media.is_empty() || success.json.is_some());
+        body && answers
+    }
+}
+
+/// Where a parameter stands in a request.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Path,
+    Query,
+    Header,
+}
+
+/// A parameter of an operation.
+pub struct Parameter {
+    pub name: String,
+    pub place: Place,
+    pub shape: Shape,
+    /// Whether the operation requires it.
+    pub required: bool,
+}
+
+/// The body of an operation's request, which the operation requires.
+pub struct Body {
+    /// Its media types.
+    pub media: Vec<String>,
+    /// Where it has one media type, of [`BODIES`], that media type with the shape of its schema.
+    pub json: Option<(String, Shape)>,
+}
+
+/// An answer of an operation that is no problem.
+pub struct Success {
+    pub status: u16,
+    /// The media types of its body, none where it documents no `content`.
+    pub media: Vec<String>,
+    /// Where its body has one media type, [`JSON`], the shape of its schema.
+    pub json: Option<Shape>,
 }
 
 /// A method of an operation.
@@ -191,10 +260,12 @@ fn without(schema: &Value, key: &str) -> Value {
 }
 
 /// Reads each operation: each key of [`METHODS`] under each path of `paths`, with its
-/// `x-access`, its `x-permission` where it has one, and its answers: each answer of a status
-/// under 400 as a success, with the media types of its body, the schema of each of which that
-/// is `application/json` [`model::shape`] reads, and each of 400 or more as the codes that its
-/// problem's `allOf` gives, as the `enum` of `code` beside a reference to `Problem`.
+/// `x-access`, its `x-permission` where it has one, its parameters ([`request::parameters`]), the body of
+/// its request ([`request::body`]), and its answers: each answer of a status under 400 as a success, with
+/// the media types of its body, the schema of each of which that is [`JSON`] [`model::shape`]
+/// reads, and each of 400 or more as the codes that its problem's `allOf` gives, as the `enum` of
+/// `code` beside a reference to `Problem`. An operation that the window sends
+/// ([`Operation::window`]) holds no header parameter but [`IF_MATCH`] and [`SENDERS_HEADERS`].
 ///
 /// # Errors
 ///
@@ -274,7 +345,12 @@ fn operation(
             None => answer,
         };
         if code < 400 {
-            successes.push((code, media(answer, &answer_at)?));
+            let (media, json) = media(answer, &answer_at)?;
+            successes.push(Success {
+                status: code,
+                media,
+                json,
+            });
         } else {
             refusals.extend(
                 problem(answer, &answer_at)?
@@ -283,31 +359,56 @@ fn operation(
             );
         }
     }
-    Ok(Operation {
+    let read = Operation {
         name: format!("{} {path}", key.to_uppercase()),
         method,
         path: path.to_owned(),
         access: access.to_owned(),
         permission,
+        parameters: request::parameters(operation, path, at)?,
+        body: request::body(operation, at)?,
         successes,
         refusals,
-    })
+    };
+    let unsent = read.parameters.iter().find(|parameter| {
+        parameter.place == Place::Header
+            && parameter.name != IF_MATCH
+            && !SENDERS_HEADERS.contains(&parameter.name.as_str())
+    });
+    match unsent {
+        Some(parameter) if read.window() => Err(Unread::at(
+            at,
+            format!(
+                "takes the header `{}`, which the window's request doesn't hold",
+                parameter.name
+            ),
+        )),
+        _ => Ok(read),
+    }
 }
 
-/// The media types of the body of the answer at `at`, which is no problem.
-fn media(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
+/// The media types of the body of the answer at `at`, which is no problem, and where its one
+/// media type is [`JSON`], the shape of its schema.
+fn media(answer: &Value, at: &str) -> Result<(Vec<String>, Option<Shape>), Unread> {
     let Some(content) = answer.get("content") else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     };
     let content = model::object(Some(content), &format!("{at}/content"))?;
     if content.is_empty() {
         return Err(Unread::at(at, "has a `content` of no media type"));
     }
-    if let Some(schema) = content.get("application/json") {
+    let mut json = None;
+    if let Some(schema) = content.get(JSON) {
         let schema_at = format!("{at}/content/application~1json/schema");
-        model::shape(schema.get("schema").unwrap_or(&Value::Null), &schema_at)?;
+        json = Some(model::shape(
+            schema.get("schema").unwrap_or(&Value::Null),
+            &schema_at,
+        )?);
     }
-    Ok(content.keys().cloned().collect())
+    Ok((
+        content.keys().cloned().collect(),
+        json.filter(|_| content.len() == 1),
+    ))
 }
 
 /// The codes of the problem that the answer at `at` gives: its one media type is

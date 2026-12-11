@@ -41,6 +41,9 @@ uuid = { version = "1.29.3", default-features = false, features = ["serde", "std
 # Reads the regional format that the person chose on Windows, for the device's region
 # (SHELL-019).
 windows-registry = { version = "0.6.1", default-features = false, features = ["std"] }
+# Clears the memory of a secret when it is dropped, which the standard library can't do without
+# `unsafe` (SEC-01, CODE-06).
+zeroize = { version = "1.9.2", default-features = false, features = ["alloc"] }
 
 # Development builds, the tests' among them, carry line tables, from which a panic's backtrace
 # names its files and lines, and no more of the debug information: with all of it, which a

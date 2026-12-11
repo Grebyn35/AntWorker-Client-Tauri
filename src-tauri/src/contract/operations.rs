@@ -39,6 +39,8 @@ pub struct Operation {
     pub path: &'static str,
     /// Its `x-access`.
     pub access: OperationAccess,
+    /// Each media type of the body of its request: none where it takes no body.
+    pub body: &'static [&'static str],
     /// Each status of an answer that is no problem.
     pub successes: &'static [u16],
     /// Each media type of the body of an answer of [`Operation::successes`], with its status: none
@@ -55,6 +57,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/superadmin/workspaces/{workspace_id}",
         access: OperationAccess::Superadmin,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -80,6 +83,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -105,6 +109,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/avatar",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -128,6 +133,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/files/{file_id}",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -151,6 +157,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/identities/{identity_id}",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -176,6 +183,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/second-factors/totp",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -200,6 +208,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/sessions/current",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -220,6 +229,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/sessions/others",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -243,6 +253,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/users/me/sessions/{session_id}",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -267,6 +278,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/workspaces/{workspace_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -292,6 +304,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/workspaces/{workspace_id}/files/{file_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -317,6 +330,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/workspaces/{workspace_id}/invitations/{invitation_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -342,6 +356,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/workspaces/{workspace_id}/members/{user_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -368,6 +383,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Delete,
         path: "/v1/workspaces/{workspace_id}/picture",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -393,6 +409,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/capabilities",
         access: OperationAccess::Public,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -410,6 +427,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/public/avatars/{avatar_id}",
         access: OperationAccess::Public,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "image/gif"),
@@ -438,6 +456,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/public/user-files/{file_id}",
         access: OperationAccess::Public,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "application/pdf"),
@@ -498,6 +517,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/public/workspace-files/{file_id}",
         access: OperationAccess::Public,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "application/pdf"),
@@ -558,6 +578,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/public/workspace-pictures/{picture_id}",
         access: OperationAccess::Public,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "image/gif"),
@@ -586,6 +607,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/superadmin/workspaces",
         access: OperationAccess::Superadmin,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -608,6 +630,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -629,6 +652,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/audit-entries",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -650,6 +674,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/events",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "text/event-stream")],
         refusals: &[
@@ -673,6 +698,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/exports",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -694,6 +720,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/exports/{export_id}",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -716,6 +743,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/exports/{export_id}/content",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[(200, "application/zip"), (206, "application/zip")],
         refusals: &[
@@ -739,6 +767,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/files",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -760,6 +789,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/files/{file_id}",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -782,6 +812,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/files/{file_id}/content",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "application/pdf"),
@@ -847,6 +878,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/identities",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -868,6 +900,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/invitations",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -889,6 +922,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/second-factors",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -909,6 +943,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/sessions",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -930,6 +965,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/sessions/current",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -949,6 +985,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/superadmin",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -970,6 +1007,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/telemetry-consent",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -991,6 +1029,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/users/me/terms",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1013,6 +1052,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1034,6 +1074,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1057,6 +1098,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/audit-entries",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1080,6 +1122,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/files",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1103,6 +1146,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/files/{file_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1127,6 +1171,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/files/{file_id}/content",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200, 206, 304],
         media: &[
             (200, "application/pdf"),
@@ -1194,6 +1239,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/invitations",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1217,6 +1263,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/invitations/{invitation_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1241,6 +1288,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/members",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1264,6 +1312,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Get,
         path: "/v1/workspaces/{workspace_id}/members/{user_id}",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1288,6 +1337,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Patch,
         path: "/v1/users/me",
         access: OperationAccess::User,
+        body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1313,6 +1363,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Patch,
         path: "/v1/workspaces/{workspace_id}",
         access: OperationAccess::Workspace,
+        body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1340,6 +1391,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Patch,
         path: "/v1/workspaces/{workspace_id}/invitations/{invitation_id}",
         access: OperationAccess::Workspace,
+        body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1368,6 +1420,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Patch,
         path: "/v1/workspaces/{workspace_id}/members/{user_id}",
         access: OperationAccess::Workspace,
+        body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1396,6 +1449,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/password-resets",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[202],
         media: &[],
         refusals: &[
@@ -1417,6 +1471,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/password-resets/confirm",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -1442,6 +1497,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/sessions",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
         refusals: &[
@@ -1463,6 +1519,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/sessions/provider",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
         refusals: &[
@@ -1491,6 +1548,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/sessions/refresh",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1513,6 +1571,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/sessions/second-factor",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -1535,6 +1594,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/superadmin/workspaces",
         access: OperationAccess::Superadmin,
+        body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -1563,6 +1623,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/superadmin/workspaces/{workspace_id}/transfer",
         access: OperationAccess::Superadmin,
+        body: &["application/json"],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -1592,6 +1653,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users",
         access: OperationAccess::Public,
+        body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -1614,6 +1676,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/email/change",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[202],
         media: &[(202, "application/json")],
         refusals: &[
@@ -1639,6 +1702,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/email/change/confirm",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1665,6 +1729,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/email/verification",
         access: OperationAccess::User,
+        body: &[],
         successes: &[202],
         media: &[(202, "application/json")],
         refusals: &[
@@ -1687,6 +1752,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/email/verification/confirm",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1713,6 +1779,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/exports",
         access: OperationAccess::User,
+        body: &[],
         successes: &[202],
         media: &[(202, "application/json")],
         refusals: &[
@@ -1736,6 +1803,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/files",
         access: OperationAccess::User,
+        body: &["application/octet-stream"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -1769,6 +1837,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/identities/password",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1795,6 +1864,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/identities/provider",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1826,6 +1896,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/invitations/{invitation_id}/accept",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1851,6 +1922,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/invitations/{invitation_id}/decline",
         access: OperationAccess::User,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -1874,6 +1946,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/password/change",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1901,6 +1974,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/second-factors/recovery-codes",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1925,6 +1999,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/second-factors/totp/setup",
         access: OperationAccess::User,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1947,6 +2022,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/second-factors/totp/setup/confirm",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1972,6 +2048,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/sessions/current/reauthenticate",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -1997,6 +2074,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/sessions/current/reauthenticate/provider",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -2026,6 +2104,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/telemetry/logs",
         access: OperationAccess::User,
+        body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
         refusals: &[
@@ -2054,6 +2133,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/telemetry/metrics",
         access: OperationAccess::User,
+        body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
         refusals: &[
@@ -2082,6 +2162,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/telemetry/traces",
         access: OperationAccess::User,
+        body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
         refusals: &[
@@ -2110,6 +2191,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/users/me/terms/accept",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -2136,6 +2218,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -2163,6 +2246,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces/{workspace_id}/files",
         access: OperationAccess::Workspace,
+        body: &["application/octet-stream"],
         successes: &[201],
         media: &[(201, "application/json")],
         refusals: &[
@@ -2198,6 +2282,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces/{workspace_id}/invitations",
         access: OperationAccess::Workspace,
+        body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
         refusals: &[
@@ -2229,6 +2314,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -2254,6 +2340,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces/{workspace_id}/leave",
         access: OperationAccess::Workspace,
+        body: &[],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -2278,6 +2365,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Post,
         path: "/v1/workspaces/{workspace_id}/transfer",
         access: OperationAccess::Workspace,
+        body: &["application/json"],
         successes: &[204],
         media: &[],
         refusals: &[
@@ -2307,6 +2395,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Put,
         path: "/v1/users/me/avatar",
         access: OperationAccess::User,
+        body: &["application/octet-stream"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -2335,6 +2424,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Put,
         path: "/v1/users/me/telemetry-consent",
         access: OperationAccess::User,
+        body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[
@@ -2360,6 +2450,7 @@ pub const OPERATIONS: [Operation; 89] = [
         method: Method::Put,
         path: "/v1/workspaces/{workspace_id}/picture",
         access: OperationAccess::Workspace,
+        body: &["application/octet-stream"],
         successes: &[200],
         media: &[(200, "application/json")],
         refusals: &[

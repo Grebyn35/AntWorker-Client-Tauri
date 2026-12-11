@@ -1,8 +1,11 @@
 //! What `just contract` makes of the copy of the contract for the shell, into [`DIR`] (ARCH-04).
 
+mod held;
 mod paths;
+pub mod requests;
 mod texts;
 
+use super::held::{Held, Sides};
 use super::model::{Field, Integer, Named, Schema, Shape};
 use super::{Model, Unread, pascal};
 
@@ -11,6 +14,10 @@ pub const DIR: &str = "src-tauri/src/contract/";
 
 /// What every type and every field of a schema derives.
 pub const DERIVE: &str = "#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]";
+
+/// What a type that holds a [`Held::Secret`] derives: no `PartialEq`, since the shell compares no
+/// secret, but in the time that SEC-13 asks.
+const DERIVE_SECRET: &str = "#[derive(Debug, Clone, Serialize, Deserialize)]";
 
 /// What an enum of texts, and a type of one text, number or flag, derives.
 const DERIVE_PLAIN: &str = "#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]";
@@ -21,7 +28,7 @@ pub const PRESENT: &str = "#[serde(deserialize_with = \"Option::deserialize\")]"
 
 /// The attribute of a field that its object doesn't require, and that may be `null`: absent or
 /// `null`, it is `None`, and `None` is written as no field.
-const ABSENT: &str = "#[serde(default, skip_serializing_if = \"Option::is_none\")]";
+pub const ABSENT: &str = "#[serde(default, skip_serializing_if = \"Option::is_none\")]";
 
 /// The attributes of a field that its object doesn't require, and that may not be `null`: absent,
 /// it is `None`, which is written as no field, and `null` is no value of it, which serde would
@@ -35,16 +42,22 @@ const KEYWORDS: [&str; 6] = ["type", "ref", "match", "move", "self", "use"];
 ///
 /// # Errors
 ///
-/// Fails on a schema that no type of Rust is made from here: a time that is no schema's whole
-/// value, a name that two types would take, and a member of a union that another schema names.
+/// Fails on a schema that no type of Rust is made from here: a name that two types would take, a
+/// member of a union that another schema names, a field that the shell alone holds where the
+/// window's request would have to give it, and a secret that is no text or list of texts.
 pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
+    let sides = Sides::of(model)?;
     Ok(vec![
         (format!("{DIR}mod.rs"), texts::MOD.to_owned()),
-        (format!("{DIR}schemas.rs"), schemas(model)?),
+        (format!("{DIR}schemas.rs"), schemas(model, &sides)?),
         (format!("{DIR}frames.rs"), paths::frames(&model.frames)),
         (
             format!("{DIR}operations.rs"),
             paths::operations(&model.operations),
+        ),
+        (
+            format!("{DIR}requests.rs"),
+            requests::file(&model.operations, &sides)?,
         ),
     ])
 }
@@ -70,7 +83,7 @@ enum Inline<'a> {
 }
 
 /// The text of `schemas.rs`.
-fn schemas(model: &Model) -> Result<String, Unread> {
+fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
     let mut body = String::from(LIST);
     let mut names = vec!["List".to_owned()];
     for named in &model.schemas {
@@ -83,10 +96,12 @@ fn schemas(model: &Model) -> Result<String, Unread> {
             Schema::Object(fields) => {
                 let item = Item {
                     name: &named.name,
+                    owner: &named.name,
                     doc: &doc,
                     at: &at,
+                    prefix: "",
                 };
-                object(&mut body, &item, fields, tag, &mut inline)?;
+                object(&mut body, &item, fields, tag, &mut inline, sides)?;
             }
             Schema::Enum(values) => enumeration(&mut body, &named.name, &doc, values, &at)?,
             Schema::Union { tag, members } => union(&mut body, model, named, tag, members, &at)?,
@@ -111,10 +126,12 @@ fn schemas(model: &Model) -> Result<String, Unread> {
                     );
                     let item = Item {
                         name: &name,
+                        owner: &named.name,
                         doc: &doc,
                         at: &at,
+                        prefix: "",
                     };
-                    object(&mut body, &item, fields, None, &mut inline)?;
+                    object(&mut body, &item, fields, None, &mut inline, sides)?;
                     names.push(name);
                 }
             }
@@ -147,7 +164,8 @@ fn names_type(body: &str, name: &str) -> bool {
         .any(|(at, _)| !body[..at].ends_with(word) && !body[at + name.len()..].starts_with(word))
 }
 
-/// The imports of `schemas.rs`, whose items are `body`: each that a type of `body` names.
+/// The imports of a file of the types, whose items are `body`: each that a type of `body` names,
+/// of serde's, `time`'s, `uuid`'s and those of `mod.rs`.
 fn imports(body: &str) -> String {
     let mut text = String::from("use serde::{Deserialize, Serialize};\n");
     if body.contains("OffsetDateTime") {
@@ -156,7 +174,7 @@ fn imports(body: &str) -> String {
     if body.contains("Uuid") {
         text.push_str("use uuid::Uuid;\n");
     }
-    let support: Vec<&str> = ["Fields", "Json"]
+    let support: Vec<&str> = ["Fields", "Json", "Secret", "Time"]
         .into_iter()
         .filter(|name| names_type(body, name))
         .collect();
@@ -212,24 +230,36 @@ fn names(shape: &Shape, name: &str) -> bool {
     }
 }
 
-/// A type that is written: its name, its doc comment, and where the schema that it is made from
-/// stands in the copy.
+/// A type that is written: its name, the schema whose fields it holds, as [`Sides::held`] reads
+/// them, its doc comment, and where the schema that it is made from stands in the copy.
 struct Item<'a> {
     name: &'a str,
+    owner: &'a str,
     doc: &'a str,
     at: &'a str,
+    /// What the name of a schema of the copy, and of `List`, start with in the file, as
+    /// `schemas::`, or nothing in the file of the schemas.
+    prefix: &'a str,
 }
 
 /// Writes the struct `item` of `fields`, but the field `tag` that tells the members of a union
-/// apart, which the union reads.
+/// apart, which the union reads. A field that the shell alone holds ([`Sides::held`]) is written
+/// as [`held::attributes`] says.
 fn object<'a>(
     out: &mut String,
     item: &Item<'_>,
     fields: &'a [Field],
     tag: Option<&str>,
     inline: &mut Vec<Inline<'a>>,
+    sides: &Sides,
 ) -> Result<(), Unread> {
-    let Item { name, doc, at } = *item;
+    let Item {
+        name,
+        owner,
+        doc,
+        at,
+        prefix,
+    } = *item;
     let fields: Vec<&Field> = fields
         .iter()
         .filter(|field| Some(field.name.as_str()) != tag)
@@ -238,64 +268,74 @@ fn object<'a>(
         out.push_str(&format!("/// {doc}\n{DERIVE}\npub struct {name} {{}}\n"));
         return Ok(());
     }
-    out.push_str(&format!("/// {doc}\n{DERIVE}\npub struct {name} {{\n"));
+    let mut body = String::new();
+    let mut secret = false;
     for field in fields {
         let (nullable, inner) = match &field.shape {
             Shape::Nullable(inner) => (true, &**inner),
             other => (false, other),
         };
-        let kind = kind(inner, &format!("{name}{}", pascal(&field.name)), inline, at)?;
+        let held = sides.held(owner, &field.name);
+        let kind = if held == Held::Secret {
+            secret = true;
+            held::secret_kind(inner, at)?
+        } else {
+            let inline_name = format!("{name}{}", pascal(&field.name));
+            kind(inner, prefix, &inline_name, inline)
+        };
         let ident = if KEYWORDS.contains(&field.name.as_str()) {
             format!("r#{}", field.name)
         } else {
             field.name.clone()
         };
-        out.push_str(&format!("    /// `{}`.\n", field.name));
-        match (field.required, nullable) {
-            (true, false) => out.push_str(&format!("    pub {ident}: {kind},\n")),
-            (true, true) => out.push_str(&format!(
-                "    {PRESENT}\n    pub {ident}: Option<{kind}>,\n"
-            )),
-            (false, true) => {
-                out.push_str(&format!("    {ABSENT}\n    pub {ident}: Option<{kind}>,\n"));
-            }
-            (false, false) => out.push_str(&format!(
-                "    {ABSENT_NOT_NULL}\n    pub {ident}: Option<{kind}>,\n"
-            )),
-        }
+        let request = sides.is_request(owner);
+        let attributes = held::attributes(field, nullable, held, request, at)?;
+        let kind = if field.required && !nullable {
+            kind
+        } else {
+            format!("Option<{kind}>")
+        };
+        body.push_str(&format!(
+            "    /// `{}`.\n{attributes}    pub {ident}: {kind},\n",
+            field.name
+        ));
     }
-    out.push_str("}\n");
+    let derive = if secret { DERIVE_SECRET } else { DERIVE };
+    out.push_str(&format!(
+        "/// {doc}\n{derive}\npub struct {name} {{\n{body}}}\n"
+    ));
     Ok(())
 }
 
-/// The type of Rust of `shape`, which names `inline` the inline types that it needs.
+/// The type of Rust of `shape`, which names `inline` the inline types that it needs, and starts
+/// the name of a schema of the copy, and of `List`, with `prefix`.
 fn kind<'a>(
     shape: &'a Shape,
+    prefix: &str,
     inline_name: &str,
     inline: &mut Vec<Inline<'a>>,
-    at: &str,
-) -> Result<String, Unread> {
-    Ok(match shape {
-        Shape::Schema(name) => name.clone(),
-        Shape::List(name) => format!("List<{name}>"),
+) -> String {
+    match shape {
+        Shape::Schema(name) => format!("{prefix}{name}"),
+        Shape::List(name) => format!("{prefix}List<{prefix}{name}>"),
         Shape::Text => "String".to_owned(),
         Shape::Uuid => "Uuid".to_owned(),
-        Shape::Time => return Err(Unread::at(at, "has a time that is no schema's whole value")),
+        Shape::Time => "Time".to_owned(),
         Shape::Integer(integer) => integer_kind(*integer).to_owned(),
         Shape::Boolean => "bool".to_owned(),
         Shape::Enum(values) => {
             inline.push(Inline::Enum(inline_name.to_owned(), values));
             inline_name.to_owned()
         }
-        Shape::Array(items) => format!("Vec<{}>", kind(items, inline_name, inline, at)?),
-        Shape::Map(values) => format!("Fields<{}>", kind(values, inline_name, inline, at)?),
+        Shape::Array(items) => format!("Vec<{}>", kind(items, prefix, inline_name, inline)),
+        Shape::Map(values) => format!("Fields<{}>", kind(values, prefix, inline_name, inline)),
         Shape::Object(fields) => {
             inline.push(Inline::Object(inline_name.to_owned(), fields));
             inline_name.to_owned()
         }
-        Shape::Nullable(inner) => format!("Option<{}>", kind(inner, inline_name, inline, at)?),
+        Shape::Nullable(inner) => format!("Option<{}>", kind(inner, prefix, inline_name, inline)),
         Shape::Any => "Json".to_owned(),
-    })
+    }
 }
 
 /// The type of Rust of an integer.
@@ -404,7 +444,7 @@ fn scalar(out: &mut String, name: &str, doc: &str, shape: &Shape, at: &str) -> R
         ),
         Shape::Text | Shape::Uuid | Shape::Integer(_) | Shape::Boolean => (
             DERIVE_PLAIN,
-            format!("pub {}", kind(shape, name, &mut Vec::new(), at)?),
+            format!("pub {}", kind(shape, "", name, &mut Vec::new())),
         ),
         Shape::Schema(_)
         | Shape::List(_)
@@ -413,7 +453,7 @@ fn scalar(out: &mut String, name: &str, doc: &str, shape: &Shape, at: &str) -> R
         | Shape::Nullable(_)
         | Shape::Any => {
             let mut inline = Vec::new();
-            let kind = kind(shape, name, &mut inline, at)?;
+            let kind = kind(shape, "", name, &mut inline);
             if !inline.is_empty() {
                 return Err(Unread::at(at, "is a value of an inline enum or object"));
             }

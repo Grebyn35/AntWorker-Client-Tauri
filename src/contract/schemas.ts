@@ -996,9 +996,6 @@ export interface ProviderReauthenticationRequest {
 export interface ProviderSignInRequest {
   code: string;
   code_verifier: string;
-  device_id?: DeviceId;
-  device_name?: DeviceName;
-  device_tokens?: string[];
   provider: string;
   redirect_uri: string;
   terms_version?: TermsVersion;
@@ -1075,14 +1072,10 @@ export interface RecoveryCodesResponse {
 }
 
 /** The schema `RefreshRequest`. */
-export interface RefreshRequest {
-  refresh_token?: string;
-}
+export type RefreshRequest = Record<string, never>;
 
 /** The schema `RegistrationRequest`. */
 export interface RegistrationRequest {
-  device_id?: DeviceId;
-  device_name?: DeviceName;
   email: EmailAddress;
   name: DisplayName;
   password: Password;
@@ -1287,18 +1280,15 @@ export interface SessionRefreshedEntry {
 
 /** The schema `SessionResponse`. */
 export interface SessionResponse {
-  access_token?: string;
   access_token_expires_at: Timestamp;
   authenticated_at: Timestamp;
   created_at: Timestamp;
   device_id: DeviceId | null;
   device_name: DeviceName | null;
-  device_token?: string;
   email_verification_required: boolean;
   expires_at: Timestamp;
   id: SessionId;
   provider: string | null;
-  refresh_token?: string;
   refresh_token_expires_at: Timestamp;
   second_factor_setup_required: boolean;
   terms_acceptance_due: boolean;
@@ -1379,9 +1369,6 @@ export interface SignInProvider {
 
 /** The schema `SignInRequest`. */
 export interface SignInRequest {
-  device_id?: DeviceId;
-  device_name?: DeviceName;
-  device_token?: string;
   email: EmailAddress;
   password: string;
 }

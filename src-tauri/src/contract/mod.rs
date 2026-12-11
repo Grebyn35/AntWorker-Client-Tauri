@@ -7,12 +7,78 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::{Error, MapAccess, SeqAccess, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
+use time::OffsetDateTime;
+use zeroize::Zeroizing;
 
 pub mod frames;
 pub mod operations;
+pub mod requests;
 pub mod schemas;
+
+/// A secret: a session's token or a device token, which a field of the copy's `access_token`,
+/// `refresh_token`, `device_token` or `device_tokens` holds (SEC-01). It prints as `Secret`, and
+/// clears its memory when it is dropped. It has no `Serialize`: a type that holds one writes it
+/// through `expose` alone, which only the body of a request that the shell sends the API names,
+/// and never into what the shell gives the window (SEC-02).
+#[derive(Clone)]
+pub struct Secret(Zeroizing<String>);
+
+impl Secret {
+    /// The secret's text, which the shell writes into a request that it sends the API.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Secret")
+    }
+}
+
+impl<'de> Deserialize<'de> for Secret {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|text| Self(Zeroizing::new(text)))
+    }
+}
+
+/// Writes `secrets`, a field of the body of a request that the shell sends the API.
+fn expose<S: Serializer, T: Exposed>(secrets: &T, serializer: S) -> Result<S::Ok, S::Error> {
+    secrets.write(serializer)
+}
+
+/// What [`expose`] writes: a secret where there is one, or a list of them.
+trait Exposed {
+    /// Writes the texts of the secrets to `serializer`.
+    fn write<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+impl Exposed for Option<Secret> {
+    fn write<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Some(secret) => serializer.serialize_str(secret.text()),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+impl Exposed for Option<Vec<Secret>> {
+    fn write<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Some(secrets) => serializer.collect_seq(secrets.iter().map(Secret::text)),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+/// A time of the `format` `date-time`, written as RFC 3339 writes it, where it is no schema's
+/// whole value, as a parameter of a query.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Time(#[serde(with = "time::serde::rfc3339")] pub OffsetDateTime);
 
 /// A value of any form, the schema `{}` of the copy. It refuses an object that names a field
 /// twice, at any depth, of which `serde_json::Value` would keep the last value.
