@@ -1,7 +1,9 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
 //! one time and whose waits the test ends, an installer that installs nothing and records what it
-//! was given, and a setting of how dates and numbers are written that the test gives.
+//! was given, a setting of how dates and numbers are written that the test gives, and a store of
+//! secrets in memory, whose calls the test can make fail.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -12,6 +14,7 @@ use client::{Device, FailureKind};
 use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
+use zeroize::Zeroizing;
 
 /// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2 January
 /// 2026, in Coordinated Universal Time (UTC).
@@ -46,6 +49,21 @@ struct State {
     region_setting: Option<String>,
     /// Whether the read of that setting fails.
     region_setting_fails: bool,
+    /// What the store of secrets holds, by the app's identifier and the secret's name.
+    secrets: BTreeMap<(String, String), String>,
+    /// The calls of the store of secrets that fail.
+    secrets_fail: Vec<SecretCall>,
+}
+
+/// A call of the store of secrets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecretCall {
+    /// A read of a secret.
+    Read,
+    /// A write of a secret.
+    Write,
+    /// A removal of a secret.
+    Remove,
 }
 
 impl TestDevice {
@@ -124,6 +142,37 @@ impl TestDevice {
     pub fn fail_region_setting(&self) {
         self.state().region_setting_fails = true;
     }
+
+    /// What the store of secrets holds for the app `app` under `name`.
+    pub fn secret(&self, app: &str, name: &str) -> Option<String> {
+        self.state()
+            .secrets
+            .get(&(app.to_owned(), name.to_owned()))
+            .cloned()
+    }
+
+    /// Puts `secret` into the store of secrets for the app `app` under `name`, as an earlier
+    /// start of the app would have.
+    pub fn keep_secret(&self, app: &str, name: &str, secret: &str) {
+        self.state()
+            .secrets
+            .insert((app.to_owned(), name.to_owned()), secret.to_owned());
+    }
+
+    /// Makes each call of the store of secrets of the kind `call` fail from here on.
+    pub fn fail_secrets(&self, call: SecretCall) {
+        self.state().secrets_fail.push(call);
+    }
+
+    /// Whether the calls of the store of secrets of the kind `call` fail, as [`Self::fail_secrets`]
+    /// made them.
+    fn secrets_fail(&self, call: SecretCall) -> Result<(), FailureKind> {
+        if self.state().secrets_fail.contains(&call) {
+            Err(FailureKind::of(&TestFailure))
+        } else {
+            Ok(())
+        }
+    }
 }
 
 impl Device for TestDevice {
@@ -182,5 +231,23 @@ impl Device for TestDevice {
             return Err(FailureKind::of(&TestFailure));
         }
         Ok(state.region_setting.clone())
+    }
+    fn secret(&self, app: &str, name: &str) -> Result<Option<Zeroizing<String>>, FailureKind> {
+        self.secrets_fail(SecretCall::Read)?;
+        Ok(Self::secret(self, app, name).map(Zeroizing::new))
+    }
+
+    fn set_secret(&self, app: &str, name: &str, secret: &str) -> Result<(), FailureKind> {
+        self.secrets_fail(SecretCall::Write)?;
+        self.keep_secret(app, name, secret);
+        Ok(())
+    }
+
+    fn remove_secret(&self, app: &str, name: &str) -> Result<(), FailureKind> {
+        self.secrets_fail(SecretCall::Remove)?;
+        self.state()
+            .secrets
+            .remove(&(app.to_owned(), name.to_owned()));
+        Ok(())
     }
 }

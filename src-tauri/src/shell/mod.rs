@@ -8,6 +8,7 @@ mod failure;
 mod lock;
 mod log;
 mod region;
+mod secrets;
 mod sender;
 mod update;
 mod window;
@@ -64,8 +65,13 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
         .setup(move |app, api| {
             let log = Arc::new(Log::open(app, Arc::clone(&device))?);
             log::record_panics(Arc::clone(&log));
-            let sender = Sender::new(api.config().api.clone())
-                .map_err(|kind| format!("the sender can't be made: {}", kind.name()))?;
+            let sender = Sender::new(
+                api.config().api.clone(),
+                app.config().identifier.clone(),
+                Arc::clone(&device),
+                Arc::clone(&log),
+            )
+            .map_err(|kind| format!("the sender can't be made: {}", kind.name()))?;
             app.manage(sender);
             app.manage(log);
             app.manage(update::Updates::default());

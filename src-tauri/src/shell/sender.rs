@@ -4,6 +4,7 @@
 //! answer or as a [`SendFailure`] (ARCH-05).
 
 mod answer;
+mod session;
 
 use std::future::{Future, poll_fn};
 use std::net::IpAddr;
@@ -12,7 +13,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
-use reqwest::header::{CONTENT_TYPE, HeaderValue, IF_MATCH};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue, IF_MATCH};
 use reqwest::redirect::Policy;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
@@ -24,10 +25,12 @@ use zeroize::Zeroizing;
 use super::device::Device;
 use super::failure::FailureKind;
 use super::log::Log;
-use crate::contract::operations::{Method, OPERATIONS, Operation};
+use crate::contract::Secret;
+use crate::contract::operations::{Method, OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
 
 use answer::Refusal;
+use session::Session;
 
 /// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
 /// whose body is longer is no answer that the copy of the contract documents.
@@ -67,22 +70,36 @@ pub enum SendFailure {
     Undocumented,
 }
 
+/// The operations whose answer 204 ends the session that sent them (SHELL-031).
+const ENDING: [&str; 2] = [
+    "DELETE /v1/users/me/sessions/current",
+    "DELETE /v1/users/me",
+];
+
 /// The one module of the shell that sends requests to the API (ARCH-03).
 pub struct Sender {
     client: reqwest::Client,
     address: Url,
+    session: Session,
 }
 
 impl Sender {
-    /// A sender of requests to the API at `address`. Its connections check a server's
-    /// certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go through the
-    /// proxy that the system names but to a loopback address (ADR-0025), and follow no redirect.
+    /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
+    /// `device`, whose store of secrets keeps the session's tokens. Its connections check a
+    /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go
+    /// through the proxy that the system names but to a loopback address (ADR-0025), and follow
+    /// no redirect.
     ///
     /// # Errors
     ///
-    /// Fails, with the kind of the failure, where the system's certificates can't be read, or
-    /// the client can't be made.
-    pub fn new(address: Url) -> Result<Self, FailureKind> {
+    /// Fails, with the kind of the failure, where the system's certificates can't be read, the
+    /// client can't be made, or the system starts no thread for the writer of the store.
+    pub fn new(
+        address: Url,
+        app: String,
+        device: Arc<dyn Device>,
+        log: Arc<Log>,
+    ) -> Result<Self, FailureKind> {
         #[expect(
             deprecated,
             reason = "SEC-13 holds TLS to ring, whose provider rustls deprecates as it has no post-quantum key exchange"
@@ -101,21 +118,29 @@ impl Sender {
             builder = builder.no_proxy();
         }
         let client = builder.build().map_err(|error| FailureKind::of(&error))?;
-        Ok(Self { client, address })
+        let session =
+            Session::start(app, device, log).map_err(|error| FailureKind::of(&error.kind()))?;
+        Ok(Self {
+            client,
+            address,
+            session,
+        })
     }
 
     /// Sends `request`, and reads its answer, waiting through `device` for [`ANSWER_WAIT`] at
-    /// most. The log gets the line that [`answer::log`] says.
+    /// most. The log gets the line that [`answer::log`] says, and the session takes what
+    /// [`Sender::take_session`] says of the answer.
     async fn send(
         &self,
         request: &OperationRequest,
-        device: &dyn Device,
-        log: &Log,
+        device: &Arc<dyn Device>,
+        log: &Arc<Log>,
     ) -> Result<OperationAnswer, SendFailure> {
         let Some((operation, parts)) = parts(request) else {
             return Err(SendFailure::Undocumented);
         };
-        let mut exchange = pin!(self.exchange(operation, &parts));
+        self.session.read(device, log).await;
+        let mut exchange = pin!(self.exchange(operation, request, &parts));
         let mut waited = device.wait(ANSWER_WAIT);
         let ended = poll_fn(|context| match exchange.as_mut().poll(context) {
             Poll::Ready(ended) => Poll::Ready(ended),
@@ -133,7 +158,49 @@ impl Sender {
             Err(kind) => (Err(answer::Unread::NoAnswer(kind)), None),
         };
         answer::log(log, operation, &ended, traced.as_deref());
-        ended.map_err(answer::Unread::failure)
+        let mut ended = ended.map_err(answer::Unread::failure)?;
+        self.take_session(operation, &mut ended);
+        Ok(ended)
+    }
+
+    /// Takes the session's tokens out of `answered`, an answer of `operation` that is a
+    /// `SessionResponse` holding both, and keeps them (SHELL-027), or ends the session where
+    /// `operation` is one of [`ENDING`] and the answer's status is 204 (SHELL-031).
+    fn take_session(&self, operation: &Operation, answered: &mut OperationAnswer) {
+        match &mut answered.body {
+            AnswerBody::SessionResponse(response) => {
+                let tokens = (response.access_token.take(), response.refresh_token.take());
+                if let (Some(access_token), Some(refresh_token)) = tokens {
+                    self.session.keep(access_token, refresh_token);
+                }
+            }
+            _ if answered.status == 204 && ENDING.contains(&operation.name) => self.session.end(),
+            _ => {}
+        }
+    }
+
+    /// The body of `request`, of `operation`, as JSON, where the operation takes one: `parts`'
+    /// `body`, but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
+    /// token that the session keeps (SHELL-029).
+    fn body(
+        &self,
+        operation: &Operation,
+        request: &OperationRequest,
+        parts: &Value,
+    ) -> Result<Option<Vec<u8>>, FailureKind> {
+        let mut bytes = Zeroizing::new(Vec::new());
+        let written = match (request, parts.get("body")) {
+            _ if operation.body.is_empty() => return Ok(None),
+            (OperationRequest::PostV1SessionsRefresh { body }, _) => {
+                let mut body = body.clone();
+                body.refresh_token = self.session.refresh_token();
+                serde_json::to_writer(&mut *bytes, &body)
+            }
+            (_, Some(body)) => serde_json::to_writer(&mut *bytes, body),
+            (_, None) => return Ok(None),
+        };
+        written.map_err(|error| FailureKind::of(&error.classify()))?;
+        Ok(Some(std::mem::take(&mut *bytes)))
     }
 
     /// Sends the request of `operation` whose parts are `parts`, and reads its answer's status,
@@ -141,15 +208,21 @@ impl Sender {
     async fn exchange(
         &self,
         operation: &'static Operation,
+        request: &OperationRequest,
         parts: &Value,
     ) -> Result<answer::Answered, FailureKind> {
         let url = url(&self.address, operation, parts);
+        let body = self.body(operation, request, parts)?;
         let mut request = self.client.request(method(operation.method), url);
-        if let (Some(media), Some(body)) = (operation.body.first(), parts.get("body")) {
-            let bytes = serde_json::to_vec(body).map_err(|error| FailureKind::of(&error))?;
+        if let (Some(media), Some(body)) = (operation.body.first(), body) {
             request = request
                 .header(CONTENT_TYPE, HeaderValue::from_static(media))
-                .body(bytes);
+                .body(body);
+        }
+        if operation.access != OperationAccess::Public
+            && let Some(token) = self.session.access_token()
+        {
+            request = request.header(AUTHORIZATION, bearer(&token)?);
         }
         if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
             let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
@@ -186,9 +259,7 @@ pub async fn send<R: Runtime>(
 ) -> Result<OperationAnswer, SendFailure> {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
-    app.state::<Sender>()
-        .send(&request, device.as_ref(), &log)
-        .await
+    app.state::<Sender>().send(&request, &device, &log).await
 }
 
 /// The operation that `request` names, and its parts as JSON: its `path`, `query`, `body` and
@@ -237,6 +308,15 @@ fn text(value: &Value) -> String {
         Value::Array(values) => values.iter().map(text).collect::<Vec<_>>().join(","),
         other => other.to_string(),
     }
+}
+
+/// The value of the header `Authorization` that carries `token` (SHELL-028), which marks itself
+/// as sensitive, so that no debug form of it prints the token.
+fn bearer(token: &Secret) -> Result<HeaderValue, FailureKind> {
+    let text = Zeroizing::new(format!("Bearer {}", token.text()));
+    let mut value = HeaderValue::from_str(&text).map_err(|error| FailureKind::of(&error))?;
+    value.set_sensitive(true);
+    Ok(value)
 }
 
 /// How a request got no answer, which is the kind of its failure that the log names.

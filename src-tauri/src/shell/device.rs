@@ -8,12 +8,15 @@ use std::time::{Duration, SystemTime};
 
 use tauri::Env;
 use tauri_plugin_updater::Update;
+use zeroize::Zeroizing;
 
 use super::failure::FailureKind;
+use super::secrets;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
 /// output, the clock, whether an installer put the app on the device, the install of an update
-/// with the opening of the app again, and the setting of how dates and numbers are written.
+/// with the opening of the app again, the setting of how dates and numbers are written, and the
+/// system's store of secrets.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -62,6 +65,34 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails, with the kind of the failure, where the system holds a setting that can't be read.
     fn region_setting(&self) -> Result<Option<String>, FailureKind>;
+
+    /// The secret that the system's store of secrets holds for the app `app`, by its
+    /// identifier, under `name`, or `None` where it holds none. It may block its thread, as
+    /// while the system asks the person to let the app read it.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the store can't be reached, or can't read
+    /// what it holds under `name`.
+    fn secret(&self, app: &str, name: &str) -> Result<Option<Zeroizing<String>>, FailureKind>;
+
+    /// Writes `secret` into the system's store of secrets, for the app `app` under `name`, in
+    /// place of what the store held there. It may block its thread, as [`Device::secret`] does.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the store can't be reached, or doesn't take
+    /// `secret`.
+    fn set_secret(&self, app: &str, name: &str, secret: &str) -> Result<(), FailureKind>;
+
+    /// Removes what the system's store of secrets holds for the app `app` under `name`, where
+    /// it holds something. It may block its thread, as [`Device::secret`] does.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the store can't be reached, or can't remove
+    /// what it holds there.
+    fn remove_secret(&self, app: &str, name: &str) -> Result<(), FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -108,6 +139,18 @@ impl Device for SystemDevice {
 
     fn region_setting(&self) -> Result<Option<String>, FailureKind> {
         region_setting()
+    }
+
+    fn secret(&self, app: &str, name: &str) -> Result<Option<Zeroizing<String>>, FailureKind> {
+        secrets::read(app, name)
+    }
+
+    fn set_secret(&self, app: &str, name: &str, secret: &str) -> Result<(), FailureKind> {
+        secrets::write(app, name, secret)
+    }
+
+    fn remove_secret(&self, app: &str, name: &str) -> Result<(), FailureKind> {
+        secrets::remove(app, name)
     }
 }
 

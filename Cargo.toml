@@ -13,7 +13,17 @@ publish = false
 [workspace.dependencies]
 test-support = { path = "tests/support" }
 
+# The login keychain on macOS, the store of secrets that the shell keeps the session's tokens in
+# (SEC-01).
+apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+# The Secret Service on Linux, over libdbus, which Tauri's `dbus` already links, the store of
+# secrets that the shell keeps the session's tokens in (SEC-01). No feature of its cryptography,
+# since the shell's session is `plain`, as the `shell` spec's Design says.
+dbus-secret-service = { version = "4.2.0", default-features = false }
+# The entries of the store of secrets on Windows and macOS, which the stores of those systems
+# below give (SEC-01).
+keyring-core = { version = "1.1.0", default-features = false }
 # Signs what a test serves as an update, with a key of the test's own (TEST-03), and opens a
 # private half for the check of the key's secrets (OPS-05).
 minisign = { version = "0.10.0", default-features = false }
@@ -50,6 +60,9 @@ tokio = { version = "1.54.1", default-features = false }
 url = { version = "2.5.9", default-features = false, features = ["std"] }
 # Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09).
 uuid = { version = "1.29.3", default-features = false, features = ["serde", "std"] }
+# The Credential Manager on Windows, the store of secrets that the shell keeps the session's
+# tokens in (SEC-01). No `search`, which the shell doesn't use, and which brings `regex`.
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
 # Reads the regional format that the person chose on Windows, for the device's region
 # (SHELL-019).
 windows-registry = { version = "0.6.1", default-features = false, features = ["std"] }

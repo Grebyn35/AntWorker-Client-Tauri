@@ -24,14 +24,21 @@ serde_json = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 time = { workspace = true, features = ["formatting", "parsing", "serde"] }
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 uuid = { workspace = true }
 zeroize = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { workspace = true }
+keyring-core = { workspace = true }
 objc2-foundation = { workspace = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service = { workspace = true }
+
 [target.'cfg(windows)'.dependencies]
+keyring-core = { workspace = true }
+windows-native-keyring-store = { workspace = true }
 windows-registry = { workspace = true }
 
 [dev-dependencies]

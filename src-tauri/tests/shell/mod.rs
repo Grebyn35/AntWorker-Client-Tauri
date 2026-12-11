@@ -3,5 +3,6 @@
 mod log;
 mod region;
 mod sender;
+mod session;
 mod update;
 mod window_line;
