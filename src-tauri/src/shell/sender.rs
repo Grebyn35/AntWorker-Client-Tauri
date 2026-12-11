@@ -4,8 +4,11 @@
 //! answer or as a [`SendFailure`] (ARCH-05), after the tries of [`tries`].
 
 mod answer;
+mod device_tokens;
+mod held;
 mod installation;
 mod session;
+mod store;
 mod tries;
 
 use std::future::{Future, poll_fn};
@@ -31,12 +34,14 @@ use super::log::Log;
 use crate::contract::Secret;
 use crate::contract::operations::{Method, OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
-use crate::contract::schemas::{DeviceId, DeviceName};
 
 use answer::{Refusal, Unread};
+use device_tokens::DeviceTokens;
+use held::DeviceFields;
 pub use installation::DEVICE_STORE;
 use installation::Installation;
 use session::Session;
+use store::Store;
 use tries::Keys;
 
 /// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
@@ -81,31 +86,20 @@ pub enum SendFailure {
     Undocumented,
 }
 
-/// The operations whose answer 204 ends the session that sent them (SHELL-031).
-const ENDING: [&str; 2] = [
-    "DELETE /v1/users/me/sessions/current",
-    "DELETE /v1/users/me",
-];
-
 /// The one module of the shell that sends requests to the API (ARCH-03).
 pub struct Sender {
     client: reqwest::Client,
     address: Url,
     session: Session,
+    device_tokens: DeviceTokens,
     installation: Installation,
     keys: Keys,
 }
 
-/// The fields of a body that the shell alone holds of the device: the installation's ID, and
-/// the device's name where the system gives one (SHELL-034).
-struct DeviceFields {
-    id: DeviceId,
-    name: Option<DeviceName>,
-}
-
 impl Sender {
     /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
-    /// `device`, whose store of secrets keeps the session's tokens, and whose device store, in
+    /// `device`, whose store of secrets keeps the session's tokens and the device tokens, and
+    /// whose device store, in
     /// `data_dir` where the system names it, keeps the installation's ID. Its connections check a
     /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go
     /// through the proxy that the system names but to a loopback address (ADR-0025), and follow
@@ -140,12 +134,13 @@ impl Sender {
             builder = builder.no_proxy();
         }
         let client = builder.build().map_err(|error| FailureKind::of(&error))?;
-        let session =
-            Session::start(app, device, log).map_err(|error| FailureKind::of(&error.kind()))?;
+        let store =
+            Store::start(app, device, log).map_err(|error| FailureKind::of(&error.kind()))?;
         Ok(Self {
             client,
             address,
-            session,
+            session: Session::new(store.clone()),
+            device_tokens: DeviceTokens::new(store),
             installation: Installation::new(data_dir),
             keys: Keys::default(),
         })
@@ -155,7 +150,7 @@ impl Sender {
     /// with the key that [`Keys::take`] gives where the operation takes one, all within
     /// [`ANSWER_WAIT`] of the first try's start, through `device`. The log gets the line of each
     /// try that [`answer::log`] says, the keys keep the key that [`Keys::keep`] says, and the
-    /// session takes what [`Sender::take_session`] says of the answer.
+    /// shell keeps what [`Sender::take_held`] says of the answer.
     async fn send(
         &self,
         request: &OperationRequest,
@@ -166,6 +161,7 @@ impl Sender {
             return Err(SendFailure::Undocumented);
         };
         self.session.read(device, log).await;
+        self.device_tokens.read(device, log).await;
         let fields = match request {
             OperationRequest::PostV1Sessions { .. }
             | OperationRequest::PostV1SessionsProvider { .. }
@@ -215,71 +211,8 @@ impl Sender {
             self.keys.keep(operation, &parts, key, &ended);
         }
         let mut ended = ended.map_err(Unread::failure)?;
-        self.take_session(operation, &mut ended);
+        self.take_held(operation, request, &mut ended, log);
         Ok(ended)
-    }
-
-    /// Takes the session's tokens out of `answered`, an answer of `operation` that is a
-    /// `SessionResponse` holding both, and keeps them (SHELL-027), or ends the session where
-    /// `operation` is one of [`ENDING`] and the answer's status is 204 (SHELL-031), with each key
-    /// that the sender kept (SHELL-038).
-    fn take_session(&self, operation: &Operation, answered: &mut OperationAnswer) {
-        match &mut answered.body {
-            AnswerBody::SessionResponse(response) => {
-                let tokens = (response.access_token.take(), response.refresh_token.take());
-                if let (Some(access_token), Some(refresh_token)) = tokens {
-                    self.session.keep(access_token, refresh_token);
-                }
-            }
-            _ if answered.status == 204 && ENDING.contains(&operation.name) => {
-                self.session.end();
-                self.keys.clear();
-            }
-            _ => {}
-        }
-    }
-
-    /// The body of `request`, of `operation`, as JSON, where the operation takes one: `parts`'
-    /// `body`, but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
-    /// token that the session keeps (SHELL-029), and for the sign-ins and the registration, whose
-    /// bodies are the request's with `fields` (SHELL-034).
-    fn body(
-        &self,
-        operation: &Operation,
-        request: &OperationRequest,
-        parts: &Value,
-        fields: Option<&DeviceFields>,
-    ) -> Result<Option<Vec<u8>>, FailureKind> {
-        let mut bytes = Zeroizing::new(Vec::new());
-        let id = || fields.map(|fields| fields.id.clone());
-        let name = || fields.and_then(|fields| fields.name.clone());
-        let written = match (request, parts.get("body")) {
-            _ if operation.body.is_empty() => return Ok(None),
-            (OperationRequest::PostV1SessionsRefresh { body }, _) => {
-                let mut body = body.clone();
-                body.refresh_token = self.session.refresh_token();
-                serde_json::to_writer(&mut *bytes, &body)
-            }
-            (OperationRequest::PostV1Sessions { body }, _) => {
-                let mut body = body.clone();
-                (body.device_id, body.device_name) = (id(), name());
-                serde_json::to_writer(&mut *bytes, &body)
-            }
-            (OperationRequest::PostV1SessionsProvider { body }, _) => {
-                let mut body = body.clone();
-                (body.device_id, body.device_name) = (id(), name());
-                serde_json::to_writer(&mut *bytes, &body)
-            }
-            (OperationRequest::PostV1Users { body }, _) => {
-                let mut body = body.clone();
-                (body.device_id, body.device_name) = (id(), name());
-                serde_json::to_writer(&mut *bytes, &body)
-            }
-            (_, Some(body)) => serde_json::to_writer(&mut *bytes, body),
-            (_, None) => return Ok(None),
-        };
-        written.map_err(|error| FailureKind::of(&error.classify()))?;
-        Ok(Some(std::mem::take(&mut *bytes)))
     }
 
     /// Sends a try of the request of `operation` whose parts are `parts`, with `key` as its

@@ -82,7 +82,7 @@ A line of the log and a record of telemetry hold no secret, nothing that a perso
 - Check: `review`.
 
 ### SEC-19 The app keeps nothing of what the API gave on the device but what this rule lists
-Of what the API gave, the app keeps on the device the session's tokens and the device tokens, in the store of secrets, the ID of the workspace that was open last, in the device store, and the IDs and the trace IDs that a line of the log holds (SEC-11). It holds the rest in memory alone. A file that the person saves where they choose is theirs, and no file of the app's.
+Of what the API gave, the app keeps on the device the session's tokens and the device tokens, with the ID of each device token's account (ADR-0032), in the store of secrets, the ID of the workspace that was open last, in the device store, and the IDs and the trace IDs that a line of the log holds (SEC-11). It holds the rest in memory alone. A file that the person saves where they choose is theirs, and no file of the app's.
 - Why: what the API gives is read from it again at each start, so a copy of the app's files holds none of a person's data, as ADR-0005 decided of the store of secrets.
 - Check: `review`.
 

@@ -39,6 +39,9 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # (ADR-0025): TLS is rustls's, with no provider of reqwest's own, since the sender gives it ring's
 # (SEC-13).
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+# SHA-256, which hashes an email address beside its device token (SHELL-040). rustls already takes
+# it for TLS (SEC-13).
+ring = { version = "0.17.14", default-features = false }
 # Reads the key's password, and its pasted private half, without showing them, for the check of
 # the key's secrets (OPS-05).
 rpassword = { version = "7.5.5", default-features = false }

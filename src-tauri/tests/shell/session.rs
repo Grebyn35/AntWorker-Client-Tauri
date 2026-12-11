@@ -48,7 +48,7 @@ fn session() -> Map<String, Value> {
 }
 
 /// [`session`] with `fields`, such as its tokens.
-fn session_with(fields: &Value) -> Value {
+pub(super) fn session_with(fields: &Value) -> Value {
     let mut session = session();
     if let Value::Object(fields) = fields {
         session.extend(fields.clone());
@@ -70,14 +70,14 @@ fn sign_out_others() -> Value {
 }
 
 /// An app that has started, quietly.
-fn started() -> Started {
+pub(super) fn started() -> Started {
     let started = start(quiet());
     wait_for_start(&started);
     started
 }
 
 /// The app's identifier, for which the store of secrets keeps its secrets.
-fn app(started: &Started) -> String {
+pub(super) fn app(started: &Started) -> String {
     started.app.config().identifier.clone()
 }
 
@@ -303,6 +303,7 @@ fn shell_030_what_the_store_held_in_another_form_is_no_session() {
 
         assert_eq!(authorization_of_a_users_request(&started), None, "{held}");
         let line = started.wait_for_line("secrets.failed");
+        assert_eq!(line["secret"], SESSION, "{held}");
         assert_eq!(line["what"], "read", "{held}");
         assert_eq!(line["kind"], "Unreadable", "{held}");
     }
@@ -366,6 +367,7 @@ fn shell_032_a_store_that_fails_to_read_is_a_line_and_no_session() {
     assert_eq!(authorization_of_a_users_request(&started), None);
     let line = started.wait_for_line("secrets.failed");
     assert_eq!(line["level"], "warn");
+    assert_eq!(line["secret"], SESSION);
     assert_eq!(line["what"], "read");
     assert_eq!(line["kind"], "TestFailure");
 }
@@ -381,6 +383,7 @@ fn shell_032_a_failed_write_keeps_the_tokens_in_memory_and_removes_those_that_th
     signed_in(&started, "A1", "R1");
 
     let line = started.wait_for_line("secrets.failed");
+    assert_eq!(line["secret"], SESSION);
     assert_eq!(line["what"], "write");
     assert_eq!(line["kind"], "TestFailure");
     wait_until_kept(&started, None);
@@ -403,6 +406,7 @@ fn shell_032_a_failed_removal_is_a_line() {
         .expect("the sign-out succeeds");
 
     let line = started.wait_for_line("secrets.failed");
+    assert_eq!(line["secret"], SESSION);
     assert_eq!(line["what"], "remove");
     assert_eq!(line["kind"], "TestFailure");
     assert_eq!(authorization_of_a_users_request(&started), None);
@@ -417,6 +421,8 @@ fn shell_032_a_failed_write_and_a_failed_removal_are_two_lines() {
     signed_in(&started, "A1", "R1");
 
     let lines = started.wait_for_lines("secrets.failed", 2);
+    assert_eq!(lines[0]["secret"], SESSION);
     assert_eq!(lines[0]["what"], "write");
+    assert_eq!(lines[1]["secret"], SESSION);
     assert_eq!(lines[1]["what"], "remove");
 }
