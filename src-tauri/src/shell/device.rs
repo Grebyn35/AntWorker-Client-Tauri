@@ -11,6 +11,8 @@ use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
 
 use super::failure::FailureKind;
+#[cfg(target_os = "linux")]
+use super::machine_info;
 use super::secrets;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
@@ -214,8 +216,9 @@ fn device_name() -> Result<Option<String>, FailureKind> {
         .map(|name| name.to_string()))
 }
 
-/// The computer's pretty name, `PRETTY_HOSTNAME` of `/etc/machine-info`, where that file names
-/// one, and otherwise its host name, the text of `/proc/sys/kernel/hostname`.
+/// The computer's pretty name, `PRETTY_HOSTNAME` of `/etc/machine-info` as systemd reads it
+/// ([`machine_info`]), where that file names one, and otherwise its host name, the text of
+/// `/proc/sys/kernel/hostname`.
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
@@ -227,16 +230,7 @@ fn device_name() -> Result<Option<String>, FailureKind> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(FailureKind::of(&error.kind())),
     };
-    let pretty = read("/etc/machine-info")?.and_then(|info| {
-        info.lines().find_map(|line| {
-            let value = line.strip_prefix("PRETTY_HOSTNAME=")?;
-            let value = value
-                .strip_prefix('"')
-                .and_then(|value| value.strip_suffix('"'))
-                .unwrap_or(value);
-            (!value.is_empty()).then(|| value.to_owned())
-        })
-    });
+    let pretty = read("/etc/machine-info")?.and_then(|info| machine_info::pretty_hostname(&info));
     match pretty {
         Some(name) => Ok(Some(name)),
         None => Ok(read("/proc/sys/kernel/hostname")?.map(|name| name.trim().to_owned())),

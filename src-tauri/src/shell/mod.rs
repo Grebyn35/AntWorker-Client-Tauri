@@ -7,6 +7,8 @@ mod device;
 mod failure;
 mod lock;
 mod log;
+#[cfg(target_os = "linux")]
+mod machine_info;
 mod region;
 mod secrets;
 mod sender;
