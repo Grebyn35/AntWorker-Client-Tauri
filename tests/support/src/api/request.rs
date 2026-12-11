@@ -1,0 +1,251 @@
+//! A request that the stand-in API takes, and the checks of a request and of a reply against the
+//! copy of the contract (TEST-04).
+
+use std::io::{BufRead, BufReader, Read};
+use std::net::TcpStream;
+
+use serde_json::Value;
+
+use super::Reply;
+use super::copy::{self, conforms, decoded, followed};
+
+/// A request that the stand-in took: its method, its path, the pairs of its query, its headers,
+/// each by its name in small letters, and its body.
+#[derive(Debug, Clone)]
+pub struct Received {
+    /// Its method, as `GET`.
+    pub method: String,
+    /// Its path, as it was sent, without its query.
+    pub path: String,
+    /// The name and the value of each pair of its query, in the order in which they came.
+    pub query: Vec<(String, String)>,
+    /// The name, in small letters, and the value of each of its headers.
+    pub headers: Vec<(String, String)>,
+    /// Its body.
+    pub body: Vec<u8>,
+}
+
+impl Received {
+    /// The value of the header `name`, where the request has one.
+    #[must_use]
+    pub fn header(&self, name: &str) -> Option<&str> {
+        let name = name.to_ascii_lowercase();
+        self.headers
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The body, as JSON.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the body is no JSON.
+    #[must_use]
+    pub fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).expect("the request's body is JSON")
+    }
+}
+
+/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends before a whole one.
+pub fn read(stream: &mut TcpStream) -> Option<Received> {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next()?.to_owned();
+    let target = parts.next()?;
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let query = query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            Some((decoded(name, true)?, decoded(value, true)?))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).ok()?;
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':')?;
+        headers.push((name.trim().to_ascii_lowercase(), value.trim().to_owned()));
+    }
+    let length = headers
+        .iter()
+        .find(|(name, _)| name == "content-length")
+        .map_or(Some(0), |(_, value)| value.parse::<usize>().ok())?;
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).ok()?;
+    Some(Received {
+        method,
+        path: path.to_owned(),
+        query,
+        headers,
+        body,
+    })
+}
+
+/// The name of the operation of the copy that `received` sends.
+///
+/// # Errors
+///
+/// Fails, with why, where `received` is none that the copy takes: no operation of the copy, a
+/// parameter of the path, a pair of the query, or a body that the operation's schemas don't
+/// describe, a query's name that it has no parameter of, a body where it takes none, none or one
+/// of another media type where it takes one, and an `If-Match` that it doesn't document.
+pub fn check(received: &Received) -> Result<String, String> {
+    let path = &received.path;
+    let (operation, path_values) = copy::operation(&received.method, path)
+        .ok_or_else(|| format!("{} {path} is no operation of the copy", received.method))?;
+    let name = &operation.name;
+    let parameters: Vec<&Value> = operation
+        .value
+        .get("parameters")
+        .and_then(Value::as_array)
+        .map(|listed| listed.iter().map(followed).collect())
+        .unwrap_or_default();
+    let parameter = |place: &str, wanted: &str| {
+        parameters.iter().copied().find(|p| {
+            p.get("in").and_then(Value::as_str) == Some(place)
+                && p.get("name").and_then(Value::as_str) == Some(wanted)
+        })
+    };
+    for (key, value) in &path_values {
+        let schema = parameter("path", key).and_then(|p| p.get("schema"));
+        let schema = schema.ok_or_else(|| format!("{name}: no parameter `{key}` of the path"))?;
+        conforms(schema, value, &format!("{name} path {key}"))?;
+    }
+    for (key, value) in &received.query {
+        let schema = parameter("query", key).and_then(|p| p.get("schema"));
+        let schema = schema.ok_or_else(|| format!("{name}: no parameter `{key}` of the query"))?;
+        conforms(
+            schema,
+            &query_value(schema, value),
+            &format!("{name} query {key}"),
+        )?;
+    }
+    if received.header("if-match").is_some() && parameter("header", "If-Match").is_none() {
+        return Err(format!("{name}: no header `If-Match`"));
+    }
+    body(name, operation.value, received)?;
+    Ok(name.clone())
+}
+
+/// Checks the body of `received`, a request of the operation `name`, which the copy says
+/// `operation` of.
+fn body(name: &str, operation: &Value, received: &Received) -> Result<(), String> {
+    let Some(content) = operation
+        .pointer("/requestBody/content")
+        .and_then(Value::as_object)
+    else {
+        return if received.body.is_empty() {
+            Ok(())
+        } else {
+            Err(format!("{name}: a body, where the operation takes none"))
+        };
+    };
+    let media = received.header("content-type").unwrap_or_default();
+    let schema = content
+        .get(media)
+        .and_then(|media| media.get("schema"))
+        .ok_or_else(|| format!("{name}: a body of `{media}`, of no media type that it takes"))?;
+    let value: Value = serde_json::from_slice(&received.body)
+        .map_err(|error| format!("{name}: a body that is no JSON: {error}"))?;
+    conforms(schema, &value, &format!("{name} body"))
+}
+
+/// `text`, a value of a query's parameter whose schema is `schema`, as the JSON that the schema
+/// describes: a list of texts apart by commas for an array, as the `style` `form` without
+/// `explode` writes it, a number for an integer, and a text otherwise.
+fn query_value(schema: &Value, text: &str) -> Value {
+    let schema = followed_schema(schema);
+    match schema.get("type").and_then(Value::as_str) {
+        Some("array") => Value::Array(text.split(',').map(Value::from).collect()),
+        Some("integer") => text
+            .parse::<i64>()
+            .map_or_else(|_| Value::from(text), Value::from),
+        _ => Value::from(text),
+    }
+}
+
+/// `schema`, or the schema that its `$ref` refers to.
+fn followed_schema(schema: &Value) -> &Value {
+    match schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(copy::resolved)
+    {
+        Some(target) => target,
+        None => schema,
+    }
+}
+
+/// Checks `reply`, which a test sets for `operation`, against the copy: its status is one that
+/// the copy documents for the operation, and its body is of a media type that the copy documents
+/// for that status, and is what that media type's schema describes, or none where the copy
+/// documents none. A reply of [`Reply::undocumented`] or [`Reply::silent`] isn't checked.
+///
+/// # Panics
+///
+/// Panics where `reply` is none that the copy documents for `operation`.
+pub fn check_reply(operation: &str, reply: &Reply) {
+    if !reply.checked() {
+        return;
+    }
+    let (method, path) = operation
+        .split_once(' ')
+        .expect("an operation is a method and a path");
+    let documented = copy::copy()
+        .get("paths")
+        .and_then(|paths| paths.get(path))
+        .and_then(|item| item.get(method.to_ascii_lowercase()))
+        .and_then(|value| value.pointer(&format!("/responses/{}", reply.status)))
+        .map(followed);
+    let Some(documented) = documented else {
+        panic!(
+            "the copy documents no answer {} of {operation}",
+            reply.status
+        );
+    };
+    let content = documented.get("content").and_then(Value::as_object);
+    let media = reply.media();
+    match (content, media) {
+        (None, None) if reply.body.is_empty() => {}
+        (Some(content), Some(media)) => {
+            let schema = content
+                .get(media)
+                .and_then(|media| media.get("schema"))
+                .unwrap_or_else(|| {
+                    panic!("the copy documents no body of `{media}` for {operation}")
+                });
+            let value: Value = serde_json::from_slice(&reply.body).expect("a reply's body is JSON");
+            if let Err(why) = conforms(schema, &value, &format!("{operation} {}", reply.status)) {
+                panic!("the copy documents no such answer: {why}");
+            }
+        }
+        _ => panic!(
+            "the copy documents no such body of the answer {} of {operation}",
+            reply.status
+        ),
+    }
+}
+
+impl Reply {
+    /// Whether the stand-in checks the reply against the copy when a test sets it.
+    fn checked(&self) -> bool {
+        self.checked && !self.silent
+    }
+
+    /// The media type of the reply's body, where it has one.
+    fn media(&self) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(name, _)| name == "Content-Type")
+            .map(|(_, value)| value.as_str())
+    }
+}

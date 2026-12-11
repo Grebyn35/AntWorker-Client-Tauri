@@ -1,4 +1,9 @@
 {
+  "plugins": {
+    "shell": {
+      "api": "https://api.sonnet.se"
+    }
+  },
   "bundle": {
     "resources": {
       "../target/notices/": "licenses/"

@@ -1,12 +1,15 @@
-//! What the shell tests and the app tests share (TEST-07): the stand-in for the place that
+//! What the shell tests and the app tests share (TEST-07): the stand-in API, which checks what
+//! passes through it against the copy of the contract (TEST-04), the stand-in for the place that
 //! serves updates, the key that signs what it serves (TEST-03), which the tests of the checks use
 //! too, the reading of the log file, and the tests' one wait (TEST-05).
 
+mod api;
 mod key;
 mod log;
 mod updates;
 mod wait;
 
+pub use api::{Received, Reply, StandInApi, TRACE_ID};
 pub use key::SigningKey;
 pub use log::{log_lines, wait_for_lines};
 pub use updates::{Offer, UpdatePlace};

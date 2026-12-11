@@ -1,0 +1,288 @@
+//! The sender: the one module of the shell that sends every request to the API, and holds the
+//! API's address that the app was built for (ARCH-03). The window sends an operation of the copy
+//! of the contract through the command [`send`] (ARCH-04), which ends for the window as the
+//! answer or as a [`SendFailure`] (ARCH-05).
+
+mod answer;
+
+use std::future::{Future, poll_fn};
+use std::net::IpAddr;
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::Poll;
+use std::time::Duration;
+
+use reqwest::header::{CONTENT_TYPE, HeaderValue, IF_MATCH};
+use reqwest::redirect::Policy;
+use rustls::ClientConfig;
+use rustls_platform_verifier::BuilderVerifierExt;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::{AppHandle, Manager, Runtime, Url};
+use zeroize::Zeroizing;
+
+use super::device::Device;
+use super::failure::FailureKind;
+use super::log::Log;
+use crate::contract::operations::{Method, OPERATIONS, Operation};
+use crate::contract::requests::{AnswerBody, OperationRequest};
+
+use answer::Refusal;
+
+/// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
+/// whose body is longer is no answer that the copy of the contract documents.
+pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
+
+/// How long the sender waits for an answer, from the request's start to the end of the answer's
+/// body, before the request ends with no answer.
+pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
+
+/// The area's settings in the build's settings, `plugins.shell`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Settings {
+    /// The API's address, which the path of each request follows.
+    pub api: Url,
+}
+
+/// An answer that is no problem, as the window gets it: the operation's name, the status, and
+/// the body that the copy of the contract documents for the status (ARCH-05).
+#[derive(Debug, Clone, Serialize)]
+pub struct OperationAnswer {
+    operation: &'static str,
+    status: u16,
+    body: AnswerBody,
+}
+
+/// How a request that the window sent ends where it doesn't succeed (ARCH-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SendFailure {
+    /// An answer whose body is a problem.
+    Refusal(Refusal),
+    /// No answer: the request reached no API, or its answer didn't end within [`ANSWER_WAIT`].
+    NoAnswer,
+    /// An answer that is no problem, and no answer that the copy of the contract documents for
+    /// the operation, which [`answer`] says the forms of.
+    Undocumented,
+}
+
+/// The one module of the shell that sends requests to the API (ARCH-03).
+pub struct Sender {
+    client: reqwest::Client,
+    address: Url,
+}
+
+impl Sender {
+    /// A sender of requests to the API at `address`. Its connections check a server's
+    /// certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go through the
+    /// proxy that the system names but to a loopback address (ADR-0025), and follow no redirect.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system's certificates can't be read, or
+    /// the client can't be made.
+    pub fn new(address: Url) -> Result<Self, FailureKind> {
+        #[expect(
+            deprecated,
+            reason = "SEC-13 holds TLS to ring, whose provider rustls deprecates as it has no post-quantum key exchange"
+        )]
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let tls = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|error| FailureKind::of(&error))?
+            .with_platform_verifier()
+            .map_err(|error| FailureKind::of(&error))?
+            .with_no_client_auth();
+        let mut builder = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls)
+            .redirect(Policy::none());
+        if is_loopback(&address) {
+            builder = builder.no_proxy();
+        }
+        let client = builder.build().map_err(|error| FailureKind::of(&error))?;
+        Ok(Self { client, address })
+    }
+
+    /// Sends `request`, and reads its answer, waiting through `device` for [`ANSWER_WAIT`] at
+    /// most. The log gets the line that [`answer::log`] says.
+    async fn send(
+        &self,
+        request: &OperationRequest,
+        device: &dyn Device,
+        log: &Log,
+    ) -> Result<OperationAnswer, SendFailure> {
+        let Some((operation, parts)) = parts(request) else {
+            return Err(SendFailure::Undocumented);
+        };
+        let mut exchange = pin!(self.exchange(operation, &parts));
+        let mut waited = device.wait(ANSWER_WAIT);
+        let ended = poll_fn(|context| match exchange.as_mut().poll(context) {
+            Poll::Ready(ended) => Poll::Ready(ended),
+            Poll::Pending => waited
+                .as_mut()
+                .poll(context)
+                .map(|()| Err(FailureKind::of(&Unanswered::Waited))),
+        })
+        .await;
+        let (ended, traced) = match ended {
+            Ok(answered) => (
+                answer::read(operation, &answered),
+                answer::trace_id(&answered.headers),
+            ),
+            Err(kind) => (Err(answer::Unread::NoAnswer(kind)), None),
+        };
+        answer::log(log, operation, &ended, traced.as_deref());
+        ended.map_err(answer::Unread::failure)
+    }
+
+    /// Sends the request of `operation` whose parts are `parts`, and reads its answer's status,
+    /// its headers and at most [`ANSWER_BOUND`] bytes of its body.
+    async fn exchange(
+        &self,
+        operation: &'static Operation,
+        parts: &Value,
+    ) -> Result<answer::Answered, FailureKind> {
+        let url = url(&self.address, operation, parts);
+        let mut request = self.client.request(method(operation.method), url);
+        if let (Some(media), Some(body)) = (operation.body.first(), parts.get("body")) {
+            let bytes = serde_json::to_vec(body).map_err(|error| FailureKind::of(&error))?;
+            request = request
+                .header(CONTENT_TYPE, HeaderValue::from_static(media))
+                .body(bytes);
+        }
+        if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
+            let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
+            request = request.header(IF_MATCH, etag);
+        }
+        let mut response = request.send().await.map_err(|error| unanswered(&error))?;
+        let mut body = Zeroizing::new(Vec::new());
+        let mut long = false;
+        while let Some(chunk) = response.chunk().await.map_err(|error| unanswered(&error))? {
+            if body.len() + chunk.len() > ANSWER_BOUND {
+                long = true;
+                break;
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(answer::Answered {
+            status: response.status().as_u16(),
+            headers: response.headers().clone(),
+            body: (!long).then_some(body),
+        })
+    }
+}
+
+/// Sends the operation of `request` to the API, as [`Sender`] does, and gives the window its
+/// answer, or its failure (ARCH-05).
+///
+/// # Errors
+///
+/// Fails as [`SendFailure`] says.
+#[tauri::command]
+pub async fn send<R: Runtime>(
+    app: AppHandle<R>,
+    request: OperationRequest,
+) -> Result<OperationAnswer, SendFailure> {
+    let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
+    app.state::<Sender>()
+        .send(&request, device.as_ref(), &log)
+        .await
+}
+
+/// The operation that `request` names, and its parts as JSON: its `path`, `query`, `body` and
+/// `if_match`, where it has them. `None` where the request can't be written as JSON, or names
+/// no operation of the copy, which no request that the window's command parsed does.
+fn parts(request: &OperationRequest) -> Option<(&'static Operation, Value)> {
+    let parts = serde_json::to_value(request).ok()?;
+    let name = parts.get("operation").and_then(Value::as_str)?;
+    let operation = OPERATIONS.iter().find(|operation| operation.name == name)?;
+    Some((operation, parts))
+}
+
+/// The address of the request of `operation` whose parts are `parts`: `address`, the path of
+/// `operation` with each parameter of the path in its place, and each parameter of the query
+/// that has a value, each written by `url`'s writer of its place (SEC-17).
+fn url(address: &Url, operation: &Operation, parts: &Value) -> Url {
+    let mut url = address.clone();
+    if let Ok(mut segments) = url.path_segments_mut() {
+        segments.pop_if_empty();
+        for segment in operation.path.trim_start_matches('/').split('/') {
+            match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                Some(name) => segments.push(&text(&parts["path"][name])),
+                None => segments.push(segment),
+            };
+        }
+    }
+    let query: Vec<(&String, &Value)> = parts
+        .get("query")
+        .and_then(Value::as_object)
+        .map(|query| query.iter().filter(|(_, value)| !value.is_null()).collect())
+        .unwrap_or_default();
+    if !query.is_empty() {
+        let mut pairs = url.query_pairs_mut();
+        for (name, value) in query {
+            pairs.append_pair(name, &text(value));
+        }
+    }
+    url
+}
+
+/// `value`, a parameter's value, as the text of the URL: a list's values apart by commas, as a
+/// query's parameter of the `style` `form` without `explode` takes them.
+fn text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(values) => values.iter().map(text).collect::<Vec<_>>().join(","),
+        other => other.to_string(),
+    }
+}
+
+/// How a request got no answer, which is the kind of its failure that the log names.
+#[derive(Debug)]
+enum Unanswered {
+    /// No connection to the API.
+    Connect,
+    /// The request, or the reading of its answer, failed on its way.
+    Request,
+    /// The answer's body ended before its end.
+    Body,
+    /// The answer didn't end within [`ANSWER_WAIT`].
+    Waited,
+    /// Another failure of reqwest's.
+    Other,
+}
+
+/// The kind of `error`, a failure of a request, as [`Unanswered`] names it.
+fn unanswered(error: &reqwest::Error) -> FailureKind {
+    let kind = if error.is_connect() {
+        Unanswered::Connect
+    } else if error.is_body() || error.is_decode() {
+        Unanswered::Body
+    } else if error.is_request() {
+        Unanswered::Request
+    } else {
+        Unanswered::Other
+    };
+    FailureKind::of(&kind)
+}
+
+/// The method of HTTP of `method`.
+const fn method(method: Method) -> reqwest::Method {
+    match method {
+        Method::Get => reqwest::Method::GET,
+        Method::Post => reqwest::Method::POST,
+        Method::Put => reqwest::Method::PUT,
+        Method::Patch => reqwest::Method::PATCH,
+        Method::Delete => reqwest::Method::DELETE,
+    }
+}
+
+/// Whether `address` names a loopback address: `localhost`, or an address of IP that the system
+/// keeps on the device.
+fn is_loopback(address: &Url) -> bool {
+    let host = address.host_str().unwrap_or_default();
+    let ip = host.trim_start_matches('[').trim_end_matches(']');
+    host == "localhost" || ip.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}

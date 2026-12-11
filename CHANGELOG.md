@@ -18,6 +18,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - The function that writes a date, a time and how far off a time is in the form of the device's region, which the shell reads of the system's setting, and the function through which an area's code reads its words, in English (ADR-0024), with the words that React Aria writes itself in the window's language where React Aria carries it (ADR-0029).
 
 - The types that are made from the copy of the API's contract, in both halves, and `just contract`, which takes a newer contract as the copy and makes them again. CI fails where they are behind the copy.
+- The sender: the shell sends the API each request of an operation that the window asks for, and gives the window the answer, or a refusal, no answer, or an answer that the contract doesn't document. The API's address is a setting of the build: a build fails where it names none, or one that is not `https://`, but for `http://` on a loopback address in a development build of Cargo's profile `debug`.
 
 ### Upgrade notes
 

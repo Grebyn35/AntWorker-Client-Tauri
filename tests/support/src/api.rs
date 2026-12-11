@@ -1,0 +1,308 @@
+//! The stand-in API: it answers on a loopback address what a test tells it to, keeps each request
+//! that it took, and checks both against the copy of the contract (TEST-03, TEST-04). A reply that
+//! a test sets is checked when it is set, and a request when it comes: [`StandInApi::requests`],
+//! and the stand-in's end with its test, fail the test where a request is none that the copy
+//! takes.
+
+mod copy;
+mod request;
+
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+pub use request::Received;
+
+use crate::wait_for;
+
+/// The trace ID that a reply of the stand-in gives, in its problem and in its `Server-Timing`.
+pub const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+/// What the stand-in answers a request of an operation.
+#[derive(Clone)]
+pub struct Reply {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+    silent: bool,
+    /// Whether the stand-in checks the reply against the copy when a test sets it.
+    checked: bool,
+}
+
+impl Reply {
+    /// An answer of `status` whose body is `body`, of `application/json`, which the copy must
+    /// document for the operation that it answers.
+    #[must_use]
+    pub fn json(status: u16, body: &Value) -> Self {
+        Self::of(status, "application/json", body.to_string().into_bytes())
+    }
+
+    /// An answer of `status` with no body, which the copy must document for the operation.
+    #[must_use]
+    pub fn empty(status: u16) -> Self {
+        Self {
+            status,
+            headers: traced(),
+            body: Vec::new(),
+            silent: false,
+            checked: true,
+        }
+    }
+
+    /// An answer of `status` whose body is `body`, of `application/json`, with spaces after it to
+    /// `length` bytes, which the copy must document for the operation that it answers.
+    #[must_use]
+    pub fn padded(status: u16, body: &Value, length: usize) -> Self {
+        let mut bytes = body.to_string().into_bytes();
+        bytes.resize(length.max(bytes.len()), b' ');
+        Self::of(status, "application/json", bytes)
+    }
+
+    /// A problem of `status` and `code`, with [`TRACE_ID`] and `more` among its fields, which the
+    /// copy must document for the operation.
+    #[must_use]
+    pub fn problem(status: u16, code: &str, more: &Value) -> Self {
+        let mut problem = json!({
+            "type": format!("/problems/{code}"),
+            "title": "A title.",
+            "status": status,
+            "code": code,
+            "detail": "A detail.",
+            "trace_id": TRACE_ID,
+        });
+        if let (Some(problem), Some(more)) = (problem.as_object_mut(), more.as_object()) {
+            problem.extend(more.clone());
+        }
+        Self::of(
+            status,
+            "application/problem+json",
+            problem.to_string().into_bytes(),
+        )
+    }
+
+    /// An answer of `status` whose body is `body`, of the media type `media`, which the copy need
+    /// not document: only a test of what the client does with an answer that the contract doesn't
+    /// document gives one, and its name says so (TEST-04).
+    #[must_use]
+    pub fn undocumented(status: u16, media: &str, body: Vec<u8>) -> Self {
+        Self {
+            checked: false,
+            ..Self::of(status, media, body)
+        }
+    }
+
+    /// No answer: the stand-in keeps the connection open until the test ends.
+    #[must_use]
+    pub fn silent() -> Self {
+        Self {
+            silent: true,
+            ..Self::empty(200)
+        }
+    }
+
+    /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
+    #[must_use]
+    pub fn untraced(mut self) -> Self {
+        self.headers.retain(|(name, _)| name != "Server-Timing");
+        self
+    }
+
+    /// The reply with the header `name` of the value `value` beside its own.
+    #[must_use]
+    pub fn header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.to_owned(), value.to_owned()));
+        self
+    }
+
+    fn of(status: u16, media: &str, body: Vec<u8>) -> Self {
+        let mut headers = traced();
+        headers.push(("Content-Type".to_owned(), media.to_owned()));
+        Self {
+            status,
+            headers,
+            body,
+            silent: false,
+            checked: true,
+        }
+    }
+}
+
+/// The headers of each reply but a silent one: the date, and the trace context, which give
+/// [`TRACE_ID`], as the copy documents them on every answer.
+fn traced() -> Vec<(String, String)> {
+    vec![
+        (
+            "Date".to_owned(),
+            "Fri, 11 Dec 2026 10:00:00 GMT".to_owned(),
+        ),
+        (
+            "Server-Timing".to_owned(),
+            format!("trace;desc=\"00-{TRACE_ID}-00f067aa0ba902b7-01\""),
+        ),
+    ]
+}
+
+/// The stand-in API, on a loopback address, until it is dropped.
+pub struct StandInApi {
+    address: SocketAddr,
+    state: Arc<Mutex<State>>,
+}
+
+#[derive(Default)]
+struct State {
+    /// What each operation is answered, by its name.
+    replies: BTreeMap<String, Reply>,
+    /// Each request that came, in the order in which they came.
+    received: Vec<Received>,
+    /// Why each request that the copy doesn't take is none that it takes.
+    refused: Vec<String>,
+}
+
+/// The stand-in's state, also after a test panicked while it held the lock: each change under
+/// the lock is one insert or one push, so what the lock holds is whole.
+fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl StandInApi {
+    /// Starts a stand-in on a port that the system picks, which answers no operation until a test
+    /// sets what it answers.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the system gives no loopback port.
+    #[must_use]
+    pub fn start() -> Self {
+        let listener =
+            TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port is free");
+        let address = listener
+            .local_addr()
+            .expect("a bound listener has an address");
+        let state = Arc::new(Mutex::new(State::default()));
+        thread::spawn({
+            let state = Arc::clone(&state);
+            move || {
+                for stream in listener.incoming().flatten() {
+                    let state = Arc::clone(&state);
+                    thread::spawn(move || answer(stream, &state));
+                }
+            }
+        });
+        Self { address, state }
+    }
+
+    /// The address of the stand-in, which a build's settings name as the API's.
+    #[must_use]
+    pub fn address(&self) -> String {
+        format!("http://{}", self.address)
+    }
+
+    /// Answers each request of `operation`, by its method and its path as the copy names it, with
+    /// `reply`, from here on.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the copy names no such operation, and where it documents no such answer of
+    /// it, but for a reply of [`Reply::undocumented`] or [`Reply::silent`].
+    pub fn reply(&self, operation: &str, reply: Reply) {
+        request::check_reply(operation, &reply);
+        locked(&self.state)
+            .replies
+            .insert(operation.to_owned(), reply);
+    }
+
+    /// Each request that the stand-in took, in the order in which they came.
+    ///
+    /// # Panics
+    ///
+    /// Panics where a request is none that the copy takes, with why (TEST-04).
+    #[must_use]
+    pub fn requests(&self) -> Vec<Received> {
+        let state = locked(&self.state);
+        assert!(
+            state.refused.is_empty(),
+            "the copy of the contract takes no such request: {:?}",
+            state.refused
+        );
+        state.received.clone()
+    }
+
+    /// Waits until the stand-in took `count` requests, and gives them, as [`StandInApi::requests`]
+    /// does.
+    ///
+    /// # Panics
+    ///
+    /// Panics where that doesn't happen within 20 seconds.
+    #[must_use]
+    pub fn wait_for_requests(&self, count: usize) -> Vec<Received> {
+        wait_for(
+            &format!("the stand-in API took {count} requests"),
+            Duration::from_secs(20),
+            || (locked(&self.state).received.len() >= count).then_some(()),
+        );
+        self.requests()
+    }
+}
+
+impl Drop for StandInApi {
+    /// Fails the test where a request that the stand-in took is none that the copy takes, unless
+    /// the test fails already.
+    fn drop(&mut self) {
+        if !thread::panicking() {
+            let refused = locked(&self.state).refused.clone();
+            assert!(
+                refused.is_empty(),
+                "the copy of the contract takes no such request: {refused:?}"
+            );
+        }
+    }
+}
+
+/// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says. A
+/// request that the copy takes is answered with the reply that the test set for its operation,
+/// and one that it doesn't, or of an operation that has none, with 501 and no body.
+fn answer(mut stream: TcpStream, state: &Mutex<State>) {
+    let Some(received) = request::read(&mut stream) else {
+        return;
+    };
+    let checked = request::check(&received);
+    let reply = {
+        let mut state = locked(state);
+        state.received.push(received);
+        match checked {
+            Ok(operation) => state.replies.get(&operation).cloned(),
+            Err(why) => {
+                state.refused.push(why);
+                None
+            }
+        }
+    };
+    let reply = reply.unwrap_or_else(|| Reply::empty(501));
+    if reply.silent {
+        // The connection stays open while the stand-in keeps the stream, which it reads until
+        // the client closes it.
+        let mut rest = Vec::new();
+        drop(stream.read_to_end(&mut rest));
+        return;
+    }
+    let mut head = format!(
+        "HTTP/1.1 {} Reply\r\nContent-Length: {}\r\nConnection: close\r\n",
+        reply.status,
+        reply.body.len()
+    );
+    for (name, value) in &reply.headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    head.push_str("\r\n");
+    // A client that is gone takes no answer.
+    drop(
+        stream
+            .write_all(head.as_bytes())
+            .and_then(|()| stream.write_all(&reply.body)),
+    );
+}

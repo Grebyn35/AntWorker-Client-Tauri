@@ -3,6 +3,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { AnswerTo, OperationRequest } from '../contract';
 
 /** An update that is downloaded and ready to install. */
 export interface ReadyUpdate {
@@ -43,6 +44,37 @@ export function restartToUpdate(): Promise<void> {
  */
 export function region(): Promise<string | null> {
   return invoke<string | null>('plugin:shell|region');
+}
+
+/** A field of a request that the API refused: its JSON Pointer, and why it failed. */
+export interface FieldRefusal {
+  readonly field: string;
+  readonly code: string;
+}
+
+/**
+ * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, whose
+ * body was a problem, no answer, or an answer that the copy of the contract doesn't document.
+ */
+export type SendFailure =
+  | {
+      readonly kind: 'refusal';
+      readonly status: number;
+      readonly code: string;
+      readonly trace_id: string;
+      readonly errors?: readonly FieldRefusal[];
+      readonly retry_after?: number;
+    }
+  | { readonly kind: 'no_answer' }
+  | { readonly kind: 'undocumented' };
+
+/**
+ * Asks the shell to send `request`, a request of an operation of the copy of the contract
+ * (ARCH-04). Resolves with the answer that the copy documents, and rejects with a
+ * {@link SendFailure} otherwise.
+ */
+export function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
+  return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });
 }
 
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */

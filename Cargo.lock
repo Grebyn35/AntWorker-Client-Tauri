@@ -360,6 +360,9 @@ name = "client"
 version = "0.1.0-rc.2"
 dependencies = [
  "objc2-foundation",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "tauri",

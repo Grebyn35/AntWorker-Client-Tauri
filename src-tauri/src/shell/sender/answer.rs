@@ -1,0 +1,195 @@
+//! What the sender reads of an answer: the answer that the window gets, or the failure, and the
+//! line of the log about the request (ARCH-05, SEC-09, CODE-21).
+
+use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER};
+use serde::Serialize;
+use zeroize::Zeroizing;
+
+use super::{OperationAnswer, SendFailure};
+use crate::contract::operations::Operation;
+use crate::contract::requests;
+use crate::contract::schemas::Problem;
+use crate::shell::failure::FailureKind;
+use crate::shell::log::Log;
+
+/// The media type of a problem.
+const PROBLEM: &str = "application/problem+json";
+
+/// The header that holds the request's trace context, as `trace;desc=<traceparent>`.
+const SERVER_TIMING: &str = "server-timing";
+
+/// What came back of a request: its status, its headers, and its body, or `None` where the body
+/// was longer than [`super::ANSWER_BOUND`].
+pub struct Answered {
+    pub status: u16,
+    pub headers: HeaderMap,
+    pub body: Option<Zeroizing<Vec<u8>>>,
+}
+
+/// A refusal, as the window gets it: the answer's status, the problem's code and trace ID, the
+/// field and the code of each of its field errors, where it has them, and the seconds that the
+/// answer's `Retry-After` asks to wait, where it has one. It holds no `title`, `detail` or
+/// `message`, which are for humans (ARCH-06).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Refusal {
+    status: u16,
+    code: String,
+    trace_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    errors: Option<Vec<FieldRefusal>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retry_after: Option<u64>,
+}
+
+/// A field error of a refusal: the JSON Pointer of the field, and why it failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FieldRefusal {
+    field: String,
+    code: String,
+}
+
+/// How a request ended where the window gets no answer.
+pub enum Unread {
+    /// No answer came, by the kind of the failure.
+    NoAnswer(FailureKind),
+    /// The answer is a refusal.
+    Refused(Refusal),
+    /// The answer, of the status, is no answer that the copy documents: [`read`] says which.
+    Undocumented(u16),
+}
+
+impl Unread {
+    /// The failure that the window gets.
+    pub fn failure(self) -> SendFailure {
+        match self {
+            Self::NoAnswer(_) => SendFailure::NoAnswer,
+            Self::Refused(refusal) => SendFailure::Refusal(refusal),
+            Self::Undocumented(_) => SendFailure::Undocumented,
+        }
+    }
+}
+
+/// Reads `answered`, the answer to a request of `operation`. An answer of 400 or more is a
+/// refusal where its body is a problem, of the media type [`PROBLEM`], that reads as the copy's
+/// `Problem`, and whose `Retry-After`, where it has one, is a number of seconds. An answer of less
+/// than 400 is the operation's where the copy documents that status as no problem of the
+/// operation, its body reads as the type that the copy gives the status, and, where the copy
+/// documents a body for the status, its media type is one that the copy documents. Any other
+/// answer is undocumented, as one whose body was longer than [`super::ANSWER_BOUND`] is.
+pub fn read(operation: &'static Operation, answered: &Answered) -> Result<OperationAnswer, Unread> {
+    let undocumented = || Unread::Undocumented(answered.status);
+    let Some(body) = &answered.body else {
+        return Err(undocumented());
+    };
+    let media = media_type(&answered.headers);
+    if answered.status >= 400 {
+        let refusal = (media.as_deref() == Some(PROBLEM))
+            .then(|| refusal(answered.status, &answered.headers, body))
+            .flatten();
+        return Err(refusal.map_or_else(undocumented, Unread::Refused));
+    }
+    let documented: Vec<&str> = operation
+        .media
+        .iter()
+        .filter(|(status, _)| *status == answered.status)
+        .map(|(_, kind)| *kind)
+        .collect();
+    let is_media =
+        documented.is_empty() || media.is_some_and(|kind| documented.contains(&kind.as_str()));
+    match requests::answer(operation.name, answered.status, body) {
+        Some(Ok(read)) if is_media => Ok(OperationAnswer {
+            operation: operation.name,
+            status: answered.status,
+            body: read,
+        }),
+        _ => Err(undocumented()),
+    }
+}
+
+/// The refusal of the answer of `status`, whose headers are `headers` and whose body is `body`:
+/// `None` where the body doesn't read as the copy's `Problem`, or the answer's `Retry-After` is no
+/// number of seconds.
+fn refusal(status: u16, headers: &HeaderMap, body: &[u8]) -> Option<Refusal> {
+    let problem: Problem = serde_json::from_slice(body).ok()?;
+    let retry_after = match headers.get(RETRY_AFTER) {
+        None => None,
+        Some(value) => Some(value.to_str().ok()?.trim().parse::<u64>().ok()?),
+    };
+    Some(Refusal {
+        status,
+        code: problem.code,
+        trace_id: problem.trace_id,
+        errors: problem.errors.map(|errors| {
+            errors
+                .into_iter()
+                .map(|error| FieldRefusal {
+                    field: error.field,
+                    code: error.code,
+                })
+                .collect()
+        }),
+        retry_after,
+    })
+}
+
+/// The media type of the body of an answer whose headers are `headers`, without its parameters,
+/// in small letters.
+fn media_type(headers: &HeaderMap) -> Option<String> {
+    let value = headers.get(CONTENT_TYPE)?.to_str().ok()?;
+    let kind = value.split(';').next().unwrap_or_default().trim();
+    Some(kind.to_ascii_lowercase())
+}
+
+/// The trace ID of the answer whose headers are `headers`, which its `Server-Timing` holds as
+/// the second part of `trace;desc=<traceparent>`: 32 digits of hexadecimal, in small letters.
+pub fn trace_id(headers: &HeaderMap) -> Option<String> {
+    let timing = headers.get(SERVER_TIMING)?.to_str().ok()?;
+    let trace = timing
+        .split(',')
+        .map(str::trim)
+        .find(|metric| metric.split(';').next() == Some("trace"))?;
+    let parent = trace
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("desc="))?
+        .trim_matches('"');
+    let id = parent.split('-').nth(1)?;
+    let is_id = id.len() == 32
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    is_id.then(|| id.to_owned())
+}
+
+/// Writes the line of the log about a request of `operation` that ended as `ended`: at `info`,
+/// `request.answered`, where an answer came that the copy documents, a refusal among them, at
+/// `error`, `request.undocumented`, where an answer came that it doesn't, and at `warn`,
+/// `request.unanswered`, with the kind of the failure, where none came. Each names the operation,
+/// and one about an answer its status, and the trace ID that the answer gave, where it gave one:
+/// a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing` gave
+/// ([`trace_id`]) (CODE-21).
+pub fn log(
+    log: &Log,
+    operation: &Operation,
+    ended: &Result<OperationAnswer, Unread>,
+    traced: Option<&str>,
+) {
+    let (status, trace_id) = match ended {
+        Ok(answer) => (answer.status, traced),
+        Err(Unread::Refused(refusal)) => (refusal.status, Some(refusal.trace_id.as_str())),
+        Err(Unread::Undocumented(status)) => (*status, traced),
+        Err(Unread::NoAnswer(kind)) => {
+            let values = [("operation", operation.name), ("kind", kind.name())];
+            log.warn("request.unanswered", &values);
+            return;
+        }
+    };
+    let status = status.to_string();
+    let mut values = vec![("operation", operation.name), ("status", status.as_str())];
+    if let Some(trace_id) = trace_id {
+        values.push(("trace_id", trace_id));
+    }
+    match ended {
+        Err(Unread::Undocumented(_)) => log.error("request.undocumented", &values),
+        _ => log.info("request.answered", &values),
+    }
+}

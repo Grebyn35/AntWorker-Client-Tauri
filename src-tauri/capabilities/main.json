@@ -7,6 +7,7 @@
     "core:event:allow-listen",
     "shell:allow-log",
     "shell:allow-region",
+    "shell:allow-send",
     "shell:allow-restart-to-update",
     "shell:allow-update-status"
   ]

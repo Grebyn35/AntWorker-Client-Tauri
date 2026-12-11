@@ -34,9 +34,9 @@ The requirements' own texts are in the standard, which is published under a lice
 | V2.4.4 | Services and daemons under accounts of their own | Nothing of the client: it installs no service and no daemon |
 | V2.4.5 | Settings and local databases that other accounts can't change | In part: the app keeps no file of settings and no database of its own. Not shown yet, which an issue of the repository holds: what the system's webview keeps for the app |
 | V2.4.7 | Pipes and shared memory that other programs can't join | Nothing of the client's own: its two halves speak through the webview that the shell holds |
-| V3.2.3 | Logs that hold no personal data and no secret | SEC-11, SHELL-008, SHELL-009, SHELL-010 |
+| V3.2.3 | Logs that hold no personal data and no secret | SEC-11, SHELL-008, SHELL-009, SHELL-010, SHELL-026 |
 | V4.1.8 | No code that is put together and run at run time | SEC-03, SEC-05, SHELL-002 |
 | V4.6.3 | Static analysis in the pipeline | CODE-04: `just lint` runs Clippy, the TypeScript compiler's strict checks and the window's linter on every pull request and every push to `main` |
 | V5.6.4 | Updates that are signed, and checked before they run | SEC-10, SHELL-012, SHELL-014. For the installers' own signature, see V2.1.7 |
-| V6.1.1, V6.1.2 | TLS on every connection, with no way back to plain text | In part, for the one connection that is built, to the place that serves updates: SEC-10 for the file that names the newest version, with the library of TLS that SEC-13 names, and no rule for the package's address or a redirect, as V2.3.4 says |
+| V6.1.1, V6.1.2 | TLS on every connection, with no way back to plain text | In part, for the two connections that are built. To the API: a build sends to an `https://` address alone, but a build of Cargo's profile `debug`, which may send to `http://` on a loopback address, and the sender follows no redirect ([the `shell` spec's Design](../spec/shell.md#design)). To the place that serves updates: SEC-10 for the file that names the newest version, and no rule for the package's address or a redirect, as V2.3.4 says. Both use the library of TLS that SEC-13 names |
 | V6.5.1, V6.5.2 | A license server | Nothing of the client: it has no license of its own to check |

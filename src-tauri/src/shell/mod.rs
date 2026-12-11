@@ -1,5 +1,5 @@
-//! The `shell` area's part of the shell: the window with its limits, the log, the updates, and the
-//! device's region.
+//! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
+//! device's region, and the sender of the requests to the API.
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -8,6 +8,7 @@ mod failure;
 mod lock;
 mod log;
 mod region;
+mod sender;
 mod update;
 mod window;
 mod window_line;
@@ -20,9 +21,11 @@ use tauri::{AppHandle, Builder, Manager, Runtime};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
+pub use sender::{ANSWER_BOUND, ANSWER_WAIT};
 pub use update::UPDATE_CHECK_EVERY;
 
 use log::Log;
+use sender::{Sender, Settings};
 
 /// Adds the area to the app that `builder` builds: its commands, its log, and the updater that
 /// it asks, on `device`. The area's own plugin comes first, so that its log is open, and takes
@@ -48,17 +51,22 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R> {
-    tauri::plugin::Builder::new("shell")
+/// The area's plugin, whose settings, `plugins.shell` of the build's settings, are [`Settings`].
+fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
+    tauri::plugin::Builder::<R, Settings>::new("shell")
         .invoke_handler(tauri::generate_handler![
             window_line::log,
             region::region,
+            sender::send,
             update::restart_to_update,
             update::update_status,
         ])
-        .setup(move |app, _api| {
+        .setup(move |app, api| {
             let log = Arc::new(Log::open(app, Arc::clone(&device))?);
             log::record_panics(Arc::clone(&log));
+            let sender = Sender::new(api.config().api.clone())
+                .map_err(|kind| format!("the sender can't be made: {}", kind.name()))?;
+            app.manage(sender);
             app.manage(log);
             app.manage(update::Updates::default());
             app.manage(device);

@@ -11,7 +11,7 @@ use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
 use tauri::{App, Listener, Manager, WebviewWindow};
-use test_support::{Offer, SigningKey, UpdatePlace};
+use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
 
@@ -47,6 +47,9 @@ pub struct Start {
     /// Whether the settings name the place that serves updates, without which Tauri's updater
     /// can't be made.
     pub updates_named: bool,
+    /// Whether the API's address in the settings is the stand-in API's, or an address on which
+    /// nothing listens.
+    pub api_reachable: bool,
 }
 
 impl Default for Start {
@@ -59,6 +62,7 @@ impl Default for Start {
             log_place_taken: false,
             cut_place_taken: false,
             updates_named: true,
+            api_reachable: true,
         }
     }
 }
@@ -97,6 +101,7 @@ pub struct Started {
     pub device: Arc<TestDevice>,
     pub updates: UpdatePlace,
     pub key: SigningKey,
+    pub api: StandInApi,
     log_dir: PathBuf,
     _own: tempfile::TempDir,
     _apart: Apart,
@@ -136,6 +141,7 @@ struct Prepared {
     device: Arc<TestDevice>,
     updates: UpdatePlace,
     key: SigningKey,
+    api: StandInApi,
     context: tauri::Context<MockRuntime>,
 }
 
@@ -153,6 +159,7 @@ fn start_apart(start: Start, apart: Apart) -> Started {
         device: prepared.device,
         updates: prepared.updates,
         key: prepared.key,
+        api: prepared.api,
         log_dir: prepared.log_dir,
         _own: prepared.own,
         _apart: apart,
@@ -210,12 +217,31 @@ fn prepare(start: Start) -> Prepared {
     );
     updater.insert("pubkey".into(), json!(key.public()));
     updater.insert("dangerousInsecureTransportProtocol".into(), json!(true));
+    // The API's address is the stand-in API's, or one on which nothing listens: a port that the
+    // system gave a listener, which is gone.
+    let api = StandInApi::start();
+    let address = if start.api_reachable {
+        api.address()
+    } else {
+        let gone = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .expect("a loopback port is free");
+        format!(
+            "http://{}",
+            gone.local_addr().expect("a bound listener has an address")
+        )
+    };
+    context
+        .config_mut()
+        .plugins
+        .0
+        .insert("shell".into(), json!({ "api": address }));
     Prepared {
         own,
         log_dir,
         device,
         updates,
         key,
+        api,
         context,
     }
 }
@@ -275,17 +301,13 @@ impl Started {
     /// Sends the shell a command of the `shell` area, as the window's code would, and gives its
     /// answer, or its failure.
     pub fn command(&self, name: &str, input: Value) -> Result<Value, Value> {
-        let request = InvokeRequest {
-            cmd: format!("plugin:shell|{name}"),
-            callback: CallbackFn(0),
-            error: CallbackFn(1),
-            url: WINDOW_ADDRESS.parse().expect("an address"),
-            body: InvokeBody::Json(input),
-            headers: Default::default(),
-            invoke_key: INVOKE_KEY.to_string(),
-        };
-        get_ipc_response(&self.window(), request)
-            .map(|answer| answer.deserialize::<Value>().expect("an answer is JSON"))
+        command_in(&self.window(), name, input)
+    }
+
+    /// Sends the shell `request`, a request of an operation, as the window's code would, and gives
+    /// the answer, or the failure.
+    pub fn send(&self, request: Value) -> Result<Value, Value> {
+        send_in(&self.window(), request)
     }
 
     /// Takes the messages of `name` that the shell sends from here on.
@@ -346,6 +368,32 @@ impl Started {
     pub fn wait_for_line(&self, event: &str) -> Value {
         self.wait_for_lines(event, 1).remove(0)
     }
+}
+
+/// Sends the shell a command of the `shell` area from `window`, as the window's code would, and
+/// gives its answer, or its failure: a test that waits for the answer on a thread of its own
+/// sends it so, since the app itself stays on the test's thread.
+pub fn command_in(
+    window: &WebviewWindow<MockRuntime>,
+    name: &str,
+    input: Value,
+) -> Result<Value, Value> {
+    let request = InvokeRequest {
+        cmd: format!("plugin:shell|{name}"),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: WINDOW_ADDRESS.parse().expect("an address"),
+        body: InvokeBody::Json(input),
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.to_string(),
+    };
+    get_ipc_response(window, request)
+        .map(|answer| answer.deserialize::<Value>().expect("an answer is JSON"))
+}
+
+/// Sends the shell `request`, a request of an operation, from `window`, as [`command_in`] does.
+pub fn send_in(window: &WebviewWindow<MockRuntime>, request: Value) -> Result<Value, Value> {
+    command_in(window, "send", json!({ "request": request }))
 }
 
 /// The version that the tests' releases have, which is newer than any that the app has.

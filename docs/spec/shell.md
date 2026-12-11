@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, the updates, with the plain line that says an update is ready, and the device's region.
+What the app does on the device that belongs to no screen ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the window and its limits, the log, the updates, with the plain line that says an update is ready, the device's region, and the requests that the window sends to the API through the shell.
 
 ## Contract
 
@@ -56,6 +56,18 @@ None. No behavior of the area names an operation of its row in [the plan](../pla
 |---|---|---|---|
 | SHELL-019 | When the window asks, the shell answers the device's region, which the system's setting of how dates and numbers are written names after its language and any script, in two letters or three digits, in capitals: `SE` of `sv-SE`, of `en_SE`, of `sv_SE.UTF-8` and of `en_SE@rg=gbzzzz`. Where the setting names no such region, as `C.UTF-8` doesn't, and where the system holds no setting, the answer is none. Where the setting can't be read, the answer is none, and the log gets a line, `region.unread`, at `warn`, with the kind of the failure | UI-12, CODE-14, CODE-21 | `shell_019_` |
 
+### Requests to the API
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| SHELL-020 | When the window sends a request of an operation through `plugin:shell\|send`, the shell sends it to the API's address that the build's settings name, `plugins.shell.api`: with the operation's method, at its path with each parameter of the path in its place, with each parameter of the query that the request gives a value, with the body as JSON of the media type that the copy of the contract documents for it, and with the `If-Match` that the request gives. It gives the window the operation, the answer's status, and the answer's body as the type that the copy gives that status, or `null` where the copy documents no body | ARCH-03, ARCH-04, SEC-09, SEC-17 | `shell_020_` |
+| SHELL-021 | The shell sends nothing of a request that names no operation that the window sends, or whose parameters or body are not of the types that the copy gives them, as a parameter of the path of another format than the copy gives it, a value that is none of an `enum`'s, a field that the operation doesn't take, and a body that the operation requires and the request lacks | ARCH-04, SEC-09 | `shell_021_` |
+| SHELL-022 | An answer of 400 or more whose body is a problem, of the media type `application/problem+json`, ends the request with a failure of the kind `refusal`. It holds the answer's status, the problem's code and trace ID, the field and the code of each of the problem's field errors, where it has them, and the seconds that the answer's `Retry-After` asks to wait, where it has one. It holds no title, detail or message of the problem | ARCH-05, ARCH-06 | `shell_022_` |
+| SHELL-023 | Any other answer that is no success that the copy documents ends the request with a failure of the kind `undocumented`. Such are an answer of a status that the copy doesn't document as a success of the operation, and one whose body doesn't read as the copy's type of the status, as a body that names a field twice, holds a value of another type, holds `null` for a field that may not be null, or is cut short. So are a body of another media type than the copy documents, a body where the copy documents none, an answer of 400 or more whose body is no problem, and a `Retry-After` that is no number of seconds. A field that the copy doesn't document is passed over, and the window's answer lacks it | ARCH-05, ARCH-07, SEC-09 | `shell_023_` |
+| SHELL-024 | Where no answer comes, the request ends with a failure of the kind `no_answer`: where nothing answers at the API's address, and where the answer's body hasn't ended 30 seconds after the request began | ARCH-05, CODE-20 | `shell_024_` |
+| SHELL-025 | The shell reads at most 4,194,304 bytes of an answer's body: an answer whose body is longer ends the request as SHELL-023 says | SEC-18 | `shell_025_` |
+| SHELL-026 | Each request that the shell sends is a line of the log. Where an answer came, it names the operation, the status and the trace ID that the answer gave, where it gave one, which is a problem's `trace_id`, and otherwise the trace ID of the `traceparent` in its `Server-Timing`: `request.answered`, at `info`, where the answer is a success or a refusal, and `request.undocumented`, at `error`, where SHELL-023 ends the request. Where SHELL-024 ends it, the line is `request.unanswered`, at `warn`, with the operation and the kind of the failure | CODE-21, SEC-11 | `shell_026_` |
+
 ## Design
 
 **The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|region`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the four, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the one command of Tauri's own by which the window's code listens for a message. The shell holds the commands of Tauri's updater plugin too, which it asks itself, and grants the window none of them.
@@ -74,8 +86,12 @@ None. No behavior of the area names an operation of its row in [the plan](../pla
 
 **The line in the window.** `Desk-04-Update.dc.html` draws the line before the app with its words in a status, and the line of the sidebar with a status that a screen reader hears as its table's row of what a screen reader hears. The plain line takes the first one's words for the eye, and the table's words for a screen reader (UI-10). The status that a screen reader hears is in the page before it says anything, so that its change is announced. The line's words are hidden from a screen reader, and the words that a screen reader hears are hidden from the eye.
 
+**The sender** is the shell's one module that sends requests to the API (ARCH-03). Its connections use rustls with ring's cryptography (SEC-13), and check a server's certificate through the system's verifier, `rustls-platform-verifier`, against the certificates that the system trusts (ADR-0025, SEC-06). rustls 0.23.48 marks ring's provider deprecated, since it has no post-quantum key exchange, which only the provider of `aws-lc-rs`, which SEC-13 leaves out, has. The sender follows no redirect, and goes through the proxy that the system names, but to a loopback address, as a stand-in's in a test (TEST-05). It reads an answer as far as SHELL-025's bound, and waits for it through `Device` (CODE-20). The window's request is parsed into the type of its operation, which `just contract` makes of the copy, by Tauri, before the command runs (ARCH-15). What reaches the window, and what the window may give, the types say of the fields that the shell alone holds (SEC-02).
+
+**The API's address** is `plugins.shell.api` of the build's settings: `src-tauri/tauri.conf.json` names `http://127.0.0.1:8080`, where the AntWorker API's own `just dev` answers, for a development build, and `src-tauri/tauri.bundle.conf.json`, which an installer's build merges into it, names the API that the template's releases reach. `src-tauri/build.rs` fails the build where the settings, with what Tauri's command line merges into them, name no address, or one that is no `https://` address, but for `http://` on a loopback address in a build of Cargo's profile `debug`, which a development build is.
+
 **The tests that read the window through a driver** are `shell_001_` to `shell_004_`, and the test of SHELL-019 that reads the region of the locale's variables, and they run on Linux (ADR-0021). The test of SHELL-017 runs on each system: it presses the button through the driver on Linux, and through the system's accessibility interface on macOS and on Windows.
 
 ## Open design questions
 
-None.
+- What the sender's connections, and the updater's, do where a system names a proxy: a run through a proxy on each system settles it, before a sentence says it (ADR-0025).
