@@ -43,7 +43,7 @@ The template has no task for a rename after a release: a product that renames it
 just api-address https://api.acme.example
 ```
 
-The task writes the address of the product's API into the settings of an installer's build, `src-tauri/tauri.bundle.conf.json`, in the form in which the app reads it (OPS-08). The app that an installer of `just build` or of a release installs then sends its requests there, and until the task runs, it sends them to the API that the template's installers reach. A development build sends its requests to the address that `src-tauri/tauri.conf.json` names, which the task leaves as it is, and [the `shell` spec](../spec/shell.md#design) says which addresses each build may name. The task takes an address over HTTPS alone, and takes one after a release too, as where the product's API moves. It changes no setting that `just rename` changes, so either of the two can come first.
+The task writes the address of the product's API into the settings of an installer's build, `src-tauri/tauri.bundle.conf.json`, in the form in which the app reads it (OPS-08). The app that an installer of `just build` or of a release installs then sends its requests there, and until the task runs, it sends them to the template's `https://api.invalid`, a name that never resolves, so that they reach no API. A development build sends its requests to the address that `src-tauri/tauri.conf.json` names, which the task leaves as it is, and [the `shell` spec](../spec/shell.md#design) says which addresses each build may name. The task takes an address over HTTPS alone, and takes one after a release too, as where the product's API moves. It changes no setting that `just rename` changes, so either of the two can come first.
 
 Run `just checks`, then commit.
 

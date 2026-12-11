@@ -74,5 +74,5 @@ What a release of the app keeps on the device, each release after it reads: the 
 
 ### OPS-08 One task sets the API that a product's installers reach
 `just api-address` takes the address of a product's API, and writes it into the settings of an installer's build, `src-tauri/tauri.bundle.conf.json`, as `plugins.shell.api`, in the form in which the app reads it, which `url` gives, such as `https://api.acme.example/` for `https://api.acme.example`. It refuses, and changes no file, where the address has another form than the doc comment of `address` in `xtask/src/api_address.rs` gives, such as one that is not `https://`, and where that file of settings doesn't hold `"api": "` once, at `plugins.shell.api`, as the doc comment of `with_address` in the same file says. It leaves the address of a development build, in `src-tauri/tauri.conf.json`, as it is, and it takes an address in a checkout in which a tag names a release too.
-- Why: each product reaches an API of its own, and an installer that is built with the template's settings reaches the template's (ADR-0022).
+- Why: each product reaches an API of its own, and an installer that is built with the template's settings reaches none (ADR-0022).
 - Check: `test`.

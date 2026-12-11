@@ -1,7 +1,7 @@
 {
   "plugins": {
     "shell": {
-      "api": "https://api.sonnet.se"
+      "api": "https://api.invalid"
     }
   },
   "bundle": {
