@@ -54,7 +54,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What a deployment offers: its features, its providers and its terms of service | ADR-0010, [What a screen offers](architecture.md#what-a-screen-offers) |
 | Who may send an operation, by its `x-access` and its `x-permission` | [What a screen offers](architecture.md#what-a-screen-offers), UI-04 |
 | What the account owes before the app's pages | [What a screen offers](architecture.md#what-a-screen-offers), UI-06 |
-| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Secrets, Fresh tokens and Leaving a session. ARCH-08 |
+| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Secrets, Fresh tokens and Leaving a session. ARCH-08, and SHELL-027 to SHELL-032 of [the `shell` spec](spec/shell.md#the-sessions-tokens) for what is built |
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
 | A request that fails on its way, with `Idempotency-Key` and `Retry-After` | [On the device](plan.md#on-the-device): A request that fails on its way |
@@ -125,7 +125,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |
 | `plugin/store.mdx` | [On the device](plan.md#on-the-device): What the person chose on this device. OPS-07 |
-| `plugin/stronghold.mdx` | [On the device](plan.md#on-the-device): Secrets, in the system's own store. SEC-01 |
+| `plugin/stronghold.mdx` | [On the device](plan.md#on-the-device): Secrets, in the system's own store, which [the `shell` spec's Design](spec/shell.md#design) names for each system. SEC-01 |
 | `plugin/updater.mdx` | ADR-0004, ADR-0009, SEC-10, [How an installed app updates](operations/updates.md). How much of a download the app holds in memory: step 8 |
 | `plugin/window-state.mdx` | SHELL-001, from `Desk-01-Window.dc.html`: the window opens at the size that the screens are drawn at |
 | `reference/environment-variables.mdx` | OPS-01 for a build where the environment holds no private half of the key of the updates, OPS-05, and [Signatures](operations/releases.md#signatures) |
