@@ -63,8 +63,15 @@ fn shell_046_a_line_that_the_log_writes_of_itself_is_held() {
 
     let batches = sent(&started, 3);
 
+    // The writer says its line on its own thread as it starts, and the app gives its first line on
+    // another, so nothing orders the two.
     let events = events(&records(&batches[2]));
-    assert_eq!(events[..2], ["log.file_not_opened", "app.started"]);
+    for event in ["log.file_not_opened", "app.started"] {
+        assert!(
+            events.iter().any(|held| held == event),
+            "{event}: {events:?}"
+        );
+    }
 }
 
 #[test]
