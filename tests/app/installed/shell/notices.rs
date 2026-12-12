@@ -32,7 +32,7 @@ fn licenses_under(directory: &Path) -> Option<PathBuf> {
 }
 
 #[test]
-fn code_12_the_installed_app_holds_the_notices_of_the_crates_the_packages_and_the_windows_own_parts()
+fn code_12_the_installed_app_holds_the_notices_of_the_crates_the_packages_and_each_part_of_others_in_the_window()
  {
     let builds = Builds::read();
     let installed = Installed::install(&builds);
@@ -70,19 +70,41 @@ fn code_12_the_installed_app_holds_the_notices_of_the_crates_the_packages_and_th
         "the notices hold the package's license text"
     );
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for each in &parts::OWN {
-        let text = std::fs::read_to_string(repository.join(each.text))
+    let own = parts::OWN
+        .iter()
+        .map(|each| (each.part.to_owned(), each.text.to_owned()));
+    for (part, text) in own.chain(bundled_parts(&repository)) {
+        let text = std::fs::read_to_string(repository.join(text))
             .expect("the repository holds the text of the part's license");
         let block = window
             .split("\n==== ")
-            .find(|block| block.contains(&format!("\n{}\n", each.part)))
-            .unwrap_or_else(|| panic!("the notices name {:?}, which the window holds", each.part));
+            .find(|block| block.contains(&format!("\n{part}\n")))
+            .unwrap_or_else(|| panic!("the notices name {part:?}, which the window holds"));
         assert!(
             block.contains(&text),
-            "the notices hold the license of {:?}",
-            each.part
+            "the notices hold the license of {part:?}"
         );
     }
+}
+
+/// Each part of others that a package of the window's build puts into the window's bundle, from
+/// the one list of them in `repository`, `xtask/src/notices/bundled/parts.json`: its `part` and
+/// its `text`.
+fn bundled_parts(repository: &Path) -> Vec<(String, String)> {
+    let list = std::fs::read_to_string(repository.join("xtask/src/notices/bundled/parts.json"))
+        .expect("the list of the parts that the build puts in");
+    let list: serde_json::Value = serde_json::from_str(&list).expect("the list is JSON");
+    let field = |part: &serde_json::Value, name: &str| {
+        part[name]
+            .as_str()
+            .unwrap_or_else(|| panic!("each part of the list has a text `{name}`"))
+            .to_owned()
+    };
+    list.as_array()
+        .expect("the list is an array")
+        .iter()
+        .map(|part| (field(part, "part"), field(part, "text")))
+        .collect()
 }
 
 #[cfg(target_os = "linux")]

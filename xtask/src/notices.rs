@@ -10,7 +10,8 @@
 //!
 //! `shell.txt` ends with the license texts of the parts that a crate carries under a license of
 //! their own, which the repository holds, as [`carried`] says, and `window.txt` with those of the
-//! parts of others that the window holds as its own files, as [`own`] says.
+//! parts of others that the window holds as its own files, as [`own`] says, and then with those
+//! of the parts that a package of the window's build puts into the bundle, as [`bundled`] says.
 //!
 //! On Linux, the task also writes the notices of what the `.AppImage` carries of others' but the
 //! crates, the window's packages and the window's own parts of others, as [`appimage`] says.
@@ -22,6 +23,7 @@ use std::process::Command;
 use crate::licenses::{LOCK, packages};
 
 pub mod appimage;
+pub mod bundled;
 pub mod carried;
 pub mod own;
 
@@ -35,8 +37,10 @@ pub mod own;
 /// [`without_placeholders`] says, or can't be written again, where [`LOCK`] can't be read as
 /// [`packages`] says, where a package's folder can't be read, where a file of a license's text in
 /// it, as [`of_the_window`] reads one, can't be read as text, where the window's own parts can't
-/// be added to its notices, as [`own::with_own`] says, where `window.txt` can't be written, and,
-/// on Linux, where [`appimage::write`] fails.
+/// be added to its notices, as [`own::with_own`] says, where [`bundled::LIST`] can't be read as
+/// [`bundled::read`] says, where the parts that the build puts in can't be added to the notices,
+/// as [`bundled::with_bundled`] says, where `window.txt` can't be written, and, on Linux, where
+/// [`appimage::write`] fails.
 pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     let directory = root.join("target").join("notices");
     fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -57,7 +61,15 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
     }
     let crates =
         fs::read_to_string(&shell).map_err(|error| format!("{}: {error}", shell.display()))?;
-    write_texts(root, &directory, &crates, &carried::CARRIED, &own::OWN)?;
+    let parts = bundled::read(root).map_err(|error| format!("{}: {error}", bundled::LIST))?;
+    write_texts(
+        root,
+        &directory,
+        &crates,
+        &carried::CARRIED,
+        &own::OWN,
+        &parts,
+    )?;
     if cfg!(target_os = "linux") {
         appimage::write(root, &directory)?;
     }
@@ -66,7 +78,8 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
 
 /// Writes `shell.txt` into `directory` again, from `crates`, the notices of the crates that
 /// `cargo about` wrote there, with the parts of `carried`, and then `window.txt`, with the
-/// notices of the window's packages and the parts of `own`.
+/// notices of the window's packages, the parts of `own`, and the parts that the build puts in,
+/// `parts`.
 ///
 /// # Errors
 ///
@@ -78,6 +91,7 @@ fn write_texts(
     crates: &str,
     carried: &[carried::Carried],
     own: &[own::Own],
+    parts: &[bundled::Bundled],
 ) -> Result<(), String> {
     let shell = directory.join("shell.txt");
     carried::with_carried(crates, carried, root)
@@ -86,10 +100,10 @@ fn write_texts(
             fs::write(&shell, notices).map_err(|error| error.to_string())
         })
         .map_err(|error| format!("{}: {error}", shell.display()))?;
-    let window = directory.join("window.txt");
     let notices = of_the_window(root)?;
-    fs::write(&window, own::with_own(&notices, own, root)?)
-        .map_err(|error| format!("{}: {error}", window.display()))?;
+    let notices = bundled::with_bundled(&own::with_own(&notices, own, root)?, parts, root)?;
+    let window = directory.join("window.txt");
+    fs::write(&window, notices).map_err(|error| format!("{}: {error}", window.display()))?;
     Ok(())
 }
 
@@ -335,7 +349,7 @@ mod tests {
         let directory = notices_of(&tree);
         let why = tree.write_error("target/notices/shell.txt");
 
-        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[]);
+        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[], &[]);
 
         assert_eq!(
             written,
@@ -349,7 +363,7 @@ mod tests {
         let directory = notices_of(&tree);
         let why = tree.write_error("target/notices/window.txt");
 
-        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[]);
+        let written = write_texts(tree.root(), &directory, "The crates.\n", &[], &[], &[]);
 
         assert_eq!(
             written,

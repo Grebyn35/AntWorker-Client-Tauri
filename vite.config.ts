@@ -56,10 +56,33 @@ function noticedPackages(): Set<string> {
 }
 
 /**
+ * The list of the parts of others that a package of the build puts into the window's bundle by
+ * itself, whose license texts the installed app carries: `xtask/src/notices/bundled.rs` says
+ * what each part of it holds.
+ */
+const BUNDLED = 'xtask/src/notices/bundled/parts.json';
+
+/** The `module` of each part of `BUNDLED`, a text that is not empty. */
+function bundledModules(): string[] {
+  const list: unknown = JSON.parse(readFileSync(BUNDLED, 'utf8'));
+  if (!Array.isArray(list)) {
+    throw new Error(`${BUNDLED} is no array`);
+  }
+  return list.map((part: unknown, index) => {
+    const module = typeof part === 'object' && part !== null && 'module' in part ? part.module : null;
+    if (typeof module !== 'string' || module === '') {
+      throw new Error(`part ${index} of ${BUNDLED} has no text \`module\``);
+    }
+    return module;
+  });
+}
+
+/**
  * Fails the build where the window's bundle holds code that the installed app carries no notice
  * of (CODE-12): the bundle's modules may be the window's own files, its page and the files under
- * `src/`, and the files of the packages of `noticedPackages`, and nothing else, such as a module
- * that a tool of the build puts in.
+ * `src/`, the files of the packages of `noticedPackages`, and a module whose name is `\0`
+ * followed by a text that starts with the `module` of a part of `BUNDLED`, and nothing else, such
+ * as another module that a tool of the build puts in.
  */
 function noticedCodeOnly(): Plugin {
   return {
@@ -71,11 +94,17 @@ function noticedCodeOnly(): Plugin {
       const page = `${here}/index.html`;
       const own = `${here}/src/`;
       const noticed = noticedPackages();
+      const modules = bundledModules();
       const unnoticed = Object.values(bundle)
         .flatMap((output) => (output.type === 'chunk' ? output.moduleIds : []))
         .filter((id) => {
           const name = packageOf(id);
-          return name === null ? id !== page && !id.startsWith(own) : !noticed.has(name);
+          if (name !== null) {
+            return !noticed.has(name);
+          }
+          return (
+            id !== page && !id.startsWith(own) && !modules.some((module) => id.startsWith(`\0${module}`))
+          );
         });
       if (unnoticed.length > 0) {
         this.error(
@@ -131,7 +160,9 @@ export function kitIcons(): Plugin {
       const fromHeroUi =
         importer !== undefined &&
         normalizePath(importer).includes('/node_modules/@heroui/react/dist/components/');
-      return source === '../icons.js' && fromHeroUi ? resolve(KIT_ICONS) : null;
+      // The module's name has `/` between the parts of its path, on Windows too, as the names
+      // that the build gives the other modules have.
+      return source === '../icons.js' && fromHeroUi ? normalizePath(resolve(KIT_ICONS)) : null;
     },
   };
 }

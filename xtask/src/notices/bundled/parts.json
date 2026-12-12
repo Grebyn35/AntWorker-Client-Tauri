@@ -1,0 +1,20 @@
+[
+  {
+    "part": "Rolldown's runtime, which rolldown, the bundler of the window's build, puts into the window's bundle where the bundle needs one of its helpers, as it does to import React's modules, which are CommonJS, and which is derived in part from esbuild's runtime",
+    "module": "rolldown/runtime.js",
+    "carrier": "rolldown",
+    "version": "1.3.4",
+    "license": "MIT",
+    "source": "the file LICENSE of the package rolldown, version 1.3.4, of npm's registry, and the licenses of rollup and esbuild in the file THIRD-PARTY-LICENSE of https://github.com/rolldown/rolldown at its tag v1.3.4, which that LICENSE names",
+    "text": "xtask/src/notices/bundled/rolldown.txt"
+  },
+  {
+    "part": "Oxc's runtime helpers, version 0.160.0 of the package @oxc-project/runtime, which are Babel's helpers of @babel/runtime 8.0.8 and helpers of Oxc's own adapted from esbuild's runtime, and which rolldown holds in itself and puts into the window's bundle where the window's code uses what the build's target lacks, such as the private fields of a class",
+    "module": "@oxc-project+runtime@0.160.0/",
+    "carrier": "rolldown",
+    "version": "1.3.4",
+    "license": "MIT",
+    "source": "the files LICENSE and LICENSE-esbuild of the package @oxc-project/runtime, version 0.160.0, of npm's registry",
+    "text": "xtask/src/notices/bundled/oxc-runtime.txt"
+  }
+]

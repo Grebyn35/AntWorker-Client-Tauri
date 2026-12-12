@@ -99,8 +99,13 @@ test('shell_009_the_windows_logger_keeps_a_value_of_256_characters_whole', async
 });
 
 // The composition file starts the area in the page that the file's tests share, so this test is the
-// file's last: the area's handlers of errors stay on that page.
-test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', async () => {
+// file's last: the area's handlers of errors stay on that page. Its import of the composition file
+// reads the window's whole code within the test, where another file's imports are read before its
+// tests start, and it took more than vitest's 5 seconds on CI's macOS on Intel's chips, so the test
+// has 30.
+test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', {
+  timeout: 30_000,
+}, async () => {
   const shell = new StandInShell();
   shell.answer('log', () => null);
   // The page holds no element for the app, so the window's composition file throws.

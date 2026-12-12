@@ -4,6 +4,8 @@
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
+import type { OperationName } from '../../src/contract';
+import { checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 
 /** A command that the window sent. */
@@ -16,11 +18,41 @@ export interface Sent {
 /** What answers a command: a function of the command's input that gives the answer, or a promise of it. */
 type Answer = (input: unknown) => unknown;
 
+/** The trace ID of a refusal that the stand-in gives, as the stand-in API's `TRACE_ID`. */
+export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
+
+/**
+ * What the stand-in gives the window for a request of an operation, in an API's place: a success,
+ * with the status and the body that the copy of the contract documents for the operation, a
+ * refusal of a status and a code that the copy documents for it, no answer, an answer that the
+ * copy doesn't document, or nothing until the test gives the request its reply
+ * ({@link StandInShell.answerWaiting}).
+ */
+export type Reply =
+  | { readonly kind: 'success'; readonly status: number; readonly body: unknown }
+  | {
+      readonly kind: 'refusal';
+      readonly status: number;
+      readonly code: string;
+      readonly retry_after?: number;
+    }
+  | { readonly kind: 'no_answer' }
+  | { readonly kind: 'undocumented' }
+  | { readonly kind: 'waits' };
+
+/** A request that waits for its reply. */
+interface Waiting {
+  readonly operation: string;
+  readonly settle: (reply: Exclude<Reply, { kind: 'waits' }>) => void;
+}
+
 /** The stand-in for the shell, which a test tells what to answer. */
 export class StandInShell {
   /** Each command of the `shell` area that the window sent, in the order in which it sent them. */
   readonly sent: Sent[] = [];
   private readonly answers = new Map<string, Answer>();
+  private readonly replied = new Map<string, Reply[]>();
+  private readonly waiting: Waiting[] = [];
 
   constructor() {
     mockIPC(
@@ -42,6 +74,59 @@ export class StandInShell {
     this.answers.set(command, answer);
   }
 
+  /**
+   * Gives each request of `operation` that the window sends from here on the next of `replies`,
+   * and each after the last the last. Each reply is checked against the copy of the contract here,
+   * so that the test fails where the copy documents no such answer of the operation (TEST-04).
+   */
+  replies(operation: OperationName, ...replies: Reply[]): void {
+    for (const reply of replies) {
+      check(operation, reply);
+    }
+    this.replied.set(operation, [...replies]);
+    this.answers.set('send', (input) => this.reply(input));
+  }
+
+  /**
+   * Gives the oldest request of `operation` that waits for its reply `reply`, checked as
+   * {@link replies} checks one. Throws where no request of the operation waits.
+   */
+  answerWaiting(operation: OperationName, reply: Exclude<Reply, { kind: 'waits' }>): void {
+    check(operation, reply);
+    const at = this.waiting.findIndex((waiting) => waiting.operation === operation);
+    const [waiting] = this.waiting.splice(at, at === -1 ? 0 : 1);
+    if (waiting === undefined) {
+      throw new Error(`no request of ${operation} waits for its reply`);
+    }
+    waiting.settle(reply);
+  }
+
+  /** The requests of `operation` that the window sent, in the order in which it sent them. */
+  requestsOf(operation: OperationName): unknown[] {
+    return this.inputsOf('send')
+      .map((input) => (input as { request: { operation: string } }).request)
+      .filter((request) => request.operation === operation);
+  }
+
+  /** What the bridge's `send` gets for `input`, a request of the window, from the replies that a test gave. */
+  private reply(input: unknown): Promise<unknown> {
+    const operation = (input as { request: { operation: string } }).request.operation;
+    const replies = this.replied.get(operation);
+    const reply = replies && replies.length > 1 ? replies.shift() : replies?.[0];
+    if (reply === undefined) {
+      return Promise.reject(new Error(`the stand-in for the shell has no reply for ${operation}`));
+    }
+    if (reply.kind === 'waits') {
+      return new Promise((answered, failed) => {
+        this.waiting.push({
+          operation,
+          settle: (given) => settled(operation, given).then(answered, failed),
+        });
+      });
+    }
+    return settled(operation, reply);
+  }
+
   /** Sends the window a message, as the shell does unasked. */
   async send(message: string, payload: unknown): Promise<void> {
     await emit(message, payload);
@@ -59,6 +144,35 @@ export class StandInShell {
         throw new Error(`the window sent ${command} fewer than ${times} times`);
       }
     });
+  }
+}
+
+/** Throws where the copy of the contract documents no answer `reply` of `operation` (TEST-04). */
+function check(operation: string, reply: Reply): void {
+  if (reply.kind === 'success') {
+    checkSuccess(operation, reply.status, reply.body as Parameters<typeof checkSuccess>[2]);
+  } else if (reply.kind === 'refusal') {
+    checkRefusal(operation, reply.status, reply.code);
+  }
+}
+
+/** What the bridge's `send` gets of `reply` to a request of `operation`: an answer, or a failure (ARCH-05). */
+function settled(operation: string, reply: Exclude<Reply, { kind: 'waits' }>): Promise<unknown> {
+  switch (reply.kind) {
+    case 'success':
+      return Promise.resolve({ operation, status: reply.status, body: reply.body });
+    case 'refusal':
+      return Promise.reject({
+        kind: 'refusal',
+        status: reply.status,
+        code: reply.code,
+        trace_id: TRACE_ID,
+        ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
+      });
+    case 'no_answer':
+      return Promise.reject({ kind: 'no_answer' });
+    case 'undocumented':
+      return Promise.reject({ kind: 'undocumented' });
   }
 }
 

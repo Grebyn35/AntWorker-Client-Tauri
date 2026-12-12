@@ -1,6 +1,6 @@
 # CI and the tasks
 
-How the client is set up, built, checked and tested: the tasks, what they need on a machine, and what CI runs.
+How the client is set up, built, checked and tested: the tasks, what they need on a machine, how the app runs against an API, and what CI runs.
 
 ## The tasks
 
@@ -36,9 +36,9 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The lints of both halves, with warnings as errors: Clippy, with `clippy.toml` and `src-tauri/clippy.toml`, the type check of TypeScript, and Biome's | `lint` | CODE-04, CODE-05, CODE-06, CODE-07, CODE-14, CODE-15, CODE-16, CODE-17, CODE-18, CODE-19, CODE-20, DOC-02, SEC-05, TEST-05 |
 | The links of the doc comments, in the documentation that rustdoc builds of the workspace's crates | `check-doc-links` | DOC-12 |
 | The checks of `xtask` that read the repository's files and run no other program, but the check of the licenses, each of which says in its doc comment what it reads | `check-repository` | ARCH-01, ARCH-04, ARCH-09, ARCH-10, ARCH-11, CODE-01, CODE-07, CODE-08, CODE-10, DOC-01, DOC-04, DOC-05, DOC-06, DOC-08, DOC-09, DOC-10, DOC-12, DOC-14, DOC-15, SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-10 |
-| The licenses of the dependencies of both halves and of the parts of others that the window holds as its own files, and the crates that `deny.toml` bans | `licenses` | CODE-11, SEC-13 |
+| The licenses of the dependencies of both halves, of the parts of others that the window holds as its own files and of the parts that a package of the window's build puts into its bundle, and the crates that `deny.toml` bans | `licenses` | CODE-11, CODE-12, SEC-13 |
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
-| The build of the window, as the app tests build the app, which fails where the window's bundle holds a module that is neither a file of the window's own nor one of a package whose license text the installed app carries, and where a stylesheet of the bundle holds the text `data:`, as `vite.config.ts` says | `app-test` | CODE-12, SEC-03 |
+| The build of the window, as the app tests build the app, which fails where the window's bundle holds a module that is neither a file of the window's own, nor one of a package whose license text the installed app carries, nor one of a part that `xtask/src/notices/bundled/parts.json` lists, and where a stylesheet of the bundle holds the text `data:`, as `vite.config.ts` says | `app-test` | CODE-12, SEC-03 |
 | The notices of the crates and, on Linux, of what the `.AppImage` carries, which the check of an update writes for its builds, and which fail where CODE-12's `ci: update-check` says | `update-check` | CODE-12 |
 | A copy of the repository that `just rename` renamed passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
@@ -64,6 +64,12 @@ After a pull that moved a tool's version in the `justfile`, or `package-lock.jso
 The seven tasks that OPS-06 names as bounding the build's directory, `target/`, keep it within a size: past it, the next of them removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
+
+## Running the app against an API
+
+`just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). The AntWorker API of the release that the copy of the contract is from ([The copy of the contract](#the-copy-of-the-contract)) answers there, and serves that contract, where it runs on the same machine by the quickstart of its README, in a clone of [its repository](https://github.com/Grebyn35/AntWorker-API-Rust) at the release's tag. So does the API of a product that is made from it, where it serves the contract of the product's copy. The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
+
+An API at another address, such as a product's API on a server of its own, is named in `plugins.shell.api` of `src-tauri/tauri.conf.json`, which `just api-address` leaves as it is (OPS-08). A development build sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other ([the `shell` spec](../spec/shell.md#design)).
 
 ## What CI runs
 

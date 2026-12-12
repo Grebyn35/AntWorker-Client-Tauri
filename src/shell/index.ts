@@ -1,10 +1,12 @@
-// The `shell` area's part of the window: the bridge, the window's logger, and the plain line
-// that says an update is ready.
+// The `shell` area's part of the window: the bridge, through which the other areas send the
+// operations of the contract, the window's logger, and the plain line that says an update is
+// ready.
 //
 // This is the area's index file (ARCH-10).
 
 import { recordUncaughtErrors, write } from './logger';
 
+export { send } from './bridge';
 export { showUpdateLine } from './update_line';
 
 /**

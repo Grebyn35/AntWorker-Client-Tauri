@@ -6,7 +6,9 @@
 //! it the packages whose code may reach the window's bundle and the parts that a crate carries
 //! under a license of their own, as `xtask/src/notices/carried.rs` lists them. It checks against
 //! the rule's own list the parts of others that the window holds as its own files, as
-//! `xtask/src/notices/own/parts.rs` lists them. [`check`] says what it fails on.
+//! `xtask/src/notices/own/parts.rs` lists them, and the parts that a package of the window's
+//! build puts into the bundle, as `xtask/src/notices/bundled/parts.json` lists them. [`check`]
+//! says what it fails on.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -15,6 +17,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::failure::Failure;
+use crate::notices::bundled;
 use crate::notices::carried::{CARRIED, Carried};
 use crate::notices::own::{self, OWN};
 use crate::walk;
@@ -170,16 +173,34 @@ pub(crate) fn allowed(expression: &str, list: &BTreeSet<String>) -> bool {
 /// Where CODE-11's own list is read, whether the other two are read or not, it fails where the
 /// repository's files can't be found, as [`walk::files`] says, and otherwise for the parts of
 /// others that the window holds as its own files, [`OWN`], as [`own::check`] says, against
-/// CODE-11's list.
+/// CODE-11's list. It then fails where [`bundled::LIST`] can't be read as [`bundled::read`]
+/// says, where [`LOCK`] can't be read, and otherwise for the parts that the build puts into the
+/// window's bundle, as [`bundled::check`] says, against CODE-11's list.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = check_against(root, &CARRIED);
     if let Ok(list) = list_of_the_rule(root) {
         match walk::files(root) {
-            Ok(files) => failures.extend(own::check(&OWN, &files, &list)),
+            Ok(files) => {
+                failures.extend(own::check(&OWN, &files, &list));
+                failures.extend(check_bundled(root, &files, &list));
+            }
             Err(failure) => failures.push(failure),
         }
     }
     failures
+}
+
+/// The failures of the parts that the build puts into the window's bundle, as [`check`] says,
+/// against `files`, the repository's files, and `list`, CODE-11's.
+fn check_bundled(root: &Path, files: &[String], list: &BTreeSet<String>) -> Vec<Failure> {
+    let parts = match bundled::read(root) {
+        Ok(parts) => parts,
+        Err(error) => return vec![Failure::file(bundled::LIST, error)],
+    };
+    match fs::read_to_string(root.join(LOCK)) {
+        Ok(lock) => bundled::check(&parts, files, &lock, list),
+        Err(error) => vec![Failure::file(LOCK, error.to_string())],
+    }
 }
 
 /// The check of [`check`] but for [`OWN`], with `carried` for the parts that a crate carries.
