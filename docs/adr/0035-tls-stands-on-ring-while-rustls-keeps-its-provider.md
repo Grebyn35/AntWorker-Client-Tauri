@@ -22,4 +22,4 @@ The other design:
 
 ## Status
 
-Proposed.
+Accepted.
