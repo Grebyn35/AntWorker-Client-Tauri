@@ -329,6 +329,41 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
 }
 
 #[test]
+fn shell_024_a_body_that_hasnt_ended_30_seconds_after_the_first_try_began_is_no_answer() {
+    let started = started();
+    started
+        .api
+        .reply(MEMBERS, Reply::json(200, &page()).stalled_in_body());
+
+    let window = started.window();
+    let sent = thread::spawn(move || send_in(&window, members()));
+    assert_eq!(
+        started.device.wait_until_shell_waits(),
+        Duration::from_secs(30)
+    );
+    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+    assert!(!sent.is_finished());
+    started.device.pass_the_wait();
+    let answered = joined("the request ends", sent);
+
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(started.api.requests().len(), 1);
+}
+
+#[test]
+fn shell_024_where_the_connection_ends_in_the_body_the_request_has_no_answer() {
+    let started = started();
+    started
+        .api
+        .reply(CHANGE_ROLE, Reply::json(200, &member()).closed_in_body());
+
+    let answered = started.send(change_role("admin"));
+
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(started.api.requests().len(), 1);
+}
+
+#[test]
 fn shell_025_an_answer_of_the_bound_is_read_and_one_a_byte_longer_is_not() {
     let started = started();
     let bound = client::ANSWER_BOUND;
@@ -364,7 +399,7 @@ fn sec_02_the_window_gets_no_token_of_a_session_and_gives_no_field_of_the_device
     let answered = started.send(request);
 
     assert_eq!(answered, answer(SIGN_IN, 201, &session()));
-    // The body holds the shell's own ID and the device's name (SHELL-034), and none of the
+    // The body holds the installation's ID and the device's name (SHELL-034), and none of the
     // three that the window gave.
     let mut body = started.api.requests()[0].json();
     let id = body

@@ -82,6 +82,10 @@ impl Sender {
     /// bodies are the request's with `fields` (SHELL-034) and, for the sign-ins, the device
     /// tokens that SHELL-041 names. The body is written into a [`ClearedBuffer`], which leaves no
     /// copy of a secret behind as it grows, and is given to reqwest as a `Vec`.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the body can't be written as JSON.
     pub(super) fn body(
         &self,
         operation: &Operation,

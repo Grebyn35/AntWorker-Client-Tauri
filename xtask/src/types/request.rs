@@ -3,9 +3,10 @@
 
 use serde_json::Value;
 
+use super::held::SECRETS;
 use super::model::{self, Shape};
 use super::paths::{BODIES, Body, Parameter, Place};
-use super::{Unread, answers};
+use super::{Unread, answers, keys};
 
 /// The keywords of a parameter that the types read, beside those of [`model::shape`]'s words.
 const PARAMETER: [&str; 7] = [
@@ -19,10 +20,11 @@ const PARAMETER: [&str; 7] = [
 ];
 
 /// Reads the parameters of `operation`, at `at`, an operation on `path`: each of `parameters`
-/// that stands in the path, the query or a header, with the shape of its schema. A parameter of
-/// the path is required, and the path names each in braces. A query's parameter that is an array
-/// has the `style` `form` and `explode` false, which writes its values apart by commas, and no
-/// other parameter has either.
+/// that stands in the path, the query or a header, with the shape of its schema, each key in the
+/// JSON type that [`keys`] reads. A parameter of the path is required, and the path names each in
+/// braces. A query's parameter that is an array has the `style` `form` and `explode` false, which
+/// writes its values apart by commas, and no other parameter has either. No parameter of the
+/// path or the query is named as one of [`SECRETS`], which the window's request would hold.
 pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Parameter>, Unread> {
     let Some(listed) = operation.get("parameters") else {
         return Ok(Vec::new());
@@ -44,33 +46,31 @@ pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Paramet
                 "holds `{key}`, which no type is made from"
             )));
         }
-        let name = parameter
-            .get("name")
-            .and_then(Value::as_str)
-            .ok_or_else(|| unread("has no `name`"))?;
-        let place = match parameter.get("in").and_then(Value::as_str) {
+        let name =
+            keys::text(parameter, "name", &parameter_at)?.ok_or_else(|| unread("has no `name`"))?;
+        let place = match keys::text(parameter, "in", &parameter_at)? {
             Some("path") => Place::Path,
             Some("query") => Place::Query,
             Some("header") => Place::Header,
             _ => return Err(unread("is in none of the path, the query and a header")),
         };
-        let required = match parameter.get("required") {
-            None => false,
-            Some(Value::Bool(required)) => *required,
-            Some(_) => return Err(unread("has a `required` that is no boolean")),
-        };
+        if place != Place::Header && SECRETS.contains(&name) {
+            return Err(unread(
+                "is a parameter named as a secret, which the window's request would hold",
+            ));
+        }
+        let required = keys::boolean(parameter, "required", &parameter_at)?.unwrap_or(false);
         let shape = model::shape(
             parameter.get("schema").unwrap_or(&Value::Null),
             &format!("{parameter_at}/schema"),
         )?;
         let styled = (
-            parameter.get("style").and_then(Value::as_str),
-            parameter.get("explode"),
+            keys::text(parameter, "style", &parameter_at)?,
+            keys::boolean(parameter, "explode", &parameter_at)?,
         );
         let is_array = matches!(shape, Shape::Array(_));
         match (place, is_array, styled) {
-            (Place::Query, true, (Some("form"), Some(Value::Bool(false))))
-            | (_, false, (None, None)) => {}
+            (Place::Query, true, (Some("form"), Some(false))) | (_, false, (None, None)) => {}
             _ => {
                 return Err(unread(
                     "is no array of the query of the `style` `form` without `explode`, and has either",
@@ -130,6 +130,9 @@ pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
     }
     let content_at = format!("{body_at}/content");
     let content = model::object(body.get("content"), &content_at)?;
+    if content.is_empty() {
+        return Err(unread("has a `content` of no media type"));
+    }
     answers::media_types(content, &content_at)?;
     let mut json = None;
     for (kind, media) in content {

@@ -126,7 +126,7 @@ A line of the log has the level that this table gives what the line says:
 | `warn` | Something failed that the app makes good or works around by itself, such as a check for an update, which the next check makes good, or a store of secrets that fails, whose tokens the shell keeps in memory; or a try that the shell sent and to which no answer came (SHELL-024): the way to the API is no part of the client's |
 | `info` | What the app did, such as its start, and no failure |
 
-A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`. A line about a request that the API answered names the request's operation, and holds the trace ID that the answer gave, where it gave one.
+A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API is no failure of the client's, and no line at `warn` or `error`, whether a screen shows it to the person or the shell sends the request again (SHELL-036). A line about a request that the API answered names the request's operation, and holds the trace ID that the answer gave, where it gave one.
 - Why: a level tells whoever reads a log what to look at, and one line for a failure tells them how often it happened.
 - Check: `review`.
 

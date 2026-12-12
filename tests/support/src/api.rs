@@ -35,8 +35,20 @@ pub struct Reply {
     body: Vec<u8>,
     silent: bool,
     closed: bool,
+    /// Where the stand-in sends only the head and the first half of the body, what it does after
+    /// them.
+    cut: Option<Cut>,
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     checked: bool,
+}
+
+/// What the stand-in does after the first half of a reply's body, where it sends no more of it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    /// It keeps the connection open until the test ends.
+    Stalls,
+    /// It closes the connection.
+    Closes,
 }
 
 impl Reply {
@@ -56,6 +68,7 @@ impl Reply {
             body: Vec::new(),
             silent: false,
             closed: false,
+            cut: None,
             checked: true,
         }
     }
@@ -114,6 +127,27 @@ impl Reply {
         }
     }
 
+    /// The reply's head, with the `Content-Length` of its whole body, and the first half of its
+    /// body, after which the stand-in sends no more of it and keeps the connection open until the
+    /// test ends.
+    #[must_use]
+    pub fn stalled_in_body(self) -> Self {
+        Self {
+            cut: Some(Cut::Stalls),
+            ..self
+        }
+    }
+
+    /// The reply's head, with the `Content-Length` of its whole body, and the first half of its
+    /// body, after which the stand-in closes the connection.
+    #[must_use]
+    pub fn closed_in_body(self) -> Self {
+        Self {
+            cut: Some(Cut::Closes),
+            ..self
+        }
+    }
+
     /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
     #[must_use]
     pub fn untraced(mut self) -> Self {
@@ -137,6 +171,7 @@ impl Reply {
             body,
             silent: false,
             closed: false,
+            cut: None,
             checked: true,
         }
     }
@@ -235,7 +270,8 @@ impl StandInApi {
     /// # Panics
     ///
     /// Panics where the copy names no such operation, and where it documents no such answer of
-    /// it, but for a reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`].
+    /// it, but for a reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
+    /// and one that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives.
     pub fn reply(&self, operation: &str, reply: Reply) {
         self.replies(operation, vec![reply]);
     }
@@ -307,7 +343,9 @@ impl Drop for StandInApi {
 
 /// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says. A
 /// request that the copy takes is answered with the reply that the test set for its operation,
-/// and one that it doesn't, or of an operation that has none, with 501 and no body. A connection
+/// and one that it doesn't, or of an operation that has none, with 501 and no body. Of a reply
+/// that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, it sends the head and the
+/// first half of the body. A connection
 /// that ends or fails before its first byte holds no request, and one whose bytes are no whole
 /// request of HTTP/1.1 that [`request::read`] reads is refused, and answered with nothing.
 fn answer(mut stream: TcpStream, state: &Mutex<State>) {
@@ -358,10 +396,20 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");
+    let body = match reply.cut {
+        Some(_) => &reply.body[..reply.body.len() / 2],
+        None => &reply.body[..],
+    };
     // A client that is gone takes no answer.
     drop(
         stream
             .write_all(head.as_bytes())
-            .and_then(|()| stream.write_all(&reply.body)),
+            .and_then(|()| stream.write_all(body)),
     );
+    if reply.cut == Some(Cut::Stalls) {
+        // The connection stays open while the stand-in keeps the stream, which it reads until
+        // the client closes it.
+        let mut rest = Vec::new();
+        drop(stream.read_to_end(&mut rest));
+    }
 }

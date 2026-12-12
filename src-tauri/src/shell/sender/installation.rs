@@ -119,9 +119,8 @@ fn made() -> String {
 ///
 /// Fails, with the kind of the failure, where the file can't be read, or holds what is no
 /// object of one `installation_id` of the form of the copy's `DeviceId`: 1 to 64 letters and
-/// digits of ASCII, `_` and `-`. Bytes that are no UTF-8 are such, as JSON reads them, and so of
-/// the kind `Unreadable`, where the standard library's reading of a text would fail with its own
-/// kind.
+/// digits of ASCII, `_` and `-`, as bytes that are no UTF-8 are, which are of the kind
+/// `Unreadable`.
 #[expect(
     clippy::disallowed_methods,
     reason = "the device store is read where the async runtime puts blocking work (CODE-07)"

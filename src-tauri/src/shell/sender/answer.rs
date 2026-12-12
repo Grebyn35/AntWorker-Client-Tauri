@@ -97,13 +97,16 @@ impl Unread {
 /// documents a body for the status its media type is one that the copy documents, and where the
 /// copy documents the header `ETag` for the status its `ETag`, where it has one, is an entity
 /// tag ([`etag`]), which the window gets. Any other answer is undocumented, as one whose body was
-/// longer than [`super::ANSWER_BOUND`] is.
+/// longer than [`super::ANSWER_BOUND`] is, and one that gives its `Content-Type` twice
+/// ([`media_type`]).
 pub fn read(operation: &'static Operation, answered: &Answered) -> Result<OperationAnswer, Unread> {
     let undocumented = || Unread::Undocumented(answered.status);
     let Some(body) = &answered.body else {
         return Err(undocumented());
     };
-    let media = media_type(&answered.headers);
+    let Some(media) = media_type(&answered.headers) else {
+        return Err(undocumented());
+    };
     if answered.status >= 400 {
         let refusal = (media.as_deref() == Some(PROBLEM))
             .then(|| refusal(answered.status, &answered.headers, body))
@@ -204,11 +207,14 @@ fn refusal(status: u16, headers: &HeaderMap, body: &[u8]) -> Option<Refusal> {
 }
 
 /// The media type of the body of an answer whose headers are `headers`, without its parameters,
-/// in small letters.
-fn media_type(headers: &HeaderMap) -> Option<String> {
-    let value = headers.get(CONTENT_TYPE)?.to_str().ok()?;
+/// in small letters, or `Some(None)` where it has no `Content-Type`. `None` where the answer has
+/// the field twice, or its value is no text of visible ASCII ([`field`]).
+fn media_type(headers: &HeaderMap) -> Option<Option<String>> {
+    let Some(value) = field(headers, &CONTENT_TYPE)? else {
+        return Some(None);
+    };
     let kind = value.split(';').next().unwrap_or_default().trim();
-    Some(kind.to_ascii_lowercase())
+    Some(Some(kind.to_ascii_lowercase()))
 }
 
 /// The trace ID of the answer whose headers are `headers`, which its `Server-Timing` holds as

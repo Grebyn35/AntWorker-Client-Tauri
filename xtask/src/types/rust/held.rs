@@ -62,6 +62,10 @@ pub fn attributes(
 }
 
 /// The type of Rust of a secret whose shape is `shape`: a text, or a list of texts.
+///
+/// # Errors
+///
+/// Fails on a secret of any other shape.
 pub fn secret_kind(shape: &Shape, at: &str) -> Result<String, Unread> {
     match shape {
         Shape::Text => Ok("Secret".to_owned()),

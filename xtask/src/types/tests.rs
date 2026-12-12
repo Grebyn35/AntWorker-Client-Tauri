@@ -3,6 +3,7 @@ use std::fs;
 mod forms;
 mod passed;
 mod requests;
+mod typed;
 mod walked;
 
 use super::{RUST_DIR, TYPESCRIPT_DIR, check, files_of, run};

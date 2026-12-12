@@ -43,9 +43,9 @@ pub const ABSENT_NOT_NULL: &str = "#[serde(default, deserialize_with = \"super::
 /// # Errors
 ///
 /// Fails where [`Sides::of`] fails, and on a schema or an operation that no type of Rust is made
-/// from here: a name that two types would take, a member of a union that another schema, an
-/// operation or a frame names ([`tags::tag_of`]), a member of a union that gives its tag no one
-/// value, a value of an enum that names no variant, two values of one enum that name one variant,
+/// from here: a name that two types of `schemas.rs` would take, a member of a union that another
+/// schema, an operation or a frame names, or of two unions of other tags ([`tags::tag_of`]), a
+/// member of a union that gives its tag no one value, a value of an enum that names no variant, two values of one enum that name one variant,
 /// a schema of one value of an inline enum or object, a field that the shell alone holds and that
 /// a request's body requires, a secret that is no text or list of texts, a field that no field of
 /// Rust can be named ([`names::field`]), a request's body whose type holds an inline enum or

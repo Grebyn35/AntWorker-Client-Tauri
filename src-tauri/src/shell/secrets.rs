@@ -11,8 +11,9 @@ use super::failure::FailureKind;
 /// debug form would hold the secret's bytes: [`FailureKind::of`] takes its name.
 #[derive(Debug)]
 enum StoreFailure {
-    /// What the store held is no text in UTF-8.
-    BadEncoding,
+    /// What the store held is no text in UTF-8, which is in no form that the shell writes, as
+    /// SHELL-030 and SHELL-043 name it.
+    Unreadable,
     /// The store couldn't read what it held, which held the secret's bytes.
     #[cfg(any(windows, target_os = "macos"))]
     BadDataFormat,
@@ -48,13 +49,17 @@ enum StoreFailure {
     Other,
 }
 
-/// `bytes`, what the store held, as text: the bytes are cleared where they are no text in UTF-8.
+/// `bytes`, what the store held, as text.
+///
+/// # Errors
+///
+/// Fails, with the kind `Unreadable`, where the bytes are no text in UTF-8, and clears them.
 fn text(bytes: Vec<u8>) -> Result<Zeroizing<String>, FailureKind> {
     String::from_utf8(bytes)
         .map(Zeroizing::new)
         .map_err(|error| {
             drop(Zeroizing::new(error.into_bytes()));
-            FailureKind::of(&StoreFailure::BadEncoding)
+            FailureKind::of(&StoreFailure::Unreadable)
         })
 }
 
@@ -91,10 +96,11 @@ mod native {
     }
 
     /// The kind of `error`, by the name of its variant alone: `BadEncoding` and `BadDataFormat`
-    /// hold the secret's bytes, which no text of the shell's holds.
+    /// hold the secret's bytes, which no text of the shell's holds. `BadEncoding`, what the store
+    /// held as no text in UTF-8, is of the kind `Unreadable`, as [`text`] gives it.
     fn kind(error: &Error) -> FailureKind {
         FailureKind::of(&match error {
-            Error::BadEncoding(_) => StoreFailure::BadEncoding,
+            Error::BadEncoding(_) => StoreFailure::Unreadable,
             Error::BadDataFormat(..) => StoreFailure::BadDataFormat,
             Error::PlatformFailure(_) => StoreFailure::PlatformFailure,
             Error::NoStorageAccess(_) => StoreFailure::NoStorageAccess,

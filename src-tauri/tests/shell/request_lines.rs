@@ -74,6 +74,27 @@ fn shell_026_a_refusal_whose_server_timing_names_another_trace_which_the_copy_do
 }
 
 #[test]
+fn shell_026_an_undocumented_answer_whose_problem_names_another_trace_which_the_copy_doesnt_document_is_a_line_of_server_timings()
+ {
+    let started = started();
+    let problem = Reply::problem(
+        429,
+        "request.rate_limited",
+        &json!({ "trace_id": OTHER_TRACE_ID }),
+    );
+    started
+        .api
+        .reply(CHANGE_ROLE, problem.header("Retry-After", "soon"));
+
+    let ended = started.send(change_role("admin"));
+
+    assert_eq!(ended, Err(json!({ "kind": "undocumented" })));
+    let line = started.wait_for_line("request.undocumented");
+    assert_eq!(line["status"], "429");
+    assert_eq!(line["trace_id"], TRACE_ID);
+}
+
+#[test]
 fn shell_026_an_answer_that_gives_no_trace_id_is_a_line_without_one() {
     let started = started();
     started

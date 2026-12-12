@@ -13,22 +13,24 @@ const ANSWER: [&str; 3] = ["content", "headers", "description"];
 
 /// The keys of a media type of a body that the types read, `schema`, and the one that they pass
 /// over, `x-itemSchema`, the schema of each event of a stream, whose frames
-/// [`super::paths::frames`] reads of `Frame`. Of an answer, [`read`] reads the `schema` of
-/// [`JSON`], and of a request's body, [`super::request::body`] reads that of each of
-/// [`super::paths::BODIES`]: each passes over the `schema` of each other media type, whose body
-/// no type reads.
+/// [`super::paths::frames`] reads of `Frame`. Of an answer under 400, [`read`] reads the `schema`
+/// of [`JSON`], of one of 400 or more that of `application/problem+json` ([`problem`]), and of a
+/// request's body, [`super::request::body`] reads that of each of [`super::paths::BODIES`]: each
+/// passes over the `schema` of each other media type, whose body no type reads.
 pub const MEDIA: [&str; 2] = ["schema", "x-itemSchema"];
 
 /// The header of an answer that the shell gives the window (SHELL-020), as an answer's `headers`
-/// name it, in small letters or not. The types pass over every other header of an answer.
+/// name it, in small letters or not. The types read each other header of an answer as
+/// [`headers`] says, and pass over its `schema`.
 pub const ETAG: &str = "etag";
 
 /// Where each answer of `components.responses` stands in the copy, before its name.
 const RESPONSES: &str = "/components/responses/";
 
-/// Reads each answer of `components.responses`, at its place, as an answer of 400 or more where
-/// its one media type is `application/problem+json`, and as one under 400 otherwise, as [`read`]
-/// reads each, so that one that no operation refers to is read too.
+/// Reads each answer of `components.responses`, at its place, as [`read`] reads an answer of 400
+/// or more where its `content` holds `application/problem+json`, which [`problem`] then takes as
+/// its one media type, and as one under 400 otherwise, so that one that no operation refers to is
+/// read too.
 ///
 /// # Errors
 ///
@@ -43,11 +45,11 @@ pub fn components(contract: &Value) -> Result<(), Unread> {
         let is_problem = answer
             .pointer("/content/application~1problem+json")
             .is_some();
+        headers(answer, &at)?;
         if is_problem {
             problem(answer, &at)?;
         } else {
             media(answer, &at)?;
-            etag(answer, &at)?;
         }
     }
     Ok(())
@@ -66,7 +68,8 @@ pub struct Answers {
 /// that its problem's `allOf` gives, as the `enum` of `code` beside a reference to `Problem`,
 /// each with its status. An answer may be a reference to one of `components.responses`, of no
 /// other key, which it reads at that answer's own place, and holds no key but those of
-/// [`ANSWER`], and each media type of its body none but those of [`MEDIA`].
+/// [`ANSWER`], each media type of its body none but those of [`MEDIA`], and its `headers` none
+/// but in the form that [`headers`] reads.
 ///
 /// # Errors
 ///
@@ -103,9 +106,10 @@ pub fn read(contract: &Value, operation: &Value, at: &str) -> Result<Answers, Un
                 status: code,
                 media,
                 json,
-                etag: etag(answer, &answer_at)?,
+                etag: headers(answer, &answer_at)?,
             });
         } else {
+            headers(answer, &answer_at)?;
             refusals.extend(
                 problem(answer, &answer_at)?
                     .into_iter()
@@ -141,29 +145,31 @@ pub fn media_types(content: &Map<String, Value>, at: &str) -> Result<(), Unread>
     Ok(())
 }
 
-/// Whether the answer at `at` documents the header [`ETAG`], which is a text: a header of a
-/// `schema` that [`model::shape`] reads as a text, and of no key but that and `description`.
-fn etag(answer: &Value, at: &str) -> Result<bool, Unread> {
+/// Reads the `headers` of the answer at `at`, an object of headers, each of no key but `schema`
+/// and `description`, and gives whether it documents the header [`ETAG`], which is a text: a
+/// header of a `schema` that [`model::shape`] reads as a text.
+fn headers(answer: &Value, at: &str) -> Result<bool, Unread> {
     let Some(headers) = answer.get("headers") else {
         return Ok(false);
     };
-    let headers = model::object(Some(headers), &format!("{at}/headers"))?;
-    let Some((name, header)) = headers
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(ETAG))
-    else {
-        return Ok(false);
-    };
-    let header_at = format!("{at}/headers/{name}");
-    let is_text = known(header, &["schema", "description"], &header_at).is_ok()
-        && header
-            .get("schema")
-            .is_some_and(|schema| matches!(model::shape(schema, &header_at), Ok(Shape::Text)));
-    if is_text {
-        Ok(true)
-    } else {
-        Err(Unread::at(&header_at, "is no header of a text"))
+    let headers_at = format!("{at}/headers");
+    let mut etag = false;
+    for (name, header) in model::object(Some(headers), &headers_at)? {
+        let header_at = format!("{headers_at}/{name}");
+        if !name.eq_ignore_ascii_case(ETAG) {
+            known(header, &["schema", "description"], &header_at)?;
+            continue;
+        }
+        let is_text = known(header, &["schema", "description"], &header_at).is_ok()
+            && header
+                .get("schema")
+                .is_some_and(|schema| matches!(model::shape(schema, &header_at), Ok(Shape::Text)));
+        if !is_text {
+            return Err(Unread::at(&header_at, "is no header of a text"));
+        }
+        etag = true;
     }
+    Ok(etag)
 }
 
 /// The media types of the body of the answer at `at`, which is no problem, and where its one

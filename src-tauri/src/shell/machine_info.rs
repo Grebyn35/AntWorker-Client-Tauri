@@ -32,7 +32,8 @@ const WHITESPACE: [char; 4] = [' ', '\t', '\n', '\r'];
 const NEWLINE: [char; 2] = ['\n', '\r'];
 
 /// The characters that a backslash between double quotes stands before for the character
-/// itself: before any other, the backslash stays in the value.
+/// itself. Before a line feed, the backslash and the line feed both go, and before any other
+/// character, the backslash stays in the value.
 const SHELL_NEED_ESCAPE: [char; 4] = ['"', '\\', '`', '$'];
 
 /// The value that `text`, the file's content, gives `PRETTY_HOSTNAME`, or `None` where it sets

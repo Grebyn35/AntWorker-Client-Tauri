@@ -4,9 +4,10 @@
 
 use serde_json::{Map, Value};
 
-use super::Unread;
+use super::{Unread, keys};
 
 mod page;
+mod union;
 
 /// The start of a reference to a schema of the copy.
 pub const SCHEMAS: &str = "#/components/schemas/";
@@ -106,14 +107,17 @@ pub enum Integer {
     U64,
 }
 
-/// Reads each schema of `components.schemas`, but the pages of a list ([`LIST`]) and the frames
-/// (`x-event`), which [`super::paths`] reads, each in the order of their names, in which
-/// `serde_json`'s map, without its feature `preserve_order`, gives them.
+/// Reads each schema of `components.schemas`, each in the order of their names, in which
+/// `serde_json`'s map, without its feature `preserve_order`, gives them, but the pages of a list
+/// ([`LIST`]), which it checks as `page` says, and the frames (`x-event`) and `Frame`, which
+/// [`super::paths::frames`] reads.
 ///
 /// # Errors
 ///
-/// Fails on each schema of a form that [`Schema`] doesn't name, and on each page of a list whose
-/// items are not the schema that its name names.
+/// Fails where `components.schemas` is no object, on each name of a schema of another form than
+/// `Member` or `List_Member`, on each schema of a form that [`Schema`] doesn't name, and on each
+/// page of a list of another form than `page` reads, as one whose items are not the schema that
+/// its name names.
 pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
     let schemas = object(
         contract.pointer("/components/schemas"),
@@ -149,7 +153,8 @@ fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema
         && members.iter().all(|member| member.get("$ref").is_some())
     {
         known(schema, &["oneOf"], at)?;
-        return union(schemas, members, at);
+        unbounded(schema, at)?;
+        return union::union(schemas, members, at);
     }
     if let Some(members) = schema.get("allOf").and_then(Value::as_array) {
         known(schema, &["allOf"], at)?;
@@ -186,51 +191,6 @@ fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema
     })
 }
 
-/// Reads the `oneOf` at `at`, whose members are each a reference to an object.
-fn union(schemas: &Map<String, Value>, members: &[Value], at: &str) -> Result<Schema, Unread> {
-    let mut read = Vec::new();
-    for (index, member) in members.iter().enumerate() {
-        let member_at = format!("{at}/oneOf/{index}");
-        known(member, &["$ref"], &member_at)?;
-        let (name, target) = referenced(schemas, member, &member_at)?;
-        let Schema::Object(fields) =
-            self::read(schemas, target, &format!("/components/schemas/{name}"))?
-        else {
-            return Err(Unread::at(&member_at, "refers to no object"));
-        };
-        read.push((name, fields));
-    }
-    let tags: Vec<&str> = read.first().map_or_else(Vec::new, |(_, fields)| {
-        fields
-            .iter()
-            .filter(|field| field.required && one_value(&field.shape).is_some())
-            .map(|field| field.name.as_str())
-            .collect()
-    });
-    let tag = tags.into_iter().find(|tag| {
-        let mut values: Vec<&str> = read
-            .iter()
-            .filter_map(|(_, fields)| fields.iter().find(|field| field.name == *tag))
-            .filter(|field| field.required)
-            .filter_map(|field| one_value(&field.shape))
-            .collect();
-        let all = values.len() == read.len();
-        values.sort_unstable();
-        values.dedup();
-        all && values.len() == read.len()
-    });
-    let Some(tag) = tag else {
-        return Err(Unread::at(
-            at,
-            "has no field that each member requires with another one value",
-        ));
-    };
-    Ok(Schema::Union {
-        tag: tag.to_owned(),
-        members: read.into_iter().map(|(name, _)| name.to_owned()).collect(),
-    })
-}
-
 /// The one value of an [`Shape::Enum`] that holds one.
 pub fn one_value(shape: &Shape) -> Option<&str> {
     match shape {
@@ -239,17 +199,39 @@ pub fn one_value(shape: &Shape) -> Option<&str> {
     }
 }
 
-/// `value` without the keywords of [`WORDS`], at every depth.
+/// `value` without the keywords of [`WORDS`], at every depth, but the names of the fields of a
+/// `properties`, which are no keywords.
 fn without_words(value: &Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
             map.iter()
                 .filter(|(key, _)| !WORDS.contains(&key.as_str()))
-                .map(|(key, value)| (key.clone(), without_words(value)))
+                .map(|(key, value)| match (key.as_str(), value) {
+                    ("properties", Value::Object(fields)) => {
+                        let fields = fields
+                            .iter()
+                            .map(|(name, field)| (name.clone(), without_words(field)))
+                            .collect();
+                        (key.clone(), Value::Object(fields))
+                    }
+                    _ => (key.clone(), without_words(value)),
+                })
                 .collect(),
         ),
         Value::Array(values) => Value::Array(values.iter().map(without_words).collect()),
         other => other.clone(),
+    }
+}
+
+/// Fails where `schema`, at `at`, a `$ref` or a `oneOf`, holds a `minimum`, which the task reads
+/// of an integer alone, and which no type is made from beside them.
+fn unbounded(schema: &Value, at: &str) -> Result<(), Unread> {
+    match schema.get("minimum") {
+        Some(_) => Err(Unread::at(
+            at,
+            "holds `minimum` beside a `$ref` or a `oneOf`, which no type is made from",
+        )),
+        None => Ok(()),
     }
 }
 
@@ -265,6 +247,7 @@ pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
     }
     if let Some(target) = schema.get("$ref") {
         known(schema, &["$ref"], at)?;
+        unbounded(schema, at)?;
         let name = target
             .as_str()
             .and_then(|target| target.strip_prefix(SCHEMAS))
@@ -276,6 +259,7 @@ pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
     }
     if let Some(members) = schema.get("oneOf") {
         known(schema, &["oneOf"], at)?;
+        unbounded(schema, at)?;
         let (Some(first), Some(second), None) = (
             members.get(0),
             members.get(1),
@@ -319,11 +303,17 @@ pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
 
 /// Reads the schema at `at`, whose `type` is `kind`.
 fn typed(schema: &Value, kind: &str, at: &str) -> Result<Shape, Unread> {
-    let format = schema.get("format").and_then(Value::as_str);
+    let format = keys::text(schema, "format", at)?;
     match kind {
         "string" => {
             known(schema, &["type", "enum", "format"], at)?;
             if let Some(values) = schema.get("enum") {
+                if format.is_some() {
+                    return Err(Unread::at(
+                        at,
+                        "holds `format` beside an `enum`, which no type is made from",
+                    ));
+                }
                 return values
                     .as_array()
                     .and_then(|values| {
@@ -344,10 +334,7 @@ fn typed(schema: &Value, kind: &str, at: &str) -> Result<Shape, Unread> {
         }
         "integer" => {
             known(schema, &["type", "format"], at)?;
-            let unsigned = schema
-                .get("minimum")
-                .and_then(Value::as_i64)
-                .is_some_and(|least| least >= 0);
+            let unsigned = keys::integer(schema, "minimum", at)?.is_some_and(|least| least >= 0);
             match (format, unsigned) {
                 (Some("int32"), false) => Ok(Shape::Integer(Integer::I32)),
                 (Some("int32"), true) => Ok(Shape::Integer(Integer::U32)),

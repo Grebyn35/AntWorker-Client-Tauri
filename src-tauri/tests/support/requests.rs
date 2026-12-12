@@ -108,6 +108,27 @@ pub fn refresh() -> Value {
     json!({ "operation": REFRESH, "body": {} })
 }
 
+/// Sends `request` of `operation`, which the API refuses with `request.invalid_body`, and gives the
+/// body that reached the API.
+pub fn sent_refused(started: &Started, operation: &str, request: Value) -> Value {
+    started
+        .api
+        .reply(operation, refused(400, "request.invalid_body"));
+    started.send(request).expect_err("the request is refused");
+    started
+        .api
+        .requests()
+        .last()
+        .expect("the request reached the API")
+        .json()
+}
+
+/// The body of a sign-in with the password, as `ada@example.com`, that reached the API, which
+/// refused it ([`sent_refused`]).
+pub fn sign_in_body(started: &Started) -> Value {
+    sent_refused(started, SIGN_IN, sign_in("ada@example.com"))
+}
+
 /// The window's request of `operation`, which takes no parameter and no body.
 pub fn plain(operation: &str) -> Value {
     json!({ "operation": operation })

@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use client::{Device, FailureKind};
+use serde_json::Value;
 use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
@@ -21,6 +22,9 @@ use zeroize::Zeroizing;
 /// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2 January
 /// 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
+
+/// The name of the device store's file, in the directory of the device store.
+const DEVICE_STORE: &str = "device.json";
 
 /// The name that the system gives the computer, until a test sets another.
 pub const DEVICE_NAME: &str = "Ada's laptop";
@@ -106,6 +110,32 @@ impl TestDevice {
         self.data_dir.clone()
     }
 
+    /// The device store's file: `device.json`, in [`Self::data_dir`] (SHELL-033).
+    pub fn device_store(&self) -> PathBuf {
+        self.data_dir.join(DEVICE_STORE)
+    }
+
+    /// Puts `bytes` in the place of the device store's file, as an earlier start of the app
+    /// would.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+    )]
+    pub fn keep_device_store(&self, bytes: &[u8]) {
+        std::fs::create_dir_all(&self.data_dir).expect("the directory is made");
+        std::fs::write(self.device_store(), bytes).expect("the store is written");
+    }
+
+    /// What the device store's file holds, as JSON.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+    )]
+    pub fn device_stored(&self) -> Value {
+        let bytes = std::fs::read(self.device_store()).expect("the store is written");
+        serde_json::from_slice(&bytes).expect("the store is JSON")
+    }
+
     /// Makes the name that the system gives the computer `name`, or none, which it is
     /// [`DEVICE_NAME`] until a test sets it.
     pub fn set_device_name(&self, name: Option<&str>) {
@@ -177,18 +207,29 @@ impl TestDevice {
     }
 
     /// Moves the clock past the first wait that the shell is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the shell is in no wait, or has ended the wait. It panics where it holds no
+    /// lock of the device's, since the shell's hook of a panic waits for the log to write the
+    /// panic's line, which a print to the device's standard output takes that lock for.
     pub fn pass_the_wait(&self) {
-        let (_, ends) = self.live_waits().waits.remove(0);
+        let first = {
+            let mut state = self.live_waits();
+            (!state.waits.is_empty()).then(|| state.waits.remove(0))
+        };
+        let (_, ends) = first.expect("the shell is in a wait");
         ends.send(()).expect("the shell still waits");
     }
 
     /// Moves the clock past the wait that the shell began last, of those that it is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Self::pass_the_wait`] does.
     pub fn pass_the_last_wait(&self) {
-        let (_, ends) = self
-            .live_waits()
-            .waits
-            .pop()
-            .expect("the shell is in a wait");
+        let last = self.live_waits().waits.pop();
+        let (_, ends) = last.expect("the shell is in a wait");
         ends.send(()).expect("the shell still waits");
     }
 

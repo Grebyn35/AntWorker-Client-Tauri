@@ -9,14 +9,25 @@ use crate::types::{Model, Unread};
 /// # Errors
 ///
 /// Fails where `name` is a member of a union and another schema, an operation or a frame names
-/// it, which would read it without its tag.
+/// it, which would read it without its tag, and where it is a member of two unions of other
+/// tags, of which its type would leave out both.
 pub fn tag_of<'a>(model: &'a Model, name: &str, at: &str) -> Result<Option<&'a str>, Unread> {
-    let tag = model.schemas.iter().find_map(|named| match &named.schema {
-        Schema::Union { tag, members } if members.iter().any(|member| member == name) => {
-            Some(tag.as_str())
-        }
-        _ => None,
-    });
+    let mut tags = model
+        .schemas
+        .iter()
+        .filter_map(|named| match &named.schema {
+            Schema::Union { tag, members } if members.iter().any(|member| member == name) => {
+                Some(tag.as_str())
+            }
+            _ => None,
+        });
+    let tag = tags.next();
+    if let (Some(first), Some(other)) = (tag, tags.find(|other| Some(*other) != tag)) {
+        return Err(Unread::at(
+            at,
+            format!("is a member of unions of two tags, `{first}` and `{other}`"),
+        ));
+    }
     let in_schemas = model.schemas.iter().any(|named| match &named.schema {
         Schema::Object(fields) => fields.iter().any(|field| names(&field.shape, name)),
         Schema::Scalar(shape) => names(shape, name),

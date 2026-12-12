@@ -10,10 +10,14 @@
 //! - each path and each operation, which [`paths::operations`] reads, its parameters and its body,
 //!   which [`request`] reads, its answers, which [`answers::read`] reads, and each answer of
 //!   `components.responses`, one that no operation refers to among them, which
-//!   [`answers::components`] reads.
+//!   [`answers::components`] reads;
+//! - each `$ref` to a schema, anywhere in the copy, which [`refs::check`] reads.
 //!
-//! Each other form fails the task, which names where the form stands in the copy, and where it
-//! reads a form through a `$ref`, the place of the form that the reference names. What the task
+//! A reader takes the value of each key that it reads in the JSON type that it reads it in, and
+//! fails on a value of another type: through [`keys`] for a schema's `format` and `minimum` and a
+//! parameter's `name`, `in`, `required`, `style` and `explode`, and by a refusal of its own for
+//! each other key. Each other form fails the task, which names where the form stands in the copy,
+//! and where it reads a form through a `$ref`, the place of the form that the reference names. What the task
 //! passes over is what these readers name so, such as an operation's `summary`, each header of an
 //! answer but `ETag`, and the `schema` of each media type whose body no type reads.
 //!
@@ -52,8 +56,10 @@
 
 mod answers;
 mod held;
+mod keys;
 mod model;
 mod paths;
+mod refs;
 mod request;
 mod rust;
 mod typescript;
@@ -135,6 +141,7 @@ fn read(text: &str) -> Result<Model, Failure> {
         answers::known(&contract, &COPY, "/")?;
         let components = contract.get("components").unwrap_or(&Value::Null);
         answers::known(components, &COMPONENTS, "/components")?;
+        refs::check(&contract)?;
         answers::components(&contract)?;
         Ok(Model {
             schemas: model::schemas(&contract)?,
@@ -160,9 +167,10 @@ fn made(root: &Path) -> Result<Vec<(String, String)>, Failure> {
     files_of(&walk::read(root, CONTRACT)?)
 }
 
-/// Fails where [`made`] fails, with that failure alone, and otherwise on each file that it makes
-/// whose text in the repository is other, and on each other file of the directories of the
-/// types, [`rust::DIR`] and [`typescript::DIR`], as [`walk::files`] finds them.
+/// Fails where [`made`] fails, or [`walk::files`] can't find the repository's files, with that
+/// failure alone, and otherwise on each file that it makes whose text in the repository is
+/// other, and on each other file of the directories of the types, [`rust::DIR`] and
+/// [`typescript::DIR`], as [`walk::files`] finds them.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match made(root) {
         Ok(files) => files,
