@@ -116,11 +116,15 @@ end tell"#
     }
 
     /// The system's own way to press the button: a script for UI Automation, which answers
-    /// `pressed`, or the kinds and the names of what it found in the window.
+    /// `pressed`, or the kinds and the names of what it found in the window. Windows PowerShell
+    /// prints the exception of a method that throws to the standard error and goes on to the
+    /// next statement, so the script stops at its first error, and a press whose `Invoke` throws
+    /// answers no `pressed`.
     #[cfg(windows)]
     fn script(process: u32, words: &str) -> Command {
         let script = format!(
-            r#"Add-Type -AssemblyName UIAutomationClient
+            r#"$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $element = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
