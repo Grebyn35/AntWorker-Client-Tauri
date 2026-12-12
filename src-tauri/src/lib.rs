@@ -5,6 +5,7 @@
 
 pub mod contract;
 mod shell;
+mod startup;
 
 use std::sync::Arc;
 
@@ -46,7 +47,10 @@ pub fn build<R: Runtime>(
     device: Arc<dyn Device>,
 ) -> tauri::Result<App<R>> {
     shell::join(builder, device)
+        .plugin(startup::plugin())
         .setup(|app| {
+            // The sender asks `startup` for its answers from the first request on (ADR-0034).
+            shell::answer_with(app.handle(), startup::answers(app.handle()));
             shell::start(app.handle())?;
             Ok(())
         })

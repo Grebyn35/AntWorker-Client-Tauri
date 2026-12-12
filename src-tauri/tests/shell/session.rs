@@ -5,63 +5,24 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, answer, app,
-    plain, refresh, remove, reset, session, session_with, sign_in, started, wait_for,
+    REFRESH, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, Started, USER,
+    WORKSPACE, answer, app, authorization, authorization_of_a_users_request, expired, kept, plain,
+    refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in, started,
+    wait_until_kept,
 };
 
-/// The name under which the store of secrets holds the session's tokens.
-const SESSION: &str = "session";
-
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
-const SIGN_OUT_OTHERS: &str = "DELETE /v1/users/me/sessions/others";
 const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}";
 
-/// The session's tokens as the store of secrets holds them.
-fn kept(access_token: &str, refresh_token: &str) -> String {
-    json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()
-}
-
-/// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
-fn wait_until_kept(started: &Started, secret: Option<&str>) {
-    let app = app(started);
-    wait_for(
-        "the store of secrets holds the session that the test expects",
-        || (started.device.secret(&app, SESSION).as_deref() == secret).then_some(()),
-    );
-}
-
-/// Signs in, where the API's answer gives `access_token` and `refresh_token`.
-fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
-    started.api.reply(
-        SIGN_IN,
-        Reply::json(
-            201,
-            &session_with(&json!({
-                "access_token": access_token,
-                "refresh_token": refresh_token,
-                "device_token": "D1",
-            })),
-        ),
-    );
+/// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
+/// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and the
+/// request is sent again, which the API answers 204. Gives the request's answer, or its failure.
+fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
     started
-        .send(sign_in("ada@example.com"))
-        .expect("the sign-in succeeds");
-}
-
-/// The `Authorization` that the API got with the last request.
-fn authorization(started: &Started) -> Option<String> {
-    let requests = started.api.requests();
-    let last = requests.last().expect("a request reached the API");
-    last.header("authorization").map(str::to_owned)
-}
-
-/// Sends a request of an operation whose `x-access` is `user`, and gives its `Authorization`.
-fn authorization_of_a_users_request(started: &Started) -> Option<String> {
-    started.api.reply(SIGN_OUT_OTHERS, Reply::empty(204));
-    started
-        .send(plain(SIGN_OUT_OTHERS))
-        .expect("the request succeeds");
-    authorization(started)
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
+    started.api.reply(REFRESH, refresh);
+    started.send(plain(SIGN_OUT_OTHERS))
 }
 
 #[test]
@@ -93,15 +54,8 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
 fn shell_027_new_tokens_take_the_place_of_those_kept() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    started.api.reply(
-        REFRESH,
-        Reply::json(
-            200,
-            &session_with(&json!({ "access_token": "A2", "refresh_token": "R2" })),
-        ),
-    );
 
-    started.send(refresh()).expect("the refresh succeeds");
+    refreshed_by(&started, renewed("A2", "R2")).expect("the request sent again succeeds");
 
     wait_until_kept(&started, Some(&kept("A2", "R2")));
     assert_eq!(
@@ -186,22 +140,18 @@ fn shell_028_a_request_while_no_tokens_are_kept_carries_none() {
 #[test]
 fn shell_029_the_refresh_carries_the_refresh_token_that_is_kept() {
     let started = started();
-    started.api.reply(
-        REFRESH,
-        Reply::problem(401, "auth.invalid_refresh_token", &json!({})),
-    );
-    started.send(refresh()).expect_err("the refresh is refused");
     signed_in(&started, "A1", "R1");
 
-    started.send(refresh()).expect_err("the refresh is refused");
+    refreshed_by(&started, renewed("A2", "R2")).expect("the request sent again succeeds");
+    refreshed_by(&started, renewed("A3", "R3")).expect("the request sent again succeeds");
 
-    let requests = started.api.requests();
-    let refreshes: Vec<Value> = requests
-        .iter()
-        .filter(|request| request.path == "/v1/sessions/refresh")
-        .map(test_support::Received::json)
-        .collect();
-    assert_eq!(refreshes, [json!({}), json!({ "refresh_token": "R1" })]);
+    assert_eq!(
+        refreshes(&started),
+        [
+            json!({ "refresh_token": "R1" }),
+            json!({ "refresh_token": "R2" })
+        ]
+    );
 }
 
 #[test]
@@ -223,16 +173,11 @@ fn shell_030_a_refresh_after_the_start_carries_the_refresh_token_that_the_store_
     started
         .device
         .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
-    started.api.reply(
-        REFRESH,
-        Reply::problem(401, "auth.invalid_refresh_token", &json!({})),
-    );
 
-    started.send(refresh()).expect_err("the refresh is refused");
+    refreshed_by(&started, refused(401, "auth.invalid_refresh_token"))
+        .expect_err("the refused refresh ends the session");
 
-    let requests = started.api.requests();
-    assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].json(), json!({ "refresh_token": "R0" }));
+    assert_eq!(refreshes(&started), [json!({ "refresh_token": "R0" })]);
 }
 
 #[test]
@@ -283,10 +228,9 @@ fn shell_031_a_refused_sign_out_and_another_operations_204_leave_the_session() {
     let started = started();
     signed_in(&started, "A1", "R1");
     wait_until_kept(&started, Some(&kept("A1", "R1")));
-    started.api.reply(
-        SIGN_OUT,
-        Reply::problem(401, "request.unauthenticated", &json!({})),
-    );
+    started
+        .api
+        .reply(SIGN_OUT, refused(500, "request.internal_error"));
     started
         .send(plain(SIGN_OUT))
         .expect_err("the sign-out is refused");

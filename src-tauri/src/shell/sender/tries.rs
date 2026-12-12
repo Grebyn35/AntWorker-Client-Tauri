@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::OperationAnswer;
 use super::answer::Unread;
+use super::{OperationAnswer, SendFailure};
 use crate::contract::operations::{Method, Operation};
 use crate::shell::device::Device;
 use crate::shell::lock::Held;
@@ -142,22 +142,22 @@ impl Keys {
     }
 
     /// Keeps `key`, of the request of `operation` whose parts are `parts`, in place of the key
-    /// that the sender kept for the operation, where the request ended as `ended` with no answer,
-    /// a try that the shell couldn't make among them, or with a refusal of [`TURNED_AWAY`] or
-    /// [`UNSETTLED`].
+    /// that the sender kept for the operation, where the request ended for the window as `ended`
+    /// with no answer, a try that the shell couldn't make among them, or with a refusal of
+    /// [`TURNED_AWAY`] or [`UNSETTLED`].
     pub fn keep(
         &self,
         operation: &Operation,
         parts: &Value,
         key: String,
-        ended: &Result<OperationAnswer, Unread>,
+        ended: &Result<OperationAnswer, SendFailure>,
     ) {
         let unanswered = match ended {
-            Err(Unread::NoAnswer(_) | Unread::Unsent(_)) => true,
-            Err(Unread::Refused(refusal)) => {
+            Err(SendFailure::NoAnswer) => true,
+            Err(SendFailure::Refusal(refusal)) => {
                 TURNED_AWAY.contains(&refusal.code()) || UNSETTLED.contains(&refusal.code())
             }
-            Ok(_) | Err(Unread::Undocumented(_)) => false,
+            Ok(_) | Err(SendFailure::Undocumented | SendFailure::Answered { .. }) => false,
         };
         if unanswered {
             let mut kept = self.kept.lock().held();

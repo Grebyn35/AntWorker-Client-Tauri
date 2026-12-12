@@ -1,9 +1,11 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
 //! device's region and name, the system's store of secrets, and the sender of the requests to the
-//! API, with the device store of the installation's ID.
+//! API, with the device store of the installation's ID, and the trait of the answers to the
+//! general refusals that the sender asks for (ADR-0034).
 //!
 //! This is the area's index file (ARCH-10).
 
+mod answers;
 mod device;
 mod failure;
 mod lock;
@@ -22,10 +24,13 @@ use std::sync::Arc;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Builder, Manager, Runtime};
 
+use crate::contract::requests::OperationRequest;
+
+pub use answers::{Answer, Answers, Asked, Stamp};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
-pub use sender::ANSWER_BOUND;
+pub use sender::{ANSWER_BOUND, Ending, OperationAnswer, SendFailure};
 pub use update::UPDATE_CHECK_EVERY;
 
 use log::Log;
@@ -53,6 +58,48 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     window::open(app)?;
     tauri::async_runtime::spawn(update::watch(app.clone()));
     Ok(())
+}
+
+/// Gives the app's sender `answers`, which it asks for from then on (ADR-0034). The shell's
+/// composition file calls it as the app starts, before the window opens.
+pub fn answer_with<R: Runtime>(app: &AppHandle<R>, answers: Arc<dyn Answers>) {
+    app.state::<Sender>().answer_with(answers);
+}
+
+/// Sends `request` through the app's sender (ARCH-03), and gives its answer, or its failure.
+///
+/// # Errors
+///
+/// Fails as [`SendFailure`] says.
+pub async fn send<R: Runtime>(
+    app: &AppHandle<R>,
+    request: &OperationRequest,
+) -> Result<OperationAnswer, SendFailure> {
+    sender::send_of(app, request).await
+}
+
+/// The stamp of the session's tokens that the app's sender keeps, where it keeps any, once it has
+/// read the store of secrets (SHELL-030).
+pub async fn session<R: Runtime>(app: &AppHandle<R>) -> Option<Stamp> {
+    let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
+    app.state::<Sender>().session(&device, &log).await
+}
+
+/// Ends the session where the app's sender keeps the tokens of `stamp`, and says what it did
+/// (STARTUP-007).
+pub fn end_session<R: Runtime>(app: &AppHandle<R>, stamp: Stamp) -> Ending {
+    app.state::<Sender>().end_session(stamp)
+}
+
+/// Gives the log the line `event`, at `info`, with `values` (CODE-15).
+pub fn log_info<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &str)]) {
+    app.state::<Arc<Log>>().info(event, values);
+}
+
+/// Gives the log the line `event`, at `error`, with `values` (CODE-15).
+pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &str)]) {
+    app.state::<Arc<Log>>().error(event, values);
 }
 
 /// The area's plugin, whose settings, `plugins.shell` of the build's settings, are [`Settings`].

@@ -297,7 +297,13 @@ impl Started {
     /// Sends the shell a command of the `shell` area, as the window's code would, and gives its
     /// answer, or its failure.
     pub fn command(&self, name: &str, input: Value) -> Result<Value, Value> {
-        command_in(&self.window(), name, input)
+        command_in(&self.window(), &format!("plugin:shell|{name}"), input)
+    }
+
+    /// Sends the shell the command `name` of the area `area`, as the window's code would, and
+    /// gives its answer, or its failure.
+    pub fn command_of(&self, area: &str, name: &str, input: Value) -> Result<Value, Value> {
+        command_in(&self.window(), &format!("plugin:{area}|{name}"), input)
     }
 
     /// Sends the shell `request`, a request of an operation, as the window's code would, and gives
@@ -390,8 +396,8 @@ impl Started {
     }
 }
 
-/// Sends the shell a command of the `shell` area from `window`, as the window's code would, and
-/// gives its answer, or its failure: a test that waits for the answer on a thread of its own
+/// Sends the shell the command `name`, as `plugin:shell|send`, from `window`, as the window's code
+/// would, and gives its answer, or its failure: a test that waits for the answer on a thread of its own
 /// sends it so, since the app itself stays on the test's thread.
 ///
 /// # Panics
@@ -403,7 +409,7 @@ pub fn command_in(
     input: Value,
 ) -> Result<Value, Value> {
     let request = InvokeRequest {
-        cmd: format!("plugin:shell|{name}"),
+        cmd: name.to_owned(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
         url: WINDOW_ADDRESS.parse().expect("an address"),
@@ -420,7 +426,7 @@ pub fn command_in(
 
 /// Sends the shell `request`, a request of an operation, from `window`, as [`command_in`] does.
 pub fn send_in(window: &WebviewWindow<MockRuntime>, request: Value) -> Result<Value, Value> {
-    command_in(window, "send", json!({ "request": request }))
+    command_in(window, "plugin:shell|send", json!({ "request": request }))
 }
 
 /// The version that the tests' releases have, which is newer than any that the app has.

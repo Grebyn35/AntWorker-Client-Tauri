@@ -5,13 +5,13 @@ import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
 import type { OperationName } from '../../src/contract';
-import type { SendFailure } from '../../src/shell';
+import type { SendFailure, SessionRead } from '../../src/shell';
 import { checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 
 /** A command that the window sent. */
 export interface Sent {
-  /** The command's name, without the area's prefix. */
+  /** The command's name, without its area's prefix, `plugin:<area>|`. */
   readonly command: string;
   readonly input: unknown;
 }
@@ -48,18 +48,28 @@ interface Waiting {
   readonly settle: (reply: Exclude<Reply, { kind: 'waits' }>) => void;
 }
 
+/**
+ * What the stand-in gives the window when it asks for the session (STARTUP-008): the session as
+ * the shell answers it, whose session, where it has one, the copy of the contract must document as
+ * the answer of `GET /v1/users/me/sessions/current`, the failure `unread`, or nothing until the
+ * test gives it ({@link StandInShell.answerSessionWaiting}).
+ */
+export type SessionReply = SessionRead | { readonly kind: 'unread' } | { readonly kind: 'waits' };
+
 /** The stand-in for the shell, which a test tells what to answer. */
 export class StandInShell {
-  /** Each command of the `shell` area that the window sent, in the order in which it sent them. */
+  /** Each command that the window sent to the shell, in the order in which it sent them. */
   readonly sent: Sent[] = [];
   private readonly answers = new Map<string, Answer>();
   private readonly replied = new Map<string, Reply[]>();
   private readonly waiting: Waiting[] = [];
+  private sessionReplies: SessionReply[] = [];
+  private readonly sessionsWaiting: ((reply: Exclude<SessionReply, { kind: 'waits' }>) => void)[] = [];
 
   constructor() {
     mockIPC(
       (name, input) => {
-        const command = name.replace('plugin:shell|', '');
+        const command = name.replace(/^plugin:[a-z_]+\|/, '');
         this.sent.push({ command, input });
         const answer = this.answers.get(command);
         if (answer === undefined) {
@@ -101,6 +111,46 @@ export class StandInShell {
       throw new Error(`no request of ${operation} waits for its reply`);
     }
     waiting.settle(reply);
+  }
+
+  /**
+   * Gives each ask for the session from here on the next of `replies`, and each after the last the
+   * last. The session of each is checked against the copy of the contract here (TEST-04).
+   */
+  sessions(...replies: SessionReply[]): void {
+    for (const reply of replies) {
+      checkSession(reply);
+    }
+    this.sessionReplies = [...replies];
+    this.answers.set('session', () => this.answerSession());
+  }
+
+  /**
+   * Gives the oldest ask for the session that waits `reply`, checked as {@link sessions} checks
+   * one. Throws where no ask waits.
+   */
+  answerSessionWaiting(reply: Exclude<SessionReply, { kind: 'waits' }>): void {
+    checkSession(reply);
+    const settle = this.sessionsWaiting.shift();
+    if (settle === undefined) {
+      throw new Error('no ask for the session waits for its reply');
+    }
+    settle(reply);
+  }
+
+  /** What the bridge's `session` gets, from the replies that a test gave. */
+  private answerSession(): Promise<unknown> {
+    const replies = this.sessionReplies;
+    const reply = replies.length > 1 ? replies.shift() : replies[0];
+    if (reply === undefined) {
+      return Promise.reject(new Error('the stand-in for the shell has no session to answer'));
+    }
+    if (reply.kind === 'waits') {
+      return new Promise((answered, failed) => {
+        this.sessionsWaiting.push((given) => sessionSettled(given).then(answered, failed));
+      });
+    }
+    return sessionSettled(reply);
   }
 
   /** The requests of `operation` that the window sent, in the order in which it sent them. */
@@ -156,6 +206,25 @@ function check(operation: string, reply: Reply): void {
   } else if (reply.kind === 'refusal') {
     checkRefusal(operation, reply.status, reply.code);
   }
+}
+
+/**
+ * Throws where `reply` holds a session that the copy of the contract doesn't document as the answer
+ * of `GET /v1/users/me/sessions/current` (TEST-04).
+ */
+function checkSession(reply: SessionReply): void {
+  if (reply.kind === 'signed_in') {
+    checkSuccess(
+      'GET /v1/users/me/sessions/current',
+      200,
+      reply.session as unknown as Parameters<typeof checkSuccess>[2],
+    );
+  }
+}
+
+/** What the bridge's `session` gets of `reply`: the session, or the failure `unread`. */
+function sessionSettled(reply: Exclude<SessionReply, { kind: 'waits' }>): Promise<unknown> {
+  return reply.kind === 'unread' ? Promise.reject({ kind: 'unread' }) : Promise.resolve(reply);
 }
 
 /** What the bridge's `send` gets of `reply` to a request of `operation`: an answer, or a failure (ARCH-05). */

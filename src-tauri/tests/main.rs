@@ -7,4 +7,6 @@
 #[cfg(test)]
 mod shell;
 #[cfg(test)]
+mod startup;
+#[cfg(test)]
 mod support;

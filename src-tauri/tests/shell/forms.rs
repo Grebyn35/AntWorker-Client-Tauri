@@ -1,7 +1,8 @@
 //! What the shell sends of the forms that the copy gives a request, and what it reads of the forms
 //! that the copy gives an answer: a list of the query, a field that the copy doesn't take, a field
-//! of a request's body that the shell alone holds, a UUID, an answer's `ETag` and `Retry-After`,
-//! and a body that is a list where the copy gives an object.
+//! of a request's body that the shell alone holds, the refresh, which the window doesn't send, a
+//! UUID, an answer's `ETag` and `Retry-After`, and a body that is a list where the copy gives an
+//! object.
 
 use serde_json::{Value, json};
 use test_support::Reply;
@@ -9,7 +10,7 @@ use test_support::Reply;
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, USER, WORKSPACE,
     answer, change_role, empty_page, member, members, page, provider_sign_in, refresh, register,
-    sent_refused, session_with, sign_in, started,
+    sent_refused, session, session_with, sign_in, started,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -157,12 +158,6 @@ fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_wind
             device.clone(),
             device,
         ),
-        (
-            REFRESH,
-            refresh(),
-            json!({}),
-            json!({ "refresh_token": "R1" }),
-        ),
     ];
 
     for kept in [false, true] {
@@ -194,6 +189,19 @@ fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_wind
             }
         }
     }
+}
+
+#[test]
+fn shell_021_the_window_sends_no_refresh() {
+    let started = started();
+    started.api.reply(REFRESH, Reply::json(200, &session()));
+
+    let refused = started
+        .send(refresh())
+        .expect_err("the window's request of the refresh is refused");
+
+    assert!(refused.is_string(), "{refused}");
+    assert!(started.api.requests().is_empty());
 }
 
 #[test]

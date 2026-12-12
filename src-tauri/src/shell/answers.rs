@@ -1,0 +1,64 @@
+//! The answers to the general refusals that the sender asks an area for, which the shell's
+//! composition file gives the sender as the app starts, so that `shell` names no area that
+//! answers a refusal (ADR-0034, ARCH-12, ARCH-16).
+
+use std::future::Future;
+use std::pin::Pin;
+
+use super::sender::SendFailure;
+
+/// The session's tokens at one change of them, which the sender gives each change, so that the
+/// tokens that a try carried and those that the sender keeps are compared without a token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stamp(pub(super) u64);
+
+/// A general refusal that the sender asks for an answer to (SHELL-044, SHELL-045).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// `request.access_token_expired`.
+    AccessTokenExpired,
+    /// `request.unauthenticated`.
+    Unauthenticated,
+}
+
+impl Asked {
+    /// The refusal's code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::AccessTokenExpired => "request.access_token_expired",
+            Self::Unauthenticated => "request.unauthenticated",
+        }
+    }
+
+    /// The refusal of `code`, where it is one that the sender asks for an answer to.
+    pub(super) fn of(code: &str) -> Option<Self> {
+        [Self::AccessTokenExpired, Self::Unauthenticated]
+            .into_iter()
+            .find(|asked| asked.code() == code)
+    }
+}
+
+/// How an area answered a refusal, which says how the request goes on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answer {
+    /// The sender keeps other tokens than those that the refused try carried, as after a
+    /// refresh, so the request is sent again with them (SHELL-045).
+    Renewed,
+    /// The session has ended, so the request ends as answered.
+    Ended,
+    /// The answer failed with the failure, and the session keeps its tokens, so the request ends
+    /// with that failure, as where a refresh got no answer (STARTUP-006).
+    Failed(SendFailure),
+}
+
+/// The answers that the sender asks for (ADR-0034).
+pub trait Answers: Send + Sync {
+    /// Answers `asked`, which refused a try that carried the access token of the tokens of
+    /// `carried`, which the sender kept when the refusal came.
+    fn answer(
+        &self,
+        asked: Asked,
+        carried: Stamp,
+    ) -> Pin<Box<dyn Future<Output = Answer> + Send + '_>>;
+}

@@ -1,13 +1,14 @@
 // The `shell` area's part of the window: the bridge, through which the other areas send the
-// operations of the contract, the window's logger, and the plain line that says an update is
-// ready.
+// operations of the contract and ask for the session, the window's logger, through which they write
+// the log, and the plain line that says an update is ready.
 //
 // This is the area's index file (ARCH-10).
 
 import { recordUncaughtErrors, write } from './logger';
 
-export type { SendFailure } from './bridge';
-export { send } from './bridge';
+export type { SendFailure, SessionRead } from './bridge';
+export { onSessionEnded, send, session } from './bridge';
+export { write } from './logger';
 export { showUpdateLine } from './update_line';
 
 /**

@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    PROVIDER, REFRESH, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, refresh,
-    register, session_with, sign_in, started, wait_for,
+    PROVIDER, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, register, session_with,
+    sign_in, started, wait_for,
 };
 
 /// The name under which the store of secrets holds the device tokens.
@@ -159,9 +159,11 @@ fn shell_039_the_window_gets_no_device_token() {
     let started = started();
     started
         .api
-        .reply(REFRESH, Reply::json(200, &session_of(USER, "D1")));
+        .reply(PROVIDER, Reply::json(201, &session_of(USER, "D1")));
 
-    let answer = started.send(refresh()).expect("the refresh succeeds");
+    let answer = started
+        .send(provider_sign_in())
+        .expect("the sign-in succeeds");
 
     assert_eq!(answer["body"].get("device_token"), None);
     wait_until_stored(&started, &json!([entry(USER, None, "D1")]));

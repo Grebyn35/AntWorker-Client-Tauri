@@ -73,13 +73,22 @@ let drawn: Root | null = null;
 // ends, while the page is there.
 afterEach(async () => {
   vi.useRealTimers();
-  act(() => drawn?.unmount());
-  drawn = null;
+  undraw();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05).
   act(() => toast.clear());
   await new Promise((turned) => setImmediate(turned));
 });
+
+/**
+ * Takes away what the test drew, in `act`, so that what it ends as it goes, such as a listener of a
+ * message of the shell, ends while the stand-in for the shell is there: a test's own `afterEach`
+ * runs before the one of this file.
+ */
+export function undraw(): void {
+  act(() => drawn?.unmount());
+  drawn = null;
+}
 
 /** What a test drew: the element that holds it, and how it draws something else there. */
 export interface Drawn {

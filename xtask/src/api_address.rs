@@ -31,7 +31,7 @@ const POINTER: &str = "/plugins/shell/api";
 ///   address as a header of its own, and the address is in the built app, which holds no
 ///   credential (SEC-14).
 /// - The sender adds the query of a request to the query of the address (`url` in
-///   `src-tauri/src/shell/sender.rs`), so that a query of the address would go with every
+///   `src-tauri/src/shell/sender/address.rs`), so that a query of the address would go with every
 ///   request, and a fragment names a part of a page, which an API's address has no use for.
 ///
 /// # Errors

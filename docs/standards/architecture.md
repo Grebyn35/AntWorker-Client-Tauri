@@ -25,14 +25,15 @@ The window asks for a request by naming an operation of the copy of the contract
 - Check: `ci: check-repository`, for the directories of the types, as far as `xtask/src/types.rs` says what it reads, and `review`.
 
 ### ARCH-05 A request ends for the window as an answer or as one failure value
-A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has three kinds:
+A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has four kinds:
 
 - a refusal, which is an answer of 400 or more whose body is a problem, whatever its code, and whose `Retry-After`, where it has one, is a number of seconds, in the forms that SHELL-022 states: with the answer's status, the problem's code, its trace ID, its field errors where it has them, and those seconds;
 - no answer, where the request reached no API, or its answer never came;
-- an answer that is neither a refusal nor a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents, or with an entry of an audit log whose `action` the copy doesn't list, is still the answer that the copy documents (ARCH-07).
+- an answer that is neither a refusal nor a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents, or with an entry of an audit log whose `action` the copy doesn't list, is still the answer that the copy documents (ARCH-07);
+- answered, which holds a refusal's code: the request ended with a general refusal that an area answered before the code that sent the request learned of it (UI-06), or that came for a session that has ended since, and nothing more comes of it (ADR-0034).
 
 No failure reaches the window as a text to be read apart.
-- Why: every screen meets the same three kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013).
+- Why: every screen meets the same four kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013, ADR-0034).
 - Check: `review`.
 
 ### ARCH-06 Code decides by a refusal's code
@@ -51,7 +52,7 @@ The `startup` area's part of the shell alone decides when the session's tokens a
 - Check: `review`.
 
 ### ARCH-15 A failure of the shell's own is a value of a type
-A command of the shell that fails gives the window a value of a type of its area's own, whose variants name what went wrong in the area's terms, as `restart_to_update` fails with `nothing_ready` or with `install_failed`. A command that sends an operation fails as ARCH-05 says. What an area's index file offers the other areas, and what the trait `Device` declares, fails with such a value too, or with the name of the kind of a failure that the system or a dependency gave, which is what the shell's code passes on of one, and what its log holds of one (SEC-11). No signature of them holds a text to be read apart, or the error type of a dependency, such as Tauri's or the updater's. The exception is the functions by which the composition file joins an area into the app and starts it: they fail with Tauri's own error, which ends the app's start. Where code of one area gets a failure from another area, it turns it into a failure of its own.
+A command of the shell that fails gives the window a value of a type of its area's own, whose variants name what went wrong in the area's terms, as `restart_to_update` fails with `nothing_ready` or with `install_failed`. A command that sends an operation fails as ARCH-05 says. What an area's index file offers the other areas, and what the trait `Device` declares, fails with such a value too, or with the name of the kind of a failure that the system or a dependency gave, which is what the shell's code passes on of one, and what its log holds of one (SEC-11). A failure that an area gives back through the trait of `shell` by which the sender asks for the answers to the general refusals, such as `startup`'s refresh's, is of the type that `shell` declares for the trait's answers (ADR-0034). No signature of them holds a text to be read apart, or the error type of a dependency, such as Tauri's or the updater's. The exception is the functions by which the composition file joins an area into the app and starts it: they fail with Tauri's own error, which ends the app's start. Where code of one area gets a failure from another area, it turns it into a failure of its own.
 
 A command whose input doesn't parse into the command's type (SEC-09), and a command that the window is not granted (SEC-04), is refused by Tauri before any code of the command runs, with a text of Tauri's own, which no code of the window reads.
 - Why: what can go wrong in an area is read in one place, in the area's own words, and neither a screen nor another area depends on what a library calls its errors.

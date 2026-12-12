@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 pub use request::Received;
 
-use crate::wait_for;
+use crate::{try_for, wait_for};
 
 /// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,
 /// unless the test gives the problem another ([`Reply::problem`]).
@@ -40,6 +40,8 @@ pub struct Reply {
     cut: Option<Cut>,
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     checked: bool,
+    /// Whether the stand-in holds the reply until the test releases it ([`StandInApi::release`]).
+    held: bool,
 }
 
 /// What the stand-in does after the first half of a reply's body, where it sends no more of it.
@@ -70,6 +72,7 @@ impl Reply {
             closed: false,
             cut: None,
             checked: true,
+            held: false,
         }
     }
 
@@ -148,6 +151,13 @@ impl Reply {
         }
     }
 
+    /// The reply, which the stand-in sends once the test has released it ([`StandInApi::release`]),
+    /// and not before: it takes the request when it comes, as it takes any.
+    #[must_use]
+    pub fn held(self) -> Self {
+        Self { held: true, ..self }
+    }
+
     /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
     #[must_use]
     pub fn untraced(mut self) -> Self {
@@ -173,6 +183,7 @@ impl Reply {
             closed: false,
             cut: None,
             checked: true,
+            held: false,
         }
     }
 }
@@ -207,6 +218,9 @@ fn traced() -> Vec<(String, String)> {
     ]
 }
 
+/// How long the stand-in holds a reply that the test doesn't release ([`Reply::held`]).
+const HELD: Duration = Duration::from_secs(20);
+
 /// The stand-in API, on a loopback address, until it is dropped.
 pub struct StandInApi {
     address: SocketAddr,
@@ -220,6 +234,8 @@ struct State {
     replies: BTreeMap<String, Vec<Reply>>,
     /// Each request that came, in the order in which they came.
     received: Vec<Received>,
+    /// How many held replies the test has released that the stand-in hasn't sent yet.
+    released: usize,
     /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
     /// can't read is none that it reads.
     refused: Vec<String>,
@@ -310,6 +326,12 @@ impl StandInApi {
         state.received.clone()
     }
 
+    /// Lets the stand-in send the oldest reply that it holds ([`Reply::held`]), or the next one
+    /// that it holds where it holds none yet.
+    pub fn release(&self) {
+        locked(&self.state).released += 1;
+    }
+
     /// Waits until the stand-in took `count` requests, and gives them, as [`StandInApi::requests`]
     /// does.
     ///
@@ -377,6 +399,17 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         }
     };
     let reply = reply.unwrap_or_else(|| Reply::empty(501));
+    if reply.held {
+        // A held reply that the test doesn't release within the bound is never sent, and the
+        // stand-in closes the connection.
+        let released = try_for(HELD, || {
+            let mut state = locked(state);
+            (state.released > 0).then(|| state.released -= 1)
+        });
+        if released.is_none() {
+            return;
+        }
+    }
     if reply.closed {
         return;
     }

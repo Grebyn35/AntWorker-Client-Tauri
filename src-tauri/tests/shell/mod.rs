@@ -1,6 +1,7 @@
 //! The shell tests of the `shell` area.
 
 mod address;
+mod answers;
 mod bounds;
 mod content_type;
 mod device_store;

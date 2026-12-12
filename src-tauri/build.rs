@@ -15,9 +15,13 @@ const SHELL_COMMANDS: &[&str] = &[
     "update_status",
 ];
 
+/// The commands of the `startup` area, each of which gets a permission of its own (SEC-04).
+const STARTUP_COMMANDS: &[&str] = &["session"];
+
 fn main() {
-    let attributes =
-        Attributes::new().plugin("shell", InlinedPlugin::new().commands(SHELL_COMMANDS));
+    let attributes = Attributes::new()
+        .plugin("shell", InlinedPlugin::new().commands(SHELL_COMMANDS))
+        .plugin("startup", InlinedPlugin::new().commands(STARTUP_COMMANDS));
     let built = tauri_build::try_build(attributes)
         .map_err(|error| format!("the Tauri build failed: {error:#}"))
         .and_then(|()| api_address());

@@ -1,0 +1,124 @@
+//! What the tests of the session's tokens share: the shell's and `startup`'s (TEST-07).
+
+use std::thread::{self, JoinHandle};
+
+use serde_json::{Value, json};
+use test_support::Reply;
+
+use super::app::{Started, send_in, wait_for};
+use super::requests::{SIGN_IN, app, refused, session_with, sign_in};
+
+/// The name under which the store of secrets holds the session's tokens.
+pub const SESSION: &str = "session";
+
+/// An operation whose `x-access` is `user`, which takes no parameter and no body, and answers 204.
+pub const SIGN_OUT_OTHERS: &str = "DELETE /v1/users/me/sessions/others";
+
+/// The read of the session that authenticated the request.
+pub const CURRENT: &str = "GET /v1/users/me/sessions/current";
+
+/// The path of the refresh of the session's tokens.
+pub const REFRESH_PATH: &str = "/v1/sessions/refresh";
+
+/// The session's tokens as the store of secrets holds them.
+pub fn kept(access_token: &str, refresh_token: &str) -> String {
+    json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()
+}
+
+/// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
+pub fn wait_until_kept(started: &Started, secret: Option<&str>) {
+    let app = app(started);
+    wait_for(
+        "the store of secrets holds the session that the test expects",
+        || (started.device.secret(&app, SESSION).as_deref() == secret).then_some(()),
+    );
+}
+
+/// Signs in, where the API's answer gives `access_token` and `refresh_token`.
+pub fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
+    started.api.reply(
+        SIGN_IN,
+        Reply::json(
+            201,
+            &session_with(&json!({
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "device_token": "D1",
+            })),
+        ),
+    );
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("the sign-in succeeds");
+}
+
+/// A refusal of `request.access_token_expired`.
+pub fn expired() -> Reply {
+    refused(401, "request.access_token_expired")
+}
+
+/// A refusal of `request.unauthenticated`.
+pub fn unauthenticated() -> Reply {
+    refused(401, "request.unauthenticated")
+}
+
+/// The answer of 200 of a refresh that gives `access_token` and `refresh_token`.
+pub fn renewed(access_token: &str, refresh_token: &str) -> Reply {
+    Reply::json(
+        200,
+        &session_with(&json!({ "access_token": access_token, "refresh_token": refresh_token })),
+    )
+}
+
+/// The `Authorization` that the API got with the last request.
+pub fn authorization(started: &Started) -> Option<String> {
+    let requests = started.api.requests();
+    let last = requests.last().expect("a request reached the API");
+    last.header("authorization").map(str::to_owned)
+}
+
+/// Sends a request of [`SIGN_OUT_OTHERS`], whose `x-access` is `user`, and gives its
+/// `Authorization`.
+pub fn authorization_of_a_users_request(started: &Started) -> Option<String> {
+    started.api.reply(SIGN_OUT_OTHERS, Reply::empty(204));
+    started
+        .send(json!({ "operation": SIGN_OUT_OTHERS }))
+        .expect("the request succeeds");
+    authorization(started)
+}
+
+/// Each request that the API took, as its path and its `Authorization`, in their order.
+pub fn sent(started: &Started) -> Vec<(String, Option<String>)> {
+    started
+        .api
+        .requests()
+        .iter()
+        .map(|request| {
+            let authorization = request.header("authorization").map(str::to_owned);
+            (request.path.clone(), authorization)
+        })
+        .collect()
+}
+
+/// The body of each refresh that the API took, in their order.
+pub fn refreshes(started: &Started) -> Vec<Value> {
+    started
+        .api
+        .requests()
+        .iter()
+        .filter(|request| request.path == REFRESH_PATH)
+        .map(test_support::Received::json)
+        .collect()
+}
+
+/// Sends the shell `request` from a thread of its own, as the window's code would, and gives the
+/// thread, whose end gives the answer, or the failure.
+pub fn send_aside(started: &Started, request: Value) -> JoinHandle<Result<Value, Value>> {
+    let window = started.window();
+    thread::spawn(move || send_in(&window, request))
+}
+
+/// The failure of the kind `answered` that holds `code`, as the window gets it.
+pub fn answered(code: &str) -> Result<Value, Value> {
+    Err(json!({ "kind": "answered", "code": code }))
+}

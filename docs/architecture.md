@@ -39,7 +39,7 @@ Some general refusals are answered by the shell, or by one area, before the code
 
 ## The session
 
-The shell holds the session: its tokens, and what it is. The window knows the session by what the shell tells it: whether there is one, which user it signs in, and which steps the account owes ([What a screen offers](#what-a-screen-offers)).
+The shell holds the session: its tokens, and what it is. The window knows the session by what the shell tells it: whether there is one, which user it signs in, and which steps the account owes ([What a screen offers](#what-a-screen-offers)), which the shell answers when the window asks, and that the session ended, which it says by a message (STARTUP-007, STARTUP-008).
 
 The `startup` area's part of the shell keeps the session's time. ARCH-08 says what that means for the refresh of the tokens, and for the device's clock.
 
@@ -237,7 +237,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Development build | A build that no person installs: one that a developer runs while working on the client, or that a test or a check runs, but for the check of a release's installer, which runs the release's own (OPS-03) |
 | Device store | The one file in which the shell keeps what the person chose on this device and the installation's ID ([The foundation](#the-foundation)) |
 | Device token | A value that the API returns with a session's tokens, which the app keeps and sends with a later sign-in |
-| Failure | How a request ends for the window when it doesn't succeed, in one of the three kinds that ARCH-05 names |
+| Failure | How a request ends for the window when it doesn't succeed, in one of the four kinds that ARCH-05 names |
 | Feature | A part of what an API offers that a deployment may be without, which the capabilities name as on or off |
 | Field error | One entry of a problem's `errors`: the field of the request that the API refused, and a code that says why |
 | Foundation | What more than one area stands on, which [The foundation](#the-foundation) lists beside the duties of [On the device](plan.md#on-the-device) (ADR-0023) |

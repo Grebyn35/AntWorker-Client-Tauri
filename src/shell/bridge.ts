@@ -3,7 +3,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { AnswerTo, OperationRequest } from '../contract';
+import type { AnswerTo, OperationRequest, Session } from '../contract';
 
 /** An update that is downloaded and ready to install. */
 export interface ReadyUpdate {
@@ -55,8 +55,10 @@ interface FieldError {
 /**
  * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, which is
  * an answer of 400 or more whose body was a problem and whose `Retry-After`, where it had one, was
- * a number of seconds; no answer, where the request reached no API or its answer never came; or an
- * answer that is neither a refusal nor a success that the copy of the contract documents.
+ * a number of seconds; no answer, where the request reached no API or its answer never came; an
+ * answer that is neither a refusal nor a success that the copy of the contract documents; or a
+ * general refusal, by its code, that an area answered before the code that sent the request
+ * learned of it, or that came for a session that has ended since, of which nothing more comes.
  */
 export type SendFailure =
   | {
@@ -68,7 +70,17 @@ export type SendFailure =
       readonly retry_after?: number;
     }
   | { readonly kind: 'no_answer' }
-  | { readonly kind: 'undocumented' };
+  | { readonly kind: 'undocumented' }
+  | { readonly kind: 'answered'; readonly code: string };
+
+/**
+ * The session, as the shell answers it when the window asks (STARTUP-008): none, where the shell
+ * keeps no session's tokens; one that ended as it was read; or the session that the API answered.
+ */
+export type SessionRead =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'ended' }
+  | { readonly kind: 'signed_in'; readonly session: Session };
 
 /**
  * Asks the shell to send `request`, a request of an operation of the copy of the contract
@@ -81,9 +93,25 @@ export function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R
   return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });
 }
 
+/**
+ * Asks the shell for the session (STARTUP-008). Rejects with `{ kind: 'unread' }` where the read
+ * of the session failed.
+ */
+export function session(): Promise<SessionRead> {
+  return invoke<SessionRead>('plugin:startup|session');
+}
+
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
 export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });
+}
+
+/**
+ * Calls `handler` each time the shell says that the session ended (STARTUP-007), until the
+ * function that the promise gives is called. Resolves once the window listens.
+ */
+export function onSessionEnded(handler: () => void): Promise<() => void> {
+  return listen<null>('session_ended', () => handler());
 }
 
 /**

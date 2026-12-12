@@ -1,6 +1,7 @@
 //! The session's tokens that the sender keeps (SHELL-027 to SHELL-032): in memory, for the
-//! requests that carry them, and in the system's store of secrets, whose writer ([`Store`])
-//! writes them in the order in which they changed, so that no request waits for the store.
+//! requests that carry them, each change of them with its [`Stamp`] (SHELL-044), and in the
+//! system's store of secrets, whose writer ([`Store`]) writes them in the order in which they
+//! changed, so that no request waits for the store.
 
 use std::sync::{Arc, Mutex};
 
@@ -11,6 +12,7 @@ use tokio::sync::OnceCell;
 use super::cleared;
 use super::store::{self, Change, Store, Unread};
 use crate::contract::{Fields, Secret};
+use crate::shell::answers::Stamp;
 use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
 use crate::shell::lock::Held;
@@ -51,16 +53,48 @@ impl Serialize for Tokens {
     }
 }
 
+/// The tokens that the sender keeps, where it keeps any, and how many times they changed, which
+/// is the number of the [`Stamp`] of the tokens that it keeps.
+#[derive(Default)]
+struct Kept {
+    tokens: Option<Tokens>,
+    changes: u64,
+}
+
+impl Kept {
+    /// Keeps `tokens`, or none, as a change of their own.
+    fn change(&mut self, tokens: Option<Tokens>) {
+        self.tokens = tokens;
+        self.changes += 1;
+    }
+
+    /// The stamp of the tokens that are kept, where any are.
+    fn stamp(&self) -> Option<Stamp> {
+        self.tokens.as_ref().map(|_| Stamp(self.changes))
+    }
+}
+
+/// What an end of the session that an area asks for did (STARTUP-007).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// The session ended: the sender kept the tokens of the stamp, and keeps none from then on.
+    Ended,
+    /// The sender kept no tokens.
+    NoneKept,
+    /// The sender keeps other tokens than those of the stamp, and keeps them.
+    OtherKept,
+}
+
 /// The session's tokens that the sender keeps.
 pub struct Session {
     /// The store of secrets, which keeps the tokens.
     store: Store,
     /// Set once the tokens that the store held at the app's start are read.
     read: OnceCell<()>,
-    /// The tokens that the sender keeps. Whole after each change, which is one assignment: of
-    /// what the store held, once, as the app starts ([`Session::read`]), and otherwise made with
-    /// the lock held while the writer of the store is given the change.
-    tokens: Mutex<Option<Tokens>>,
+    /// The tokens that the sender keeps. Whole after each change, which is one call of
+    /// [`Kept::change`]: of what the store held, once, as the app starts ([`Session::read`]), and
+    /// otherwise made with the lock held while the writer of the store is given the change.
+    kept: Mutex<Kept>,
 }
 
 impl Session {
@@ -70,7 +104,7 @@ impl Session {
         Self {
             store,
             read: OnceCell::new(),
-            tokens: Mutex::new(None),
+            kept: Mutex::new(Kept::default()),
         }
     }
 
@@ -87,29 +121,35 @@ impl Session {
                     .transpose()
                 });
                 match read {
-                    Ok(tokens) => *self.tokens.lock().held() = tokens,
+                    Ok(tokens) => self.kept.lock().held().change(tokens),
                     Err(kind) => store::failed(log, SESSION, "read", &kind),
                 }
             })
             .await;
     }
 
-    /// The access token, where the sender keeps one.
-    pub fn access_token(&self) -> Option<Secret> {
-        self.tokens
-            .lock()
-            .held()
+    /// The access token, with the stamp of the tokens that hold it, where the sender keeps one.
+    pub fn access_token(&self) -> Option<(Secret, Stamp)> {
+        let kept = self.kept.lock().held();
+        let stamp = kept.stamp()?;
+        kept.tokens
             .as_ref()
-            .map(|tokens| tokens.access_token.clone())
+            .map(|tokens| (tokens.access_token.clone(), stamp))
     }
 
     /// The refresh token, where the sender keeps one.
     pub fn refresh_token(&self) -> Option<Secret> {
-        self.tokens
+        self.kept
             .lock()
             .held()
+            .tokens
             .as_ref()
             .map(|tokens| tokens.refresh_token.clone())
+    }
+
+    /// The stamp of the tokens that the sender keeps, where it keeps any.
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.kept.lock().held().stamp()
     }
 
     /// Keeps `access_token` and `refresh_token` as the session's tokens, in place of those that
@@ -125,8 +165,8 @@ impl Session {
             refresh_token,
         };
         let text = cleared::json_text(&tokens);
-        let mut kept = self.tokens.lock().held();
-        *kept = Some(tokens);
+        let mut kept = self.kept.lock().held();
+        kept.change(Some(tokens));
         match text {
             Ok(text) => self.store.change(Change::Write {
                 name: SESSION,
@@ -143,8 +183,23 @@ impl Session {
     /// Keeps no tokens from here on, and has the writer remove them from the store (SHELL-031),
     /// with the lock of the tokens held as [`Session::keep`] holds it.
     pub fn end(&self) {
-        let mut kept = self.tokens.lock().held();
-        *kept = None;
+        let mut kept = self.kept.lock().held();
+        kept.change(None);
         self.store.change(Change::Remove { name: SESSION });
+    }
+
+    /// Ends the session as [`Session::end`] does, where the sender keeps the tokens of `stamp`,
+    /// and says what it did (STARTUP-007).
+    pub fn end_of(&self, stamp: Stamp) -> Ending {
+        let mut kept = self.kept.lock().held();
+        match kept.stamp() {
+            None => Ending::NoneKept,
+            Some(kept_stamp) if kept_stamp != stamp => Ending::OtherKept,
+            Some(_) => {
+                kept.change(None);
+                self.store.change(Change::Remove { name: SESSION });
+                Ending::Ended
+            }
+        }
     }
 }

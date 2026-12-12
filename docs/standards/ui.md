@@ -39,6 +39,7 @@ What the app tells a person about something that happened is said on the surface
 | Something happened to the person, such as being removed from a workspace | A toast that stays until it is closed |
 | A button copied a value | The button itself says so, for 2 seconds, and no toast does |
 | Someone else changed something that the screen shows, and nothing happened to the person | Nothing is said. What the screen shows changes |
+| A request ended as `answered` (ARCH-05): an area answered its refusal before the code that sent it learned of it, or the session that it was sent for has ended | Nothing is said by the code that sent it. The area that answered the refusal says what UI-06 gives it to say, such as Sign in's line where the session ended |
 
 A screen checks what the person typed before it sends it only where its boards draw such a check, and otherwise sends it, and says what the API refused. While the request that a press of a button sent to change something is under way, the button shows that it is working, with the spinner (UI-09), and it takes no further press, and the fields of its form wait, until the request ends.
 
@@ -53,8 +54,8 @@ Each general refusal of the contract has the answer that this rule gives it, on 
 
 | Refusal | Answered by | What the app does |
 |---|---|---|
-| `request.access_token_expired` | `startup` | Answered in the shell, as ARCH-08 says. Where the API refuses the request that was sent again in the same way, that refusal is treated as `request.internal_error` is |
-| `request.unauthenticated` | `startup` | The session has ended. The shell removes its tokens, and Sign in opens with a line that says why |
+| `request.access_token_expired` | `startup` | Answered in the shell, as ARCH-08 says, and as STARTUP-005 and STARTUP-006 of [the `startup` spec](../spec/startup.md#the-session-in-the-shell) say. Where the API refuses the request that was sent again in the same way, that refusal is treated as `request.internal_error` is. Where the refresh ends the session, the request ends as `answered` (ARCH-05), and where the refresh fails otherwise, the request ends with the refresh's failure, whose code, where the copy doesn't list it for the request's operation, is read as `request.internal_error` is (ARCH-07) |
+| `request.unauthenticated` | `startup` | The session has ended. The shell removes its tokens, and Sign in opens with a line that says why. The request ends as `answered` (ARCH-05), as STARTUP-007 of [the `startup` spec](../spec/startup.md#the-session-in-the-shell) says |
 | `request.email_unverified`, `request.second_factor_setup_required` | `startup` | The session is read again, and where the account owes a step, that step opens |
 | `request.reauthentication_required` | `sign_in` | The dialog that proves who the person is opens. Once it passes, the request is sent again by itself |
 | `request.permission_denied` | `workspaces`, and `superadmin` for a superadmin's operation | The workspace is read again, with its permissions, and what they don't allow goes (UI-04). For a superadmin's operation, whether the person is a superadmin is read again |
