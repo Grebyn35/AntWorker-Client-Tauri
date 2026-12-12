@@ -283,6 +283,18 @@ export default defineConfig({
     // A picture or a typeface that a stylesheet names stays a file of the app's own, and is never
     // written into the stylesheet as a `data:` URL, which the content policy refuses (SEC-03).
     assetsInlineLimit: 0,
+    rolldownOptions: {
+      // The bundler warns of each module that starts with the directive `"use client"`, as
+      // HeroUI's and iconoir's do, that the bundle doesn't keep it. The directive marks code for a
+      // client where a server draws React too, and the window's React runs in the window alone, so
+      // the build leaves those warnings out, and passes every other log on.
+      onLog(level, log, handler) {
+        if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('"use client"')) {
+          return;
+        }
+        handler(level, log);
+      },
+    },
   },
   test: {
     environment: 'jsdom',
