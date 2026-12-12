@@ -48,6 +48,8 @@ pub struct Operation {
     /// Each media type of the body of an answer of [`Operation::successes`], with its status: none
     /// for an answer that has no body.
     pub media: &'static [(u16, &'static str)],
+    /// Each status of [`Operation::successes`] whose answer documents the header `ETag`.
+    pub etags: &'static [u16],
     /// Each code of a problem that it answers, with the problem's status.
     pub refusals: &'static [(u16, &'static str)],
 }
@@ -63,6 +65,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -90,6 +93,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -117,6 +121,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -142,6 +147,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -167,6 +173,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -194,6 +201,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -220,6 +228,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -242,6 +251,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -267,6 +277,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -293,6 +304,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -320,6 +332,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -347,6 +360,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -374,6 +388,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -402,6 +417,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -429,6 +445,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (413, "request.payload_too_large"),
@@ -457,6 +474,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "image/png"),
             (206, "image/webp"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (404, "files.not_found"),
@@ -519,6 +537,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "text/markdown"),
             (206, "text/plain"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (404, "files.not_found"),
@@ -581,6 +600,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "text/markdown"),
             (206, "text/plain"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (404, "files.not_found"),
@@ -611,6 +631,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "image/png"),
             (206, "image/webp"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (404, "files.not_found"),
@@ -632,6 +653,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -656,6 +678,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -679,6 +702,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -702,6 +726,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "text/event-stream")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -727,6 +752,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -750,6 +776,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -774,6 +801,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200, 206, 304],
         media: &[(200, "application/zip"), (206, "application/zip")],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -799,6 +827,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -822,6 +851,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -887,6 +917,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "text/markdown"),
             (206, "text/plain"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -913,6 +944,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -936,6 +968,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -959,6 +992,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -981,6 +1015,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1004,6 +1039,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1025,6 +1061,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1048,6 +1085,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1071,6 +1109,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1095,6 +1134,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1118,6 +1158,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1143,6 +1184,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1168,6 +1210,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1193,6 +1236,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1260,6 +1304,7 @@ pub const OPERATIONS: [Operation; 89] = [
             (206, "text/markdown"),
             (206, "text/plain"),
         ],
+        etags: &[200, 206, 304],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1288,6 +1333,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1313,6 +1359,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1339,6 +1386,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1364,6 +1412,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1390,6 +1439,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1417,6 +1467,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1446,6 +1497,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1476,6 +1528,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/merge-patch+json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1506,6 +1559,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[202],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1529,6 +1583,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1556,6 +1611,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1579,6 +1635,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1609,6 +1666,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1633,6 +1691,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1657,6 +1716,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[201],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1687,6 +1747,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1718,6 +1779,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1742,6 +1804,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[202],
         media: &[(202, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1769,6 +1832,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1797,6 +1861,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[202],
         media: &[(202, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1821,6 +1886,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1849,6 +1915,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[202],
         media: &[(202, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1874,6 +1941,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/octet-stream"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1909,6 +1977,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1937,6 +2006,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -1970,6 +2040,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -1997,6 +2068,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -2022,6 +2094,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2051,6 +2124,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -2077,6 +2151,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -2101,6 +2176,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2128,6 +2204,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2155,6 +2232,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2186,6 +2264,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2216,6 +2295,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2246,6 +2326,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json", "application/x-protobuf"],
         successes: &[200],
         media: &[(200, "application/json"), (200, "application/x-protobuf")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2276,6 +2357,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2304,6 +2386,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[201],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2333,6 +2416,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/octet-stream"],
         successes: &[201],
         media: &[(201, "application/json")],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2370,6 +2454,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200, 201],
         media: &[(200, "application/json"), (201, "application/json")],
+        etags: &[200, 201],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2403,6 +2488,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -2430,6 +2516,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &[],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (401, "request.unauthenticated"),
@@ -2456,6 +2543,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[204],
         media: &[],
+        etags: &[],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2487,6 +2575,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/octet-stream"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2517,6 +2606,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/json"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),
@@ -2544,6 +2634,7 @@ pub const OPERATIONS: [Operation; 89] = [
         body: &["application/octet-stream"],
         successes: &[200],
         media: &[(200, "application/json")],
+        etags: &[200],
         refusals: &[
             (400, "request.invalid_query"),
             (400, "request.invalid_body"),

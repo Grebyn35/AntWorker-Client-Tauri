@@ -3,9 +3,9 @@
 
 use serde_json::Value;
 
-use super::Unread;
 use super::model::{self, Shape};
 use super::paths::{BODIES, Body, Parameter, Place};
+use super::{Unread, answers};
 
 /// The keywords of a parameter that the types read, beside those of [`model::shape`]'s words.
 const PARAMETER: [&str; 7] = [
@@ -103,8 +103,8 @@ pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Paramet
 }
 
 /// Reads the body of the request of `operation`, at `at`: a `requestBody` that the operation
-/// requires, of one or more media types, the schema of each of [`BODIES`] that [`model::shape`]
-/// reads.
+/// requires, of one or more media types, each of no key but those of [`answers::MEDIA`], the
+/// schema of each of [`BODIES`] that [`model::shape`] reads.
 pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
     let Some(body) = operation.get("requestBody") else {
         return Ok(None);
@@ -124,7 +124,9 @@ pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
     if body.get("required") != Some(&Value::Bool(true)) {
         return Err(unread("is a body that the operation doesn't require"));
     }
-    let content = model::object(body.get("content"), &format!("{body_at}/content"))?;
+    let content_at = format!("{body_at}/content");
+    let content = model::object(body.get("content"), &content_at)?;
+    answers::media_types(content, &content_at)?;
     let mut json = None;
     for (kind, media) in content {
         if BODIES.contains(&kind.as_str()) {

@@ -63,7 +63,7 @@ Code reads what comes from outside the app by parsing it into a type, and uses t
 - Check: `review`.
 
 ### SEC-17 A value is written into another format by that format's own writer
-The shell writes a value into a URL, into a JSON text, into a path or into the arguments of a program that it starts through a writer of that format, which encodes the value for its place there. No code of the shell encodes such a value by itself, or puts one into such a text as it stands. What the API gave, such as a file's name, names no directory on the device: where a file is saved is the person's choice ([On the device](../plan.md#on-the-device)).
+The shell writes a value into a URL, into a JSON text, into a path or into the arguments of a program that it starts through a writer of that format, which encodes the value for its place there. No code of the shell encodes such a value by itself, or puts one into such a text as it stands. Where the format puts several values into one text, as a query puts each parameter's name and value, and a parameter of the `style` `form` without `explode` a list's values, the writer writes each value, and the code puts the format's delimiters between them: `=`, `&` and `,`. What the API gave, such as a file's name, names no directory on the device: where a file is saved is the person's choice ([On the device](../plan.md#on-the-device)).
 - Why: a value that is put into a text of another format as it stands is how a name becomes a path, an argument or a second parameter (ADR-0015).
 - Check: `review`.
 

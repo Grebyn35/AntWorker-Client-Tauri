@@ -14,6 +14,7 @@ workspace = true
 [build-dependencies]
 serde_json = { workspace = true }
 tauri-build = { workspace = true }
+url = { workspace = true }
 
 [dependencies]
 getrandom = { workspace = true }
@@ -27,6 +28,7 @@ tauri = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 time = { workspace = true, features = ["formatting", "parsing", "serde"] }
 tokio = { workspace = true, features = ["sync", "time"] }
+url = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 zeroize = { workspace = true }
 

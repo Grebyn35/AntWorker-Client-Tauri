@@ -19,7 +19,8 @@ const WIDTH: usize = 110;
 ///
 /// # Errors
 ///
-/// Fails where a type would have a name that [`super::rust`] doesn't give it.
+/// Fails where [`Sides::of`] fails, on a schema that holds an object inline, on a field whose
+/// line the window's formatter would break, and where [`requests::file`] fails.
 pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
     let sides = Sides::of(model)?;
     Ok(vec![

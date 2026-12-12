@@ -35,6 +35,9 @@ const WORDS: [&str; 4] = ["default", "description", "x-audit-action", "x-event"]
 pub struct Named {
     pub name: String,
     pub schema: Schema,
+    /// Whether the schema has `additionalProperties: false`: an object that takes no field that
+    /// its `properties` don't name.
+    pub closed: bool,
 }
 
 /// What a schema of the copy is.
@@ -130,6 +133,7 @@ pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
             named.push(Named {
                 name: name.clone(),
                 schema: read(schemas, schema, &at)?,
+                closed: schema.get("additionalProperties") == Some(&Value::Bool(false)),
             });
         }
     }

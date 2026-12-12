@@ -388,6 +388,7 @@ dependencies = [
  "test-support",
  "time",
  "tokio",
+ "url",
  "uuid",
  "windows-native-keyring-store",
  "windows-registry",

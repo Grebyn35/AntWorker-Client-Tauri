@@ -1,6 +1,7 @@
 //! What `just contract` makes of the copy of the contract for the shell, into [`DIR`] (ARCH-04).
 
 mod held;
+mod names;
 mod paths;
 pub mod requests;
 mod texts;
@@ -35,16 +36,17 @@ pub const ABSENT: &str = "#[serde(default, skip_serializing_if = \"Option::is_no
 /// take as `None` without `some`.
 pub const ABSENT_NOT_NULL: &str = "#[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]";
 
-/// The words of Rust that a field may not be named, but as a raw identifier.
-const KEYWORDS: [&str; 6] = ["type", "ref", "match", "move", "self", "use"];
-
 /// The files of [`DIR`], each with its text.
 ///
 /// # Errors
 ///
-/// Fails on a schema that no type of Rust is made from here: a name that two types would take, a
-/// member of a union that another schema names, a field that the shell alone holds where the
-/// window's request would have to give it, and a secret that is no text or list of texts.
+/// Fails where [`Sides::of`] fails, and on a schema or an operation that no type of Rust is made
+/// from here: a name that two types would take, a member of a union that another schema names, a
+/// member of a union that gives its tag no one value, a value of an enum that names no variant,
+/// two values of one enum that name one variant, a schema of one value of an inline enum or
+/// object, a field that the shell alone holds and that a request's body requires, a secret that
+/// is no text or list of texts, a field that no field of Rust can be named
+/// ([`names::field`]), and an answer whose schema is no schema of the copy and no page of one.
 pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
     let sides = Sides::of(model)?;
     Ok(vec![
@@ -61,6 +63,9 @@ pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
         ),
     ])
 }
+
+/// The types of `mod.rs` that a file of the types imports where it names them.
+pub const SUPPORT: [&str; 5] = ["Fields", "Json", "Secret", "Time", "Uuid"];
 
 /// The start of `schemas.rs`, after its imports.
 const LIST: &str = "/// A page of a list: each schema of the copy whose name starts with `List_`, of the schema that
@@ -100,6 +105,7 @@ fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
                     doc: &doc,
                     at: &at,
                     prefix: "",
+                    closed: named.closed && sides.is_request(&named.name),
                 };
                 object(&mut body, &item, fields, tag, &mut inline, sides)?;
             }
@@ -130,6 +136,7 @@ fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
                         doc: &doc,
                         at: &at,
                         prefix: "",
+                        closed: false,
                     };
                     object(&mut body, &item, fields, None, &mut inline, sides)?;
                     names.push(name);
@@ -165,16 +172,13 @@ fn names_type(body: &str, name: &str) -> bool {
 }
 
 /// The imports of a file of the types, whose items are `body`: each that a type of `body` names,
-/// of serde's, `time`'s, `uuid`'s and those of `mod.rs`.
+/// of serde's, `time`'s and those of `mod.rs`.
 fn imports(body: &str) -> String {
     let mut text = String::from("use serde::{Deserialize, Serialize};\n");
     if body.contains("OffsetDateTime") {
         text.push_str("use time::OffsetDateTime;\n");
     }
-    if body.contains("Uuid") {
-        text.push_str("use uuid::Uuid;\n");
-    }
-    let support: Vec<&str> = ["Fields", "Json", "Secret", "Time"]
+    let support: Vec<&str> = SUPPORT
         .into_iter()
         .filter(|name| names_type(body, name))
         .collect();
@@ -240,11 +244,15 @@ struct Item<'a> {
     /// What the name of a schema of the copy, and of `List`, start with in the file, as
     /// `schemas::`, or nothing in the file of the schemas.
     prefix: &'a str,
+    /// Whether the type refuses a field that it doesn't name: the type of a closed schema
+    /// ([`super::model::Named::closed`]) that the body of a request reaches and no answer does,
+    /// and the type of the parameters of a request's path or query.
+    closed: bool,
 }
 
 /// Writes the struct `item` of `fields`, but the field `tag` that tells the members of a union
-/// apart, which the union reads. A field that the shell alone holds ([`Sides::held`]) is written
-/// as [`held::attributes`] says.
+/// apart, which the union reads, with serde's `deny_unknown_fields` where `item` is closed. A
+/// field that the shell alone holds ([`Sides::held`]) is written as [`held::attributes`] says.
 fn object<'a>(
     out: &mut String,
     item: &Item<'_>,
@@ -259,13 +267,21 @@ fn object<'a>(
         doc,
         at,
         prefix,
+        closed,
     } = *item;
     let fields: Vec<&Field> = fields
         .iter()
         .filter(|field| Some(field.name.as_str()) != tag)
         .collect();
+    let deny = if closed {
+        "#[serde(deny_unknown_fields)]\n"
+    } else {
+        ""
+    };
     if fields.is_empty() {
-        out.push_str(&format!("/// {doc}\n{DERIVE}\npub struct {name} {{}}\n"));
+        out.push_str(&format!(
+            "/// {doc}\n{DERIVE}\n{deny}pub struct {name} {{}}\n"
+        ));
         return Ok(());
     }
     let mut body = String::new();
@@ -283,11 +299,7 @@ fn object<'a>(
             let inline_name = format!("{name}{}", pascal(&field.name));
             kind(inner, prefix, &inline_name, inline)
         };
-        let ident = if KEYWORDS.contains(&field.name.as_str()) {
-            format!("r#{}", field.name)
-        } else {
-            field.name.clone()
-        };
+        let ident = names::field(&field.name, at)?;
         let request = sides.is_request(owner);
         let attributes = held::attributes(field, nullable, held, request, at)?;
         let kind = if field.required && !nullable {
@@ -302,7 +314,7 @@ fn object<'a>(
     }
     let derive = if secret { DERIVE_SECRET } else { DERIVE };
     out.push_str(&format!(
-        "/// {doc}\n{derive}\npub struct {name} {{\n{body}}}\n"
+        "/// {doc}\n{derive}\n{deny}pub struct {name} {{\n{body}}}\n"
     ));
     Ok(())
 }

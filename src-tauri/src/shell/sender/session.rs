@@ -57,7 +57,8 @@ pub struct Session {
     store: Store,
     /// Set once the tokens that the store held at the app's start are read.
     read: OnceCell<()>,
-    /// The tokens that the sender keeps. Whole after each change, which is one assignment.
+    /// The tokens that the sender keeps. Whole after each change, which is one assignment,
+    /// made with the lock held while the writer of the store is given the change.
     tokens: Mutex<Option<Tokens>>,
 }
 
@@ -114,7 +115,9 @@ impl Session {
     /// the sender kept, and gives them to the writer of the store (SHELL-027), which removes what
     /// the store held where it fails to write them, so that no start after it takes up tokens
     /// that the API has replaced (SHELL-032). Where they can't be written as text, the log says
-    /// so, and the writer removes what the store held.
+    /// so, and the writer removes what the store held. It holds the lock of the tokens while it
+    /// gives the writer the change, as [`Session::end`] does, so that the writer takes the changes
+    /// in the order in which the tokens in memory changed.
     pub fn keep(&self, access_token: Secret, refresh_token: Secret, log: &Log) {
         let tokens = Tokens {
             access_token,
@@ -123,7 +126,8 @@ impl Session {
         let text = serde_json::to_string(&tokens)
             .map(Zeroizing::new)
             .map_err(|error| FailureKind::of(&error.classify()));
-        *self.tokens.lock().held() = Some(tokens);
+        let mut kept = self.tokens.lock().held();
+        *kept = Some(tokens);
         match text {
             Ok(text) => self.store.change(Change::Write {
                 name: SESSION,
@@ -137,9 +141,11 @@ impl Session {
         }
     }
 
-    /// Keeps no tokens from here on, and has the writer remove them from the store (SHELL-031).
+    /// Keeps no tokens from here on, and has the writer remove them from the store (SHELL-031),
+    /// with the lock of the tokens held as [`Session::keep`] holds it.
     pub fn end(&self) {
-        *self.tokens.lock().held() = None;
+        let mut kept = self.tokens.lock().held();
+        *kept = None;
         self.store.change(Change::Remove { name: SESSION });
     }
 }

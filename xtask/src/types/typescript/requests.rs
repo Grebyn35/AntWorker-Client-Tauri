@@ -12,7 +12,8 @@ use crate::types::rust::requests::{at, fields, variant};
 ///
 /// # Errors
 ///
-/// Fails where a type can't be made of a parameter or a body.
+/// Fails on a parameter, a body or an answer whose type holds an object inline, and on a
+/// parameter, or the body of an answer, whose line the window's formatter would break.
 pub fn file(operations: &[Operation]) -> Result<String, Unread> {
     let mut text = String::from(HEAD);
     let mut requests = Vec::new();
@@ -90,7 +91,8 @@ fn request(text: &mut String, operation: &Operation) -> Result<String, Unread> {
     Ok(name)
 }
 
-/// Writes each answer of `operation` that is no problem, and gives their names.
+/// Writes each answer of `operation` that is no problem, with its `etag` where it documents the
+/// header `ETag`, and gives their names.
 fn answers_of(text: &mut String, operation: &Operation) -> Result<Vec<String>, Unread> {
     let name = variant(operation);
     let at = at(operation);
@@ -108,8 +110,13 @@ fn answers_of(text: &mut String, operation: &Operation) -> Result<Vec<String>, U
                 "has an answer whose type the window's formatter would break",
             ));
         }
+        let etag = if success.etag {
+            "  etag?: string;\n"
+        } else {
+            ""
+        };
         text.push_str(&format!(
-            "\n/** The answer of {status} to `{operation}`. */\nexport interface {answer} {{\n  operation: '{operation}';\n  status: {status};\n{line}\n}}\n",
+            "\n/** The answer of {status} to `{operation}`. */\nexport interface {answer} {{\n  operation: '{operation}';\n  status: {status};\n{line}\n{etag}}}\n",
             status = success.status,
             operation = operation.name,
         ));
@@ -122,8 +129,9 @@ fn answers_of(text: &mut String, operation: &Operation) -> Result<Vec<String>, U
 const HEAD: &str = "// The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
 // takes one, is JSON, and whose answers that are no problem have no body or one of JSON. An answer is
-// what the shell gives the window: the operation, the status, and the body, which is `null` where the
-// answer has none.
+// what the shell gives the window: the operation, the status, the body, which is `null` where the
+// answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
+// answer and the answer carries one.
 
 import type * as schemas from './schemas.ts';
 ";

@@ -1,14 +1,14 @@
 //! What the sender reads of an answer: the answer that the window gets, or the failure, and the
 //! line of the log about the request (ARCH-05, SEC-09, CODE-21).
 
-use reqwest::header::{CONTENT_TYPE, HeaderMap, RETRY_AFTER};
+use reqwest::header::{CONTENT_TYPE, ETAG, HeaderMap, HeaderName, RETRY_AFTER};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
 use super::{OperationAnswer, SendFailure};
 use crate::contract::operations::Operation;
-use crate::contract::requests;
 use crate::contract::schemas::Problem;
+use crate::contract::{self, requests};
 use crate::shell::failure::FailureKind;
 use crate::shell::log::Log;
 
@@ -36,7 +36,7 @@ pub struct Refusal {
     code: String,
     trace_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    errors: Option<Vec<FieldRefusal>>,
+    errors: Option<Vec<FieldError>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     retry_after: Option<u64>,
 }
@@ -58,9 +58,9 @@ impl Refusal {
     }
 }
 
-/// A field error of a refusal: the JSON Pointer of the field, and why it failed.
+/// A field error of a refusal: the JSON Pointer of the field that the API refused, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FieldRefusal {
+pub struct FieldError {
     field: String,
     code: String,
 }
@@ -88,11 +88,13 @@ impl Unread {
 
 /// Reads `answered`, the answer to a request of `operation`. An answer of 400 or more is a
 /// refusal where its body is a problem, of the media type [`PROBLEM`], that reads as the copy's
-/// `Problem`, and whose `Retry-After`, where it has one, is a number of seconds. An answer of less
-/// than 400 is the operation's where the copy documents that status as no problem of the
-/// operation, its body reads as the type that the copy gives the status, and, where the copy
-/// documents a body for the status, its media type is one that the copy documents. Any other
-/// answer is undocumented, as one whose body was longer than [`super::ANSWER_BOUND`] is.
+/// `Problem`, and whose `Retry-After`, where it has one, is a number of seconds ([`seconds`]). An
+/// answer of less than 400 is the operation's where the copy documents that status as no problem
+/// of the operation, its body reads as the type that the copy gives the status, where the copy
+/// documents a body for the status its media type is one that the copy documents, and where the
+/// copy documents the header `ETag` for the status its `ETag`, where it has one, is an entity
+/// tag ([`etag`]), which the window gets. Any other answer is undocumented, as one whose body was
+/// longer than [`super::ANSWER_BOUND`] is.
 pub fn read(operation: &'static Operation, answered: &Answered) -> Result<OperationAnswer, Unread> {
     let undocumented = || Unread::Undocumented(answered.status);
     let Some(body) = &answered.body else {
@@ -113,24 +115,73 @@ pub fn read(operation: &'static Operation, answered: &Answered) -> Result<Operat
         .collect();
     let is_media =
         documented.is_empty() || media.is_some_and(|kind| documented.contains(&kind.as_str()));
+    let etag = if operation.etags.contains(&answered.status) {
+        etag(&answered.headers).ok_or_else(undocumented)?
+    } else {
+        None
+    };
     match requests::answer(operation.name, answered.status, body) {
         Some(Ok(read)) if is_media => Ok(OperationAnswer {
             operation: operation.name,
             status: answered.status,
             body: read,
+            etag,
         }),
         _ => Err(undocumented()),
     }
 }
 
+/// The value of the field `name` of `headers`, where the answer has the field, or `Some(None)`
+/// where it has none. `None` where it has the field more than once, whose values are then one
+/// list, and where its value is no text of visible ASCII.
+fn field<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<Option<&'a str>> {
+    let mut values = headers.get_all(name).iter();
+    let Some(first) = values.next() else {
+        return Some(None);
+    };
+    match values.next() {
+        Some(_) => None,
+        None => first.to_str().ok().map(Some),
+    }
+}
+
+/// The seconds of `text`, the value of a `Retry-After`: its digits, between spaces or tabs,
+/// where it holds nothing else, as RFC 9110's `delay-seconds`. `None` for any other text, such as
+/// one with a sign, and for a number past what `u64` holds.
+fn seconds(text: &str) -> Option<u64> {
+    let digits = text.trim_matches([' ', '\t']);
+    let is_digits = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+    is_digits.then(|| digits.parse().ok()).flatten()
+}
+
+/// The entity tag of the answer whose headers are `headers`, or `Some(None)` where it has no
+/// `ETag`. `None` where the `ETag` is no entity tag of RFC 9110 of visible ASCII alone: `W/` where
+/// the tag is weak, and a text between double quotes that holds no double quote and nothing but
+/// the characters from `!` to `~`. It is `None` where the answer has the field twice too
+/// ([`field`]).
+fn etag(headers: &HeaderMap) -> Option<Option<String>> {
+    let Some(value) = field(headers, &ETAG)? else {
+        return Some(None);
+    };
+    let opaque = value.strip_prefix("W/").unwrap_or(value);
+    let quoted = opaque
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'));
+    let is_tag = quoted.is_some_and(|tag| {
+        tag.bytes()
+            .all(|byte| byte == b'!' || (b'#'..=b'~').contains(&byte))
+    });
+    is_tag.then(|| Some(value.to_owned()))
+}
+
 /// The refusal of the answer of `status`, whose headers are `headers` and whose body is `body`:
 /// `None` where the body doesn't read as the copy's `Problem`, or the answer's `Retry-After` is no
-/// number of seconds.
+/// number of seconds ([`seconds`]), as one that the answer has twice ([`field`]).
 fn refusal(status: u16, headers: &HeaderMap, body: &[u8]) -> Option<Refusal> {
-    let problem: Problem = serde_json::from_slice(body).ok()?;
-    let retry_after = match headers.get(RETRY_AFTER) {
+    let problem: Problem = contract::from_json(body).ok()?;
+    let retry_after = match field(headers, &RETRY_AFTER)? {
         None => None,
-        Some(value) => Some(value.to_str().ok()?.trim().parse::<u64>().ok()?),
+        Some(text) => Some(seconds(text)?),
     };
     Some(Refusal {
         status,
@@ -139,7 +190,7 @@ fn refusal(status: u16, headers: &HeaderMap, body: &[u8]) -> Option<Refusal> {
         errors: problem.errors.map(|errors| {
             errors
                 .into_iter()
-                .map(|error| FieldRefusal {
+                .map(|error| FieldError {
                     field: error.field,
                     code: error.code,
                 })

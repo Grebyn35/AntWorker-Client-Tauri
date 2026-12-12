@@ -24,7 +24,7 @@ The copy of the contract, `contract/openapi.json`, is the contract of an API tha
 
 The file that `just contract` takes is the contract of a release of the API, as the release's tag holds it, and not that of a commit between two releases: the copy is the AntWorker API's `openapi.json` at its tag `v0.1.0-rc.13`.
 
-`check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. Which forms of the copy the task makes types from, and what a type checks of a value, `xtask/src/types.rs` says: the task fails on a form that it doesn't read, and names where the form stands in the copy.
+`check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. Which forms of the copy the task makes types from, which keys of it the task passes over, and what a type checks of a value, `xtask/src/types.rs` says: the task fails on each other form, and names where the form stands in the copy.
 
 ## The checks
 
@@ -69,7 +69,7 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 
 `just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). An API answers there where it runs on the same machine at that address, and serves the contract of the copy, such as one built from the release of the API that the copy is from ([The copy of the contract](#the-copy-of-the-contract)). The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
 
-An API at another address, such as a product's API on a server of its own, is named in `plugins.shell.api` of `src-tauri/tauri.conf.json`, which `just api-address` leaves as it is (OPS-08). A development build sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other ([the `shell` spec](../spec/shell.md#design)).
+`just api-address` leaves that address as it is (OPS-08). A build of Cargo's profile `debug`, such as `just dev`'s, sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other ([the `shell` spec](../spec/shell.md#design)).
 
 ## What CI runs
 

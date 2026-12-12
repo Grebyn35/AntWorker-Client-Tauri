@@ -7,8 +7,8 @@ use super::model::{Schema, Shape};
 use super::{Model, Unread};
 
 /// The fields that hold a secret, the session's tokens and the device tokens, by their names.
-/// Their type in the shell is `Secret`, the window's types lack them, and the shell writes one
-/// only into the body of a request that it sends the API.
+/// Their type in the shell is `Secret`, which of the shell's types only that of a request's body
+/// writes, and the window's types lack them.
 pub const SECRETS: [&str; 4] = [
     "access_token",
     "refresh_token",
@@ -45,7 +45,8 @@ impl Sides {
     ///
     /// Fails on a schema that both a request's body and an answer reach, and that holds a field
     /// of [`SECRETS`] or [`DEVICE`], which would be the window's on one side and not on the
-    /// other.
+    /// other, or that is closed ([`super::model::Named::closed`]), whose type refuses a field
+    /// more in a request and passes over one in an answer (ARCH-07).
     pub fn of(model: &Model) -> Result<Self, Unread> {
         let mut requests = BTreeSet::new();
         let mut answers = BTreeSet::new();
@@ -60,21 +61,26 @@ impl Sides {
         for frame in &model.frames {
             reach(model, &Shape::Schema(frame.payload.clone()), &mut answers);
         }
-        let both = requests.intersection(&answers).find(|name| {
-            model.schemas.iter().any(|named| {
-                named.name == **name
-                    && matches!(&named.schema, Schema::Object(fields) if fields.iter().any(|field| {
-                        SECRETS.contains(&field.name.as_str()) || DEVICE.contains(&field.name.as_str())
-                    }))
-            })
-        });
-        match both {
-            Some(name) => Err(Unread::at(
-                &format!("/components/schemas/{name}"),
-                "is a request's body and an answer's, and holds a field that the shell alone holds",
-            )),
-            None => Ok(Self { requests, answers }),
+        for named in &model.schemas {
+            if !requests.contains(&named.name) || !answers.contains(&named.name) {
+                continue;
+            }
+            let held = matches!(&named.schema, Schema::Object(fields) if fields.iter().any(|field| {
+                SECRETS.contains(&field.name.as_str()) || DEVICE.contains(&field.name.as_str())
+            }));
+            let why = if held {
+                "holds a field that the shell alone holds"
+            } else if named.closed {
+                "takes no field that it doesn't name, which one type can't hold for both"
+            } else {
+                continue;
+            };
+            return Err(Unread::at(
+                &format!("/components/schemas/{}", named.name),
+                format!("is a request's body and an answer's, and {why}"),
+            ));
         }
+        Ok(Self { requests, answers })
     }
 
     /// What the field `field` of the schema `schema` is to the window.

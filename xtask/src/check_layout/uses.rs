@@ -22,7 +22,9 @@ const TAURI_PACKAGES: &str = "@tauri-apps/";
 /// - (ARCH-01) on each import of a file of [`WINDOW`] but [`BRIDGE`] whose specifier starts with
 ///   [`TAURI_PACKAGES`];
 /// - (ARCH-10) on each relative import of the window's composition file, [`WINDOW`]
-///   [`WINDOW_FILE`], that is not `./<area>` or `./<area>/index`; on each relative import of a
+///   [`WINDOW_FILE`], that is not `./<area>` or `./<area>/index`, nor `./contract` or
+///   `./contract/index`, which reach the directory of [`types::TYPESCRIPT_DIR`], the types that
+///   are made from the copy of the contract; on each relative import of a
 ///   file of `src/<area>/` that leads into the directory `src/<other>/` of another, other than to
 ///   `src/<other>` or `src/<other>/index`; and on each `pub mod`, or `pub(...) mod`, in an area's
 ///   index file of the shell, `src-tauri/src/<area>/mod.rs`, so that the compiler refuses code
@@ -141,11 +143,15 @@ fn window_file(
             let area = specifier
                 .strip_prefix("./")
                 .map(|rest| rest.strip_suffix("/index").unwrap_or(rest));
-            if !area.is_some_and(|area| areas.iter().any(|known| known == area)) {
+            let is_area = area.is_some_and(|area| {
+                areas.iter().any(|known| known == area)
+                    || format!("{WINDOW}{area}/") == types::TYPESCRIPT_DIR
+            });
+            if !is_area {
                 failures.push(Failure::at(
                     path,
                     line,
-                    format!("imports `{specifier}`: the composition file imports an area as `./<area>` (ARCH-10)"),
+                    format!("imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"),
                 ));
             }
             continue;

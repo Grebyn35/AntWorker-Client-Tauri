@@ -13,9 +13,8 @@ pub fn frames(frames: &[Frame]) -> String {
 //! its data holds.
 
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use super::schemas;
+use super::{Uuid, schemas};
 
 /// A frame of the stream: each schema that the schema `Frame` of the copy refers to, by the name
 /// of its event.
@@ -113,6 +112,8 @@ pub struct Operation {
     /// Each media type of the body of an answer of [`Operation::successes`], with its status: none
     /// for an answer that has no body.
     pub media: &'static [(u16, &'static str)],
+    /// Each status of [`Operation::successes`] whose answer documents the header `ETag`.
+    pub etags: &'static [u16],
     /// Each code of a problem that it answers, with the problem's status.
     pub refusals: &'static [(u16, &'static str)],
 }
@@ -148,6 +149,12 @@ pub const OPERATIONS: [Operation; {}] = [
             .iter()
             .flat_map(|body| body.media.iter().map(|kind| vec![format!("\"{kind}\"")]))
             .collect();
+        let etags: Vec<Vec<String>> = operation
+            .successes
+            .iter()
+            .filter(|success| success.etag)
+            .map(|success| vec![success.status.to_string()])
+            .collect();
         let refusals: Vec<Vec<String>> = operation
             .refusals
             .iter()
@@ -160,7 +167,7 @@ pub const OPERATIONS: [Operation; {}] = [
         path: \"{}\",
         access: OperationAccess::{},
         idempotency_key: {},
-{}{}{}{}    }},
+{}{}{}{}{}    }},
 ",
             operation.name,
             method_name(operation.method),
@@ -170,6 +177,7 @@ pub const OPERATIONS: [Operation; {}] = [
             list("body", &body),
             list("successes", &successes),
             list("media", &media),
+            list("etags", &etags),
             list("refusals", &refusals),
         ));
     }

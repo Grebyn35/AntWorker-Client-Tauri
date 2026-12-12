@@ -242,6 +242,7 @@ fn received(method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> 
         method: method.to_owned(),
         path: path.to_owned(),
         query: Vec::new(),
+        sent_query: Vec::new(),
         headers: headers
             .iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))

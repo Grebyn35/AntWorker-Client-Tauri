@@ -21,8 +21,8 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # secrets that the shell keeps the session's tokens in (SEC-01). No feature of its cryptography,
 # since the shell's session is `plain`, as the `shell` spec's Design says.
 dbus-secret-service = { version = "4.2.0", default-features = false }
-# The entries of the store of secrets on Windows and macOS, which the stores of those systems
-# below give (SEC-01).
+# The entries of the store of secrets on Windows and macOS, which `windows-native-keyring-store`
+# and `apple-native-keyring-store` give (SEC-01).
 keyring-core = { version = "1.1.0", default-features = false }
 # A number from the system's generator of random numbers, which picks the sender's wait between
 # the tries of a request (SHELL-037). `uuid` already takes it for an ID of version 4.
@@ -66,7 +66,8 @@ tempfile = { version = "3.27.0", default-features = false, features = ["getrando
 time = { version = "0.3.55", default-features = false, features = ["std"] }
 tokio = { version = "1.54.1", default-features = false }
 # Reads an API's address as the app does, through tauri's `Url`, for the task that sets it
-# (OPS-08).
+# (OPS-08) and for the build's check of it, and writes each value of a request's query, through
+# its writer of `application/x-www-form-urlencoded`, for the sender (SEC-17).
 url = { version = "2.5.9", default-features = false, features = ["std"] }
 # Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09).
 uuid = { version = "1.29.3", default-features = false, features = ["serde", "std"] }

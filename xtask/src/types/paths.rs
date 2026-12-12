@@ -4,7 +4,7 @@
 use serde_json::{Map, Value};
 
 use super::model::{self, SCHEMAS, Shape};
-use super::{Unread, request};
+use super::{Unread, answers, request};
 
 /// The keys of a path of the copy that are operations, each with the method that it names.
 pub const METHODS: [(&str, Method); 5] = [
@@ -17,6 +17,24 @@ pub const METHODS: [(&str, Method); 5] = [
 
 /// The values of an operation's `x-access`.
 pub const ACCESS: [&str; 4] = ["public", "user", "workspace", "superadmin"];
+
+/// The keys of an operation that the types read, `x-access`, `x-permission`, `parameters`,
+/// `requestBody` and `responses`, and those that they pass over: its words for humans, `summary`,
+/// `description` and `tags`, its `operationId`, and its `security`, the schemes by which the API
+/// takes a request's credentials, of which the shell sends the access token where `x-access`
+/// says (SHELL-028).
+const OPERATION: [&str; 10] = [
+    "x-access",
+    "x-permission",
+    "parameters",
+    "requestBody",
+    "responses",
+    "summary",
+    "description",
+    "tags",
+    "operationId",
+    "security",
+];
 
 /// A frame of the stream: a schema of `components.schemas` with an `x-event`.
 pub struct Frame {
@@ -134,6 +152,8 @@ pub struct Success {
     pub media: Vec<String>,
     /// Where its body has one media type, [`JSON`], the shape of its schema.
     pub json: Option<Shape>,
+    /// Whether it documents the header `ETag` ([`answers::ETAG`]).
+    pub etag: bool,
 }
 
 /// A method of an operation.
@@ -271,12 +291,10 @@ fn without(schema: &Value, key: &str) -> Value {
 }
 
 /// Reads each operation: each key of [`METHODS`] under each path of `paths`, with its
-/// `x-access`, its `x-permission` where it has one, its parameters ([`request::parameters`]), the body of
-/// its request ([`request::body`]), and its answers: each answer of a status under 400 as a success, with
-/// the media types of its body, the schema of each of which that is [`JSON`] [`model::shape`]
-/// reads, and each of 400 or more as the codes that its problem's `allOf` gives, as the `enum` of
-/// `code` beside a reference to `Problem`. An operation that the window sends
-/// ([`Operation::window`]) holds no header parameter but [`IF_MATCH`] and [`SENDERS_HEADERS`].
+/// `x-access`, its `x-permission` where it has one, its parameters ([`request::parameters`]),
+/// the body of its request ([`request::body`]), and its answers ([`answers::read`]), and with no
+/// key but those of [`OPERATION`]. An operation that the window sends ([`Operation::window`])
+/// holds no header parameter but [`IF_MATCH`] and [`SENDERS_HEADERS`].
 ///
 /// # Errors
 ///
@@ -322,6 +340,13 @@ fn operation(
     operation: &Value,
     at: &str,
 ) -> Result<Operation, Unread> {
+    let keys = model::object(Some(operation), at)?;
+    if let Some(key) = keys.keys().find(|key| !OPERATION.contains(&key.as_str())) {
+        return Err(Unread::at(
+            at,
+            format!("holds `{key}`, which no type is made from"),
+        ));
+    }
     let access = operation
         .get("x-access")
         .and_then(Value::as_str)
@@ -336,40 +361,10 @@ fn operation(
                 .to_owned(),
         ),
     };
-    let answers = model::object(operation.get("responses"), &format!("{at}/responses"))?;
-    let mut successes = Vec::new();
-    let mut refusals = Vec::new();
-    for (status, answer) in answers {
-        let answer_at = format!("{at}/responses/{status}");
-        let code: u16 = status
-            .parse()
-            .ok()
-            .filter(|code| (100..600).contains(code))
-            .ok_or_else(|| Unread::at(&answer_at, "is no status"))?;
-        let answer = match answer.get("$ref").and_then(Value::as_str) {
-            Some(target) => target
-                .strip_prefix("#/components/responses/")
-                .and_then(|name| contract.pointer(&format!("/components/responses/{name}")))
-                .ok_or_else(|| {
-                    Unread::at(&answer_at, "refers to no answer of `components.responses`")
-                })?,
-            None => answer,
-        };
-        if code < 400 {
-            let (media, json) = media(answer, &answer_at)?;
-            successes.push(Success {
-                status: code,
-                media,
-                json,
-            });
-        } else {
-            refusals.extend(
-                problem(answer, &answer_at)?
-                    .into_iter()
-                    .map(|refused| (code, refused)),
-            );
-        }
-    }
+    let answers::Answers {
+        successes,
+        refusals,
+    } = answers::read(contract, operation, at)?;
     let read = Operation {
         name: format!("{} {path}", key.to_uppercase()),
         method,
@@ -396,68 +391,4 @@ fn operation(
         )),
         _ => Ok(read),
     }
-}
-
-/// The media types of the body of the answer at `at`, which is no problem, and where its one
-/// media type is [`JSON`], the shape of its schema.
-fn media(answer: &Value, at: &str) -> Result<(Vec<String>, Option<Shape>), Unread> {
-    let Some(content) = answer.get("content") else {
-        return Ok((Vec::new(), None));
-    };
-    let content = model::object(Some(content), &format!("{at}/content"))?;
-    if content.is_empty() {
-        return Err(Unread::at(at, "has a `content` of no media type"));
-    }
-    let mut json = None;
-    if let Some(schema) = content.get(JSON) {
-        let schema_at = format!("{at}/content/application~1json/schema");
-        json = Some(model::shape(
-            schema.get("schema").unwrap_or(&Value::Null),
-            &schema_at,
-        )?);
-    }
-    Ok((
-        content.keys().cloned().collect(),
-        json.filter(|_| content.len() == 1),
-    ))
-}
-
-/// The codes of the problem that the answer at `at` gives: its one media type is
-/// `application/problem+json`, whose schema is an `allOf` of a reference to `Problem` and an
-/// object whose `code` is an `enum`.
-fn problem(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
-    let unread = || {
-        Unread::at(
-            at,
-            "is no problem of `allOf` a reference to `Problem` and a `code` of an `enum`",
-        )
-    };
-    let content = answer
-        .get("content")
-        .and_then(Value::as_object)
-        .ok_or_else(unread)?;
-    let schema = match content.iter().collect::<Vec<_>>().as_slice() {
-        [(kind, media)] if *kind == "application/problem+json" => {
-            media.get("schema").ok_or_else(unread)?
-        }
-        _ => return Err(unread()),
-    };
-    let members = schema
-        .get("allOf")
-        .and_then(Value::as_array)
-        .ok_or_else(unread)?;
-    let problem = serde_json::json!({ "$ref": format!("{SCHEMAS}Problem") });
-    let codes = match members.as_slice() {
-        [first, second] if *first == problem => second.pointer("/properties/code/enum"),
-        _ => None,
-    };
-    codes
-        .and_then(Value::as_array)
-        .and_then(|codes| {
-            codes
-                .iter()
-                .map(|code| code.as_str().map(str::to_owned))
-                .collect()
-        })
-        .ok_or_else(unread)
 }

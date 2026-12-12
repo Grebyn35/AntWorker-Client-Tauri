@@ -6,6 +6,7 @@
 
 import { recordUncaughtErrors, write } from './logger';
 
+export type { FieldError, SendFailure } from './bridge';
 export { send } from './bridge';
 export { showUpdateLine } from './update_line';
 

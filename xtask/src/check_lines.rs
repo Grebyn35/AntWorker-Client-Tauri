@@ -22,7 +22,8 @@ const ENDINGS: [&str; 4] = [".rs", ".ts", ".tsx", ".css"];
 /// [`FILES`], and each file whose name ends with one of [`ENDINGS`] under one of [`DIRS`], as
 /// [`walk::files`] finds them, that can't be read or has [`LINES`] lines or more. It reads no
 /// file of the types that are made from the copy of the contract, under [`types::RUST_DIR`] or
-/// [`types::TYPESCRIPT_DIR`], which a tool generates and no rule of CODE holds. A line is what
+/// [`types::TYPESCRIPT_DIR`], which a tool generates, and which no rule of code.md holds but
+/// CODE-02 and CODE-04. A line is what
 /// ends with a line feed, and the text after the last line feed where there is any: a file of 499
 /// lines that ends with a line feed passes, and one of 499 lines and a 500th without one fails.
 pub fn check(root: &Path) -> Vec<Failure> {

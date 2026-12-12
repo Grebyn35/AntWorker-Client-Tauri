@@ -15,7 +15,7 @@ use crate::shell::failure::FailureKind;
 use crate::shell::log::Log;
 
 /// The device store's file, in the directory of the app's data.
-pub const DEVICE_STORE: &str = "device.json";
+const DEVICE_STORE: &str = "device.json";
 
 /// The most characters of a device's name that the copy of the contract takes, `maxLength` of
 /// `DeviceName`.

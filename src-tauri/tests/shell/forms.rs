@@ -1,0 +1,219 @@
+//! What the shell sends of the forms that the copy gives a request, and what it reads of the forms
+//! that the copy gives an answer: a list of the query, a field that the copy doesn't take, a UUID,
+//! an answer's `ETag` and `Retry-After`, and a body that is a list where the copy gives an object.
+
+use serde_json::{Value, json};
+use test_support::Reply;
+
+use crate::support::{CHANGE_ROLE, MEMBERS, USER, WORKSPACE, change_role, member, started};
+
+const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
+
+/// The window's request of [`MEMBERS`].
+fn members() -> Value {
+    json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } })
+}
+
+#[test]
+fn shell_020_a_list_of_the_query_is_its_values_apart_by_commas() {
+    let started = started();
+    started.api.reply(
+        AUDIT,
+        Reply::json(200, &json!({ "items": [], "next_cursor": null })),
+    );
+    let audit = |action: Value| {
+        json!({
+            "operation": AUDIT,
+            "path": { "workspace_id": WORKSPACE },
+            "query": { "action": action },
+        })
+    };
+
+    for action in [
+        json!(["member.removed", "member.role_changed"]),
+        json!(["member.removed"]),
+    ] {
+        started.send(audit(action)).expect("the request succeeds");
+    }
+
+    let requests = started.api.requests();
+    let lists: Vec<Option<Vec<String>>> = requests.iter().map(|r| r.list("action")).collect();
+    let list = |values: &[&str]| Some(values.iter().map(|value| (*value).to_owned()).collect());
+    assert_eq!(
+        lists,
+        [
+            list(&["member.removed", "member.role_changed"]),
+            list(&["member.removed"]),
+        ]
+    );
+    assert_eq!(
+        requests[0].sent_query,
+        [(
+            "action".to_owned(),
+            "member.removed,member.role_changed".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn shell_020_an_answer_gives_the_window_its_etag_where_the_copy_documents_one() {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for etag in [Some("\"8\""), Some("W/\"8\""), Some("\"\""), None] {
+        let mut reply = Reply::json(200, &member());
+        if let Some(etag) = etag {
+            reply = reply.header("ETag", etag);
+        }
+        started.api.reply(CHANGE_ROLE, reply);
+        answers.push(started.send(change_role("admin")));
+    }
+    let page = json!({ "items": [member()], "next_cursor": null });
+    started
+        .api
+        .reply(MEMBERS, Reply::json(200, &page).header("ETag", "\"8\""));
+    let undocumented = started.send(members());
+
+    let answer = |etag: Option<&str>| {
+        let mut answer = json!({ "operation": CHANGE_ROLE, "status": 200, "body": member() });
+        if let Some(etag) = etag {
+            answer["etag"] = json!(etag);
+        }
+        Ok(answer)
+    };
+    assert_eq!(
+        answers,
+        [
+            answer(Some("\"8\"")),
+            answer(Some("W/\"8\"")),
+            answer(Some("\"\"")),
+            answer(None)
+        ]
+    );
+    assert_eq!(
+        undocumented,
+        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page }))
+    );
+}
+
+#[test]
+fn shell_021_a_field_that_the_operation_doesnt_take_in_its_body_path_or_query_sends_nothing() {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let mut in_body = change_role("admin");
+    in_body["body"]["level"] = json!(2);
+    let mut in_path = change_role("admin");
+    in_path["path"]["team_id"] = json!(WORKSPACE);
+    let mut in_query = members();
+    in_query["query"] = json!({ "limit": 2, "sort": "name" });
+
+    for request in [in_body, in_path, in_query] {
+        assert!(started.send(request.clone()).is_err(), "{request}");
+    }
+
+    assert!(started.api.requests().is_empty());
+}
+
+#[test]
+fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let simple = USER.replace('-', "");
+
+    for user in [simple, format!("{{{USER}}}"), format!("urn:uuid:{USER}")] {
+        let mut request = change_role("admin");
+        request["path"]["user_id"] = json!(user);
+        assert!(started.send(request.clone()).is_err(), "{request}");
+    }
+
+    assert!(started.api.requests().is_empty());
+}
+
+#[test]
+fn shell_023_an_etag_that_is_no_entity_tag_is_undocumented() {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for etags in [
+        &["8"][..],
+        &["\"8"],
+        &["W/8"],
+        &["w/\"8\""],
+        &["\"a b\""],
+        &["\"a\"b\""],
+        &["\"8\", \"9\""],
+        &["\"é\""],
+        &["\"8\"", "\"8\""],
+    ] {
+        let mut reply = Reply::json(200, &member());
+        for etag in etags {
+            reply = reply.header("ETag", etag);
+        }
+        started.api.reply(CHANGE_ROLE, reply);
+        answers.push(started.send(change_role("admin")));
+    }
+
+    assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 9]);
+}
+
+#[test]
+fn shell_023_a_retry_after_that_is_no_number_of_seconds_is_undocumented() {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for waits in [&["+30"][..], &["30", "30"], &["30s"], &[""]] {
+        let mut reply = Reply::problem(429, "request.rate_limited", &json!({}));
+        for wait in waits {
+            reply = reply.header("Retry-After", wait);
+        }
+        started.api.reply(CHANGE_ROLE, reply);
+        answers.push(started.send(change_role("admin")));
+    }
+
+    assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 4]);
+}
+
+#[test]
+fn shell_023_a_body_that_is_a_list_where_the_copy_gives_an_object_is_undocumented() {
+    let started = started();
+    let listed = json!([
+        "https://example.com/ada.png",
+        "ada@example.com",
+        "2026-12-01T10:00:00Z",
+        "Ada",
+        "admin",
+        USER
+    ]);
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::undocumented(200, "application/json", listed.to_string().into_bytes()),
+    );
+    let whole = started.send(change_role("admin"));
+    let page = json!({ "items": [listed], "next_cursor": null });
+    started.api.reply(
+        MEMBERS,
+        Reply::undocumented(200, "application/json", page.to_string().into_bytes()),
+    );
+    let inside = started.send(members());
+
+    assert_eq!(whole, Err(json!({ "kind": "undocumented" })));
+    assert_eq!(inside, Err(json!({ "kind": "undocumented" })));
+}
+
+#[test]
+fn shell_023_a_uuid_in_another_form_than_rfc_9562s_text_is_undocumented() {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for user in [USER.replace('-', ""), format!("{{{USER}}}")] {
+        let mut body = member();
+        body["user_id"] = json!(user);
+        started.api.reply(
+            CHANGE_ROLE,
+            Reply::undocumented(200, "application/json", body.to_string().into_bytes()),
+        );
+        answers.push(started.send(change_role("admin")));
+    }
+
+    assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 2]);
+}

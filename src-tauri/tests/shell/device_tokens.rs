@@ -412,6 +412,7 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
         format!(r#"[{{"user_id":"{ADA}","device_token":"D1","email":"ada@example.com"}}]"#),
         format!(r#"[{{"user_id":"{ADA}"}}]"#),
         r#"[{"user_id":"ada","device_token":"D1"}]"#.to_owned(),
+        format!(r#"[{{"user_id":"{{{ADA}}}","device_token":"D1"}}]"#),
         format!(r#"[{{"user_id":"{ADA}","device_token":7}}]"#),
         format!(
             r#"[{{"user_id":"{ADA}","device_token":"{}"}}]"#,

@@ -90,7 +90,7 @@ fn arch_10_the_window_composition_file_imports_areas_alone() {
     );
     let message = |specifier: &str| {
         format!(
-            "imports `{specifier}`: the composition file imports an area as `./<area>` (ARCH-10)"
+            "imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"
         )
     };
     assert_failures(
@@ -100,6 +100,27 @@ fn arch_10_the_window_composition_file_imports_areas_alone() {
             &format!("src/main.ts:4: {}", message("./styles.css")),
             &format!("src/main.ts:5: {}", message("../vite.config")),
             &format!("src/main.ts:6: {}", message("./gone")),
+        ],
+    );
+}
+
+#[test]
+fn arch_10_the_window_composition_file_imports_the_types_through_their_index_file() {
+    let tree = laid_out();
+    tree.write(
+        "src/main.ts",
+        "import type { A } from './contract';\nimport type { B } from './contract/index';\nimport type { C } from './contract/schemas';\nimport type { D } from './contracts';\n",
+    );
+    let message = |specifier: &str| {
+        format!(
+            "imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"
+        )
+    };
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &format!("src/main.ts:3: {}", message("./contract/schemas")),
+            &format!("src/main.ts:4: {}", message("./contracts")),
         ],
     );
 }

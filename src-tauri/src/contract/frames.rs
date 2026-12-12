@@ -3,9 +3,8 @@
 //! its data holds.
 
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use super::schemas;
+use super::{Uuid, schemas};
 
 /// A frame of the stream: each schema that the schema `Frame` of the copy refers to, by the name
 /// of its event.

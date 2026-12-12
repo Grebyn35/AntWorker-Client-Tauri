@@ -26,6 +26,7 @@ use rustls_platform_verifier::BuilderVerifierExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime, Url};
+use url::form_urlencoded;
 use zeroize::Zeroizing;
 
 use super::device::Device;
@@ -38,7 +39,6 @@ use crate::contract::requests::{AnswerBody, OperationRequest};
 use answer::{Refusal, Unread};
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
-pub use installation::DEVICE_STORE;
 use installation::Installation;
 use session::Session;
 use store::Store;
@@ -63,20 +63,24 @@ pub struct Settings {
     pub api: Url,
 }
 
-/// An answer that is no problem, as the window gets it: the operation's name, the status, and
-/// the body that the copy of the contract documents for the status (ARCH-05).
+/// An answer that is no problem, as the window gets it: the operation's name, the status, the
+/// body that the copy of the contract documents for the status (ARCH-05), and the entity tag of
+/// the answer's `ETag`, where the copy documents that header for the status and the answer
+/// carries one (ARCH-13).
 #[derive(Debug, Clone, Serialize)]
 pub struct OperationAnswer {
     operation: &'static str,
     status: u16,
     body: AnswerBody,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    etag: Option<String>,
 }
 
 /// How a request that the window sent ends where it doesn't succeed (ARCH-05).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SendFailure {
-    /// An answer whose body is a problem.
+    /// An answer of 400 or more whose body is a problem (ARCH-05).
     Refusal(Refusal),
     /// No answer: the request's last try reached no API, or got no answer, or its answer didn't
     /// end within [`ANSWER_WAIT`].
@@ -226,7 +230,7 @@ impl Sender {
         fields: Option<&DeviceFields>,
         key: Option<&str>,
     ) -> Result<answer::Answered, NoAnswer> {
-        let url = url(&self.address, operation, parts);
+        let url = url(&self.address, operation, parts)?;
         let body = self.body(operation, request, parts, fields)?;
         let mut request = self.client.request(method(operation.method), url);
         if let (Some(media), Some(body)) = (operation.body.first(), body) {
@@ -292,39 +296,69 @@ fn parts(request: &OperationRequest) -> Option<(&'static Operation, Value)> {
 }
 
 /// The address of the request of `operation` whose parts are `parts`: `address`, the path of
-/// `operation` with each parameter of the path in its place, and each parameter of the query
-/// that has a value, each written by `url`'s writer of its place (SEC-17).
-fn url(address: &Url, operation: &Operation, parts: &Value) -> Url {
+/// `operation` with each parameter of the path in its place, each written by `url`'s writer of a
+/// part of a path, and after the query that `address` holds, where it holds one, the pairs of
+/// [`query`] (SEC-17).
+///
+/// # Errors
+///
+/// Fails, with the kind [`Unanswered::Address`], where `address` can hold no path, as one of
+/// `data:` can't.
+fn url(address: &Url, operation: &Operation, parts: &Value) -> Result<Url, FailureKind> {
     let mut url = address.clone();
-    if let Ok(mut segments) = url.path_segments_mut() {
-        segments.pop_if_empty();
-        for segment in operation.path.trim_start_matches('/').split('/') {
-            match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-                Some(name) => segments.push(&text(&parts["path"][name])),
-                None => segments.push(segment),
-            };
-        }
+    let mut segments = url
+        .path_segments_mut()
+        .map_err(|()| FailureKind::of(&Unanswered::Address))?;
+    segments.pop_if_empty();
+    for segment in operation.path.trim_start_matches('/').split('/') {
+        match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+            Some(name) => segments.push(&text(&parts["path"][name])),
+            None => segments.push(segment),
+        };
     }
-    let query: Vec<(&String, &Value)> = parts
-        .get("query")
-        .and_then(Value::as_object)
-        .map(|query| query.iter().filter(|(_, value)| !value.is_null()).collect())
-        .unwrap_or_default();
-    if !query.is_empty() {
-        let mut pairs = url.query_pairs_mut();
-        for (name, value) in query {
-            pairs.append_pair(name, &text(value));
-        }
+    drop(segments);
+    if let Some(pairs) = query(parts) {
+        let query = match url.query() {
+            Some(held) if !held.is_empty() => format!("{held}&{pairs}"),
+            _ => pairs,
+        };
+        url.set_query(Some(&query));
     }
-    url
+    Ok(url)
 }
 
-/// `value`, a parameter's value, as the text of the URL: a list's values apart by commas, as a
-/// query's parameter of the `style` `form` without `explode` takes them.
+/// The pairs of the parameters of `parts`' query that have a value, apart by `&`: each the
+/// parameter's name, `=`, and its value's text, each written by the writer of
+/// `application/x-www-form-urlencoded`, which writes a comma as `%2C`, and for a list the text of
+/// each of its values, each so written, apart by commas, as a query's parameter of the `style`
+/// `form` without `explode` takes them. `None` where no parameter has a value.
+fn query(parts: &Value) -> Option<String> {
+    let written = |text: &str| form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>();
+    let pairs: Vec<String> = parts
+        .get("query")
+        .and_then(Value::as_object)?
+        .iter()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(name, value)| {
+            let value = match value {
+                Value::Array(values) => values
+                    .iter()
+                    .map(|value| written(&text(value)))
+                    .collect::<Vec<_>>()
+                    .join(","),
+                other => written(&text(other)),
+            };
+            format!("{}={value}", written(name))
+        })
+        .collect();
+    (!pairs.is_empty()).then(|| pairs.join("&"))
+}
+
+/// `value`, the value of a parameter or of one of a list's values, as its text: a text as it is,
+/// and any other value as JSON writes it, as a number.
 fn text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
-        Value::Array(values) => values.iter().map(text).collect::<Vec<_>>().join(","),
         other => other.to_string(),
     }
 }
@@ -369,6 +403,8 @@ impl From<FailureKind> for NoAnswer {
 /// How a try got no answer, which is the kind of its failure that the log names.
 #[derive(Debug)]
 enum Unanswered {
+    /// The API's address can hold no path, as one of `data:` can't.
+    Address,
     /// No connection to the API.
     Connect,
     /// The request, or the reading of its answer, failed on its way.

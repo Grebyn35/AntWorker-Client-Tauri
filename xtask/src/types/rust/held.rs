@@ -5,11 +5,17 @@ use crate::types::Unread;
 use crate::types::held::Held;
 use crate::types::model::{Field, Shape};
 
+/// The attribute of a field of a request's body that the shell alone holds: what the window gives
+/// for it is read as `None`, which a type that refuses a field that it doesn't name would refuse
+/// otherwise, as serde does a field that it skips.
+const PASSED_OVER: &str = "#[serde(default, deserialize_with = \"super::passed_over\")]";
+
 /// The attributes of `field`, whose shape is `nullable`, each on a line of its own. A field that
 /// the window's types hold reads and writes as its object requires it, and as it may be `null`.
 /// A secret in an answer is read so, and never written: the shell gives the window no secret
-/// (SEC-02). A secret, or a field of the device, in the body of a request is never read, so the
-/// window can't give it, and a secret there is written through `expose`.
+/// (SEC-02). A secret, or a field of the device, in the body of a request is read as `None`
+/// through `passed_over`, whatever the window gives for it, so the window can't give it, and a
+/// secret there is written through `expose`.
 ///
 /// # Errors
 ///
@@ -37,13 +43,12 @@ pub fn attributes(
                 field.name
             ),
         )),
-        (Held::Secret, true) => Ok(line(
-            "#[serde(skip_deserializing, serialize_with = \"super::expose\")]",
-        ) + &line(
-            "#[serde(skip_serializing_if = \"Option::is_none\")]",
-        )),
-        (Held::Device, true) => Ok(line("#[serde(skip_deserializing)]")
+        (Held::Secret, true) => Ok(line(PASSED_OVER)
+            + &line("#[serde(serialize_with = \"super::expose\")]")
             + &line("#[serde(skip_serializing_if = \"Option::is_none\")]")),
+        (Held::Device, true) => {
+            Ok(line(PASSED_OVER) + &line("#[serde(skip_serializing_if = \"Option::is_none\")]"))
+        }
         (Held::Secret | Held::Device, false) => {
             let read = read
                 .replace(", skip_serializing_if = \"Option::is_none\"", "")

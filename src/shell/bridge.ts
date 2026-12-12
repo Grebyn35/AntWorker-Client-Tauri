@@ -46,15 +46,16 @@ export function region(): Promise<string | null> {
   return invoke<string | null>('plugin:shell|region');
 }
 
-/** A field of a request that the API refused: its JSON Pointer, and why it failed. */
-export interface FieldRefusal {
+/** A field error of a refusal: the JSON Pointer of the field that the API refused, and why. */
+export interface FieldError {
   readonly field: string;
   readonly code: string;
 }
 
 /**
- * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, whose
- * body was a problem, no answer, or an answer that the copy of the contract doesn't document.
+ * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, an
+ * answer of 400 or more whose body was a problem, no answer, or an answer that the copy of the
+ * contract doesn't document.
  */
 export type SendFailure =
   | {
@@ -62,7 +63,7 @@ export type SendFailure =
       readonly status: number;
       readonly code: string;
       readonly trace_id: string;
-      readonly errors?: readonly FieldRefusal[];
+      readonly errors?: readonly FieldError[];
       readonly retry_after?: number;
     }
   | { readonly kind: 'no_answer' }
@@ -70,8 +71,10 @@ export type SendFailure =
 
 /**
  * Asks the shell to send `request`, a request of an operation of the copy of the contract
- * (ARCH-04). Resolves with the answer that the copy documents, and rejects with a
- * {@link SendFailure} otherwise.
+ * (ARCH-04). Resolves with the answer that the copy documents. Rejects with a
+ * {@link SendFailure} where the request ends otherwise (ARCH-05), and with a text of Tauri's own
+ * where `request` doesn't parse into the shell's type of the operation's request, of which the
+ * shell then sends nothing (SHELL-021, ARCH-15).
  */
 export function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
   return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });

@@ -1,6 +1,9 @@
 //! Builds what Tauri generates for the shell: the context, and a permission for each command, and
 //! fails where the build's settings name no API's address that the build may send to.
 
+#[path = "build/address.rs"]
+mod address;
+
 use tauri_build::{Attributes, InlinedPlugin};
 
 /// The commands of the `shell` area, each of which gets a permission of its own (SEC-04).
@@ -30,10 +33,10 @@ fn main() {
 }
 
 /// Fails, with why, where the build's settings name no API's address as `plugins.shell.api`,
-/// or where they name one that is not `https://`, but for `http://` on `127.0.0.1`, `[::1]` or
-/// `localhost` in a build of Cargo's profile `debug`, which a development build is. The settings
-/// are `tauri.conf.json` with `TAURI_CONFIG`, which Tauri's command line gives the settings of
-/// `--config` in, merged into them as a JSON Merge Patch, as Tauri's build reads them.
+/// where `url` reads no address of what they name, and where [`address::check`] fails on the
+/// address, which lets a build of Cargo's profile `debug` name `http` on a loopback address. The
+/// settings are `tauri.conf.json` with `TAURI_CONFIG`, which Tauri's command line gives the
+/// settings of `--config` in, merged into them as a JSON Merge Patch, as Tauri's build reads them.
 fn api_address() -> Result<(), String> {
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
@@ -48,25 +51,13 @@ fn api_address() -> Result<(), String> {
     if let Ok(more) = std::env::var("TAURI_CONFIG") {
         merge(&mut settings, &read(&more)?);
     }
-    let address = settings
+    let text = settings
         .pointer("/plugins/shell/api")
         .and_then(serde_json::Value::as_str)
         .ok_or("the build's settings name no API's address as `plugins.shell.api`")?;
-    let development = std::env::var("PROFILE").as_deref() == Ok("debug");
-    let loopback = ["http://127.0.0.1", "http://[::1]", "http://localhost"]
-        .iter()
-        .any(|start| {
-            address
-                .strip_prefix(start)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))
-        });
-    if address.starts_with("https://") || (development && loopback) {
-        Ok(())
-    } else {
-        Err(format!(
-            "the API's address `{address}` is no `https://` address, which a build needs, but a development build, which may name `http://` on a loopback address"
-        ))
-    }
+    let address = url::Url::parse(text)
+        .map_err(|error| format!("the API's address `{text}` is no address: {error}"))?;
+    address::check(&address, std::env::var("PROFILE").as_deref() == Ok("debug"))
 }
 
 /// Merges `patch` into `settings`, as a JSON Merge Patch (RFC 7396) does.

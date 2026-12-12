@@ -1,6 +1,8 @@
 //! The shell tests of the `shell` area.
 
+mod address;
 mod device_tokens;
+mod forms;
 mod installation;
 mod keys;
 mod log;

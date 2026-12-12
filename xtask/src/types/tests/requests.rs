@@ -1,7 +1,8 @@
 //! The tests of the types of the requests that the window sends, and of the fields that the
 //! shell alone holds.
 
-use super::{assert_unread, forms, made_of};
+use super::{assert_unread, files_of, forms, made_of};
+use crate::check_contract::CONTRACT;
 use crate::types::{RUST_DIR, TYPESCRIPT_DIR};
 
 #[test]
@@ -55,7 +56,7 @@ fn arch_04_each_form_of_a_request_that_the_task_does_not_read_fails() {
 fn arch_04_the_shells_requests_read_each_form() {
     let requests = made_of(&forms(), &format!("{RUST_DIR}requests.rs"));
     for expected in [
-        "use uuid::Uuid;\n\nuse super::{Time, schemas};",
+        "use serde::{Deserialize, Serialize};\n\nuse super::{Time, Uuid, from_json, schemas};",
         "    /// `DELETE /v1/members/{id}`.\n    #[serde(rename = \"DELETE /v1/members/{id}\")]\n    DeleteV1MembersId {\n        /// The parameters of its path.\n        path: DeleteV1MembersIdPath,\n        /// The `etag` that its header `If-Match` carries.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        if_match: Option<String>,\n    },",
         "    GetV1Members {\n        /// The parameters of its query.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        query: Option<GetV1MembersQuery>,\n    },",
         "    PostV1Workspaces {\n        /// Its body.\n        body: schemas::SignIn,\n    },",
@@ -65,7 +66,7 @@ fn arch_04_the_shells_requests_read_each_form() {
         "    pub role: Option<schemas::Role>,",
         "    /// `schemas::List<schemas::Member>`.\n    ListMember(schemas::List<schemas::Member>),",
         "const ANSWERS: [(&str, u16, Reader); 3] = [\n    (\"DELETE /v1/members/{id}\", 204, none),\n    (\"GET /v1/members\", 200, list_member),\n    (\"POST /v1/workspaces\", 201, given),\n];",
-        "fn list_member(body: &[u8]) -> serde_json::Result<AnswerBody> {\n    json(body).map(AnswerBody::ListMember)\n}",
+        "fn list_member(body: &[u8]) -> serde_json::Result<AnswerBody> {\n    from_json(body).map(AnswerBody::ListMember)\n}",
     ] {
         assert!(requests.contains(expected), "{expected}\n\n{requests}");
     }
@@ -117,8 +118,8 @@ fn sec_02_the_window_gets_no_secret_and_gives_no_field_of_the_device() {
     let schemas = made_of(&forms(), &format!("{RUST_DIR}schemas.rs"));
     for expected in [
         "#[derive(Debug, Clone, Serialize, Deserialize)]\npub struct Given {\n    /// `access_token`.\n    #[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing)]\n    pub access_token: Option<Secret>,\n    /// `device_tokens`.\n    #[serde(skip_serializing)]\n    pub device_tokens: Vec<Secret>,",
-        "    /// `device_id`.\n    #[serde(skip_deserializing)]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub device_id: Option<String>,",
-        "    /// `device_token`.\n    #[serde(skip_deserializing, serialize_with = \"super::expose\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub device_token: Option<Secret>,",
+        "    /// `device_id`.\n    #[serde(default, deserialize_with = \"super::passed_over\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub device_id: Option<String>,",
+        "    /// `device_token`.\n    #[serde(default, deserialize_with = \"super::passed_over\")]\n    #[serde(serialize_with = \"super::expose\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub device_token: Option<Secret>,",
     ] {
         assert!(schemas.contains(expected), "{expected}\n\n{schemas}");
     }
@@ -129,4 +130,51 @@ fn sec_02_the_window_gets_no_secret_and_gives_no_field_of_the_device() {
     ] {
         assert!(window.contains(expected), "{expected}\n\n{window}");
     }
+}
+
+#[test]
+fn arch_04_a_request_refuses_a_field_that_its_closed_body_or_its_parameters_do_not_name() {
+    let closed = forms().replacen(
+        r##""required": ["email"],"##,
+        r##""additionalProperties": false, "required": ["email"],"##,
+        1,
+    );
+    let schemas = made_of(&closed, &format!("{RUST_DIR}schemas.rs"));
+    for expected in [
+        "#[derive(Debug, Clone, Serialize, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct SignIn {",
+        "#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\npub struct Member {",
+        "#[derive(Debug, Clone, Serialize, Deserialize)]\npub struct Given {",
+    ] {
+        assert!(schemas.contains(expected), "{expected}\n\n{schemas}");
+    }
+    let open = made_of(&forms(), &format!("{RUST_DIR}schemas.rs"));
+    assert!(
+        open.contains("#[derive(Debug, Clone, Serialize, Deserialize)]\npub struct SignIn {"),
+        "{open}"
+    );
+    let requests = made_of(&forms(), &format!("{RUST_DIR}requests.rs"));
+    for expected in [
+        "#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct DeleteV1MembersIdPath {",
+        "#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct GetV1MembersQuery {",
+    ] {
+        assert!(requests.contains(expected), "{expected}\n\n{requests}");
+    }
+    let both = forms()
+        .replacen(
+            r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
+            r##""schema": { "$ref": "#/components/schemas/Joined" }"##,
+            1,
+        )
+        .replacen(
+            r##""Joined": { "properties""##,
+            r##""Joined": { "additionalProperties": false, "properties""##,
+            1,
+        );
+    let failed = files_of(&both).expect_err("one type can't be both");
+    assert_eq!(
+        failed.to_string(),
+        format!(
+            "{CONTRACT}: /components/schemas/Joined is a request's body and an answer's, and takes no field that it doesn't name, which one type can't hold for both"
+        )
+    );
 }

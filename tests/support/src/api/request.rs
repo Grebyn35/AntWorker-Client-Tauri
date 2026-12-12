@@ -19,6 +19,9 @@ pub struct Received {
     pub path: String,
     /// The name and the value of each pair of its query, in the order in which they came.
     pub query: Vec<(String, String)>,
+    /// The name and the value of each pair of its query as they were sent, before they are
+    /// decoded.
+    pub sent_query: Vec<(String, String)>,
     /// The name, in small letters, and the value of each of its headers.
     pub headers: Vec<(String, String)>,
     /// Its body.
@@ -34,6 +37,23 @@ impl Received {
             .iter()
             .find(|(known, _)| *known == name)
             .map(|(_, value)| value.as_str())
+    }
+
+    /// The values of the list `name` of its query, as the `style` `form` without `explode` writes
+    /// them: the value of its pair as it was sent, split at each comma, each part decoded. `None`
+    /// where the query has no pair of that name.
+    ///
+    /// # Panics
+    ///
+    /// Panics where a part can't be decoded.
+    #[must_use]
+    pub fn list(&self, name: &str) -> Option<Vec<String>> {
+        let (_, sent) = self.sent_query.iter().find(|(known, _)| known == name)?;
+        Some(
+            sent.split(',')
+                .map(|part| decoded(part, true).expect("a part of the list is decoded"))
+                .collect(),
+        )
     }
 
     /// The body, as JSON.
@@ -59,13 +79,17 @@ pub fn read(stream: &mut TcpStream) -> Option<Received> {
     let method = parts.next()?.to_owned();
     let target = parts.next()?;
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let query = query
+    let sent_query: Vec<(String, String)> = query
         .split('&')
         .filter(|pair| !pair.is_empty())
         .map(|pair| {
             let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            Some((decoded(name, true)?, decoded(value, true)?))
+            (name.to_owned(), value.to_owned())
         })
+        .collect();
+    let query = sent_query
+        .iter()
+        .map(|(name, value)| Some((decoded(name, true)?, decoded(value, true)?)))
         .collect::<Option<Vec<_>>>()?;
     let mut headers = Vec::new();
     loop {
@@ -88,6 +112,7 @@ pub fn read(stream: &mut TcpStream) -> Option<Received> {
         method,
         path: path.to_owned(),
         query,
+        sent_query,
         headers,
         body,
     })
@@ -124,14 +149,12 @@ pub fn check(received: &Received) -> Result<String, String> {
         let schema = schema.ok_or_else(|| format!("{name}: no parameter `{key}` of the path"))?;
         conforms(schema, value, &format!("{name} path {key}"))?;
     }
-    for (key, value) in &received.query {
+    for ((key, value), (_, sent)) in received.query.iter().zip(&received.sent_query) {
         let schema = parameter("query", key).and_then(|p| p.get("schema"));
         let schema = schema.ok_or_else(|| format!("{name}: no parameter `{key}` of the query"))?;
-        conforms(
-            schema,
-            &query_value(schema, value),
-            &format!("{name} query {key}"),
-        )?;
+        let value = query_value(schema, value, sent)
+            .ok_or_else(|| format!("{name}: a part of the list `{key}` that can't be decoded"))?;
+        conforms(schema, &value, &format!("{name} query {key}"))?;
     }
     headers(name, &parameters, received)?;
     body(name, operation.value, received)?;
@@ -209,18 +232,23 @@ fn body(name: &str, operation: &Value, received: &Received) -> Result<(), String
     conforms(schema, &value, &format!("{name} body"))
 }
 
-/// `text`, a value of a query's parameter whose schema is `schema`, as the JSON that the schema
-/// describes: a list of texts apart by commas for an array, as the `style` `form` without
-/// `explode` writes it, a number for an integer, and a text otherwise.
-fn query_value(schema: &Value, text: &str) -> Value {
+/// `text`, the decoded value of a query's parameter whose schema is `schema`, which the request
+/// sent as `sent`, as the JSON that the schema describes: for an array, the parts of `sent`
+/// between its commas, each decoded, as the `style` `form` without `explode` writes a list, a
+/// number for an integer, and a text otherwise. `None` where a part of a list can't be decoded.
+fn query_value(schema: &Value, text: &str, sent: &str) -> Option<Value> {
     let schema = followed_schema(schema);
-    match schema.get("type").and_then(Value::as_str) {
-        Some("array") => Value::Array(text.split(',').map(Value::from).collect()),
+    Some(match schema.get("type").and_then(Value::as_str) {
+        Some("array") => Value::Array(
+            sent.split(',')
+                .map(|part| decoded(part, true).map(Value::from))
+                .collect::<Option<_>>()?,
+        ),
         Some("integer") => text
             .parse::<i64>()
             .map_or_else(|_| Value::from(text), Value::from),
         _ => Value::from(text),
-    }
+    })
 }
 
 /// `schema`, or the schema that its `$ref` refers to.

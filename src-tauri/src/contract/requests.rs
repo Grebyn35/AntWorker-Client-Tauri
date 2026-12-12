@@ -3,11 +3,10 @@
 //! request's body, where it takes one, is JSON, and whose answers that are no problem have no body
 //! or one of JSON.
 
-use serde::de::{DeserializeOwned, Error as _};
+use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use super::{Time, schemas};
+use super::{Time, Uuid, from_json, schemas};
 
 /// A request that the window sends through the shell: the operation that it names, by its method
 /// and its path, with the parameters of its path and of its query, its body, and the `etag` that
@@ -756,11 +755,6 @@ pub fn answer(operation: &str, status: u16, body: &[u8]) -> Option<serde_json::R
         .map(|(_, _, read)| read(body))
 }
 
-/// Reads `body` as the JSON of a `T`.
-fn json<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<T> {
-    serde_json::from_slice(body)
-}
-
 /// Reads `body`, the body of an answer that the copy documents with none, which is empty.
 fn none(body: &[u8]) -> serde_json::Result<AnswerBody> {
     if body.is_empty() {
@@ -774,161 +768,162 @@ fn none(body: &[u8]) -> serde_json::Result<AnswerBody> {
 
 /// Reads `body` as a `schemas::Capabilities`.
 fn capabilities(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Capabilities)
+    from_json(body).map(AnswerBody::Capabilities)
 }
 
 /// Reads `body` as a `schemas::List<schemas::WorkspaceOverview>`.
 fn list_workspace_overview(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListWorkspaceOverview)
+    from_json(body).map(AnswerBody::ListWorkspaceOverview)
 }
 
 /// Reads `body` as a `schemas::Profile`.
 fn profile(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Profile)
+    from_json(body).map(AnswerBody::Profile)
 }
 
 /// Reads `body` as a `schemas::List<schemas::LoggedEntry>`.
 fn list_logged_entry(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListLoggedEntry)
+    from_json(body).map(AnswerBody::ListLoggedEntry)
 }
 
 /// Reads `body` as a `schemas::List<schemas::Export>`.
 fn list_export(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListExport)
+    from_json(body).map(AnswerBody::ListExport)
 }
 
 /// Reads `body` as a `schemas::Export`.
 fn export(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Export)
+    from_json(body).map(AnswerBody::Export)
 }
 
 /// Reads `body` as a `schemas::List<schemas::UserFile>`.
 fn list_user_file(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListUserFile)
+    from_json(body).map(AnswerBody::ListUserFile)
 }
 
 /// Reads `body` as a `schemas::UserFile`.
 fn user_file(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::UserFile)
+    from_json(body).map(AnswerBody::UserFile)
 }
 
 /// Reads `body` as a `schemas::Identities`.
 fn identities(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Identities)
+    from_json(body).map(AnswerBody::Identities)
 }
 
 /// Reads `body` as a `schemas::List<schemas::ReceivedInvitation>`.
 fn list_received_invitation(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListReceivedInvitation)
+    from_json(body).map(AnswerBody::ListReceivedInvitation)
 }
 
 /// Reads `body` as a `schemas::SecondFactorsResponse`.
 fn second_factors_response(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::SecondFactorsResponse)
+    from_json(body).map(AnswerBody::SecondFactorsResponse)
 }
 
 /// Reads `body` as a `schemas::List<schemas::SessionItem>`.
 fn list_session_item(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListSessionItem)
+    from_json(body).map(AnswerBody::ListSessionItem)
 }
 
 /// Reads `body` as a `schemas::Session`.
 fn session(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Session)
+    from_json(body).map(AnswerBody::Session)
 }
 
 /// Reads `body` as a `schemas::SuperadminStanding`.
 fn superadmin_standing(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::SuperadminStanding)
+    from_json(body).map(AnswerBody::SuperadminStanding)
 }
 
 /// Reads `body` as a `schemas::TelemetryConsent`.
 fn telemetry_consent(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::TelemetryConsent)
+    from_json(body).map(AnswerBody::TelemetryConsent)
 }
 
 /// Reads `body` as a `schemas::UserTerms`.
 fn user_terms(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::UserTerms)
+    from_json(body).map(AnswerBody::UserTerms)
 }
 
 /// Reads `body` as a `schemas::List<schemas::WorkspaceItem>`.
 fn list_workspace_item(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListWorkspaceItem)
+    from_json(body).map(AnswerBody::ListWorkspaceItem)
 }
 
 /// Reads `body` as a `schemas::Workspace`.
 fn workspace(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Workspace)
+    from_json(body).map(AnswerBody::Workspace)
 }
 
 /// Reads `body` as a `schemas::List<schemas::File>`.
 fn list_file(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListFile)
+    from_json(body).map(AnswerBody::ListFile)
 }
 
 /// Reads `body` as a `schemas::File`.
 fn file(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::File)
+    from_json(body).map(AnswerBody::File)
 }
 
 /// Reads `body` as a `schemas::List<schemas::Invitation>`.
 fn list_invitation(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListInvitation)
+    from_json(body).map(AnswerBody::ListInvitation)
 }
 
 /// Reads `body` as a `schemas::Invitation`.
 fn invitation(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Invitation)
+    from_json(body).map(AnswerBody::Invitation)
 }
 
 /// Reads `body` as a `schemas::List<schemas::Member>`.
 fn list_member(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ListMember)
+    from_json(body).map(AnswerBody::ListMember)
 }
 
 /// Reads `body` as a `schemas::Member`.
 fn member(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Member)
+    from_json(body).map(AnswerBody::Member)
 }
 
 /// Reads `body` as a `schemas::ChallengeResponse`.
 fn challenge_response(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::ChallengeResponse)
+    from_json(body).map(AnswerBody::ChallengeResponse)
 }
 
 /// Reads `body` as a `schemas::SessionResponse`.
 fn session_response(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::SessionResponse)
+    from_json(body).map(AnswerBody::SessionResponse)
 }
 
 /// Reads `body` as a `schemas::EmailChange`.
 fn email_change(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::EmailChange)
+    from_json(body).map(AnswerBody::EmailChange)
 }
 
 /// Reads `body` as a `schemas::EmailVerification`.
 fn email_verification(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::EmailVerification)
+    from_json(body).map(AnswerBody::EmailVerification)
 }
 
 /// Reads `body` as a `schemas::Accepted`.
 fn accepted(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::Accepted)
+    from_json(body).map(AnswerBody::Accepted)
 }
 
 /// Reads `body` as a `schemas::RecoveryCodesResponse`.
 fn recovery_codes_response(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::RecoveryCodesResponse)
+    from_json(body).map(AnswerBody::RecoveryCodesResponse)
 }
 
 /// Reads `body` as a `schemas::SetupResponse`.
 fn setup_response(body: &[u8]) -> serde_json::Result<AnswerBody> {
-    json(body).map(AnswerBody::SetupResponse)
+    from_json(body).map(AnswerBody::SetupResponse)
 }
 
 /// The parameters of the path of `DELETE /v1/superadmin/workspaces/{workspace_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1SuperadminWorkspacesWorkspaceIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -936,6 +931,7 @@ pub struct DeleteV1SuperadminWorkspacesWorkspaceIdPath {
 
 /// The parameters of the path of `DELETE /v1/users/me/files/{file_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1UsersMeFilesFileIdPath {
     /// `file_id`.
     pub file_id: Uuid,
@@ -943,6 +939,7 @@ pub struct DeleteV1UsersMeFilesFileIdPath {
 
 /// The parameters of the path of `DELETE /v1/users/me/identities/{identity_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1UsersMeIdentitiesIdentityIdPath {
     /// `identity_id`.
     pub identity_id: Uuid,
@@ -950,6 +947,7 @@ pub struct DeleteV1UsersMeIdentitiesIdentityIdPath {
 
 /// The parameters of the path of `DELETE /v1/users/me/sessions/{session_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1UsersMeSessionsSessionIdPath {
     /// `session_id`.
     pub session_id: Uuid,
@@ -957,6 +955,7 @@ pub struct DeleteV1UsersMeSessionsSessionIdPath {
 
 /// The parameters of the path of `DELETE /v1/workspaces/{workspace_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1WorkspacesWorkspaceIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -964,6 +963,7 @@ pub struct DeleteV1WorkspacesWorkspaceIdPath {
 
 /// The parameters of the path of `DELETE /v1/workspaces/{workspace_id}/files/{file_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1WorkspacesWorkspaceIdFilesFileIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -973,6 +973,7 @@ pub struct DeleteV1WorkspacesWorkspaceIdFilesFileIdPath {
 
 /// The parameters of the path of `DELETE /v1/workspaces/{workspace_id}/invitations/{invitation_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -982,6 +983,7 @@ pub struct DeleteV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
 
 /// The parameters of the path of `DELETE /v1/workspaces/{workspace_id}/members/{user_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1WorkspacesWorkspaceIdMembersUserIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -991,6 +993,7 @@ pub struct DeleteV1WorkspacesWorkspaceIdMembersUserIdPath {
 
 /// The parameters of the path of `DELETE /v1/workspaces/{workspace_id}/picture`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeleteV1WorkspacesWorkspaceIdPicturePath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -998,6 +1001,7 @@ pub struct DeleteV1WorkspacesWorkspaceIdPicturePath {
 
 /// The parameters of the query of `GET /v1/superadmin/workspaces`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1SuperadminWorkspacesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1015,6 +1019,7 @@ pub struct GetV1SuperadminWorkspacesQuery {
 
 /// The parameters of the query of `GET /v1/users/me/audit-entries`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeAuditEntriesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1056,6 +1061,7 @@ pub struct GetV1UsersMeAuditEntriesQuery {
 
 /// The parameters of the query of `GET /v1/users/me/exports`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeExportsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1069,6 +1075,7 @@ pub struct GetV1UsersMeExportsQuery {
 
 /// The parameters of the path of `GET /v1/users/me/exports/{export_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeExportsExportIdPath {
     /// `export_id`.
     pub export_id: Uuid,
@@ -1076,6 +1083,7 @@ pub struct GetV1UsersMeExportsExportIdPath {
 
 /// The parameters of the query of `GET /v1/users/me/files`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeFilesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1093,6 +1101,7 @@ pub struct GetV1UsersMeFilesQuery {
 
 /// The parameters of the path of `GET /v1/users/me/files/{file_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeFilesFileIdPath {
     /// `file_id`.
     pub file_id: Uuid,
@@ -1100,6 +1109,7 @@ pub struct GetV1UsersMeFilesFileIdPath {
 
 /// The parameters of the query of `GET /v1/users/me/invitations`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeInvitationsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1117,6 +1127,7 @@ pub struct GetV1UsersMeInvitationsQuery {
 
 /// The parameters of the query of `GET /v1/users/me/sessions`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1UsersMeSessionsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1134,6 +1145,7 @@ pub struct GetV1UsersMeSessionsQuery {
 
 /// The parameters of the query of `GET /v1/workspaces`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1151,6 +1163,7 @@ pub struct GetV1WorkspacesQuery {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1158,6 +1171,7 @@ pub struct GetV1WorkspacesWorkspaceIdPath {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/audit-entries`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdAuditEntriesPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1165,6 +1179,7 @@ pub struct GetV1WorkspacesWorkspaceIdAuditEntriesPath {
 
 /// The parameters of the query of `GET /v1/workspaces/{workspace_id}/audit-entries`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdAuditEntriesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1206,6 +1221,7 @@ pub struct GetV1WorkspacesWorkspaceIdAuditEntriesQuery {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/files`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdFilesPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1213,6 +1229,7 @@ pub struct GetV1WorkspacesWorkspaceIdFilesPath {
 
 /// The parameters of the query of `GET /v1/workspaces/{workspace_id}/files`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdFilesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1230,6 +1247,7 @@ pub struct GetV1WorkspacesWorkspaceIdFilesQuery {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/files/{file_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdFilesFileIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1239,6 +1257,7 @@ pub struct GetV1WorkspacesWorkspaceIdFilesFileIdPath {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/invitations`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdInvitationsPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1246,6 +1265,7 @@ pub struct GetV1WorkspacesWorkspaceIdInvitationsPath {
 
 /// The parameters of the query of `GET /v1/workspaces/{workspace_id}/invitations`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdInvitationsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1263,6 +1283,7 @@ pub struct GetV1WorkspacesWorkspaceIdInvitationsQuery {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/invitations/{invitation_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1272,6 +1293,7 @@ pub struct GetV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/members`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdMembersPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1279,6 +1301,7 @@ pub struct GetV1WorkspacesWorkspaceIdMembersPath {
 
 /// The parameters of the query of `GET /v1/workspaces/{workspace_id}/members`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdMembersQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
@@ -1300,6 +1323,7 @@ pub struct GetV1WorkspacesWorkspaceIdMembersQuery {
 
 /// The parameters of the path of `GET /v1/workspaces/{workspace_id}/members/{user_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GetV1WorkspacesWorkspaceIdMembersUserIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1309,6 +1333,7 @@ pub struct GetV1WorkspacesWorkspaceIdMembersUserIdPath {
 
 /// The parameters of the path of `PATCH /v1/workspaces/{workspace_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PatchV1WorkspacesWorkspaceIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1316,6 +1341,7 @@ pub struct PatchV1WorkspacesWorkspaceIdPath {
 
 /// The parameters of the path of `PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PatchV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1325,6 +1351,7 @@ pub struct PatchV1WorkspacesWorkspaceIdInvitationsInvitationIdPath {
 
 /// The parameters of the path of `PATCH /v1/workspaces/{workspace_id}/members/{user_id}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PatchV1WorkspacesWorkspaceIdMembersUserIdPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1334,6 +1361,7 @@ pub struct PatchV1WorkspacesWorkspaceIdMembersUserIdPath {
 
 /// The parameters of the path of `POST /v1/superadmin/workspaces/{workspace_id}/transfer`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1SuperadminWorkspacesWorkspaceIdTransferPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1341,6 +1369,7 @@ pub struct PostV1SuperadminWorkspacesWorkspaceIdTransferPath {
 
 /// The parameters of the path of `POST /v1/users/me/invitations/{invitation_id}/accept`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1UsersMeInvitationsInvitationIdAcceptPath {
     /// `invitation_id`.
     pub invitation_id: Uuid,
@@ -1348,6 +1377,7 @@ pub struct PostV1UsersMeInvitationsInvitationIdAcceptPath {
 
 /// The parameters of the path of `POST /v1/users/me/invitations/{invitation_id}/decline`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1UsersMeInvitationsInvitationIdDeclinePath {
     /// `invitation_id`.
     pub invitation_id: Uuid,
@@ -1355,6 +1385,7 @@ pub struct PostV1UsersMeInvitationsInvitationIdDeclinePath {
 
 /// The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1WorkspacesWorkspaceIdInvitationsPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1362,6 +1393,7 @@ pub struct PostV1WorkspacesWorkspaceIdInvitationsPath {
 
 /// The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResendPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1371,6 +1403,7 @@ pub struct PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResendPath {
 
 /// The parameters of the path of `POST /v1/workspaces/{workspace_id}/leave`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1WorkspacesWorkspaceIdLeavePath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
@@ -1378,6 +1411,7 @@ pub struct PostV1WorkspacesWorkspaceIdLeavePath {
 
 /// The parameters of the path of `POST /v1/workspaces/{workspace_id}/transfer`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostV1WorkspacesWorkspaceIdTransferPath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,

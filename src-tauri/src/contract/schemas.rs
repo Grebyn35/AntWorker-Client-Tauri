@@ -4,9 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
-use uuid::Uuid;
 
-use super::{Fields, Json, Secret};
+use super::{Fields, Json, Secret, Uuid};
 
 /// A page of a list: each schema of the copy whose name starts with `List_`, of the schema that
 /// the rest of its name names.
@@ -89,6 +88,7 @@ pub struct Acted {
 
 /// The schema `AddPasswordRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AddPasswordRequest {
     /// `password`.
     pub password: Password,
@@ -473,6 +473,7 @@ pub struct ChangeCode(pub String);
 
 /// The schema `ChangeConfirmationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChangeConfirmationRequest {
     /// `code`.
     pub code: ChangeCode,
@@ -482,6 +483,7 @@ pub struct ChangeConfirmationRequest {
 
 /// The schema `ChangeInvitationRoleRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChangeInvitationRoleRequest {
     /// `role`.
     pub role: Role,
@@ -489,6 +491,7 @@ pub struct ChangeInvitationRoleRequest {
 
 /// The schema `ChangeRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChangeRequest {
     /// `email`.
     pub email: EmailAddress,
@@ -496,6 +499,7 @@ pub struct ChangeRequest {
 
 /// The schema `ChangeRoleRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChangeRoleRequest {
     /// `role`.
     pub role: Role,
@@ -532,6 +536,7 @@ pub enum CloseReason {
 
 /// The schema `CompletionRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CompletionRequest {
     /// `challenge`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -546,6 +551,7 @@ pub struct CompletionRequest {
 
 /// The schema `ConfirmationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ConfirmationRequest {
     /// `code`.
     pub code: VerificationCode,
@@ -553,6 +559,7 @@ pub struct ConfirmationRequest {
 
 /// The schema `CreateOwnRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreateOwnRequest {
     /// `name`.
     pub name: WorkspaceName,
@@ -560,6 +567,7 @@ pub struct CreateOwnRequest {
 
 /// The schema `CreateRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreateRequest {
     /// `name`.
     pub name: WorkspaceName,
@@ -1496,6 +1504,7 @@ pub enum InvitationUpdatedEntryResourceType {
 
 /// The schema `InviteRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct InviteRequest {
     /// `email`.
     pub email: EmailAddress,
@@ -1797,6 +1806,7 @@ pub enum PasswordAddedEntryResourceType {
 
 /// The schema `PasswordChangeRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PasswordChangeRequest {
     /// `code`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2223,6 +2233,7 @@ pub struct ProviderIdentity {
 
 /// The schema `ProviderLinkRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProviderLinkRequest {
     /// `code`.
     pub code: String,
@@ -2275,6 +2286,7 @@ pub enum ProviderLinkedEntryResourceType {
 
 /// The schema `ProviderReauthenticationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProviderReauthenticationRequest {
     /// `code`.
     pub code: String,
@@ -2294,21 +2306,23 @@ pub struct ProviderReauthenticationRequest {
 
 /// The schema `ProviderSignInRequest`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProviderSignInRequest {
     /// `code`.
     pub code: String,
     /// `code_verifier`.
     pub code_verifier: String,
     /// `device_id`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `device_tokens`.
-    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(default, deserialize_with = "super::passed_over")]
+    #[serde(serialize_with = "super::expose")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_tokens: Option<Vec<Secret>>,
     /// `provider`.
@@ -2361,6 +2375,7 @@ pub enum ProviderUnlinkedEntryResourceType {
 
 /// The schema `ReauthenticationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReauthenticationRequest {
     /// `code`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2482,22 +2497,25 @@ pub struct RecoveryCodesResponse {
 
 /// The schema `RefreshRequest`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RefreshRequest {
     /// `refresh_token`.
-    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(default, deserialize_with = "super::passed_over")]
+    #[serde(serialize_with = "super::expose")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<Secret>,
 }
 
 /// The schema `RegistrationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegistrationRequest {
     /// `device_id`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `email`.
@@ -2513,6 +2531,7 @@ pub struct RegistrationRequest {
 
 /// The schema `RenameRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RenameRequest {
     /// `name`.
     pub name: WorkspaceName,
@@ -2525,6 +2544,7 @@ pub struct ResetCode(pub String);
 
 /// The schema `ResetConfirmationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResetConfirmationRequest {
     /// `code`.
     pub code: ResetCode,
@@ -2545,6 +2565,7 @@ pub struct ResetConfirmationRequest {
 
 /// The schema `ResetRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResetRequest {
     /// `email`.
     pub email: EmailAddress,
@@ -3054,6 +3075,7 @@ pub enum SessionReuseDetectedEntryResourceType {
 
 /// The schema `SetupConfirmationRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SetupConfirmationRequest {
     /// `code`.
     pub code: AppCode,
@@ -3174,17 +3196,19 @@ pub struct SignInProvider {
 
 /// The schema `SignInRequest`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SignInRequest {
     /// `device_id`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<DeviceId>,
     /// `device_name`.
-    #[serde(skip_deserializing)]
+    #[serde(default, deserialize_with = "super::passed_over")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_name: Option<DeviceName>,
     /// `device_token`.
-    #[serde(skip_deserializing, serialize_with = "super::expose")]
+    #[serde(default, deserialize_with = "super::passed_over")]
+    #[serde(serialize_with = "super::expose")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_token: Option<Secret>,
     /// `email`.
@@ -3321,6 +3345,7 @@ pub struct TelemetryConsentChoice {
 
 /// The schema `TelemetryConsentRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TelemetryConsentRequest {
     /// `consented`.
     pub consented: bool,
@@ -3381,6 +3406,7 @@ pub struct TermsAcceptance {
 
 /// The schema `TermsAcceptanceRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TermsAcceptanceRequest {
     /// `version`.
     pub version: TermsVersion,
@@ -3462,6 +3488,7 @@ pub struct Timestamp(#[serde(with = "time::serde::rfc3339")] pub OffsetDateTime)
 
 /// The schema `TransferAnyRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TransferAnyRequest {
     /// `email`.
     pub email: EmailAddress,
@@ -3469,6 +3496,7 @@ pub struct TransferAnyRequest {
 
 /// The schema `TransferRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TransferRequest {
     /// `user_id`.
     pub user_id: MemberId,
@@ -3668,6 +3696,7 @@ pub enum UserRegisteredEntryResourceType {
 
 /// The schema `UserRenameRequest`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UserRenameRequest {
     /// `name`.
     pub name: DisplayName,

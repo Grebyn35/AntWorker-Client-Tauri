@@ -1,7 +1,7 @@
 //! What `just contract` makes of the operations that the window sends for the shell (ARCH-04):
 //! the window's requests, and the bodies of their answers that are no problem.
 
-use super::{Inline, Item, enumeration, kind, names_type, object};
+use super::{Inline, Item, SUPPORT, enumeration, kind, names_type, object};
 use crate::types::held::Sides;
 use crate::types::model::{Field, Shape};
 use crate::types::paths::{IF_MATCH, Operation, Place};
@@ -76,7 +76,7 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
     for (body, kind) in &bodies {
         body_variants.push_str(&format!("    /// `{kind}`.\n    {body}({kind}),\n"));
         readers.push_str(&format!(
-            "\n/// Reads `body` as a `{kind}`.\nfn {}(body: &[u8]) -> serde_json::Result<AnswerBody> {{\n    json(body).map(AnswerBody::{body})\n}}\n",
+            "\n/// Reads `body` as a `{kind}`.\nfn {}(body: &[u8]) -> serde_json::Result<AnswerBody> {{\n    from_json(body).map(AnswerBody::{body})\n}}\n",
             snake(body)
         ));
     }
@@ -109,6 +109,7 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
             doc: &format!("The parameters of the {what} of `{}`.", operation.name),
             at: &at,
             prefix: "schemas::",
+            closed: true,
         };
         types.push('\n');
         parameters(types, &item, &fields, sides)?;
@@ -145,20 +146,16 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
     ))
 }
 
-/// The imports of `requests.rs`, whose items are `items`: serde's, `uuid`'s where a type of
-/// `items` names it, and the module of the schemas with each type of `mod.rs` that `items` names.
+/// The imports of `requests.rs`, whose items are `items`: serde's, and the module of the schemas
+/// with each type of `mod.rs` that `items` names, and the reader of an answer's body of `mod.rs`.
 fn imports(items: &str) -> String {
-    let mut text = String::from(
-        "use serde::de::{DeserializeOwned, Error as _};\nuse serde::{Deserialize, Serialize};\n",
-    );
-    if names_type(items, "Uuid") {
-        text.push_str("use uuid::Uuid;\n");
-    }
-    let mut support: Vec<&str> = ["Fields", "Json", "Secret", "Time"]
+    let mut text =
+        String::from("use serde::de::Error as _;\nuse serde::{Deserialize, Serialize};\n");
+    let mut support: Vec<&str> = SUPPORT
         .into_iter()
         .filter(|name| names_type(items, name))
         .collect();
-    support.push("schemas");
+    support.extend(["from_json", "schemas"]);
     match support.as_slice() {
         [one] => text.push_str(&format!("\nuse super::{one};\n")),
         more => text.push_str(&format!("\nuse super::{{{}}};\n", more.join(", "))),
@@ -285,11 +282,6 @@ pub fn answer(operation: &str, status: u16, body: &[u8]) -> Option<serde_json::R
         .iter()
         .find(|(name, answered, _)| *name == operation && *answered == status)
         .map(|(_, _, read)| read(body))
-}
-
-/// Reads `body` as the JSON of a `T`.
-fn json<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<T> {
-    serde_json::from_slice(body)
 }
 
 /// Reads `body`, the body of an answer that the copy documents with none, which is empty.

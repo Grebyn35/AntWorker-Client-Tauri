@@ -8,11 +8,10 @@ use ring::digest::{SHA256, digest};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 use tokio::sync::OnceCell;
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::store::{self, Change, Store, Unread};
-use crate::contract::{Fields, Secret};
+use crate::contract::{Fields, Secret, Uuid};
 use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
 use crate::shell::lock::Held;
@@ -44,11 +43,12 @@ struct Entry {
 }
 
 impl Entry {
-    /// The entry of `fields`, an object of the store's text: its `user_id`, a UUID, its
-    /// `device_token` of 1 to [`LONGEST_TOKEN`] characters, and its `email_hash`, where it has
-    /// one, of the form that [`hash`] gives, and no other field.
+    /// The entry of `fields`, an object of the store's text: its `user_id`, a UUID in the form of
+    /// RFC 9562's text ([`Uuid::of`]), its `device_token` of 1 to [`LONGEST_TOKEN`] characters,
+    /// and its `email_hash`, where it has one, of the form that [`hash`] gives, and no other
+    /// field.
     fn of(Fields(mut fields): Fields<Secret>) -> Option<Self> {
-        let user_id = Uuid::try_parse(fields.remove("user_id")?.text()).ok()?;
+        let user_id = Uuid::of(fields.remove("user_id")?.text())?;
         let device_token = fields.remove("device_token").filter(is_taken)?;
         let email_hash = match fields.remove("email_hash") {
             Some(hash) if is_hash(hash.text()) => Some(hash.text().to_owned()),
@@ -121,7 +121,8 @@ pub struct DeviceTokens {
     store: Store,
     /// Set once the device tokens that the store held at the app's start are read.
     read: OnceCell<()>,
-    /// The device tokens, the newest first. Whole after each change, which is one assignment.
+    /// The device tokens, the newest first. Whole after each change, which is one assignment,
+    /// made with the lock held while the writer of the store is given the change.
     entries: Mutex<Vec<Entry>>,
     /// The challenge of the last sign-in with a password whose answer held one, with the hash of
     /// its email address. Whole after each change, which is one assignment.
@@ -190,12 +191,16 @@ impl DeviceTokens {
     /// Keeps `device_token` as the device token of the account `user_id`, in place of the one
     /// that the sender kept for it, and as the newest, where a sign-in takes it (SHELL-039),
     /// beside `email_hash`, or the hash that the sender kept beside the account's token where
-    /// `email_hash` is `None` (SHELL-040), and writes the device tokens into the store.
+    /// `email_hash` is `None` (SHELL-040), and writes the device tokens into the store. It holds
+    /// the lock of the device tokens from its read of them until the writer has taken the change,
+    /// so that of two at once neither loses the other's token, and the writer takes the changes
+    /// in the order in which they were made.
     pub fn keep(&self, user_id: Uuid, email_hash: Option<String>, device_token: Secret, log: &Log) {
         if !is_taken(&device_token) {
             return;
         }
-        let mut entries = self.entries.lock().held().clone();
+        let mut kept = self.entries.lock().held();
+        let mut entries = kept.clone();
         let before = entries
             .iter()
             .position(|entry| entry.user_id == user_id)
@@ -218,7 +223,7 @@ impl DeviceTokens {
                 text => break text,
             }
         };
-        *self.entries.lock().held() = entries;
+        *kept = entries;
         match text {
             Ok(text) => self.write(text),
             Err(error) => {

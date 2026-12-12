@@ -5,6 +5,7 @@ import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
 import type { OperationName } from '../../src/contract';
+import type { FieldError, SendFailure } from '../../src/shell';
 import { checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 
@@ -24,8 +25,9 @@ export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 /**
  * What the stand-in gives the window for a request of an operation, in an API's place: a success,
  * with the status and the body that the copy of the contract documents for the operation, a
- * refusal of a status and a code that the copy documents for it, no answer, an answer that the
- * copy doesn't document, or nothing until the test gives the request its reply
+ * refusal of a status and a code that the copy documents for it, with the field errors and the
+ * wait that the test gives it, no answer, an answer that the copy doesn't document, or nothing
+ * until the test gives the request its reply
  * ({@link StandInShell.answerWaiting}).
  */
 export type Reply =
@@ -34,6 +36,7 @@ export type Reply =
       readonly kind: 'refusal';
       readonly status: number;
       readonly code: string;
+      readonly errors?: readonly FieldError[];
       readonly retry_after?: number;
     }
   | { readonly kind: 'no_answer' }
@@ -158,21 +161,28 @@ function check(operation: string, reply: Reply): void {
 
 /** What the bridge's `send` gets of `reply` to a request of `operation`: an answer, or a failure (ARCH-05). */
 function settled(operation: string, reply: Exclude<Reply, { kind: 'waits' }>): Promise<unknown> {
+  if (reply.kind === 'success') {
+    return Promise.resolve({ operation, status: reply.status, body: reply.body });
+  }
+  return Promise.reject(failure(reply));
+}
+
+/** The failure that the bridge's `send` rejects with for `reply`, which is no success. */
+function failure(reply: Exclude<Reply, { kind: 'waits' | 'success' }>): SendFailure {
   switch (reply.kind) {
-    case 'success':
-      return Promise.resolve({ operation, status: reply.status, body: reply.body });
     case 'refusal':
-      return Promise.reject({
+      return {
         kind: 'refusal',
         status: reply.status,
         code: reply.code,
         trace_id: TRACE_ID,
+        ...(reply.errors === undefined ? {} : { errors: reply.errors }),
         ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
-      });
+      };
     case 'no_answer':
-      return Promise.reject({ kind: 'no_answer' });
+      return { kind: 'no_answer' };
     case 'undocumented':
-      return Promise.reject({ kind: 'undocumented' });
+      return { kind: 'undocumented' };
   }
 }
 

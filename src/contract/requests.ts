@@ -1,8 +1,9 @@
 // The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
 // takes one, is JSON, and whose answers that are no problem have no body or one of JSON. An answer is
-// what the shell gives the window: the operation, the status, and the body, which is `null` where the
-// answer has none.
+// what the shell gives the window: the operation, the status, the body, which is `null` where the
+// answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
+// answer and the answer carries one.
 
 import type * as schemas from './schemas.ts';
 
@@ -275,6 +276,7 @@ export interface GetV1UsersMe200 {
   operation: 'GET /v1/users/me';
   status: 200;
   body: schemas.Profile;
+  etag?: string;
 }
 
 /** The parameters of the query of `GET /v1/users/me/audit-entries`. */
@@ -476,6 +478,7 @@ export interface GetV1UsersMeTelemetryConsent200 {
   operation: 'GET /v1/users/me/telemetry-consent';
   status: 200;
   body: schemas.TelemetryConsent;
+  etag?: string;
 }
 
 /** A request of `GET /v1/users/me/terms`. */
@@ -526,6 +529,7 @@ export interface GetV1WorkspacesWorkspaceId200 {
   operation: 'GET /v1/workspaces/{workspace_id}';
   status: 200;
   body: schemas.Workspace;
+  etag?: string;
 }
 
 /** The parameters of the path of `GET /v1/workspaces/{workspace_id}/audit-entries`. */
@@ -648,6 +652,7 @@ export interface GetV1WorkspacesWorkspaceIdInvitationsInvitationId200 {
   operation: 'GET /v1/workspaces/{workspace_id}/invitations/{invitation_id}';
   status: 200;
   body: schemas.Invitation;
+  etag?: string;
 }
 
 /** The parameters of the path of `GET /v1/workspaces/{workspace_id}/members`. */
@@ -694,6 +699,7 @@ export interface GetV1WorkspacesWorkspaceIdMembersUserId200 {
   operation: 'GET /v1/workspaces/{workspace_id}/members/{user_id}';
   status: 200;
   body: schemas.Member;
+  etag?: string;
 }
 
 /** A request of `PATCH /v1/users/me`. */
@@ -708,6 +714,7 @@ export interface PatchV1UsersMe200 {
   operation: 'PATCH /v1/users/me';
   status: 200;
   body: schemas.Profile;
+  etag?: string;
 }
 
 /** The parameters of the path of `PATCH /v1/workspaces/{workspace_id}`. */
@@ -728,6 +735,7 @@ export interface PatchV1WorkspacesWorkspaceId200 {
   operation: 'PATCH /v1/workspaces/{workspace_id}';
   status: 200;
   body: schemas.Workspace;
+  etag?: string;
 }
 
 /** The parameters of the path of `PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}`. */
@@ -749,6 +757,7 @@ export interface PatchV1WorkspacesWorkspaceIdInvitationsInvitationId200 {
   operation: 'PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}';
   status: 200;
   body: schemas.Invitation;
+  etag?: string;
 }
 
 /** The parameters of the path of `PATCH /v1/workspaces/{workspace_id}/members/{user_id}`. */
@@ -770,6 +779,7 @@ export interface PatchV1WorkspacesWorkspaceIdMembersUserId200 {
   operation: 'PATCH /v1/workspaces/{workspace_id}/members/{user_id}';
   status: 200;
   body: schemas.Member;
+  etag?: string;
 }
 
 /** A request of `POST /v1/password-resets`. */
@@ -875,6 +885,7 @@ export interface PostV1SuperadminWorkspaces201 {
   operation: 'POST /v1/superadmin/workspaces';
   status: 201;
   body: schemas.Workspace;
+  etag?: string;
 }
 
 /** The parameters of the path of `POST /v1/superadmin/workspaces/{workspace_id}/transfer`. */
@@ -1134,6 +1145,7 @@ export interface PostV1Workspaces201 {
   operation: 'POST /v1/workspaces';
   status: 201;
   body: schemas.Workspace;
+  etag?: string;
 }
 
 /** The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations`. */
@@ -1154,6 +1166,7 @@ export interface PostV1WorkspacesWorkspaceIdInvitations200 {
   operation: 'POST /v1/workspaces/{workspace_id}/invitations';
   status: 200;
   body: schemas.Invitation;
+  etag?: string;
 }
 
 /** The answer of 201 to `POST /v1/workspaces/{workspace_id}/invitations`. */
@@ -1161,6 +1174,7 @@ export interface PostV1WorkspacesWorkspaceIdInvitations201 {
   operation: 'POST /v1/workspaces/{workspace_id}/invitations';
   status: 201;
   body: schemas.Invitation;
+  etag?: string;
 }
 
 /** The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend`. */
@@ -1180,6 +1194,7 @@ export interface PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResend200 {
   operation: 'POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend';
   status: 200;
   body: schemas.Invitation;
+  etag?: string;
 }
 
 /** The parameters of the path of `POST /v1/workspaces/{workspace_id}/leave`. */
@@ -1231,6 +1246,7 @@ export interface PutV1UsersMeTelemetryConsent200 {
   operation: 'PUT /v1/users/me/telemetry-consent';
   status: 200;
   body: schemas.TelemetryConsent;
+  etag?: string;
 }
 
 /** A request that the window sends through the shell. */

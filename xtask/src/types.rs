@@ -1,22 +1,30 @@
 //! `contract`: takes a newer contract as the copy, and makes the types of each half from the
 //! copy (ARCH-04). `check-types`: the types of each half are what `contract` makes of the copy.
 //!
-//! The types are made from the forms of the copy that [`model`], [`paths`] and [`request`] read,
-//! and each other form fails the task, which names where it stands in the copy. A type of the
-//! shell checks a value's type, its `format` where that is `uuid`, `date-time`, `int32` or
-//! `int64`, that it is one of its `enum`'s values, and that an integer whose `minimum` is 0 or
-//! more is no less than 0. It checks nothing else that the schema's keywords bound, such as a
-//! text's length or its pattern, which are the API's to hold.
+//! The types are made from the forms of the copy that this module, [`model`], [`paths`],
+//! [`request`] and [`answers`] read, and each other form fails the task, which names where it
+//! stands in the copy, but a key that they name as one they pass over, such as an operation's
+//! `summary`, and each header of an answer but `ETag`, which [`answers`] passes over. A type of
+//! the shell checks a value's type, its `format` where that is `uuid`, in the form of RFC 9562's
+//! text alone, `date-time`, `int32` or `int64`, that it is one of its `enum`'s values, and that an
+//! integer whose `minimum` is 0 or more is no less than 0. It checks nothing else that the
+//! schema's keywords bound, such as a text's length or its pattern, which are the API's to hold.
+//! A type refuses a field that it doesn't name where it is the window's request, the parameters
+//! of the request's path or of its query, or a schema of `additionalProperties: false` that a
+//! request's body reaches and no answer does. Any other type passes over such a field, as the
+//! type of an answer does (ARCH-07).
 //!
 //! The operations that [`paths::Operation::window`] names are those that the window sends
 //! through the shell. Each has a request of its own type, of the parameters of its path and its
 //! query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
 //! body of each of its answers that is no problem into the type that the copy gives that status.
-//! A field that [`held`] names as the shell's alone is in no type of the window's: a secret,
-//! whose type in the shell, `Secret`, has no `Serialize` and clears its memory when it is
-//! dropped, which the shell's type of an answer never writes and the type of a request's body
-//! never reads, and a field of the device in a request's body, which that type never reads
-//! either (SEC-01, SEC-02).
+//! The table of the operations names each answer that documents the header `ETag`, and the
+//! window's type of such an answer holds its `etag`. A field that [`held`] names as the shell's
+//! alone is in no type of the window's: a secret, whose type in the shell, `Secret`, has no
+//! `Serialize` and clears its memory when it is dropped, which the shell's type of an answer
+//! never writes and the type of a request's body reads as nothing, whatever the window gives for
+//! it, and a field of the device in a request's body, which that type reads as nothing too
+//! (SEC-01, SEC-02).
 //!
 //! The task writes each file as rustfmt, or Biome, would write it: `just fmt-check` reads the
 //! files that `check-types` compares with what the task makes, so a file that the formatter would
@@ -24,6 +32,7 @@
 //! rustfmt does at its widths, and [`typescript`] writes a union over several lines where Biome
 //! would, and fails on a field whose line Biome would break.
 
+mod answers;
 mod held;
 mod model;
 mod paths;
@@ -90,11 +99,24 @@ pub fn pascal(text: &str) -> String {
         .collect()
 }
 
+/// The keys of the copy that the types read, `paths` and `components`, and those that they pass
+/// over, its `openapi` and its `info`.
+const COPY: [&str; 4] = ["paths", "components", "openapi", "info"];
+
+/// The keys of the copy's `components` that the types read, `schemas` and `responses`, and the
+/// one that they pass over, `securitySchemes`, the ways in which the API takes a request's
+/// credentials, of which the shell sends the access token where an operation's `x-access` says
+/// (SHELL-028).
+const COMPONENTS: [&str; 3] = ["schemas", "responses", "securitySchemes"];
+
 /// Reads the copy of the contract into what the types are made from.
 fn read(text: &str) -> Result<Model, Failure> {
     let contract: Value = serde_json::from_str(text)
         .map_err(|error| Failure::file(CONTRACT, format!("is no JSON: {error}")))?;
     let read = || -> Result<Model, Unread> {
+        answers::known(&contract, &COPY, "/")?;
+        let components = contract.get("components").unwrap_or(&Value::Null);
+        answers::known(components, &COMPONENTS, "/components")?;
         Ok(Model {
             schemas: model::schemas(&contract)?,
             frames: paths::frames(&contract)?,

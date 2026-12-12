@@ -200,3 +200,54 @@ fn ops_08_a_checkout_in_which_a_tag_names_a_release_takes_an_address() {
     let settings = fs::read_to_string(tree.root().join(INSTALLER_SETTINGS)).expect("the settings");
     assert!(settings.contains("\"api\": \"https://api.acme.example/\""));
 }
+
+#[test]
+fn code_14_settings_that_are_no_json_or_that_cant_be_read_fail_the_task_and_change_nothing() {
+    let cut = INSTALLER_TEXT.trim_end().trim_end_matches('}');
+    let not_unicode: Vec<u8> = [INSTALLER_TEXT.as_bytes(), &[0xff]].concat();
+    let tree = settings();
+
+    tree.write(INSTALLER_SETTINGS, cut);
+    let no_json = run(tree.root(), &owned(&["https://api.acme.example"])).unwrap_err();
+    let kept_cut = fs::read_to_string(tree.root().join(INSTALLER_SETTINGS)).expect("the settings");
+    tree.write_bytes(INSTALLER_SETTINGS, &not_unicode);
+    let unread = run(tree.root(), &owned(&["https://api.acme.example"])).unwrap_err();
+
+    assert!(
+        no_json.starts_with(&format!("{INSTALLER_SETTINGS}: EOF while parsing")),
+        "{no_json}"
+    );
+    assert_eq!(kept_cut, cut);
+    assert_eq!(
+        unread,
+        format!(
+            "{}: {}",
+            tree.root().join(INSTALLER_SETTINGS).display(),
+            tree.text_error(INSTALLER_SETTINGS)
+        )
+    );
+    assert_eq!(
+        fs::read(tree.root().join(INSTALLER_SETTINGS)).expect("the settings"),
+        not_unicode
+    );
+}
+
+#[test]
+fn code_14_settings_that_cant_be_written_fail_the_task_and_keep_what_they_held() {
+    let tree = settings();
+    let path = tree.root().join(INSTALLER_SETTINGS);
+    let set_read_only = |read_only: bool| {
+        let mut permissions = fs::metadata(&path).expect("the settings").permissions();
+        permissions.set_readonly(read_only);
+        fs::set_permissions(&path, permissions).expect("the settings' permissions are set");
+    };
+    set_read_only(true);
+
+    let refused = run(tree.root(), &owned(&["https://api.acme.example"])).unwrap_err();
+    let why = tree.write_error(INSTALLER_SETTINGS);
+    let kept = fs::read_to_string(&path).expect("the settings");
+    set_read_only(false);
+
+    assert_eq!(refused, format!("{INSTALLER_SETTINGS}: {why}"));
+    assert_eq!(kept, INSTALLER_TEXT);
+}
