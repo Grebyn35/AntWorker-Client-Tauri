@@ -5,34 +5,12 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
-use crate::support::{Start, Started, quiet, start, wait_for_start};
+use crate::support::{
+    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, WORKSPACE, answer, create, joined, overloaded,
+    refusal, refused, reset, send_in, started, started_with_no_api, workspace,
+};
 
-/// A workspace's ID.
-pub(super) const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-
-const MEMBERS: &str = "GET /v1/workspaces/{workspace_id}/members";
-pub(super) const RESET: &str = "POST /v1/password-resets";
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
-const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
-const CHANGE_ROLE: &str = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}";
-pub(super) const CREATE: &str = "POST /v1/workspaces";
-
-/// An app that has started, quietly.
-pub(super) fn started() -> Started {
-    let started = start(quiet());
-    wait_for_start(&started);
-    started
-}
-
-/// A refusal of `code`, of `status`, with no `Retry-After`.
-pub(super) fn refused(status: u16, code: &str) -> Reply {
-    Reply::problem(status, code, &json!({}))
-}
-
-/// A refusal of `request.overloaded`, which turns a request away, with no `Retry-After`.
-pub(super) fn overloaded() -> Reply {
-    refused(503, "request.overloaded")
-}
 
 /// The window's request of [`MEMBERS`].
 fn members() -> Value {
@@ -42,57 +20,6 @@ fn members() -> Value {
 /// A page of no members, as [`MEMBERS`] answers it.
 fn no_members() -> Value {
     json!({ "items": [], "next_cursor": null })
-}
-
-/// The window's request of [`RESET`], which takes no `Idempotency-Key`.
-pub(super) fn reset() -> Value {
-    json!({ "operation": RESET, "body": { "email": "ada@example.com" } })
-}
-
-/// The window's request of [`CREATE`] of a workspace named `name`.
-pub(super) fn create(name: &str) -> Value {
-    json!({ "operation": CREATE, "body": { "name": name } })
-}
-
-/// The workspace named `name`, as [`CREATE`] answers it.
-pub(super) fn workspace(name: &str) -> Value {
-    json!({
-        "id": WORKSPACE,
-        "name": name,
-        "role": "owner",
-        "permissions": [],
-        "created_at": "2026-12-11T10:00:00Z",
-    })
-}
-
-/// The answer of the request of `operation`, as the window gets it, whose status is `status` and
-/// whose body is `body`.
-pub(super) fn answer(operation: &str, status: u16, body: &Value) -> Result<Value, Value> {
-    Ok(json!({ "operation": operation, "status": status, "body": body }))
-}
-
-/// The refusal of `code`, of `status`, as the window gets it, with `more` among its fields.
-fn refusal(status: u16, code: &str, more: &Value) -> Result<Value, Value> {
-    let mut refusal = json!({
-        "kind": "refusal",
-        "status": status,
-        "code": code,
-        "trace_id": TRACE_ID,
-    });
-    if let (Some(refusal), Some(more)) = (refusal.as_object_mut(), more.as_object()) {
-        refusal.extend(more.clone());
-    }
-    Err(refusal)
-}
-
-/// The `Idempotency-Key` of each request that the stand-in API took, in their order.
-pub(super) fn keys(started: &Started) -> Vec<Option<String>> {
-    started
-        .api
-        .requests()
-        .iter()
-        .map(|request| request.header("idempotency-key").map(str::to_owned))
-        .collect()
 }
 
 #[test]
@@ -152,16 +79,6 @@ fn shell_036_a_try_of_any_operation_that_reaches_no_api_is_tried_again() {
         assert_eq!(line["try"], tried);
         assert_eq!(line["kind"], "Connect");
     }
-}
-
-/// An app whose API's address nothing answers at.
-fn started_with_no_api() -> Started {
-    let started = start(Start {
-        api_reachable: false,
-        ..quiet()
-    });
-    wait_for_start(&started);
-    started
 }
 
 #[test]
@@ -312,6 +229,21 @@ fn shell_037_a_retry_after_of_5_seconds_is_waited_and_one_of_6_ends_the_request(
 }
 
 #[test]
+fn shell_037_a_retry_after_is_waited_before_the_third_try_as_before_the_second() {
+    let started = started();
+    let after = |seconds: &str| overloaded().header("Retry-After", seconds);
+    started
+        .api
+        .replies(RESET, vec![after("3"), after("5"), Reply::empty(202)]);
+
+    let (ended, waits) = started.send_through_waits(reset(), 2);
+
+    assert_eq!(waits, [Duration::from_secs(3), Duration::from_secs(5)]);
+    assert_eq!(ended, answer(RESET, 202, &Value::Null));
+    assert_eq!(started.api.requests().len(), 3);
+}
+
+#[test]
 fn shell_037_without_a_retry_after_the_wait_is_as_far_into_its_span_as_the_number() {
     let cases = [
         (Some(0), [500, 1000]),
@@ -339,14 +271,14 @@ fn shell_037_where_the_30_seconds_end_during_a_wait_the_request_ends_as_the_try_
         vec![overloaded().header("Retry-After", "5"), Reply::empty(202)],
     );
     let window = started.window();
-    let sent = std::thread::spawn(move || crate::support::send_in(&window, reset()));
+    let sent = std::thread::spawn(move || send_in(&window, reset()));
 
     assert_eq!(
         started.device.wait_until_shell_is_in_waits(2),
         Duration::from_secs(5)
     );
     started.device.pass_the_wait();
-    let ended = sent.join().expect("the request ends");
+    let ended = joined("the request ends", sent);
 
     assert_eq!(
         ended,

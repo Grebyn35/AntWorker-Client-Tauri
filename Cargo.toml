@@ -35,6 +35,9 @@ minisign-verify = { version = "0.3.0", default-features = false }
 # Reads the region that the person chose on macOS, for the device's region (SHELL-019), and the
 # computer's name, for the device's name (SHELL-034).
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSHost", "NSLocale", "NSString"] }
+# Reads a `pattern` of the copy of the contract, a regular expression, for the stand-in API's check
+# of what passes through it (TEST-04). Tauri's crates already take it.
+regex = { version = "1.13.2", default-features = false, features = ["std"] }
 # Sends the requests to the API, as Tauri's updater does, through the proxy that the system names
 # (ADR-0025): TLS is rustls's, with no provider of reqwest's own, since the sender gives it ring's
 # (SEC-13).

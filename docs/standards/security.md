@@ -7,8 +7,8 @@ These rules cover what every area relies on. Where a rule guards a duty of [On t
 ## Secrets
 
 ### SEC-01 A secret is written to no file, and its memory is cleared
-The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped.
-- Why: the secrets are kept where the line Secrets of [On the device](../plan.md#on-the-device) says, so a copy of the app's files holds none (ADR-0005, ADR-0015).
+The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped. What the shell gives the library that sends its requests of a request that carries one, its body and its header `Authorization`, and the parts of an answer's body as that library gives them, are of the library's types, which no code of the shell clears.
+- Why: the secrets are kept in the system's store of secrets alone (SHELL-027, SHELL-039), so a copy of the app's files holds none (ADR-0005, ADR-0015).
 - Check: `ci: check-repository`, for the types that are made from the copy of the contract, as far as `xtask/src/types.rs` says what they hold of a secret, and `review`.
 
 ### SEC-02 No secret reaches the window
@@ -95,7 +95,7 @@ CI fails while a dependency of either half has an advisory that a database lists
 
 ### SEC-13 No cryptography of the client's own
 The code implements no cipher, hash, signature or exchange of keys itself: each comes from a dependency. A value that must not be guessed comes from the system's generator of random numbers. A comparison with a secret takes the same time wherever the two values differ, as the listener's comparison of a sign-in's `state` with its own does (SEC-08). The TLS of the shell's connections is `rustls`'s, with `ring`: `deny.toml` bans the crates `openssl`, `openssl-sys`, `native-tls`, `aws-lc-rs` and `aws-lc-sys`, so a dependency that would bring one of them fails `just licenses`.
-- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of. ring has no post-quantum key exchange, for which rustls marks ring's provider as deprecated: the owner chose to keep ring until rustls removes that provider, or the API's deployments offer such an exchange.
+- Why: cryptography that is written for one app is reviewed by nobody else (ADR-0015), and one library of TLS is one to follow the advisories of. ring has no post-quantum key exchange, for which rustls marks ring's provider as deprecated, and ring stays until rustls removes that provider, or the API's deployments offer such an exchange (ADR-0035).
 - Check: `ci: licenses`, for the crates that `deny.toml` bans, and `review`.
 
 ### SEC-14 The repository's files and the built app hold no secret

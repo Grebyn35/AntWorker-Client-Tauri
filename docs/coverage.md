@@ -54,10 +54,10 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What a deployment offers: its features, its providers and its terms of service | ADR-0010, [What a screen offers](architecture.md#what-a-screen-offers) |
 | Who may send an operation, by its `x-access` and its `x-permission` | [What a screen offers](architecture.md#what-a-screen-offers), UI-04 |
 | What the account owes before the app's pages | [What a screen offers](architecture.md#what-a-screen-offers), UI-06 |
-| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Secrets, Fresh tokens and Leaving a session. ARCH-08, and SHELL-027 to SHELL-032 of [the `shell` spec](spec/shell.md#the-sessions-tokens) for what is built |
+| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Fresh tokens and Leaving a session. ARCH-08, and SHELL-027 to SHELL-032 of [the `shell` spec](spec/shell.md#the-sessions-tokens) for what is built |
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
-| A request that fails on its way, with `Idempotency-Key` and `Retry-After` | [On the device](plan.md#on-the-device): A request that fails on its way. SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) for what is built |
+| A request that fails on its way, with `Idempotency-Key` and `Retry-After` | SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) |
 | The headers that only inform: `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location` | [The API, through the shell](architecture.md#the-api-through-the-shell): no code reads them |
 | A change sent with `If-Match`, from an `etag` | ARCH-13, and UI-06 for `request.precondition_failed` |
 | A read sent with `If-None-Match`, and an answer of `304` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. ARCH-13, SEC-19 |
@@ -69,7 +69,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
-| The device's name, its ID and the device tokens | [On the device](plan.md#on-the-device): The device's name and ID, and SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device) for what is built. ADR-0032 for what the store keeps beside each device token |
+| The device's name, its ID and the device tokens | SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device). ADR-0032 for what the store keeps beside each device token |
 | A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |
 | The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for a development build's |
 
@@ -121,11 +121,11 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18, and ADR-0025: through the proxy that the system names |
 | `plugin/logging.mdx` | ADR-0019, CODE-15, CODE-21 |
 | `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and Files for a saved file shown in its folder |
-| `plugin/os-info.mdx` | [On the device](plan.md#on-the-device): The device's name and ID |
+| `plugin/os-info.mdx` | SHELL-034 of [the `shell` spec](spec/shell.md#the-device), whose Design says what each system gives as the device's name |
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |
 | `plugin/store.mdx` | [On the device](plan.md#on-the-device): What the person chose on this device. OPS-07 |
-| `plugin/stronghold.mdx` | [On the device](plan.md#on-the-device): Secrets, in the system's own store, which [the `shell` spec's Design](spec/shell.md#design) names for each system. SEC-01 |
+| `plugin/stronghold.mdx` | SHELL-027 and SHELL-039 of [the `shell` spec](spec/shell.md#the-sessions-tokens): the system's own store, which the spec's Design names for each system. SEC-01 |
 | `plugin/updater.mdx` | ADR-0004, ADR-0009, SEC-10, [How an installed app updates](operations/updates.md). How much of a download the app holds in memory: step 8 |
 | `plugin/window-state.mdx` | SHELL-001, from `Desk-01-Window.dc.html`: the window opens at the size that the screens are drawn at |
 | `reference/environment-variables.mdx` | OPS-01 for a build where the environment holds no private half of the key of the updates, OPS-05, and [Signatures](operations/releases.md#signatures) |

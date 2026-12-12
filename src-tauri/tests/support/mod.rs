@@ -1,11 +1,19 @@
-//! What the shell tests share (TEST-07): the app as a test starts it, and the stand-in for the
-//! device.
+//! What the shell tests share (TEST-07): the app as a test starts it, what keeps a test's app apart
+//! from the others', the stand-in for the device, and what the tests of the requests to the API
+//! share.
 
+mod apart;
 mod app;
 mod device;
+mod requests;
 
 pub use app::{
-    NEWER_VERSION, Start, Started, build_with_updater, newer, quiet, release, send_in, send_line,
-    start, start_alone, wait_for, wait_for_start,
+    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_in,
+    send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice};
+pub use requests::{
+    CHANGE_ROLE, CREATE, MEMBERS, PROVIDER, REFRESH, REGISTER, REMOVE, RESET, SIGN_IN, SIGN_OUT,
+    USER, WORKSPACE, answer, app, change_role, create, keys, member, overloaded, refusal, refused,
+    reset, session, session_with, workspace,
+};

@@ -11,4 +11,5 @@ workspace = true
 [dependencies]
 base64 = { workspace = true }
 minisign = { workspace = true }
+regex = { workspace = true }
 serde_json = { workspace = true }

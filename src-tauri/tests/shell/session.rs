@@ -1,60 +1,20 @@
 //! The session's tokens: what the shell keeps of an answer, what its requests carry, and what
 //! the system's store of secrets holds.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::{SecretCall, Started, quiet, start, wait_for, wait_for_start};
+use crate::support::{
+    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, app, session,
+    session_with, started, wait_for,
+};
 
 /// The name under which the store of secrets holds the session's tokens.
 const SESSION: &str = "session";
 
-/// A workspace's ID.
-const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-
-const SIGN_IN: &str = "POST /v1/sessions";
-const REFRESH: &str = "POST /v1/sessions/refresh";
-const SIGN_OUT: &str = "DELETE /v1/users/me/sessions/current";
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
 const SIGN_OUT_OTHERS: &str = "DELETE /v1/users/me/sessions/others";
 const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}";
-const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
-const RESET: &str = "POST /v1/password-resets";
-
-/// A user's ID.
-const USER: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-
-/// A session, as the copy's `SessionResponse` describes one, without its tokens.
-fn session() -> Map<String, Value> {
-    let time = "2026-12-11T10:00:00Z";
-    let Value::Object(session) = json!({
-        "id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
-        "user_id": USER,
-        "created_at": time,
-        "access_token_expires_at": time,
-        "refresh_token_expires_at": time,
-        "expires_at": time,
-        "authenticated_at": time,
-        "email_verification_required": false,
-        "second_factor_setup_required": false,
-        "terms_acceptance_due": false,
-        "device_id": null,
-        "device_name": null,
-        "provider": null,
-    }) else {
-        unreachable!("an object")
-    };
-    session
-}
-
-/// [`session`] with `fields`, such as its tokens.
-pub(super) fn session_with(fields: &Value) -> Value {
-    let mut session = session();
-    if let Value::Object(fields) = fields {
-        session.extend(fields.clone());
-    }
-    Value::Object(session)
-}
 
 /// The session's tokens as the store of secrets holds them.
 fn kept(access_token: &str, refresh_token: &str) -> String {
@@ -67,18 +27,6 @@ fn sign_in() -> Value {
 
 fn sign_out_others() -> Value {
     json!({ "operation": SIGN_OUT_OTHERS })
-}
-
-/// An app that has started, quietly.
-pub(super) fn started() -> Started {
-    let started = start(quiet());
-    wait_for_start(&started);
-    started
-}
-
-/// The app's identifier, for which the store of secrets keeps its secrets.
-pub(super) fn app(started: &Started) -> String {
-    started.app.config().identifier.clone()
 }
 
 /// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
@@ -141,7 +89,7 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
 
     assert_eq!(
         answer,
-        Ok(json!({ "operation": SIGN_IN, "status": 201, "body": Value::Object(session()) }))
+        Ok(json!({ "operation": SIGN_IN, "status": 201, "body": session() }))
     );
     wait_until_kept(&started, Some(&kept("A1", "R1")));
     assert_eq!(

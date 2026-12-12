@@ -2,10 +2,13 @@
 //! that it took, and checks both against the copy of the contract (TEST-03, TEST-04). A reply that
 //! a test sets is checked when it is set, and a request when it comes: [`StandInApi::requests`],
 //! and the stand-in's end with its test, fail the test where a request is none that the copy
-//! takes.
+//! takes, or none that the stand-in can read.
 
 mod copy;
+mod formats;
 mod request;
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -20,7 +23,8 @@ pub use request::Received;
 
 use crate::wait_for;
 
-/// The trace ID that a reply of the stand-in gives, in its problem and in its `Server-Timing`.
+/// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,
+/// unless the test gives the problem another ([`Reply::problem`]).
 pub const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
 
 /// What the stand-in answers a request of an operation.
@@ -65,8 +69,9 @@ impl Reply {
         Self::of(status, "application/json", bytes)
     }
 
-    /// A problem of `status` and `code`, with [`TRACE_ID`] and `more` among its fields, which the
-    /// copy must document for the operation.
+    /// A problem of `status` and `code`, with [`TRACE_ID`] and `more` among its fields, where a
+    /// field of `more` takes the place of the problem's own of its name, which the copy must
+    /// document for the operation.
     #[must_use]
     pub fn problem(status: u16, code: &str, more: &Value) -> Self {
         let mut problem = json!({
@@ -144,8 +149,8 @@ impl Reply {
     }
 }
 
-/// The headers of each reply but a silent one: the date, and the trace context, which give
-/// [`TRACE_ID`], as the copy documents them on every answer.
+/// The headers that a reply starts with, as the copy documents them on every answer: the date,
+/// and the trace context, as `trace;desc=<traceparent>`, whose trace ID is [`TRACE_ID`].
 fn traced() -> Vec<(String, String)> {
     vec![
         (
@@ -154,7 +159,7 @@ fn traced() -> Vec<(String, String)> {
         ),
         (
             "Server-Timing".to_owned(),
-            format!("trace;desc=\"00-{TRACE_ID}-00f067aa0ba902b7-01\""),
+            format!("trace;desc=00-{TRACE_ID}-00f067aa0ba902b7-01"),
         ),
     ]
 }
@@ -172,7 +177,8 @@ struct State {
     replies: BTreeMap<String, Vec<Reply>>,
     /// Each request that came, in the order in which they came.
     received: Vec<Received>,
-    /// Why each request that the copy doesn't take is none that it takes.
+    /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
+    /// can't read is none that it reads.
     refused: Vec<String>,
 }
 
@@ -221,7 +227,7 @@ impl StandInApi {
     /// # Panics
     ///
     /// Panics where the copy names no such operation, and where it documents no such answer of
-    /// it, but for a reply of [`Reply::undocumented`] or [`Reply::silent`].
+    /// it, but for a reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`].
     pub fn reply(&self, operation: &str, reply: Reply) {
         self.replies(operation, vec![reply]);
     }
@@ -247,7 +253,8 @@ impl StandInApi {
     ///
     /// # Panics
     ///
-    /// Panics where a request is none that the copy takes, with why (TEST-04).
+    /// Panics where a request is none that the copy takes, or none that the stand-in can read,
+    /// with why (TEST-04).
     #[must_use]
     pub fn requests(&self) -> Vec<Received> {
         let state = locked(&self.state);
@@ -277,8 +284,8 @@ impl StandInApi {
 }
 
 impl Drop for StandInApi {
-    /// Fails the test where a request that the stand-in took is none that the copy takes, unless
-    /// the test fails already.
+    /// Fails the test where a request that the stand-in took is none that the copy takes, or none
+    /// that the stand-in can read, unless the test fails already.
     fn drop(&mut self) {
         if !thread::panicking() {
             let refused = locked(&self.state).refused.clone();
@@ -292,9 +299,17 @@ impl Drop for StandInApi {
 
 /// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says. A
 /// request that the copy takes is answered with the reply that the test set for its operation,
-/// and one that it doesn't, or of an operation that has none, with 501 and no body.
+/// and one that it doesn't, or of an operation that has none, with 501 and no body. A connection
+/// that ends or fails before its first byte holds no request, and one whose bytes are no whole
+/// request of HTTP/1.1 that [`request::read`] reads is refused, and answered with nothing.
 fn answer(mut stream: TcpStream, state: &Mutex<State>) {
+    if !stream.peek(&mut [0]).is_ok_and(|read| read > 0) {
+        return;
+    }
     let Some(received) = request::read(&mut stream) else {
+        locked(state)
+            .refused
+            .push("bytes that are no whole request of HTTP/1.1".to_owned());
         return;
     };
     let checked = request::check(&received);

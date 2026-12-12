@@ -5,6 +5,7 @@ mod installation;
 mod keys;
 mod log;
 mod region;
+mod request_lines;
 mod sender;
 mod session;
 mod tries;

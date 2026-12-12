@@ -4,11 +4,10 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::{DEVICE_NAME, Started, quiet, start, wait_for, wait_for_start};
+use crate::support::{DEVICE_NAME, PROVIDER, REGISTER, SIGN_IN, Started, started, wait_for};
 
-const SIGN_IN: &str = "POST /v1/sessions";
-const PROVIDER: &str = "POST /v1/sessions/provider";
-const REGISTER: &str = "POST /v1/users";
+/// The device store's file, in its directory.
+const DEVICE_STORE: &str = "device.json";
 
 /// The window's request of each operation that carries the device's fields.
 fn requests() -> [(&'static str, Value); 3] {
@@ -37,13 +36,6 @@ fn requests() -> [(&'static str, Value); 3] {
     ]
 }
 
-/// An app that has started, quietly.
-fn started() -> Started {
-    let started = start(quiet());
-    wait_for_start(&started);
-    started
-}
-
 /// Sends `request` of `operation`, which the API refuses, and gives the body that reached the
 /// API.
 fn sent(started: &Started, operation: &str, request: Value) -> Value {
@@ -68,7 +60,7 @@ fn signed_in(started: &Started) -> Value {
 
 /// The device store's file.
 fn store(started: &Started) -> std::path::PathBuf {
-    started.device.data_dir().join(client::DEVICE_STORE)
+    started.device.data_dir().join(DEVICE_STORE)
 }
 
 /// What the device store's file holds.
@@ -120,11 +112,14 @@ fn shell_033_the_first_sign_in_makes_the_id_and_the_next_sends_the_same() {
 }
 
 #[test]
-fn shell_033_the_id_that_the_store_held_is_sent() {
-    let started = started();
-    keep(&started, r#"{"installation_id":"kept_ID-1"}"#);
+fn shell_033_an_id_of_1_to_64_characters_that_the_store_held_is_sent() {
+    let longest = format!("kept_ID-{}", "9".repeat(56));
+    for id in ["k", "kept_ID-1", longest.as_str()] {
+        let started = started();
+        keep(&started, &format!(r#"{{"installation_id":"{id}"}}"#));
 
-    assert_eq!(signed_in(&started)["device_id"], "kept_ID-1");
+        assert_eq!(signed_in(&started)["device_id"], id);
+    }
 }
 
 #[test]
@@ -178,24 +173,29 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
 
     assert!(is_uuid_v4(&first["device_id"]), "{first}");
     assert_eq!(second["device_id"], first["device_id"]);
-    // The write fails, and on macOS and Linux the read before it too, where the system says
-    // that the path's directory is a file; on Windows it says that the file isn't there.
+    // The write fails where the system says that a file stands where the directory would be made,
+    // and on macOS and Linux the read before it too, where the system says that the path's
+    // directory is no directory; on Windows it says that the file isn't there.
     let failed = || {
         started
             .log_lines()
             .into_iter()
             .filter(|line| line["event"] == "device_store.failed")
-            .map(|line| line["what"].clone())
+            .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
             .collect::<Vec<Value>>()
     };
+    let write = json!({ "what": "write", "kind": "AlreadyExists" });
     let lines = wait_for("the line of the failed write", || {
         let lines = failed();
-        lines.contains(&json!("write")).then_some(lines)
+        lines
+            .iter()
+            .any(|line| line["what"] == "write")
+            .then_some(lines)
     });
     let expected = if cfg!(unix) {
-        vec![json!("read"), json!("write")]
+        vec![json!({ "what": "read", "kind": "NotADirectory" }), write]
     } else {
-        vec![json!("write")]
+        vec![write]
     };
     assert_eq!(lines, expected);
 }
@@ -226,7 +226,7 @@ fn shell_034_each_sign_in_and_the_registration_carry_the_id_and_the_name() {
 fn shell_034_a_name_is_cut_to_100_characters() {
     let started = started();
     for (given, cut) in [
-        ("å".repeat(150), "å".repeat(100)),
+        ("å".repeat(101), "å".repeat(100)),
         ("n".repeat(100), "n".repeat(100)),
     ] {
         started.device.set_device_name(Some(&given));

@@ -2,9 +2,9 @@
 //! no window, with the test in the window's place.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -15,6 +15,7 @@ use tauri::{App, Listener, Manager, WebviewWindow};
 use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
+use super::apart::Apart;
 
 /// The address that the window's own page has on this system, which is where Tauri takes a
 /// command from as the window's.
@@ -82,18 +83,25 @@ pub fn wait_for_start(started: &Started) {
     started.wait_for_line("update.off");
 }
 
-/// A panic of the process is a line of the log of each app that the process started, so a test
-/// that panics on purpose runs while no other test's app does: it holds this lock alone, and
-/// each other test's app shares it, the app of [`build_with_updater`] among them. A test holds
-/// one app at a time: a second one would wait behind a test that waits to hold the lock alone,
-/// which waits for the first.
-static NO_PANIC_ON_PURPOSE: RwLock<()> = RwLock::new(());
+/// An app that has started, quietly: [`started_with`] of [`quiet`].
+pub fn started() -> Started {
+    started_with(quiet())
+}
 
-/// What keeps a test's app apart from the tests that panic on purpose.
-#[expect(dead_code, reason = "a guard is held, and never read")]
-enum Apart {
-    FromPanics(RwLockReadGuard<'static, ()>),
-    FromEveryTest(RwLockWriteGuard<'static, ()>),
+/// An app that has started from `start_with`, a start of an app that no installer installed, as
+/// [`quiet`] is, once it has written the two lines of its start.
+fn started_with(start_with: Start) -> Started {
+    let started = start(start_with);
+    wait_for_start(&started);
+    started
+}
+
+/// An app that has started, quietly, whose API's address nothing answers at.
+pub fn started_with_no_api() -> Started {
+    started_with(Start {
+        api_reachable: false,
+        ..quiet()
+    })
 }
 
 /// A started app, with what stands in around it.
@@ -109,28 +117,16 @@ pub struct Started {
 }
 
 /// Starts the app as the system would, on a stand-in for the device, with a place that serves
-/// updates of the test's own.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
-)]
+/// updates of the test's own, once no test that panics on purpose runs its app, or waits to
+/// ([`Apart::beside`]).
 pub fn start(start: Start) -> Started {
-    let apart = NO_PANIC_ON_PURPOSE
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
-    start_apart(start, Apart::FromPanics(apart))
+    start_apart(start, Apart::beside())
 }
 
-/// Starts the app for a test that panics on purpose, once no other test's app runs.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
-)]
+/// Starts the app for a test that panics on purpose, once no other test's app runs
+/// ([`Apart::alone`]).
 pub fn start_alone(start: Start) -> Started {
-    let apart = NO_PANIC_ON_PURPOSE
-        .write()
-        .unwrap_or_else(PoisonError::into_inner);
-    start_apart(start, Apart::FromEveryTest(apart))
+    start_apart(start, Apart::alone())
 }
 
 /// What a start makes before the app is built: the test's own directory, the place of the log in
@@ -248,7 +244,7 @@ fn prepare(start: Start) -> Prepared {
 }
 
 /// What lasts as long as a build of [`build_with_updater`]: its directory, and its share of the
-/// lock that keeps it apart from the tests that panic on purpose.
+/// apps that run ([`Apart`]).
 pub struct Kept {
     _own: tempfile::TempDir,
     _apart: Apart,
@@ -257,14 +253,8 @@ pub struct Kept {
 /// Builds the app as [`start`] does, for an app that no installer installed, with `updater` in
 /// the place of the updater's settings, and gives whether the build failed, the path of its log
 /// file, and what keeps both.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the lock holds no value, so a test that panicked while it held the lock left none broken"
-)]
 pub fn build_with_updater(updater: Value) -> (bool, PathBuf, Kept) {
-    let apart = NO_PANIC_ON_PURPOSE
-        .read()
-        .unwrap_or_else(PoisonError::into_inner);
+    let apart = Apart::beside();
     let mut prepared = prepare(quiet());
     prepared
         .context
@@ -275,7 +265,7 @@ pub fn build_with_updater(updater: Value) -> (bool, PathBuf, Kept) {
     let failed = client::build(mock_builder(), prepared.context, prepared.device).is_err();
     let kept = Kept {
         _own: prepared.own,
-        _apart: Apart::FromPanics(apart),
+        _apart: apart,
     };
     (failed, prepared.log_dir.join(client::LOG_FILE), kept)
 }
@@ -317,7 +307,8 @@ impl Started {
     ///
     /// # Panics
     ///
-    /// Panics where the shell begins fewer waits, or where the request doesn't end after them.
+    /// Panics where the shell doesn't begin each of the waits within the bound, or where the
+    /// request doesn't end within the bound after them.
     pub fn send_through_waits(
         &self,
         request: Value,
@@ -331,7 +322,7 @@ impl Started {
             lengths.push(self.device.wait_until_shell_is_in_waits(2));
             self.device.pass_the_last_wait();
         }
-        (sent.join().expect("the request ends"), lengths)
+        (joined("the request ends", sent), lengths)
     }
 
     /// Takes the messages of `name` that the shell sends from here on.
@@ -397,6 +388,10 @@ impl Started {
 /// Sends the shell a command of the `shell` area from `window`, as the window's code would, and
 /// gives its answer, or its failure: a test that waits for the answer on a thread of its own
 /// sends it so, since the app itself stays on the test's thread.
+///
+/// # Panics
+///
+/// Panics where the shell doesn't answer within the bound, and where its answer is no JSON.
 pub fn command_in(
     window: &WebviewWindow<MockRuntime>,
     name: &str,
@@ -411,7 +406,10 @@ pub fn command_in(
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_string(),
     };
-    get_ipc_response(window, request)
+    // Tauri gives the answer once the shell has given it, so a thread of its own waits for it.
+    let window = window.clone();
+    let answered = thread::spawn(move || get_ipc_response(&window, request));
+    joined(&format!("the shell answers `{name}`"), answered)
         .map(|answer| answer.deserialize::<Value>().expect("an answer is JSON"))
 }
 
@@ -450,4 +448,16 @@ pub fn send_line(started: &Started, event: &str) {
 /// Panics where `look` gives nothing within the bound.
 pub fn wait_for<T>(what: &str, look: impl FnMut() -> Option<T>) -> T {
     test_support::wait_for(what, BOUND, look)
+}
+
+/// Waits until `thread` has ended, and gives what it gave.
+///
+/// # Panics
+///
+/// Panics, naming `what`, where the thread doesn't end within the bound, and where it panicked.
+pub fn joined<T>(what: &str, thread: JoinHandle<T>) -> T {
+    wait_for(what, || thread.is_finished().then_some(()));
+    thread
+        .join()
+        .unwrap_or_else(|_| panic!("{what}: its thread panicked"))
 }

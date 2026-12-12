@@ -27,9 +27,9 @@ The window asks for a request by naming an operation of the copy of the contract
 ### ARCH-05 A request ends for the window as an answer or as one failure value
 A command that sends an operation gives the window the answer of a success, or a failure value of one type, which has three kinds:
 
-- a refusal, which is an answer whose body is a problem, whatever its code, with the problem's status, its code, its trace ID, its field errors where it has them, and the wait that the answer's `Retry-After` asks for, where it has one;
+- a refusal, which is an answer of 400 or more whose body is a problem, whatever its code, and whose `Retry-After`, where it has one, is a number of seconds: with the answer's status, the problem's code, its trace ID, its field errors where it has them, and those seconds;
 - no answer, where the request reached no API, or its answer never came;
-- an answer that is no problem, and that is not a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents, or with an entry of an audit log whose `action` the copy doesn't list, is still the answer that the copy documents (ARCH-07).
+- an answer that is neither a refusal nor a success that the copy of the contract documents for the operation. An answer with a field more than the copy documents, or with an entry of an audit log whose `action` the copy doesn't list, is still the answer that the copy documents (ARCH-07).
 
 No failure reaches the window as a text to be read apart.
 - Why: every screen meets the same three kinds of failure, and shows each on the surface that UI-05 gives it (ADR-0013).

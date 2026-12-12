@@ -32,7 +32,8 @@ pub const DEVICE_NAME: &str = "Ada's laptop";
 #[derive(Debug)]
 struct TestFailure;
 
-/// What a test sets of the device before the app starts.
+/// The device that a test gives the app: what the test sets of it, before the app starts and
+/// while it runs, and what the shell did with it.
 pub struct TestDevice {
     log_dir: PathBuf,
     data_dir: PathBuf,

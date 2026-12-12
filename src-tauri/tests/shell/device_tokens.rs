@@ -4,17 +4,14 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::session::{app, session_with, started};
-use crate::support::{SecretCall, Started, wait_for};
+use crate::support::{
+    PROVIDER, REFRESH, REGISTER, SIGN_IN, SecretCall, Started, app, session_with, started, wait_for,
+};
 
 /// The name under which the store of secrets holds the device tokens.
 const DEVICE_TOKENS: &str = "device_tokens";
 
-const SIGN_IN: &str = "POST /v1/sessions";
-const PROVIDER: &str = "POST /v1/sessions/provider";
 const SECOND_FACTOR: &str = "POST /v1/sessions/second-factor";
-const REGISTER: &str = "POST /v1/users";
-const REFRESH: &str = "POST /v1/sessions/refresh";
 
 /// Two users' IDs.
 const ADA: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -310,7 +307,11 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
     empty
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
+
     empty.send(provider()).expect("the sign-in succeeds");
+
+    assert_eq!(last_body(&empty).get("device_tokens"), None);
+    drop(empty);
     let started = started();
     held(
         &started,
@@ -322,7 +323,6 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
 
     started.send(provider()).expect("the sign-in succeeds");
 
-    assert_eq!(last_body(&empty).get("device_tokens"), None);
     assert_eq!(last_body(&started)["device_tokens"], json!(["G1", "D1"]));
 }
 
@@ -382,6 +382,23 @@ fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
         .expect("the sign-in succeeds");
 
     assert_eq!(last_body(&started)["device_token"], "D1");
+}
+
+#[test]
+fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_held() {
+    let started = started();
+    let kept: Vec<Value> = (1..=20)
+        .map(|n| entry(&user(n), None, &format!("T{n}")))
+        .collect();
+    held(&started, &json!(kept));
+    started
+        .api
+        .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
+
+    started.send(provider()).expect("the sign-in succeeds");
+
+    let tokens: Vec<String> = (1..=20).map(|n| format!("T{n}")).collect();
+    assert_eq!(last_body(&started)["device_tokens"], json!(tokens));
 }
 
 #[test]

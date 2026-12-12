@@ -47,7 +47,10 @@ impl Received {
     }
 }
 
-/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends before a whole one.
+/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends before a whole one,
+/// where its first line holds no method and target, where a header holds no `:`, where a name or
+/// a value of its query holds a `%` without two digits of hexadecimal after it, or is no UTF-8
+/// once decoded, and where its `Content-Length` is no number.
 pub fn read(stream: &mut TcpStream) -> Option<Received> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -96,8 +99,9 @@ pub fn read(stream: &mut TcpStream) -> Option<Received> {
 ///
 /// Fails, with why, where `received` is none that the copy takes: no operation of the copy, a
 /// parameter of the path, a pair of the query, or a body that the operation's schemas don't
-/// describe, a query's name that it has no parameter of, a body where it takes none, none or one
-/// of another media type where it takes one, and an `If-Match` that it doesn't document.
+/// describe, a query's name that it has no parameter of, a header that it lacks or doesn't take
+/// as [`headers`] says, a body where it takes none, and none or one of another media type where
+/// it takes one.
 pub fn check(received: &Received) -> Result<String, String> {
     let path = &received.path;
     let (operation, path_values) = copy::operation(&received.method, path)
@@ -129,11 +133,57 @@ pub fn check(received: &Received) -> Result<String, String> {
             &format!("{name} query {key}"),
         )?;
     }
-    if received.header("if-match").is_some() && parameter("header", "If-Match").is_none() {
-        return Err(format!("{name}: no header `If-Match`"));
-    }
+    headers(name, &parameters, received)?;
     body(name, operation.value, received)?;
     Ok(name.clone())
+}
+
+/// Checks the headers of `received`, a request of the operation `name`, whose parameters the copy
+/// gives as `parameters`: each header of the request that an operation of the copy takes as a
+/// parameter ([`copy::header_parameters`]) is one that this operation takes, and its value is what
+/// the parameter's schema describes, and each header that the operation requires is there. A
+/// header's name is read in either case.
+///
+/// # Errors
+///
+/// Fails, with why, on the first header that breaks one of those.
+fn headers(name: &str, parameters: &[&Value], received: &Received) -> Result<(), String> {
+    let of = |header: &str| {
+        parameters.iter().copied().find(|parameter| {
+            parameter.get("in").and_then(Value::as_str) == Some("header")
+                && parameter
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .is_some_and(|named| named.eq_ignore_ascii_case(header))
+        })
+    };
+    for (header, value) in &received.headers {
+        if !copy::header_parameters().contains(header) {
+            continue;
+        }
+        let schema = of(header)
+            .and_then(|parameter| parameter.get("schema"))
+            .ok_or_else(|| format!("{name}: a header `{header}`, which it doesn't take"))?;
+        conforms(
+            schema,
+            &Value::from(value.as_str()),
+            &format!("{name} header {header}"),
+        )?;
+    }
+    for parameter in parameters {
+        let required = parameter.get("required").and_then(Value::as_bool) == Some(true);
+        if let Some(header) = parameter
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|_| required && parameter.get("in").and_then(Value::as_str) == Some("header"))
+            && received.header(header).is_none()
+        {
+            return Err(format!(
+                "{name}: lacks the header `{header}`, which the copy requires"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Checks the body of `received`, a request of the operation `name`, which the copy says

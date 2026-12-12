@@ -2,10 +2,9 @@
 //! but where one of the two takes no more lines (SHELL-005), and the file never grows past
 //! [`LOG_FILE_BYTES`] (ADR-0019).
 //!
-//! A line is one JSON object. The values that the shell gives it are the names of events and of
-//! kinds of failure, versions, places in the code, and a panic's message where SHELL-008 lets it
-//! in, and never a text that an error carried, since such a text may hold a path or a name
-//! (SEC-11). A line of the window's holds the values that the window's logger sends (SHELL-009).
+//! A line is one JSON object. The values that the shell gives it are those that the `shell` spec's
+//! Design names (The log), and never a text that an error carried, since such a text may hold a
+//! path or a name (SEC-11). A line of the window's holds the values that the window's logger sends (SHELL-009).
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};

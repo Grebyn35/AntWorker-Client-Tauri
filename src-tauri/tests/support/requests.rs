@@ -1,0 +1,143 @@
+//! What several tests of the requests to the API share: operations of the copy by their names,
+//! IDs, requests that the window sends, answers that the stand-in API gives and the window gets,
+//! as the copy documents them, the app's identifier, for which the store of secrets keeps the
+//! secrets, and the keys that the requests carried.
+
+use serde_json::{Value, json};
+use test_support::{Reply, TRACE_ID};
+
+use super::Started;
+
+/// A workspace's ID.
+pub const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+/// A user's ID.
+pub const USER: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+pub const SIGN_IN: &str = "POST /v1/sessions";
+pub const PROVIDER: &str = "POST /v1/sessions/provider";
+pub const REGISTER: &str = "POST /v1/users";
+pub const REFRESH: &str = "POST /v1/sessions/refresh";
+pub const SIGN_OUT: &str = "DELETE /v1/users/me/sessions/current";
+pub const RESET: &str = "POST /v1/password-resets";
+pub const CREATE: &str = "POST /v1/workspaces";
+pub const MEMBERS: &str = "GET /v1/workspaces/{workspace_id}/members";
+pub const CHANGE_ROLE: &str = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}";
+pub const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
+
+/// A session of [`USER`], as the copy's `SessionResponse` describes one, without its tokens.
+pub fn session() -> Value {
+    let time = "2026-12-11T10:00:00Z";
+    json!({
+        "id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
+        "user_id": USER,
+        "created_at": time,
+        "access_token_expires_at": time,
+        "refresh_token_expires_at": time,
+        "expires_at": time,
+        "authenticated_at": time,
+        "email_verification_required": false,
+        "second_factor_setup_required": false,
+        "terms_acceptance_due": false,
+        "device_id": null,
+        "device_name": null,
+        "provider": null,
+    })
+}
+
+/// [`session`] with `fields`, such as its tokens, in the place of its own.
+pub fn session_with(fields: &Value) -> Value {
+    let mut session = session();
+    if let (Some(session), Some(fields)) = (session.as_object_mut(), fields.as_object()) {
+        session.extend(fields.clone());
+    }
+    session
+}
+
+/// The app's identifier, for which the store of secrets keeps its secrets.
+pub fn app(started: &Started) -> String {
+    started.app.config().identifier.clone()
+}
+
+/// A member of the workspace, [`USER`], as the copy describes one.
+pub fn member() -> Value {
+    json!({
+        "user_id": USER,
+        "name": "Ada",
+        "email": "ada@example.com",
+        "role": "admin",
+        "joined_at": "2026-12-01T10:00:00Z",
+    })
+}
+
+/// The window's request of [`CHANGE_ROLE`] of [`USER`] in [`WORKSPACE`], to `role`.
+pub fn change_role(role: &str) -> Value {
+    json!({
+        "operation": CHANGE_ROLE,
+        "path": { "workspace_id": WORKSPACE, "user_id": USER },
+        "body": { "role": role },
+        "if_match": "\"7\"",
+    })
+}
+
+/// The window's request of [`RESET`], which takes no `Idempotency-Key`.
+pub fn reset() -> Value {
+    json!({ "operation": RESET, "body": { "email": "ada@example.com" } })
+}
+
+/// The window's request of [`CREATE`] of a workspace named `name`.
+pub fn create(name: &str) -> Value {
+    json!({ "operation": CREATE, "body": { "name": name } })
+}
+
+/// The workspace named `name`, as [`CREATE`] answers it.
+pub fn workspace(name: &str) -> Value {
+    json!({
+        "id": WORKSPACE,
+        "name": name,
+        "role": "owner",
+        "permissions": [],
+        "created_at": "2026-12-11T10:00:00Z",
+    })
+}
+
+/// A refusal of `code`, of `status`, with no `Retry-After`.
+pub fn refused(status: u16, code: &str) -> Reply {
+    Reply::problem(status, code, &json!({}))
+}
+
+/// A refusal of `request.overloaded`, which turns a request away, with no `Retry-After`.
+pub fn overloaded() -> Reply {
+    refused(503, "request.overloaded")
+}
+
+/// The answer of the request of `operation`, as the window gets it, whose status is `status` and
+/// whose body is `body`.
+pub fn answer(operation: &str, status: u16, body: &Value) -> Result<Value, Value> {
+    Ok(json!({ "operation": operation, "status": status, "body": body }))
+}
+
+/// The refusal of `code`, of `status`, with [`TRACE_ID`], as the window gets it, with `more` among
+/// its fields.
+pub fn refusal(status: u16, code: &str, more: &Value) -> Result<Value, Value> {
+    let mut refusal = json!({
+        "kind": "refusal",
+        "status": status,
+        "code": code,
+        "trace_id": TRACE_ID,
+    });
+    if let (Some(refusal), Some(more)) = (refusal.as_object_mut(), more.as_object()) {
+        refusal.extend(more.clone());
+    }
+    Err(refusal)
+}
+
+/// The `Idempotency-Key` of each request that the stand-in API took, in their order.
+pub fn keys(started: &Started) -> Vec<Option<String>> {
+    started
+        .api
+        .requests()
+        .iter()
+        .map(|request| request.header("idempotency-key").map(str::to_owned))
+        .collect()
+}

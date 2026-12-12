@@ -7,40 +7,36 @@ use std::sync::OnceLock;
 
 use serde_json::{Map, Value};
 
+use super::formats::{check_format, pattern};
+
 /// The copy of the contract, from the repository's root.
 const COPY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contract/openapi.json");
 
 /// The keywords of a schema that [`conforms`] reads.
-const READ: [&str; 14] = [
+const READ: [&str; 18] = [
     "$ref",
     "type",
     "properties",
     "required",
     "additionalProperties",
+    "propertyNames",
     "items",
+    "minItems",
+    "maxItems",
     "enum",
     "oneOf",
     "allOf",
     "format",
+    "pattern",
     "minimum",
     "maximum",
     "minLength",
     "maxLength",
 ];
 
-/// The keywords of a schema that [`conforms`] passes over: the words for humans and the marks of the
-/// contract, and the bounds that it doesn't read, a text's `pattern`, a list's number of items
-/// and the names of a map's fields, which the API holds a request to.
-const PASSED_OVER: [&str; 8] = [
-    "description",
-    "default",
-    "x-audit-action",
-    "x-event",
-    "pattern",
-    "maxItems",
-    "minItems",
-    "propertyNames",
-];
+/// The keywords of a schema that [`conforms`] passes over, which say nothing of a value: the words
+/// for humans and the marks of the contract.
+const PASSED_OVER: [&str; 4] = ["description", "default", "x-audit-action", "x-event"];
 
 /// The copy, read once.
 ///
@@ -52,6 +48,31 @@ pub fn copy() -> &'static Value {
     COPY_READ.get_or_init(|| {
         let text = std::fs::read_to_string(COPY).expect("the copy of the contract is read");
         serde_json::from_str(&text).expect("the copy of the contract is JSON")
+    })
+}
+
+/// The name, in small letters, of each header that an operation of the copy takes as a parameter,
+/// once each, read once.
+pub fn header_parameters() -> &'static [String] {
+    static NAMES: OnceLock<Vec<String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut names: Vec<String> = copy()
+            .get("paths")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|paths| paths.values())
+            .filter_map(Value::as_object)
+            .flat_map(|item| item.values())
+            .filter_map(|operation| operation.get("parameters").and_then(Value::as_array))
+            .flatten()
+            .map(followed)
+            .filter(|parameter| parameter.get("in").and_then(Value::as_str) == Some("header"))
+            .filter_map(|parameter| parameter.get("name").and_then(Value::as_str))
+            .map(str::to_ascii_lowercase)
+            .collect();
+        names.sort();
+        names.dedup();
+        names
     })
 }
 
@@ -139,8 +160,9 @@ pub fn followed(value: &'static Value) -> &'static Value {
 ///
 /// # Errors
 ///
-/// Fails, with where and why, where a keyword of `schema` doesn't hold of `value`, and where
-/// `schema` holds a keyword of neither [`READ`] nor [`PASSED_OVER`].
+/// Fails, with where and why, where a keyword of `schema` doesn't hold of `value`, where `schema`
+/// holds a keyword of neither [`READ`] nor [`PASSED_OVER`], and where it holds a `format` or a
+/// `pattern` that the stand-in doesn't read ([`check_format`], [`pattern`]).
 pub fn conforms(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
     let Some(keywords) = schema.as_object() else {
         return Err(format!("{at}: the copy's schema is no object"));
@@ -173,13 +195,12 @@ pub fn conforms(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
     {
         return Err(format!("{at}: {value} is none of {values:?}"));
     }
+    if let Some(named) = schema.get("format").and_then(Value::as_str) {
+        check_format(named, value).map_err(|why| format!("{at}: {why}"))?;
+    }
     bounds(schema, value, at)?;
     object(schema, value, at)?;
-    if let (Some(items), Some(values)) = (schema.get("items"), value.as_array()) {
-        for (index, item) in values.iter().enumerate() {
-            conforms(items, item, &format!("{at}/{index}"))?;
-        }
-    }
+    list(schema, value, at)?;
     if let Some(members) = schema.get("allOf").and_then(Value::as_array) {
         for member in members {
             conforms(member, value, at)?;
@@ -213,21 +234,9 @@ fn is_of(value: &Value, kind: &str) -> bool {
     }
 }
 
-/// Checks the `format`, the `minimum` and `maximum`, and the `minLength` and `maxLength` of
-/// `schema` against `value`, at `at`.
+/// Checks the `minimum` and `maximum` of `schema` against `value`, where it is a number, and its
+/// `minLength`, `maxLength` and `pattern`, where it is a text, at `at`.
 fn bounds(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
-    if let (Some(format), Some(text)) =
-        (schema.get("format").and_then(Value::as_str), value.as_str())
-    {
-        let holds = match format {
-            "uuid" => is_uuid(text),
-            "date-time" => text.len() >= 20 && text.as_bytes().get(10) == Some(&b'T'),
-            _ => true,
-        };
-        if !holds {
-            return Err(format!("{at}: {text} is no text of the format `{format}`"));
-        }
-    }
     if let Some(number) = value.as_f64() {
         let least = schema.get("minimum").and_then(Value::as_f64);
         let most = schema.get("maximum").and_then(Value::as_f64);
@@ -235,22 +244,31 @@ fn bounds(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
             return Err(format!("{at}: {number} is out of its bounds"));
         }
     }
-    if let Some(text) = value.as_str() {
-        let length = text.chars().count();
-        let least = schema.get("minLength").and_then(Value::as_u64);
-        let most = schema.get("maxLength").and_then(Value::as_u64);
-        let length = u64::try_from(length).unwrap_or(u64::MAX);
-        if least.is_some_and(|least| length < least) || most.is_some_and(|most| length > most) {
-            return Err(format!(
-                "{at}: a text of {length} characters is out of its bounds"
-            ));
-        }
+    let Some(text) = value.as_str() else {
+        return Ok(());
+    };
+    let length = u64::try_from(text.chars().count()).unwrap_or(u64::MAX);
+    let least = schema.get("minLength").and_then(Value::as_u64);
+    let most = schema.get("maxLength").and_then(Value::as_u64);
+    if least.is_some_and(|least| length < least) || most.is_some_and(|most| length > most) {
+        return Err(format!(
+            "{at}: a text of {length} characters is out of its bounds"
+        ));
+    }
+    if let Some(written) = schema.get("pattern").and_then(Value::as_str)
+        && !pattern(written)
+            .map_err(|why| format!("{at}: {why}"))?
+            .is_match(text)
+    {
+        return Err(format!(
+            "{at}: {text:?} doesn't match the pattern {written:?}"
+        ));
     }
     Ok(())
 }
 
-/// Checks the `properties`, the `required` and the `additionalProperties` of `schema` against
-/// `value`, where it is an object, at `at`.
+/// Checks the `properties`, the `required`, the `additionalProperties` and the `propertyNames`
+/// of `schema` against `value`, where it is an object, at `at`.
 fn object(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
     let Some(fields) = value.as_object() else {
         return Ok(());
@@ -270,6 +288,13 @@ fn object(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
     }
     for (name, field) in fields {
         let at = format!("{at}/{name}");
+        if let Some(names) = schema.get("propertyNames") {
+            conforms(
+                names,
+                &Value::from(name.as_str()),
+                &format!("{at}, its name"),
+            )?;
+        }
         match (
             properties.and_then(|p| p.get(name)),
             schema.get("additionalProperties"),
@@ -285,12 +310,24 @@ fn object(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a UUID: 32 digits of hexadecimal, in groups of 8, 4, 4, 4 and 12, apart by
-/// `-`.
-fn is_uuid(text: &str) -> bool {
-    let groups: Vec<&str> = text.split('-').collect();
-    groups.iter().map(|group| group.len()).eq([8, 4, 4, 4, 12])
-        && groups
-            .iter()
-            .all(|group| group.bytes().all(|b| b.is_ascii_hexdigit()))
+/// Checks the `minItems`, the `maxItems` and the `items` of `schema` against `value`, where it is
+/// a list, at `at`.
+fn list(schema: &Value, value: &Value, at: &str) -> Result<(), String> {
+    let Some(values) = value.as_array() else {
+        return Ok(());
+    };
+    let count = u64::try_from(values.len()).unwrap_or(u64::MAX);
+    let least = schema.get("minItems").and_then(Value::as_u64);
+    let most = schema.get("maxItems").and_then(Value::as_u64);
+    if least.is_some_and(|least| count < least) || most.is_some_and(|most| count > most) {
+        return Err(format!(
+            "{at}: a list of {count} items is out of its bounds"
+        ));
+    }
+    if let Some(items) = schema.get("items") {
+        for (index, item) in values.iter().enumerate() {
+            conforms(items, item, &format!("{at}/{index}"))?;
+        }
+    }
+    Ok(())
 }

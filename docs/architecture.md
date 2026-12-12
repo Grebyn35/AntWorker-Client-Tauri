@@ -162,7 +162,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | Secrets | `src-tauri/src/shell/`, the store of secrets, in which the sender keeps the session's tokens and the device tokens | `shell` |
 | A session across starts | `src-tauri/src/startup/`, and the start-up screen in `src/startup/` | `startup` |
 | Fresh tokens | `src-tauri/src/startup/` | `startup` |
-| Leaving a session | `src-tauri/src/startup/` | `startup` |
+| Leaving a session | `src-tauri/src/shell/`, the sender, which removes the session's tokens from the store of secrets where a session ends: at the answer to the person's sign-out or to the deletion of the account, and at `startup`'s answer to `request.unauthenticated`, which the row of the answers to the general refusals joins | `shell`, and `startup` for its answer to `request.unauthenticated` |
 | Requests to the API | `src-tauri/src/shell/`, the sender | `shell` |
 | A request that fails on its way | `src-tauri/src/shell/`, the sender | `shell` |
 | The stream | `src-tauri/src/startup/`, and the frames' way to the areas in `src/startup/` | `startup` |
@@ -258,7 +258,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
-| Refusal | An answer of the API whose body is a problem |
+| Refusal | An answer of the API of 400 or more whose body is a problem (ARCH-05) |
 | Region | The device's region: the country or the area that the system's setting of how dates and numbers are written names, as `SE`, which the shell reads (SHELL-019), and in whose form the window writes a date, a time and a number (UI-12) |
 | Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |

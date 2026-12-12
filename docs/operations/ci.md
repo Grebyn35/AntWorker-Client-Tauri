@@ -10,7 +10,7 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 |---|---|
 | `develop` | Setting up a machine, running the app from the working tree, formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
 | `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, the comparison of the components with the kit's previews, which `tests/kit/compare.ts` describes (ADR-0003), and `just ci`, which runs them all |
-| `generate` | What is made from other files of the repository: the app's icons, and the license notices |
+| `generate` | What is made from other files of the repository: the types of both halves from the copy of the contract, the app's icons, and the license notices |
 | `product` | What a product sets of its own: its name and the key of its updates, once, at its start, and the API that its installers reach ([the guide](../guides/starting-a-product.md)) |
 | `release` | Asking for a release ([Releases](releases.md)) |
 
@@ -67,7 +67,7 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 
 ## Running the app against an API
 
-`just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). The AntWorker API of the release that the copy of the contract is from ([The copy of the contract](#the-copy-of-the-contract)) answers there, and serves that contract, where it runs on the same machine by the quickstart of its README, in a clone of [its repository](https://github.com/Grebyn35/AntWorker-API-Rust) at the release's tag. So does the API of a product that is made from it, where it serves the contract of the product's copy. The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
+`just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). An API answers there where it runs on the same machine at that address, and serves the contract of the copy, such as one built from the release of the API that the copy is from ([The copy of the contract](#the-copy-of-the-contract)). The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
 
 An API at another address, such as a product's API on a server of its own, is named in `plugins.shell.api` of `src-tauri/tauri.conf.json`, which `just api-address` leaves as it is (OPS-08). A development build sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other ([the `shell` spec](../spec/shell.md#design)).
 

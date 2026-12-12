@@ -79,7 +79,7 @@ impl Store {
     }
 
     /// Gives `change` to the writer. A writer that has ended takes none, and the store then keeps
-    /// what it held, as where it failed to write.
+    /// what it held.
     pub fn change(&self, change: Change) {
         // A writer ends only where its thread panicked, which the log holds (SHELL-008).
         let _ended = self.changes.send(change);

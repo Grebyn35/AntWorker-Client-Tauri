@@ -1,0 +1,127 @@
+//! The line of the log that each try of a request to the API gives.
+
+use serde_json::{Value, json};
+use test_support::{Reply, TRACE_ID};
+
+use crate::support::{
+    CHANGE_ROLE, RESET, answer, change_role, member, overloaded, reset, started,
+    started_with_no_api,
+};
+
+#[test]
+fn shell_026_an_answer_is_a_line_with_its_operation_its_status_and_its_trace_id() {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    started
+        .send(change_role("admin"))
+        .expect("the request succeeds");
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::problem(412, "request.precondition_failed", &json!({})),
+    );
+    started
+        .send(change_role("admin"))
+        .expect_err("the request is refused");
+
+    let lines = started.wait_for_lines("request.answered", 2);
+
+    for (line, status) in lines.iter().zip(["200", "412"]) {
+        assert_eq!(line["level"], "info");
+        assert_eq!(line["operation"], CHANGE_ROLE);
+        assert_eq!(line["try"], "1");
+        assert_eq!(line["status"], status);
+        assert_eq!(line["trace_id"], TRACE_ID);
+    }
+}
+
+#[test]
+fn shell_026_each_try_that_is_answered_is_a_line_with_its_number() {
+    let started = started();
+    started
+        .api
+        .replies(RESET, vec![overloaded(), overloaded(), Reply::empty(202)]);
+
+    let (ended, _) = started.send_through_waits(reset(), 2);
+
+    assert_eq!(ended, answer(RESET, 202, &Value::Null));
+    let lines = started.wait_for_lines("request.answered", 3);
+    for (line, (tried, status)) in lines.iter().zip([("1", "503"), ("2", "503"), ("3", "202")]) {
+        assert_eq!(line["operation"], RESET);
+        assert_eq!(line["try"], tried);
+        assert_eq!(line["status"], status);
+    }
+}
+
+/// A trace ID that no reply of the stand-in gives unless a test gives it.
+const OTHER_TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
+
+#[test]
+fn shell_026_a_refusal_whose_server_timing_names_another_trace_which_the_copy_doesnt_document_is_a_line_of_the_problems()
+ {
+    let started = started();
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::problem(
+            412,
+            "request.precondition_failed",
+            &json!({ "trace_id": OTHER_TRACE_ID }),
+        ),
+    );
+
+    let refused = started.send(change_role("admin"));
+
+    assert_eq!(refused.expect_err("a refusal")["trace_id"], OTHER_TRACE_ID);
+    let line = started.wait_for_line("request.answered");
+    assert_eq!(line["status"], "412");
+    assert_eq!(line["trace_id"], OTHER_TRACE_ID);
+}
+
+#[test]
+fn shell_026_an_answer_that_gives_no_trace_id_is_a_line_without_one() {
+    let started = started();
+    started
+        .api
+        .reply(CHANGE_ROLE, Reply::json(200, &member()).untraced());
+    started
+        .send(change_role("admin"))
+        .expect("the request succeeds");
+
+    let line = started.wait_for_line("request.answered");
+
+    assert_eq!(line["status"], "200");
+    assert_eq!(line.get("trace_id"), None);
+}
+
+#[test]
+fn shell_026_an_undocumented_answer_is_an_error_line_and_no_answer_a_warning() {
+    let started = started();
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::undocumented(200, "text/html", b"<html></html>".to_vec()),
+    );
+
+    started
+        .send(change_role("admin"))
+        .expect_err("the answer is undocumented");
+
+    let undocumented = started.wait_for_line("request.undocumented");
+    assert_eq!(undocumented["level"], "error");
+    assert_eq!(undocumented["operation"], CHANGE_ROLE);
+    assert_eq!(undocumented["try"], "1");
+    assert_eq!(undocumented["status"], "200");
+    assert_eq!(undocumented["trace_id"], TRACE_ID);
+    drop(started);
+    let unreachable = started_with_no_api();
+
+    // The two waits are those between the three tries (SHELL-036).
+    let (ended, _) = unreachable.send_through_waits(change_role("admin"), 2);
+
+    ended.expect_err("no answer comes");
+    let unanswered = unreachable.wait_for_lines("request.unanswered", 3);
+    for (line, tried) in unanswered.iter().zip(["1", "2", "3"]) {
+        assert_eq!(line["level"], "warn");
+        assert_eq!(line["operation"], CHANGE_ROLE);
+        assert_eq!(line["try"], tried);
+        assert_eq!(line["kind"], "Connect");
+    }
+}
