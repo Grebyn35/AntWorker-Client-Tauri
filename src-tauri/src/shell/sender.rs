@@ -13,6 +13,7 @@ mod held;
 mod installation;
 mod session;
 mod store;
+mod telemetry;
 mod tries;
 mod unanswered;
 
@@ -37,6 +38,7 @@ use super::answers::{Answers, Stamp};
 use super::device::Device;
 use super::failure::FailureKind;
 use super::log::Log;
+use super::telemetry::Telemetry;
 use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::{FromObject, Secret};
@@ -45,7 +47,7 @@ pub use answer::Refusal;
 pub use session::Ending;
 
 use address::{is_loopback, method, url};
-use answer::Unread;
+use answer::{Success, Unread};
 use cleared::ClearedBuffer;
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
@@ -95,6 +97,12 @@ impl OperationAnswer {
     }
 }
 
+impl Success for OperationAnswer {
+    fn status(&self) -> u16 {
+        self.status
+    }
+}
+
 /// How a request that the window sent ends where it doesn't succeed: one of the four kinds of
 /// ARCH-05.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -135,20 +143,32 @@ impl<'de> Deserialize<'de> for WindowRequest {
     }
 }
 
-/// A request as the sender sends it: its operation, the window's request, its parts as JSON, the
-/// fields that the sender adds of the device, where the operation takes them, and its key, where
-/// the operation takes one.
-struct Sent<'a> {
+/// A request as the sender sends it: its operation, what its body is made of, its parts as JSON,
+/// its key, where the operation takes one, and what reads its answer as a success or a failure.
+struct Sent<'a, T> {
     operation: &'static Operation,
-    request: &'a OperationRequest,
+    body: Body<'a>,
     parts: &'a Value,
-    fields: Option<&'a DeviceFields>,
     key: Option<&'a str>,
+    read: fn(&'static Operation, &answer::Answered) -> Result<T, Unread>,
+}
+
+/// What the body of a request that the sender sends is made of.
+#[derive(Clone, Copy)]
+enum Body<'a> {
+    /// A request of [`OperationRequest`], with the fields that the sender adds of the device,
+    /// where the operation takes them.
+    Request {
+        request: &'a OperationRequest,
+        fields: Option<&'a DeviceFields>,
+    },
+    /// A batch of the shell's telemetry, as the bytes of its body.
+    Batch(&'a [u8]),
 }
 
 /// How a request ended, and the stamp of the tokens whose access token its last try carried,
 /// where it carried one.
-type Attempted = (Result<OperationAnswer, Unread>, Option<Stamp>);
+type Attempted<T> = (Result<T, Unread>, Option<Stamp>);
 
 /// The one module of the shell that sends requests to the API (ARCH-03).
 pub struct Sender {
@@ -161,13 +181,16 @@ pub struct Sender {
     /// The answers that the sender asks for, which the shell's composition file gives it as the
     /// app starts, before the window opens ([`Sender::answer_with`]).
     answers: OnceLock<Arc<dyn Answers>>,
+    /// The shell's telemetry, which holds the span and the measure of each try of a request of
+    /// [`Body::Request`] (SHELL-047).
+    telemetry: Arc<Telemetry>,
 }
 
 impl Sender {
     /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
     /// `device`, whose store of secrets keeps the session's tokens and the device tokens, and
-    /// whose device store, in
-    /// `data_dir` where the system names it, keeps the installation's ID. Its connections check a
+    /// whose device store, in `data_dir` where the system names it, keeps the installation's ID,
+    /// which tells `telemetry` of the session's tokens and of the requests. Its connections check a
     /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go
     /// through the proxy that the system names but to a loopback address (ADR-0025), and follow
     /// no redirect.
@@ -182,6 +205,7 @@ impl Sender {
         data_dir: Option<PathBuf>,
         device: Arc<dyn Device>,
         log: Arc<Log>,
+        telemetry: Arc<Telemetry>,
     ) -> Result<Self, FailureKind> {
         #[expect(
             deprecated,
@@ -206,11 +230,12 @@ impl Sender {
         Ok(Self {
             client,
             address,
-            session: Session::new(store.clone()),
+            session: Session::new(store.clone(), Arc::clone(&telemetry)),
             device_tokens: DeviceTokens::new(store),
             installation: Installation::new(data_dir),
             keys: Keys::default(),
             answers: OnceLock::new(),
+            telemetry,
         })
     }
 
@@ -239,8 +264,8 @@ impl Sender {
 
     /// Sends `request`, and reads its answer, as [`Sender::attempt`] does, and where its last try
     /// was refused with a code of [`Asked`](super::Asked), goes on as [`Sender::answered`] says, all through
-    /// `device`. The keys keep the key that [`Keys::keep`] says, and the shell keeps what
-    /// [`Sender::take_held`] says of the answer.
+    /// `device`. The keys keep the key that [`Keys::keep`] says, the shell keeps what
+    /// [`Sender::take_held`] says of the answer, and the telemetry what [`Sender::noted`] says.
     async fn send(
         &self,
         request: &OperationRequest,
@@ -266,10 +291,13 @@ impl Sender {
             .then(|| self.keys.take(operation, &parts));
         let sent = Sent {
             operation,
-            request,
+            body: Body::Request {
+                request,
+                fields: fields.as_ref(),
+            },
             parts: &parts,
-            fields: fields.as_ref(),
             key: key.as_deref(),
+            read: answer::read,
         };
         let attempted = self.attempt(&sent, device, log).await;
         let ended = self.answered(&sent, attempted, device, log).await;
@@ -278,18 +306,20 @@ impl Sender {
         }
         let mut ended = ended?;
         self.take_held(operation, request, &mut ended, log);
+        self.noted(&ended);
         Ok(ended)
     }
 
-    /// Sends `sent`, and reads its answer, in as many tries as [`tries::again`] says, each with
-    /// the key of `sent`, all within [`ANSWER_WAIT`] of the first try's start, through `device`.
-    /// The log gets the line of each try that [`answer::log`] says.
-    async fn attempt(
+    /// Sends `sent`, and reads its answer as `sent` reads it, in as many tries as [`tries::again`]
+    /// says, each with the key of `sent`, all within [`ANSWER_WAIT`] of the first try's start,
+    /// through `device`. The log gets the line of each try that [`answer::log`] says, and the
+    /// telemetry each try that [`Sender::tried`] says.
+    async fn attempt<T: Success>(
         &self,
-        sent: &Sent<'_>,
+        sent: &Sent<'_, T>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Attempted {
+    ) -> Attempted<T> {
         let operation = sent.operation;
         let mut deadline = device.wait(ANSWER_WAIT);
         let mut tried = 1;
@@ -299,27 +329,32 @@ impl Sender {
                 .flatten();
             let token = carried.as_ref().map(|(token, _)| token);
             let stamp = carried.as_ref().map(|(_, stamp)| *stamp);
+            let started = device.now();
             let Some(exchanged) = within(self.exchange(sent, token), deadline.as_mut()).await
             else {
                 let ended = Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Waited)));
-                answer::log(log, operation, tried, &ended, None);
+                answer::log(log, sent, tried, &ended, None);
+                self.tried(sent, (started, device.now()), tried, &ended, None);
                 return (ended, stamp);
             };
-            let (ended, traced, unconnected) = match exchanged {
+            let (ended, traced, link, unconnected) = match exchanged {
                 Ok(answered) => (
-                    answer::read(operation, &answered),
+                    (sent.read)(operation, &answered),
                     answer::trace_id(&answered.headers),
+                    answer::link(&answered.headers),
                     false,
                 ),
                 Err(NoAnswer::Unconnected) => (
                     Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Connect))),
                     None,
+                    None,
                     true,
                 ),
-                Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, false),
-                Err(NoAnswer::Unsent(kind)) => (Err(Unread::Unsent(kind)), None, false),
+                Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, None, false),
+                Err(NoAnswer::Unsent(kind)) => (Err(Unread::Unsent(kind)), None, None, false),
             };
-            answer::log(log, operation, tried, &ended, traced.as_deref());
+            answer::log(log, sent, tried, &ended, traced.as_deref());
+            self.tried(sent, (started, device.now()), tried, &ended, link);
             let Some(wait) = tries::again(operation, &ended, unconnected, tried, device.as_ref())
             else {
                 return (ended, stamp);
@@ -337,20 +372,17 @@ impl Sender {
     /// where it can't be made: where the address can hold no path, the body can't be written as
     /// JSON, or a header can't hold its value, as the access token, the window's `if_match` or
     /// the key.
-    async fn exchange(
+    async fn exchange<T>(
         &self,
-        sent: &Sent<'_>,
+        sent: &Sent<'_, T>,
         token: Option<&Secret>,
     ) -> Result<answer::Answered, NoAnswer> {
-        let Sent {
-            operation,
-            request,
-            parts,
-            fields,
-            key,
-        } = *sent;
+        let (operation, parts, key) = (sent.operation, sent.parts, sent.key);
         let url = url(&self.address, operation, parts)?;
-        let body = self.body(operation, request, parts, fields)?;
+        let body = match sent.body {
+            Body::Request { request, fields } => self.body(operation, request, parts, fields)?,
+            Body::Batch(batch) => Some(batch.to_vec()),
+        };
         let mut request = self.client.request(method(operation.method), url);
         if let (Some(media), Some(body)) = (operation.body.first(), body) {
             request = request

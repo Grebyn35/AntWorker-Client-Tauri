@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use super::answer::Unread;
-use super::{Attempted, OperationAnswer, SendFailure, Sender, Sent};
+use super::answer::{Success, Unread};
+use super::{Attempted, SendFailure, Sender, Sent};
 use crate::contract::operations::{Operation, OperationAccess};
 use crate::shell::answers::{Answer, Asked, Stamp};
 use crate::shell::device::Device;
@@ -19,13 +19,13 @@ impl Sender {
     /// token, or none for an operation that is not `public` while the sender keeps one, it sends
     /// the request again, and where it carried one and the sender keeps none, it ends the
     /// request as answered. Otherwise the request ends as it ended.
-    pub(super) async fn answered(
+    pub(super) async fn answered<T: Success>(
         &self,
-        sent: &Sent<'_>,
-        (ended, carried): Attempted,
+        sent: &Sent<'_, T>,
+        (ended, carried): Attempted<T>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<OperationAnswer, SendFailure> {
+    ) -> Result<T, SendFailure> {
         let Some(asked) = asked(sent.operation, &ended) else {
             return ended.map_err(Unread::failure);
         };
@@ -54,12 +54,12 @@ impl Sender {
     /// the refusal is of [`Asked::Unauthenticated`] and the try carried the access token that the
     /// sender keeps, as the answer that the sender asks for says, or as it ended where the answer
     /// leaves the session to other tokens.
-    async fn again(
+    async fn again<T: Success>(
         &self,
-        sent: &Sent<'_>,
+        sent: &Sent<'_, T>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<OperationAnswer, SendFailure> {
+    ) -> Result<T, SendFailure> {
         let (ended, carried) = self.attempt(sent, device, log).await;
         let Some(asked) = asked(sent.operation, &ended) else {
             return ended.map_err(Unread::failure);
@@ -88,7 +88,7 @@ impl Sender {
 
 /// The refusal of `ended` that the sender asks for an answer to ([`Asked`]): a refusal of a code
 /// of [`Asked`] that the copy documents for `operation`, by its status.
-fn asked(operation: &Operation, ended: &Result<OperationAnswer, Unread>) -> Option<Asked> {
+fn asked<T>(operation: &Operation, ended: &Result<T, Unread>) -> Option<Asked> {
     let Err(Unread::Refused(refusal)) = ended else {
         return None;
     };

@@ -1,0 +1,194 @@
+//! What the shell tests of the telemetry share: an app that sends its telemetry, the batches that
+//! the stand-in took, and the records in them.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use test_support::{Received, Reply};
+
+use super::{SESSION, Started, app, kept, started};
+
+/// The read of the deployment's capabilities.
+pub const CAPABILITIES: &str = "GET /v1/capabilities";
+
+/// The read of the person's consent.
+pub const CONSENT: &str = "GET /v1/users/me/telemetry-consent";
+
+/// The operation that takes the spans.
+pub const TRACES: &str = "POST /v1/users/me/telemetry/traces";
+
+/// The operation that takes the measures.
+pub const METRICS: &str = "POST /v1/users/me/telemetry/metrics";
+
+/// The operation that takes the lines of the log.
+pub const LOGS: &str = "POST /v1/users/me/telemetry/logs";
+
+/// How long the shell waits before it sends what it holds (SHELL-048).
+pub const SEND_EVERY: Duration = Duration::from_secs(60);
+
+/// The capabilities of a deployment whose `features` hold `client_telemetry` as `offered`, or
+/// lack it where `offered` is `None`.
+pub fn capabilities(offered: Option<bool>) -> Value {
+    let mut features = json!({ "email": true });
+    if let Some(offered) = offered {
+        features["client_telemetry"] = json!(offered);
+    }
+    json!({ "features": features, "sign_in_providers": [], "terms_of_service": null })
+}
+
+/// The answer of the person's consent, `consented`.
+pub fn consent(consented: bool) -> Reply {
+    Reply::json(200, &json!({ "consented": consented }))
+}
+
+/// Has the stand-in take each batch, as the protocol's full success.
+pub fn taking(started: &Started) {
+    for operation in [TRACES, METRICS, LOGS] {
+        started.api.reply(operation, Reply::json(200, &json!({})));
+    }
+}
+
+/// Sends the read of the capabilities, as the window's start does, which the stand-in answers
+/// with the capabilities of `offered`.
+pub fn read_capabilities(started: &Started, offered: Option<bool>) {
+    started
+        .api
+        .reply(CAPABILITIES, Reply::json(200, &capabilities(offered)));
+    started
+        .send(json!({ "operation": CAPABILITIES }))
+        .expect("the capabilities are read");
+}
+
+/// An app that has started, whose store of secrets holds the session's tokens `A0` and `R0`.
+pub fn started_with_a_session() -> Started {
+    let started = started();
+    started
+        .device
+        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    started
+}
+
+/// An app that sends what it holds once its wait passes: its store of secrets held a session's
+/// tokens, the capabilities that it read offer the telemetry, and the person consents. It is in
+/// the wait of [`SEND_EVERY`].
+pub fn sending() -> Started {
+    let started = started_with_a_session();
+    started.api.reply(CONSENT, consent(true));
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    started
+}
+
+/// The requests of the telemetry's operations that the stand-in took, in their order.
+pub fn batches(started: &Started) -> Vec<Received> {
+    started
+        .api
+        .requests()
+        .into_iter()
+        .filter(|request| request.path.starts_with("/v1/users/me/telemetry/"))
+        .collect()
+}
+
+/// Moves the clock past the shell's wait to send, and gives the requests of the telemetry that the
+/// stand-in takes after it, once it has taken `count` of them.
+pub fn sent(started: &Started, count: usize) -> Vec<Received> {
+    let before = batches(started).len();
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    started.device.pass_the_wait_of(SEND_EVERY);
+    super::wait_for(&format!("the stand-in took {count} batches"), || {
+        let taken = batches(started);
+        (taken.len() >= before + count).then(|| taken[before..].to_vec())
+    })
+}
+
+/// The path of `operation`.
+pub fn path(operation: &str) -> &str {
+    operation
+        .split_once(' ')
+        .map_or(operation, |(_, path)| path)
+}
+
+/// The spans of `batch`, a batch of the traces.
+pub fn spans(batch: &Received) -> Vec<Value> {
+    list(&batch.json(), "/resourceSpans/0/scopeSpans/0/spans")
+}
+
+/// The log records of `batch`, a batch of the lines.
+pub fn records(batch: &Received) -> Vec<Value> {
+    list(&batch.json(), "/resourceLogs/0/scopeLogs/0/logRecords")
+}
+
+/// The metric of `batch`, a batch of the measures.
+pub fn metric(batch: &Received) -> Value {
+    batch
+        .json()
+        .pointer("/resourceMetrics/0/scopeMetrics/0/metrics/0")
+        .cloned()
+        .expect("a batch of the measures holds a metric")
+}
+
+/// The points of `batch`, a batch of the measures.
+pub fn points(batch: &Received) -> Vec<Value> {
+    list(&metric(batch), "/histogram/dataPoints")
+}
+
+/// The resource of `batch`'s first, by the names of its attributes.
+pub fn resource(batch: &Received) -> BTreeMap<String, Value> {
+    let body = batch.json();
+    let first = ["resourceSpans", "resourceMetrics", "resourceLogs"]
+        .into_iter()
+        .find_map(|key| body.pointer(&format!("/{key}/0/resource")).cloned())
+        .expect("a batch holds a resource");
+    attributes(&first)
+}
+
+/// The attributes of `record`, a span, a point, a log record or a resource, each by its name,
+/// as its value.
+pub fn attributes(record: &Value) -> BTreeMap<String, Value> {
+    list(record, "/attributes")
+        .into_iter()
+        .map(|attribute| {
+            (
+                attribute["key"].as_str().expect("a key").to_owned(),
+                attribute["value"].clone(),
+            )
+        })
+        .collect()
+}
+
+/// The names of `spans`.
+pub fn names(spans: &[Value]) -> Vec<String> {
+    spans
+        .iter()
+        .map(|span| span["name"].as_str().expect("a name").to_owned())
+        .collect()
+}
+
+/// The events of `records`.
+pub fn events(records: &[Value]) -> Vec<String> {
+    records
+        .iter()
+        .map(|record| record["eventName"].as_str().expect("an event").to_owned())
+        .collect()
+}
+
+/// The value of a text, as an attribute holds it.
+pub fn text(text: &str) -> Value {
+    json!({ "stringValue": text })
+}
+
+/// The value of an integer, as an attribute holds it.
+pub fn integer(number: u64) -> Value {
+    json!({ "intValue": number.to_string() })
+}
+
+/// The list at `pointer` in `value`, or none where it holds none.
+fn list(value: &Value, pointer: &str) -> Vec<Value> {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}

@@ -1,12 +1,13 @@
 //! What the shell tests share (TEST-07): the app as a test starts it, what keeps a test's app apart
 //! from the others', the stand-in for the device, and what the tests of the requests to the API
-//! share.
+//! and of the telemetry share.
 
 mod apart;
 mod app;
 mod device;
 mod requests;
 mod session;
+pub mod telemetry;
 
 pub use app::{
     NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_in,

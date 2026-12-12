@@ -66,8 +66,9 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | An upload, and a body that is too large | [On the device](plan.md#on-the-device): Files. UI-06 for `request.payload_too_large` |
 | A signed URL | UI-06 for `request.signed_url_expired` |
 | The stream, its frames and `Last-Event-ID` | [On the device](plan.md#on-the-device): The stream. ARCH-07, ARCH-13 |
-| Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
+| Telemetry, and the person's consent to it | SHELL-046 to SHELL-050 of [the `shell` spec](spec/shell.md#telemetry), and STARTUP-010 of [the `startup` spec](spec/startup.md#the-session-in-the-shell). [On the device](plan.md#on-the-device): Telemetry, for the consent that changes while the app runs. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
+| A request's `traceparent` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. [The `shell` spec's Design](spec/shell.md#design), The telemetry, for why, and for the link of a span to the API's trace |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
 | The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device). ADR-0032 for what the store keeps beside each device token |
 | A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |

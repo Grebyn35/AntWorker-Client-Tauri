@@ -1,7 +1,8 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
-//! device's region and name, the system's store of secrets, and the sender of the requests to the
-//! API, with the device store of the installation's ID, and the trait of the answers to the
-//! general refusals that the sender asks for (ADR-0034).
+//! device's region and name, the system's store of secrets, the sender of the requests to the
+//! API, with the device store of the installation's ID, the trait of the answers to the general
+//! refusals that the sender asks for (ADR-0034), and the telemetry, with the trait of the answer
+//! to whether the person consents to its sending.
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -15,6 +16,7 @@ mod machine_info;
 mod region;
 mod secrets;
 mod sender;
+mod telemetry;
 mod update;
 mod window;
 mod window_line;
@@ -31,10 +33,12 @@ pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
 pub use sender::{ANSWER_BOUND, Ending, OperationAnswer, SendFailure};
+pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
 
 use log::Log;
 use sender::{Sender, Settings};
+use telemetry::{Resource, Telemetry};
 
 /// Adds the area to the app that `builder` builds: its commands, its log, and the updater that
 /// it asks, on `device`. The area's own plugin comes first, so that its log is open, and takes
@@ -45,8 +49,8 @@ pub fn join<R: Runtime>(builder: Builder<R>, device: Arc<dyn Device>) -> Builder
         .plugin(tauri_plugin_updater::Builder::new().build())
 }
 
-/// Starts the area, once the app is ready to open a window: it opens the window, and begins to
-/// ask for updates.
+/// Starts the area, once the app is ready to open a window: it opens the window, begins to ask
+/// for updates, and starts the loop that sends the telemetry.
 ///
 /// # Errors
 ///
@@ -57,6 +61,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .info("app.started", &[("version", &version)]);
     window::open(app)?;
     tauri::async_runtime::spawn(update::watch(app.clone()));
+    tauri::async_runtime::spawn(telemetry::run(app.clone()));
     Ok(())
 }
 
@@ -64,6 +69,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 /// composition file calls it as the app starts, before the window opens.
 pub fn answer_with<R: Runtime>(app: &AppHandle<R>, answers: Arc<dyn Answers>) {
     app.state::<Sender>().answer_with(answers);
+}
+
+/// Gives the app's telemetry `consents`, which it asks whether the person consents from then on
+/// (SHELL-049). The shell's composition file calls it as the app starts, before the window opens.
+pub fn consent_with<R: Runtime>(app: &AppHandle<R>, consents: Arc<dyn Consents>) {
+    app.state::<Arc<Telemetry>>().consent_with(consents);
 }
 
 /// Sends `request` through the app's sender (ARCH-03), and gives its answer, or its failure.
@@ -113,7 +124,11 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             update::update_status,
         ])
         .setup(move |app, api| {
-            let log = Arc::new(Log::open(app, Arc::clone(&device))?);
+            let telemetry = Arc::new(Telemetry::new(Resource {
+                name: app.config().identifier.clone(),
+                version: app.package_info().version.to_string(),
+            }));
+            let log = Arc::new(Log::open(app, Arc::clone(&device), Arc::clone(&telemetry))?);
             log::record_panics(Arc::clone(&log));
             let data_dir = device.data_dir().or_else(|| app.path().app_data_dir().ok());
             let sender = Sender::new(
@@ -122,10 +137,12 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
                 data_dir,
                 Arc::clone(&device),
                 Arc::clone(&log),
+                Arc::clone(&telemetry),
             )
             .map_err(|kind| format!("the sender can't be made: {}", kind.name()))?;
             app.manage(sender);
             app.manage(log);
+            app.manage(telemetry);
             app.manage(update::Updates::default());
             app.manage(device);
             Ok(())

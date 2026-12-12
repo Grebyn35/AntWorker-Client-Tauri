@@ -22,6 +22,7 @@ use time::OffsetDateTime;
 use super::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
+use super::telemetry::Telemetry;
 
 /// The name of the log file, in the directory of the app's logs.
 pub const LOG_FILE: &str = "app.log";
@@ -42,7 +43,8 @@ pub enum Level {
 }
 
 impl Level {
-    fn name(self) -> &'static str {
+    /// The level's name, as a line writes it.
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Info => "info",
             Self::Warn => "warn",
@@ -52,12 +54,15 @@ impl Level {
 }
 
 /// The shell's logger. Its lines are written by a thread of its own, in the order in which
-/// they were given, so that no caller waits for a file.
+/// they were given, so that no caller waits for a file, and each line of the log, but that of a
+/// try of a batch of the telemetry, is told to the shell's telemetry, which holds it where it holds
+/// what is recorded (SHELL-046).
 pub struct Log {
     shared: Arc<Shared>,
     writer: ThreadId,
     /// Gives each line its time.
     device: Arc<dyn Device>,
+    telemetry: Arc<Telemetry>,
 }
 
 struct Shared {
@@ -88,12 +93,17 @@ impl Shared {
 }
 
 impl Log {
-    /// Opens the log of `app` on `device`, and starts its writer.
+    /// Opens the log of `app` on `device`, which tells `telemetry` of its lines, and starts its
+    /// writer.
     ///
     /// # Errors
     ///
     /// Fails where the system starts no thread for the writer.
-    pub fn open<R: Runtime>(app: &AppHandle<R>, device: Arc<dyn Device>) -> io::Result<Self> {
+    pub fn open<R: Runtime>(
+        app: &AppHandle<R>,
+        device: Arc<dyn Device>,
+        telemetry: Arc<Telemetry>,
+    ) -> io::Result<Self> {
         let dir = device.log_dir().or_else(|| app.path().app_log_dir().ok());
         let shared = Arc::new(Shared {
             queue: Mutex::default(),
@@ -103,12 +113,14 @@ impl Log {
         let writer = thread::Builder::new().name("log".into()).spawn({
             let shared = Arc::clone(&shared);
             let device = Arc::clone(&device);
-            move || Writer::new(dir.as_deref(), device).run(&shared)
+            let telemetry = Arc::clone(&telemetry);
+            move || Writer::new(dir.as_deref(), device, telemetry).run(&shared)
         })?;
         Ok(Self {
             shared,
             writer: writer.thread().id(),
             device,
+            telemetry,
         })
     }
 
@@ -143,9 +155,23 @@ impl Log {
         }
     }
 
-    /// Writes a line of `half`, which says that `event` happened, at `level`, with `values`.
+    /// Writes a line of `half`, which says that `event` happened, at `level`, with `values`, and
+    /// tells the telemetry of it.
     pub fn write(&self, level: Level, half: &str, event: &str, values: &[(&str, &str)]) {
-        let line = line_of(self.device.now(), level, half, event, values);
+        let now = self.device.now();
+        self.telemetry.line(now, level, half, event, values);
+        self.queue(line_of(now, level, half, event, values));
+    }
+
+    /// Writes a line of the shell's, which says that `event` happened, at `level`, with `values`,
+    /// and tells the telemetry nothing of it: the line of a try of a batch of the telemetry, of
+    /// which the shell holds nothing (SHELL-046).
+    pub fn write_unheld(&self, level: Level, event: &str, values: &[(&str, &str)]) {
+        self.queue(line_of(self.device.now(), level, "shell", event, values));
+    }
+
+    /// Gives the writer `line`.
+    fn queue(&self, line: String) {
         let mut queue = self.shared.queue();
         queue.lines.push_back(line);
         queue.given += 1;
@@ -239,6 +265,9 @@ pub fn record_panics(log: Arc<Log>) {
 struct Writer {
     /// Gives a line of the writer's own its time, and holds the standard output.
     device: Arc<dyn Device>,
+    /// Is told of each line of the writer's own, as the logger tells it of each line that it is
+    /// given.
+    telemetry: Arc<Telemetry>,
     /// Whether the standard output still takes lines: no write to it has failed.
     prints: bool,
     /// The log file, until a write to it fails.
@@ -246,10 +275,11 @@ struct Writer {
 }
 
 impl Writer {
-    fn new(dir: Option<&Path>, device: Arc<dyn Device>) -> Self {
+    fn new(dir: Option<&Path>, device: Arc<dyn Device>, telemetry: Arc<Telemetry>) -> Self {
         let file = dir.and_then(|dir| LogFile::open(dir).ok());
         let mut writer = Self {
             device,
+            telemetry,
             prints: true,
             file,
         };
@@ -290,10 +320,13 @@ impl Writer {
         }
     }
 
-    /// Writes a line of the writer's own, which says that `event` failed, to the standard output.
+    /// Writes a line of the writer's own, which says that `event` failed, to the standard output,
+    /// and tells the telemetry of it.
     fn say(&mut self, event: &str, values: &[(&str, &str)]) {
-        let line = line_of(self.device.now(), Level::Error, "shell", event, values);
-        self.print(&line);
+        let now = self.device.now();
+        self.telemetry
+            .line(now, Level::Error, "shell", event, values);
+        self.print(&line_of(now, Level::Error, "shell", event, values));
     }
 
     /// Writes `line` to the standard output, and no further line once one write has failed.

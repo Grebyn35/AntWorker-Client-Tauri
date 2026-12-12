@@ -17,6 +17,7 @@ use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
 use crate::shell::lock::Held;
 use crate::shell::log::Log;
+use crate::shell::telemetry::Telemetry;
 
 /// The name under which the store of secrets holds the session's tokens.
 const SESSION: &str = "session";
@@ -95,17 +96,28 @@ pub struct Session {
     /// [`Kept::change`]: of what the store held, once, as the app starts ([`Session::read`]), and
     /// otherwise made with the lock held while the writer of the store is given the change.
     kept: Mutex<Kept>,
+    /// The shell's telemetry, which is told of each change of the tokens with the lock held, so
+    /// that it is told of them in the order in which they changed (SHELL-046).
+    telemetry: Arc<Telemetry>,
 }
 
 impl Session {
     /// The session whose tokens `store` keeps, which keeps no tokens until it has read the store
-    /// ([`Session::read`]).
-    pub fn new(store: Store) -> Self {
+    /// ([`Session::read`]), and tells `telemetry` of each change of them.
+    pub fn new(store: Store, telemetry: Arc<Telemetry>) -> Self {
         Self {
             store,
             read: OnceCell::new(),
             kept: Mutex::new(Kept::default()),
+            telemetry,
         }
+    }
+
+    /// Keeps `tokens`, or none, in `kept`, as a change of their own, and tells the telemetry of
+    /// the stamp of the tokens that are kept, where any are.
+    fn change(&self, kept: &mut Kept, tokens: Option<Tokens>) {
+        kept.change(tokens);
+        self.telemetry.session(kept.stamp());
     }
 
     /// Reads the tokens that the store held at the app's start, once, before the first request
@@ -120,9 +132,14 @@ impl Session {
                     })
                     .transpose()
                 });
+                let mut kept = self.kept.lock().held();
                 match read {
-                    Ok(tokens) => self.kept.lock().held().change(tokens),
-                    Err(kind) => store::failed(log, SESSION, "read", &kind),
+                    Ok(tokens) => self.change(&mut kept, tokens),
+                    Err(kind) => {
+                        self.telemetry.session(None);
+                        drop(kept);
+                        store::failed(log, SESSION, "read", &kind);
+                    }
                 }
             })
             .await;
@@ -166,7 +183,7 @@ impl Session {
         };
         let text = cleared::json_text(&tokens);
         let mut kept = self.kept.lock().held();
-        kept.change(Some(tokens));
+        self.change(&mut kept, Some(tokens));
         match text {
             Ok(text) => self.store.change(Change::Write {
                 name: SESSION,
@@ -184,7 +201,7 @@ impl Session {
     /// with the lock of the tokens held as [`Session::keep`] holds it.
     pub fn end(&self) {
         let mut kept = self.kept.lock().held();
-        kept.change(None);
+        self.change(&mut kept, None);
         self.store.change(Change::Remove { name: SESSION });
     }
 
@@ -196,7 +213,7 @@ impl Session {
             None => Ending::NoneKept,
             Some(kept_stamp) if kept_stamp != stamp => Ending::OtherKept,
             Some(_) => {
-                kept.change(None);
+                self.change(&mut kept, None);
                 self.store.change(Change::Remove { name: SESSION });
                 Ending::Ended
             }

@@ -33,7 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
-- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
+- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`, or `traceparent`, for the reason that [the `shell` spec's Design](spec/shell.md#design) gives. The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
 
 Some general refusals are answered by the shell, or by one area, before the code that sent the request learns of them (UI-06).
 
@@ -91,7 +91,7 @@ The areas in the two halves:
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
 | `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
-| `startup` | The session and its refresh, the stream, and whether telemetry is sent | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
+| `startup` | The session and its refresh, the stream, and its answer to the shell of whether the person consents to telemetry | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
 | Each other area | None | Its screens |
@@ -168,7 +168,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The stream | `src-tauri/src/startup/`, and the frames' way to the areas in `src/startup/` | `startup` |
 | A provider's sign-in | `src-tauri/src/shell/`, which `sign_in` and `security` use | `shell` for the system's browser and the listener, `sign_in` for signing in and proving who the person is through a provider, and `security` for adding a provider to an account |
 | The device's name and the installation's ID | `src-tauri/src/shell/`: the sender adds them, and the device store keeps the installation's ID | `shell` |
-| Telemetry | `src-tauri/src/shell/`, which sends it, and `src/shell/`, through which the window records it. `src-tauri/src/startup/` tells the shell whether to send, from the capabilities and the person's consent | `shell`, and `startup` for whether it sends |
+| Telemetry | `src-tauri/src/shell/`, which sends it, and `src/shell/`, through which the window records it. The sender tells the shell's telemetry what the capabilities say of it, as the window reads them, and `src-tauri/src/startup/` answers the shell whether the person consents, which the shell's composition file joins (ARCH-12) | `shell`, and `startup` for the person's consent |
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |
 | What the person chose on this device | `src-tauri/src/shell/`, the device store, which `navigation` uses for the theme and the folded sidebar, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window | `navigation`, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window |

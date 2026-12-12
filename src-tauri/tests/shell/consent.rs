@@ -1,0 +1,160 @@
+//! When the shell asks whether the person consents to the sending of their telemetry
+//! (SHELL-049).
+
+use serde_json::{Value, json};
+use test_support::{Received, Reply};
+
+use crate::support::telemetry::{
+    CONSENT, SEND_EVERY, consent, path, read_capabilities, started_with_a_session, taking,
+};
+use crate::support::{
+    CURRENT, REFRESH, Started, expired, refused, renewed, session, signed_in, started,
+};
+
+/// The reads of the consent that the stand-in took.
+fn consent_reads(started: &Started) -> Vec<Received> {
+    started
+        .api
+        .requests()
+        .into_iter()
+        .filter(|request| request.path == path(CONSENT))
+        .collect()
+}
+
+/// Renews the session's tokens of `started` to `A1` and `R1`, by a read of the session that the
+/// API refuses with `request.access_token_expired`, and a refresh.
+fn renew(started: &Started) {
+    started
+        .api
+        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
+    started.api.reply(REFRESH, renewed("A1", "R1"));
+    started
+        .send(json!({ "operation": CURRENT }))
+        .expect("the session is read");
+}
+
+/// The values of the lines `telemetry.consent` of `started`'s log, once it holds `count`.
+fn consent_lines(started: &Started, count: usize) -> Vec<Value> {
+    started
+        .wait_for_lines("telemetry.consent", count)
+        .into_iter()
+        .map(|line| line["consent"].clone())
+        .collect()
+}
+
+#[test]
+fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
+    let started = started_with_a_session();
+    started.api.reply(CONSENT, consent(true));
+    taking(&started);
+    read_capabilities(&started, Some(false));
+    read_capabilities(&started, None);
+    read_capabilities(&started, Some(true));
+
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    let requests = started.api.requests();
+    let paths: Vec<&str> = requests
+        .iter()
+        .map(|request| request.path.as_str())
+        .collect();
+    let capabilities = "/v1/capabilities";
+    assert_eq!(
+        paths,
+        [capabilities, capabilities, capabilities, path(CONSENT)]
+    );
+    assert_eq!(requests[3].header("authorization"), Some("Bearer A0"));
+    assert_eq!(consent_lines(&started, 1), [json!("given")]);
+}
+
+#[test]
+fn shell_049_the_shell_asks_nothing_while_no_session_is_kept() {
+    let started = started();
+    started.api.reply(CONSENT, consent(true));
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    signed_in(&started, "A1", "R1");
+
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    let reads = consent_reads(&started);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(reads[0].header("authorization"), Some("Bearer A1"));
+}
+
+#[test]
+fn shell_049_the_shell_asks_nothing_more_while_an_answer_is_under_way() {
+    let started = started_with_a_session();
+    started.api.reply(CONSENT, consent(true).held());
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+    read_capabilities(&started, Some(true));
+    started.api.release();
+
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    assert_eq!(consent_reads(&started).len(), 1);
+}
+
+#[test]
+fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilities() {
+    let started = started_with_a_session();
+    started.api.replies(
+        CONSENT,
+        vec![refused(500, "request.internal_error"), consent(true)],
+    );
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    assert_eq!(consent_lines(&started, 1), [json!("unread")]);
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    started
+        .send(json!({ "operation": CURRENT }))
+        .expect("the session is read");
+    assert_eq!(consent_reads(&started).len(), 1);
+
+    read_capabilities(&started, Some(true));
+
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    assert_eq!(consent_reads(&started).len(), 2);
+    assert_eq!(
+        consent_lines(&started, 2),
+        [json!("unread"), json!("given")]
+    );
+}
+
+#[test]
+fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() {
+    let started = started_with_a_session();
+    started.api.replies(
+        CONSENT,
+        vec![refused(500, "request.internal_error"), consent(true)],
+    );
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    assert_eq!(consent_lines(&started, 1), [json!("unread")]);
+
+    renew(&started);
+
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    let reads = consent_reads(&started);
+    assert_eq!(reads.len(), 2);
+    assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
+}
+
+#[test]
+fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothing() {
+    let started = started_with_a_session();
+    started
+        .api
+        .replies(CONSENT, vec![consent(true).held(), consent(false)]);
+    taking(&started);
+    read_capabilities(&started, Some(true));
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+    renew(&started);
+    started.api.release();
+
+    assert_eq!(
+        consent_lines(&started, 2),
+        [json!("given"), json!("withheld")]
+    );
+    assert_eq!(consent_reads(&started).len(), 2);
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
+}

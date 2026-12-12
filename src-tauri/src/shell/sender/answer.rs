@@ -5,18 +5,25 @@ use reqwest::header::{CONTENT_TYPE, ETAG, HeaderMap, HeaderName, RETRY_AFTER};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
-use super::{OperationAnswer, SendFailure};
+use super::{Body, OperationAnswer, SendFailure, Sent};
 use crate::contract::operations::Operation;
 use crate::contract::schemas::Problem;
 use crate::contract::{self, requests};
 use crate::shell::failure::FailureKind;
-use crate::shell::log::Log;
+use crate::shell::log::{Level, Log};
+use crate::shell::telemetry::Link;
 
 /// The media type of a problem.
 const PROBLEM: &str = "application/problem+json";
 
 /// The header that holds the request's trace context, as `trace;desc=<traceparent>`.
 const SERVER_TIMING: &str = "server-timing";
+
+/// An answer that the sender read as a success of the operation, of its status.
+pub trait Success {
+    /// The answer's status.
+    fn status(&self) -> u16;
+}
 
 /// What came back of a request: its status, its headers, and its body, or `None` where the body
 /// was longer than [`super::ANSWER_BOUND`].
@@ -209,7 +216,7 @@ fn refusal(status: u16, headers: &HeaderMap, body: &[u8]) -> Option<Refusal> {
 /// The media type of the body of an answer whose headers are `headers`, without its parameters,
 /// in small letters, or `Some(None)` where it has no `Content-Type`. `None` where the answer has
 /// the field twice, or its value is no text of visible ASCII ([`field`]).
-fn media_type(headers: &HeaderMap) -> Option<Option<String>> {
+pub fn media_type(headers: &HeaderMap) -> Option<Option<String>> {
     let Some(value) = field(headers, &CONTENT_TYPE)? else {
         return Some(None);
     };
@@ -217,11 +224,10 @@ fn media_type(headers: &HeaderMap) -> Option<Option<String>> {
     Some(Some(kind.to_ascii_lowercase()))
 }
 
-/// The trace ID of the answer whose headers are `headers`, which its `Server-Timing` holds as
-/// the second part of `trace;desc=<traceparent>`: 32 digits of hexadecimal, in small letters.
-/// The field is a list, which may come in several lines, each read in turn, but one that is no
-/// text of visible ASCII.
-pub fn trace_id(headers: &HeaderMap) -> Option<String> {
+/// The traceparent of the answer whose headers are `headers`, which its `Server-Timing` holds as
+/// the `desc` of its metric `trace`, as `trace;desc=<traceparent>`. The field is a list, which may
+/// come in several lines, each read in turn, but one that is no text of visible ASCII.
+fn traceparent(headers: &HeaderMap) -> Option<&str> {
     let trace = headers
         .get_all(SERVER_TIMING)
         .iter()
@@ -229,16 +235,41 @@ pub fn trace_id(headers: &HeaderMap) -> Option<String> {
         .flat_map(|line| line.split(','))
         .map(str::trim)
         .find(|metric| metric.split(';').next() == Some("trace"))?;
-    let parent = trace
-        .split(';')
-        .find_map(|part| part.trim().strip_prefix("desc="))?
-        .trim_matches('"');
-    let id = parent.split('-').nth(1)?;
-    let is_id = id.len() == 32
+    Some(
+        trace
+            .split(';')
+            .find_map(|part| part.trim().strip_prefix("desc="))?
+            .trim_matches('"'),
+    )
+}
+
+/// Whether `id` is `length` digits of hexadecimal, in small letters.
+fn is_hex(id: &str, length: usize) -> bool {
+    id.len() == length
         && id
             .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    is_id.then(|| id.to_owned())
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// The trace ID of the answer whose headers are `headers`, which is the second part of its
+/// [`traceparent`]: 32 digits of hexadecimal, in small letters.
+pub fn trace_id(headers: &HeaderMap) -> Option<String> {
+    let id = traceparent(headers)?.split('-').nth(1)?;
+    is_hex(id, 32).then(|| id.to_owned())
+}
+
+/// The trace context of the answer whose headers are `headers`, which its [`traceparent`] holds:
+/// the trace ID of [`trace_id`], and the span's ID, its third part, of 16 digits of hexadecimal in
+/// small letters. `None` where either is another text, or all zeros, which the trace context of
+/// the World Wide Web Consortium (W3C) holds no ID.
+pub fn link(headers: &HeaderMap) -> Option<Link> {
+    let trace_id = trace_id(headers)?;
+    let span_id = traceparent(headers)?.split('-').nth(2)?;
+    let is_id = |id: &str| id.bytes().any(|b| b != b'0');
+    (is_hex(span_id, 16) && is_id(&trace_id) && is_id(span_id)).then(|| Link {
+        trace_id,
+        span_id: span_id.to_owned(),
+    })
 }
 
 /// Writes the line of the log about the try of a request of `operation` whose number among the
@@ -250,17 +281,27 @@ pub fn trace_id(headers: &HeaderMap) -> Option<String> {
 /// make the try (SHELL-026). Each names the operation
 /// and the try, and one about an answer its status, and the trace ID that the answer gave, where
 /// it gave one: a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing`
-/// gave ([`trace_id`]) (CODE-21).
-pub fn log(
+/// gave ([`trace_id`]) (CODE-21). The shell holds the line for its telemetry where `sent` is a
+/// request of [`Body::Request`], and holds none of a try of a batch of its telemetry (SHELL-046).
+pub fn log<T: Success>(
     log: &Log,
-    operation: &Operation,
+    sent: &Sent<'_, T>,
     tried: u32,
-    ended: &Result<OperationAnswer, Unread>,
+    ended: &Result<T, Unread>,
     traced: Option<&str>,
 ) {
+    let operation = sent.operation;
+    let held = matches!(sent.body, Body::Request { .. });
+    let write = |level, event, values: &[(&str, &str)]| {
+        if held {
+            log.write(level, "shell", event, values);
+        } else {
+            log.write_unheld(level, event, values);
+        }
+    };
     let tried = tried.to_string();
     let (status, trace_id) = match ended {
-        Ok(answer) => (answer.status, traced),
+        Ok(answer) => (answer.status(), traced),
         Err(Unread::Refused(refusal)) => (refusal.status, Some(refusal.trace_id.as_str())),
         Err(Unread::Undocumented(status)) => (*status, traced),
         Err(Unread::NoAnswer(kind)) => {
@@ -269,7 +310,7 @@ pub fn log(
                 ("try", tried.as_str()),
                 ("kind", kind.name()),
             ];
-            log.warn("request.unanswered", &values);
+            write(Level::Warn, "request.unanswered", &values);
             return;
         }
         Err(Unread::Unsent(kind)) => {
@@ -278,7 +319,7 @@ pub fn log(
                 ("try", tried.as_str()),
                 ("kind", kind.name()),
             ];
-            log.error("request.unsent", &values);
+            write(Level::Error, "request.unsent", &values);
             return;
         }
     };
@@ -292,7 +333,7 @@ pub fn log(
         values.push(("trace_id", trace_id));
     }
     match ended {
-        Err(Unread::Undocumented(_)) => log.error("request.undocumented", &values),
-        _ => log.info("request.answered", &values),
+        Err(Unread::Undocumented(_)) => write(Level::Error, "request.undocumented", &values),
+        _ => write(Level::Info, "request.answered", &values),
     }
 }

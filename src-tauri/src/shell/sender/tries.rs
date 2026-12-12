@@ -40,9 +40,9 @@ const UNSETTLED: [&str; 2] = ["request.timed_out", "request.idempotency_key_in_f
 /// the API's address could be made. The wait is that of the answer's `Retry-After` where it has
 /// one, and otherwise one that a number of `device`'s picks ([`wait`]), and there is none where
 /// the `Retry-After` asks for more than [`LONGEST_RETRY_AFTER`] (SHELL-037).
-pub fn again(
+pub fn again<T>(
     operation: &Operation,
-    ended: &Result<OperationAnswer, Unread>,
+    ended: &Result<T, Unread>,
     unconnected: bool,
     tried: u32,
     device: &dyn Device,
@@ -66,9 +66,9 @@ pub fn again(
 /// [`is_repeatable`], where no answer came otherwise, and where the answer is a refusal of
 /// [`UNSETTLED`] that the copy documents for it. A try that the shell couldn't make doesn't fail
 /// on its way.
-fn fails_on_its_way(
+fn fails_on_its_way<T>(
     operation: &Operation,
-    ended: &Result<OperationAnswer, Unread>,
+    ended: &Result<T, Unread>,
     unconnected: bool,
 ) -> bool {
     match ended {

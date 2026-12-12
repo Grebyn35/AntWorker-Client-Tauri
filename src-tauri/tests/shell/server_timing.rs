@@ -1,5 +1,5 @@
-//! The trace ID of an answer whose `Server-Timing` comes in several lines, of which a list field
-//! is one list (RFC 9110, 5.3) (SHELL-026).
+//! The trace ID of an answer's `Server-Timing`: one that comes in several lines, of which a list
+//! field is one list (RFC 9110, 5.3), and one whose span's ID is none (SHELL-026).
 
 use test_support::Reply;
 
@@ -25,4 +25,25 @@ fn shell_026_a_trace_id_in_the_second_line_of_server_timing_is_the_lines() {
     let line = started.wait_for_line("request.answered");
 
     assert_eq!(line["trace_id"], OTHER_TRACE_ID);
+}
+
+#[test]
+fn shell_026_the_trace_id_of_a_traceparent_whose_spans_id_is_none_is_the_lines() {
+    for span_id in ["0000000000000000", "00F067AA0BA902B7", "f067aa0ba902b7"] {
+        let started = started();
+        started.api.reply(
+            CHANGE_ROLE,
+            Reply::json(200, &member()).untraced().header(
+                "Server-Timing",
+                &format!("trace;desc=00-{OTHER_TRACE_ID}-{span_id}-01"),
+            ),
+        );
+
+        started
+            .send(change_role("admin"))
+            .expect("the request succeeds");
+        let line = started.wait_for_line("request.answered");
+
+        assert_eq!(line["trace_id"], OTHER_TRACE_ID, "{span_id}");
+    }
 }

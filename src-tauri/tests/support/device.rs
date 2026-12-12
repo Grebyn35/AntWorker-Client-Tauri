@@ -1,5 +1,5 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! one time and whose waits the test ends, a generator of random numbers that gives the number
+//! the time that the test moves it to and whose waits the test ends, a generator of random numbers that gives the number
 //! that the test gives, an installer that installs nothing and records what it
 //! was given, a setting of how dates and numbers are written that the test gives, a store of
 //! secrets in memory, whose calls the test can make fail, a directory of the device store of the
@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -19,8 +20,8 @@ use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
-/// How long after the start of 1970 the device's clock stands: at 03:04:05.678 on 2 January
-/// 2026, in Coordinated Universal Time (UTC).
+/// How long after the start of 1970 the device's clock stands until a test moves it: at
+/// 03:04:05.678 on 2 January 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
 /// The name of the device store's file, in the directory of the device store.
@@ -44,6 +45,9 @@ pub struct TestDevice {
     /// Whether an installer put the app on the device, or `None` where the device can't tell.
     installed: Option<bool>,
     state: Mutex<State>,
+    /// How many milliseconds the test moved the clock past [`CLOCK`], apart from the state, so
+    /// that the shell's hook of a panic reads the time without the state's lock.
+    moved: AtomicU64,
 }
 
 #[derive(Default)]
@@ -52,6 +56,8 @@ struct State {
     /// Each wait that the shell began, in the order in which it began: its length, and what ends
     /// it, which is closed where the shell has dropped the wait.
     waits: Vec<(Duration, oneshot::Sender<()>)>,
+    /// The length of each wait that the shell began, in the order in which it began.
+    begun: Vec<Duration>,
     /// The number that the generator of random numbers gives, or `None` where it gives none.
     random: Option<u32>,
     /// The version and the package of each update that the shell gave to install.
@@ -97,6 +103,7 @@ impl TestDevice {
             log_dir,
             data_dir,
             installed,
+            moved: AtomicU64::new(0),
             state: Mutex::new(State {
                 device_name: Some(DEVICE_NAME.to_owned()),
                 random: Some(0),
@@ -206,6 +213,47 @@ impl TestDevice {
         self.live_waits().waits.len()
     }
 
+    /// Waits until the shell is in a wait of `length`.
+    pub fn wait_until_shell_waits_for(&self, length: Duration) {
+        super::wait_for(&format!("the shell waits for {length:?}"), || {
+            let state = self.live_waits();
+            state
+                .waits
+                .iter()
+                .any(|(time, _)| *time == length)
+                .then_some(())
+        });
+    }
+
+    /// Moves the clock past the first wait of `length` that the shell is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Self::pass_the_wait`] does, where the shell is in no wait of `length`.
+    pub fn pass_the_wait_of(&self, length: Duration) {
+        let first = {
+            let mut state = self.live_waits();
+            let at = state.waits.iter().position(|(time, _)| *time == length);
+            at.map(|at| state.waits.remove(at))
+        };
+        let (_, ends) = first.expect("the shell is in a wait of the length");
+        ends.send(()).expect("the shell still waits");
+    }
+
+    /// How many waits of `length` the shell began.
+    pub fn waits_begun(&self, length: Duration) -> usize {
+        self.state()
+            .begun
+            .iter()
+            .filter(|begun| **begun == length)
+            .count()
+    }
+
+    /// Moves the clock `milliseconds` further, and ends no wait.
+    pub fn move_clock(&self, milliseconds: u64) {
+        self.moved.fetch_add(milliseconds, Ordering::SeqCst);
+    }
+
     /// Moves the clock past the first wait that the shell is in.
     ///
     /// # Panics
@@ -307,12 +355,15 @@ impl Device for TestDevice {
     }
 
     fn now(&self) -> SystemTime {
-        SystemTime::UNIX_EPOCH + CLOCK
+        SystemTime::UNIX_EPOCH + CLOCK + Duration::from_millis(self.moved.load(Ordering::SeqCst))
     }
 
     fn wait(&self, time: Duration) -> Pin<Box<dyn Future<Output = ()> + Send>> {
         let (ends, ended) = oneshot::channel();
-        self.state().waits.push((time, ends));
+        let mut state = self.state();
+        state.waits.push((time, ends));
+        state.begun.push(time);
+        drop(state);
         Box::pin(async move {
             // A test that ends drops what ends the wait, and the wait then never ends.
             if ended.await.is_err() {

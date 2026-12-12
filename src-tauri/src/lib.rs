@@ -49,8 +49,10 @@ pub fn build<R: Runtime>(
     shell::join(builder, device)
         .plugin(startup::plugin())
         .setup(|app| {
-            // The sender asks `startup` for its answers from the first request on (ADR-0034).
+            // The sender asks `startup` for its answers from the first request on (ADR-0034), and
+            // the telemetry asks it whether the person consents.
             shell::answer_with(app.handle(), startup::answers(app.handle()));
+            shell::consent_with(app.handle(), startup::consents(app.handle()));
             shell::start(app.handle())?;
             Ok(())
         })

@@ -1,6 +1,6 @@
 # Starting a product
 
-How a repository that is made from the template becomes a product of its own: its name, the API that it reaches, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
+How a repository that is made from the template becomes a product of its own: its name, the API that it reaches, what that API's deployment keeps of its telemetry, its icon, its look, its language, the key of its updates, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks. The guide holds what is built of the client, and grows with it.
 
 An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-04, or an architecture decision record (ADR), such as ADR-0009, in [docs/adr/](../adr/). The [glossary](../architecture.md#glossary) defines the terms.
 
@@ -46,6 +46,10 @@ just api-address https://api.acme.example
 The task writes the address of the product's API into the settings of an installer's build, `src-tauri/tauri.bundle.conf.json`, in the form in which the app reads it (OPS-08). The app that an installer of `just build` or of a release installs then sends its requests there, and until the task runs, it sends them to the template's `https://api.invalid`, a name that never resolves, so that they reach no API. The app that `just dev` runs sends its requests to the address that `src-tauri/tauri.conf.json` names, which the task leaves as it is, and [the `shell` spec](../spec/shell.md#design) says which addresses each build may name. The task takes an address over HTTPS alone, and takes one after a release too, as where the product's API moves. It changes no setting that `just rename` changes, so either of the two can come first.
 
 Run `just checks`, then commit.
+
+## Telemetry
+
+The app sends its telemetry to its API while the deployment offers the clients' telemetry and the person has agreed ([the `shell` spec](../spec/shell.md#telemetry)). The API's contract says that the deployment's collector keeps the telemetry of a client whose `service.name` its configuration of clients' telemetry lists, and of the metrics only those that the configuration lists, in the unit and the buckets that it gives. The app's `service.name` is the identifier that `just rename` writes into the build's settings, and its metrics, with the unit, the buckets and the attributes of each, are those of `src-tauri/src/shell/telemetry/names.rs`. List both in the deployment's configuration, which is kept with the API and outside this repository, and list them again where a change of the client adds a metric to that file, or the identifier changes.
 
 ## The icon
 

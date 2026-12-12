@@ -1,0 +1,286 @@
+//! The shell's telemetry (CODE-22): what the shell holds of its log and of the requests that the
+//! sender sends (SHELL-046, SHELL-047), whom it asks whether the person consents (SHELL-049), and
+//! when it sends what it holds to the contract's three telemetry operations (SHELL-048,
+//! SHELL-050).
+
+mod consent;
+mod held;
+mod names;
+mod otlp;
+mod sending;
+
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::SystemTime;
+
+use tokio::sync::watch;
+
+use super::answers::Stamp;
+use super::lock::Held as _;
+use super::log::Level;
+
+pub use consent::{Consent, Consents};
+pub use held::{Ended, Link, Request};
+pub use otlp::Resource;
+pub use sending::run;
+
+use held::{Held, Line, Span, Taken};
+
+/// The session, as the telemetry knows it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Session {
+    /// The sender hasn't read the store of secrets yet (SHELL-030).
+    Unread,
+    /// The sender keeps no session's tokens.
+    None,
+    /// The sender keeps the tokens of the stamp.
+    Kept(Stamp),
+}
+
+/// What the shell knows of the person's consent, for the tokens of a stamp.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Known {
+    /// The shell asked, and no answer has come yet.
+    Asking,
+    /// The person consents.
+    Given,
+    /// The person doesn't.
+    Withheld,
+    /// The answer couldn't read the consent, so the shell asks again at the next change of the
+    /// tokens, which makes their stamp another, or at the next answer of the capabilities.
+    Unread,
+}
+
+/// What the shell holds, and what it knows of whether it may send it.
+struct State {
+    session: Session,
+    /// Whether the deployment offers the clients' telemetry, as the last answer of
+    /// `GET /v1/capabilities` that the sender read said, or as a refusal of
+    /// `request.feature_disabled` said since: `None` until either comes.
+    offered: Option<bool>,
+    /// What the shell knows of the consent, with the stamp of the tokens that it knows it for.
+    consent: Option<(Stamp, Known)>,
+    held: Held,
+}
+
+impl State {
+    /// What the shell knows of the consent of the session whose tokens it keeps, where it keeps
+    /// any and knows something of it.
+    fn known(&self) -> Option<Known> {
+        match (self.session, self.consent) {
+            (Session::Kept(kept), Some((stamp, known))) if kept == stamp => Some(known),
+            _ => None,
+        }
+    }
+
+    /// Whether the shell holds what is recorded (SHELL-046): while it hasn't read the store of
+    /// secrets, and while it keeps a session's tokens, but where the deployment doesn't offer the
+    /// telemetry, or the person doesn't consent.
+    fn holds(&self) -> bool {
+        self.session != Session::None
+            && self.offered != Some(false)
+            && self.known() != Some(Known::Withheld)
+    }
+
+    /// The stamp of the tokens for which the shell may send what it holds (SHELL-048): those that
+    /// it keeps, where the deployment offers the telemetry and the person consents.
+    fn sending(&self) -> Option<Stamp> {
+        match self.session {
+            Session::Kept(stamp)
+                if self.offered == Some(true) && self.known() == Some(Known::Given) =>
+            {
+                Some(stamp)
+            }
+            _ => None,
+        }
+    }
+
+    /// The stamp of the tokens for which the shell asks whether the person consents (SHELL-049):
+    /// those that it keeps, where the deployment offers the telemetry and the shell knows nothing
+    /// of the consent of their session.
+    fn to_ask(&self) -> Option<Stamp> {
+        match self.session {
+            Session::Kept(stamp) if self.offered == Some(true) && self.known().is_none() => {
+                Some(stamp)
+            }
+            _ => None,
+        }
+    }
+
+    /// Drops what the shell holds, where it holds nothing from then on.
+    fn settle(&mut self) {
+        if !self.holds() {
+            self.held = Held::default();
+        }
+    }
+}
+
+/// What the loop that sends the telemetry does next.
+enum Step {
+    /// It asks whether the person of the tokens of the stamp consents.
+    Ask(Stamp),
+    /// It sends what the shell holds for the tokens of the stamp, once its wait has passed.
+    Send(Stamp),
+    /// It waits for a change of what the shell knows.
+    Idle,
+}
+
+/// The shell's telemetry.
+pub struct Telemetry {
+    resource: Resource,
+    /// Whole after each change made under its lock, since none of them panics: each sets a value,
+    /// or adds to a list or a count, or takes what the lists hold.
+    state: Mutex<State>,
+    /// Told of each change of what the shell knows of the session, of the offer and of the
+    /// consent, which the loop that sends waits on.
+    changed: watch::Sender<()>,
+    /// The answer that the shell asks for whether the person consents, which the shell's
+    /// composition file gives it as the app starts, before the window opens.
+    consents: OnceLock<Arc<dyn Consents>>,
+}
+
+impl Telemetry {
+    /// The telemetry of the app of `resource`, which holds nothing until it is told of the
+    /// session.
+    pub fn new(resource: Resource) -> Self {
+        Self {
+            resource,
+            state: Mutex::new(State {
+                session: Session::Unread,
+                offered: None,
+                consent: None,
+                held: Held::default(),
+            }),
+            changed: watch::Sender::new(()),
+            consents: OnceLock::new(),
+        }
+    }
+
+    /// Gives the telemetry `consents`, which it asks from then on. Where it was given an answer
+    /// already, it keeps that one.
+    pub fn consent_with(&self, consents: Arc<dyn Consents>) {
+        let _kept = self.consents.set(consents);
+    }
+
+    /// The state, under its lock.
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().held()
+    }
+
+    /// Changes the state by `change`, drops what the shell holds where it holds nothing from then
+    /// on, and tells the loop that sends.
+    fn change(&self, change: impl FnOnce(&mut State)) {
+        let mut state = self.state();
+        change(&mut state);
+        state.settle();
+        drop(state);
+        self.changed.send_replace(());
+    }
+
+    /// Holds the line of the log of `half`, at `time` and `level`, which says that `event`
+    /// happened, with `values`, where the shell holds what is recorded.
+    pub fn line(
+        &self,
+        time: SystemTime,
+        level: Level,
+        half: &str,
+        event: &str,
+        values: &[(&str, &str)],
+    ) {
+        let mut state = self.state();
+        if state.holds() {
+            state.held.line(Line {
+                time,
+                level,
+                half: half.to_owned(),
+                event: event.to_owned(),
+                values: values
+                    .iter()
+                    .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                    .collect(),
+            });
+        }
+    }
+
+    /// Holds the span of `request`, and its measure, where the shell holds what is recorded, and
+    /// the system's generator of random numbers gives the span's IDs.
+    pub fn request(&self, request: Request) {
+        let (mut trace_id, mut span_id) = ([0; 16], [0; 8]);
+        if getrandom::fill(&mut trace_id).is_err() || getrandom::fill(&mut span_id).is_err() {
+            return;
+        }
+        let mut state = self.state();
+        if state.holds() {
+            state.held.request(Span {
+                trace_id,
+                span_id,
+                request,
+            });
+        }
+    }
+
+    /// Tells the telemetry that the sender keeps the tokens of `stamp`, or none.
+    pub fn session(&self, stamp: Option<Stamp>) {
+        self.change(|state| state.session = stamp.map_or(Session::None, Session::Kept));
+    }
+
+    /// Tells the telemetry whether the deployment offers the clients' telemetry, as an answer of
+    /// the capabilities says, after which it asks again for a consent that it couldn't read.
+    pub fn offered(&self, offered: bool) {
+        self.change(|state| {
+            state.offered = Some(offered);
+            if state.known() == Some(Known::Unread) {
+                state.consent = None;
+            }
+        });
+    }
+
+    /// Tells the telemetry that a batch sent for the tokens of `stamp` was refused with `code`
+    /// (SHELL-050): the person doesn't consent where it is `client_telemetry.consent_required`,
+    /// and the deployment doesn't offer the telemetry where it is `request.feature_disabled`.
+    fn refused(&self, stamp: Stamp, code: &str) {
+        match code {
+            "client_telemetry.consent_required" => {
+                self.change(|state| state.consent = Some((stamp, Known::Withheld)));
+            }
+            "request.feature_disabled" => self.change(|state| state.offered = Some(false)),
+            _ => {}
+        }
+    }
+
+    /// What the loop that sends does next: where it is to ask, the shell knows from then on that
+    /// it asks.
+    fn next(&self) -> Step {
+        let mut state = self.state();
+        if let Some(stamp) = state.to_ask() {
+            state.consent = Some((stamp, Known::Asking));
+            return Step::Ask(stamp);
+        }
+        state.sending().map_or(Step::Idle, Step::Send)
+    }
+
+    /// Tells the telemetry the answer `consent` to whether the person of the tokens of `stamp`
+    /// consents, where it is still asking for those tokens.
+    fn consented(&self, stamp: Stamp, consent: Consent) {
+        self.change(|state| {
+            if state.consent != Some((stamp, Known::Asking)) {
+                return;
+            }
+            state.consent = match consent {
+                Consent::Given => Some((stamp, Known::Given)),
+                Consent::Withheld => Some((stamp, Known::Withheld)),
+                Consent::Unread => Some((stamp, Known::Unread)),
+            };
+        });
+    }
+
+    /// Takes what the shell holds, at `now`, where it may send it for the tokens of `stamp`.
+    fn take(&self, stamp: Stamp, now: SystemTime) -> Option<Taken> {
+        let mut state = self.state();
+        (state.sending() == Some(stamp)).then(|| state.held.take(now))
+    }
+
+    /// Whether the shell may send what it holds for the tokens of `stamp`.
+    fn sends_for(&self, stamp: Stamp) -> bool {
+        self.state().sending() == Some(stamp)
+    }
+}

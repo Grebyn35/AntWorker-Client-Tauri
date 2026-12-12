@@ -3,6 +3,7 @@
 mod address;
 mod answers;
 mod bounds;
+mod consent;
 mod content_type;
 mod device_store;
 mod device_tokens;
@@ -15,6 +16,9 @@ mod request_lines;
 mod sender;
 mod server_timing;
 mod session;
+mod spans;
+mod telemetry_held;
+mod telemetry_sending;
 mod tries;
 mod unsent;
 mod update;
