@@ -34,8 +34,8 @@ const RESPONSES: &str = "/components/responses/";
 ///
 /// # Errors
 ///
-/// Fails where `components.responses` is no object, and on each of its answers that holds a key
-/// that is none of [`ANSWER`], or that [`headers`], [`problem`] or [`media`] fails on.
+/// Fails where `components.responses` is no object, and on each of its answers that is no object,
+/// holds a key that is none of [`ANSWER`], or that [`headers`], [`problem`] or [`media`] fails on.
 pub fn components(contract: &Value) -> Result<(), Unread> {
     let Some(answers) = contract.pointer("/components/responses") else {
         return Ok(());
@@ -76,8 +76,9 @@ pub struct Answers {
 ///
 /// Fails where `responses` is no object; on an answer of no status from 100 to 599; on a
 /// reference that holds another key than `$ref`, or refers to no answer of
-/// `components.responses`; on an answer that holds a key that is none of [`ANSWER`]; and where
-/// [`headers`], [`media`] or [`problem`] fails on it.
+/// `components.responses`; on an answer, or the answer that a reference names, that is no object
+/// or holds a key that is none of [`ANSWER`]; and where [`headers`], [`media`] or [`problem`]
+/// fails on it.
 pub fn read(contract: &Value, operation: &Value, at: &str) -> Result<Answers, Unread> {
     let answers = model::object(operation.get("responses"), &format!("{at}/responses"))?;
     let mut successes = Vec::new();
@@ -141,7 +142,8 @@ pub fn known(value: &Value, keys: &[&str], at: &str) -> Result<(), Unread> {
     }
 }
 
-/// Fails on each media type of `content`, at `at`, that holds a key that is none of [`MEDIA`].
+/// Fails on each media type of `content`, at `at`, that is no object, or holds a key that is none
+/// of [`MEDIA`].
 pub fn media_types(content: &Map<String, Value>, at: &str) -> Result<(), Unread> {
     for (kind, media) in content {
         known(media, &MEDIA, &format!("{at}/{}", kind.replace('/', "~1")))?;

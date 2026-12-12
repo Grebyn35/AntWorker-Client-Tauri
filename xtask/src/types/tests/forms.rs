@@ -1,8 +1,7 @@
 //! The tests of the keys of an operation and of an answer that the task reads, passes over or
 //! fails on, of an answer's `ETag`, and of the names and the UUIDs of the shell's types.
 
-use super::{assert_unread, files_of, forms, made_of};
-use crate::check_contract::CONTRACT;
+use super::{assert_unread, assert_unread_everywhere, assert_unread_of, forms, made_of, with_body};
 use crate::types::{RUST_DIR, TYPESCRIPT_DIR};
 
 /// The answer 201 of `POST /v1/workspaces` in [`forms`], which documents no header.
@@ -107,16 +106,20 @@ fn arch_04_a_field_named_by_a_word_of_rust_is_written_raw_where_it_can_be() {
         );
         assert!(schemas.contains(&expected), "{expected}\n\n{schemas}");
     }
-    for name in ["self", "Self", "super", "crate", "_", "a-b", "1a", ""] {
-        let contract = forms().replace(r##""note": {"##, &format!(r##""{name}": {{"##));
-        let failed = files_of(&contract).expect_err("the name is no field's");
-        assert_eq!(
-            failed.to_string(),
-            format!(
-                "{CONTRACT}: /components/schemas/Member has the field `{name}`, which no field of Rust can be named"
+    let unnamed: Vec<(String, String)> = ["self", "Self", "super", "crate", "_", "a-b", "1a", ""]
+        .iter()
+        .map(|name| {
+            (
+                format!(r##""{name}": {{"##),
+                format!("/components/schemas/Member has the field `{name}`, which no field of Rust can be named"),
             )
-        );
-    }
+        })
+        .collect();
+    let cases: Vec<(&str, &str, &str)> = unnamed
+        .iter()
+        .map(|(new, expected)| (r##""note": {"##, new.as_str(), expected.as_str()))
+        .collect();
+    assert_unread_everywhere(&cases);
 }
 
 #[test]
@@ -139,22 +142,15 @@ fn arch_04_a_uuid_is_read_in_the_form_of_rfc_9562_alone() {
 /// `Batch` as the body of that answer too.
 fn any_objects(both: bool) -> String {
     let answer = if both { "Batch" } else { "Nothing" };
-    forms()
-        .replacen(
-            r##""Timestamp": {"##,
-            r##""Batch": { "description": "Any.", "type": "object" }, "Nothing": { "type": "object" }, "Timestamp": {"##,
-            1,
-        )
-        .replacen(
-            r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
-            r##""schema": { "$ref": "#/components/schemas/Batch" }"##,
-            1,
-        )
-        .replacen(
-            r##""schema": { "$ref": "#/components/schemas/Given" }"##,
-            &format!(r##""schema": {{ "$ref": "#/components/schemas/{answer}" }}"##),
-            1,
-        )
+    with_body(
+        r##""Batch": { "description": "Any.", "type": "object" }, "Nothing": { "type": "object" }, "##,
+        "Batch",
+    )
+    .replacen(
+        r##""schema": { "$ref": "#/components/schemas/Given" }"##,
+        &format!(r##""schema": {{ "$ref": "#/components/schemas/{answer}" }}"##),
+        1,
+    )
 }
 
 #[test]
@@ -174,11 +170,8 @@ fn arch_04_a_requests_object_of_no_field_that_takes_any_keeps_each_field_that_th
     ] {
         assert!(window.contains(expected), "{expected}\n\n{window}");
     }
-    let failed = files_of(&any_objects(true)).expect_err("one type can't be both");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/Batch is a request's body and an answer's, and names no field and takes any, which one type can't hold for both"
-        )
+    assert_unread_of(
+        &any_objects(true),
+        "/components/schemas/Batch is a request's body and an answer's, and names no field and takes any, which one type can't hold for both",
     );
 }

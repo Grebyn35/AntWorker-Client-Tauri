@@ -1,6 +1,6 @@
 # Threat model
 
-What could go wrong for the client's security, and which rule or behavior answers each threat (SEC-16). It covers what is built, and each change that builds or changes what a threat speaks of brings it up to date. [The map of the security bar](security-bar.md) places the bar's requirements.
+What could go wrong for the client's security, and the rules, the behaviors or the decision that answer each threat, where something does (SEC-16). It covers what is built, and each change that builds or changes something that a requirement of the bar speaks of brings it up to date. [The map of the security bar](security-bar.md) places the bar's requirements.
 
 ## What the client is
 
@@ -23,9 +23,9 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | Boundary | What crosses it |
 |---|---|
 | The network, between the app and the place that serves updates | The file that names the newest version, and that version's package |
-| The network, between the app and the API | The requests that the window asks the shell to send, and their answers |
-| The window and the shell | The commands that the window sends, and the messages that the shell sends |
-| The app and the system's store of secrets | The session's tokens and the device tokens, which on Linux pass the person's session bus as they are ([the `shell` spec's Design](../spec/shell.md#design), The store of secrets) |
+| The network, between the app and the API | The requests that the window asks the shell to send, with what the shell puts in them, such as the session's tokens, the device tokens, the installation's ID and the device's name, and their answers |
+| The window and the shell | The commands that the window sends, among them what a person types to prove who they are, and the messages that the shell sends, among them the answers' bodies, which hold personal data, such as a member's email address, and secrets beside the tokens, such as a setup's `secret` and the recovery codes (SEC-02 keeps the tokens alone from the window) |
+| The app and the system's store of secrets | The session's tokens, and the device tokens with each one's account's ID and the hash of its email address (SHELL-039, SHELL-040), which on Linux pass the person's session bus as they are ([the `shell` spec's Design](../spec/shell.md#design), The store of secrets) |
 | The app and the other programs of the device | The app's files, its log file, its device store, what it keeps in the store of secrets, its environment, and the system's settings that it reads, such as the region of the setting of how dates are written |
 | The repository and what it is built from | The crates, the packages, the tools of the build, and the actions and runners of CI |
 
@@ -48,7 +48,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | An answer fills the device's memory, or never ends | The shell reads at most a fixed size of an answer (SEC-18, SHELL-025), and ends a request whose answer hasn't ended within a fixed time (SHELL-024) |
 | A program of another account of the device reads the session's tokens or the device tokens | The shell keeps them in the system's store of secrets alone (SHELL-027, SHELL-039, SEC-01), from which a program that a second account started in its own context read none, on each system ([the `shell` spec's Design](../spec/shell.md#design), A second account). On macOS and Linux the device store is the account's alone (SHELL-035) |
 | A copy of the app's files, such as a backup, gives away the session | No code writes a secret to a file of the app's (SEC-01), and the device store holds the installation's ID alone (SHELL-033) |
-| What a person typed to prove who they are leaks on its way | The window's page runs no script but the app's own (SEC-03), the shell sends it to the API alone, over TLS that checks the API's certificate (SEC-06), no line of the log holds it (SEC-11), and no code writes it to a file. The shell's memory holds it in types that clear nothing, which [the map](security-bar.md)'s V3.4.1 places |
+| What a person typed to prove who they are leaks on its way | The window's page runs no script but the app's own (SEC-03), the shell sends it to the API alone, over TLS that checks the API's certificate (SEC-06), but from a build of Cargo's profile `debug`, which may send to `http://` on a loopback address, as the threat of whoever stands between the app and the API says, no line of the log holds it (SEC-11), and no code writes it to a file. The shell's memory holds it in types that clear nothing, which [the map](security-bar.md)'s V3.4.1 places |
 | A token outlives the session that it was given for | The shell removes the session's tokens when the API answers the person's sign-out or the account's deletion with 204 (SHELL-031). The device tokens stay at a sign-out, as the plan's line Leaving a session says, which [the map](security-bar.md)'s V3.5.3 places |
 | Code in the window's page sends the API a request of its choosing, or learns a secret from an answer | The window sends only the operations of the copy that the shell's command takes, parsed into their types (SHELL-021), and no answer that it gets holds a session's token or a device token (SEC-02) |
 | A dependency has a vulnerability, or is not what it claims to be | Each half's dependencies resolve from a lock file (CODE-01), the crates come from crates.io alone (`deny.toml`), and CI fails on a listed advisory (SEC-12) |

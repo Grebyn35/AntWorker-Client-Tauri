@@ -231,6 +231,14 @@ struct Item<'a> {
 /// Writes the struct `item` of `fields`, but the field `tag` that tells the members of a union
 /// apart, which the union reads, with serde's `deny_unknown_fields` where `item` is closed. A
 /// field that the shell alone holds ([`Sides::held`]) is written as [`held::attributes`] says.
+///
+/// # Errors
+///
+/// Fails on a field that it writes whose name no field of Rust can be ([`names::field`]); on one
+/// of [`super::held::SECRETS`] of another shape than a text or a list of texts, or one of them or
+/// `null` ([`held::secret_kind`]); and on one of [`super::held::SECRETS`] or
+/// [`super::held::DEVICE`] that is required, where the body of a request reaches `item`'s `owner`
+/// and no answer does ([`held::attributes`]).
 fn object<'a>(
     out: &mut String,
     item: &Item<'_>,
@@ -339,6 +347,10 @@ const fn integer_kind(integer: Integer) -> &'static str {
 }
 
 /// Writes the enum `name` of `values`, each a variant named by [`pascal`].
+///
+/// # Errors
+///
+/// Fails where [`variants`] fails on `values`.
 fn enumeration(
     out: &mut String,
     name: &str,

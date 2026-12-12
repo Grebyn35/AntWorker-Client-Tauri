@@ -62,6 +62,16 @@ fn entry(user_id: &str, email_hash: Option<&str>, device_token: &str) -> Value {
     entry
 }
 
+/// The device tokens of 19 accounts, the newest first, as the store holds them: Ada's of 64
+/// characters, beside her address's hash, 17 others of 64 characters, and the oldest, of `oldest`
+/// characters.
+fn filled(oldest: usize) -> Value {
+    let mut entries = vec![entry(USER, Some(ADA_HASH), &"d".repeat(64))];
+    entries.extend((1..=17).map(|n| entry(&user(n), None, &"t".repeat(64))));
+    entries.push(entry(&user(18), None, &"o".repeat(oldest)));
+    json!(entries)
+}
+
 /// Puts `entries` into the store as the device tokens, as an earlier start of the app would have.
 fn held(started: &Started, entries: &Value) {
     started
@@ -348,7 +358,9 @@ fn shell_042_the_store_keeps_the_newest_device_tokens_that_fit_in_2560_bytes() {
 #[test]
 fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
     let started = started();
-    held(&started, &json!([entry(USER, Some(ADA_HASH), "D1")]));
+    let stored = filled(16);
+    assert_eq!(stored.to_string().len(), 2560);
+    held(&started, &stored);
     started
         .api
         .reply(SIGN_IN, Reply::json(201, &session_with(&json!({}))));
@@ -357,7 +369,7 @@ fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
         .send(sign_in("ada@example.com"))
         .expect("the sign-in succeeds");
 
-    assert_eq!(last_body(&started)["device_token"], "D1");
+    assert_eq!(last_body(&started)["device_token"], "d".repeat(64));
 }
 
 #[test]
@@ -385,13 +397,8 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
     let many: Vec<Value> = (1..=21)
         .map(|n| entry(&user(n), None, &format!("T{n}")))
         .collect();
-    let long = json!(
-        (1..=13)
-            .map(|n| entry(&user(n), Some(ADA_HASH), &"t".repeat(64)))
-            .collect::<Vec<_>>()
-    )
-    .to_string();
-    assert!(long.len() > 2560, "{}", long.len());
+    let long = filled(17).to_string();
+    assert_eq!(long.len(), 2561);
     for text in [
         format!(r#"[{{"user_id":"{USER}","device_token":"D1","device_token":"D2"}}]"#),
         format!(r#"[{{"user_id":"{USER}","device_token":"D1","email":"ada@example.com"}}]"#),

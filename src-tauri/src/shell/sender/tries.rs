@@ -118,9 +118,10 @@ struct Kept {
 /// request that ended with no answer, or with a refusal of [`TURNED_AWAY`] or [`UNSETTLED`].
 #[derive(Default)]
 pub struct Keys {
-    /// Whole after each change: one push, one removal, the clearing of the list, or the removal
-    /// and the push of [`Keys::keep`], under one hold of the lock, between which the list holds
-    /// one key fewer, which is whole too.
+    /// Whole after each change, each under one hold of the lock: the removal of a key by
+    /// [`Keys::take`], the clearing of the list, or the removal and the push of [`Keys::keep`],
+    /// between which the list holds the keys of the other operations, as they were kept, which is
+    /// whole too.
     kept: Mutex<Vec<Kept>>,
 }
 

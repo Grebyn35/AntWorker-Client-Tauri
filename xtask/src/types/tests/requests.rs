@@ -1,8 +1,7 @@
 //! The tests of the types of the requests that the window sends, and of the fields that the
 //! shell alone holds.
 
-use super::{assert_unread, files_of, forms, made_of};
-use crate::check_contract::CONTRACT;
+use super::{assert_unread, assert_unread_of, forms, made_of, with_body};
 use crate::types::{RUST_DIR, TYPESCRIPT_DIR};
 
 #[test]
@@ -159,22 +158,13 @@ fn arch_04_a_request_refuses_a_field_that_its_closed_body_or_its_parameters_do_n
     ] {
         assert!(requests.contains(expected), "{expected}\n\n{requests}");
     }
-    let both = forms()
-        .replacen(
-            r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
-            r##""schema": { "$ref": "#/components/schemas/Joined" }"##,
-            1,
-        )
-        .replacen(
-            r##""Joined": { "properties""##,
-            r##""Joined": { "additionalProperties": false, "properties""##,
-            1,
-        );
-    let failed = files_of(&both).expect_err("one type can't be both");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/Joined is a request's body and an answer's, and takes no field that it doesn't name, which one type can't hold for both"
-        )
+    let both = with_body("", "Joined").replacen(
+        r##""Joined": { "properties""##,
+        r##""Joined": { "additionalProperties": false, "properties""##,
+        1,
+    );
+    assert_unread_of(
+        &both,
+        "/components/schemas/Joined is a request's body and an answer's, and takes no field that it doesn't name, which one type can't hold for both",
     );
 }

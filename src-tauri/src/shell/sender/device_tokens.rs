@@ -122,8 +122,9 @@ pub struct DeviceTokens {
     store: Store,
     /// Set once the device tokens that the store held at the app's start are read.
     read: OnceCell<()>,
-    /// The device tokens, the newest first. Whole after each change, which is one assignment,
-    /// made with the lock held while the writer of the store is given the change.
+    /// The device tokens, the newest first. Whole after each change, which is one assignment: of
+    /// what the store held, once, as the app starts ([`DeviceTokens::read`]), and otherwise made
+    /// with the lock held while the writer of the store is given the change.
     entries: Mutex<Vec<Entry>>,
     /// The challenge of the last sign-in with a password whose answer held one, with the hash of
     /// its email address. Whole after each change, which is one assignment.

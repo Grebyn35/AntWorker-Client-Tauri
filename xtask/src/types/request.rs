@@ -8,7 +8,8 @@ use super::model::{self, Shape};
 use super::paths::{BODIES, Body, Parameter, Place};
 use super::{Unread, answers, keys};
 
-/// The keywords of a parameter that the types read, beside those of [`model::shape`]'s words.
+/// The keys of a parameter that the types read, `in`, `name`, `required`, `schema`, `style` and
+/// `explode`, and the one that they pass over, its words for humans, `description`.
 const PARAMETER: [&str; 7] = [
     "in",
     "name",
@@ -115,9 +116,19 @@ pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Paramet
     }
 }
 
-/// Reads the body of the request of `operation`, at `at`: a `requestBody` that the operation
-/// requires, of one or more media types, each of no key but those of [`answers::MEDIA`], the
-/// schema of each of [`BODIES`] that [`model::shape`] reads, and passes over that of each other.
+/// Reads the body of the request of `operation`, at `at`, or none where it has no `requestBody`:
+/// a `requestBody` that the operation requires, of one or more media types, each of no key but
+/// those of [`answers::MEDIA`], the schema of each of [`BODIES`] that [`model::shape`] reads. It
+/// passes over the schema of each other media type, and the body's words for humans, its
+/// `description`.
+///
+/// # Errors
+///
+/// Fails where `requestBody` is no object, holds a key but `content`, `required` and
+/// `description`, or has no `required` of `true`; where it has no `content`, or one that is no
+/// object or names no media type; on a media type of it that is no object, or holds a key that is
+/// none of [`answers::MEDIA`] ([`answers::media_types`]); and on one of [`BODIES`] that has no
+/// `schema`, or one that [`model::shape`] fails on.
 pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
     let Some(body) = operation.get("requestBody") else {
         return Ok(None);

@@ -104,6 +104,11 @@ export interface List<T> {
 
 /// Writes the interface `name` of `fields`, or the type of an empty object where it has none,
 /// and starts the name of a schema of the copy, and of `List`, with `prefix`.
+///
+/// # Errors
+///
+/// Fails on a field whose shape is, or holds, an object inline ([`Shape::Object`]), and on a field
+/// whose line, longer than [`WIDTH`], the window's formatter would break.
 fn interface(
     out: &mut String,
     name: &str,

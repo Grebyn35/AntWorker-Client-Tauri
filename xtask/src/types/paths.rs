@@ -71,9 +71,9 @@ pub const IF_MATCH: &str = "If-Match";
 /// The header that carries the key of an action, which the sender makes ([`Operation::keyed`]).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
-/// The headers of a request that the window's request doesn't hold, beside [`IF_MATCH`]: the
-/// key of an action that the sender makes, the trace's context, which is the sender's, and
-/// `If-None-Match`, which no request carries ([`Operation::window`]).
+/// The headers of a request that the window's request ([`Operation::window`]) doesn't hold,
+/// beside [`IF_MATCH`]: the key of an action, which the sender makes ([`IDEMPOTENCY_KEY`]),
+/// `traceparent` and `If-None-Match`.
 pub const SENDERS_HEADERS: [&str; 3] = [IDEMPOTENCY_KEY, "traceparent", "If-None-Match"];
 
 /// An operation of the copy.
@@ -174,10 +174,11 @@ pub enum Method {
 ///
 /// # Errors
 ///
-/// Fails where `components.schemas` is no object; where `Frame`'s `oneOf` is no list, `Frame`
-/// holds another key but a `description`, or a member of its `oneOf` holds a key beside its `$ref`
-/// that [`model::known`] doesn't take, or refers to no schema of `components.schemas`; on each
-/// frame of another form; and on a schema of an `x-event` that `Frame` doesn't refer to.
+/// Fails where `components.schemas` is no object; where `Frame` is absent or no object, holds a
+/// key but `oneOf` and `description`, or its `oneOf` is no list; where a member of its `oneOf`
+/// holds a key beside its `$ref` that [`model::known`] doesn't take, or refers to no schema of
+/// `components.schemas`; on each frame of another form; and on a schema of an `x-event` that
+/// `Frame` doesn't refer to.
 pub fn frames(contract: &Value) -> Result<Vec<Frame>, Unread> {
     let union = contract.pointer("/components/schemas/Frame");
     answers::known(

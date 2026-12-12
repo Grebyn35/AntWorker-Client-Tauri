@@ -1,5 +1,6 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
-//! device's region, and the sender of the requests to the API.
+//! device's region and name, the system's store of secrets, and the sender of the requests to the
+//! API, with the device store of the installation's ID.
 //!
 //! This is the area's index file (ARCH-10).
 

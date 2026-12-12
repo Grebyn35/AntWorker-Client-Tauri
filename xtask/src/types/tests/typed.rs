@@ -1,9 +1,12 @@
 //! The tests of the keys that the task reads in a JSON type of their own, of the forms that stand
-//! beside a key that the task reads, of each `$ref` to a schema, and of the unions, the parameters
-//! and the pages that no type is made from.
+//! beside a key that the task reads, of each `$ref` to a schema, of the unions, the parameters and
+//! the pages that no type is made from, and of the `allOf`s that the task reads and those that it
+//! fails on.
 
-use super::{NO_PAGE, assert_unread, assert_unread_everywhere, forms, made_of};
-use crate::types::RUST_DIR;
+use super::{
+    NO_PAGE, assert_unread, assert_unread_everywhere, assert_unread_of, made_of, with_body,
+};
+use crate::types::{RUST_DIR, TYPESCRIPT_DIR};
 
 #[test]
 fn arch_04_a_key_of_another_type_or_beside_a_form_that_does_not_take_it_fails() {
@@ -111,27 +114,67 @@ fn arch_04_a_page_whose_items_lack_a_property_named_as_a_keyword_fails() {
     )]);
 }
 
+/// A schema of an object of any field, `details`, and two texts, `kind` and `name`, which the
+/// `allOf`s of [`joint`] take as a member.
+const PART: &str = r##"{ "properties": { "details": { "additionalProperties": {}, "type": "object" }, "kind": { "type": "string" }, "name": { "type": "string" } }, "required": ["name"], "type": "object" }"##;
+
+/// A member of an `allOf` that refers to the schema `Part`, [`PART`].
+const TO_PART: &str = r##"{ "$ref": "#/components/schemas/Part" }"##;
+
+/// [`super::forms`] with the schemas `Part`, [`PART`], and `Joint`, an `allOf` of `members`, which is
+/// the body of the request of `POST /v1/workspaces`.
+fn joint(members: &str) -> String {
+    with_body(
+        &format!(r##""Joint": {{ "allOf": [{members}] }}, "Part": {PART}, "##),
+        "Joint",
+    )
+}
+
 #[test]
-fn arch_04_a_request_whose_all_of_has_a_closed_member_refuses_a_field_that_it_does_not_name() {
-    let closed_part = r##""properties": { "name": { "type": "string" } }, "additionalProperties": false, "type": "object""##;
-    for member in [
-        format!("{{ {closed_part} }}"),
-        r##"{ "$ref": "#/components/schemas/ClosedPart" }"##.to_owned(),
+fn arch_04_an_all_of_of_a_closed_member_or_of_a_field_that_a_later_member_does_not_narrow_fails() {
+    let closed = "takes no field that it doesn't name, or refers to a schema that takes none, which no type of an `allOf` is made from";
+    let other =
+        "another shape than an earlier member, and narrows it in no way that a type is made from";
+    for (members, expected) in [
+        (
+            format!(
+                r##"{TO_PART}, {{ "additionalProperties": false, "properties": {{ "role": {{ "type": "string" }} }}, "type": "object" }}"##
+            ),
+            format!("/components/schemas/Joint/allOf/1 {closed}"),
+        ),
+        (
+            format!(r##"{{ "$ref": "#/components/schemas/Member" }}, {TO_PART}"##),
+            format!("/components/schemas/Joint/allOf/0 {closed}"),
+        ),
+        (
+            format!(
+                r##"{{ "properties": {{ "name": {{ "enum": ["a"], "type": "string" }} }}, "type": "object" }}, {TO_PART}"##
+            ),
+            format!("/components/schemas/Joint/allOf/1 gives `name` {other}"),
+        ),
+        (
+            format!(
+                r##"{TO_PART}, {{ "properties": {{ "details": {{ "$ref": "#/components/schemas/Timestamp" }} }}, "type": "object" }}"##
+            ),
+            format!("/components/schemas/Joint/allOf/1 gives `details` {other}"),
+        ),
     ] {
-        let schemas = format!(
-            r##""Closed": {{ "allOf": [{member}, {{ "properties": {{ "role": {{ "type": "string" }} }}, "type": "object" }}] }},
-      "ClosedPart": {{ {closed_part} }},
-      "Timestamp": {{"##
-        );
-        let contract = forms()
-            .replacen(r##""Timestamp": {"##, &schemas, 1)
-            .replacen(
-                r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
-                r##""schema": { "$ref": "#/components/schemas/Closed" }"##,
-                1,
-            );
-        let made = made_of(&contract, &format!("{RUST_DIR}schemas.rs"));
-        let expected = "#[serde(deny_unknown_fields)]\npub struct Closed {";
-        assert!(made.contains(expected), "{member}\n\n{made}");
+        assert_unread_of(&joint(&members), &expected);
     }
+}
+
+#[test]
+fn arch_04_an_all_of_of_open_members_reads_each_field_in_its_later_members_shape() {
+    let contract = joint(&format!(
+        r##"{TO_PART}, {{ "properties": {{ "details": {{ "$ref": "#/components/schemas/Joined" }}, "kind": {{ "enum": ["a"], "type": "string" }}, "name": {{ "type": "string" }}, "role": {{ "type": "string" }} }}, "required": ["role"], "type": "object" }}"##
+    ));
+    let schemas = made_of(&contract, &format!("{RUST_DIR}schemas.rs"));
+    let absent = "#[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]";
+    let expected = format!(
+        "/// The schema `Joint`.\n#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\npub struct Joint {{\n    /// `details`.\n    {absent}\n    pub details: Option<Joined>,\n    /// `kind`.\n    {absent}\n    pub kind: Option<JointKind>,\n    /// `name`.\n    pub name: String,\n    /// `role`.\n    pub role: String,\n}}"
+    );
+    assert!(schemas.contains(&expected), "{expected}\n\n{schemas}");
+    let window = made_of(&contract, &format!("{TYPESCRIPT_DIR}schemas.ts"));
+    let expected = "export interface Joint {\n  details?: Joined;\n  kind?: 'a';\n  name: string;\n  role: string;\n}";
+    assert!(window.contains(expected), "{expected}\n\n{window}");
 }

@@ -14,8 +14,8 @@ const PASSED_OVER: &str = "#[serde(default, deserialize_with = \"super::passed_o
 /// the window's types hold reads and writes as its object requires it, and as it may be `null`.
 /// A secret in an answer is read so, and never written: the shell gives the window no secret
 /// (SEC-02). A secret, or a field of the device, in the body of a request is read as `None`
-/// through `passed_over`, whatever the window gives for it, so the window can't give it, and a
-/// secret there is written through `expose`.
+/// through `passed_over`, which passes over whatever the window gives for it, and a secret there
+/// is written through `expose`.
 ///
 /// # Errors
 ///

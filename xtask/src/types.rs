@@ -28,10 +28,10 @@
 //! hold.
 //! A type refuses a field that it doesn't name where it is the window's request, the parameters
 //! of the request's path or of its query, or a schema that a request's body reaches and no answer
-//! does, of `additionalProperties: false` or an `allOf` of which a member has it. The type of a
-//! schema that names no field and takes any, as `{"type": "object"}` does, holds each field as
-//! JSON where a request's body reaches it and no answer does ([`held::Sides::holds_any`]). Any
-//! other type passes over such a field, as the type of an answer does (ARCH-07).
+//! does, of `additionalProperties: false`. The type of a schema that names no field and takes any,
+//! as `{"type": "object"}` does, holds each field as JSON where a request's body reaches it and no
+//! answer does ([`held::Sides::holds_any`]). Any other type passes over such a field, as the type
+//! of an answer does (ARCH-07).
 //!
 //! The operations that [`paths::Operation::window`] names are those that the window sends
 //! through the shell. Each has a request of its own type, of the parameters of its path and its

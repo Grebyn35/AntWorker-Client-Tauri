@@ -192,6 +192,22 @@ fn forms() -> String {
     FORMS.replace("MEMBER", MEMBER)
 }
 
+/// [`forms`] with `schemas`, each written as `"Name": { ... }, `, before `Timestamp`, and with the
+/// schema `body` as the body of the request of `POST /v1/workspaces`.
+fn with_body(schemas: &str, body: &str) -> String {
+    forms()
+        .replacen(
+            r##""Timestamp": {"##,
+            &format!(r##"{schemas}"Timestamp": {{"##),
+            1,
+        )
+        .replacen(
+            r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
+            &format!(r##""schema": {{ "$ref": "#/components/schemas/{body}" }}"##),
+            1,
+        )
+}
+
 /// [`Tree::repository`], whose copy of the contract is [`forms`], with the types that `contract`
 /// makes of it.
 fn made() -> Tree {

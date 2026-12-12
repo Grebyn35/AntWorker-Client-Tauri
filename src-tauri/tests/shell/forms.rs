@@ -1,13 +1,15 @@
 //! What the shell sends of the forms that the copy gives a request, and what it reads of the forms
-//! that the copy gives an answer: a list of the query, a field that the copy doesn't take, a UUID,
-//! an answer's `ETag` and `Retry-After`, and a body that is a list where the copy gives an object.
+//! that the copy gives an answer: a list of the query, a field that the copy doesn't take, a field
+//! of a request's body that the shell alone holds, a UUID, an answer's `ETag` and `Retry-After`,
+//! and a body that is a list where the copy gives an object.
 
 use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CHANGE_ROLE, MEMBERS, USER, WORKSPACE, answer, change_role, empty_page, member, members, page,
-    started,
+    CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, USER, WORKSPACE,
+    answer, change_role, empty_page, member, members, page, provider_sign_in, refresh, register,
+    sent_refused, session_with, sign_in, started,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -104,6 +106,94 @@ fn shell_021_a_field_that_the_operation_doesnt_take_in_its_body_path_or_query_se
     }
 
     assert!(started.api.requests().is_empty());
+}
+
+/// The values that the window gives for the fields of a request's body that the shell alone holds
+/// (SEC-02): of other types than the copy's, and of the copy's types.
+fn given_for_held() -> [Value; 2] {
+    [
+        json!({
+            "device_id": 5,
+            "device_name": true,
+            "device_token": ["W1"],
+            "device_tokens": "W1",
+            "refresh_token": null,
+        }),
+        json!({
+            "device_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "device_name": "Grace's laptop",
+            "device_token": "W1",
+            "device_tokens": ["W1"],
+            "refresh_token": "W1",
+        }),
+    ]
+}
+
+#[test]
+fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_window_gives() {
+    let started = started();
+    started
+        .device
+        .keep_device_store(br#"{"installation_id":"kept_ID-1"}"#);
+    let device = json!({ "device_id": "kept_ID-1", "device_name": DEVICE_NAME });
+    let mut signed_in = device.clone();
+    signed_in["device_token"] = json!("D1");
+    let mut provider = device.clone();
+    provider["device_tokens"] = json!(["D1"]);
+    // Each request, with what the shell puts in its body while it keeps no token, and once it
+    // keeps the session's tokens and a device token beside the hash of the body's address. The
+    // window gives a value for each field of the second.
+    let requests = [
+        (
+            SIGN_IN,
+            sign_in("ada@example.com"),
+            device.clone(),
+            signed_in,
+        ),
+        (PROVIDER, provider_sign_in(), device.clone(), provider),
+        (
+            REGISTER,
+            register("ada@example.com", "Ada"),
+            device.clone(),
+            device,
+        ),
+        (
+            REFRESH,
+            refresh(),
+            json!({}),
+            json!({ "refresh_token": "R1" }),
+        ),
+    ];
+
+    for kept in [false, true] {
+        if kept {
+            let tokens =
+                json!({ "access_token": "A1", "refresh_token": "R1", "device_token": "D1" });
+            started
+                .api
+                .reply(SIGN_IN, Reply::json(201, &session_with(&tokens)));
+            started
+                .send(sign_in("ada@example.com"))
+                .expect("the sign-in succeeds");
+        }
+        for (operation, request, none, some) in &requests {
+            let put = if kept { some } else { none };
+            for given in given_for_held() {
+                let mut request = request.clone();
+                let mut expected = request["body"].clone();
+                for field in some.as_object().into_iter().flat_map(|some| some.keys()) {
+                    request["body"][field] = given[field].clone();
+                }
+                for (field, value) in put.as_object().into_iter().flatten() {
+                    expected[field] = value.clone();
+                }
+
+                let body = sent_refused(&started, operation, request);
+
+                assert_eq!(body, expected, "{operation}, {given}, kept: {kept}");
+            }
+        }
+    }
 }
 
 #[test]

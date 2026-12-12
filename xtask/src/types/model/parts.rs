@@ -1,5 +1,7 @@
-//! The parts of a schema that several of the readers of [`super`] read: its `required`, a
-//! reference to another schema, and an object (ARCH-04).
+//! What several readers of the copy read (ARCH-04): of a schema, its `required` and the schema of
+//! `components.schemas` that its `$ref` names, which the readers of [`super`] read, and an object,
+//! which [`object`] reads of any value of the copy that a reader takes as one, such as `paths`,
+//! an operation, an answer or a `content`.
 
 use serde_json::{Map, Value};
 

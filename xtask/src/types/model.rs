@@ -41,15 +41,18 @@ const WORDS: [&str; 4] = ["default", "description", "x-audit-action", "x-event"]
 pub struct Named {
     pub name: String,
     pub schema: Schema,
-    /// Whether the schema takes no field that its `properties` don't name ([`is_closed`]).
+    /// Whether the schema has `additionalProperties: false`, and so takes no field that its
+    /// `properties` don't name.
     pub closed: bool,
 }
 
 /// What a schema of the copy is.
 pub enum Schema {
     /// An object, with its fields: a schema of `properties`, or one of `allOf` whose members are
-    /// such objects, whose fields are merged: a field that two members name takes the later
-    /// member's shape, and is required where either member requires it.
+    /// such objects, none of `additionalProperties: false`, whose fields are merged: a field that
+    /// two members name, which the later gives the earlier's shape or one that narrows it
+    /// ([`narrows`]), takes the later member's shape, and is required where either member
+    /// requires it.
     Object(Vec<Field>),
     /// A text of one of a list of values: a schema of `type` `string` and an `enum`.
     Enum(Vec<String>),
@@ -62,7 +65,7 @@ pub enum Schema {
 }
 
 /// A field of an object.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Field {
     pub name: String,
     pub shape: Shape,
@@ -71,7 +74,7 @@ pub struct Field {
 }
 
 /// The shape of a value.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum Shape {
     /// The schema of the copy of that name.
     Schema(String),
@@ -102,7 +105,7 @@ pub enum Shape {
 
 /// The kind of an integer: its `format`, `int32` or `int64`, and whether its `minimum` is 0 or
 /// more. An integer of no `format` is of `int64`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Integer {
     I32,
     U32,
@@ -144,39 +147,25 @@ pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
             named.push(Named {
                 name: name.clone(),
                 schema: read(schemas, schema, &at)?,
-                closed: is_closed(schemas, schema),
+                closed: schema.get("additionalProperties") == Some(&Value::Bool(false)),
             });
         }
     }
     Ok(named)
 }
 
-/// Whether `schema` takes no field that its `properties` don't name: where it has
-/// `additionalProperties: false`, and where it is an `allOf` of which a member, or the schema of
-/// `schemas` that a member refers to, is such.
-fn is_closed(schemas: &Map<String, Value>, schema: &Value) -> bool {
-    let members = schema.get("allOf").and_then(Value::as_array);
-    schema.get("additionalProperties") == Some(&Value::Bool(false))
-        || members.is_some_and(|members| {
-            members.iter().any(|member| {
-                let target = member
-                    .get("$ref")
-                    .and_then(Value::as_str)
-                    .and_then(|target| target.strip_prefix(SCHEMAS))
-                    .and_then(|name| schemas.get(name));
-                is_closed(schemas, target.unwrap_or(member))
-            })
-        })
-}
-
 /// Reads the schema at `at`, a schema of `components.schemas` that is no page and no frame.
 ///
 /// # Errors
 ///
-/// Fails where [`union::union`] fails on a `oneOf` of references; on an `allOf` beside another
-/// keyword, and on its member that holds a key beside its `$ref` that [`known`] doesn't take,
-/// that refers to no schema of `components.schemas`, or that is, or refers to, no object; and
-/// where [`shape`] fails on a schema of any other form.
+/// Fails on a `oneOf` whose members each hold a `$ref`, where it holds a keyword beside it that
+/// [`known`] doesn't take, or a `minimum`, and where [`union::union`] fails on it. Fails on an
+/// `allOf` that holds a keyword beside it that [`known`] doesn't take, and on each member of it:
+/// one that holds a keyword beside its `$ref` that [`known`] doesn't take, or refers to no schema
+/// of `components.schemas`; one that [`shape`] fails on, or that refers to a schema that it fails
+/// on; one that is, or refers to, no object, or one of `additionalProperties: false`; and one that
+/// gives a field that an earlier member names a shape that neither is that member's nor narrows
+/// it ([`narrows`]). Fails where [`shape`] fails on a schema of any other form.
 fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema, Unread> {
     if let Some(members) = schema.get("oneOf").and_then(Value::as_array)
         && members.iter().all(|member| member.get("$ref").is_some())
@@ -201,11 +190,26 @@ fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema
             let Shape::Object(more) = shape(target, &target_at)? else {
                 return Err(Unread::at(&member_at, "is no object, or refers to none"));
             };
+            if target.get("additionalProperties") == Some(&Value::Bool(false)) {
+                return Err(Unread::at(
+                    &member_at,
+                    "takes no field that it doesn't name, or refers to a schema that takes none, which no type of an `allOf` is made from",
+                ));
+            }
             for field in more {
                 match fields.iter_mut().find(|known| known.name == field.name) {
-                    Some(known) => {
+                    Some(known) if narrows(schemas, &known.shape, &field.shape) => {
                         known.required |= field.required;
                         known.shape = field.shape;
+                    }
+                    Some(_) => {
+                        return Err(Unread::at(
+                            &member_at,
+                            format!(
+                                "gives `{}` another shape than an earlier member, and narrows it in no way that a type is made from",
+                                field.name
+                            ),
+                        ));
                     }
                     None => fields.push(field),
                 }
@@ -218,6 +222,21 @@ fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema
         Shape::Enum(values) => Schema::Enum(values),
         other => Schema::Scalar(other),
     })
+}
+
+/// Whether `later`, the shape that a member of an `allOf` gives a field, is `earlier`, the shape
+/// that an earlier member gives it, or narrows it in one of two ways: `later` is an `enum` and
+/// `earlier` a text ([`Shape::Text`]), or `later` is a reference to a schema of `schemas` whose
+/// shape is an object ([`Shape::Object`]) and `earlier` an object of any field (a [`Shape::Map`]
+/// of [`Shape::Any`]).
+fn narrows(schemas: &Map<String, Value>, earlier: &Shape, later: &Shape) -> bool {
+    match (earlier, later) {
+        (Shape::Text, Shape::Enum(_)) => true,
+        (Shape::Map(values), Shape::Schema(name)) if **values == Shape::Any => schemas
+            .get(name)
+            .is_some_and(|schema| matches!(shape(schema, ""), Ok(Shape::Object(_)))),
+        _ => earlier == later,
+    }
 }
 
 /// The one value of an [`Shape::Enum`] that holds one.
@@ -273,8 +292,8 @@ fn unbounded(schema: &Value, at: &str) -> Result<(), Unread> {
 /// `additionalProperties: true`; on a keyword that is none of what the form takes, [`BOUNDS`] and
 /// [`WORDS`], and on a `minimum` beside a `$ref` or a `oneOf`; on a `format` that is no text, or
 /// that stands beside an `enum`, and on an integer's `minimum` that is no integer ([`keys`]); on a
-/// `$ref` that names no schema of `components.schemas`; and on a `required` that is no list of
-/// texts, or that names a field that the object has no property of.
+/// `$ref` that is no text, or that doesn't start with [`SCHEMAS`]; and on a `required` that is no
+/// list of texts, or that names a field that the object has no property of.
 pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
     if without_words(schema) == serde_json::json!({}) {
         return Ok(Shape::Any);
