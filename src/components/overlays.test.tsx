@@ -111,24 +111,26 @@ test('components_013_esc_closes_an_open_menu_and_focus_returns_to_its_control', 
 });
 
 test('components_013_esc_closes_the_topmost_of_a_popover_in_a_dialog_then_the_dialog', async () => {
+  // React Aria gives focus back in the animation frame after a popover closes, and a dialog that
+  // focused itself as it opened does so again half a second later where focus is on it or on the
+  // page's body: the test moves the clock.
+  const user = personWithClock();
   draw(inviteDialog());
-  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  await user.click(screen.getByRole('button', { name: 'Invite people' }));
   await expectAccessible(screen.getByRole('dialog', { name: 'Invite someone to Acme' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Plan details' }));
+  await user.click(screen.getByRole('button', { name: 'Plan details' }));
   await expectAccessible(screen.getByRole('dialog', { name: 'Team plan' }));
 
-  await userEvent.keyboard('{Escape}');
+  await user.keyboard('{Escape}');
+  moveClock(1000);
   expect(screen.queryByRole('dialog', { name: 'Team plan' })).toBeNull();
   expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan details' })),
-  );
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan details' }));
 
-  await userEvent.keyboard('{Escape}');
+  await user.keyboard('{Escape}');
+  moveClock(1000);
   expect(screen.queryByRole('dialog')).toBeNull();
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite people' })),
-  );
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite people' }));
 });
 
 test('components_014_tab_and_shift_tab_stay_inside_an_open_dialog', async () => {

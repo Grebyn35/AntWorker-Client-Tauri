@@ -28,6 +28,12 @@ export function testPage(): TestPage {
   return { page, root };
 }
 
+/**
+ * How many turns the accessibility check takes where the test moves the clock, before the test
+ * fails: no timer runs between the turns, so the test runner's limit of a test's time ends none.
+ */
+const CHECK_TURNS = 1000;
+
 /** Fails where what `element` holds breaks a rule of the automated accessibility check. */
 export async function expectAccessible(element: Element): Promise<void> {
   // While the check reads the page, a component's own timer may change what it draws, as the code
@@ -36,7 +42,26 @@ export async function expectAccessible(element: Element): Promise<void> {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
   try {
     // The page of a window test draws no pixels, so the check of contrast has nothing to read.
-    const results = await axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
+    const check = axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
+    // Where the test moves the clock (TEST-05), the check waits for timers that it sets for no
+    // time at all: each turn runs the timers that are due, and moves the clock by nothing.
+    let ended = false;
+    check.then(
+      () => {
+        ended = true;
+      },
+      () => {
+        ended = true;
+      },
+    );
+    for (let turn = 0; vi.isFakeTimers() && !ended; turn += 1) {
+      if (turn === CHECK_TURNS) {
+        throw new Error(`the accessibility check didn't end in ${CHECK_TURNS} turns of the test's clock`);
+      }
+      vi.advanceTimersByTime(0);
+      await Promise.resolve();
+    }
+    const results = await check;
     expect(results.violations).toEqual([]);
   } finally {
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', acts);
