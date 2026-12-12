@@ -41,7 +41,8 @@ A `Check` line that names several kinds of check, or a check that covers part of
 
 A review checks a change or an area against what is written: these rules, the specs, and the other documents of DOC-05's list. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with a test wherever a test can show it (ADR-0001). A review is due for:
 
-- what a step of [the plan](../plan.md) built, once it is built, which in the step that builds the areas one at a time is each area;
+- what a step of [the plan](../plan.md) built, once it is built, but in the fifth and the seventh step, which build areas: there, each area, once the step's part of it is built, which reads the files of the area's directories and each other file that the commits that built that part changed, such as its spec and its tests;
+- in the fifth step, the part of the `shell` area that the step built, as an area, before the review of any other area, since they stand on it; and once its areas are reviewed, how they join: the composition files (ARCH-12), and each file that the step changed and that no review of the step has read since its last change;
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
 - any other change, when the repository's owner asks for its review.
 
