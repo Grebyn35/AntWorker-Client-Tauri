@@ -4,18 +4,14 @@
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::{Reply, TRACE_ID};
 
 use crate::support::{
-    CHANGE_ROLE, DEVICE_NAME, MEMBERS, REMOVE, RESET, SIGN_IN, USER, WORKSPACE, change_role,
-    member, send_in, session, session_with, started, started_with_no_api, wait_for,
+    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER, WORKSPACE,
+    change_role, member, members, page, reset, send_in, session, session_with, started,
+    started_with_no_api, wait_for,
 };
-
-/// A page of the members that holds [`member`].
-fn page() -> Value {
-    json!({ "items": [member()], "next_cursor": null })
-}
 
 #[test]
 fn shell_020_a_request_reaches_the_api_at_its_path_with_its_body_and_its_etag() {
@@ -188,6 +184,29 @@ fn shell_022_a_problem_of_399_or_of_json_which_the_copy_doesnt_document_is_no_re
 }
 
 #[test]
+fn shell_022_a_refusal_holds_the_answers_status_and_the_problems_trace_where_the_problem_names_others_which_the_copy_doesnt_document()
+ {
+    let started = started();
+    let others = json!({ "status": 422, "trace_id": OTHER_TRACE_ID });
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::problem(400, "request.invalid_fields", &others),
+    );
+
+    let refused = started.send(change_role("admin"));
+
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "refusal",
+            "status": 400,
+            "code": "request.invalid_fields",
+            "trace_id": OTHER_TRACE_ID,
+        }))
+    );
+}
+
+#[test]
 fn shell_023_an_answer_that_the_copy_doesnt_document_is_undocumented() {
     let started = started();
     let json = "application/json";
@@ -219,24 +238,54 @@ fn shell_023_an_answer_that_the_copy_doesnt_document_is_undocumented() {
             reply = reply.header("Retry-After", wait);
         }
         started.api.reply(MEMBERS, reply);
-        answers.push(
-            started.send(json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } })),
-        );
+        answers.push(started.send(members()));
     }
 
     assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 8]);
-    let reset = json!({ "operation": RESET, "body": { "email": "ada@example.com" } });
     started.api.reply(RESET, Reply::empty(202));
-    let without = started.send(reset.clone());
+    let without = started.send(reset());
     started
         .api
         .reply(RESET, Reply::undocumented(202, json, b"{}".to_vec()));
-    let with = started.send(reset);
+    let with = started.send(reset());
     assert_eq!(
         without,
         Ok(json!({ "operation": RESET, "status": 202, "body": null }))
     );
     assert_eq!(with, Err(json!({ "kind": "undocumented" })));
+}
+
+#[test]
+fn shell_023_a_problem_json_body_of_400_that_reads_as_no_problem_which_the_copy_doesnt_document_is_undocumented()
+ {
+    let started = started();
+    let problem = json!({
+        "type": "/problems/request.invalid_fields",
+        "title": "T",
+        "status": 400,
+        "code": "request.invalid_fields",
+        "trace_id": TRACE_ID,
+    })
+    .to_string();
+    let code = r#""code":"request.invalid_fields""#;
+    let bodies = [
+        problem.replace(code, &format!(r#"{code},"code":"request.other""#)),
+        problem.replace(code, r#""code":7"#),
+        format!("[{problem}]"),
+        problem[..problem.len() / 2].to_owned(),
+    ];
+    let mut answers = Vec::new();
+
+    for body in &bodies {
+        started.api.reply(
+            CHANGE_ROLE,
+            Reply::undocumented(400, "application/problem+json", body.clone().into_bytes()),
+        );
+        answers.push(started.send(change_role("admin")));
+    }
+
+    assert!(bodies.iter().all(|body| body != &problem), "{bodies:?}");
+    assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 4]);
 }
 
 #[test]
@@ -284,8 +333,7 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
     started.api.reply(MEMBERS, Reply::silent());
 
     let window = started.window();
-    let request = json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } });
-    let sent = thread::spawn(move || send_in(&window, request));
+    let sent = thread::spawn(move || send_in(&window, members()));
     assert_eq!(
         started.device.wait_until_shell_waits(),
         Duration::from_secs(30)
@@ -308,13 +356,12 @@ fn shell_025_an_answer_of_the_bound_is_read_and_one_a_byte_longer_is_not() {
     started
         .api
         .reply(MEMBERS, Reply::padded(200, &page(), bound));
-    let request = json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } });
 
-    let at_the_bound = started.send(request.clone());
+    let at_the_bound = started.send(members());
     started
         .api
         .reply(MEMBERS, Reply::padded(200, &page(), bound + 1));
-    let past_the_bound = started.send(request);
+    let past_the_bound = started.send(members());
 
     assert_eq!(
         at_the_bound,

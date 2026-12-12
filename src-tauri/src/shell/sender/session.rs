@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 use tokio::sync::OnceCell;
-use zeroize::Zeroizing;
 
+use super::cleared;
 use super::store::{self, Change, Store, Unread};
 use crate::contract::{Fields, Secret};
 use crate::shell::device::Device;
@@ -123,9 +123,7 @@ impl Session {
             access_token,
             refresh_token,
         };
-        let text = serde_json::to_string(&tokens)
-            .map(Zeroizing::new)
-            .map_err(|error| FailureKind::of(&error.classify()));
+        let text = cleared::json_text(&tokens);
         let mut kept = self.tokens.lock().held();
         *kept = Some(tokens);
         match text {

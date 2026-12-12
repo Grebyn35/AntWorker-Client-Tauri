@@ -89,7 +89,31 @@ fn code_10_a_dependency_of_a_crate_that_no_code_names_fails_in_each_table() {
         &[
             "app/Cargo.toml:6: `serde_json` of [dependencies] is a dependency that no code names: no Rust file of app/ names `serde_json` (CODE-10)",
             "app/Cargo.toml:9: `tempfile` of [dev-dependencies] is a dependency that no code names: no Rust file of app/ names `tempfile` (CODE-10)",
-            "app/Cargo.toml:12: `tauri-build` of [build-dependencies] is a dependency that no code names: app/build.rs doesn't name `tauri_build` (CODE-10)",
+            "app/Cargo.toml:12: `tauri-build` of [build-dependencies] is a dependency that no code names: neither app/build.rs nor a file of app/build/ names `tauri_build` (CODE-10)",
+        ],
+    );
+}
+
+#[test]
+fn code_10_a_build_dependency_that_a_file_of_the_build_scripts_directory_names_passes() {
+    let tree = named();
+    tree.write(
+        "app/build.rs",
+        "#[path = \"build/a.rs\"]\nmod a;\nfn main() {}\n",
+    )
+    .write(
+        "app/build/a.rs",
+        "pub fn a() {\n    tauri_build::build();\n}\n",
+    );
+    assert_failures(&check(tree.root()), &[]);
+    tree.remove("app/build/a.rs").write(
+        "app/builds/a.rs",
+        "pub fn a() {\n    tauri_build::build();\n}\n",
+    );
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "app/Cargo.toml:12: `tauri-build` of [build-dependencies] is a dependency that no code names: neither app/build.rs nor a file of app/build/ names `tauri_build` (CODE-10)",
         ],
     );
 }
@@ -217,7 +241,7 @@ fn code_10_a_dependency_of_a_targets_table_is_read_as_one_of_the_table_after_the
         &[
             "app/Cargo.toml:13: `libc` of [target.'cfg(windows)'.dependencies] is a dependency that no code names: no Rust file of app/ names `libc` (CODE-10)",
             "app/Cargo.toml:16: `nix` of [target.\"cfg(unix)\".dev-dependencies] is a dependency that no code names: no Rust file of app/ names `nix` (CODE-10)",
-            "app/Cargo.toml:19: `embed-resource` of [target.'cfg(windows)'.build-dependencies] is a dependency that no code names: app/build.rs doesn't name `embed_resource` (CODE-10)",
+            "app/Cargo.toml:19: `embed-resource` of [target.'cfg(windows)'.build-dependencies] is a dependency that no code names: neither app/build.rs nor a file of app/build/ names `embed_resource` (CODE-10)",
         ],
     );
 }

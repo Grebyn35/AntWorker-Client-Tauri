@@ -13,7 +13,8 @@ pub use app::{
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice};
 pub use requests::{
-    CHANGE_ROLE, CREATE, MEMBERS, PROVIDER, REFRESH, REGISTER, REMOVE, RESET, SIGN_IN, SIGN_OUT,
-    USER, WORKSPACE, answer, app, change_role, create, keys, member, overloaded, refusal, refused,
-    reset, session, session_with, workspace,
+    CHANGE_ROLE, CREATE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER, REMOVE, RESET,
+    SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role, create, empty_page, keys, member,
+    members, overloaded, page, refresh, refusal, refused, reset, session, session_with, sign_in,
+    workspace,
 };

@@ -166,15 +166,23 @@ pub enum Method {
     Delete,
 }
 
-/// Reads each frame: each schema that `components.schemas.Frame.oneOf` refers to, an object of
+/// Reads each frame: each schema that `components.schemas.Frame.oneOf` refers to, where `Frame`
+/// holds no other key but a `description`, an object of
 /// `event`, the one value of the schema's `x-event`, `data`, a text whose `contentSchema` is an
 /// object of `data`, a reference to the payload's schema, and `trace_id`, a text or `null`, and
 /// `id`, a UUID, where it has one.
 ///
 /// # Errors
 ///
-/// Fails where `Frame` is no `oneOf` of references, and on each frame of another form.
+/// Fails where `Frame` is no `oneOf` of references, or holds another key, and on each frame of
+/// another form.
 pub fn frames(contract: &Value) -> Result<Vec<Frame>, Unread> {
+    let union = contract.pointer("/components/schemas/Frame");
+    answers::known(
+        union.unwrap_or(&Value::Null),
+        &["oneOf", "description"],
+        "/components/schemas/Frame",
+    )?;
     let at = "/components/schemas/Frame/oneOf";
     let members = contract
         .pointer(at)

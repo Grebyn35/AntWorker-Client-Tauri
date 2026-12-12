@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, app, session,
-    session_with, started, wait_for,
+    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, app, refresh,
+    reset, session, session_with, sign_in, started, wait_for,
 };
 
 /// The name under which the store of secrets holds the session's tokens.
@@ -19,10 +19,6 @@ const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}"
 /// The session's tokens as the store of secrets holds them.
 fn kept(access_token: &str, refresh_token: &str) -> String {
     json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()
-}
-
-fn sign_in() -> Value {
-    json!({ "operation": SIGN_IN, "body": { "email": "ada@example.com", "password": "secret" } })
 }
 
 fn sign_out_others() -> Value {
@@ -51,7 +47,9 @@ fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
             })),
         ),
     );
-    started.send(sign_in()).expect("the sign-in succeeds");
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("the sign-in succeeds");
 }
 
 /// The `Authorization` that the API got with the last request.
@@ -85,7 +83,7 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
         ),
     );
 
-    let answer = started.send(sign_in());
+    let answer = started.send(sign_in("ada@example.com"));
 
     assert_eq!(
         answer,
@@ -110,9 +108,7 @@ fn shell_027_new_tokens_take_the_place_of_those_kept() {
         ),
     );
 
-    started
-        .send(json!({ "operation": REFRESH, "body": {} }))
-        .expect("the refresh succeeds");
+    started.send(refresh()).expect("the refresh succeeds");
 
     wait_until_kept(&started, Some(&kept("A2", "R2")));
     assert_eq!(
@@ -135,7 +131,9 @@ fn shell_027_a_session_response_that_lacks_a_token_leaves_the_tokens_kept() {
             .api
             .reply(SIGN_IN, Reply::json(201, &session_with(&tokens)));
 
-        started.send(sign_in()).expect("the sign-in succeeds");
+        started
+            .send(sign_in("ada@example.com"))
+            .expect("the sign-in succeeds");
 
         assert_eq!(
             authorization_of_a_users_request(&started).as_deref(),
@@ -183,9 +181,7 @@ fn shell_028_a_request_of_a_public_operation_carries_no_access_token() {
     signed_in(&started, "A1", "R1");
     started.api.reply(RESET, Reply::empty(202));
 
-    started
-        .send(json!({ "operation": RESET, "body": { "email": "ada@example.com" } }))
-        .expect("the request succeeds");
+    started.send(reset()).expect("the request succeeds");
 
     assert_eq!(authorization(&started), None);
 }
@@ -204,14 +200,10 @@ fn shell_029_the_refresh_carries_the_refresh_token_that_is_kept() {
         REFRESH,
         Reply::problem(401, "auth.invalid_refresh_token", &json!({})),
     );
-    started
-        .send(json!({ "operation": REFRESH, "body": {} }))
-        .expect_err("the refresh is refused");
+    started.send(refresh()).expect_err("the refresh is refused");
     signed_in(&started, "A1", "R1");
 
-    started
-        .send(json!({ "operation": REFRESH, "body": {} }))
-        .expect_err("the refresh is refused");
+    started.send(refresh()).expect_err("the refresh is refused");
 
     let requests = started.api.requests();
     let refreshes: Vec<Value> = requests

@@ -61,7 +61,7 @@ Each general refusal of the contract has the answer that this rule gives it, on 
 | `request.not_found` | `workspaces` | The person's workspaces are read again. Where the open one is gone, the next one opens, with a toast that stays |
 | `request.feature_disabled` | `startup` | The capabilities are read again, and what belongs to a feature that is off goes (UI-04) |
 | `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed URL that has not expired, or with the session's access token |
-| `request.rate_limited`, `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell` | The shell tries the request again as [On the device](../plan.md#on-the-device) says of a request that fails on its way. Where its tries end, the refusal comes back to the code that sent the request |
+| `request.rate_limited`, `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell` | The shell tries the request again as SHELL-036 to SHELL-038 of [the `shell` spec](../spec/shell.md#a-request-that-fails-on-its-way) say. Where its tries end, the refusal comes back to the code that sent the request |
 
 The other general refusals come back to the code that sent the request. Where a control of a screen sent it, the screen shows them so:
 

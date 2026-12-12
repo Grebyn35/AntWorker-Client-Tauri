@@ -6,6 +6,8 @@ use serde_json::{Map, Value};
 
 use super::Unread;
 
+mod page;
+
 /// The start of a reference to a schema of the copy.
 pub const SCHEMAS: &str = "#/components/schemas/";
 
@@ -84,7 +86,7 @@ pub enum Shape {
     Enum(Vec<String>),
     Array(Box<Self>),
     /// An object whose fields' names are any text, each with a value of the shape: one of
-    /// `additionalProperties` and no `properties`.
+    /// `additionalProperties`, and neither `properties` nor `required`.
     Map(Box<Self>),
     Object(Vec<Field>),
     /// A value of the shape, or `null`: a `type` of two, one of which is `null`, or a `oneOf` of
@@ -128,7 +130,7 @@ pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
             ));
         }
         if let Some(item) = name.strip_prefix(LIST) {
-            page(schemas, item, schema, &at)?;
+            page::page(schemas, item, schema, &at)?;
         } else if schema.get("x-event").is_none() && name != "Frame" {
             named.push(Named {
                 name: name.clone(),
@@ -227,47 +229,6 @@ pub fn one_value(shape: &Shape) -> Option<&str> {
     match shape {
         Shape::Enum(values) if values.len() == 1 => values.first().map(String::as_str),
         _ => None,
-    }
-}
-
-/// Checks that the page of a list `List_<item>`, at `at`, is an object of `items`, an array of
-/// the schema `item` as it stands in `components.schemas`, and of `next_cursor`, a text or
-/// `null`, both required: the copy writes a page's items out, where it would refer to `item`.
-fn page(schemas: &Map<String, Value>, item: &str, page: &Value, at: &str) -> Result<(), Unread> {
-    let expected = schemas
-        .get(item)
-        .ok_or_else(|| Unread::at(at, format!("is a page of `{item}`, which is no schema")))?;
-    let items = page.pointer("/properties/items/items");
-    let cursor = page
-        .pointer("/properties/next_cursor")
-        .map(|cursor| shape(cursor, &format!("{at}/properties/next_cursor")));
-    let required: Vec<&str> = page
-        .get("required")
-        .and_then(Value::as_array)
-        .map(|names| names.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-    let fields: Vec<&String> = page
-        .get("properties")
-        .and_then(Value::as_object)
-        .map(|properties| properties.keys().collect())
-        .unwrap_or_default();
-    let is_cursor =
-        matches!(cursor, Some(Ok(Shape::Nullable(ref text))) if matches!(**text, Shape::Text));
-    let is_page = items.is_some_and(|items| without_words(items) == without_words(expected))
-        && is_cursor
-        && fields == ["items", "next_cursor"]
-        && required.len() == 2
-        && required.contains(&"items")
-        && required.contains(&"next_cursor");
-    if is_page {
-        Ok(())
-    } else {
-        Err(Unread::at(
-            at,
-            format!(
-                "is no object of `items`, each the schema `{item}`, and `next_cursor`, a text or null"
-            ),
-        ))
     }
 }
 
@@ -419,7 +380,7 @@ fn object_shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
         .map(|p| object(Some(p), &format!("{at}/properties")));
     let more = schema.get("additionalProperties");
     match (properties, more) {
-        (None, Some(Value::Object(_))) => {
+        (None, Some(Value::Object(_))) if schema.get("required").is_none() => {
             let values = more.map_or(Ok(Shape::Text), |values| {
                 shape(values, &format!("{at}/additionalProperties"))
             })?;
@@ -452,7 +413,7 @@ fn object_shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
         }
         _ => Err(Unread::at(
             at,
-            "is an object of `properties` and `additionalProperties`, or of `additionalProperties: true`",
+            "is an object of `additionalProperties` and `properties` or `required`, or of `additionalProperties: true`",
         )),
     }
 }

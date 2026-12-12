@@ -3,8 +3,8 @@
 //! name.
 
 use serde_json::Value;
-use zeroize::Zeroizing;
 
+use super::cleared::ClearedBuffer;
 use super::device_tokens::hash;
 use super::{OperationAnswer, Sender};
 use crate::contract::operations::Operation;
@@ -80,7 +80,8 @@ impl Sender {
     /// `body`, but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
     /// token that the session keeps (SHELL-029), and for the sign-ins and the registration, whose
     /// bodies are the request's with `fields` (SHELL-034) and, for the sign-ins, the device
-    /// tokens that SHELL-041 names.
+    /// tokens that SHELL-041 names. The body is written into a [`ClearedBuffer`], which leaves no
+    /// copy of a secret behind as it grows, and is given to reqwest as a `Vec`.
     pub(super) fn body(
         &self,
         operation: &Operation,
@@ -88,7 +89,7 @@ impl Sender {
         parts: &Value,
         fields: Option<&DeviceFields>,
     ) -> Result<Option<Vec<u8>>, FailureKind> {
-        let mut bytes = Zeroizing::new(Vec::new());
+        let mut bytes = ClearedBuffer::default();
         let id = || fields.map(|fields| fields.id.clone());
         let name = || fields.and_then(|fields| fields.name.clone());
         let written = match (request, parts.get("body")) {
@@ -96,29 +97,29 @@ impl Sender {
             (OperationRequest::PostV1SessionsRefresh { body }, _) => {
                 let mut body = body.clone();
                 body.refresh_token = self.session.refresh_token();
-                serde_json::to_writer(&mut *bytes, &body)
+                serde_json::to_writer(&mut bytes, &body)
             }
             (OperationRequest::PostV1Sessions { body }, _) => {
                 let mut body = body.clone();
                 (body.device_id, body.device_name) = (id(), name());
                 body.device_token = self.device_tokens.of_email(&body.email.0);
-                serde_json::to_writer(&mut *bytes, &body)
+                serde_json::to_writer(&mut bytes, &body)
             }
             (OperationRequest::PostV1SessionsProvider { body }, _) => {
                 let mut body = body.clone();
                 (body.device_id, body.device_name) = (id(), name());
                 body.device_tokens = self.device_tokens.each();
-                serde_json::to_writer(&mut *bytes, &body)
+                serde_json::to_writer(&mut bytes, &body)
             }
             (OperationRequest::PostV1Users { body }, _) => {
                 let mut body = body.clone();
                 (body.device_id, body.device_name) = (id(), name());
-                serde_json::to_writer(&mut *bytes, &body)
+                serde_json::to_writer(&mut bytes, &body)
             }
-            (_, Some(body)) => serde_json::to_writer(&mut *bytes, body),
+            (_, Some(body)) => serde_json::to_writer(&mut bytes, body),
             (_, None) => return Ok(None),
         };
         written.map_err(|error| FailureKind::of(&error.classify()))?;
-        Ok(Some(std::mem::take(&mut *bytes)))
+        Ok(Some(bytes.into_vec()))
     }
 }

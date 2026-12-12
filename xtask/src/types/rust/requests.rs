@@ -48,8 +48,9 @@ pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
 ///
 /// # Errors
 ///
-/// Fails where a type can't be made of a parameter or a body, and on an answer whose schema is
-/// none of the copy's schemas and no page of one.
+/// Fails where a type can't be made of a parameter or a body, as of a body whose type holds an
+/// inline enum or object, and on an answer whose schema is none of the copy's schemas and no page
+/// of one.
 pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
     let mut types = String::new();
     let mut variants = String::new();
@@ -131,7 +132,14 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
         }
     }
     if let Some((_, shape)) = operation.body.as_ref().and_then(|body| body.json.as_ref()) {
-        let kind = kind(shape, "schemas::", "", &mut Vec::new());
+        let mut inline = Vec::new();
+        let kind = kind(shape, "schemas::", "", &mut inline);
+        if !inline.is_empty() {
+            return Err(Unread::at(
+                &at,
+                "has a body whose type holds an inline enum or object, which no type is made from",
+            ));
+        }
         members.push_str(&format!(
             "        /// Its body.\n        {OBJECT}\n        body: {kind},\n"
         ));
@@ -156,8 +164,9 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
     ))
 }
 
-/// The imports of `requests.rs`, whose items are `items`: serde's, and the module of the schemas
-/// with each type of `mod.rs` that `items` names, and the reader of an answer's body of `mod.rs`.
+/// The imports of `requests.rs`, whose items are `items`: serde's, and in braces the module of the
+/// schemas with each type of `mod.rs` that `items` names, and the reader of an answer's body of
+/// `mod.rs`.
 fn imports(items: &str) -> String {
     let mut text =
         String::from("use serde::de::Error as _;\nuse serde::{Deserialize, Serialize};\n");
@@ -166,10 +175,7 @@ fn imports(items: &str) -> String {
         .filter(|name| names_type(items, name))
         .collect();
     support.extend(["from_json", "schemas"]);
-    match support.as_slice() {
-        [one] => text.push_str(&format!("\nuse super::{one};\n")),
-        more => text.push_str(&format!("\nuse super::{{{}}};\n", more.join(", "))),
-    }
+    text.push_str(&format!("\nuse super::{{{}}};\n", support.join(", ")));
     text
 }
 

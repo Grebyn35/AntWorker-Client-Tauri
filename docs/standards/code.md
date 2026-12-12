@@ -122,11 +122,11 @@ A line of the log has the level that this table gives what the line says:
 
 | Level | The line says |
 |---|---|
-| `error` | Something failed that the app doesn't make good by itself, or the code has a defect: a panic, an update that could not be put in place, a log file that can't be written, an error that nothing in the window's code caught |
-| `warn` | Something failed that the app makes good by itself, such as a check for an update, which the next check makes good |
+| `error` | The code has a defect, or something failed that the app neither makes good nor works around by itself: a panic, an update that could not be put in place, a log file that can't be written, an error that nothing in the window's code caught, a request that the shell can't make |
+| `warn` | Something failed that the app makes good or works around by itself, such as a check for an update, which the next check makes good, or a store of secrets that fails, whose tokens the shell keeps in memory; or something failed outside the app that the person is told of, such as a request that got no answer, of which UI-05's toast tells |
 | `info` | What the app did, such as its start, and no failure |
 
-A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`. A try of a request that got no answer is a line at `warn`, also where no try follows it: what failed is the way to the API, which is no defect of the client's, and UI-05's toast tells the person that there is no connection. A line about a request that the API answered names the request's operation, and holds the trace ID that the answer gave, where it gave one.
+A failure that is logged is one line of the log: the code that handles the failure writes the line, and code that passes a failure on to its caller writes none. Where a command gives the window a failure of which the shell wrote a line, the window's code writes no line of its own. A refusal of the API that a screen shows the person is no failure of the client's, and no line at `warn` or `error`. A line about a request that the API answered names the request's operation, and holds the trace ID that the answer gave, where it gave one.
 - Why: a level tells whoever reads a log what to look at, and one line for a failure tells them how often it happened.
 - Check: `review`.
 

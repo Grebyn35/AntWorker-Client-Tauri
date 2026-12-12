@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
 use crate::support::{
-    CHANGE_ROLE, RESET, answer, change_role, member, overloaded, reset, started,
+    CHANGE_ROLE, OTHER_TRACE_ID, RESET, answer, change_role, member, overloaded, reset, started,
     started_with_no_api,
 };
 
@@ -51,9 +51,6 @@ fn shell_026_each_try_that_is_answered_is_a_line_with_its_number() {
         assert_eq!(line["status"], status);
     }
 }
-
-/// A trace ID that no reply of the stand-in gives unless a test gives it.
-const OTHER_TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
 
 #[test]
 fn shell_026_a_refusal_whose_server_timing_names_another_trace_which_the_copy_doesnt_document_is_a_line_of_the_problems()

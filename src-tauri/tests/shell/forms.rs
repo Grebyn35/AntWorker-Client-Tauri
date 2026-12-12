@@ -5,22 +5,16 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::{CHANGE_ROLE, MEMBERS, USER, WORKSPACE, change_role, member, started};
+use crate::support::{
+    CHANGE_ROLE, MEMBERS, USER, WORKSPACE, change_role, empty_page, member, members, page, started,
+};
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
-
-/// The window's request of [`MEMBERS`].
-fn members() -> Value {
-    json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } })
-}
 
 #[test]
 fn shell_020_a_list_of_the_query_is_its_values_apart_by_commas() {
     let started = started();
-    started.api.reply(
-        AUDIT,
-        Reply::json(200, &json!({ "items": [], "next_cursor": null })),
-    );
+    started.api.reply(AUDIT, Reply::json(200, &empty_page()));
     let audit = |action: Value| {
         json!({
             "operation": AUDIT,
@@ -68,10 +62,9 @@ fn shell_020_an_answer_gives_the_window_its_etag_where_the_copy_documents_one() 
         started.api.reply(CHANGE_ROLE, reply);
         answers.push(started.send(change_role("admin")));
     }
-    let page = json!({ "items": [member()], "next_cursor": null });
     started
         .api
-        .reply(MEMBERS, Reply::json(200, &page).header("ETag", "\"8\""));
+        .reply(MEMBERS, Reply::json(200, &page()).header("ETag", "\"8\""));
     let undocumented = started.send(members());
 
     let answer = |etag: Option<&str>| {
@@ -92,7 +85,7 @@ fn shell_020_an_answer_gives_the_window_its_etag_where_the_copy_documents_one() 
     );
     assert_eq!(
         undocumented,
-        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page }))
+        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }))
     );
 }
 
@@ -118,10 +111,7 @@ fn shell_021_a_field_that_the_operation_doesnt_take_in_its_body_path_or_query_se
 fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
     let started = started();
     started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
-    started.api.reply(
-        MEMBERS,
-        Reply::json(200, &json!({ "items": [], "next_cursor": null })),
-    );
+    started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
     let mut body = change_role("admin");
     body["body"] = json!(["admin"]);
     let mut path = change_role("admin");
@@ -155,12 +145,10 @@ fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
     assert!(started.api.requests().is_empty());
 }
 
-#[test]
-fn shell_023_an_etag_that_is_no_entity_tag_is_undocumented() {
-    let started = started();
-    let mut answers = Vec::new();
-
-    for etags in [
+/// The `ETag`s of each answer whose `ETag` is no entity tag of RFC 9110 of the characters `!` to
+/// `~`, or one that the answer gives twice.
+fn no_entity_tags() -> [&'static [&'static str]; 9] {
+    [
         &["8"][..],
         &["\"8"],
         &["W/8"],
@@ -170,7 +158,15 @@ fn shell_023_an_etag_that_is_no_entity_tag_is_undocumented() {
         &["\"8\", \"9\""],
         &["\"é\""],
         &["\"8\"", "\"8\""],
-    ] {
+    ]
+}
+
+#[test]
+fn shell_023_an_etag_that_is_no_entity_tag_is_undocumented() {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for etags in no_entity_tags() {
         let mut reply = Reply::json(200, &member());
         for etag in etags {
             reply = reply.header("ETag", etag);
@@ -180,6 +176,25 @@ fn shell_023_an_etag_that_is_no_entity_tag_is_undocumented() {
     }
 
     assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 9]);
+}
+
+#[test]
+fn shell_023_an_etag_which_the_copy_doesnt_document_for_the_status_is_passed_over_however_it_is_written()
+ {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for etags in no_entity_tags() {
+        let mut reply = Reply::json(200, &page());
+        for etag in etags {
+            reply = reply.header("ETag", etag);
+        }
+        started.api.reply(MEMBERS, reply);
+        answers.push(started.send(members()));
+    }
+
+    let passed_over = Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }));
+    assert_eq!(answers, vec![passed_over; 9]);
 }
 
 #[test]

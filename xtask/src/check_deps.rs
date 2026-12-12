@@ -22,6 +22,10 @@ const TABLES: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependenci
 /// The build script of a crate, from its directory.
 const BUILD: &str = "build.rs";
 
+/// The directory of a crate that holds what its build script includes, from the crate's
+/// directory, as `src-tauri/build/address.rs` is of `src-tauri/build.rs`.
+const BUILD_DIR: &str = "build/";
+
 /// A dependency that a table of a manifest declares.
 struct Declared {
     /// The name that the table gives it.
@@ -42,7 +46,8 @@ struct Declared {
 /// - on each dependency that a crate's manifest declares in a table of [`TABLES`], or in one of
 ///   a target that is read as one of them ([`target_table`]), whose name, with `_` for each `-`,
 ///   no Rust file of the crate's directory that it read names ([`names`]), or, for one of
-///   `build-dependencies`, no [`BUILD`] of that directory;
+///   `build-dependencies`, neither the [`BUILD`] of that directory nor a file of its directory
+///   [`BUILD_DIR`];
 /// - on each dependency of [`WORKSPACE`]'s table [`WORKSPACE_TABLE`] that no crate's manifest
 ///   declares in a table of [`TABLES`], or in one of a target that is read as one of them;
 /// - on each failure of the window's packages, as [`packages::check`] says.
@@ -89,18 +94,20 @@ fn crate_dependencies(
         }
     }
     let build = format!("{dir}{BUILD}");
+    let build_dir = format!("{dir}{BUILD_DIR}");
     for dependency in dependencies {
         taken.push(dependency.name.clone());
         let name = dependency.name.replace('-', "_");
         let for_build = dependency.kind == "build-dependencies";
-        let named = code
-            .iter()
-            .any(|(path, tokens)| (!for_build || *path == build) && names(tokens, &name));
+        let named = code.iter().any(|(path, tokens)| {
+            let of_build = *path == build || path.starts_with(&build_dir);
+            (!for_build || of_build) && names(tokens, &name)
+        });
         if named {
             continue;
         }
         let place = if for_build {
-            format!("{build} doesn't name `{name}`")
+            format!("neither {build} nor a file of {build_dir} names `{name}`")
         } else {
             format!("no Rust file of {dir} names `{name}`")
         };

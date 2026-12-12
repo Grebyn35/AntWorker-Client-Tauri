@@ -64,14 +64,15 @@ pub fn again(
 /// (SHELL-036): where no connection could be made (`unconnected`), where the answer is a refusal
 /// of [`TURNED_AWAY`] that the copy documents for `operation`, and, for an operation that
 /// [`is_repeatable`], where no answer came otherwise, and where the answer is a refusal of
-/// [`UNSETTLED`] that the copy documents for it.
+/// [`UNSETTLED`] that the copy documents for it. A try that the shell couldn't make doesn't fail
+/// on its way.
 fn fails_on_its_way(
     operation: &Operation,
     ended: &Result<OperationAnswer, Unread>,
     unconnected: bool,
 ) -> bool {
     match ended {
-        Ok(_) | Err(Unread::Undocumented(_)) => false,
+        Ok(_) | Err(Unread::Undocumented(_) | Unread::Unsent(_)) => false,
         Err(Unread::NoAnswer(_)) => unconnected || is_repeatable(operation),
         Err(Unread::Refused(refusal)) => {
             let code = refusal.code();
@@ -139,7 +140,8 @@ impl Keys {
 
     /// Keeps `key`, of the request of `operation` whose parts are `parts`, in place of the key
     /// that the sender kept for the operation, where the request ended as `ended` with no answer,
-    /// or with a refusal of [`TURNED_AWAY`] or [`UNSETTLED`].
+    /// a try that the shell couldn't make among them, or with a refusal of [`TURNED_AWAY`] or
+    /// [`UNSETTLED`].
     pub fn keep(
         &self,
         operation: &Operation,
@@ -148,7 +150,7 @@ impl Keys {
         ended: &Result<OperationAnswer, Unread>,
     ) {
         let unanswered = match ended {
-            Err(Unread::NoAnswer(_)) => true,
+            Err(Unread::NoAnswer(_) | Unread::Unsent(_)) => true,
             Err(Unread::Refused(refusal)) => {
                 TURNED_AWAY.contains(&refusal.code()) || UNSETTLED.contains(&refusal.code())
             }

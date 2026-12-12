@@ -32,55 +32,18 @@ fn main() {
     }
 }
 
-/// Fails, with why, where the build's settings name no API's address as `plugins.shell.api`,
-/// where `url` reads no address of what they name, and where [`address::check`] fails on the
-/// address, which lets a build of Cargo's profile `debug` name `http` on a loopback address. The
-/// settings are `tauri.conf.json` with `TAURI_CONFIG`, which Tauri's command line gives the
-/// settings of `--config` in, merged into them as a JSON Merge Patch, as Tauri's build reads them.
+/// Fails, with why, where [`address::check_settings`] fails on the build's settings, which it reads:
+/// `tauri.conf.json`, with `TAURI_CONFIG`, where Cargo's environment has it, and the profile
+/// that Cargo gives in `PROFILE`.
 fn api_address() -> Result<(), String> {
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
-    let read =
-        |text: &str| serde_json::from_str::<serde_json::Value>(text).map_err(|e| e.to_string());
     #[expect(
         clippy::disallowed_methods,
         reason = "a build script runs no async code, so it may block (CODE-07)"
     )]
-    let text = std::fs::read_to_string("tauri.conf.json").map_err(|error| error.to_string())?;
-    let mut settings = read(&text)?;
-    if let Ok(more) = std::env::var("TAURI_CONFIG") {
-        merge(&mut settings, &read(&more)?);
-    }
-    let text = settings
-        .pointer("/plugins/shell/api")
-        .and_then(serde_json::Value::as_str)
-        .ok_or("the build's settings name no API's address as `plugins.shell.api`")?;
-    let address = url::Url::parse(text)
-        .map_err(|error| format!("the API's address `{text}` is no address: {error}"))?;
-    address::check(&address, std::env::var("PROFILE").as_deref() == Ok("debug"))
-}
-
-/// Merges `patch` into `settings`, as a JSON Merge Patch (RFC 7396) does.
-fn merge(settings: &mut serde_json::Value, patch: &serde_json::Value) {
-    let serde_json::Value::Object(patch) = patch else {
-        *settings = patch.clone();
-        return;
-    };
-    if !settings.is_object() {
-        *settings = serde_json::Value::Object(serde_json::Map::new());
-    }
-    if let serde_json::Value::Object(fields) = settings {
-        for (name, value) in patch {
-            if value.is_null() {
-                fields.remove(name);
-            } else {
-                merge(
-                    fields
-                        .entry(name.clone())
-                        .or_insert(serde_json::Value::Null),
-                    value,
-                );
-            }
-        }
-    }
+    let settings = std::fs::read_to_string("tauri.conf.json").map_err(|error| error.to_string())?;
+    let patch = std::env::var("TAURI_CONFIG").ok();
+    let profile = std::env::var("PROFILE").unwrap_or_default();
+    address::check_settings(&settings, patch.as_deref(), &profile)
 }

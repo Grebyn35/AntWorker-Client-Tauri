@@ -104,7 +104,7 @@ pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Paramet
 
 /// Reads the body of the request of `operation`, at `at`: a `requestBody` that the operation
 /// requires, of one or more media types, each of no key but those of [`answers::MEDIA`], the
-/// schema of each of [`BODIES`] that [`model::shape`] reads.
+/// schema of each of [`BODIES`] that [`model::shape`] reads, and passes over that of each other.
 pub fn body(operation: &Value, at: &str) -> Result<Option<Body>, Unread> {
     let Some(body) = operation.get("requestBody") else {
         return Ok(None);

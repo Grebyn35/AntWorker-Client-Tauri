@@ -11,5 +11,6 @@ mod request_lines;
 mod sender;
 mod session;
 mod tries;
+mod unsent;
 mod update;
 mod window_line;

@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    PROVIDER, REFRESH, REGISTER, SIGN_IN, SecretCall, Started, app, session_with, started, wait_for,
+    PROVIDER, REFRESH, REGISTER, SIGN_IN, SecretCall, Started, USER, app, refresh, session_with,
+    sign_in, started, wait_for,
 };
 
 /// The name under which the store of secrets holds the device tokens.
@@ -13,8 +14,7 @@ const DEVICE_TOKENS: &str = "device_tokens";
 
 const SECOND_FACTOR: &str = "POST /v1/sessions/second-factor";
 
-/// Two users' IDs.
-const ADA: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+/// Grace's ID, beside Ada's, which is the support's [`USER`].
 const GRACE: &str = "1b2c3d4e-5f60-4b7c-8d9e-0f1a2b3c4d5e";
 
 /// SHA-256's hashes of `ada@example.com` and `grace@example.com`, as `hashlib` gives them.
@@ -31,11 +31,6 @@ fn session_of(user_id: &str, device_token: &str) -> Value {
     session_with(&json!({ "user_id": user_id, "device_token": device_token }))
 }
 
-/// The window's request of a sign-in with the password, as `email`.
-fn sign_in(email: &str) -> Value {
-    json!({ "operation": SIGN_IN, "body": { "email": email, "password": "secret" } })
-}
-
 /// The window's request of a provider's sign-in.
 fn provider() -> Value {
     json!({
@@ -48,6 +43,17 @@ fn provider() -> Value {
 fn signed_in(started: &Started, operation: &str, request: Value, answer: &Value) {
     started.api.reply(operation, Reply::json(201, answer));
     started.send(request).expect("the sign-in succeeds");
+}
+
+/// Signs in with the password as `email`, where the API answers a session of the account
+/// `user_id` with `device_token`.
+fn signed_in_as(started: &Started, email: &str, user_id: &str, device_token: &str) {
+    signed_in(
+        started,
+        SIGN_IN,
+        sign_in(email),
+        &session_of(user_id, device_token),
+    );
 }
 
 /// An entry of the store's device tokens: of `user_id`, beside `email_hash` where it is some.
@@ -94,36 +100,21 @@ fn last_body(started: &Started) -> Value {
 fn shell_039_a_device_token_is_kept_as_its_accounts_newest_in_place_of_the_one_before() {
     let started = started();
 
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, "D1"),
-    );
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("grace@example.com"),
-        &session_of(GRACE, "G1"),
-    );
+    signed_in_as(&started, "ada@example.com", USER, "D1");
+    signed_in_as(&started, "grace@example.com", GRACE, "G1");
     wait_until_stored(
         &started,
         &json!([
             entry(GRACE, Some(GRACE_HASH), "G1"),
-            entry(ADA, Some(ADA_HASH), "D1")
+            entry(USER, Some(ADA_HASH), "D1")
         ]),
     );
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, "D2"),
-    );
+    signed_in_as(&started, "ada@example.com", USER, "D2");
 
     wait_until_stored(
         &started,
         &json!([
-            entry(ADA, Some(ADA_HASH), "D2"),
+            entry(USER, Some(ADA_HASH), "D2"),
             entry(GRACE, Some(GRACE_HASH), "G1")
         ]),
     );
@@ -134,40 +125,20 @@ fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_65() 
     let started = started();
     let longest = "t".repeat(64);
 
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, "x"),
-    );
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("grace@example.com"),
-        &session_of(GRACE, &longest),
-    );
+    signed_in_as(&started, "ada@example.com", USER, "x");
+    signed_in_as(&started, "grace@example.com", GRACE, &longest);
     wait_until_stored(
         &started,
         &json!([
             entry(GRACE, Some(GRACE_HASH), &longest),
-            entry(ADA, Some(ADA_HASH), "x")
+            entry(USER, Some(ADA_HASH), "x")
         ]),
     );
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, &"t".repeat(65)),
-    );
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, ""),
-    );
+    signed_in_as(&started, "ada@example.com", USER, &"t".repeat(65));
+    signed_in_as(&started, "ada@example.com", USER, "");
     started
         .api
-        .reply(SIGN_IN, Reply::json(201, &session_of(ADA, "D9")));
+        .reply(SIGN_IN, Reply::json(201, &session_of(USER, "D9")));
     started
         .send(sign_in("ada@example.com"))
         .expect("the sign-in succeeds");
@@ -181,26 +152,19 @@ fn shell_039_the_window_gets_no_device_token() {
     let started = started();
     started
         .api
-        .reply(REFRESH, Reply::json(200, &session_of(ADA, "D1")));
+        .reply(REFRESH, Reply::json(200, &session_of(USER, "D1")));
 
-    let answer = started
-        .send(json!({ "operation": REFRESH, "body": {} }))
-        .expect("the refresh succeeds");
+    let answer = started.send(refresh()).expect("the refresh succeeds");
 
     assert_eq!(answer["body"].get("device_token"), None);
-    wait_until_stored(&started, &json!([entry(ADA, None, "D1")]));
+    wait_until_stored(&started, &json!([entry(USER, None, "D1")]));
 }
 
 #[test]
 fn shell_040_a_sign_in_and_a_registration_keep_the_hash_of_their_address() {
     let started = started();
 
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in(" \tAda@Example.COM \n"),
-        &session_of(ADA, "D1"),
-    );
+    signed_in_as(&started, " \tAda@Example.COM \n", USER, "D1");
     let register = json!({
         "operation": REGISTER,
         "body": { "email": "grace@example.com", "password": "correct horse", "name": "Grace" },
@@ -211,7 +175,7 @@ fn shell_040_a_sign_in_and_a_registration_keep_the_hash_of_their_address() {
         &started,
         &json!([
             entry(GRACE, Some(GRACE_HASH), "G1"),
-            entry(ADA, Some(ADA_HASH), "D1")
+            entry(USER, Some(ADA_HASH), "D1")
         ]),
     );
 }
@@ -245,31 +209,61 @@ fn shell_040_the_second_factor_keeps_the_hash_of_the_last_sign_in_that_answered_
         &started,
         SECOND_FACTOR,
         complete("C1"),
-        &session_of(ADA, "D1"),
+        &session_of(USER, "D1"),
     );
 
     wait_until_stored(
         &started,
-        &json!([entry(ADA, None, "D1"), entry(GRACE, Some(GRACE_HASH), "G1")]),
+        &json!([
+            entry(USER, None, "D1"),
+            entry(GRACE, Some(GRACE_HASH), "G1")
+        ]),
+    );
+}
+
+#[test]
+fn shell_040_a_sign_in_answered_with_a_session_between_a_challenge_and_its_completion_leaves_the_challenges_hash()
+ {
+    let started = started();
+    let challenge = json!({ "challenge": "C1", "expires_at": "2026-12-11T10:05:00Z" });
+    let complete =
+        json!({ "operation": SECOND_FACTOR, "body": { "challenge": "C1", "code": "123456" } });
+    started.api.replies(
+        SIGN_IN,
+        vec![
+            Reply::json(200, &challenge),
+            Reply::json(201, &session_of(GRACE, "G1")),
+        ],
+    );
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("a challenge");
+    started
+        .send(sign_in("grace@example.com"))
+        .expect("a session");
+
+    signed_in(&started, SECOND_FACTOR, complete, &session_of(USER, "D1"));
+
+    wait_until_stored(
+        &started,
+        &json!([
+            entry(USER, Some(ADA_HASH), "D1"),
+            entry(GRACE, Some(GRACE_HASH), "G1")
+        ]),
     );
 }
 
 #[test]
 fn shell_040_another_request_keeps_the_hash_that_its_account_had_and_none_where_it_had_none() {
     let started = started();
-    signed_in(
-        &started,
-        SIGN_IN,
-        sign_in("ada@example.com"),
-        &session_of(ADA, "D1"),
-    );
+    signed_in_as(&started, "ada@example.com", USER, "D1");
 
-    signed_in(&started, PROVIDER, provider(), &session_of(ADA, "D2"));
+    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D2"));
     signed_in(&started, PROVIDER, provider(), &session_of(GRACE, "G1"));
 
     wait_until_stored(
         &started,
-        &json!([entry(GRACE, None, "G1"), entry(ADA, Some(ADA_HASH), "D2")]),
+        &json!([entry(GRACE, None, "G1"), entry(USER, Some(ADA_HASH), "D2")]),
     );
 }
 
@@ -281,7 +275,7 @@ fn shell_041_a_sign_in_carries_the_newest_token_of_its_address_and_none_where_no
         &json!([
             entry(GRACE, Some(GRACE_HASH), "G1"),
             entry(&user(1), Some(ADA_HASH), "D2"),
-            entry(ADA, Some(ADA_HASH), "D1"),
+            entry(USER, Some(ADA_HASH), "D1"),
         ]),
     );
     started
@@ -315,7 +309,7 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
     let started = started();
     held(
         &started,
-        &json!([entry(GRACE, None, "G1"), entry(ADA, Some(ADA_HASH), "D1")]),
+        &json!([entry(GRACE, None, "G1"), entry(USER, Some(ADA_HASH), "D1")]),
     );
     started
         .api
@@ -334,9 +328,9 @@ fn shell_042_the_store_keeps_20_device_tokens_the_newest() {
         .collect();
     held(&started, &json!(kept));
 
-    signed_in(&started, PROVIDER, provider(), &session_of(ADA, "D1"));
+    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D1"));
 
-    let mut expected = vec![entry(ADA, None, "D1")];
+    let mut expected = vec![entry(USER, None, "D1")];
     expected.extend(kept[..19].iter().cloned());
     wait_until_stored(&started, &json!(expected));
 }
@@ -352,14 +346,9 @@ fn shell_042_the_store_keeps_the_newest_device_tokens_that_fit_in_2560_bytes() {
         held(&started, &json!(kept));
         let token = "d".repeat(64);
 
-        signed_in(
-            &started,
-            SIGN_IN,
-            sign_in("ada@example.com"),
-            &session_of(ADA, &token),
-        );
+        signed_in_as(&started, "ada@example.com", USER, &token);
 
-        let mut expected = vec![entry(ADA, Some(ADA_HASH), &token)];
+        let mut expected = vec![entry(USER, Some(ADA_HASH), &token)];
         expected.extend(kept.iter().take(expected_count - 1).cloned());
         let text = wait_until_stored(&started, &json!(expected));
         assert!(text.len() <= 2560, "{}", text.len());
@@ -372,7 +361,7 @@ fn shell_042_the_store_keeps_the_newest_device_tokens_that_fit_in_2560_bytes() {
 #[test]
 fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
     let started = started();
-    held(&started, &json!([entry(ADA, Some(ADA_HASH), "D1")]));
+    held(&started, &json!([entry(USER, Some(ADA_HASH), "D1")]));
     started
         .api
         .reply(SIGN_IN, Reply::json(201, &session_with(&json!({}))));
@@ -403,23 +392,23 @@ fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_h
 
 #[test]
 fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
-    let one = entry(ADA, Some(ADA_HASH), "D1").to_string();
+    let one = entry(USER, Some(ADA_HASH), "D1").to_string();
     let many: Vec<Value> = (1..=21)
         .map(|n| entry(&user(n), None, &format!("T{n}")))
         .collect();
     for text in [
-        format!(r#"[{{"user_id":"{ADA}","device_token":"D1","device_token":"D2"}}]"#),
-        format!(r#"[{{"user_id":"{ADA}","device_token":"D1","email":"ada@example.com"}}]"#),
-        format!(r#"[{{"user_id":"{ADA}"}}]"#),
+        format!(r#"[{{"user_id":"{USER}","device_token":"D1","device_token":"D2"}}]"#),
+        format!(r#"[{{"user_id":"{USER}","device_token":"D1","email":"ada@example.com"}}]"#),
+        format!(r#"[{{"user_id":"{USER}"}}]"#),
         r#"[{"user_id":"ada","device_token":"D1"}]"#.to_owned(),
-        format!(r#"[{{"user_id":"{{{ADA}}}","device_token":"D1"}}]"#),
-        format!(r#"[{{"user_id":"{ADA}","device_token":7}}]"#),
+        format!(r#"[{{"user_id":"{{{USER}}}","device_token":"D1"}}]"#),
+        format!(r#"[{{"user_id":"{USER}","device_token":7}}]"#),
         format!(
-            r#"[{{"user_id":"{ADA}","device_token":"{}"}}]"#,
+            r#"[{{"user_id":"{USER}","device_token":"{}"}}]"#,
             "t".repeat(65)
         ),
         format!(
-            r#"[{{"user_id":"{ADA}","email_hash":"{}","device_token":"D1"}}]"#,
+            r#"[{{"user_id":"{USER}","email_hash":"{}","device_token":"D1"}}]"#,
             ADA_HASH.to_uppercase()
         ),
         format!("[{one},{one}]"),
@@ -448,7 +437,7 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
 #[test]
 fn shell_032_a_failed_read_of_the_device_tokens_is_a_line_and_none_is_sent() {
     let started = started();
-    held(&started, &json!([entry(ADA, Some(ADA_HASH), "D1")]));
+    held(&started, &json!([entry(USER, Some(ADA_HASH), "D1")]));
     started.device.fail_secrets(SecretCall::Read);
     started
         .api
@@ -475,7 +464,7 @@ fn shell_032_a_failed_write_of_the_device_tokens_is_a_line_and_leaves_what_the_s
     held(&started, &before);
     started.device.fail_secrets(SecretCall::Write);
 
-    signed_in(&started, PROVIDER, provider(), &session_of(ADA, "D1"));
+    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D1"));
     started
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));

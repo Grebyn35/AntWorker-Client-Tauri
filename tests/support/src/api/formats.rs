@@ -7,16 +7,22 @@ use serde_json::Value;
 
 /// What ECMA-262's `\s` matches, as the members of a class of the `regex` crate: its white space
 /// and its ends of a line.
-const ECMA_SPACE: &str = r"\t\n\x0B\x0C\r    -     　﻿";
+const ECMA_SPACE: &str =
+    r"\t\n\x0B\x0C\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF";
 
 /// What ECMA-262's `.` matches outside a class, as a class of the `regex` crate: a character that
 /// is no end of a line.
-const ECMA_ANY: &str = r"[^\n\r  ]";
+const ECMA_ANY: &str = r"[^\n\r\u2028\u2029]";
 
-/// The letters of the escapes that ECMA-262 and the `regex` crate may read differently, which
-/// [`pattern`] refuses: the negation of `\s`, `\d`, `\w` and `\b` and their negations, and `\p` and
-/// `\P`.
-const OTHER_ESCAPES: [char; 9] = ['S', 'd', 'D', 'w', 'W', 'b', 'B', 'p', 'P'];
+/// What follows the `\` of each escape that ECMA-262 and the `regex` crate may read differently,
+/// of those that the crate reads, which [`pattern`] refuses: the negation of `\s`, `\d`, `\w` and
+/// `\b` and their negations, `\p` and `\P`, `\a`, which the crate reads as a bell, `\A`, `\z`, `\<`
+/// and `\>`, which it reads as assertions, and `\U`, which it reads as the number of a character.
+/// ECMA-262 reads each of `\a`, `\A`, `\z`, `\<`, `\>` and `\U` as the character after the `\`, or,
+/// with its flag `u`, refuses it.
+const OTHER_ESCAPES: [char; 15] = [
+    'S', 'd', 'D', 'w', 'W', 'b', 'B', 'p', 'P', 'a', 'A', 'z', '<', '>', 'U',
+];
 
 /// Checks `value` against the format `named`: a text of the format `uuid` is a UUID ([`is_uuid`]),
 /// one of `date-time` a time of RFC 3339 ([`is_date_time`]), and a number of `int32` or `int64`
@@ -57,9 +63,11 @@ pub fn check_format(named: &str, value: &Value) -> Result<(), String> {
 /// # Errors
 ///
 /// Fails, with why, where `written` holds what the two may read differently and the stand-in
-/// doesn't give the crate another way: an escape of [`OTHER_ESCAPES`], and in a class a `[`, a `]`
-/// just after the `[` or the `[^` that opens the class, and the same of `&`, `-` or `~` twice in a
-/// row. It fails, too, where it ends in a `\`, and where the crate can't read the result.
+/// doesn't give the crate another way: an escape of [`OTHER_ESCAPES`], a `\x` or a `\u` that a `{`
+/// follows, which the crate reads as the number of a character between the braces, and in a class
+/// a `[`, a `]` just after the `[` or the `[^` that opens the class, and the same of `&`, `-` or
+/// `~` twice in a row. It fails, too, where it ends in a `\`, and where the crate can't read the
+/// result.
 pub fn pattern(written: &str) -> Result<Regex, String> {
     let differently = |what: &str| {
         Err(format!(
@@ -76,6 +84,9 @@ pub fn pattern(written: &str) -> Result<Regex, String> {
                 Some('s') => read.push_str(&format!("[{ECMA_SPACE}]")),
                 Some(escaped) if OTHER_ESCAPES.contains(&escaped) => {
                     return differently(&format!("`\\{escaped}`"));
+                }
+                Some(escaped @ ('x' | 'u')) if letters.peek() == Some(&'{') => {
+                    return differently(&format!("`\\{escaped}{{`"));
                 }
                 Some(escaped) => {
                     read.push('\\');

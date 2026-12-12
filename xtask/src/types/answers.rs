@@ -11,8 +11,9 @@ use super::paths::{JSON, Success};
 /// over, its words for humans, `description`.
 const ANSWER: [&str; 3] = ["content", "headers", "description"];
 
-/// The keys of a media type of a body that the types read, `schema`, and the one that they pass
-/// over, `x-itemSchema`, the schema of each event of a stream, whose frames
+/// The keys of a media type of a body that the types read, `schema`, of which they read that of
+/// a media type of JSON alone, and pass over that of each other, whose body no type reads, and
+/// the one that they pass over, `x-itemSchema`, the schema of each event of a stream, whose frames
 /// [`super::paths::frames`] reads of `Frame`.
 pub const MEDIA: [&str; 2] = ["schema", "x-itemSchema"];
 
@@ -160,7 +161,8 @@ fn media(answer: &Value, at: &str) -> Result<(Vec<String>, Option<Shape>), Unrea
 
 /// The codes of the problem that the answer at `at` gives: its one media type is
 /// `application/problem+json`, whose schema is an `allOf` of a reference to `Problem` and an
-/// object whose `code` is an `enum`.
+/// object whose one field is `code`, a text of an `enum` ([`is_code`]), and of no other key but
+/// a `description`.
 fn problem(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
     let unread = || {
         Unread::at(
@@ -184,8 +186,11 @@ fn problem(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
         .and_then(Value::as_array)
         .ok_or_else(unread)?;
     let problem = serde_json::json!({ "$ref": format!("{SCHEMAS}Problem") });
+    let is_schema = known(schema, &["allOf", "description"], at).is_ok();
     let codes = match members.as_slice() {
-        [first, second] if *first == problem => second.pointer("/properties/code/enum"),
+        [first, second] if is_schema && *first == problem && is_code(second) => {
+            second.pointer("/properties/code/enum")
+        }
         _ => None,
     };
     codes
@@ -197,4 +202,21 @@ fn problem(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
                 .collect()
         })
         .ok_or_else(unread)
+}
+
+/// Whether `member`, the second member of a problem's `allOf`, is an object of one field, `code`,
+/// a text of an `enum`, each of no other key but a `description`.
+fn is_code(member: &Value) -> bool {
+    let words = |value: &Value, keys: &[&str]| known(value, keys, "").is_ok();
+    let code = member.pointer("/properties/code");
+    words(member, &["type", "properties", "description"])
+        && member.get("type") == Some(&Value::from("object"))
+        && member
+            .get("properties")
+            .and_then(Value::as_object)
+            .is_some_and(|fields| fields.len() == 1)
+        && code.is_some_and(|code| {
+            words(code, &["type", "enum", "description"])
+                && code.get("type") == Some(&Value::from("string"))
+        })
 }

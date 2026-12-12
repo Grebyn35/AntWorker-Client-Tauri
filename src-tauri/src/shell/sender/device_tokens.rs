@@ -10,6 +10,7 @@ use serde::{Serialize, Serializer};
 use tokio::sync::OnceCell;
 use zeroize::Zeroizing;
 
+use super::cleared;
 use super::store::{self, Change, Store, Unread};
 use crate::contract::{Fields, Secret, Uuid};
 use crate::shell::device::Device;
@@ -216,7 +217,7 @@ impl DeviceTokens {
         );
         entries.truncate(MOST_DEVICE_TOKENS);
         let text = loop {
-            match serde_json::to_string(&Entries(&entries)).map(Zeroizing::new) {
+            match cleared::json_text(&Entries(&entries)) {
                 Ok(text) if text.len() > DEVICE_TOKENS_BOUND && entries.len() > 1 => {
                     entries.pop();
                 }
@@ -226,14 +227,7 @@ impl DeviceTokens {
         *kept = entries;
         match text {
             Ok(text) => self.write(text),
-            Err(error) => {
-                store::failed(
-                    log,
-                    DEVICE_TOKENS,
-                    "write",
-                    &FailureKind::of(&error.classify()),
-                );
-            }
+            Err(kind) => store::failed(log, DEVICE_TOKENS, "write", &kind),
         }
     }
 

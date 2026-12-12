@@ -2,7 +2,7 @@
 
 ## Context
 
-SEC-13 has the shell's connections use the TLS of `rustls`, with `ring`'s cryptography, and `deny.toml` bans the crates `aws-lc-rs` and `aws-lc-sys`, so that the client follows the advisories of one library of TLS (ADR-0015). rustls 0.23.48 marks ring's provider as deprecated, since ring has no post-quantum key exchange, which rustls's provider of `aws-lc-rs` has. The sender's connections use ring's provider, under an `#[expect(deprecated)]` that says why. How the client's connections are protected is a guarantee, which the repository's owner decides.
+SEC-13 has the shell's connections use the TLS of `rustls`, with `ring`'s cryptography, and `deny.toml` bans the crates `aws-lc-rs` and `aws-lc-sys`, so that the client follows the advisories of one library of TLS (SEC-13). rustls 0.23.48 marks ring's provider as deprecated, since ring has no post-quantum key exchange, which rustls's provider of `aws-lc-rs` has. The sender's connections use ring's provider, under an `#[expect(deprecated)]` that says why. How the client's connections are protected is a guarantee, which the repository's owner decides.
 
 ## Decision
 

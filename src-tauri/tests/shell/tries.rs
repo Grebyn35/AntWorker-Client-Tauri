@@ -6,21 +6,11 @@ use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
 use crate::support::{
-    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, WORKSPACE, answer, create, joined, overloaded,
-    refusal, refused, reset, send_in, started, started_with_no_api, workspace,
+    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, WORKSPACE, answer, create, empty_page, joined,
+    members, overloaded, refusal, refused, reset, send_in, started, started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
-
-/// The window's request of [`MEMBERS`].
-fn members() -> Value {
-    json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } })
-}
-
-/// A page of no members, as [`MEMBERS`] answers it.
-fn no_members() -> Value {
-    json!({ "items": [], "next_cursor": null })
-}
 
 #[test]
 fn shell_036_a_request_is_sent_three_times_at_most_and_ends_as_its_last_try() {
@@ -90,9 +80,9 @@ fn shell_036_a_try_of_get_put_delete_or_a_keyed_operation_that_got_no_answer_is_
         (
             MEMBERS,
             members(),
-            Reply::json(200, &no_members()),
+            Reply::json(200, &empty_page()),
             200,
-            no_members(),
+            empty_page(),
         ),
         (
             CONSENT,
@@ -146,7 +136,7 @@ fn shell_036_a_try_timed_out_or_in_flight_is_tried_again_where_a_second_request_
         MEMBERS,
         vec![
             refused(503, "request.timed_out"),
-            Reply::json(200, &no_members()),
+            Reply::json(200, &empty_page()),
         ],
     );
     started.api.replies(
@@ -161,7 +151,7 @@ fn shell_036_a_try_timed_out_or_in_flight_is_tried_again_where_a_second_request_
     let (read, _) = started.send_through_waits(members(), 1);
     let (made, _) = started.send_through_waits(create("Acme"), 2);
 
-    assert_eq!(read, answer(MEMBERS, 200, &no_members()));
+    assert_eq!(read, answer(MEMBERS, 200, &empty_page()));
     assert_eq!(made, answer(CREATE, 201, &workspace("Acme")));
     assert_eq!(started.api.requests().len(), 5);
 }

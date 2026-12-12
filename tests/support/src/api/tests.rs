@@ -77,6 +77,7 @@ fn test_04_a_pattern_is_read_as_ecma_262_reads_it() {
     let space = json!({ "type": "string", "pattern": r"^\s$" });
     let no_space = json!({ "type": "string", "pattern": r"^[^\s]$" });
     let any = json!({ "type": "string", "pattern": "^.$" });
+    let alike = json!({ "type": "string", "pattern": r"^\x41\.\t$" });
 
     for (schema, taken, refused) in [
         (
@@ -85,6 +86,7 @@ fn test_04_a_pattern_is_read_as_ecma_262_reads_it() {
             vec!["\u{85}", "x"],
         ),
         (&no_space, vec!["x", "\u{85}"], vec!["\u{FEFF}", " "]),
+        (&alike, vec!["A.\t"], vec!["Ab\t", "a.\t"]),
         (
             &any,
             vec!["a", "\u{85}"],
@@ -103,8 +105,30 @@ fn test_04_a_pattern_is_read_as_ecma_262_reads_it() {
 #[test]
 fn test_04_a_pattern_that_ecma_262_and_the_stand_in_read_differently_is_refused() {
     for written in [
-        r"\d", r"\D", r"\w", r"\W", r"\b", r"\B", r"\S", r"\p{L}", r"\P{L}", "[[]", "[]a]", "[^]",
-        "[a--b]", "[a&&b]", "[a~~b]", r"a\",
+        r"\d",
+        r"\D",
+        r"\w",
+        r"\W",
+        r"\b",
+        r"\B",
+        r"\S",
+        r"\p{L}",
+        r"\P{L}",
+        "[[]",
+        "[]a]",
+        "[^]",
+        "[a--b]",
+        "[a&&b]",
+        "[a~~b]",
+        r"a\",
+        r"\a",
+        r"\A",
+        r"\z",
+        r"\<",
+        r"\>",
+        r"\U00000041",
+        r"\x{41}",
+        r"\u{41}",
     ] {
         let schema = json!({ "type": "string", "pattern": written });
 
@@ -151,6 +175,27 @@ fn test_04_each_pattern_and_each_format_of_the_copy_is_read() {
     }
     for named in formats {
         assert_eq!(check_format(named, &Value::Null), Ok(()), "{named}");
+    }
+}
+
+#[test]
+fn test_04_a_text_that_is_no_uuid_is_refused_where_the_format_is_uuid() {
+    let schema = json!({ "type": "string", "format": "uuid" });
+    let uuid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+    for text in [uuid.to_owned(), uuid.to_uppercase()] {
+        assert!(holds(&schema, &json!(text)), "{text}");
+    }
+    for text in [
+        uuid.replace('-', ""),
+        format!("{{{uuid}}}"),
+        format!("urn:uuid:{uuid}"),
+        uuid[..35].to_owned(),
+        format!("{}g", &uuid[..35]),
+        "0a1b2c3d4-e5f-4a6b-8c7d-9e0f1a2b3c4d".to_owned(),
+        String::new(),
+    ] {
+        assert!(!holds(&schema, &json!(text)), "{text}");
     }
 }
 
@@ -330,6 +375,7 @@ fn test_04_bytes_that_are_no_whole_request_are_refused() {
         &b"GARBAGE\r\n\r\n"[..],
         b"GET /v1/capabilities HTTP/1.1\r\nno colon\r\n\r\n",
         b"GET /v1/capabilities?a=%zz HTTP/1.1\r\n\r\n",
+        b"GET /v1/capabilities?a=%ff HTTP/1.1\r\n\r\n",
         b"POST /v1/password-resets HTTP/1.1\r\nContent-Length: many\r\n\r\n",
         b"POST /v1/password-resets HTTP/1.1\r\nContent-Length: 10\r\n\r\n{}",
     ] {

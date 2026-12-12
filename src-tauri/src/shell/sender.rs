@@ -4,6 +4,7 @@
 //! answer or as a [`SendFailure`] (ARCH-05), after the tries of [`tries`].
 
 mod answer;
+mod cleared;
 mod device_tokens;
 mod held;
 mod installation;
@@ -37,6 +38,7 @@ use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::{FromObject, Secret};
 
 use answer::{Refusal, Unread};
+use cleared::ClearedBuffer;
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
 use installation::Installation;
@@ -76,17 +78,20 @@ pub struct OperationAnswer {
     etag: Option<String>,
 }
 
-/// How a request that the window sent ends where it doesn't succeed (ARCH-05).
+/// How a request that the window sent ends where it doesn't succeed: one of the three kinds of
+/// ARCH-05.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SendFailure {
-    /// An answer of 400 or more whose body is a problem (ARCH-05).
+    /// A refusal: an answer of 400 or more whose body is a problem, and whose `Retry-After`,
+    /// where it has one, is a number of seconds ([`answer::read`]).
     Refusal(Refusal),
-    /// No answer: the request's last try reached no API, or got no answer, or its answer didn't
+    /// No answer: the request reached no API, or its answer never came, as where the shell
+    /// couldn't make its last try, the try reached no API or got no answer, or its answer didn't
     /// end within [`ANSWER_WAIT`].
     NoAnswer,
-    /// An answer that is no problem, and no answer that the copy of the contract documents for
-    /// the operation, which [`answer`] says the forms of.
+    /// An answer that is neither a refusal nor a success that the copy of the contract documents
+    /// for the operation, which [`answer`] says the forms of.
     Undocumented,
 }
 
@@ -200,6 +205,7 @@ impl Sender {
                     true,
                 ),
                 Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, false),
+                Err(NoAnswer::Unsent(kind)) => (Err(Unread::Unsent(kind)), None, false),
             };
             answer::log(log, operation, tried, &ended, traced.as_deref());
             let Some(wait) = tries::again(operation, &ended, unconnected, tried, device.as_ref())
@@ -221,7 +227,9 @@ impl Sender {
 
     /// Sends a try of the request of `operation` whose parts are `parts`, with `key` as its
     /// `Idempotency-Key` where it has one, and reads its answer's status, its headers and at most
-    /// [`ANSWER_BOUND`] bytes of its body.
+    /// [`ANSWER_BOUND`] bytes of its body. The try is [`NoAnswer::Unsent`] where it can't be made:
+    /// where the address can hold no path, the body can't be written as JSON, or a header can't
+    /// hold its value, as the access token, the window's `if_match` or the key.
     async fn exchange(
         &self,
         operation: &'static Operation,
@@ -252,19 +260,19 @@ impl Sender {
             request = request.header(IDEMPOTENCY_KEY, key);
         }
         let mut response = request.send().await.map_err(|error| unanswered(&error))?;
-        let mut body = Zeroizing::new(Vec::new());
+        let mut body = ClearedBuffer::default();
         let mut long = false;
         while let Some(chunk) = response.chunk().await.map_err(|error| unanswered(&error))? {
             if body.len() + chunk.len() > ANSWER_BOUND {
                 long = true;
                 break;
             }
-            body.extend_from_slice(&chunk);
+            body.push(&chunk);
         }
         Ok(answer::Answered {
             status: response.status().as_u16(),
             headers: response.headers().clone(),
-            body: (!long).then_some(body),
+            body: (!long).then(|| body.bytes()),
         })
     }
 }
@@ -364,9 +372,13 @@ fn text(value: &Value) -> String {
 }
 
 /// The value of the header `Authorization` that carries `token` (SHELL-028), which marks itself
-/// as sensitive, so that no debug form of it prints the token.
+/// as sensitive, so that no debug form of it prints the token. Its text is written into a buffer
+/// of its whole length, so that no growth of it leaves a copy of the token that nothing clears.
 fn bearer(token: &Secret) -> Result<HeaderValue, FailureKind> {
-    let text = Zeroizing::new(format!("Bearer {}", token.text()));
+    const BEARER: &str = "Bearer ";
+    let mut text = Zeroizing::new(String::with_capacity(BEARER.len() + token.text().len()));
+    text.push_str(BEARER);
+    text.push_str(token.text());
     let mut value = HeaderValue::from_str(&text).map_err(|error| FailureKind::of(&error))?;
     value.set_sensitive(true);
     Ok(value)
@@ -389,14 +401,16 @@ async fn within<F: Future>(
 enum NoAnswer {
     /// No connection to the API's address could be made, so none of the request reached the API.
     Unconnected,
-    /// Another failure, of the kind, before the request was sent or after it may have reached the
-    /// API.
+    /// The try couldn't be made, by the kind of the failure, so that none of it reached the API.
+    Unsent(FailureKind),
+    /// Another failure, of the kind, after the request may have reached the API.
     Lost(FailureKind),
 }
 
 impl From<FailureKind> for NoAnswer {
+    /// The try that couldn't be made, by `kind`, as where a part of the request can't be written.
     fn from(kind: FailureKind) -> Self {
-        Self::Lost(kind)
+        Self::Unsent(kind)
     }
 }
 
@@ -405,6 +419,9 @@ impl From<FailureKind> for NoAnswer {
 enum Unanswered {
     /// The API's address can hold no path, as one of `data:` can't.
     Address,
+    /// reqwest made no request of the try, as of an address of another scheme than `http` or
+    /// `https`.
+    Builder,
     /// No connection to the API.
     Connect,
     /// The request, or the reading of its answer, failed on its way.
@@ -418,10 +435,13 @@ enum Unanswered {
 }
 
 /// How `error`, a failure of a try, got no answer: [`NoAnswer::Unconnected`] where no connection
-/// could be made, and otherwise of the kind that [`Unanswered`] names.
+/// could be made, [`NoAnswer::Unsent`] where reqwest made no request, and otherwise of the kind
+/// that [`Unanswered`] names.
 fn unanswered(error: &reqwest::Error) -> NoAnswer {
     let kind = if error.is_connect() {
         return NoAnswer::Unconnected;
+    } else if error.is_builder() {
+        return NoAnswer::Unsent(FailureKind::of(&Unanswered::Builder));
     } else if error.is_body() || error.is_decode() {
         Unanswered::Body
     } else if error.is_request() {

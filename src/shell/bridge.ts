@@ -53,9 +53,10 @@ export interface FieldError {
 }
 
 /**
- * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, an
- * answer of 400 or more whose body was a problem, no answer, or an answer that the copy of the
- * contract doesn't document.
+ * How a request that the window sent ends where it doesn't succeed (ARCH-05): a refusal, which is
+ * an answer of 400 or more whose body was a problem and whose `Retry-After`, where it had one, was
+ * a number of seconds; no answer, where the request reached no API or its answer never came; or an
+ * answer that is neither a refusal nor a success that the copy of the contract documents.
  */
 export type SendFailure =
   | {

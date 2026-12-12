@@ -14,6 +14,9 @@ pub const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
 /// A user's ID.
 pub const USER: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
+/// A trace ID that no reply of the stand-in gives unless a test gives it.
+pub const OTHER_TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
+
 pub const SIGN_IN: &str = "POST /v1/sessions";
 pub const PROVIDER: &str = "POST /v1/sessions/provider";
 pub const REGISTER: &str = "POST /v1/users";
@@ -78,6 +81,31 @@ pub fn change_role(role: &str) -> Value {
         "body": { "role": role },
         "if_match": "\"7\"",
     })
+}
+
+/// The window's request of [`MEMBERS`] in [`WORKSPACE`].
+pub fn members() -> Value {
+    json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } })
+}
+
+/// A page of the members that holds [`member`], as [`MEMBERS`] answers it.
+pub fn page() -> Value {
+    json!({ "items": [member()], "next_cursor": null })
+}
+
+/// A page that holds no item, as an operation that answers a page answers it.
+pub fn empty_page() -> Value {
+    json!({ "items": [], "next_cursor": null })
+}
+
+/// The window's request of a sign-in with the password `secret`, as `email`.
+pub fn sign_in(email: &str) -> Value {
+    json!({ "operation": SIGN_IN, "body": { "email": email, "password": "secret" } })
+}
+
+/// The window's request of [`REFRESH`], whose body holds no field of the window's.
+pub fn refresh() -> Value {
+    json!({ "operation": REFRESH, "body": {} })
 }
 
 /// The window's request of [`RESET`], which takes no `Idempotency-Key`.

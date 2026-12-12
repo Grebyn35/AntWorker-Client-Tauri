@@ -28,8 +28,8 @@ ARCH-02 says what the window asks of the network, SEC-04 how it is granted a com
 
 The window knows the API as the operations of the copy of the contract, and the shell sends them.
 
-- **A request names an operation** (ARCH-04), and one module of the shell, the sender, sends it (ARCH-03). The sender holds the address that the app was built for, and what [On the device](plan.md#on-the-device) says of a request that fails on its way is its work.
-- **The sender adds what the shell alone holds, and keeps what the shell alone may hold.** It puts the session's access token on a request that needs one, and adds the device's name, its ID and the device tokens to the requests whose bodies take them, so the window's body of such a request lacks those fields. It takes a session's tokens and a device token out of each answer that brings one, keeps them in the store of secrets, and passes on the rest (SEC-02).
+- **A request names an operation** (ARCH-04), and one module of the shell, the sender, sends it (ARCH-03). The sender holds the address that the app was built for, and it tries a request that fails on its way again, as SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) say.
+- **The sender adds what the shell alone holds, and keeps what the shell alone may hold.** It puts the session's access token on a request that needs one, and adds the device's name, its ID and the device tokens to the requests whose bodies take them, so the window's body of such a request lacks those fields. It takes the session's tokens and the device token out of each answer that brings them, keeps them in the store of secrets as SHELL-027 and SHELL-039 say, and passes on the rest (SEC-02).
 - **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
@@ -162,7 +162,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | Secrets | `src-tauri/src/shell/`, the store of secrets, in which the sender keeps the session's tokens and the device tokens | `shell` |
 | A session across starts | `src-tauri/src/startup/`, and the start-up screen in `src/startup/` | `startup` |
 | Fresh tokens | `src-tauri/src/startup/` | `startup` |
-| Leaving a session | `src-tauri/src/shell/`, the sender, which removes the session's tokens from the store of secrets where a session ends: at the answer to the person's sign-out or to the deletion of the account, and at `startup`'s answer to `request.unauthenticated`, which the row of the answers to the general refusals joins | `shell`, and `startup` for its answer to `request.unauthenticated` |
+| Leaving a session | `src-tauri/src/shell/`, the sender, which removes the session's tokens from the store of secrets where a session ends: at the 204 that answers the person's sign-out or the deletion of the account (SHELL-031), and where an answer of `startup`'s ends the session, which the row of the answers to the general refusals joins | `shell`, and `startup` for its answers that end the session |
 | Requests to the API | `src-tauri/src/shell/`, the sender | `shell` |
 | A request that fails on its way | `src-tauri/src/shell/`, the sender | `shell` |
 | The stream | `src-tauri/src/startup/`, and the frames' way to the areas in `src/startup/` | `startup` |
@@ -258,7 +258,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
-| Refusal | An answer of the API of 400 or more whose body is a problem (ARCH-05) |
+| Refusal | An answer of the API of 400 or more whose body is a problem, and whose `Retry-After`, where it has one, is a number of seconds (ARCH-05) |
 | Region | The device's region: the country or the area that the system's setting of how dates and numbers are written names, as `SE`, which the shell reads (SHELL-019), and in whose form the window writes a date, a time and a number (UI-12) |
 | Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |

@@ -81,6 +81,13 @@ fn arch_10_an_import_past_another_areas_index_file_fails() {
     );
 }
 
+/// The failure of the import `specifier` on the line `line` of the window's composition file.
+fn composition_import(line: usize, specifier: &str) -> String {
+    format!(
+        "src/main.ts:{line}: imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"
+    )
+}
+
 #[test]
 fn arch_10_the_window_composition_file_imports_areas_alone() {
     let tree = laid_out();
@@ -88,18 +95,13 @@ fn arch_10_the_window_composition_file_imports_areas_alone() {
         "src/main.ts",
         "import './members';\nimport './members/index';\nimport './members/list';\nimport './styles.css';\nimport '../vite.config';\nimport './gone';\n",
     );
-    let message = |specifier: &str| {
-        format!(
-            "imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"
-        )
-    };
     assert_failures(
         &check(tree.root()),
         &[
-            &format!("src/main.ts:3: {}", message("./members/list")),
-            &format!("src/main.ts:4: {}", message("./styles.css")),
-            &format!("src/main.ts:5: {}", message("../vite.config")),
-            &format!("src/main.ts:6: {}", message("./gone")),
+            &composition_import(3, "./members/list"),
+            &composition_import(4, "./styles.css"),
+            &composition_import(5, "../vite.config"),
+            &composition_import(6, "./gone"),
         ],
     );
 }
@@ -111,16 +113,11 @@ fn arch_10_the_window_composition_file_imports_the_types_through_their_index_fil
         "src/main.ts",
         "import type { A } from './contract';\nimport type { B } from './contract/index';\nimport type { C } from './contract/schemas';\nimport type { D } from './contracts';\n",
     );
-    let message = |specifier: &str| {
-        format!(
-            "imports `{specifier}`: the composition file imports an area as `./<area>`, and the types as `./contract` (ARCH-10)"
-        )
-    };
     assert_failures(
         &check(tree.root()),
         &[
-            &format!("src/main.ts:3: {}", message("./contract/schemas")),
-            &format!("src/main.ts:4: {}", message("./contracts")),
+            &composition_import(3, "./contract/schemas"),
+            &composition_import(4, "./contracts"),
         ],
     );
 }

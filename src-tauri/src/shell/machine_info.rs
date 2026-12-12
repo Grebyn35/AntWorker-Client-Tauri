@@ -1,6 +1,6 @@
 //! The reading of `/etc/machine-info` on Linux, where the computer's pretty name is set, as
-//! systemd reads the file: its `parse_env_file`, of systemd 257's `src/basic/env-file.c`, whose
-//! states this reader follows, one by one.
+//! systemd reads the file: its `parse_env_file`, of the file of systemd 257's source that reads
+//! files of environment variables, whose states this reader follows, one by one.
 
 /// What the reader is in, as it reads a character: the states of `parse_env_file_internal`.
 #[derive(Clone, Copy)]

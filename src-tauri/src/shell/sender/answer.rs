@@ -67,8 +67,11 @@ pub struct FieldError {
 
 /// How a request ended where the window gets no answer.
 pub enum Unread {
-    /// No answer came, by the kind of the failure.
+    /// No answer came to a try that the shell made, by the kind of the failure.
     NoAnswer(FailureKind),
+    /// The shell couldn't make the try, by the kind of the failure, so that it reached no API
+    /// (SHELL-024).
+    Unsent(FailureKind),
     /// The answer is a refusal.
     Refused(Refusal),
     /// The answer, of the status, is no answer that the copy documents: [`read`] says which.
@@ -79,7 +82,7 @@ impl Unread {
     /// The failure that the window gets.
     pub fn failure(self) -> SendFailure {
         match self {
-            Self::NoAnswer(_) => SendFailure::NoAnswer,
+            Self::NoAnswer(_) | Self::Unsent(_) => SendFailure::NoAnswer,
             Self::Refused(refusal) => SendFailure::Refusal(refusal),
             Self::Undocumented(_) => SendFailure::Undocumented,
         }
@@ -231,8 +234,10 @@ pub fn trace_id(headers: &HeaderMap) -> Option<String> {
 /// Writes the line of the log about the try of a request of `operation` whose number among the
 /// request's tries, from 1, is `tried`, and which ended as `ended`: at `info`,
 /// `request.answered`, where an answer came that the copy documents, a refusal among them, at
-/// `error`, `request.undocumented`, where an answer came that it doesn't, and at `warn`,
-/// `request.unanswered`, with the kind of the failure, where none came. Each names the operation
+/// `error`, `request.undocumented`, where an answer came that it doesn't, at `warn`,
+/// `request.unanswered`, with the kind of the failure, where none came to a try that the shell
+/// made, and at `error`, `request.unsent`, with the kind of the failure, where the shell couldn't
+/// make the try (SHELL-026). Each names the operation
 /// and the try, and one about an answer its status, and the trace ID that the answer gave, where
 /// it gave one: a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing`
 /// gave ([`trace_id`]) (CODE-21).
@@ -255,6 +260,15 @@ pub fn log(
                 ("kind", kind.name()),
             ];
             log.warn("request.unanswered", &values);
+            return;
+        }
+        Err(Unread::Unsent(kind)) => {
+            let values = [
+                ("operation", operation.name),
+                ("try", tried.as_str()),
+                ("kind", kind.name()),
+            ];
+            log.error("request.unsent", &values);
             return;
         }
     };

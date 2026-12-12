@@ -4,7 +4,8 @@
 //! The types are made from the forms of the copy that this module, [`model`], [`paths`],
 //! [`request`] and [`answers`] read, and each other form fails the task, which names where it
 //! stands in the copy, but a key that they name as one they pass over, such as an operation's
-//! `summary`, and each header of an answer but `ETag`, which [`answers`] passes over. A type of
+//! `summary`, each header of an answer but `ETag`, and the `schema` of a media type that is not
+//! JSON, which [`answers`] passes over. A type of
 //! the shell checks a value's type, its `format` where that is `uuid`, in the form of RFC 9562's
 //! text alone, `date-time`, `int32` or `int64`, that it is one of its `enum`'s values, and that an
 //! integer whose `minimum` is 0 or more is no less than 0. It checks nothing else that the
@@ -186,9 +187,11 @@ pub fn check(root: &Path) -> Vec<Failure> {
 ///
 /// # Errors
 ///
-/// Fails where the file can't be read or the types can't be made from it, which leaves the copy
-/// as it was, where the copy or a type can't be written, and where `check-contract` fails, with
-/// its failures.
+/// Fails on more than one argument, and where the file can't be read or the types can't be made
+/// from it, which leaves the copy as it was. Fails, too, where the copy can't be written, where
+/// the copy as it stands then can't be read or the types can't be made from it, where a
+/// directory of the types can't be removed or made, where a type can't be written, and where
+/// `check-contract` fails, with its failures.
 pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
     match arguments {
         [] => {}
