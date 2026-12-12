@@ -34,7 +34,7 @@ fn shell_017_an_installed_app_updates_itself_once_the_person_restarts_and_not_be
     // The next start is the version that was installed, and it offers the update again.
     let pressing = Pressing::start(&installed.app);
     assert_eq!(version_of_start(&installed, 2), builds.older_version);
-    pressing.press_button("Restart to update");
+    pressing.press_button_until("Restart to update", &installed.app, "update.installing");
 
     // The app that opens again is the newer version.
     assert_eq!(version_of_start(&installed, 3), builds.newer_version);

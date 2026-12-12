@@ -2,7 +2,15 @@
 //! system's webview on Linux, and through the system's accessibility interface, which reads the
 //! window as a screen reader does, on macOS and on Windows.
 
+use std::time::Duration;
+
 use crate::app::App;
+
+/// How many times [`Pressing::press_button_until`] presses a button at most.
+const PRESSES: usize = 3;
+
+/// How long [`Pressing::press_button_until`] waits after a press for the line that the press makes.
+const ARRIVED: Duration = Duration::from_secs(10);
 
 /// A started app whose buttons a test can press. The app ends when this is dropped.
 pub struct Pressing {
@@ -40,6 +48,31 @@ impl Pressing {
         self.driver.press_button(words);
         #[cfg(not(target_os = "linux"))]
         through_accessibility::press_button(self.running.id(), words);
+    }
+
+    /// Presses the button that reads `words` until the log of `app` holds a line of `event`,
+    /// which the press makes: again where no such line comes within 10 seconds of a press, and 3
+    /// times at most. On Windows, a press that the accessibility interface answers as
+    /// made sometimes reaches no button of the page, whose click handler then doesn't run.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the window shows no such button within the bound, and where no press makes
+    /// the line.
+    pub fn press_button_until(&self, words: &str, app: &App, event: &str) {
+        for _ in 0..PRESSES {
+            self.press_button(words);
+            let arrived = test_support::try_for(ARRIVED, || {
+                app.log_lines()
+                    .iter()
+                    .any(|line| line["event"] == event)
+                    .then_some(())
+            });
+            if arrived.is_some() {
+                return;
+            }
+        }
+        panic!("no press of {words} made a line of {event}, of {PRESSES} presses");
     }
 }
 
