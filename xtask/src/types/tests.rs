@@ -321,7 +321,7 @@ fn arch_04_each_form_that_the_task_does_not_read_fails() {
         (
             r##""type": "boolean""##,
             r##""type": "boolean", "const": true"##,
-            "/components/schemas/List_Member is no object of `items`, each the schema `Member`, and `next_cursor`, a text or null",
+            NO_PAGE,
         ),
         (
             r##""Role": { "enum""##,
@@ -372,15 +372,31 @@ fn arch_04_each_form_that_the_task_does_not_read_fails() {
     assert_unread(&cases);
 }
 
+/// Why the page of `Member` in [`forms`] fails, where a case makes it no page that the task reads.
+const NO_PAGE: &str = "/components/schemas/List_Member is no object of `items`, each the schema `Member`, and `next_cursor`, a text or null";
+
 /// Asserts that the contract that each case makes of [`forms`], by replacing its first text with
 /// its second once, fails the task with its third.
 fn assert_unread(cases: &[(&str, &str, &str)]) {
     for (old, new, expected) in cases {
-        let contract = forms().replacen(old, new, 1);
-        assert_ne!(contract, forms(), "{old}");
-        let failed = files_of(&contract).expect_err("the form is not read");
-        assert_eq!(failed.to_string(), format!("{CONTRACT}: {expected}"));
+        assert_unread_of(&forms().replacen(old, new, 1), expected);
     }
+}
+
+/// Asserts that the contract that each case makes of [`forms`], by replacing each place of its
+/// first text with its second, as of a form that the schema `Member` and its page both hold,
+/// fails the task with its third.
+fn assert_unread_everywhere(cases: &[(&str, &str, &str)]) {
+    for (old, new, expected) in cases {
+        assert_unread_of(&forms().replace(old, new), expected);
+    }
+}
+
+/// Asserts that `contract`, which a case made of [`forms`], fails the task with `expected`.
+fn assert_unread_of(contract: &str, expected: &str) {
+    assert_ne!(contract, forms(), "{expected}");
+    let failed = files_of(contract).expect_err("the form is not read");
+    assert_eq!(failed.to_string(), format!("{CONTRACT}: {expected}"));
 }
 
 #[test]

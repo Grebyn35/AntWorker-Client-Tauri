@@ -6,6 +6,13 @@ use serde_json::{Map, Value};
 use super::{Schema, Unread, known, one_value, referenced};
 
 /// Reads the `oneOf` at `at`, whose members are each a reference to an object.
+///
+/// # Errors
+///
+/// Fails on a member that holds a key beside its `$ref` that [`known`] doesn't take, that refers
+/// to no schema of `components.schemas` ([`referenced`]), or to one that `read` of [`super`]
+/// fails on or that is no object, and where no field that each member requires has another one
+/// value in each.
 pub fn union(schemas: &Map<String, Value>, members: &[Value], at: &str) -> Result<Schema, Unread> {
     let mut read = Vec::new();
     for (index, member) in members.iter().enumerate() {

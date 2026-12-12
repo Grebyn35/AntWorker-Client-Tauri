@@ -1,8 +1,9 @@
 //! What `just contract` makes of the copy of the contract for the window, into [`DIR`]
 //! (ARCH-04). Each type of an answer and of a frame describes the value that the shell passes the
-//! window, which is the JSON that the shell's type of the same name writes, and each type of a
-//! request the value that the window gives the shell, which the shell's type of the same name
-//! reads.
+//! window: the JSON that the shell's type of the same name writes, with what its union writes
+//! beside it, a frame's `event`, which `Frame` writes, and a member's tag, which its union writes.
+//! Each type of a request describes the value that the window gives the shell, which the shell's
+//! type of the same name reads.
 
 mod requests;
 

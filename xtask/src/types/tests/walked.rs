@@ -2,11 +2,10 @@
 //! `components` that no answer refers to, a key beside a `$ref`, a page's list, a frame's `data`,
 //! a `required` and a `type` of what is no text, and a parameter's `required`.
 
-use super::assert_unread;
+use super::{NO_PAGE, assert_unread};
 
 #[test]
 fn arch_04_a_form_of_an_object_that_the_task_walks_and_does_not_read_fails() {
-    let page = "/components/schemas/List_Member is no object of `items`, each the schema `Member`, and `next_cursor`, a text or null";
     let frame = "/components/schemas/JoinedFrame is no frame of `event`, `data` of a `contentSchema` of `data` and `trace_id`, and `id`";
     let cases = [
         (
@@ -33,12 +32,12 @@ fn arch_04_a_form_of_an_object_that_the_task_walks_and_does_not_read_fails() {
         (
             "\n      }, \"type\": \"array\" }",
             "\n      }, \"type\": \"array\", \"uniqueItems\": true }",
-            page,
+            NO_PAGE,
         ),
         (
             "\n      }, \"type\": \"array\" }",
             "\n      }, \"type\": \"object\" }",
-            page,
+            NO_PAGE,
         ),
         (
             r##""type": "string"

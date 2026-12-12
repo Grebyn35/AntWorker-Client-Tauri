@@ -174,8 +174,10 @@ pub enum Method {
 ///
 /// # Errors
 ///
-/// Fails where `Frame` is no `oneOf` of references, or holds another key, and on each frame of
-/// another form.
+/// Fails where `components.schemas` is no object; where `Frame`'s `oneOf` is no list, `Frame`
+/// holds another key but a `description`, or a member of its `oneOf` holds a key beside its `$ref`
+/// that [`model::known`] doesn't take, or refers to no schema of `components.schemas`; on each
+/// frame of another form; and on a schema of an `x-event` that `Frame` doesn't refer to.
 pub fn frames(contract: &Value) -> Result<Vec<Frame>, Unread> {
     let union = contract.pointer("/components/schemas/Frame");
     answers::known(
@@ -307,7 +309,12 @@ fn without(schema: &Value, key: &str) -> Value {
 ///
 /// # Errors
 ///
-/// Fails on each operation, and each answer, of another form.
+/// Fails where `paths` is no object; on a path whose item is no object, or holds a key that is no
+/// method; on an operation that is no object, holds a key that is none of [`OPERATION`], has an
+/// `x-access` of none of [`ACCESS`], or an `x-permission` that is no text; where
+/// [`request::parameters`], [`request::body`] or [`answers::read`] fails on it; and on an
+/// operation that the window sends that takes another header than [`IF_MATCH`] and
+/// [`SENDERS_HEADERS`].
 pub fn operations(contract: &Value) -> Result<Vec<Operation>, Unread> {
     let paths = model::object(contract.get("paths"), "/paths")?;
     let mut operations = Vec::new();

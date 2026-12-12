@@ -2,7 +2,8 @@
 //! beside a key that the task reads, of each `$ref` to a schema, and of the unions, the parameters
 //! and the pages that no type is made from.
 
-use super::{CONTRACT, assert_unread, files_of, forms};
+use super::{NO_PAGE, assert_unread, assert_unread_everywhere, forms, made_of};
+use crate::types::RUST_DIR;
 
 #[test]
 fn arch_04_a_key_of_another_type_or_beside_a_form_that_does_not_take_it_fails() {
@@ -64,6 +65,11 @@ fn arch_04_a_key_of_another_type_or_beside_a_form_that_does_not_take_it_fails() 
             "/paths/~1v1~1workspaces/post/requestBody has a `content` of no media type",
         ),
         (
+            r##""Timestamp": {"##,
+            r##""Foo_Bar": { "type": "string" }, "Timestamp": {"##,
+            "/components/schemas/Foo_Bar is no name of the form `Member` or `List_Member`",
+        ),
+        (
             r##"{ "in": "query", "name": "cursor","##,
             r##"{ "in": "query", "name": "access_token","##,
             "/paths/~1v1~1members/get/parameters/0 is a parameter named as a secret, which the window's request would hold",
@@ -74,18 +80,11 @@ fn arch_04_a_key_of_another_type_or_beside_a_form_that_does_not_take_it_fails() 
 
 #[test]
 fn arch_04_a_minimum_beside_a_one_of_fails() {
-    let contract = forms().replace(
+    assert_unread_everywhere(&[(
         r##""left_at": { "oneOf""##,
         r##""left_at": { "minimum": 0, "oneOf""##,
-    );
-    assert_ne!(contract, forms());
-    let failed = files_of(&contract).expect_err("the form is not read");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/Member/properties/left_at holds `minimum` beside a `$ref` or a `oneOf`, which no type is made from"
-        )
-    );
+        "/components/schemas/Member/properties/left_at holds `minimum` beside a `$ref` or a `oneOf`, which no type is made from",
+    )]);
 }
 
 #[test]
@@ -96,29 +95,43 @@ fn arch_04_a_member_of_two_unions_of_other_tags_fails() {
       "KindB": { "properties": { "kind": { "enum": ["b"], "type": "string" }, "sort": { "enum": ["x"], "type": "string" } }, "required": ["kind", "sort"], "type": "object" },
       "KindC": { "properties": { "kind": { "enum": ["a"], "type": "string" }, "sort": { "enum": ["y"], "type": "string" } }, "required": ["kind", "sort"], "type": "object" },
       "Timestamp": {"##;
-    let contract = forms().replacen(r##""Timestamp": {"##, schemas, 1);
-    let failed = files_of(&contract).expect_err("the form is not read");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/KindA is a member of unions of two tags, `kind` and `sort`"
-        )
-    );
+    assert_unread(&[(
+        r##""Timestamp": {"##,
+        schemas,
+        "/components/schemas/KindA is a member of unions of two tags, `kind` and `sort`",
+    )]);
 }
 
 #[test]
 fn arch_04_a_page_whose_items_lack_a_property_named_as_a_keyword_fails() {
-    let contract = forms().replacen(
+    assert_unread(&[(
         "\"Member\": {\n        \"additionalProperties\": false,\n        \"properties\": {",
         "\"Member\": {\n        \"additionalProperties\": false,\n        \"properties\": {\n          \"default\": { \"type\": \"string\" },",
-        1,
-    );
-    assert_ne!(contract, forms());
-    let failed = files_of(&contract).expect_err("the form is not read");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/List_Member is no object of `items`, each the schema `Member`, and `next_cursor`, a text or null"
-        )
-    );
+        NO_PAGE,
+    )]);
+}
+
+#[test]
+fn arch_04_a_request_whose_all_of_has_a_closed_member_refuses_a_field_that_it_does_not_name() {
+    let closed_part = r##""properties": { "name": { "type": "string" } }, "additionalProperties": false, "type": "object""##;
+    for member in [
+        format!("{{ {closed_part} }}"),
+        r##"{ "$ref": "#/components/schemas/ClosedPart" }"##.to_owned(),
+    ] {
+        let schemas = format!(
+            r##""Closed": {{ "allOf": [{member}, {{ "properties": {{ "role": {{ "type": "string" }} }}, "type": "object" }}] }},
+      "ClosedPart": {{ {closed_part} }},
+      "Timestamp": {{"##
+        );
+        let contract = forms()
+            .replacen(r##""Timestamp": {"##, &schemas, 1)
+            .replacen(
+                r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
+                r##""schema": { "$ref": "#/components/schemas/Closed" }"##,
+                1,
+            );
+        let made = made_of(&contract, &format!("{RUST_DIR}schemas.rs"));
+        let expected = "#[serde(deny_unknown_fields)]\npub struct Closed {";
+        assert!(made.contains(expected), "{member}\n\n{made}");
+    }
 }

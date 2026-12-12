@@ -12,6 +12,7 @@ mod log;
 mod region;
 mod request_lines;
 mod sender;
+mod server_timing;
 mod session;
 mod tries;
 mod unsent;

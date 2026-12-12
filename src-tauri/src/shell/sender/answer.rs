@@ -97,8 +97,8 @@ impl Unread {
 /// documents a body for the status its media type is one that the copy documents, and where the
 /// copy documents the header `ETag` for the status its `ETag`, where it has one, is an entity
 /// tag ([`etag`]), which the window gets. Any other answer is undocumented, as one whose body was
-/// longer than [`super::ANSWER_BOUND`] is, and one that gives its `Content-Type` twice
-/// ([`media_type`]).
+/// longer than [`super::ANSWER_BOUND`] is, and one whose `Content-Type` comes twice, or is no text
+/// of visible ASCII, also where the copy documents no body ([`media_type`]).
 pub fn read(operation: &'static Operation, answered: &Answered) -> Result<OperationAnswer, Unread> {
     let undocumented = || Unread::Undocumented(answered.status);
     let Some(body) = &answered.body else {
@@ -219,10 +219,14 @@ fn media_type(headers: &HeaderMap) -> Option<Option<String>> {
 
 /// The trace ID of the answer whose headers are `headers`, which its `Server-Timing` holds as
 /// the second part of `trace;desc=<traceparent>`: 32 digits of hexadecimal, in small letters.
+/// The field is a list, which may come in several lines, each read in turn, but one that is no
+/// text of visible ASCII.
 pub fn trace_id(headers: &HeaderMap) -> Option<String> {
-    let timing = headers.get(SERVER_TIMING)?.to_str().ok()?;
-    let trace = timing
-        .split(',')
+    let trace = headers
+        .get_all(SERVER_TIMING)
+        .iter()
+        .filter_map(|line| line.to_str().ok())
+        .flat_map(|line| line.split(','))
         .map(str::trim)
         .find(|metric| metric.split(';').next() == Some("trace"))?;
     let parent = trace

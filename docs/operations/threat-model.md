@@ -16,6 +16,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | The session's tokens, by which a request is the person's | The shell's memory, and the system's store of secrets (SHELL-027) |
 | The device tokens, by which a sign-in comes from a device that the account knows | The shell's memory, and the system's store of secrets (SHELL-039) |
 | The installation's ID, which each sign-in sends | The device store, a file on the device (SHELL-033) |
+| What a person types to prove who they are, such as a password or a code of the second factor | The window's request, and the shell's memory while the sender sends it to the API in the request's body (SHELL-020) |
 
 ## Where trust changes
 
@@ -47,6 +48,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | An answer fills the device's memory, or never ends | The shell reads at most a fixed size of an answer (SEC-18, SHELL-025), and ends a request whose answer hasn't ended within a fixed time (SHELL-024) |
 | A program of another account of the device reads the session's tokens or the device tokens | The shell keeps them in the system's store of secrets alone (SHELL-027, SHELL-039, SEC-01), from which a program that a second account started in its own context read none, on each system ([the `shell` spec's Design](../spec/shell.md#design), A second account). On macOS and Linux the device store is the account's alone (SHELL-035) |
 | A copy of the app's files, such as a backup, gives away the session | No code writes a secret to a file of the app's (SEC-01), and the device store holds the installation's ID alone (SHELL-033) |
+| What a person typed to prove who they are leaks on its way | The window's page runs no script but the app's own (SEC-03), the shell sends it to the API alone, over TLS that checks the API's certificate (SEC-06), no line of the log holds it (SEC-11), and no code writes it to a file. The shell's memory holds it in types that clear nothing, which [the map](security-bar.md)'s V3.4.1 places |
 | A token outlives the session that it was given for | The shell removes the session's tokens when the API answers the person's sign-out or the account's deletion with 204 (SHELL-031). The device tokens stay at a sign-out, as the plan's line Leaving a session says, which [the map](security-bar.md)'s V3.5.3 places |
 | Code in the window's page sends the API a request of its choosing, or learns a secret from an answer | The window sends only the operations of the copy that the shell's command takes, parsed into their types (SHELL-021), and no answer that it gets holds a session's token or a device token (SEC-02) |
 | A dependency has a vulnerability, or is not what it claims to be | Each half's dependencies resolve from a lock file (CODE-01), the crates come from crates.io alone (`deny.toml`), and CI fails on a listed advisory (SEC-12) |

@@ -258,10 +258,13 @@ impl DeviceTokens {
     }
 }
 
-/// The device tokens of `text`, as the store holds them: a list of at most
-/// [`MOST_DEVICE_TOKENS`] entries of the form that [`Entry::of`] reads, of no account twice.
-/// `None` for any other text.
+/// The device tokens of `text`, as the store holds them: a text of at most
+/// [`DEVICE_TOKENS_BOUND`] bytes, of a list of at most [`MOST_DEVICE_TOKENS`] entries of the form
+/// that [`Entry::of`] reads, of no account twice. `None` for any other text.
 fn entries(text: &str) -> Option<Vec<Entry>> {
+    if text.len() > DEVICE_TOKENS_BOUND {
+        return None;
+    }
     let read: Vec<Fields<Secret>> = serde_json::from_str(text).ok()?;
     if read.len() > MOST_DEVICE_TOKENS {
         return None;

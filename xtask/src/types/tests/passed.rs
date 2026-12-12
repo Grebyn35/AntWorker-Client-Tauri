@@ -1,7 +1,7 @@
 //! The tests of the forms of a problem's schema, a page, the frames, a map, a request's body and a
 //! media type that is not JSON, which the task reads, passes over or fails on.
 
-use super::{CONTRACT, assert_unread, files_of, forms};
+use super::{NO_PAGE, assert_unread, assert_unread_everywhere, files_of, forms};
 
 /// The second member of the problem of the answer 404 of `GET /v1/members` in [`forms`].
 const NOT_FOUND: &str = r##"{ "properties": { "code": { "enum": ["request.not_found"], "type": "string" } }, "type": "object" }"##;
@@ -21,7 +21,6 @@ fn arch_04_a_problem_page_frame_or_body_of_a_form_that_the_task_does_not_read_fa
         r##""format": "uuid", "type": "string""##,
     );
     let typed = more(r##""type": "object""##, r##""type": "string""##);
-    let page = "/components/schemas/List_Member is no object of `items`, each the schema `Member`, and `next_cursor`, a text or null";
     let cases = [
         (NOT_FOUND, required.as_str(), NO_PROBLEM),
         (NOT_FOUND, formatted.as_str(), NO_PROBLEM),
@@ -36,14 +35,14 @@ fn arch_04_a_problem_page_frame_or_body_of_a_form_that_the_task_does_not_read_fa
         },"##,
             r##""next_cursor": { "description": "The next page's.", "type": ["string", "null"] }
         }, "additionalProperties": false,"##,
-            page,
+            NO_PAGE,
         ),
         (
             r##""required": ["items", "next_cursor"],
         "type": "object""##,
             r##""required": ["items", "next_cursor"],
         "type": "array""##,
-            page,
+            NO_PAGE,
         ),
         (
             r##""Frame": { "oneOf""##,
@@ -66,18 +65,11 @@ fn arch_04_a_problem_page_frame_or_body_of_a_form_that_the_task_does_not_read_fa
 
 #[test]
 fn arch_04_a_map_that_requires_a_field_fails() {
-    let contract = forms().replace(
+    assert_unread_everywhere(&[(
         r##""counts": { "additionalProperties": { "minimum": 0, "type": "integer" }, "type": "object" }"##,
         r##""counts": { "additionalProperties": { "minimum": 0, "type": "integer" }, "required": ["a"], "type": "object" }"##,
-    );
-    assert_ne!(contract, forms());
-    let failed = files_of(&contract).expect_err("the form is not read");
-    assert_eq!(
-        failed.to_string(),
-        format!(
-            "{CONTRACT}: /components/schemas/Member/properties/counts is an object of `additionalProperties` and `properties` or `required`, or of `additionalProperties: true`"
-        )
-    );
+        "/components/schemas/Member/properties/counts is an object of `additionalProperties` and `properties` or `required`, or of `additionalProperties: true`",
+    )]);
 }
 
 #[test]

@@ -34,7 +34,8 @@ const RESPONSES: &str = "/components/responses/";
 ///
 /// # Errors
 ///
-/// Fails on each answer of another form.
+/// Fails where `components.responses` is no object, and on each of its answers that holds a key
+/// that is none of [`ANSWER`], or that [`headers`], [`problem`] or [`media`] fails on.
 pub fn components(contract: &Value) -> Result<(), Unread> {
     let Some(answers) = contract.pointer("/components/responses") else {
         return Ok(());
@@ -73,7 +74,10 @@ pub struct Answers {
 ///
 /// # Errors
 ///
-/// Fails on each answer of another form.
+/// Fails where `responses` is no object; on an answer of no status from 100 to 599; on a
+/// reference that holds another key than `$ref`, or refers to no answer of
+/// `components.responses`; on an answer that holds a key that is none of [`ANSWER`]; and where
+/// [`headers`], [`media`] or [`problem`] fails on it.
 pub fn read(contract: &Value, operation: &Value, at: &str) -> Result<Answers, Unread> {
     let answers = model::object(operation.get("responses"), &format!("{at}/responses"))?;
     let mut successes = Vec::new();
@@ -148,6 +152,11 @@ pub fn media_types(content: &Map<String, Value>, at: &str) -> Result<(), Unread>
 /// Reads the `headers` of the answer at `at`, an object of headers, each of no key but `schema`
 /// and `description`, and gives whether it documents the header [`ETAG`], which is a text: a
 /// header of a `schema` that [`model::shape`] reads as a text.
+///
+/// # Errors
+///
+/// Fails where its `headers` is no object, on a header that is no object or holds a key but
+/// `schema` and `description`, and on an `ETag` that is no header of a text.
 fn headers(answer: &Value, at: &str) -> Result<bool, Unread> {
     let Some(headers) = answer.get("headers") else {
         return Ok(false);
@@ -174,6 +183,11 @@ fn headers(answer: &Value, at: &str) -> Result<bool, Unread> {
 
 /// The media types of the body of the answer at `at`, which is no problem, and where its one
 /// media type is [`JSON`], the shape of its schema.
+///
+/// # Errors
+///
+/// Fails where its `content` is no object, or names no media type, where [`media_types`] fails on
+/// it, and where [`model::shape`] fails on the schema of [`JSON`].
 fn media(answer: &Value, at: &str) -> Result<(Vec<String>, Option<Shape>), Unread> {
     let Some(content) = answer.get("content") else {
         return Ok((Vec::new(), None));
@@ -202,6 +216,10 @@ fn media(answer: &Value, at: &str) -> Result<(Vec<String>, Option<Shape>), Unrea
 /// `application/problem+json`, whose schema is an `allOf` of a reference to `Problem` and an
 /// object whose one field is `code`, a text of an `enum` ([`is_code`]), and of no other key but
 /// a `description`.
+///
+/// # Errors
+///
+/// Fails on a problem of another form, and where [`media_types`] fails on its `content`.
 fn problem(answer: &Value, at: &str) -> Result<Vec<String>, Unread> {
     let unread = || {
         Unread::at(

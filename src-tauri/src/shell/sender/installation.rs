@@ -150,8 +150,9 @@ fn read(dir: &Path) -> Result<Option<String>, FailureKind> {
 }
 
 /// Writes `id` as the device store in `dir`: into a file beside it, which then takes its place,
-/// so that the store is whole at any time. On macOS and Linux the directory and the file are the
-/// person's account's alone, as the log's are (SHELL-035).
+/// so that the store is whole at any time. On macOS and Linux each directory that it makes on the
+/// way to `dir`, and the file, are the person's account's alone, as the log's are (SHELL-035),
+/// and a directory that is there already keeps its own mode.
 #[expect(
     clippy::disallowed_methods,
     reason = "the device store is written where the async runtime puts blocking work (CODE-07)"

@@ -22,9 +22,18 @@ const PARAMETER: [&str; 7] = [
 /// Reads the parameters of `operation`, at `at`, an operation on `path`: each of `parameters`
 /// that stands in the path, the query or a header, with the shape of its schema, each key in the
 /// JSON type that [`keys`] reads. A parameter of the path is required, and the path names each in
-/// braces. A query's parameter that is an array has the `style` `form` and `explode` false, which
-/// writes its values apart by commas, and no other parameter has either. No parameter of the
-/// path or the query is named as one of [`SECRETS`], which the window's request would hold.
+/// braces. A parameter that is an array stands in the query, with the `style` `form` and
+/// `explode` false, which writes its values apart by commas, and a parameter that is no array has
+/// neither. No parameter of the path or the query is named as one of [`SECRETS`], which the
+/// window's request would hold.
+///
+/// # Errors
+///
+/// Fails where `parameters` is no list; on a parameter that is no object, holds a key that is
+/// none of [`PARAMETER`], has no `name`, has a key of another JSON type than [`keys`] reads, or
+/// stands in none of the path, the query and a header; on one of another form than this says;
+/// where [`model::shape`] fails on its schema; and where the path names a parameter that the
+/// operation has none of.
 pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Parameter>, Unread> {
     let Some(listed) = operation.get("parameters") else {
         return Ok(Vec::new());

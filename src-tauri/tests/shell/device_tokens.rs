@@ -385,6 +385,13 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
     let many: Vec<Value> = (1..=21)
         .map(|n| entry(&user(n), None, &format!("T{n}")))
         .collect();
+    let long = json!(
+        (1..=13)
+            .map(|n| entry(&user(n), Some(ADA_HASH), &"t".repeat(64)))
+            .collect::<Vec<_>>()
+    )
+    .to_string();
+    assert!(long.len() > 2560, "{}", long.len());
     for text in [
         format!(r#"[{{"user_id":"{USER}","device_token":"D1","device_token":"D2"}}]"#),
         format!(r#"[{{"user_id":"{USER}","device_token":"D1","email":"ada@example.com"}}]"#),
@@ -402,6 +409,7 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
         ),
         format!("[{one},{one}]"),
         json!(many).to_string(),
+        long,
         one.clone(),
         format!("[{one}"),
     ] {

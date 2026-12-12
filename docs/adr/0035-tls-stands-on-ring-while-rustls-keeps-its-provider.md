@@ -13,7 +13,7 @@ The owner chose, on 2026-12-11, as the lead developer recommended:
 
 The other design:
 
-- **The provider of `aws-lc-rs`,** with its post-quantum key exchange. It builds a library of cryptography in C on each system that builds the client, beside ring, from which the device tokens' hash comes (SEC-13), so the client would follow the advisories of two libraries of cryptography. An exchange that the API's deployments don't offer protects no connection of the client's.
+- **The provider of `aws-lc-rs`,** with its post-quantum key exchange. It builds a library of cryptography in C on each system that builds the client, beside ring, from which the hash of an email address that SHELL-040 keeps beside a device token comes (SEC-13), so the client would follow the advisories of two libraries of cryptography. An exchange that the API's deployments don't offer protects no connection of the client's.
 
 ## Consequences
 

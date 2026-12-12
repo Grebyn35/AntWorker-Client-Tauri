@@ -7,7 +7,10 @@ use serde_json::{Map, Value};
 use super::{Unread, keys};
 
 mod page;
+mod parts;
 mod union;
+
+pub use parts::{object, referenced, required};
 
 /// The start of a reference to a schema of the copy.
 pub const SCHEMAS: &str = "#/components/schemas/";
@@ -38,15 +41,15 @@ const WORDS: [&str; 4] = ["default", "description", "x-audit-action", "x-event"]
 pub struct Named {
     pub name: String,
     pub schema: Schema,
-    /// Whether the schema has `additionalProperties: false`: an object that takes no field that
-    /// its `properties` don't name.
+    /// Whether the schema takes no field that its `properties` don't name ([`is_closed`]).
     pub closed: bool,
 }
 
 /// What a schema of the copy is.
 pub enum Schema {
     /// An object, with its fields: a schema of `properties`, or one of `allOf` whose members are
-    /// such objects, whose fields are merged, the later member's over the earlier's.
+    /// such objects, whose fields are merged: a field that two members name takes the later
+    /// member's shape, and is required where either member requires it.
     Object(Vec<Field>),
     /// A text of one of a list of values: a schema of `type` `string` and an `enum`.
     Enum(Vec<String>),
@@ -126,8 +129,9 @@ pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
     let mut named = Vec::new();
     for (name, schema) in schemas {
         let at = format!("/components/schemas/{name}");
-        if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            || !name.starts_with(|c: char| c.is_ascii_uppercase())
+        let own = name.strip_prefix(LIST).unwrap_or(name);
+        if !own.chars().all(|c| c.is_ascii_alphanumeric())
+            || !own.starts_with(|c: char| c.is_ascii_uppercase())
         {
             return Err(Unread::at(
                 &at,
@@ -140,14 +144,39 @@ pub fn schemas(contract: &Value) -> Result<Vec<Named>, Unread> {
             named.push(Named {
                 name: name.clone(),
                 schema: read(schemas, schema, &at)?,
-                closed: schema.get("additionalProperties") == Some(&Value::Bool(false)),
+                closed: is_closed(schemas, schema),
             });
         }
     }
     Ok(named)
 }
 
+/// Whether `schema` takes no field that its `properties` don't name: where it has
+/// `additionalProperties: false`, and where it is an `allOf` of which a member, or the schema of
+/// `schemas` that a member refers to, is such.
+fn is_closed(schemas: &Map<String, Value>, schema: &Value) -> bool {
+    let members = schema.get("allOf").and_then(Value::as_array);
+    schema.get("additionalProperties") == Some(&Value::Bool(false))
+        || members.is_some_and(|members| {
+            members.iter().any(|member| {
+                let target = member
+                    .get("$ref")
+                    .and_then(Value::as_str)
+                    .and_then(|target| target.strip_prefix(SCHEMAS))
+                    .and_then(|name| schemas.get(name));
+                is_closed(schemas, target.unwrap_or(member))
+            })
+        })
+}
+
 /// Reads the schema at `at`, a schema of `components.schemas` that is no page and no frame.
+///
+/// # Errors
+///
+/// Fails where [`union::union`] fails on a `oneOf` of references; on an `allOf` beside another
+/// keyword, and on its member that holds a key beside its `$ref` that [`known`] doesn't take,
+/// that refers to no schema of `components.schemas`, or that is, or refers to, no object; and
+/// where [`shape`] fails on a schema of any other form.
 fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema, Unread> {
     if let Some(members) = schema.get("oneOf").and_then(Value::as_array)
         && members.iter().all(|member| member.get("$ref").is_some())
@@ -239,8 +268,13 @@ fn unbounded(schema: &Value, at: &str) -> Result<(), Unread> {
 ///
 /// # Errors
 ///
-/// Fails on a schema of a form that [`Shape`] doesn't name, and on a keyword that is none of
-/// what the form takes, [`BOUNDS`] and [`WORDS`].
+/// Fails on a schema of a form that [`Shape`] doesn't name, as a `oneOf` of other than a schema
+/// and `null`, a `type` of other than one type and `null`, an array of no `items`, or an object of
+/// `additionalProperties: true`; on a keyword that is none of what the form takes, [`BOUNDS`] and
+/// [`WORDS`], and on a `minimum` beside a `$ref` or a `oneOf`; on a `format` that is no text, or
+/// that stands beside an `enum`, and on an integer's `minimum` that is no integer ([`keys`]); on a
+/// `$ref` that names no schema of `components.schemas`; and on a `required` that is no list of
+/// texts, or that names a field that the object has no property of.
 pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
     if without_words(schema) == serde_json::json!({}) {
         return Ok(Shape::Any);
@@ -406,44 +440,6 @@ fn object_shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
             "is an object of `additionalProperties` and `properties` or `required`, or of `additionalProperties: true`",
         )),
     }
-}
-
-/// The names that the `required` of the schema at `at` lists, and none where it has no
-/// `required`.
-///
-/// # Errors
-///
-/// Fails where its `required` is no list of texts.
-pub fn required<'a>(schema: &'a Value, at: &str) -> Result<Vec<&'a str>, Unread> {
-    match schema.get("required") {
-        None => Ok(Vec::new()),
-        Some(names) => names
-            .as_array()
-            .and_then(|names| names.iter().map(Value::as_str).collect())
-            .ok_or_else(|| Unread::at(at, "has a `required` that is no list of texts")),
-    }
-}
-
-/// The name and the schema that the reference `member`, at `at`, names in `schemas`.
-fn referenced<'a>(
-    schemas: &'a Map<String, Value>,
-    member: &Value,
-    at: &str,
-) -> Result<(&'a str, &'a Value), Unread> {
-    member
-        .get("$ref")
-        .and_then(Value::as_str)
-        .and_then(|target| target.strip_prefix(SCHEMAS))
-        .and_then(|name| schemas.get_key_value(name))
-        .map(|(name, schema)| (name.as_str(), schema))
-        .ok_or_else(|| Unread::at(at, "refers to no schema of `components.schemas`"))
-}
-
-/// The object at `at`.
-pub fn object<'a>(value: Option<&'a Value>, at: &str) -> Result<&'a Map<String, Value>, Unread> {
-    value
-        .and_then(Value::as_object)
-        .ok_or_else(|| Unread::at(at, "is no object"))
 }
 
 /// Fails where `schema`, at `at`, holds a keyword that is none of `form`, [`BOUNDS`] and
