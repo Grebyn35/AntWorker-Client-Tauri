@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::model::{Schema, Shape};
+use super::model::{Named, Schema, Shape};
 use super::{Model, Unread};
 
 /// The fields that hold a secret, the session's tokens and the device tokens, by their names.
@@ -45,8 +45,10 @@ impl Sides {
     ///
     /// Fails on a schema that both a request's body and an answer reach, and that holds a field
     /// of [`SECRETS`] or [`DEVICE`], which would be the window's on one side and not on the
-    /// other, or that is closed ([`super::model::Named::closed`]), whose type refuses a field
-    /// more in a request and passes over one in an answer (ARCH-07).
+    /// other, that is closed ([`super::model::Named::closed`]), whose type refuses a field more
+    /// in a request and passes over one in an answer (ARCH-07), or that names no field and takes
+    /// any ([`takes_any`]), whose type holds each field in a request ([`Sides::holds_any`]) and
+    /// none in an answer.
     pub fn of(model: &Model) -> Result<Self, Unread> {
         let mut requests = BTreeSet::new();
         let mut answers = BTreeSet::new();
@@ -72,6 +74,8 @@ impl Sides {
                 "holds a field that the shell alone holds"
             } else if named.closed {
                 "takes no field that it doesn't name, which one type can't hold for both"
+            } else if takes_any(named) {
+                "names no field and takes any, which one type can't hold for both"
             } else {
                 continue;
             };
@@ -98,6 +102,20 @@ impl Sides {
     pub fn is_request(&self, schema: &str) -> bool {
         self.requests.contains(schema) && !self.answers.contains(schema)
     }
+
+    /// Whether the type of `named` holds each field that the window gives, as JSON: a schema
+    /// that names no field and takes any ([`takes_any`]), which the body of a request reaches
+    /// and no answer does (SHELL-020). The type of such a schema that an answer reaches holds no
+    /// field (ARCH-07).
+    pub fn holds_any(&self, named: &Named) -> bool {
+        takes_any(named) && self.is_request(&named.name)
+    }
+}
+
+/// Whether `named` is an object that names no field and takes any, as `{"type": "object"}` is:
+/// one of no `properties` that isn't closed ([`super::model::Named::closed`]).
+fn takes_any(named: &Named) -> bool {
+    matches!(&named.schema, Schema::Object(fields) if fields.is_empty()) && !named.closed
 }
 
 /// Adds to `reached` each schema of `model` that `shape` names, at any depth.

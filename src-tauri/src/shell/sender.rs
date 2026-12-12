@@ -32,9 +32,9 @@ use zeroize::Zeroizing;
 use super::device::Device;
 use super::failure::FailureKind;
 use super::log::Log;
-use crate::contract::Secret;
 use crate::contract::operations::{Method, OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
+use crate::contract::{FromObject, Secret};
 
 use answer::{Refusal, Unread};
 use device_tokens::DeviceTokens;
@@ -270,7 +270,7 @@ impl Sender {
 }
 
 /// Sends the operation of `request` to the API, as [`Sender`] does, and gives the window its
-/// answer, or its failure (ARCH-05).
+/// answer, or its failure (ARCH-05). Tauri reads `request` from an object alone ([`FromObject`]).
 ///
 /// # Errors
 ///
@@ -278,11 +278,11 @@ impl Sender {
 #[tauri::command]
 pub async fn send<R: Runtime>(
     app: AppHandle<R>,
-    request: OperationRequest,
+    request: FromObject<OperationRequest>,
 ) -> Result<OperationAnswer, SendFailure> {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
-    app.state::<Sender>().send(&request, &device, &log).await
+    app.state::<Sender>().send(&request.0, &device, &log).await
 }
 
 /// The operation that `request` names, and its parts as JSON: its `path`, `query`, `body` and

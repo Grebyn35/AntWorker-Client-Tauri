@@ -115,6 +115,32 @@ fn shell_021_a_field_that_the_operation_doesnt_take_in_its_body_path_or_query_se
 }
 
 #[test]
+fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    started.api.reply(
+        MEMBERS,
+        Reply::json(200, &json!({ "items": [], "next_cursor": null })),
+    );
+    let mut body = change_role("admin");
+    body["body"] = json!(["admin"]);
+    let mut path = change_role("admin");
+    path["path"] = json!([WORKSPACE, USER]);
+    let mut query = members();
+    query["query"] = json!([2]);
+    let whole =
+        json!([CHANGE_ROLE, { "workspace_id": WORKSPACE, "user_id": USER }, { "role": "admin" }]);
+
+    let sent: Vec<bool> = [body, path, query, whole]
+        .into_iter()
+        .map(|request| started.send(request).is_ok())
+        .collect();
+
+    assert_eq!(sent, [false; 4]);
+    assert!(started.api.requests().is_empty());
+}
+
+#[test]
 fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
     let started = started();
     started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));

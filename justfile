@@ -185,7 +185,7 @@ kit-check:
 # Takes the contract at the file, where one is given, as the copy, makes the types of both halves from the copy, and names what of it no area holds (ARCH-04).
 [group('generate')]
 contract *file:
-    {{ xtask }} contract {{ file }}
+    {{ xtask }} contract {{ if file == "" { "" } else { quote(file) } }}
 
 # Makes the app's icons again from src-tauri/icons/source.png, the picture that a product replaces.
 [group('generate')]

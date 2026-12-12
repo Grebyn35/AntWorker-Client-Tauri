@@ -133,3 +133,52 @@ fn arch_04_a_uuid_is_read_in_the_form_of_rfc_9562_alone() {
         assert!(module.contains(expected), "{expected}\n\n{module}");
     }
 }
+
+/// [`forms`] with two schemas that name no field and take any, `Batch`, the body of the request
+/// of `POST /v1/workspaces`, and `Nothing`, the body of its answer 201, and, where `both`, with
+/// `Batch` as the body of that answer too.
+fn any_objects(both: bool) -> String {
+    let answer = if both { "Batch" } else { "Nothing" };
+    forms()
+        .replacen(
+            r##""Timestamp": {"##,
+            r##""Batch": { "description": "Any.", "type": "object" }, "Nothing": { "type": "object" }, "Timestamp": {"##,
+            1,
+        )
+        .replacen(
+            r##""schema": { "$ref": "#/components/schemas/SignIn" }"##,
+            r##""schema": { "$ref": "#/components/schemas/Batch" }"##,
+            1,
+        )
+        .replacen(
+            r##""schema": { "$ref": "#/components/schemas/Given" }"##,
+            &format!(r##""schema": {{ "$ref": "#/components/schemas/{answer}" }}"##),
+            1,
+        )
+}
+
+#[test]
+fn arch_04_a_requests_object_of_no_field_that_takes_any_keeps_each_field_that_the_window_gives() {
+    let contract = any_objects(false);
+    let schemas = made_of(&contract, &format!("{RUST_DIR}schemas.rs"));
+    for expected in [
+        "/// The schema `Batch`.\n#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n#[serde(transparent)]\npub struct Batch(pub Fields<Json>);",
+        "/// The schema `Nothing`.\n#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\npub struct Nothing {}",
+    ] {
+        assert!(schemas.contains(expected), "{expected}\n\n{schemas}");
+    }
+    let window = made_of(&contract, &format!("{TYPESCRIPT_DIR}schemas.ts"));
+    for expected in [
+        "/** The schema `Batch`. */\nexport type Batch = Record<string, unknown>;",
+        "/** The schema `Nothing`. */\nexport type Nothing = Record<string, never>;",
+    ] {
+        assert!(window.contains(expected), "{expected}\n\n{window}");
+    }
+    let failed = files_of(&any_objects(true)).expect_err("one type can't be both");
+    assert_eq!(
+        failed.to_string(),
+        format!(
+            "{CONTRACT}: /components/schemas/Batch is a request's body and an answer's, and names no field and takes any, which one type can't hold for both"
+        )
+    );
+}

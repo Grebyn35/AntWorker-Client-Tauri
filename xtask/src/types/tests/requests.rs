@@ -57,9 +57,9 @@ fn arch_04_the_shells_requests_read_each_form() {
     let requests = made_of(&forms(), &format!("{RUST_DIR}requests.rs"));
     for expected in [
         "use serde::{Deserialize, Serialize};\n\nuse super::{Time, Uuid, from_json, schemas};",
-        "    /// `DELETE /v1/members/{id}`.\n    #[serde(rename = \"DELETE /v1/members/{id}\")]\n    DeleteV1MembersId {\n        /// The parameters of its path.\n        path: DeleteV1MembersIdPath,\n        /// The `etag` that its header `If-Match` carries.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        if_match: Option<String>,\n    },",
+        "    /// `DELETE /v1/members/{id}`.\n    #[serde(rename = \"DELETE /v1/members/{id}\")]\n    DeleteV1MembersId {\n        /// The parameters of its path.\n        #[serde(deserialize_with = \"super::object\")]\n        path: DeleteV1MembersIdPath,\n        /// The `etag` that its header `If-Match` carries.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        if_match: Option<String>,\n    },",
         "    GetV1Members {\n        /// The parameters of its query.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        query: Option<GetV1MembersQuery>,\n    },",
-        "    PostV1Workspaces {\n        /// Its body.\n        body: schemas::SignIn,\n    },",
+        "    PostV1Workspaces {\n        /// Its body.\n        #[serde(deserialize_with = \"super::object\")]\n        body: schemas::SignIn,\n    },",
         "pub struct DeleteV1MembersIdPath {\n    /// `id`.\n    pub id: schemas::MemberId,\n}",
         "    #[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub ids: Option<Vec<Uuid>>,",
         "    pub from: Option<Time>,",

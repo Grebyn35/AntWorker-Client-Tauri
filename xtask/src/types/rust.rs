@@ -2,6 +2,7 @@
 
 mod held;
 mod names;
+mod objects;
 mod paths;
 pub mod requests;
 mod texts;
@@ -51,6 +52,7 @@ pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
     let sides = Sides::of(model)?;
     Ok(vec![
         (format!("{DIR}mod.rs"), texts::MOD.to_owned()),
+        (format!("{DIR}objects.rs"), objects::OBJECTS.to_owned()),
         (format!("{DIR}schemas.rs"), schemas(model, &sides)?),
         (format!("{DIR}frames.rs"), paths::frames(&model.frames)),
         (
@@ -98,6 +100,15 @@ fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
         let mut inline = Vec::new();
         body.push('\n');
         match &named.schema {
+            Schema::Object(_) if sides.holds_any(named) => {
+                scalar(
+                    &mut body,
+                    &named.name,
+                    &doc,
+                    &Shape::Map(Box::new(Shape::Any)),
+                    &at,
+                )?;
+            }
             Schema::Object(fields) => {
                 let item = Item {
                     name: &named.name,

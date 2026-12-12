@@ -18,6 +18,7 @@ pub enum OperationRequest {
     #[serde(rename = "DELETE /v1/superadmin/workspaces/{workspace_id}")]
     DeleteV1SuperadminWorkspacesWorkspaceId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1SuperadminWorkspacesWorkspaceIdPath,
     },
     /// `DELETE /v1/users/me`.
@@ -35,12 +36,14 @@ pub enum OperationRequest {
     #[serde(rename = "DELETE /v1/users/me/files/{file_id}")]
     DeleteV1UsersMeFilesFileId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1UsersMeFilesFileIdPath,
     },
     /// `DELETE /v1/users/me/identities/{identity_id}`.
     #[serde(rename = "DELETE /v1/users/me/identities/{identity_id}")]
     DeleteV1UsersMeIdentitiesIdentityId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1UsersMeIdentitiesIdentityIdPath,
     },
     /// `DELETE /v1/users/me/second-factors/totp`.
@@ -56,36 +59,42 @@ pub enum OperationRequest {
     #[serde(rename = "DELETE /v1/users/me/sessions/{session_id}")]
     DeleteV1UsersMeSessionsSessionId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1UsersMeSessionsSessionIdPath,
     },
     /// `DELETE /v1/workspaces/{workspace_id}`.
     #[serde(rename = "DELETE /v1/workspaces/{workspace_id}")]
     DeleteV1WorkspacesWorkspaceId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1WorkspacesWorkspaceIdPath,
     },
     /// `DELETE /v1/workspaces/{workspace_id}/files/{file_id}`.
     #[serde(rename = "DELETE /v1/workspaces/{workspace_id}/files/{file_id}")]
     DeleteV1WorkspacesWorkspaceIdFilesFileId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1WorkspacesWorkspaceIdFilesFileIdPath,
     },
     /// `DELETE /v1/workspaces/{workspace_id}/invitations/{invitation_id}`.
     #[serde(rename = "DELETE /v1/workspaces/{workspace_id}/invitations/{invitation_id}")]
     DeleteV1WorkspacesWorkspaceIdInvitationsInvitationId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1WorkspacesWorkspaceIdInvitationsInvitationIdPath,
     },
     /// `DELETE /v1/workspaces/{workspace_id}/members/{user_id}`.
     #[serde(rename = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}")]
     DeleteV1WorkspacesWorkspaceIdMembersUserId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1WorkspacesWorkspaceIdMembersUserIdPath,
     },
     /// `DELETE /v1/workspaces/{workspace_id}/picture`.
     #[serde(rename = "DELETE /v1/workspaces/{workspace_id}/picture")]
     DeleteV1WorkspacesWorkspaceIdPicture {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: DeleteV1WorkspacesWorkspaceIdPicturePath,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -126,6 +135,7 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/users/me/exports/{export_id}")]
     GetV1UsersMeExportsExportId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1UsersMeExportsExportIdPath,
     },
     /// `GET /v1/users/me/files`.
@@ -140,6 +150,7 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/users/me/files/{file_id}")]
     GetV1UsersMeFilesFileId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1UsersMeFilesFileIdPath,
     },
     /// `GET /v1/users/me/identities`.
@@ -188,12 +199,14 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/workspaces/{workspace_id}")]
     GetV1WorkspacesWorkspaceId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdPath,
     },
     /// `GET /v1/workspaces/{workspace_id}/audit-entries`.
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/audit-entries")]
     GetV1WorkspacesWorkspaceIdAuditEntries {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdAuditEntriesPath,
         /// The parameters of its query.
         #[serde(default, deserialize_with = "super::some")]
@@ -204,6 +217,7 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/files")]
     GetV1WorkspacesWorkspaceIdFiles {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdFilesPath,
         /// The parameters of its query.
         #[serde(default, deserialize_with = "super::some")]
@@ -214,12 +228,14 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/files/{file_id}")]
     GetV1WorkspacesWorkspaceIdFilesFileId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdFilesFileIdPath,
     },
     /// `GET /v1/workspaces/{workspace_id}/invitations`.
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/invitations")]
     GetV1WorkspacesWorkspaceIdInvitations {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdInvitationsPath,
         /// The parameters of its query.
         #[serde(default, deserialize_with = "super::some")]
@@ -230,12 +246,14 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/invitations/{invitation_id}")]
     GetV1WorkspacesWorkspaceIdInvitationsInvitationId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdInvitationsInvitationIdPath,
     },
     /// `GET /v1/workspaces/{workspace_id}/members`.
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/members")]
     GetV1WorkspacesWorkspaceIdMembers {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdMembersPath,
         /// The parameters of its query.
         #[serde(default, deserialize_with = "super::some")]
@@ -246,12 +264,14 @@ pub enum OperationRequest {
     #[serde(rename = "GET /v1/workspaces/{workspace_id}/members/{user_id}")]
     GetV1WorkspacesWorkspaceIdMembersUserId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: GetV1WorkspacesWorkspaceIdMembersUserIdPath,
     },
     /// `PATCH /v1/users/me`.
     #[serde(rename = "PATCH /v1/users/me")]
     PatchV1UsersMe {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::UserRenameRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -262,8 +282,10 @@ pub enum OperationRequest {
     #[serde(rename = "PATCH /v1/workspaces/{workspace_id}")]
     PatchV1WorkspacesWorkspaceId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PatchV1WorkspacesWorkspaceIdPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::RenameRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -274,8 +296,10 @@ pub enum OperationRequest {
     #[serde(rename = "PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}")]
     PatchV1WorkspacesWorkspaceIdInvitationsInvitationId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PatchV1WorkspacesWorkspaceIdInvitationsInvitationIdPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ChangeInvitationRoleRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -286,8 +310,10 @@ pub enum OperationRequest {
     #[serde(rename = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}")]
     PatchV1WorkspacesWorkspaceIdMembersUserId {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PatchV1WorkspacesWorkspaceIdMembersUserIdPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ChangeRoleRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -298,68 +324,80 @@ pub enum OperationRequest {
     #[serde(rename = "POST /v1/password-resets")]
     PostV1PasswordResets {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ResetRequest,
     },
     /// `POST /v1/password-resets/confirm`.
     #[serde(rename = "POST /v1/password-resets/confirm")]
     PostV1PasswordResetsConfirm {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ResetConfirmationRequest,
     },
     /// `POST /v1/sessions`.
     #[serde(rename = "POST /v1/sessions")]
     PostV1Sessions {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::SignInRequest,
     },
     /// `POST /v1/sessions/provider`.
     #[serde(rename = "POST /v1/sessions/provider")]
     PostV1SessionsProvider {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ProviderSignInRequest,
     },
     /// `POST /v1/sessions/refresh`.
     #[serde(rename = "POST /v1/sessions/refresh")]
     PostV1SessionsRefresh {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::RefreshRequest,
     },
     /// `POST /v1/sessions/second-factor`.
     #[serde(rename = "POST /v1/sessions/second-factor")]
     PostV1SessionsSecondFactor {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::CompletionRequest,
     },
     /// `POST /v1/superadmin/workspaces`.
     #[serde(rename = "POST /v1/superadmin/workspaces")]
     PostV1SuperadminWorkspaces {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::CreateOwnRequest,
     },
     /// `POST /v1/superadmin/workspaces/{workspace_id}/transfer`.
     #[serde(rename = "POST /v1/superadmin/workspaces/{workspace_id}/transfer")]
     PostV1SuperadminWorkspacesWorkspaceIdTransfer {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1SuperadminWorkspacesWorkspaceIdTransferPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::TransferAnyRequest,
     },
     /// `POST /v1/users`.
     #[serde(rename = "POST /v1/users")]
     PostV1Users {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::RegistrationRequest,
     },
     /// `POST /v1/users/me/email/change`.
     #[serde(rename = "POST /v1/users/me/email/change")]
     PostV1UsersMeEmailChange {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ChangeRequest,
     },
     /// `POST /v1/users/me/email/change/confirm`.
     #[serde(rename = "POST /v1/users/me/email/change/confirm")]
     PostV1UsersMeEmailChangeConfirm {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ChangeConfirmationRequest,
     },
     /// `POST /v1/users/me/email/verification`.
@@ -369,6 +407,7 @@ pub enum OperationRequest {
     #[serde(rename = "POST /v1/users/me/email/verification/confirm")]
     PostV1UsersMeEmailVerificationConfirm {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ConfirmationRequest,
     },
     /// `POST /v1/users/me/exports`.
@@ -378,30 +417,35 @@ pub enum OperationRequest {
     #[serde(rename = "POST /v1/users/me/identities/password")]
     PostV1UsersMeIdentitiesPassword {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::AddPasswordRequest,
     },
     /// `POST /v1/users/me/identities/provider`.
     #[serde(rename = "POST /v1/users/me/identities/provider")]
     PostV1UsersMeIdentitiesProvider {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ProviderLinkRequest,
     },
     /// `POST /v1/users/me/invitations/{invitation_id}/accept`.
     #[serde(rename = "POST /v1/users/me/invitations/{invitation_id}/accept")]
     PostV1UsersMeInvitationsInvitationIdAccept {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1UsersMeInvitationsInvitationIdAcceptPath,
     },
     /// `POST /v1/users/me/invitations/{invitation_id}/decline`.
     #[serde(rename = "POST /v1/users/me/invitations/{invitation_id}/decline")]
     PostV1UsersMeInvitationsInvitationIdDecline {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1UsersMeInvitationsInvitationIdDeclinePath,
     },
     /// `POST /v1/users/me/password/change`.
     #[serde(rename = "POST /v1/users/me/password/change")]
     PostV1UsersMePasswordChange {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::PasswordChangeRequest,
     },
     /// `POST /v1/users/me/second-factors/recovery-codes`.
@@ -414,38 +458,45 @@ pub enum OperationRequest {
     #[serde(rename = "POST /v1/users/me/second-factors/totp/setup/confirm")]
     PostV1UsersMeSecondFactorsTotpSetupConfirm {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::SetupConfirmationRequest,
     },
     /// `POST /v1/users/me/sessions/current/reauthenticate`.
     #[serde(rename = "POST /v1/users/me/sessions/current/reauthenticate")]
     PostV1UsersMeSessionsCurrentReauthenticate {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ReauthenticationRequest,
     },
     /// `POST /v1/users/me/sessions/current/reauthenticate/provider`.
     #[serde(rename = "POST /v1/users/me/sessions/current/reauthenticate/provider")]
     PostV1UsersMeSessionsCurrentReauthenticateProvider {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::ProviderReauthenticationRequest,
     },
     /// `POST /v1/users/me/terms/accept`.
     #[serde(rename = "POST /v1/users/me/terms/accept")]
     PostV1UsersMeTermsAccept {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::TermsAcceptanceRequest,
     },
     /// `POST /v1/workspaces`.
     #[serde(rename = "POST /v1/workspaces")]
     PostV1Workspaces {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::CreateRequest,
     },
     /// `POST /v1/workspaces/{workspace_id}/invitations`.
     #[serde(rename = "POST /v1/workspaces/{workspace_id}/invitations")]
     PostV1WorkspacesWorkspaceIdInvitations {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1WorkspacesWorkspaceIdInvitationsPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::InviteRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]
@@ -456,26 +507,31 @@ pub enum OperationRequest {
     #[serde(rename = "POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend")]
     PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResend {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResendPath,
     },
     /// `POST /v1/workspaces/{workspace_id}/leave`.
     #[serde(rename = "POST /v1/workspaces/{workspace_id}/leave")]
     PostV1WorkspacesWorkspaceIdLeave {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1WorkspacesWorkspaceIdLeavePath,
     },
     /// `POST /v1/workspaces/{workspace_id}/transfer`.
     #[serde(rename = "POST /v1/workspaces/{workspace_id}/transfer")]
     PostV1WorkspacesWorkspaceIdTransfer {
         /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
         path: PostV1WorkspacesWorkspaceIdTransferPath,
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::TransferRequest,
     },
     /// `PUT /v1/users/me/telemetry-consent`.
     #[serde(rename = "PUT /v1/users/me/telemetry-consent")]
     PutV1UsersMeTelemetryConsent {
         /// Its body.
+        #[serde(deserialize_with = "super::object")]
         body: schemas::TelemetryConsentRequest,
         /// The `etag` that its header `If-Match` carries.
         #[serde(default, deserialize_with = "super::some")]

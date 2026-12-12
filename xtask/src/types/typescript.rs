@@ -65,6 +65,10 @@ export interface List<T> {
         let name = &named.name;
         text.push('\n');
         match &named.schema {
+            Schema::Object(_) if sides.holds_any(named) => {
+                let kind = kind(&Shape::Map(Box::new(Shape::Any)), "", name, &at)?;
+                alias(&mut text, name, &format!("The schema `{name}`."), &[kind]);
+            }
             Schema::Object(fields) => {
                 let held: Vec<Field> = fields
                     .iter()

@@ -88,6 +88,12 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
     Ok(format!("{HEAD}{}{items}", imports(&items)))
 }
 
+/// The attribute of the parameters of a request's path or query, and of its body, where the
+/// request requires them, which reads each from an object alone, as `object` in `objects.rs` says:
+/// a parameter of the query that the request doesn't require is read through `some`, which reads
+/// it so too.
+const OBJECT: &str = "#[serde(deserialize_with = \"super::object\")]";
+
 /// The variant of `OperationRequest` of `operation`, which writes into `types` the types of its
 /// path's and its query's parameters.
 fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<String, Unread> {
@@ -115,7 +121,9 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
         parameters(types, &item, &fields, sides)?;
         let doc = format!("        /// The parameters of its {what}.\n");
         if place == Place::Path || fields.iter().any(|field| field.required) {
-            members.push_str(&format!("{doc}        {what}: {name}{suffix},\n"));
+            members.push_str(&format!(
+                "{doc}        {OBJECT}\n        {what}: {name}{suffix},\n"
+            ));
         } else {
             members.push_str(&format!(
                 "{doc}        {absent}\n        {what}: Option<{name}{suffix}>,\n"
@@ -124,7 +132,9 @@ fn request(operation: &Operation, sides: &Sides, types: &mut String) -> Result<S
     }
     if let Some((_, shape)) = operation.body.as_ref().and_then(|body| body.json.as_ref()) {
         let kind = kind(shape, "schemas::", "", &mut Vec::new());
-        members.push_str(&format!("        /// Its body.\n        body: {kind},\n"));
+        members.push_str(&format!(
+            "        /// Its body.\n        {OBJECT}\n        body: {kind},\n"
+        ));
     }
     if operation
         .parameters
