@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, RESET, SIGN_OUT, WORKSPACE, answer, create, joined, keys, overloaded, refusal, refused,
-    reset, send_in, started, workspace,
+    CREATE, RESET, SIGN_OUT, WORKSPACE, answer, create, joined, keys, overloaded, plain, refusal,
+    refused, reset, send_in, started, workspace,
 };
 
 const INVITE: &str = "POST /v1/workspaces/{workspace_id}/invitations";
@@ -258,7 +258,7 @@ fn shell_038_the_end_of_the_session_takes_out_each_key() {
         started.send(create("Acme")),
         started.send(invite(WORKSPACE, "\"1\"")),
     ];
-    let signed_out = started.send(json!({ "operation": SIGN_OUT }));
+    let signed_out = started.send(plain(SIGN_OUT));
     let after = [
         started.send(create("Acme")),
         started.send(invite(WORKSPACE, "\"1\"")),

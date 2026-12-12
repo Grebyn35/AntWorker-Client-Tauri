@@ -15,6 +15,9 @@ use serde::de::{
     Visitor,
 };
 use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+use super::{Fields, Json};
 
 /// Reads `body`, the body of an answer of the API, as the JSON of a `T`, each of whose structs is
 /// an object of the JSON ([`Objects`]).
@@ -27,6 +30,25 @@ pub(crate) fn from_json<T: DeserializeOwned>(body: &[u8]) -> serde_json::Result<
     let value = T::deserialize(Objects(&mut read))?;
     read.end()?;
     Ok(value)
+}
+
+/// Reads a union of the copy from `deserializer`, as `read`, the reader that serde makes of the
+/// union, reads it from the object that `deserializer` gives: from an object alone, which names no
+/// field twice, where serde's reader of a union takes a list too, whose first value it takes for
+/// the tag.
+pub(super) fn union<'de, D, T>(
+    deserializer: D,
+    read: fn(Value) -> serde_json::Result<T>,
+) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let Fields(fields) = Fields::<Json>::deserialize(deserializer)?;
+    let object = fields
+        .into_iter()
+        .map(|(name, Json(value))| (name, value))
+        .collect();
+    read(Value::Object(object)).map_err(Error::custom)
 }
 
 /// Reads a `T` from `deserializer` through [`Objects`], as each field of a variant of the window's
@@ -70,7 +92,7 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for FromObjectVisitor<T> {
 /// What reads a value as `D` reads it, but a struct from an object alone, at every depth. It
 /// wraps each visitor, access and seed that it hands on, so that what they read is read through it
 /// too. A union of the copy, which serde reads from what it holds of the value apart from the
-/// deserializer, is read without it, but for a field that reads its value through [`object`].
+/// deserializer, reads each member through [`object`], and itself through [`union`].
 struct Objects<D>(D);
 
 /// Each method of `Deserializer` that takes a visitor alone, which [`Objects`] hands on wrapped.

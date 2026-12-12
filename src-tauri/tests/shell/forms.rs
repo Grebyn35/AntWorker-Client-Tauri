@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CHANGE_ROLE, MEMBERS, USER, WORKSPACE, change_role, empty_page, member, members, page, started,
+    CHANGE_ROLE, MEMBERS, USER, WORKSPACE, answer, change_role, empty_page, member, members, page,
+    started,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -67,26 +68,24 @@ fn shell_020_an_answer_gives_the_window_its_etag_where_the_copy_documents_one() 
         .reply(MEMBERS, Reply::json(200, &page()).header("ETag", "\"8\""));
     let undocumented = started.send(members());
 
-    let answer = |etag: Option<&str>| {
-        let mut answer = json!({ "operation": CHANGE_ROLE, "status": 200, "body": member() });
-        if let Some(etag) = etag {
-            answer["etag"] = json!(etag);
-        }
-        Ok(answer)
+    let with_etag = |etag: Option<&str>| {
+        answer(CHANGE_ROLE, 200, &member()).map(|mut answered| {
+            if let Some(etag) = etag {
+                answered["etag"] = json!(etag);
+            }
+            answered
+        })
     };
     assert_eq!(
         answers,
         [
-            answer(Some("\"8\"")),
-            answer(Some("W/\"8\"")),
-            answer(Some("\"\"")),
-            answer(None)
+            with_etag(Some("\"8\"")),
+            with_etag(Some("W/\"8\"")),
+            with_etag(Some("\"\"")),
+            with_etag(None)
         ]
     );
-    assert_eq!(
-        undocumented,
-        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }))
-    );
+    assert_eq!(undocumented, answer(MEMBERS, 200, &page()));
 }
 
 #[test]
@@ -193,7 +192,7 @@ fn shell_023_an_etag_which_the_copy_doesnt_document_for_the_status_is_passed_ove
         answers.push(started.send(members()));
     }
 
-    let passed_over = Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }));
+    let passed_over = answer(MEMBERS, 200, &page());
     assert_eq!(answers, vec![passed_over; 9]);
 }
 

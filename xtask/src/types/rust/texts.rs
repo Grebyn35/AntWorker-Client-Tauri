@@ -21,14 +21,15 @@ pub mod operations;
 pub mod requests;
 pub mod schemas;
 
-use objects::object;
 pub(crate) use objects::{FromObject, from_json};
+use objects::{object, union};
 
 /// A secret: a session's token or a device token, which a field of the copy's `access_token`,
 /// `refresh_token`, `device_token` or `device_tokens` holds (SEC-01). It prints as `Secret`, and
-/// clears its memory when it is dropped. It has no `Serialize`: a type that holds one writes it
-/// through `expose` alone, which only the body of a request that the shell sends the API names,
-/// and never into what the shell gives the window (SEC-02).
+/// clears its memory when it is dropped. It has no `Serialize`: of the types that `just contract`
+/// makes, only that of a request's body writes one, through `expose`, and none writes one into
+/// what the shell gives the window (SEC-02). The shell's own code writes it through
+/// [`Secret::text`].
 #[derive(Clone)]
 pub struct Secret(Zeroizing<String>);
 
@@ -87,6 +88,36 @@ impl Exposed for Option<Vec<Secret>> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Time(#[serde(with = "time::serde::rfc3339")] pub OffsetDateTime);
+
+/// An integer of the `format` `int32` whose `minimum` is 0 or more: from 0 to `i32::MAX`, as the
+/// format bounds it, where a `u32` would read past it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct NonNegative32(pub u32);
+
+impl<'de> Deserialize<'de> for NonNegative32 {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = i32::deserialize(deserializer)?;
+        u32::try_from(value)
+            .map(Self)
+            .map_err(|_| D::Error::custom("an integer less than 0"))
+    }
+}
+
+/// An integer of the `format` `int64`, or of no `format`, whose `minimum` is 0 or more: from 0 to
+/// `i64::MAX`, as the format bounds it, where a `u64` would read past it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct NonNegative64(pub u64);
+
+impl<'de> Deserialize<'de> for NonNegative64 {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = i64::deserialize(deserializer)?;
+        u64::try_from(value)
+            .map(Self)
+            .map_err(|_| D::Error::custom("an integer less than 0"))
+    }
+}
 
 /// A text of the `format` `uuid`, which reads only the form that RFC 9562 gives a UUID's text: 32
 /// hexadecimal digits in groups of 8, 4, 4, 4 and 12, apart by hyphens. `uuid::Uuid` reads the

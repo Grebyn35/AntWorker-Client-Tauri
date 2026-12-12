@@ -1,9 +1,9 @@
-//! A request of which the shell can't make a try: here, one whose `If-Match` holds a line feed,
-//! which no header can hold.
+//! A request of which the shell can't make a try: one whose `If-Match` holds a line feed, which no
+//! header can hold, and one to an address that can hold no path.
 
 use serde_json::{Value, json};
 
-use crate::support::{Started, started};
+use crate::support::{Start, Started, members, quiet, start, started, wait_for_start};
 
 /// The removal of the person's picture: an operation of the method `DELETE`, which a further try
 /// of would do what the first did, and which takes `If-Match`.
@@ -62,4 +62,21 @@ fn shell_036_a_try_that_the_shell_cant_make_is_not_tried_again() {
     let tries = lines.iter().filter(|line| line["try"].is_string());
     assert_eq!(tries.count(), 1);
     assert_eq!(started.device.waits(), 0);
+}
+
+#[test]
+fn shell_024_a_try_to_an_address_that_can_hold_no_path_ends_the_request_with_no_answer() {
+    let started = start(Start {
+        api_address: Some("data:,api"),
+        ..quiet()
+    });
+    wait_for_start(&started);
+
+    let (ended, waits) = started.send_through_waits(members(), 0);
+
+    assert_eq!(ended, Err(json!({ "kind": "no_answer" })));
+    assert!(waits.is_empty());
+    assert!(started.api.requests().is_empty());
+    let line = started.wait_for_line("request.unsent");
+    assert_eq!(line["kind"], "Address");
 }

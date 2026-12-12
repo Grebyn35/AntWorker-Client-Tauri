@@ -54,7 +54,11 @@ pub fn parameters(operation: &Value, path: &str, at: &str) -> Result<Vec<Paramet
             Some("header") => Place::Header,
             _ => return Err(unread("is in none of the path, the query and a header")),
         };
-        let required = parameter.get("required") == Some(&Value::Bool(true));
+        let required = match parameter.get("required") {
+            None => false,
+            Some(Value::Bool(required)) => *required,
+            Some(_) => return Err(unread("has a `required` that is no boolean")),
+        };
         let shape = model::shape(
             parameter.get("schema").unwrap_or(&Value::Null),
             &format!("{parameter_at}/schema"),

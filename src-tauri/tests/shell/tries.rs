@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use test_support::{Reply, TRACE_ID};
+use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, WORKSPACE, answer, create, empty_page, joined,
-    members, overloaded, refusal, refused, reset, send_in, started, started_with_no_api, workspace,
+    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, USER, answer, change_role, create, empty_page,
+    joined, members, overloaded, refusal, refused, remove, reset, send_in, started,
+    started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
@@ -73,8 +74,6 @@ fn shell_036_a_try_of_any_operation_that_reaches_no_api_is_tried_again() {
 
 #[test]
 fn shell_036_a_try_of_get_put_delete_or_a_keyed_operation_that_got_no_answer_is_tried_again() {
-    let remove =
-        json!({ "operation": REMOVE, "path": { "workspace_id": WORKSPACE, "user_id": WORKSPACE } });
     let consent = json!({ "operation": CONSENT, "body": { "consented": true } });
     let cases = [
         (
@@ -91,7 +90,7 @@ fn shell_036_a_try_of_get_put_delete_or_a_keyed_operation_that_got_no_answer_is_
             200,
             json!({ "consented": true }),
         ),
-        (REMOVE, remove, Reply::empty(204), 204, Value::Null),
+        (REMOVE, remove(USER), Reply::empty(204), 204, Value::Null),
         (
             CREATE,
             create("Acme"),
@@ -113,12 +112,7 @@ fn shell_036_a_try_of_get_put_delete_or_a_keyed_operation_that_got_no_answer_is_
 
 #[test]
 fn shell_036_a_try_of_post_or_patch_without_a_key_that_got_no_answer_ends_the_request() {
-    let change_role = json!({
-        "operation": CHANGE_ROLE,
-        "path": { "workspace_id": WORKSPACE, "user_id": WORKSPACE },
-        "body": { "role": "admin" },
-    });
-    for (operation, request) in [(RESET, reset()), (CHANGE_ROLE, change_role)] {
+    for (operation, request) in [(RESET, reset()), (CHANGE_ROLE, change_role("admin"))] {
         let started = started();
         started.api.reply(operation, Reply::closed());
 
@@ -171,11 +165,10 @@ fn shell_036_a_try_timed_out_of_a_post_without_a_key_ends_the_request() {
 fn shell_036_a_refusal_that_the_copy_doesnt_document_for_the_operation_ends_the_request() {
     let started = started();
     let problem = |status: u16, code: &str| {
-        let body = json!({ "type": "/", "title": "T", "status": status, "code": code, "trace_id": TRACE_ID });
         Reply::undocumented(
             status,
             "application/problem+json",
-            body.to_string().into_bytes(),
+            problem_body(status, code).to_string().into_bytes(),
         )
     };
     started

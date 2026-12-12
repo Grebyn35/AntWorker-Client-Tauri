@@ -16,8 +16,8 @@ pub const SECRETS: [&str; 4] = [
     "device_tokens",
 ];
 
-/// The fields of a request's body that the sender adds, by their names: the device's ID and its
-/// name. The window's request lacks them.
+/// The fields of a request's body that the sender adds, by their names: the installation's ID and
+/// the device's name. The window's request lacks them.
 pub const DEVICE: [&str; 2] = ["device_id", "device_name"];
 
 /// What a field is to the window.

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
-use super::{Fields, Json, Secret, Uuid};
+use super::{Fields, Json, NonNegative32, NonNegative64, Secret, Uuid};
 
 /// A page of a list: each schema of the copy whose name starts with `List_`, of the schema that
 /// the rest of its name names.
@@ -117,205 +117,284 @@ pub struct AppResponse {
     pub last_used_at: Timestamp,
 }
 
-/// The schema `AuditEntry`, by the value of its field `action`.
+/// The schema `AuditEntry`, by the value of its field `action`. It is read from an object alone
+/// (`union` of `objects.rs`), and each member through `object`, where serde reads a union from a
+/// list too.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "action")]
+#[serde(remote = "Self", tag = "action")]
 pub enum AuditEntry {
     /// `access.denied`.
     #[serde(rename = "access.denied")]
+    #[serde(deserialize_with = "super::object")]
     AccessDenied(AccessDeniedEntry),
     /// `avatar.copied`.
     #[serde(rename = "avatar.copied")]
+    #[serde(deserialize_with = "super::object")]
     AvatarCopied(AvatarCopiedEntry),
     /// `avatar.deleted`.
     #[serde(rename = "avatar.deleted")]
+    #[serde(deserialize_with = "super::object")]
     AvatarDeleted(AvatarDeletedEntry),
     /// `avatar.uploaded`.
     #[serde(rename = "avatar.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     AvatarUploaded(AvatarUploadedEntry),
     /// `device_token.issued`.
     #[serde(rename = "device_token.issued")]
+    #[serde(deserialize_with = "super::object")]
     DeviceTokenIssued(DeviceTokenIssuedEntry),
     /// `email.changed`.
     #[serde(rename = "email.changed")]
+    #[serde(deserialize_with = "super::object")]
     EmailChanged(EmailChangedEntry),
     /// `email.verified`.
     #[serde(rename = "email.verified")]
+    #[serde(deserialize_with = "super::object")]
     EmailVerified(EmailVerifiedEntry),
     /// `email_change_code.issued`.
     #[serde(rename = "email_change_code.issued")]
+    #[serde(deserialize_with = "super::object")]
     EmailChangeCodeIssued(EmailChangeCodeIssuedEntry),
     /// `export.completed`.
     #[serde(rename = "export.completed")]
+    #[serde(deserialize_with = "super::object")]
     ExportCompleted(ExportCompletedEntry),
     /// `export.downloaded`.
     #[serde(rename = "export.downloaded")]
+    #[serde(deserialize_with = "super::object")]
     ExportDownloaded(ExportDownloadedEntry),
     /// `export.failed`.
     #[serde(rename = "export.failed")]
+    #[serde(deserialize_with = "super::object")]
     ExportFailed(ExportFailedEntry),
     /// `export.requested`.
     #[serde(rename = "export.requested")]
+    #[serde(deserialize_with = "super::object")]
     ExportRequested(ExportRequestedEntry),
     /// `file.deleted`.
     #[serde(rename = "file.deleted")]
+    #[serde(deserialize_with = "super::object")]
     FileDeleted(FileDeletedEntry),
     /// `file.uploaded`.
     #[serde(rename = "file.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     FileUploaded(FileUploadedEntry),
     /// `identity.check_failed`.
     #[serde(rename = "identity.check_failed")]
+    #[serde(deserialize_with = "super::object")]
     IdentityCheckFailed(IdentityCheckFailedEntry),
     /// `invitation.accepted`.
     #[serde(rename = "invitation.accepted")]
+    #[serde(deserialize_with = "super::object")]
     InvitationAccepted(InvitationAcceptedEntry),
     /// `invitation.cancelled`.
     #[serde(rename = "invitation.cancelled")]
+    #[serde(deserialize_with = "super::object")]
     InvitationCancelled(InvitationCancelledEntry),
     /// `invitation.created`.
     #[serde(rename = "invitation.created")]
+    #[serde(deserialize_with = "super::object")]
     InvitationCreated(InvitationCreatedEntry),
     /// `invitation.declined`.
     #[serde(rename = "invitation.declined")]
+    #[serde(deserialize_with = "super::object")]
     InvitationDeclined(InvitationDeclinedEntry),
     /// `invitation.resent`.
     #[serde(rename = "invitation.resent")]
+    #[serde(deserialize_with = "super::object")]
     InvitationResent(InvitationResentEntry),
     /// `invitation.role_changed`.
     #[serde(rename = "invitation.role_changed")]
+    #[serde(deserialize_with = "super::object")]
     InvitationRoleChanged(InvitationRoleChangedEntry),
     /// `invitation.updated`.
     #[serde(rename = "invitation.updated")]
+    #[serde(deserialize_with = "super::object")]
     InvitationUpdated(InvitationUpdatedEntry),
     /// `member.left`.
     #[serde(rename = "member.left")]
+    #[serde(deserialize_with = "super::object")]
     MemberLeft(MemberLeftEntry),
     /// `member.removed`.
     #[serde(rename = "member.removed")]
+    #[serde(deserialize_with = "super::object")]
     MemberRemoved(MemberRemovedEntry),
     /// `member.role_changed`.
     #[serde(rename = "member.role_changed")]
+    #[serde(deserialize_with = "super::object")]
     MemberRoleChanged(MemberRoleChangedEntry),
     /// `password.added`.
     #[serde(rename = "password.added")]
+    #[serde(deserialize_with = "super::object")]
     PasswordAdded(PasswordAddedEntry),
     /// `password.changed`.
     #[serde(rename = "password.changed")]
+    #[serde(deserialize_with = "super::object")]
     PasswordChanged(PasswordChangedEntry),
     /// `password.check_failed`.
     #[serde(rename = "password.check_failed")]
+    #[serde(deserialize_with = "super::object")]
     PasswordCheckFailed(PasswordCheckFailedEntry),
     /// `password.rehashed`.
     #[serde(rename = "password.rehashed")]
+    #[serde(deserialize_with = "super::object")]
     PasswordRehashed(PasswordRehashedEntry),
     /// `password.removed`.
     #[serde(rename = "password.removed")]
+    #[serde(deserialize_with = "super::object")]
     PasswordRemoved(PasswordRemovedEntry),
     /// `password.reset`.
     #[serde(rename = "password.reset")]
+    #[serde(deserialize_with = "super::object")]
     PasswordReset(PasswordResetEntry),
     /// `password_reset.failed`.
     #[serde(rename = "password_reset.failed")]
+    #[serde(deserialize_with = "super::object")]
     PasswordResetFailed(PasswordResetFailedEntry),
     /// `password_reset_code.issued`.
     #[serde(rename = "password_reset_code.issued")]
+    #[serde(deserialize_with = "super::object")]
     PasswordResetCodeIssued(PasswordResetCodeIssuedEntry),
     /// `picture.deleted`.
     #[serde(rename = "picture.deleted")]
+    #[serde(deserialize_with = "super::object")]
     PictureDeleted(PictureDeletedEntry),
     /// `picture.uploaded`.
     #[serde(rename = "picture.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     PictureUploaded(PictureUploadedEntry),
     /// `provider.linked`.
     #[serde(rename = "provider.linked")]
+    #[serde(deserialize_with = "super::object")]
     ProviderLinked(ProviderLinkedEntry),
     /// `provider.unlinked`.
     #[serde(rename = "provider.unlinked")]
+    #[serde(deserialize_with = "super::object")]
     ProviderUnlinked(ProviderUnlinkedEntry),
     /// `recovery_code.used`.
     #[serde(rename = "recovery_code.used")]
+    #[serde(deserialize_with = "super::object")]
     RecoveryCodeUsed(RecoveryCodeUsedEntry),
     /// `recovery_codes.issued`.
     #[serde(rename = "recovery_codes.issued")]
+    #[serde(deserialize_with = "super::object")]
     RecoveryCodesIssued(RecoveryCodesIssuedEntry),
     /// `second_factor.check_failed`.
     #[serde(rename = "second_factor.check_failed")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorCheckFailed(SecondFactorCheckFailedEntry),
     /// `second_factor.enabled`.
     #[serde(rename = "second_factor.enabled")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorEnabled(SecondFactorEnabledEntry),
     /// `second_factor.removed`.
     #[serde(rename = "second_factor.removed")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorRemoved(SecondFactorRemovedEntry),
     /// `second_factor.setup_started`.
     #[serde(rename = "second_factor.setup_started")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorSetupStarted(SecondFactorSetupStartedEntry),
     /// `session.created`.
     #[serde(rename = "session.created")]
+    #[serde(deserialize_with = "super::object")]
     SessionCreated(SessionCreatedEntry),
     /// `session.ended`.
     #[serde(rename = "session.ended")]
+    #[serde(deserialize_with = "super::object")]
     SessionEnded(SessionEndedEntry),
     /// `session.reauthenticated`.
     #[serde(rename = "session.reauthenticated")]
+    #[serde(deserialize_with = "super::object")]
     SessionReauthenticated(SessionReauthenticatedEntry),
     /// `session.refreshed`.
     #[serde(rename = "session.refreshed")]
+    #[serde(deserialize_with = "super::object")]
     SessionRefreshed(SessionRefreshedEntry),
     /// `session.reuse_detected`.
     #[serde(rename = "session.reuse_detected")]
+    #[serde(deserialize_with = "super::object")]
     SessionReuseDetected(SessionReuseDetectedEntry),
     /// `sign_in.challenged`.
     #[serde(rename = "sign_in.challenged")]
+    #[serde(deserialize_with = "super::object")]
     SignInChallenged(SignInChallengedEntry),
     /// `sign_in.failed`.
     #[serde(rename = "sign_in.failed")]
+    #[serde(deserialize_with = "super::object")]
     SignInFailed(SignInFailedEntry),
     /// `superadmin.added`.
     #[serde(rename = "superadmin.added")]
+    #[serde(deserialize_with = "super::object")]
     SuperadminAdded(SuperadminAddedEntry),
     /// `superadmin.removed`.
     #[serde(rename = "superadmin.removed")]
+    #[serde(deserialize_with = "super::object")]
     SuperadminRemoved(SuperadminRemovedEntry),
     /// `telemetry_consent.updated`.
     #[serde(rename = "telemetry_consent.updated")]
+    #[serde(deserialize_with = "super::object")]
     TelemetryConsentUpdated(TelemetryConsentUpdatedEntry),
     /// `terms.accepted`.
     #[serde(rename = "terms.accepted")]
+    #[serde(deserialize_with = "super::object")]
     TermsAccepted(TermsAcceptedEntry),
     /// `user.created`.
     #[serde(rename = "user.created")]
+    #[serde(deserialize_with = "super::object")]
     UserCreated(UserCreatedEntry),
     /// `user.registered`.
     #[serde(rename = "user.registered")]
+    #[serde(deserialize_with = "super::object")]
     UserRegistered(UserRegisteredEntry),
     /// `user.renamed`.
     #[serde(rename = "user.renamed")]
+    #[serde(deserialize_with = "super::object")]
     UserRenamed(UserRenamedEntry),
     /// `user_file.deleted`.
     #[serde(rename = "user_file.deleted")]
+    #[serde(deserialize_with = "super::object")]
     UserFileDeleted(UserFileDeletedEntry),
     /// `user_file.uploaded`.
     #[serde(rename = "user_file.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     UserFileUploaded(UserFileUploadedEntry),
     /// `verification_code.check_failed`.
     #[serde(rename = "verification_code.check_failed")]
+    #[serde(deserialize_with = "super::object")]
     VerificationCodeCheckFailed(VerificationCodeCheckFailedEntry),
     /// `verification_code.issued`.
     #[serde(rename = "verification_code.issued")]
+    #[serde(deserialize_with = "super::object")]
     VerificationCodeIssued(VerificationCodeIssuedEntry),
     /// `workspace.created`.
     #[serde(rename = "workspace.created")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceCreated(WorkspaceCreatedEntry),
     /// `workspace.deleted`.
     #[serde(rename = "workspace.deleted")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceDeleted(WorkspaceDeletedEntry),
     /// `workspace.renamed`.
     #[serde(rename = "workspace.renamed")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceRenamed(WorkspaceRenamedEntry),
     /// `workspace.transferred`.
     #[serde(rename = "workspace.transferred")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceTransferred(WorkspaceTransferredEntry),
+}
+
+impl<'de> Deserialize<'de> for AuditEntry {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        super::union(deserializer, Self::deserialize)
+    }
+}
+
+impl Serialize for AuditEntry {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
 }
 
 /// The schema `AvatarCopiedEntry`.
@@ -800,7 +879,7 @@ pub struct Export {
     pub ready_at: Option<Timestamp>,
     /// `size_bytes`.
     #[serde(deserialize_with = "Option::deserialize")]
-    pub size_bytes: Option<u64>,
+    pub size_bytes: Option<NonNegative64>,
     /// `state`.
     pub state: ExportState,
 }
@@ -1037,7 +1116,7 @@ pub struct File {
     /// `name`.
     pub name: FileName,
     /// `size_bytes`.
-    pub size_bytes: u64,
+    pub size_bytes: NonNegative64,
     /// `uploader_id`.
     #[serde(deserialize_with = "Option::deserialize")]
     pub uploader_id: Option<UserId>,
@@ -2194,7 +2273,7 @@ pub struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors: Option<Vec<FieldError>>,
     /// `status`.
-    pub status: u32,
+    pub status: NonNegative32,
     /// `title`.
     pub title: String,
     /// `trace_id`.
@@ -3232,7 +3311,7 @@ pub struct StreamClosed {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamOpened {
     /// `heartbeat_seconds`.
-    pub heartbeat_seconds: u64,
+    pub heartbeat_seconds: NonNegative64,
     /// `truncated`.
     pub truncated: bool,
 }
@@ -3558,7 +3637,7 @@ pub struct UserFile {
     /// `name`.
     pub name: FileName,
     /// `size_bytes`.
-    pub size_bytes: u64,
+    pub size_bytes: NonNegative64,
     /// `user_id`.
     pub user_id: UserId,
     /// `visibility`.

@@ -69,19 +69,12 @@ impl Reply {
         Self::of(status, "application/json", bytes)
     }
 
-    /// A problem of `status` and `code`, with [`TRACE_ID`] and `more` among its fields, where a
+    /// A problem of `status` and `code`, [`problem_body`] with `more` among its fields, where a
     /// field of `more` takes the place of the problem's own of its name, which the copy must
     /// document for the operation.
     #[must_use]
     pub fn problem(status: u16, code: &str, more: &Value) -> Self {
-        let mut problem = json!({
-            "type": format!("/problems/{code}"),
-            "title": "A title.",
-            "status": status,
-            "code": code,
-            "detail": "A detail.",
-            "trace_id": TRACE_ID,
-        });
+        let mut problem = problem_body(status, code);
         if let (Some(problem), Some(more)) = (problem.as_object_mut(), more.as_object()) {
             problem.extend(more.clone());
         }
@@ -147,6 +140,21 @@ impl Reply {
             checked: true,
         }
     }
+}
+
+/// A problem of `status` and `code`, with [`TRACE_ID`], as the copy's `Problem` describes one: the
+/// body of [`Reply::problem`], and of a reply of [`Reply::undocumented`] that a test gives as a
+/// problem.
+#[must_use]
+pub fn problem_body(status: u16, code: &str) -> Value {
+    json!({
+        "type": format!("/problems/{code}"),
+        "title": "A title.",
+        "status": status,
+        "code": code,
+        "detail": "A detail.",
+        "trace_id": TRACE_ID,
+    })
 }
 
 /// The headers that a reply starts with, as the copy documents them on every answer: the date,

@@ -1,15 +1,27 @@
 //! `contract`: takes a newer contract as the copy, and makes the types of each half from the
 //! copy (ARCH-04). `check-types`: the types of each half are what `contract` makes of the copy.
 //!
-//! The types are made from the forms of the copy that this module, [`model`], [`paths`],
-//! [`request`] and [`answers`] read, and each other form fails the task, which names where it
-//! stands in the copy, but a key that they name as one they pass over, such as an operation's
-//! `summary`, each header of an answer but `ETag`, and the `schema` of a media type that is not
-//! JSON, which [`answers`] passes over. A type of
-//! the shell checks a value's type, its `format` where that is `uuid`, in the form of RFC 9562's
-//! text alone, `date-time`, `int32` or `int64`, that it is one of its `enum`'s values, and that an
-//! integer whose `minimum` is 0 or more is no less than 0. It checks nothing else that the
-//! schema's keywords bound, such as a text's length or its pattern, which are the API's to hold.
+//! The task reads the copy in the readers that follow, each of which names the keys that it reads
+//! and those that it passes over:
+//! - the copy's keys and those of its `components`, as [`COPY`] and [`COMPONENTS`] name them;
+//! - each schema of `components.schemas`, and each schema inside one, by its keywords, which
+//!   [`model::schemas`] and [`model::known`] read, each page of a list, which `page` of [`model`]
+//!   reads, and the frames, by `Frame`, which [`paths::frames`] reads;
+//! - each path and each operation, which [`paths::operations`] reads, its parameters and its body,
+//!   which [`request`] reads, its answers, which [`answers::read`] reads, and each answer of
+//!   `components.responses`, one that no operation refers to among them, which
+//!   [`answers::components`] reads.
+//!
+//! Each other form fails the task, which names where the form stands in the copy, and where it
+//! reads a form through a `$ref`, the place of the form that the reference names. What the task
+//! passes over is what these readers name so, such as an operation's `summary`, each header of an
+//! answer but `ETag`, and the `schema` of each media type whose body no type reads.
+//!
+//! A type of the shell checks a value's type, its `format` where that is `uuid`, in the form of
+//! RFC 9562's text alone, `date-time`, `int32` or `int64`, that it is one of its `enum`'s values,
+//! and that an integer whose `minimum` is 0 or more is no less than 0. It checks nothing else that
+//! the schema's keywords bound, such as a text's length or its pattern, which are the API's to
+//! hold.
 //! A type refuses a field that it doesn't name where it is the window's request, the parameters
 //! of the request's path or of its query, or a schema of `additionalProperties: false` that a
 //! request's body reaches and no answer does. The type of a schema that names no field and takes
@@ -21,8 +33,9 @@
 //! through the shell. Each has a request of its own type, of the parameters of its path and its
 //! query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
 //! body of each of its answers that is no problem into the type that the copy gives that status.
-//! The shell's types read each struct of the window's request, and of an answer's body, from an
-//! object alone, as `objects.rs` of them says, where serde reads one from a list too. The table
+//! The shell's types read each struct and each union of the copy, in the window's request and in
+//! an answer's body, from an object alone, as `objects.rs` of them says, where serde reads one
+//! from a list too. The table
 //! of the operations names each answer that documents the header `ETag`, and the
 //! window's type of such an answer holds its `etag`. A field that [`held`] names as the shell's
 //! alone is in no type of the window's: a secret, whose type in the shell, `Secret`, has no
@@ -122,6 +135,7 @@ fn read(text: &str) -> Result<Model, Failure> {
         answers::known(&contract, &COPY, "/")?;
         let components = contract.get("components").unwrap_or(&Value::Null);
         answers::known(components, &COMPONENTS, "/components")?;
+        answers::components(&contract)?;
         Ok(Model {
             schemas: model::schemas(&contract)?,
             frames: paths::frames(&contract)?,

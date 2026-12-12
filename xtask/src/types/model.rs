@@ -107,7 +107,8 @@ pub enum Integer {
 }
 
 /// Reads each schema of `components.schemas`, but the pages of a list ([`LIST`]) and the frames
-/// (`x-event`), which [`super::paths`] reads, each in the order of the copy.
+/// (`x-event`), which [`super::paths`] reads, each in the order of their names, in which
+/// `serde_json`'s map, without its feature `preserve_order`, gives them.
 ///
 /// # Errors
 ///
@@ -155,12 +156,16 @@ fn read(schemas: &Map<String, Value>, schema: &Value, at: &str) -> Result<Schema
         let mut fields: Vec<Field> = Vec::new();
         for (index, member) in members.iter().enumerate() {
             let member_at = format!("{at}/allOf/{index}");
-            let target = match member.get("$ref") {
-                Some(_) => referenced(schemas, member, &member_at)?.1,
-                None => member,
+            let (target, target_at) = match member.get("$ref") {
+                Some(_) => {
+                    known(member, &["$ref"], &member_at)?;
+                    let (name, target) = referenced(schemas, member, &member_at)?;
+                    (target, format!("/components/schemas/{name}"))
+                }
+                None => (member, member_at.clone()),
             };
-            let Shape::Object(more) = shape(target, &member_at)? else {
-                return Err(Unread::at(&member_at, "is no object"));
+            let Shape::Object(more) = shape(target, &target_at)? else {
+                return Err(Unread::at(&member_at, "is no object, or refers to none"));
             };
             for field in more {
                 match fields.iter_mut().find(|known| known.name == field.name) {
@@ -188,7 +193,9 @@ fn union(schemas: &Map<String, Value>, members: &[Value], at: &str) -> Result<Sc
         let member_at = format!("{at}/oneOf/{index}");
         known(member, &["$ref"], &member_at)?;
         let (name, target) = referenced(schemas, member, &member_at)?;
-        let Schema::Object(fields) = self::read(schemas, target, &member_at)? else {
+        let Schema::Object(fields) =
+            self::read(schemas, target, &format!("/components/schemas/{name}"))?
+        else {
             return Err(Unread::at(&member_at, "refers to no object"));
         };
         read.push((name, fields));
@@ -295,8 +302,8 @@ pub fn shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
     match schema.get("type") {
         Some(Value::String(kind)) => typed(schema, kind, at),
         Some(Value::Array(kinds)) => {
-            let kinds: Vec<&str> = kinds.iter().filter_map(Value::as_str).collect();
-            match kinds.as_slice() {
+            let kinds: Option<Vec<&str>> = kinds.iter().map(Value::as_str).collect();
+            match kinds.unwrap_or_default().as_slice() {
                 [kind, "null"] | ["null", kind] if *kind != "null" => {
                     Ok(Shape::Nullable(Box::new(typed(schema, kind, at)?)))
                 }
@@ -387,11 +394,7 @@ fn object_shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
             Ok(Shape::Map(Box::new(values)))
         }
         (properties, None | Some(Value::Bool(false))) => {
-            let required: Vec<&str> = schema
-                .get("required")
-                .and_then(Value::as_array)
-                .map(|names| names.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
+            let required = required(schema, at)?;
             let mut fields = Vec::new();
             for (name, property) in properties.transpose()?.into_iter().flatten() {
                 fields.push(Field {
@@ -415,6 +418,22 @@ fn object_shape(schema: &Value, at: &str) -> Result<Shape, Unread> {
             at,
             "is an object of `additionalProperties` and `properties` or `required`, or of `additionalProperties: true`",
         )),
+    }
+}
+
+/// The names that the `required` of the schema at `at` lists, and none where it has no
+/// `required`.
+///
+/// # Errors
+///
+/// Fails where its `required` is no list of texts.
+pub fn required<'a>(schema: &'a Value, at: &str) -> Result<Vec<&'a str>, Unread> {
+    match schema.get("required") {
+        None => Ok(Vec::new()),
+        Some(names) => names
+            .as_array()
+            .and_then(|names| names.iter().map(Value::as_str).collect())
+            .ok_or_else(|| Unread::at(at, "has a `required` that is no list of texts")),
     }
 }
 
@@ -442,7 +461,7 @@ pub fn object<'a>(value: Option<&'a Value>, at: &str) -> Result<&'a Map<String, 
 
 /// Fails where `schema`, at `at`, holds a keyword that is none of `form`, [`BOUNDS`] and
 /// [`WORDS`].
-fn known(schema: &Value, form: &[&str], at: &str) -> Result<(), Unread> {
+pub fn known(schema: &Value, form: &[&str], at: &str) -> Result<(), Unread> {
     let keys = schema.as_object().map(Map::keys).into_iter().flatten();
     match keys
         .map(String::as_str)

@@ -69,9 +69,9 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | Telemetry, and the person's consent to it | [On the device](plan.md#on-the-device): Telemetry. CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
-| The device's name, its ID and the device tokens | SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device). ADR-0032 for what the store keeps beside each device token |
+| The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device). ADR-0032 for what the store keeps beside each device token |
 | A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |
-| The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for a development build's |
+| The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for the address of the app that `just dev` runs |
 
 ## The design
 

@@ -18,7 +18,7 @@ export type Level = 'info' | 'warn' | 'error';
  * A line that the window's logger sends the shell's log. The shell takes it only in the form that
  * SHELL-009 gives its event and its values, and refuses any other.
  */
-export interface WindowLine {
+interface WindowLine {
   readonly level: Level;
   readonly event: string;
   readonly values: Readonly<Record<string, string>>;
@@ -47,7 +47,7 @@ export function region(): Promise<string | null> {
 }
 
 /** A field error of a refusal: the JSON Pointer of the field that the API refused, and why. */
-export interface FieldError {
+interface FieldError {
   readonly field: string;
   readonly code: string;
 }

@@ -4,7 +4,10 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::{DEVICE_NAME, PROVIDER, REGISTER, SIGN_IN, Started, started, wait_for};
+use crate::support::{
+    DEVICE_NAME, PROVIDER, REGISTER, SIGN_IN, Started, provider_sign_in, register, sign_in,
+    started, wait_for,
+};
 
 /// The device store's file, in its directory.
 const DEVICE_STORE: &str = "device.json";
@@ -12,27 +15,9 @@ const DEVICE_STORE: &str = "device.json";
 /// The window's request of each operation that carries the device's fields.
 fn requests() -> [(&'static str, Value); 3] {
     [
-        (
-            SIGN_IN,
-            json!({ "operation": SIGN_IN, "body": { "email": "ada@example.com", "password": "correct horse" } }),
-        ),
-        (
-            PROVIDER,
-            json!({ "operation": PROVIDER, "body": {
-                "provider": "google",
-                "code": "code",
-                "code_verifier": "a-verifier-of-pkce-that-holds-43-characters-",
-                "redirect_uri": "http://127.0.0.1:5000/callback",
-            } }),
-        ),
-        (
-            REGISTER,
-            json!({ "operation": REGISTER, "body": {
-                "email": "ada@example.com",
-                "password": "correct horse",
-                "name": "Ada",
-            } }),
-        ),
+        (SIGN_IN, sign_in("ada@example.com")),
+        (PROVIDER, provider_sign_in()),
+        (REGISTER, register("ada@example.com", "Ada")),
     ]
 }
 

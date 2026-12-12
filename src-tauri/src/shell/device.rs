@@ -16,10 +16,10 @@ use super::machine_info;
 use super::secrets;
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
-/// output, the clock, the generator of random numbers, whether an installer put the app on the
-/// device, the install of an update with the opening of the app again, the setting of how dates
-/// and numbers are written, the system's store of secrets, the directory of the device store, and
-/// the device's name.
+/// output, the clock, the passing of time, the generator of random numbers, whether an installer
+/// put the app on the device, the install of an update with the opening of the app again, the
+/// setting of how dates and numbers are written, the system's store of secrets, the directory of
+/// the device store, and the device's name.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.

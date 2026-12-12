@@ -119,20 +119,22 @@ fn made() -> String {
 ///
 /// Fails, with the kind of the failure, where the file can't be read, or holds what is no
 /// object of one `installation_id` of the form of the copy's `DeviceId`: 1 to 64 letters and
-/// digits of ASCII, `_` and `-`.
+/// digits of ASCII, `_` and `-`. Bytes that are no UTF-8 are such, as JSON reads them, and so of
+/// the kind `Unreadable`, where the standard library's reading of a text would fail with its own
+/// kind.
 #[expect(
     clippy::disallowed_methods,
     reason = "the device store is read where the async runtime puts blocking work (CODE-07)"
 )]
 fn read(dir: &Path) -> Result<Option<String>, FailureKind> {
-    let text = match fs::read_to_string(dir.join(DEVICE_STORE)) {
-        Ok(text) => text,
+    let bytes = match fs::read(dir.join(DEVICE_STORE)) {
+        Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(FailureKind::of(&error.kind())),
     };
     let unreadable = || FailureKind::of(&StoreFailure::Unreadable);
     let Fields(mut fields) =
-        serde_json::from_str::<Fields<Json>>(&text).map_err(|_| unreadable())?;
+        serde_json::from_slice::<Fields<Json>>(&bytes).map_err(|_| unreadable())?;
     let id = fields.remove("installation_id").ok_or_else(unreadable)?;
     match id.0.as_str() {
         Some(id)

@@ -6,7 +6,7 @@
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
 
-use super::{Time, Uuid, from_json, schemas};
+use super::{NonNegative64, Time, Uuid, from_json, schemas};
 
 /// A request that the window sends through the shell: the operation that it names, by its method
 /// and its path, with the parameters of its path and of its query, its body, and the `etag` that
@@ -1062,7 +1062,7 @@ pub struct GetV1SuperadminWorkspacesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1080,7 +1080,7 @@ pub struct GetV1UsersMeAuditEntriesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1122,7 +1122,7 @@ pub struct GetV1UsersMeExportsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1144,7 +1144,7 @@ pub struct GetV1UsersMeFilesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1170,7 +1170,7 @@ pub struct GetV1UsersMeInvitationsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1188,7 +1188,7 @@ pub struct GetV1UsersMeSessionsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1206,7 +1206,7 @@ pub struct GetV1WorkspacesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1240,7 +1240,7 @@ pub struct GetV1WorkspacesWorkspaceIdAuditEntriesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1290,7 +1290,7 @@ pub struct GetV1WorkspacesWorkspaceIdFilesQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1326,7 +1326,7 @@ pub struct GetV1WorkspacesWorkspaceIdInvitationsQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1362,7 +1362,7 @@ pub struct GetV1WorkspacesWorkspaceIdMembersQuery {
     /// `limit`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u64>,
+    pub limit: Option<NonNegative64>,
     /// `cursor`.
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing_if = "Option::is_none")]

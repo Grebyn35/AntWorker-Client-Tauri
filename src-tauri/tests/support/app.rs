@@ -52,6 +52,8 @@ pub struct Start {
     /// Whether the API's address in the settings is the stand-in API's, or an address on which
     /// nothing listens.
     pub api_reachable: bool,
+    /// The API's address that the settings name in place of both, where a test gives one.
+    pub api_address: Option<&'static str>,
 }
 
 impl Default for Start {
@@ -65,6 +67,7 @@ impl Default for Start {
             cut_place_taken: false,
             updates_named: true,
             api_reachable: true,
+            api_address: None,
         }
     }
 }
@@ -217,7 +220,9 @@ fn prepare(start: Start) -> Prepared {
     // The API's address is the stand-in API's, or one on which nothing listens: a port that the
     // system gave a listener, which is gone.
     let api = StandInApi::start();
-    let address = if start.api_reachable {
+    let address = if let Some(address) = start.api_address {
+        address.to_owned()
+    } else if start.api_reachable {
         api.address()
     } else {
         let gone = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))

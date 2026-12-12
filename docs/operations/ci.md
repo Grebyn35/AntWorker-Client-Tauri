@@ -24,7 +24,7 @@ The copy of the contract, `contract/openapi.json`, is the contract of an API tha
 
 The file that `just contract` takes is the contract of a release of the API, as the release's tag holds it, and not that of a commit between two releases: the copy is the AntWorker API's `openapi.json` at its tag `v0.1.0-rc.13`.
 
-`check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. Which forms of the copy the task makes types from, which keys of it the task passes over, and what a type checks of a value, `xtask/src/types.rs` says: the task fails on each other form, and names where the form stands in the copy.
+`check-types`, one of the checks that `just check-repository` runs, fails where those two directories hold other than what the task makes of the copy, so that CI fails on a copy whose types are behind it, and on a type that a hand edited. What the task reads of the copy, what it passes over, what it does with each other form, and what a type checks of a value, `xtask/src/types.rs` says.
 
 ## The checks
 

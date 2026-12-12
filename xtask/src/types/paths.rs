@@ -166,11 +166,11 @@ pub enum Method {
     Delete,
 }
 
-/// Reads each frame: each schema that `components.schemas.Frame.oneOf` refers to, where `Frame`
-/// holds no other key but a `description`, an object of
-/// `event`, the one value of the schema's `x-event`, `data`, a text whose `contentSchema` is an
-/// object of `data`, a reference to the payload's schema, and `trace_id`, a text or `null`, and
-/// `id`, a UUID, where it has one.
+/// Reads each frame: each schema that `components.schemas.Frame.oneOf` refers to, by a member of
+/// no other key but `$ref` and those that [`model::known`] passes over, where `Frame` holds no
+/// other key but a `description`, an object of `event`, the one value of the schema's `x-event`,
+/// `data`, a text whose `contentSchema` is an object of `data`, a reference to the payload's
+/// schema, and `trace_id`, a text or `null`, and `id`, a UUID, where it has one.
 ///
 /// # Errors
 ///
@@ -195,6 +195,7 @@ pub fn frames(contract: &Value) -> Result<Vec<Frame>, Unread> {
     let mut frames = Vec::new();
     for (index, member) in members.iter().enumerate() {
         let member_at = format!("{at}/{index}");
+        model::known(member, &["$ref"], &member_at)?;
         let name = member
             .get("$ref")
             .and_then(Value::as_str)
@@ -277,7 +278,7 @@ fn frame(schemas: &Map<String, Value>, name: &str) -> Result<Frame, Unread> {
         }
         _ => None,
     };
-    let is_data = by("data").is_some_and(|f| f.required);
+    let is_data = by("data").is_some_and(|f| f.required && matches!(f.shape, Shape::Text));
     match (event_field, id, payload) {
         (Some(_), Some(id), Some(payload)) if is_json && is_data && is_named => Ok(Frame {
             schema: name.to_owned(),

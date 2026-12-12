@@ -3,6 +3,7 @@ use std::fs;
 mod forms;
 mod passed;
 mod requests;
+mod walked;
 
 use super::{RUST_DIR, TYPESCRIPT_DIR, check, files_of, run};
 use crate::check_contract::CONTRACT;
@@ -385,9 +386,9 @@ fn assert_unread(cases: &[(&str, &str, &str)]) {
 fn arch_04_the_shells_types_read_each_form() {
     let schemas = made_of(&forms(), &format!("{RUST_DIR}schemas.rs"));
     for expected in [
-        "use super::{Fields, Json, Secret, Uuid};",
+        "use super::{Fields, Json, NonNegative32, NonNegative64, Secret, Uuid};",
         "    #[serde(default, deserialize_with = \"super::some\")]\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub avatar_url: Option<String>,",
-        "    pub counts: Fields<u64>,",
+        "    pub counts: Fields<NonNegative64>,",
         "    pub details: Fields<Json>,",
         "    pub kind: MemberKind,",
         "    #[serde(deserialize_with = \"Option::deserialize\")]\n    pub left_at: Option<Timestamp>,",
@@ -395,7 +396,8 @@ fn arch_04_the_shells_types_read_each_form() {
         "    pub r#type: bool,",
         "pub enum MemberKind {\n    /// `a.b`.\n    #[serde(rename = \"a.b\")]\n    AB,",
         "pub struct Added {\n    /// `at`.\n    pub at: Timestamp,\n}",
-        "#[serde(tag = \"action\")]\npub enum Entry {\n    /// `thing.added`.\n    #[serde(rename = \"thing.added\")]\n    ThingAdded(Added),",
+        "#[serde(remote = \"Self\", tag = \"action\")]\npub enum Entry {\n    /// `thing.added`.\n    #[serde(rename = \"thing.added\")]\n    #[serde(deserialize_with = \"super::object\")]\n    ThingAdded(Added),",
+        "impl<'de> Deserialize<'de> for Entry {\n    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {\n        super::union(deserializer, Self::deserialize)\n    }\n}",
         "#[serde(transparent)]\npub struct MemberId(pub Uuid);",
         "pub struct Timestamp(#[serde(with = \"time::serde::rfc3339\")] pub OffsetDateTime);",
     ] {

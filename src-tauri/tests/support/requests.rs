@@ -108,6 +108,37 @@ pub fn refresh() -> Value {
     json!({ "operation": REFRESH, "body": {} })
 }
 
+/// The window's request of `operation`, which takes no parameter and no body.
+pub fn plain(operation: &str) -> Value {
+    json!({ "operation": operation })
+}
+
+/// The window's request of [`REMOVE`] of the member `user_id` from [`WORKSPACE`].
+pub fn remove(user_id: &str) -> Value {
+    json!({ "operation": REMOVE, "path": { "workspace_id": WORKSPACE, "user_id": user_id } })
+}
+
+/// The window's request of [`PROVIDER`], a sign-in through the provider `google`.
+pub fn provider_sign_in() -> Value {
+    json!({
+        "operation": PROVIDER,
+        "body": {
+            "provider": "google",
+            "code": "code",
+            "code_verifier": "a-verifier-of-pkce-that-holds-43-characters-",
+            "redirect_uri": "http://127.0.0.1:5000/callback",
+        },
+    })
+}
+
+/// The window's request of [`REGISTER`] of the account of `email`, named `name`.
+pub fn register(email: &str, name: &str) -> Value {
+    json!({
+        "operation": REGISTER,
+        "body": { "email": email, "password": "correct horse", "name": name },
+    })
+}
+
 /// The window's request of [`RESET`], which takes no `Idempotency-Key`.
 pub fn reset() -> Value {
     json!({ "operation": RESET, "body": { "email": "ada@example.com" } })
@@ -146,7 +177,7 @@ pub fn answer(operation: &str, status: u16, body: &Value) -> Result<Value, Value
 }
 
 /// The refusal of `code`, of `status`, with [`TRACE_ID`], as the window gets it, with `more` among
-/// its fields.
+/// its fields, where a field of `more` takes the place of the refusal's own of its name.
 pub fn refusal(status: u16, code: &str, more: &Value) -> Result<Value, Value> {
     let mut refusal = json!({
         "kind": "refusal",

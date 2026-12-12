@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, app, refresh,
-    reset, session, session_with, sign_in, started, wait_for,
+    REFRESH, REMOVE, RESET, SIGN_IN, SIGN_OUT, SecretCall, Started, USER, WORKSPACE, answer, app,
+    plain, refresh, remove, reset, session, session_with, sign_in, started, wait_for,
 };
 
 /// The name under which the store of secrets holds the session's tokens.
@@ -19,10 +19,6 @@ const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}"
 /// The session's tokens as the store of secrets holds them.
 fn kept(access_token: &str, refresh_token: &str) -> String {
     json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()
-}
-
-fn sign_out_others() -> Value {
-    json!({ "operation": SIGN_OUT_OTHERS })
 }
 
 /// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
@@ -63,7 +59,7 @@ fn authorization(started: &Started) -> Option<String> {
 fn authorization_of_a_users_request(started: &Started) -> Option<String> {
     started.api.reply(SIGN_OUT_OTHERS, Reply::empty(204));
     started
-        .send(sign_out_others())
+        .send(plain(SIGN_OUT_OTHERS))
         .expect("the request succeeds");
     authorization(started)
 }
@@ -83,12 +79,9 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
         ),
     );
 
-    let answer = started.send(sign_in("ada@example.com"));
+    let answered = started.send(sign_in("ada@example.com"));
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": SIGN_IN, "status": 201, "body": session() }))
-    );
+    assert_eq!(answered, answer(SIGN_IN, 201, &session()));
     wait_until_kept(&started, Some(&kept("A1", "R1")));
     assert_eq!(
         authorization_of_a_users_request(&started).as_deref(),
@@ -152,11 +145,8 @@ fn shell_028_a_request_of_each_operation_that_is_not_public_carries_the_access_t
     let started = started();
     signed_in(&started, "A1", "R1");
     let requests = [
-        (SIGN_OUT_OTHERS, json!({ "operation": SIGN_OUT_OTHERS })),
-        (
-            REMOVE,
-            json!({ "operation": REMOVE, "path": { "workspace_id": WORKSPACE, "user_id": USER } }),
-        ),
+        (SIGN_OUT_OTHERS, plain(SIGN_OUT_OTHERS)),
+        (REMOVE, remove(USER)),
         (
             DELETE_WORKSPACE,
             json!({ "operation": DELETE_WORKSPACE, "path": { "workspace_id": WORKSPACE } }),
@@ -228,6 +218,24 @@ fn shell_030_the_first_request_carries_the_access_token_that_the_store_held() {
 }
 
 #[test]
+fn shell_030_a_refresh_after_the_start_carries_the_refresh_token_that_the_store_held() {
+    let started = started();
+    started
+        .device
+        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    started.api.reply(
+        REFRESH,
+        Reply::problem(401, "auth.invalid_refresh_token", &json!({})),
+    );
+
+    started.send(refresh()).expect_err("the refresh is refused");
+
+    let requests = started.api.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json(), json!({ "refresh_token": "R0" }));
+}
+
+#[test]
 fn shell_030_what_the_store_held_in_another_form_is_no_session() {
     for held in [
         r#"{"access_token":"A0","refresh_token":"R0","access_token":"A9"}"#,
@@ -258,7 +266,7 @@ fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
         started.api.reply(operation, Reply::empty(204));
 
         started
-            .send(json!({ "operation": operation }))
+            .send(plain(operation))
             .expect("the request succeeds");
 
         wait_until_kept(&started, None);
@@ -280,7 +288,7 @@ fn shell_031_a_refused_sign_out_and_another_operations_204_leave_the_session() {
         Reply::problem(401, "request.unauthenticated", &json!({})),
     );
     started
-        .send(json!({ "operation": SIGN_OUT }))
+        .send(plain(SIGN_OUT))
         .expect_err("the sign-out is refused");
 
     // The first request shows the refused sign-out's end, and the second the first's 204.
@@ -342,7 +350,7 @@ fn shell_032_a_failed_removal_is_a_line() {
     started.api.reply(SIGN_OUT, Reply::empty(204));
 
     started
-        .send(json!({ "operation": SIGN_OUT }))
+        .send(plain(SIGN_OUT))
         .expect("the sign-out succeeds");
 
     let line = started.wait_for_line("secrets.failed");

@@ -9,7 +9,7 @@ mod log;
 mod updates;
 mod wait;
 
-pub use api::{Received, Reply, StandInApi, TRACE_ID};
+pub use api::{Received, Reply, StandInApi, TRACE_ID, problem_body};
 pub use key::SigningKey;
 pub use log::{log_lines, wait_for_lines};
 pub use updates::{Offer, UpdatePlace};

@@ -11,15 +11,47 @@ use super::paths::{JSON, Success};
 /// over, its words for humans, `description`.
 const ANSWER: [&str; 3] = ["content", "headers", "description"];
 
-/// The keys of a media type of a body that the types read, `schema`, of which they read that of
-/// a media type of JSON alone, and pass over that of each other, whose body no type reads, and
-/// the one that they pass over, `x-itemSchema`, the schema of each event of a stream, whose frames
-/// [`super::paths::frames`] reads of `Frame`.
+/// The keys of a media type of a body that the types read, `schema`, and the one that they pass
+/// over, `x-itemSchema`, the schema of each event of a stream, whose frames
+/// [`super::paths::frames`] reads of `Frame`. Of an answer, [`read`] reads the `schema` of
+/// [`JSON`], and of a request's body, [`super::request::body`] reads that of each of
+/// [`super::paths::BODIES`]: each passes over the `schema` of each other media type, whose body
+/// no type reads.
 pub const MEDIA: [&str; 2] = ["schema", "x-itemSchema"];
 
 /// The header of an answer that the shell gives the window (SHELL-020), as an answer's `headers`
 /// name it, in small letters or not. The types pass over every other header of an answer.
 pub const ETAG: &str = "etag";
+
+/// Where each answer of `components.responses` stands in the copy, before its name.
+const RESPONSES: &str = "/components/responses/";
+
+/// Reads each answer of `components.responses`, at its place, as an answer of 400 or more where
+/// its one media type is `application/problem+json`, and as one under 400 otherwise, as [`read`]
+/// reads each, so that one that no operation refers to is read too.
+///
+/// # Errors
+///
+/// Fails on each answer of another form.
+pub fn components(contract: &Value) -> Result<(), Unread> {
+    let Some(answers) = contract.pointer("/components/responses") else {
+        return Ok(());
+    };
+    for (name, answer) in model::object(Some(answers), "/components/responses")? {
+        let at = format!("{RESPONSES}{name}");
+        known(answer, &ANSWER, &at)?;
+        let is_problem = answer
+            .pointer("/content/application~1problem+json")
+            .is_some();
+        if is_problem {
+            problem(answer, &at)?;
+        } else {
+            media(answer, &at)?;
+            etag(answer, &at)?;
+        }
+    }
+    Ok(())
+}
 
 /// The answers of an operation: those that are no problem, and the codes of its problems, each
 /// with its status.
@@ -33,8 +65,8 @@ pub struct Answers {
 /// [`model::shape`] reads, and whether it documents [`ETAG`], and each of 400 or more as the codes
 /// that its problem's `allOf` gives, as the `enum` of `code` beside a reference to `Problem`,
 /// each with its status. An answer may be a reference to one of `components.responses`, of no
-/// other key, and holds no key but those of [`ANSWER`], and each media type of its body none but
-/// those of [`MEDIA`].
+/// other key, which it reads at that answer's own place, and holds no key but those of
+/// [`ANSWER`], and each media type of its body none but those of [`MEDIA`].
 ///
 /// # Errors
 ///
@@ -50,18 +82,19 @@ pub fn read(contract: &Value, operation: &Value, at: &str) -> Result<Answers, Un
             .ok()
             .filter(|code| (100..600).contains(code))
             .ok_or_else(|| Unread::at(&answer_at, "is no status"))?;
-        let answer = match answer.get("$ref") {
+        let (answer, answer_at) = match answer.get("$ref") {
             Some(target) => {
                 known(answer, &["$ref"], &answer_at)?;
-                target
+                let at = target
                     .as_str()
                     .and_then(|target| target.strip_prefix("#/components/responses/"))
-                    .and_then(|name| contract.pointer(&format!("/components/responses/{name}")))
-                    .ok_or_else(|| {
-                        Unread::at(&answer_at, "refers to no answer of `components.responses`")
-                    })?
+                    .map(|name| format!("{RESPONSES}{name}"));
+                let found = at.and_then(|at| contract.pointer(&at).map(|found| (found, at)));
+                found.ok_or_else(|| {
+                    Unread::at(&answer_at, "refers to no answer of `components.responses`")
+                })?
             }
-            None => answer,
+            None => (answer, answer_at),
         };
         known(answer, &ANSWER, &answer_at)?;
         if code < 400 {

@@ -29,7 +29,7 @@ ARCH-02 says what the window asks of the network, SEC-04 how it is granted a com
 The window knows the API as the operations of the copy of the contract, and the shell sends them.
 
 - **A request names an operation** (ARCH-04), and one module of the shell, the sender, sends it (ARCH-03). The sender holds the address that the app was built for, and it tries a request that fails on its way again, as SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) say.
-- **The sender adds what the shell alone holds, and keeps what the shell alone may hold.** It puts the session's access token on a request that needs one, and adds the device's name, its ID and the device tokens to the requests whose bodies take them, so the window's body of such a request lacks those fields. It takes the session's tokens and the device token out of each answer that brings them, keeps them in the store of secrets as SHELL-027 and SHELL-039 say, and passes on the rest (SEC-02).
+- **The sender adds what the shell alone holds, and keeps what the shell alone may hold.** It puts the session's access token on a request that needs one, adds the kept refresh token to the refresh's body, and adds the device's name, the installation's ID and the device tokens to the requests whose bodies take them, so the window's body of such a request lacks those fields. It takes the session's tokens and the device token out of each answer that brings them, keeps them in the store of secrets as SHELL-027 and SHELL-039 say, and passes on the rest (SEC-02).
 - **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
@@ -90,7 +90,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the device's name and ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
 | `startup` | The session and its refresh, the stream, and whether telemetry is sent | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
@@ -167,7 +167,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | A request that fails on its way | `src-tauri/src/shell/`, the sender | `shell` |
 | The stream | `src-tauri/src/startup/`, and the frames' way to the areas in `src/startup/` | `startup` |
 | A provider's sign-in | `src-tauri/src/shell/`, which `sign_in` and `security` use | `shell` for the system's browser and the listener, `sign_in` for signing in and proving who the person is through a provider, and `security` for adding a provider to an account |
-| The device's name and ID | `src-tauri/src/shell/`: the sender adds them, and the device store keeps the ID | `shell` |
+| The device's name and the installation's ID | `src-tauri/src/shell/`: the sender adds them, and the device store keeps the installation's ID | `shell` |
 | Telemetry | `src-tauri/src/shell/`, which sends it, and `src/shell/`, through which the window records it. `src-tauri/src/startup/` tells the shell whether to send, from the capabilities and the person's consent | `shell`, and `startup` for whether it sends |
 | One instance | `src-tauri/src/shell/` | `shell` |
 | The window | `src-tauri/src/shell/` | `shell` |

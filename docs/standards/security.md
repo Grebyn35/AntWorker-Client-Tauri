@@ -7,7 +7,7 @@ These rules cover what every area relies on. Where a rule guards a duty of [On t
 ## Secrets
 
 ### SEC-01 A secret is written to no file, and its memory is cleared
-The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped. What a library holds of a secret while it works on it, no code of the shell clears: the library that sends the requests, the body and the header `Authorization` of a request that carries one, each part of an answer's body as it hands it to the shell, and its connections' own buffers; and the library of JSON, what it holds of a token's text while it reads an answer.
+The session's tokens and the device tokens are the app's secrets. No code writes one to a file of the app's. In the shell's own code a secret is held in a type that doesn't print it, and that clears its memory when the value is dropped. What a library that the shell hands a secret to holds of it while it works on it, no code of the shell clears, as the library that sends the requests holds a request's body and its header `Authorization`, each part of an answer's body and its connections' buffers, the libraries of the system's store of secrets what they write and read, and the library of JSON what it reads of a token's text.
 - Why: the secrets are kept in the system's store of secrets alone (SHELL-027, SHELL-039), so a copy of the app's files holds none (ADR-0005, ADR-0015).
 - Check: `ci: check-repository`, for the types that are made from the copy of the contract, as far as `xtask/src/types.rs` says what they hold of a secret, and `review`.
 

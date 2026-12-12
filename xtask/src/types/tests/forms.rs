@@ -74,7 +74,7 @@ fn arch_04_each_key_of_an_operation_or_an_answer_that_the_task_does_not_read_fai
       ] } } } }"##,
             r##""request.internal_error"], "type": "string" } }, "type": "object" }
       ] } } }, "links": {} }"##,
-            "/paths/~1v1~1workspaces/post/responses/500 holds `links`, which no type is made from",
+            "/components/responses/Internal holds `links`, which no type is made from",
         ),
         (
             GIVEN,

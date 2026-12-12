@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    PROVIDER, REFRESH, REGISTER, SIGN_IN, SecretCall, Started, USER, app, refresh, session_with,
-    sign_in, started, wait_for,
+    PROVIDER, REFRESH, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, refresh,
+    register, session_with, sign_in, started, wait_for,
 };
 
 /// The name under which the store of secrets holds the device tokens.
@@ -31,29 +31,26 @@ fn session_of(user_id: &str, device_token: &str) -> Value {
     session_with(&json!({ "user_id": user_id, "device_token": device_token }))
 }
 
-/// The window's request of a provider's sign-in.
-fn provider() -> Value {
-    json!({
-        "operation": PROVIDER,
-        "body": { "provider": "p", "code": "c", "code_verifier": "v".repeat(43), "redirect_uri": "http://127.0.0.1:1/" },
-    })
-}
-
-/// Signs in with `request`, of `operation`, where the API answers `answer`.
-fn signed_in(started: &Started, operation: &str, request: Value, answer: &Value) {
-    started.api.reply(operation, Reply::json(201, answer));
+/// Sends `request`, a sign-in, where the API answers it with a session of the account `user_id`
+/// with `device_token`.
+fn signed_in(started: &Started, request: Value, user_id: &str, device_token: &str) {
+    let operation = request["operation"]
+        .as_str()
+        .expect("a request names its operation")
+        .to_owned();
+    let answer = session_of(user_id, device_token);
+    started.api.reply(&operation, Reply::json(201, &answer));
     started.send(request).expect("the sign-in succeeds");
 }
 
-/// Signs in with the password as `email`, where the API answers a session of the account
-/// `user_id` with `device_token`.
-fn signed_in_as(started: &Started, email: &str, user_id: &str, device_token: &str) {
-    signed_in(
-        started,
-        SIGN_IN,
-        sign_in(email),
-        &session_of(user_id, device_token),
-    );
+/// The answer of a sign-in with the password that asks for the second factor of `challenge`.
+fn challenge(challenge: &str) -> Value {
+    json!({ "challenge": challenge, "expires_at": "2026-12-11T10:05:00Z" })
+}
+
+/// The window's request of [`SECOND_FACTOR`], which completes the sign-in of `challenge`.
+fn complete(challenge: &str) -> Value {
+    json!({ "operation": SECOND_FACTOR, "body": { "challenge": challenge, "code": "123456" } })
 }
 
 /// An entry of the store's device tokens: of `user_id`, beside `email_hash` where it is some.
@@ -100,8 +97,8 @@ fn last_body(started: &Started) -> Value {
 fn shell_039_a_device_token_is_kept_as_its_accounts_newest_in_place_of_the_one_before() {
     let started = started();
 
-    signed_in_as(&started, "ada@example.com", USER, "D1");
-    signed_in_as(&started, "grace@example.com", GRACE, "G1");
+    signed_in(&started, sign_in("ada@example.com"), USER, "D1");
+    signed_in(&started, sign_in("grace@example.com"), GRACE, "G1");
     wait_until_stored(
         &started,
         &json!([
@@ -109,7 +106,7 @@ fn shell_039_a_device_token_is_kept_as_its_accounts_newest_in_place_of_the_one_b
             entry(USER, Some(ADA_HASH), "D1")
         ]),
     );
-    signed_in_as(&started, "ada@example.com", USER, "D2");
+    signed_in(&started, sign_in("ada@example.com"), USER, "D2");
 
     wait_until_stored(
         &started,
@@ -125,8 +122,8 @@ fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_65() 
     let started = started();
     let longest = "t".repeat(64);
 
-    signed_in_as(&started, "ada@example.com", USER, "x");
-    signed_in_as(&started, "grace@example.com", GRACE, &longest);
+    signed_in(&started, sign_in("ada@example.com"), USER, "x");
+    signed_in(&started, sign_in("grace@example.com"), GRACE, &longest);
     wait_until_stored(
         &started,
         &json!([
@@ -134,8 +131,8 @@ fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_65() 
             entry(USER, Some(ADA_HASH), "x")
         ]),
     );
-    signed_in_as(&started, "ada@example.com", USER, &"t".repeat(65));
-    signed_in_as(&started, "ada@example.com", USER, "");
+    signed_in(&started, sign_in("ada@example.com"), USER, &"t".repeat(65));
+    signed_in(&started, sign_in("ada@example.com"), USER, "");
     started
         .api
         .reply(SIGN_IN, Reply::json(201, &session_of(USER, "D9")));
@@ -164,12 +161,13 @@ fn shell_039_the_window_gets_no_device_token() {
 fn shell_040_a_sign_in_and_a_registration_keep_the_hash_of_their_address() {
     let started = started();
 
-    signed_in_as(&started, " \tAda@Example.COM \n", USER, "D1");
-    let register = json!({
-        "operation": REGISTER,
-        "body": { "email": "grace@example.com", "password": "correct horse", "name": "Grace" },
-    });
-    signed_in(&started, REGISTER, register, &session_of(GRACE, "G1"));
+    signed_in(&started, sign_in(" \tAda@Example.COM \n"), USER, "D1");
+    signed_in(
+        &started,
+        register("grace@example.com", "Grace"),
+        GRACE,
+        "G1",
+    );
 
     wait_until_stored(
         &started,
@@ -183,8 +181,6 @@ fn shell_040_a_sign_in_and_a_registration_keep_the_hash_of_their_address() {
 #[test]
 fn shell_040_the_second_factor_keeps_the_hash_of_the_last_sign_in_that_answered_its_challenge() {
     let started = started();
-    let challenge = |name: &str| json!({ "challenge": name, "expires_at": "2026-12-11T10:05:00Z" });
-    let complete = |name: &str| json!({ "operation": SECOND_FACTOR, "body": { "challenge": name, "code": "123456" } });
     started.api.replies(
         SIGN_IN,
         vec![
@@ -199,18 +195,8 @@ fn shell_040_the_second_factor_keeps_the_hash_of_the_last_sign_in_that_answered_
         .send(sign_in("grace@example.com"))
         .expect("a challenge");
 
-    signed_in(
-        &started,
-        SECOND_FACTOR,
-        complete("C2"),
-        &session_of(GRACE, "G1"),
-    );
-    signed_in(
-        &started,
-        SECOND_FACTOR,
-        complete("C1"),
-        &session_of(USER, "D1"),
-    );
+    signed_in(&started, complete("C2"), GRACE, "G1");
+    signed_in(&started, complete("C1"), USER, "D1");
 
     wait_until_stored(
         &started,
@@ -225,13 +211,10 @@ fn shell_040_the_second_factor_keeps_the_hash_of_the_last_sign_in_that_answered_
 fn shell_040_a_sign_in_answered_with_a_session_between_a_challenge_and_its_completion_leaves_the_challenges_hash()
  {
     let started = started();
-    let challenge = json!({ "challenge": "C1", "expires_at": "2026-12-11T10:05:00Z" });
-    let complete =
-        json!({ "operation": SECOND_FACTOR, "body": { "challenge": "C1", "code": "123456" } });
     started.api.replies(
         SIGN_IN,
         vec![
-            Reply::json(200, &challenge),
+            Reply::json(200, &challenge("C1")),
             Reply::json(201, &session_of(GRACE, "G1")),
         ],
     );
@@ -242,7 +225,7 @@ fn shell_040_a_sign_in_answered_with_a_session_between_a_challenge_and_its_compl
         .send(sign_in("grace@example.com"))
         .expect("a session");
 
-    signed_in(&started, SECOND_FACTOR, complete, &session_of(USER, "D1"));
+    signed_in(&started, complete("C1"), USER, "D1");
 
     wait_until_stored(
         &started,
@@ -256,10 +239,10 @@ fn shell_040_a_sign_in_answered_with_a_session_between_a_challenge_and_its_compl
 #[test]
 fn shell_040_another_request_keeps_the_hash_that_its_account_had_and_none_where_it_had_none() {
     let started = started();
-    signed_in_as(&started, "ada@example.com", USER, "D1");
+    signed_in(&started, sign_in("ada@example.com"), USER, "D1");
 
-    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D2"));
-    signed_in(&started, PROVIDER, provider(), &session_of(GRACE, "G1"));
+    signed_in(&started, provider_sign_in(), USER, "D2");
+    signed_in(&started, provider_sign_in(), GRACE, "G1");
 
     wait_until_stored(
         &started,
@@ -302,7 +285,9 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    empty.send(provider()).expect("the sign-in succeeds");
+    empty
+        .send(provider_sign_in())
+        .expect("the sign-in succeeds");
 
     assert_eq!(last_body(&empty).get("device_tokens"), None);
     drop(empty);
@@ -315,7 +300,9 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    started.send(provider()).expect("the sign-in succeeds");
+    started
+        .send(provider_sign_in())
+        .expect("the sign-in succeeds");
 
     assert_eq!(last_body(&started)["device_tokens"], json!(["G1", "D1"]));
 }
@@ -328,7 +315,7 @@ fn shell_042_the_store_keeps_20_device_tokens_the_newest() {
         .collect();
     held(&started, &json!(kept));
 
-    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D1"));
+    signed_in(&started, provider_sign_in(), USER, "D1");
 
     let mut expected = vec![entry(USER, None, "D1")];
     expected.extend(kept[..19].iter().cloned());
@@ -346,7 +333,7 @@ fn shell_042_the_store_keeps_the_newest_device_tokens_that_fit_in_2560_bytes() {
         held(&started, &json!(kept));
         let token = "d".repeat(64);
 
-        signed_in_as(&started, "ada@example.com", USER, &token);
+        signed_in(&started, sign_in("ada@example.com"), USER, &token);
 
         let mut expected = vec![entry(USER, Some(ADA_HASH), &token)];
         expected.extend(kept.iter().take(expected_count - 1).cloned());
@@ -384,7 +371,9 @@ fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_h
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    started.send(provider()).expect("the sign-in succeeds");
+    started
+        .send(provider_sign_in())
+        .expect("the sign-in succeeds");
 
     let tokens: Vec<String> = (1..=20).map(|n| format!("T{n}")).collect();
     assert_eq!(last_body(&started)["device_tokens"], json!(tokens));
@@ -424,7 +413,9 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
             .api
             .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-        started.send(provider()).expect("the sign-in succeeds");
+        started
+            .send(provider_sign_in())
+            .expect("the sign-in succeeds");
 
         assert_eq!(last_body(&started).get("device_tokens"), None, "{text}");
         let line = started.wait_for_line("secrets.failed");
@@ -464,11 +455,13 @@ fn shell_032_a_failed_write_of_the_device_tokens_is_a_line_and_leaves_what_the_s
     held(&started, &before);
     started.device.fail_secrets(SecretCall::Write);
 
-    signed_in(&started, PROVIDER, provider(), &session_of(USER, "D1"));
+    signed_in(&started, provider_sign_in(), USER, "D1");
     started
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
-    started.send(provider()).expect("the sign-in succeeds");
+    started
+        .send(provider_sign_in())
+        .expect("the sign-in succeeds");
 
     let line = started.wait_for_line("secrets.failed");
     assert_eq!(line["secret"], DEVICE_TOKENS);

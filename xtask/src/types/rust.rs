@@ -5,6 +5,7 @@ mod names;
 mod objects;
 mod paths;
 pub mod requests;
+mod tags;
 mod texts;
 
 use super::held::{Held, Sides};
@@ -42,12 +43,13 @@ pub const ABSENT_NOT_NULL: &str = "#[serde(default, deserialize_with = \"super::
 /// # Errors
 ///
 /// Fails where [`Sides::of`] fails, and on a schema or an operation that no type of Rust is made
-/// from here: a name that two types would take, a member of a union that another schema names, a
-/// member of a union that gives its tag no one value, a value of an enum that names no variant,
-/// two values of one enum that name one variant, a schema of one value of an inline enum or
-/// object, a field that the shell alone holds and that a request's body requires, a secret that
-/// is no text or list of texts, a field that no field of Rust can be named
-/// ([`names::field`]), and an answer whose schema is no schema of the copy and no page of one.
+/// from here: a name that two types would take, a member of a union that another schema, an
+/// operation or a frame names ([`tags::tag_of`]), a member of a union that gives its tag no one
+/// value, a value of an enum that names no variant, two values of one enum that name one variant,
+/// a schema of one value of an inline enum or object, a field that the shell alone holds and that
+/// a request's body requires, a secret that is no text or list of texts, a field that no field of
+/// Rust can be named ([`names::field`]), a request's body whose type holds an inline enum or
+/// object, and an answer whose schema is no schema of the copy and no page of one.
 pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
     let sides = Sides::of(model)?;
     Ok(vec![
@@ -67,7 +69,15 @@ pub fn files(model: &Model) -> Result<Vec<(String, String)>, Unread> {
 }
 
 /// The types of `mod.rs` that a file of the types imports where it names them.
-pub const SUPPORT: [&str; 5] = ["Fields", "Json", "Secret", "Time", "Uuid"];
+pub const SUPPORT: [&str; 7] = [
+    "Fields",
+    "Json",
+    "NonNegative32",
+    "NonNegative64",
+    "Secret",
+    "Time",
+    "Uuid",
+];
 
 /// The start of `schemas.rs`, after its imports.
 const LIST: &str = "/// A page of a list: each schema of the copy whose name starts with `List_`, of the schema that
@@ -96,7 +106,7 @@ fn schemas(model: &Model, sides: &Sides) -> Result<String, Unread> {
     for named in &model.schemas {
         let at = format!("/components/schemas/{}", named.name);
         let doc = format!("The schema `{}`.", named.name);
-        let tag = tag_of(model, &named.name, &at)?;
+        let tag = tags::tag_of(model, &named.name, &at)?;
         let mut inline = Vec::new();
         body.push('\n');
         match &named.schema {
@@ -200,49 +210,6 @@ fn imports(body: &str) -> String {
     }
     text.push('\n');
     text
-}
-
-/// The field that tells the members of a union apart, where `name` is a member of one.
-///
-/// # Errors
-///
-/// Fails where `name` is a member of a union and another schema names it, which would read it
-/// without its tag.
-fn tag_of<'a>(model: &'a Model, name: &str, at: &str) -> Result<Option<&'a str>, Unread> {
-    let tag = model.schemas.iter().find_map(|named| match &named.schema {
-        Schema::Union { tag, members } if members.iter().any(|member| member == name) => {
-            Some(tag.as_str())
-        }
-        _ => None,
-    });
-    let named_elsewhere = model.schemas.iter().any(|named| match &named.schema {
-        Schema::Object(fields) => fields.iter().any(|field| names(&field.shape, name)),
-        Schema::Scalar(shape) => names(shape, name),
-        Schema::Enum(_) | Schema::Union { .. } => false,
-    });
-    if tag.is_some() && named_elsewhere {
-        return Err(Unread::at(
-            at,
-            "is a member of a union, and another schema names it",
-        ));
-    }
-    Ok(tag)
-}
-
-/// Whether `shape` names the schema `name`, at any depth.
-fn names(shape: &Shape, name: &str) -> bool {
-    match shape {
-        Shape::Schema(named) | Shape::List(named) => named == name,
-        Shape::Array(inner) | Shape::Map(inner) | Shape::Nullable(inner) => names(inner, name),
-        Shape::Object(fields) => fields.iter().any(|field| names(&field.shape, name)),
-        Shape::Text
-        | Shape::Uuid
-        | Shape::Time
-        | Shape::Integer(_)
-        | Shape::Boolean
-        | Shape::Enum(_)
-        | Shape::Any => false,
-    }
 }
 
 /// A type that is written: its name, the schema whose fields it holds, as [`Sides::held`] reads
@@ -365,9 +332,9 @@ fn kind<'a>(
 const fn integer_kind(integer: Integer) -> &'static str {
     match integer {
         Integer::I32 => "i32",
-        Integer::U32 => "u32",
+        Integer::U32 => "NonNegative32",
         Integer::I64 => "i64",
-        Integer::U64 => "u64",
+        Integer::U64 => "NonNegative64",
     }
 }
 
@@ -447,16 +414,33 @@ fn union(
         .collect::<Result<_, _>>()?;
     let name = &named.name;
     out.push_str(&format!(
-        "/// The schema `{name}`, by the value of its field `{tag}`.\n{DERIVE}\n#[serde(tag = \"{tag}\")]\npub enum {name} {{\n"
+        "/// The schema `{name}`, by the value of its field `{tag}`. It is read from an object alone\n/// (`union` of `objects.rs`), and each member through `object`, where serde reads a union from a\n/// list too.\n{DERIVE}\n#[serde(remote = \"Self\", tag = \"{tag}\")]\npub enum {name} {{\n"
     ));
     for ((variant, value), member) in variants(&values, at)?.into_iter().zip(members) {
         out.push_str(&format!(
-            "    /// `{value}`.\n    #[serde(rename = \"{value}\")]\n    {variant}({member}),\n"
+            "    /// `{value}`.\n    #[serde(rename = \"{value}\")]\n    #[serde(deserialize_with = \"super::object\")]\n    {variant}({member}),\n"
         ));
     }
-    out.push_str("}\n");
+    out.push_str(&format!("}}\n{}", UNION_IMPLS.replace("NAME", name)));
     Ok(())
 }
+
+/// What a union writes after its enum, with its name for `NAME`: the `Deserialize` and the
+/// `Serialize` that serde's `remote = "Self"` leaves to it, of which the first reads the union
+/// from an object alone, and the second writes it as serde would.
+const UNION_IMPLS: &str = "
+impl<'de> Deserialize<'de> for NAME {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        super::union(deserializer, Self::deserialize)
+    }
+}
+
+impl Serialize for NAME {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+";
 
 /// Writes the type `name` of one value of `shape`.
 fn scalar(out: &mut String, name: &str, doc: &str, shape: &Shape, at: &str) -> Result<(), Unread> {

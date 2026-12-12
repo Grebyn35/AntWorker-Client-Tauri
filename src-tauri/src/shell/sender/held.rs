@@ -1,6 +1,6 @@
 //! What the shell alone holds (SEC-02), in the bodies of the requests that take it, and out of
-//! the answers that give it: the session's tokens, the device tokens, and the device's ID and
-//! name.
+//! the answers that give it: the session's tokens, the device tokens, the installation's ID and
+//! the device's name.
 
 use serde_json::Value;
 

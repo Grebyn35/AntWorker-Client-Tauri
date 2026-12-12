@@ -4,13 +4,13 @@
 use std::thread;
 use std::time::Duration;
 
-use serde_json::json;
-use test_support::{Reply, TRACE_ID};
+use serde_json::{Value, json};
+use test_support::{Reply, problem_body};
 
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER, WORKSPACE,
-    change_role, member, members, page, reset, send_in, session, session_with, started,
-    started_with_no_api, wait_for,
+    answer, change_role, joined, member, members, page, plain, refusal, remove, reset, send_in,
+    session, session_with, sign_in, started, started_with_no_api,
 };
 
 #[test]
@@ -18,12 +18,9 @@ fn shell_020_a_request_reaches_the_api_at_its_path_with_its_body_and_its_etag() 
     let started = started();
     started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
 
-    let answer = started.send(change_role("admin"));
+    let answered = started.send(change_role("admin"));
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": CHANGE_ROLE, "status": 200, "body": member() }))
-    );
+    assert_eq!(answered, answer(CHANGE_ROLE, 200, &member()));
     let requests = started.api.requests();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
@@ -45,16 +42,13 @@ fn shell_020_a_query_holds_each_parameter_that_has_a_value() {
     let started = started();
     started.api.reply(MEMBERS, Reply::json(200, &page()));
 
-    let answer = started.send(json!({
+    let answered = started.send(json!({
         "operation": MEMBERS,
         "path": { "workspace_id": WORKSPACE },
         "query": { "limit": 2, "search": "Ada & Lovelace/1", "role": "admin" },
     }));
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }))
-    );
+    assert_eq!(answered, answer(MEMBERS, 200, &page()));
     let requests = started.api.requests();
     assert_eq!(
         requests[0].query,
@@ -72,15 +66,9 @@ fn shell_020_an_answer_with_no_body_is_null_to_the_window() {
     let started = started();
     started.api.reply(REMOVE, Reply::empty(204));
 
-    let answer = started.send(json!({
-        "operation": REMOVE,
-        "path": { "workspace_id": WORKSPACE, "user_id": USER },
-    }));
+    let answered = started.send(remove(USER));
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": REMOVE, "status": 204, "body": null }))
-    );
+    assert_eq!(answered, answer(REMOVE, 204, &Value::Null));
     assert_eq!(started.api.requests()[0].method, "DELETE");
 }
 
@@ -95,11 +83,14 @@ fn shell_021_a_request_that_is_no_request_of_the_copys_is_refused_and_sends_noth
         .as_object_mut()
         .map(|request| request.remove("body"));
 
+    let mut unread_path = change_role("admin");
+    unread_path["path"]["workspace_id"] = json!("w");
+
     for request in [
-        json!({ "operation": "GET /v1/nothing" }),
-        json!({ "operation": "GET /v1/users/me/events" }),
+        plain("GET /v1/nothing"),
+        plain("GET /v1/users/me/events"),
         change_role("king"),
-        json!({ "operation": CHANGE_ROLE, "path": { "workspace_id": "w", "user_id": USER }, "body": { "role": "admin" } }),
+        unread_path,
         extra,
         no_body,
     ] {
@@ -123,19 +114,11 @@ fn shell_022_a_problem_is_a_refusal_with_its_code_its_trace_its_fields_and_its_w
 
     let refused = started.send(change_role("admin"));
 
-    assert_eq!(
-        refused,
-        Err(json!({
-            "kind": "refusal",
-            "status": 400,
-            "code": "request.invalid_fields",
-            "trace_id": TRACE_ID,
-            "errors": [
-                { "field": "/role", "code": "too_high" },
-                { "field": "/user_id", "code": "unknown" },
-            ],
-        }))
-    );
+    let fields = json!({ "errors": [
+        { "field": "/role", "code": "too_high" },
+        { "field": "/user_id", "code": "unknown" },
+    ] });
+    assert_eq!(refused, refusal(400, "request.invalid_fields", &fields));
     started.api.reply(
         CHANGE_ROLE,
         Reply::problem(429, "request.rate_limited", &json!({})).header("Retry-After", "30"),
@@ -145,13 +128,7 @@ fn shell_022_a_problem_is_a_refusal_with_its_code_its_trace_its_fields_and_its_w
 
     assert_eq!(
         waited,
-        Err(json!({
-            "kind": "refusal",
-            "status": 429,
-            "code": "request.rate_limited",
-            "trace_id": TRACE_ID,
-            "retry_after": 30,
-        }))
+        refusal(429, "request.rate_limited", &json!({ "retry_after": 30 }))
     );
 }
 
@@ -159,15 +136,9 @@ fn shell_022_a_problem_is_a_refusal_with_its_code_its_trace_its_fields_and_its_w
 fn shell_022_a_problem_of_399_or_of_json_which_the_copy_doesnt_document_is_no_refusal() {
     let started = started();
     let problem = |status: u16| {
-        json!({
-            "type": "/problems/request.invalid_fields",
-            "title": "T",
-            "status": status,
-            "code": "request.invalid_fields",
-            "trace_id": TRACE_ID,
-        })
-        .to_string()
-        .into_bytes()
+        problem_body(status, "request.invalid_fields")
+            .to_string()
+            .into_bytes()
     };
     let cases = [(399, "application/problem+json"), (400, "application/json")];
     let mut answers = Vec::new();
@@ -184,6 +155,32 @@ fn shell_022_a_problem_of_399_or_of_json_which_the_copy_doesnt_document_is_no_re
 }
 
 #[test]
+fn shell_022_a_problem_whose_retry_after_is_no_number_of_seconds_which_the_copy_doesnt_document_is_no_refusal()
+ {
+    let started = started();
+    let mut answers = Vec::new();
+
+    for waits in [&["30"][..], &["soon"], &["30", "30"]] {
+        let mut reply = Reply::problem(429, "request.rate_limited", &json!({}));
+        for wait in waits {
+            reply = reply.header("Retry-After", wait);
+        }
+        started.api.reply(CHANGE_ROLE, reply);
+        answers.push(started.send(change_role("admin")));
+    }
+
+    let undocumented = Err(json!({ "kind": "undocumented" }));
+    assert_eq!(
+        answers,
+        [
+            refusal(429, "request.rate_limited", &json!({ "retry_after": 30 })),
+            undocumented.clone(),
+            undocumented,
+        ]
+    );
+}
+
+#[test]
 fn shell_022_a_refusal_holds_the_answers_status_and_the_problems_trace_where_the_problem_names_others_which_the_copy_doesnt_document()
  {
     let started = started();
@@ -197,12 +194,11 @@ fn shell_022_a_refusal_holds_the_answers_status_and_the_problems_trace_where_the
 
     assert_eq!(
         refused,
-        Err(json!({
-            "kind": "refusal",
-            "status": 400,
-            "code": "request.invalid_fields",
-            "trace_id": OTHER_TRACE_ID,
-        }))
+        refusal(
+            400,
+            "request.invalid_fields",
+            &json!({ "trace_id": OTHER_TRACE_ID })
+        )
     );
 }
 
@@ -212,9 +208,7 @@ fn shell_023_an_answer_that_the_copy_doesnt_document_is_undocumented() {
     let json = "application/json";
     let other_role = r#"{"items":[{"user_id":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","name":"Ada","email":"a@b","role":5,"joined_at":"2026-12-01T10:00:00Z"}],"next_cursor":null}"#;
     let null_avatar = r#"{"items":[{"user_id":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","name":"Ada","email":"a@b","role":"admin","joined_at":"2026-12-01T10:00:00Z","avatar_url":null}],"next_cursor":null}"#;
-    let problem = format!(
-        r#"{{"type":"/problems/request.rate_limited","title":"T","status":429,"code":"request.rate_limited","trace_id":"{TRACE_ID}"}}"#
-    );
+    let problem = problem_body(429, "request.rate_limited").to_string();
     let cases: [(u16, &str, &str, Option<&str>); 8] = [
         (202, json, r#"{"items":[],"next_cursor":null}"#, None),
         (
@@ -248,10 +242,7 @@ fn shell_023_an_answer_that_the_copy_doesnt_document_is_undocumented() {
         .api
         .reply(RESET, Reply::undocumented(202, json, b"{}".to_vec()));
     let with = started.send(reset());
-    assert_eq!(
-        without,
-        Ok(json!({ "operation": RESET, "status": 202, "body": null }))
-    );
+    assert_eq!(without, answer(RESET, 202, &Value::Null));
     assert_eq!(with, Err(json!({ "kind": "undocumented" })));
 }
 
@@ -259,14 +250,7 @@ fn shell_023_an_answer_that_the_copy_doesnt_document_is_undocumented() {
 fn shell_023_a_problem_json_body_of_400_that_reads_as_no_problem_which_the_copy_doesnt_document_is_undocumented()
  {
     let started = started();
-    let problem = json!({
-        "type": "/problems/request.invalid_fields",
-        "title": "T",
-        "status": 400,
-        "code": "request.invalid_fields",
-        "trace_id": TRACE_ID,
-    })
-    .to_string();
+    let problem = problem_body(400, "request.invalid_fields").to_string();
     let code = r#""code":"request.invalid_fields""#;
     let bodies = [
         problem.replace(code, &format!(r#"{code},"code":"request.other""#)),
@@ -298,12 +282,9 @@ fn shell_023_a_field_that_the_copy_doesnt_document_is_passed_over() {
         Reply::undocumented(200, "application/json", more.to_string().into_bytes()),
     );
 
-    let answer = started.send(change_role("admin"));
+    let answered = started.send(change_role("admin"));
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": CHANGE_ROLE, "status": 200, "body": member() }))
-    );
+    assert_eq!(answered, answer(CHANGE_ROLE, 200, &member()));
 }
 
 #[test]
@@ -311,9 +292,9 @@ fn shell_024_where_no_connection_to_the_apis_address_can_be_made_the_request_has
     let started = started_with_no_api();
 
     // The two waits are those between the three tries (SHELL-036).
-    let (answer, _) = started.send_through_waits(change_role("admin"), 2);
+    let (answered, _) = started.send_through_waits(change_role("admin"), 2);
 
-    assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
 }
 
 #[test]
@@ -321,9 +302,9 @@ fn shell_024_where_the_connection_ends_before_the_answer_the_request_has_no_answ
     let started = started();
     started.api.reply(CHANGE_ROLE, Reply::closed());
 
-    let answer = started.send(change_role("admin"));
+    let answered = started.send(change_role("admin"));
 
-    assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
     assert_eq!(started.api.requests().len(), 1);
 }
 
@@ -341,10 +322,9 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
     assert_eq!(started.api.wait_for_requests(1).len(), 1);
     assert!(!sent.is_finished());
     started.device.pass_the_wait();
-    wait_for("the request ends", || sent.is_finished().then_some(()));
-    let answer = sent.join().expect("the request ends");
+    let answered = joined("the request ends", sent);
 
-    assert_eq!(answer, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
     assert_eq!(started.api.requests().len(), 1);
 }
 
@@ -363,10 +343,7 @@ fn shell_025_an_answer_of_the_bound_is_read_and_one_a_byte_longer_is_not() {
         .reply(MEMBERS, Reply::padded(200, &page(), bound + 1));
     let past_the_bound = started.send(members());
 
-    assert_eq!(
-        at_the_bound,
-        Ok(json!({ "operation": MEMBERS, "status": 200, "body": page() }))
-    );
+    assert_eq!(at_the_bound, answer(MEMBERS, 200, &page()));
     assert_eq!(past_the_bound, Err(json!({ "kind": "undocumented" })));
 }
 
@@ -380,21 +357,13 @@ fn sec_02_the_window_gets_no_token_of_a_session_and_gives_no_field_of_the_device
     }));
     started.api.reply(SIGN_IN, Reply::json(201, &given));
 
-    let answer = started.send(json!({
-        "operation": SIGN_IN,
-        "body": {
-            "email": "ada@example.com",
-            "password": "correct horse",
-            "device_id": "from-the-window",
-            "device_name": "The window's",
-            "device_token": "the window's",
-        },
-    }));
+    let mut request = sign_in("ada@example.com");
+    request["body"]["device_id"] = json!("from-the-window");
+    request["body"]["device_name"] = json!("The window's");
+    request["body"]["device_token"] = json!("the window's");
+    let answered = started.send(request);
 
-    assert_eq!(
-        answer,
-        Ok(json!({ "operation": SIGN_IN, "status": 201, "body": session() }))
-    );
+    assert_eq!(answered, answer(SIGN_IN, 201, &session()));
     // The body holds the shell's own ID and the device's name (SHELL-034), and none of the
     // three that the window gave.
     let mut body = started.api.requests()[0].json();
@@ -409,6 +378,6 @@ fn sec_02_the_window_gets_no_token_of_a_session_and_gives_no_field_of_the_device
     );
     assert_eq!(
         body,
-        json!({ "email": "ada@example.com", "password": "correct horse", "device_name": DEVICE_NAME })
+        json!({ "email": "ada@example.com", "password": "secret", "device_name": DEVICE_NAME })
     );
 }
