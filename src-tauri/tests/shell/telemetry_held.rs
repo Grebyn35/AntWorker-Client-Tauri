@@ -3,21 +3,22 @@
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, batches, consent, events, names, path, points,
-    read_capabilities, records, sending, sent, sets_of_their_own, spans, taking, text,
+    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, batches, consent, events, hold_lines, names,
+    path, points, read_capabilities, records, sending, sent, sets_of_their_own, spans, taking,
+    text,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
     send_line, session, signed_in, signed_out, start, started, started_with_a_session, wait_for,
 };
 
-/// Sends `count` reads of the current session, each answered by `reply` of its number among them.
-fn read_sessions(started: &Started, count: u16, reply: impl Fn(u16) -> Reply) {
+/// Sends `count` reads of the current session, each of which the stand-in answers with the session.
+fn read_sessions(started: &Started, count: usize) {
     started
         .api
-        .replies(CURRENT, (0..count).map(&reply).collect());
+        .replies(CURRENT, vec![Reply::json(200, &session()); count]);
     for _ in 0..count {
-        let _ended = started.send(current());
+        started.send(current()).expect("the session is read");
     }
 }
 
@@ -177,18 +178,6 @@ fn shell_046_no_line_of_a_try_of_a_batch_is_held() {
     assert_eq!(events(&records(&batches[0])), ["after.sending"]);
 }
 
-/// Has the shell of `started`, an app that [`sending`] started, hold `lines` lines in all, the
-/// last of them the window's.
-fn hold_lines(started: &Started, lines: usize) {
-    started.wait_for_line("telemetry.consent");
-    let written = started.log_lines().len();
-    for _ in written..lines {
-        send_line(started, "window.line");
-    }
-    started.wait_for_lines("window.line", lines - written);
-    assert_eq!(started.log_lines().len(), lines);
-}
-
 #[test]
 fn shell_046_the_shell_holds_512_lines_and_then_the_oldest_goes() {
     for (lines, first) in [(512, "app.started"), (513, "update.off")] {
@@ -208,7 +197,7 @@ fn shell_046_the_shell_holds_512_spans_and_then_the_oldest_goes() {
     // The stream's open and the reads of the capabilities and of the consent are the first 3 spans.
     for (more, first) in [(509, OPEN), (510, CAPABILITIES)] {
         let started = sending();
-        read_sessions(&started, more, |_| Reply::json(200, &session()));
+        read_sessions(&started, more);
 
         let batches = sent(&started, 3);
 

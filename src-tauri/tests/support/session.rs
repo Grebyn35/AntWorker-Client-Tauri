@@ -8,7 +8,7 @@ use test_support::Reply;
 
 use super::app::{Started, send_in, started, wait_for};
 use super::requests::{
-    REFRESH, SIGN_IN, SIGN_OUT, app, plain, refused, session, session_with, sign_in,
+    REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,
 };
 
 /// The name under which the store of secrets holds the session's tokens.
@@ -162,6 +162,23 @@ pub fn refreshes(started: &Started) -> Vec<Value> {
         .filter(|request| request.path == REFRESH_PATH)
         .map(test_support::Received::json)
         .collect()
+}
+
+/// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
+/// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and gives
+/// the request's answer, or its failure. Where the refresh succeeds, the request is sent again,
+/// which the API answers 204.
+pub fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
+    started.api.reply(REFRESH, refresh);
+    started.send(plain(SIGN_OUT_OTHERS))
+}
+
+/// What the window gets of a request of [`SIGN_OUT_OTHERS`] that succeeds.
+pub fn signed_out_others() -> Result<Value, Value> {
+    answer(SIGN_OUT_OTHERS, 204, &Value::Null)
 }
 
 /// Sends the shell `request` from a thread of its own, as the window's code would, and gives the

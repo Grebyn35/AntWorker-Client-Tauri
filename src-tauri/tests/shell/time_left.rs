@@ -6,7 +6,7 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, authorization_of_a_users_request, current_for,
+    CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, answer, authorization_of_a_users_request, current_for,
     expiring_in, joined, plain, refreshes, seconds, send_aside, session_with, sign_in,
     signed_in_with, started, started_with_a_session, timed, wait_for,
 };
@@ -100,20 +100,17 @@ fn shell_053_an_answer_whose_date_doesnt_read_keeps_its_tokens_and_gives_no_time
     ];
     for date in dates {
         let started = started();
-        let mut answer = timed(201, "A1", "R1", 16).without("Date");
+        let mut reply = timed(201, "A1", "R1", 16).without("Date");
         for value in date {
-            answer = answer.header("Date", value);
+            reply = reply.header("Date", value);
         }
-        started.api.reply(SIGN_IN, answer);
+        started.api.reply(SIGN_IN, reply);
 
         let signed_in = started.send(sign_in("ada@example.com"));
 
         // The window's answer holds the session without its tokens (SHELL-027).
         let body = session_with(&json!({ "access_token_expires_at": expiring_in(16) }));
-        assert_eq!(
-            signed_in,
-            Ok(json!({ "operation": SIGN_IN, "status": 201, "body": body }))
-        );
+        assert_eq!(signed_in, answer(SIGN_IN, 201, &body));
         assert_eq!(
             authorization_of_a_users_request(&started).as_deref(),
             Some("Bearer A1")

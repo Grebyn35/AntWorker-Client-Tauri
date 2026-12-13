@@ -1,7 +1,6 @@
 //! The requests that the window sends through the shell: what reaches the API, and what the
 //! window gets of its answer.
 
-use std::thread;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -10,7 +9,7 @@ use test_support::{Reply, problem_body};
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER,
     WORKSPACE, answer, change_role, joined, member, members, page, plain, refusal, remove, reset,
-    send_in, session, session_with, sign_in, started, started_with_no_api,
+    send_aside, session, session_with, sign_in, started, started_with_no_api,
 };
 
 #[test]
@@ -313,8 +312,7 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
     let started = started();
     started.api.reply(MEMBERS, Reply::silent());
 
-    let window = started.window();
-    let sent = thread::spawn(move || send_in(&window, members()));
+    let sent = send_aside(&started, members());
     assert_eq!(
         started.device.wait_until_shell_waits(),
         Duration::from_secs(30)
@@ -335,8 +333,7 @@ fn shell_024_a_body_that_hasnt_ended_30_seconds_after_the_first_try_began_is_no_
         .api
         .reply(MEMBERS, Reply::json(200, &page()).stalled_in_body());
 
-    let window = started.window();
-    let sent = thread::spawn(move || send_in(&window, members()));
+    let sent = send_aside(&started, members());
     assert_eq!(
         started.device.wait_until_shell_waits(),
         Duration::from_secs(30)

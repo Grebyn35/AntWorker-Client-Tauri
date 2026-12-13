@@ -2,18 +2,18 @@
 //! does (SHELL-050).
 
 use std::collections::BTreeSet;
-use std::thread;
 
 use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, integer, metric,
-    path, points_of, read_capabilities, records, resource, sending, sent, sets_of_their_own, spans,
-    text,
+    CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, hold_lines, integer,
+    metric, path, points_of, read_capabilities, records, resource, sending, sent,
+    sets_of_their_own, spans, text,
 };
 use crate::support::{
-    CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_in, send_line, session,
+    CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_aside, send_line,
+    session,
 };
 
 /// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
@@ -189,8 +189,7 @@ fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() 
         vec![Reply::json(200, &session()).held(); lengths.len()],
     );
     for (read, milliseconds) in (1..).zip(lengths) {
-        let window = started.window();
-        let request = thread::spawn(move || send_in(&window, current()));
+        let request = send_aside(&started, current());
         crate::support::wait_for("the stand-in holds the read", || {
             let reads = started
                 .api
@@ -323,11 +322,7 @@ fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_until_the_next_capab
 fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_holds() {
     for (more, dropped) in [(0, None), (1, Some("1"))] {
         let started = sending();
-        started.wait_for_line("telemetry.consent");
-        let written = started.log_lines().len();
-        for _ in written..512 + more {
-            send_line(&started, "window.line");
-        }
+        hold_lines(&started, 512 + more);
 
         sent(&started, 3);
         // The line comes before the batches, whose tries' lines the log writes in order after it.

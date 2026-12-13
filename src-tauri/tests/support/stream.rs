@@ -1,6 +1,7 @@
-//! What the shell tests of the stream share: its operation, the IDs of two frames, and the opens
-//! of it that the stand-in took.
+//! What the shell tests of the stream share: its operation, the IDs of two frames, the payload of
+//! its `stream.opened`, and the opens of it that the stand-in took.
 
+use serde_json::{Value, json};
 pub use test_support::OPEN;
 
 use super::Started;
@@ -10,6 +11,12 @@ pub const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
 
 /// The ID of a frame other than [`FIRST`].
 pub const SECOND: &str = "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
+
+/// The payload of `stream.opened`, whose replay was cut short where `truncated` holds, and whose
+/// stream beats every `heartbeat_seconds`.
+pub fn opened(truncated: bool, heartbeat_seconds: u64) -> Value {
+    json!({ "truncated": truncated, "heartbeat_seconds": heartbeat_seconds })
+}
 
 /// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took.
 pub fn opens(started: &Started, count: usize) -> Vec<(Option<String>, Option<String>)> {

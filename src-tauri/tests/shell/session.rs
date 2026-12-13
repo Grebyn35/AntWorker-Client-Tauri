@@ -1,30 +1,18 @@
 //! The session's tokens: what the shell keeps of an answer, what its requests carry, and what
 //! the system's store of secrets holds.
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    REFRESH, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, Started, USER,
-    WORKSPACE, answer, app, authorization, authorization_of_a_users_request, expired, kept, plain,
+    REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER, WORKSPACE,
+    answer, app, authorization, authorization_of_a_users_request, kept, plain, refreshed_by,
     refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
     signed_out, started, started_with_a_session, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
 const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}";
-
-/// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
-/// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and gives
-/// the request's answer, or its failure. Where the refresh succeeds, the request is sent again,
-/// which the API answers 204.
-fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started.api.reply(REFRESH, refresh);
-    started.send(plain(SIGN_OUT_OTHERS))
-}
 
 #[test]
 fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens() {

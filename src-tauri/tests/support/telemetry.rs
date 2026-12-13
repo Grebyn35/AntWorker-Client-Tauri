@@ -1,6 +1,6 @@
-//! What the shell tests of the telemetry share: an app that sends its telemetry, the requests of
-//! as many sets of the values of a measure's attributes as a test asks for, the batches that the
-//! stand-in took, and the records in them.
+//! What the shell tests of the telemetry share: an app that sends its telemetry, the lines, the
+//! read of the session in two tries and the requests of as many sets of the values of a measure's
+//! attributes as a test asks for, the batches that the stand-in took, and the records in them.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -8,7 +8,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Received, Reply};
 
-use super::{OPEN, Started, joined, plain, send_aside, started_with_a_session};
+use super::{
+    CURRENT, OPEN, Started, current, joined, overloaded, plain, send_aside, send_line, session,
+    started_with_a_session,
+};
 
 /// The read of the deployment's capabilities.
 pub const CAPABILITIES: &str = "GET /v1/capabilities";
@@ -81,16 +84,44 @@ pub fn sending() -> Started {
     started
 }
 
+/// Has the shell of `started`, an app that [`sending`] started, hold `lines` lines in all, the
+/// last of them the window's.
+pub fn hold_lines(started: &Started, lines: usize) {
+    started.wait_for_line("telemetry.consent");
+    let written = started.log_lines().len();
+    for _ in written..lines {
+        send_line(started, "window.line");
+    }
+    started.wait_for_lines("window.line", lines - written);
+    assert_eq!(started.log_lines().len(), lines);
+}
+
+/// Reads the session of `started`, an app that [`sending`] started, in two tries: the stand-in
+/// turns the first away with `request.overloaded`, and answers the second with the session.
+pub fn session_read_in_two_tries(started: &Started) {
+    started
+        .api
+        .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
+    let request = send_aside(started, current());
+    // The telemetry's wait, the request's 30 seconds, and the wait before its second try.
+    started.device.wait_until_shell_is_in_waits(3);
+    started.device.pass_the_last_wait();
+    joined("the request ends", request).expect("the second try succeeds");
+}
+
 /// Sends `count` requests, each of a set of the values of the attributes of its measure of its
 /// own: reads of the person, of the session and of the workspaces, each answered with a status of
 /// [`undocumented`] and the body `[]`, of `application/json`, which the copy documents for none of
-/// them (TEST-04).
+/// them, so that each ends with a failure of the kind `undocumented` (SHELL-023). They bring the
+/// shell to SHELL-046's bound on the sets of its measures, or past it, which TEST-04 allows of
+/// answers that the copy doesn't document (ADR-0038).
 ///
 /// # Panics
 ///
-/// Panics where `count` is more than those operations and statuses make sets of.
+/// Panics where `count` is more than those operations and statuses make sets of, and where a
+/// request ends otherwise.
 pub fn sets_of_their_own(started: &Started, count: usize) {
-    let operations = ["GET /v1/users/me", super::CURRENT, "GET /v1/workspaces"];
+    let operations = ["GET /v1/users/me", CURRENT, "GET /v1/workspaces"];
     let mut sets = operations
         .iter()
         .flat_map(|operation| undocumented().map(move |status| (*operation, status)));
@@ -98,7 +129,11 @@ pub fn sets_of_their_own(started: &Started, count: usize) {
         let (operation, status) = sets.next().expect("enough sets");
         let reply = Reply::undocumented(status, "application/json", b"[]".to_vec());
         started.api.reply(operation, reply);
-        let _ended = started.send(plain(operation));
+        assert_eq!(
+            started.send(plain(operation)),
+            Err(json!({ "kind": "undocumented" })),
+            "{operation} {status}"
+        );
     }
 }
 

@@ -7,7 +7,7 @@ use test_support::{Reply, problem_body};
 
 use crate::support::{
     CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, USER, answer, change_role, create, empty_page,
-    joined, members, overloaded, refusal, refused, remove, reset, send_in, started,
+    joined, members, overloaded, refusal, refused, remove, reset, send_aside, started,
     started_with_no_api, workspace,
 };
 
@@ -253,8 +253,7 @@ fn shell_037_where_the_30_seconds_end_during_a_wait_the_request_ends_as_the_try_
         RESET,
         vec![overloaded().header("Retry-After", "5"), Reply::empty(202)],
     );
-    let window = started.window();
-    let sent = std::thread::spawn(move || send_in(&window, reset()));
+    let sent = send_aside(&started, reset());
 
     assert_eq!(
         started.device.wait_until_shell_is_in_waits(2),

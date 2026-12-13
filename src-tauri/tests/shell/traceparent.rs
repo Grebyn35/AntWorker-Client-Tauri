@@ -1,17 +1,13 @@
 //! The `traceparent` that a try of a request carries (SHELL-056).
 
-use std::thread;
-
 use serde_json::Value;
 use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, sending, sent, spans,
+    CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, sending, sent,
+    session_read_in_two_tries, spans,
 };
-use crate::support::{
-    CURRENT, Started, current, joined, overloaded, send_in, session, signed_out,
-    started_with_a_session,
-};
+use crate::support::{CURRENT, Started, current, session, signed_out, started_with_a_session};
 
 /// The `traceparent` of `span`, a span that a batch holds, as SHELL-056 writes it.
 fn traceparent_of(span: &Value) -> String {
@@ -39,15 +35,7 @@ fn carries_none(request: &Received) -> bool {
 #[test]
 fn shell_056_each_try_that_begins_while_the_shell_may_send_carries_the_traceparent_of_its_span() {
     let started = sending();
-    started
-        .api
-        .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
-    let window = started.window();
-    let request = thread::spawn(move || send_in(&window, current()));
-    // The telemetry's wait, the request's 30 seconds, and the wait before its second try.
-    started.device.wait_until_shell_is_in_waits(3);
-    started.device.pass_the_last_wait();
-    joined("the request ends", request).expect("the second try succeeds");
+    session_read_in_two_tries(&started);
 
     let spans = spans(&sent(&started, 3)[0]);
 

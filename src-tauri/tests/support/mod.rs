@@ -11,8 +11,8 @@ mod stream;
 pub mod telemetry;
 
 pub use app::{
-    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_in,
-    send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
+    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_line,
+    start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice, nanos_at, seconds};
 pub use requests::{
@@ -25,8 +25,9 @@ pub use requests::{
 pub use session::{
     CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
-    authorization_of_a_users_request, current, current_for, expired, expiring_in, kept, refreshes,
-    renew, renewed, send_aside, sent, signed_in, signed_in_again, signed_in_with, signed_out,
-    started_with_a_session, timed, unauthenticated, wait_until_kept,
+    authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
+    refreshed_by, refreshes, renew, renewed, send_aside, sent, signed_in, signed_in_again,
+    signed_in_with, signed_out, signed_out_others, started_with_a_session, timed, unauthenticated,
+    wait_until_kept,
 };
-pub use stream::{FIRST, OPEN, SECOND, opens};
+pub use stream::{FIRST, OPEN, SECOND, opened, opens};

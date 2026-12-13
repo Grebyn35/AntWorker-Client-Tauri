@@ -7,14 +7,9 @@ use test_support::Reply;
 use crate::support::{
     CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, WORKSPACE, answered, app,
     authorization_of_a_users_request, create, expired, invite, joined, kept, keys, plain,
-    refreshes, refusal, refused, renewed, send_aside, sent, signed_in, started, unauthenticated,
-    wait_for, wait_until_kept,
+    refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent, signed_in,
+    signed_out_others, started, unauthenticated, wait_for, wait_until_kept,
 };
-
-/// What the window gets of a request of [`SIGN_OUT_OTHERS`] that succeeds.
-fn signed_out_others() -> Result<serde_json::Value, serde_json::Value> {
-    Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
-}
 
 #[test]
 fn startup_005_two_requests_refused_as_expired_at_one_time_send_one_refresh() {
@@ -77,12 +72,11 @@ fn startup_005_an_answer_that_waited_for_a_refresh_that_ended_the_session_sends_
 fn startup_006_a_refresh_that_succeeds_keeps_its_tokens_and_the_request_is_sent_again() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started.api.reply(REFRESH, renewed("A2", "R2"));
 
-    assert_eq!(started.send(plain(SIGN_OUT_OTHERS)), signed_out_others());
+    assert_eq!(
+        refreshed_by(&started, renewed("A2", "R2")),
+        signed_out_others()
+    );
 
     wait_until_kept(&started, Some(&kept("A2", "R2")));
     assert_eq!(

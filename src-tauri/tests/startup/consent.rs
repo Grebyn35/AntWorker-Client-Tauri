@@ -11,7 +11,7 @@ use crate::support::telemetry::{
     sent, taking,
 };
 use crate::support::{
-    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opens, refused, send_line,
+    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opened, opens, refused, send_line,
     started_with_a_session, wait_for,
 };
 
@@ -111,11 +111,7 @@ fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
     started.api.reply(CONSENT, consent(false));
     let frames = started.messages("frame");
 
-    events.frame(
-        "stream.opened",
-        None,
-        &json!({ "truncated": true, "heartbeat_seconds": 25 }),
-    );
+    events.frame("stream.opened", None, &opened(true, 25));
     wait_for("the frame reaches the window", || frames.try_recv().ok());
 
     assert_eq!(
@@ -133,11 +129,7 @@ fn startup_017_a_stream_opened_whose_replay_wasnt_cut_short_tells_the_shell_noth
     started.api.reply(CONSENT, consent(false));
     let frames = started.messages("frame");
 
-    events.frame(
-        "stream.opened",
-        None,
-        &json!({ "truncated": false, "heartbeat_seconds": 25 }),
-    );
+    events.frame("stream.opened", None, &opened(false, 25));
     wait_for("the frame reaches the window", || frames.try_recv().ok());
 
     // A consent that the shell knew nothing of would be asked for before what it holds is sent.

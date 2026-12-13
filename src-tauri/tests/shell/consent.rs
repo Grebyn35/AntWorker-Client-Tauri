@@ -9,7 +9,7 @@ use crate::support::telemetry::{
     read_capabilities, taking,
 };
 use crate::support::{
-    CURRENT, FIRST, OPEN, SECOND, current, refused, renew, session, signed_in, started,
+    CURRENT, FIRST, OPEN, SECOND, current, opened, refused, renew, session, signed_in, started,
     started_with_a_session, wait_for,
 };
 
@@ -185,11 +185,7 @@ fn shell_054_a_consent_that_may_be_old_is_asked_again_and_the_answer_under_way_t
     });
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
 
-    events.frame(
-        "stream.opened",
-        None,
-        &json!({ "truncated": true, "heartbeat_seconds": 25 }),
-    );
+    events.frame("stream.opened", None, &opened(true, 25));
     wait_for("the frame reaches the window", || frames.try_recv().ok());
     started.api.release();
 

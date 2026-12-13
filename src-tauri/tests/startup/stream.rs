@@ -2,24 +2,19 @@
 //! refusal of the access token, its ends, and the waits before it opens again (STARTUP-013,
 //! STARTUP-015).
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, opens, plain,
+    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, opened, opens, plain,
     refused, renew, renewed, seconds, signed_in, started, wait_for, wait_until_kept,
 };
-
-/// The payload of `stream.opened` of `heartbeat_seconds`.
-fn opened(heartbeat_seconds: u64) -> Value {
-    json!({ "truncated": false, "heartbeat_seconds": heartbeat_seconds })
-}
 
 /// A stream that has ended once it sent `stream.opened`.
 fn opened_and_ended() -> Events {
     let events = Events::new();
-    events.frame("stream.opened", None, &opened(25));
+    events.frame("stream.opened", None, &opened(false, 25));
     events.end();
     events
 }
@@ -49,7 +44,7 @@ fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_token
 fn startup_013_a_stream_opened_again_names_the_last_frames_id() {
     let started = started();
     let first = Events::new();
-    first.frame("stream.opened", None, &opened(25));
+    first.frame("stream.opened", None, &opened(false, 25));
     first.frame(
         "telemetry_consent.updated",
         Some(FIRST),
@@ -116,7 +111,7 @@ fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_
  {
     let started = started();
     let first = Events::new();
-    first.frame("stream.opened", None, &opened(25));
+    first.frame("stream.opened", None, &opened(false, 25));
     first.frame(
         "telemetry_consent.updated",
         Some(FIRST),
@@ -179,7 +174,7 @@ fn startup_015_a_stream_that_the_api_closed_with_any_reason_is_opened_again_afte
     for reason in ["shutdown", "access_changed"] {
         let started = started();
         let first = Events::new();
-        first.frame("stream.opened", None, &opened(25));
+        first.frame("stream.opened", None, &opened(false, 25));
         first.frame("stream.closed", None, &json!({ "reason": reason }));
         first.end();
         started.api.replies(
@@ -208,7 +203,7 @@ fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
     started
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
-    first.frame("stream.opened", None, &opened(25));
+    first.frame("stream.opened", None, &opened(false, 25));
     started.device.wait_until_shell_waits_for(seconds(50));
     // Each frame begins the wait again.
     first.frame("stream.beat", None, &json!({}));
@@ -258,7 +253,7 @@ fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 
-    events.frame("stream.opened", None, &opened(0));
+    events.frame("stream.opened", None, &opened(false, 0));
     wait_for("the wait of 45 seconds begins again", || {
         (started.device.waits_begun(STREAM_FIRST_FRAME_WAIT) == 2).then_some(())
     });
@@ -278,7 +273,7 @@ fn startup_015_a_frame_dropped_with_a_line_begins_the_wait_for_a_frame_again_and
         vec![Reply::events(&events), Reply::events(&Events::new())],
     );
     signed_in(&started, "A1", "R1");
-    events.frame("stream.opened", None, &opened(25));
+    events.frame("stream.opened", None, &opened(false, 25));
     started.device.wait_until_shell_waits_for(seconds(50));
 
     // Frames that the copy doesn't document: one of a listed event that doesn't read, which is
@@ -302,7 +297,7 @@ fn startup_015_a_change_of_the_tokens_while_the_stream_is_open_begins_no_new_wai
         vec![Reply::events(&events), Reply::events(&Events::new())],
     );
     signed_in(&started, "A1", "R1");
-    events.frame("stream.opened", None, &opened(25));
+    events.frame("stream.opened", None, &opened(false, 25));
     started.device.wait_until_shell_waits_for(seconds(50));
 
     // A refresh changes the session's tokens.

@@ -6,7 +6,7 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, RESET, SIGN_OUT, WORKSPACE, answer, create, invite, joined, keys, overloaded,
-    plain, refusal, refused, reset, send_in, started, workspace,
+    plain, refusal, refused, reset, send_aside, started, workspace,
 };
 
 /// Another workspace's ID.
@@ -203,8 +203,7 @@ fn shell_038_a_key_is_kept_in_place_of_the_one_before_and_taken_by_one_request()
         started.send(create("Other")),
         started.send(create("Acme")),
     ];
-    let window = started.window();
-    let held = std::thread::spawn(move || send_in(&window, create("Other")));
+    let held = send_aside(&started, create("Other"));
     assert_eq!(started.api.wait_for_requests(4).len(), 4);
     let beside = started.send(create("Other"));
     started.device.pass_the_wait();

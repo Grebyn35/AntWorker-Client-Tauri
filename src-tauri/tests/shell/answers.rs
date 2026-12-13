@@ -7,8 +7,8 @@ use test_support::{Reply, problem_body};
 use crate::support::{
     ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, answered,
     authorization_of_a_users_request, create, expired, joined, kept, keys, opens, overloaded,
-    plain, refreshes, refusal, renewed, send_aside, sent, signed_in, signed_in_again, started,
-    unauthenticated, wait_for, wait_until_kept, workspace,
+    plain, refreshed_by, refreshes, refusal, renewed, send_aside, sent, signed_in, signed_in_again,
+    signed_out_others, started, unauthenticated, wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -28,17 +28,10 @@ fn expected(sent: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
 fn shell_044_an_expired_access_token_that_is_kept_asks_for_startups_refresh() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started.api.reply(REFRESH, renewed("A2", "R2"));
 
-    let ended = started.send(plain(SIGN_OUT_OTHERS));
+    let ended = refreshed_by(&started, renewed("A2", "R2"));
 
-    assert_eq!(
-        ended,
-        Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
-    );
+    assert_eq!(ended, signed_out_others());
     assert_eq!(
         sent(&started)[1..],
         expected(&[
@@ -74,10 +67,7 @@ fn shell_044_a_try_that_carried_another_access_token_is_sent_again_with_the_one_
     signed_in_again(&started, "A2", "R2");
     started.api.release();
 
-    assert_eq!(
-        joined("the request ends", ending),
-        Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
-    );
+    assert_eq!(joined("the request ends", ending), signed_out_others());
     let sent = sent(&started);
     assert_eq!(sent.last(), expected(&[(OTHERS_PATH, Some("A2"))]).last());
     assert!(refreshes(&started).is_empty());
@@ -96,10 +86,7 @@ fn shell_044_a_try_that_carried_none_while_a_token_is_kept_is_sent_again_with_it
     signed_in_again(&started, "A1", "R1");
     started.api.release();
 
-    assert_eq!(
-        joined("the request ends", ending),
-        Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
-    );
+    assert_eq!(joined("the request ends", ending), signed_out_others());
     assert_eq!(
         sent(&started),
         expected(&[

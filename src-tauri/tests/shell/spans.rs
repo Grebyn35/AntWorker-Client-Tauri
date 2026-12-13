@@ -2,17 +2,17 @@
 //! failed (SHELL-052).
 
 use std::collections::BTreeMap;
-use std::thread;
 
 use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID, problem_body};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, names, points, points_of, sending, sent, spans, text,
+    CAPABILITIES, attributes, integer, names, points, points_of, sending, sent,
+    session_read_in_two_tries, spans, text,
 };
 use crate::support::{
     ANSWER_WAIT, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE, current, joined,
-    nanos_at, overloaded, refused, send_in, session, sign_in,
+    nanos_at, refused, send_aside, session, sign_in,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -213,8 +213,7 @@ fn shell_052_a_connection_that_ends_first_is_a_connection_error_and_a_try_that_c
 fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
     let started = sending();
     started.api.reply(CURRENT, Reply::silent());
-    let window = started.window();
-    let request = thread::spawn(move || send_in(&window, current()));
+    let request = send_aside(&started, current());
     started.device.wait_until_shell_waits_for(ANSWER_WAIT);
     started.device.pass_the_wait_of(ANSWER_WAIT);
     assert!(joined("the request ends", request).is_err());
@@ -232,15 +231,7 @@ fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
 #[test]
 fn shell_047_a_try_after_the_first_holds_its_resend_count() {
     let started = sending();
-    started
-        .api
-        .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
-    let window = started.window();
-    let request = thread::spawn(move || send_in(&window, current()));
-    // The telemetry's wait, the request's 30 seconds, and the wait before its second try.
-    started.device.wait_until_shell_is_in_waits(3);
-    started.device.pass_the_last_wait();
-    joined("the request ends", request).expect("the second try succeeds");
+    session_read_in_two_tries(&started);
 
     let batches = sent(&started, 3);
 
@@ -306,8 +297,7 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
     started
         .api
         .reply(CURRENT, Reply::json(200, &session()).held());
-    let window = started.window();
-    let request = thread::spawn(move || send_in(&window, current()));
+    let request = send_aside(&started, current());
     assert_eq!(started.api.wait_for_requests(3).len(), 3);
     started.device.move_clock(250);
     started.api.release();

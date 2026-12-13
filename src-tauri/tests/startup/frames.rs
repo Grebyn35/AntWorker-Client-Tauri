@@ -5,7 +5,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply, TRACE_ID};
 
-use crate::support::{FIRST, OPEN, SECOND, Started, send_line, signed_in, started, wait_for};
+use crate::support::{
+    FIRST, OPEN, SECOND, Started, opened, send_line, signed_in, started, wait_for,
+};
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
 const FRAME_BOUND: usize = 1024 * 1024;
@@ -59,11 +61,7 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
     let events = Events::new();
     let (_started, frames) = streaming(&events);
 
-    events.frame(
-        "stream.opened",
-        None,
-        &json!({ "truncated": false, "heartbeat_seconds": 25 }),
-    );
+    events.frame("stream.opened", None, &opened(false, 25));
     events.frame(
         "telemetry_consent.updated",
         Some(FIRST),
@@ -76,7 +74,7 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
         next_frame(&frames),
         json!({
             "event": "stream.opened",
-            "data": { "truncated": false, "heartbeat_seconds": 25 },
+            "data": opened(false, 25),
             "trace_id": TRACE_ID,
         })
     );
@@ -221,11 +219,7 @@ fn startup_014_the_id_of_a_frame_that_is_dropped_is_the_last_that_was_read() {
         let (started, frames) = streaming(&events);
         started.api.reply(OPEN, Reply::events(&Events::new()));
 
-        events.frame(
-            "stream.opened",
-            None,
-            &json!({ "truncated": false, "heartbeat_seconds": 25 }),
-        );
+        events.frame("stream.opened", None, &opened(false, 25));
         events.frame(
             "telemetry_consent.updated",
             Some(FIRST),

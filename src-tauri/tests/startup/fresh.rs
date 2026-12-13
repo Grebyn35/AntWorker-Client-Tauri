@@ -6,8 +6,8 @@ use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, expired, joined, kept, plain,
-    refreshes, refused, seconds, send_aside, sent, signed_in_with, started, timed, wait_for,
-    wait_until_kept,
+    refreshes, refused, seconds, send_aside, sent, signed_in_with, signed_out_others, started,
+    timed, wait_for, wait_until_kept,
 };
 
 /// Waits until the API has taken `count` refreshes, and gives their bodies.
@@ -102,10 +102,7 @@ fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one
     assert_eq!(started.api.wait_for_requests(3).len(), 3);
     started.api.release();
 
-    assert_eq!(
-        joined("the request ends", request),
-        Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
-    );
+    assert_eq!(joined("the request ends", request), signed_out_others());
     assert_eq!(refreshes(&started), [json!({ "refresh_token": "R1" })]);
     let sent = sent(&started);
     let last = sent.last().expect("the request was sent again");
@@ -228,7 +225,7 @@ fn startup_012_the_loop_waits_20_seconds_after_each_refresh_that_it_asked_for() 
 fn startup_012_the_loop_waits_20_seconds_after_a_refresh_that_it_asked_for_which_sent_none() {
     // The refresh of an answer to an expired token, under way while the loop's refresh waits for
     // it, gives other tokens, or ends the session, so that the loop's refresh sends none.
-    let others = Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }));
+    let others = signed_out_others();
     let cases = [
         (timed(200, "A2", "R2", 16), others, Some(kept("A2", "R2"))),
         (
