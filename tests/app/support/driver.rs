@@ -1,6 +1,7 @@
 //! The driver: it starts the app, and reads and presses in its window as a person would, over
 //! the WebDriver protocol, through `tauri-driver` and the system's own driver for its webview.
 
+use std::net::{Ipv4Addr, TcpListener};
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{Value, json};
@@ -9,14 +10,29 @@ use crate::app::{App, end_with_what_it_started, start_apart, try_for, wait_for};
 use crate::display::Display;
 use crate::http::request;
 
-/// The loopback port that `tauri-driver` answers on, and the port of the system's driver
-/// behind it.
-const PORT: u16 = 47616;
-const NATIVE_PORT: u16 = 47617;
+/// Two loopback ports that no socket of the device holds as the system picks them, for
+/// `tauri-driver` and for the system's driver behind it. A port that a test names itself may be
+/// one that the system gives a connection of another program, which holds it while the test runs.
+///
+/// # Panics
+///
+/// Panics where the system gives no loopback port.
+fn free_ports() -> (u16, u16) {
+    let port = || {
+        TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .and_then(|listener| Ok((listener.local_addr()?.port(), listener)))
+            .expect("a loopback port is free")
+    };
+    // Both are held until both are picked, so that the system gives two.
+    let ((first, _held), (second, _also)) = (port(), port());
+    (first, second)
+}
 
 /// A started app with a driver on its window. Both end when this is dropped.
 pub struct Driver {
     driver: Child,
+    /// The loopback port that `tauri-driver` answers on.
+    port: u16,
     session: String,
     #[cfg_attr(
         not(target_os = "linux"),
@@ -40,12 +56,13 @@ impl Driver {
     #[must_use]
     pub fn start(app: &App) -> Self {
         let display = Display::open();
+        let (port, native_port) = free_ports();
         let mut command = Command::new("tauri-driver");
         command.args([
             "--port",
-            &PORT.to_string(),
+            &port.to_string(),
             "--native-port",
-            &NATIVE_PORT.to_string(),
+            &native_port.to_string(),
         ]);
         // What the drivers and the app say goes to a file of this driver's own, which says why a
         // session didn't open.
@@ -62,6 +79,7 @@ impl Driver {
             start_apart(&mut command).expect("tauri-driver starts: `just tools` installs it");
         let mut started = Self {
             driver,
+            port,
             session: String::new(),
             display,
             _said: said_dir,
@@ -72,7 +90,7 @@ impl Driver {
         // The last thing that went wrong, which says why where no session opens.
         let mut wrong = String::from("nothing answered");
         let session = try_for(
-            || match request(PORT, "POST", "/session", Some(&capabilities)) {
+            || match request(port, "POST", "/session", Some(&capabilities)) {
                 Ok((_, answer)) => {
                     let session = answer["value"]["sessionId"].as_str().map(str::to_owned);
                     if session.is_none() {
@@ -103,7 +121,7 @@ impl Driver {
     /// Sends the driver a command of the session, and gives its value.
     fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, String> {
         let path = format!("/session/{}{path}", self.session);
-        let (status, answer) = request(PORT, method, &path, body)?;
+        let (status, answer) = request(self.port, method, &path, body)?;
         if status == 200 {
             Ok(answer["value"].clone())
         } else {
