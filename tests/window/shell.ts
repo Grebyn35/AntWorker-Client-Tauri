@@ -4,9 +4,9 @@
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
-import type { OperationName } from '../../src/contract';
+import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
-import { checkRefusal, checkSuccess } from './contract';
+import { checkFrame, checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 
 /** A command that the window sent. */
@@ -182,6 +182,16 @@ export class StandInShell {
   /** Sends the window a message, as the shell does unasked. */
   async send(message: string, payload: unknown): Promise<void> {
     await emit(message, payload);
+  }
+
+  /**
+   * Gives the window `frame`, as the shell gives it a frame of the stream, which is checked
+   * against the copy's event catalog here, so that the test fails where the catalog holds no such
+   * frame (TEST-04).
+   */
+  async frame(frame: Frame): Promise<void> {
+    checkFrame(frame as unknown as Parameters<typeof checkFrame>[0]);
+    await emit('frame', frame);
   }
 
   /** The inputs of each `command` that the window sent. */

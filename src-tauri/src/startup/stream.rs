@@ -130,8 +130,9 @@ fn quiet_after(heartbeat_seconds: Option<u64>) -> Duration {
 /// Reads `stream` of the app `app` until it ends, until no frame has come for the wait of
 /// [`quiet_after`], or until the sender keeps no tokens, and says whether it read its
 /// `stream.opened`. Each frame that reads goes to the window as the message [`FRAME`], one of
-/// `telemetry_consent.updated` tells the shell of the consent (STARTUP-017), and one that doesn't
-/// read is the line `stream.unreadable` (STARTUP-014). `last_id` is the last frame's `id` from
+/// `telemetry_consent.updated` tells the shell of the consent, and so does one of `stream.opened`
+/// that says that its replay was cut short (STARTUP-017), and one that doesn't read is the line
+/// `stream.unreadable` (STARTUP-014). `last_id` is the last frame's `id` from
 /// then on.
 async fn hold<R: Runtime>(
     app: &AppHandle<R>,
@@ -150,6 +151,9 @@ async fn hold<R: Runtime>(
                 if let Frame::StreamOpened(first_frame) = &frame {
                     opened = true;
                     heartbeat_seconds = Some(first_frame.data.heartbeat_seconds.0);
+                    if first_frame.data.truncated {
+                        shell::consent_may_be_old(app);
+                    }
                 }
                 if let Frame::TelemetryConsentUpdated(consent) = &frame {
                     shell::consented(app, consent.data.consented);

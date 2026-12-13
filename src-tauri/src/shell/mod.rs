@@ -135,6 +135,13 @@ pub fn consented<R: Runtime>(app: &AppHandle<R>, consents: bool) {
     }
 }
 
+/// Tells the app's telemetry that what it holds of the person's consent may be old, as a frame of
+/// the stream that says that its replay was cut short told `startup`, so that it asks again
+/// (SHELL-054).
+pub fn consent_may_be_old<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<Arc<Telemetry>>().forget_consent();
+}
+
 /// Gives the log the line `event`, at `warn`, with `values` (CODE-15).
 pub fn log_warn<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &str)]) {
     app.state::<Arc<Log>>().warn(event, values);

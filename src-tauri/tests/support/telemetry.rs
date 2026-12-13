@@ -89,6 +89,25 @@ pub fn sending() -> Started {
     started
 }
 
+/// The reads of the consent that the stand-in took.
+pub fn consent_reads(started: &Started) -> Vec<Received> {
+    started
+        .api
+        .requests()
+        .into_iter()
+        .filter(|request| request.path == path(CONSENT))
+        .collect()
+}
+
+/// The values of the lines `telemetry.consent` of `started`'s log, once it holds `count`.
+pub fn consent_lines(started: &Started, count: usize) -> Vec<Value> {
+    started
+        .wait_for_lines("telemetry.consent", count)
+        .into_iter()
+        .map(|line| line["consent"].clone())
+        .collect()
+}
+
 /// The requests of the telemetry's operations that the stand-in took, in their order.
 pub fn batches(started: &Started) -> Vec<Received> {
     started

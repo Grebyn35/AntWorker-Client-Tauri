@@ -246,6 +246,12 @@ impl Telemetry {
         self.change(|state| state.consent = Some((stamp, known)));
     }
 
+    /// Tells the telemetry that what it holds of the consent may be old, in place of what it knew,
+    /// so that it asks again (SHELL-054).
+    pub fn forget_consent(&self) {
+        self.change(|state| state.consent = None);
+    }
+
     /// Tells the telemetry that a batch sent for the tokens of `stamp` was refused with `code`
     /// (SHELL-050): the person doesn't consent where it is `client_telemetry.consent_required`,
     /// and the deployment doesn't offer the telemetry where it is `request.feature_disabled`.

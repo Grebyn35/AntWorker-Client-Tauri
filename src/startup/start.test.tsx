@@ -2,84 +2,16 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { draw, undraw } from '../../tests/window/draw';
+import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { type Reply, removeStandInShell, type SessionReply, StandInShell } from '../../tests/window/shell';
-import type { Capabilities, Session } from '../contract';
-import { Start, useCapabilities, useSession } from './index';
+import { removeStandInShell } from '../../tests/window/shell';
+import { capabilities, read, signedIn, started, USER } from '../../tests/window/start';
 
 afterEach(() => {
   // The start stops listening for the shell's message as it goes, which needs the stand-in.
   undraw();
   removeStandInShell();
 });
-
-/** Capabilities that the copy of the contract documents, with the feature `email` on. */
-const capabilities: Capabilities = {
-  features: { email: true },
-  sign_in_providers: [],
-  terms_of_service: null,
-};
-
-/** The user whom the session signs in. */
-const USER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-
-/** A session of {@link USER}, as the copy of the contract documents one. */
-const aSession: Session = {
-  id: '5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716',
-  user_id: USER,
-  created_at: '2026-12-11T10:00:00Z',
-  access_token_expires_at: '2026-12-11T10:00:00Z',
-  refresh_token_expires_at: '2026-12-11T10:00:00Z',
-  expires_at: '2026-12-11T10:00:00Z',
-  authenticated_at: '2026-12-11T10:00:00Z',
-  email_verification_required: false,
-  second_factor_setup_required: false,
-  terms_acceptance_due: false,
-  device_id: null,
-  device_name: null,
-  provider: null,
-};
-
-/** The session of {@link aSession}, as the shell answers it. */
-const signedIn: SessionReply = { kind: 'signed_in', session: aSession };
-
-/** The answer of 200 to `GET /v1/capabilities` that gives `given`. */
-const read = (given: Capabilities = capabilities) => ({
-  kind: 'success' as const,
-  status: 200,
-  body: given,
-});
-
-/**
- * What the start draws once it has read the capabilities and the session: whether the feature
- * `email` is on, and the session, by its kind and the user whom it signs in.
- */
-function Next() {
-  const held = useSession();
-  return (
-    <>
-      <p>{useCapabilities().features.email ? 'Email is on' : 'Email is off'}</p>
-      <p>{held.kind === 'signed_in' ? `Signed in as ${held.session.user_id}` : `Session: ${held.kind}`}</p>
-    </>
-  );
-}
-
-/**
- * Draws the start, with `Next` after it, on a stand-in for the shell that gives the reads of the
- * capabilities `replies`, and each ask for the session `sessions`, or no session.
- */
-function started(replies: Reply[], ...sessions: SessionReply[]) {
-  const shell = new StandInShell();
-  shell.replies('GET /v1/capabilities', ...replies);
-  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
-  const { root } = draw(
-    <Start>
-      <Next />
-    </Start>,
-  );
-  return { shell, root };
-}
 
 /** Fails unless the page shows the panel that says the server can't be reached, and nothing of the spinner. */
 async function expectUnreachable(root: HTMLElement): Promise<void> {

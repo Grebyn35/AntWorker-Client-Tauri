@@ -138,6 +138,40 @@ export function checkRefusal(operation: string, status: number, code: string): v
   }
 }
 
+/**
+ * Throws where the copy's event catalog, the schema `Frame`, holds no frame `frame` as the shell
+ * gives it the window: the frame's `event`, its `id` where it has one, and the `data` and the
+ * `trace_id` that the data of the frame of the catalog holds (STARTUP-014).
+ */
+export function checkFrame(frame: { readonly [name: string]: Json }): void {
+  const event = frame.event;
+  const members = objectOf(objectOf(copy().components)?.schemas)?.Frame;
+  const catalog = objectOf(members)?.oneOf;
+  const schema = (Array.isArray(catalog) ? catalog : [])
+    .map(followed)
+    .find((member) => member?.['x-event'] === event);
+  if (schema === undefined || schema === null) {
+    throw new Error(`the copy's event catalog holds no frame ${JSON.stringify(event)}`);
+  }
+  const at = `the frame ${String(event)}`;
+  const unnamed = Object.keys(frame).find((name) => !['event', 'id', 'data', 'trace_id'].includes(name));
+  if (unnamed !== undefined) {
+    throw new Error(`${at}: \`${unnamed}\` is no field of a frame that the shell gives the window`);
+  }
+  const properties = objectOf(schema.properties);
+  const id = frame.id;
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  if (id === undefined) {
+    if (required.includes('id')) {
+      throw new Error(`${at}: lacks \`id\`, which the copy requires`);
+    }
+  } else {
+    conforms(properties?.id ?? null, id, `${at}/id`);
+  }
+  const data = objectOf(properties?.data)?.contentSchema;
+  conforms(data ?? null, { data: frame.data ?? null, trace_id: frame.trace_id ?? null }, `${at}/data`);
+}
+
 /** The codes that the `enum` of the field `code` of `schema`, or of a schema of its `allOf`, names. */
 function codesOf(schema: Json): string[] {
   const object = followed(schema);

@@ -1,25 +1,16 @@
 //! When the shell asks whether the person consents to the sending of their telemetry
 //! (SHELL-049), and what it holds of a consent that `startup` tells it (SHELL-054).
 
-use serde_json::{Value, json};
-use test_support::{Events, Received, Reply};
+use serde_json::json;
+use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, path, read_capabilities, started_with_a_session, taking,
+    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities,
+    started_with_a_session, taking,
 };
 use crate::support::{
     CURRENT, REFRESH, Started, expired, refused, renewed, session, signed_in, started, wait_for,
 };
-
-/// The reads of the consent that the stand-in took.
-fn consent_reads(started: &Started) -> Vec<Received> {
-    started
-        .api
-        .requests()
-        .into_iter()
-        .filter(|request| request.path == path(CONSENT))
-        .collect()
-}
 
 /// Renews the session's tokens of `started` to `A1` and `R1`, by a read of the session that the
 /// API refuses with `request.access_token_expired`, and a refresh.
@@ -31,15 +22,6 @@ fn renew(started: &Started) {
     started
         .send(json!({ "operation": CURRENT }))
         .expect("the session is read");
-}
-
-/// The values of the lines `telemetry.consent` of `started`'s log, once it holds `count`.
-fn consent_lines(started: &Started, count: usize) -> Vec<Value> {
-    started
-        .wait_for_lines("telemetry.consent", count)
-        .into_iter()
-        .map(|line| line["consent"].clone())
-        .collect()
 }
 
 #[test]
@@ -197,4 +179,40 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
         &json!({ "consented": true }),
     );
     started.device.wait_until_shell_waits_for(SEND_EVERY);
+}
+
+#[test]
+fn shell_054_a_consent_that_may_be_old_is_asked_again_and_the_answer_under_way_tells_nothing() {
+    let started = started_with_a_session();
+    let events = Events::new();
+    started
+        .api
+        .reply("GET /v1/users/me/events", Reply::events(&events));
+    started
+        .api
+        .replies(CONSENT, vec![consent(true).held(), consent(false)]);
+    taking(&started);
+    let frames = started.messages("frame");
+    read_capabilities(&started, Some(true));
+    wait_for("the shell asks for the consent", || {
+        (!consent_reads(&started).is_empty()).then_some(())
+    });
+    assert_eq!(started.api.wait_for_opens(1).len(), 1);
+
+    events.frame(
+        "stream.opened",
+        None,
+        &json!({ "truncated": true, "heartbeat_seconds": 25 }),
+    );
+    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    started.api.release();
+
+    // The answer that came after the frame tells the shell nothing, and it asks again, whose
+    // answer is that the person doesn't consent: it sends nothing.
+    assert_eq!(
+        consent_lines(&started, 2),
+        [json!("given"), json!("withheld")]
+    );
+    assert_eq!(consent_reads(&started).len(), 2);
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
 }

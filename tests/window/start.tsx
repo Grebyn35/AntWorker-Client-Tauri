@@ -1,0 +1,89 @@
+// What the window tests of the start share: the capabilities and the sessions that the stand-in
+// for the shell gives, and the start drawn on it, with what it draws once it has read them.
+
+import type { Capabilities, Session } from '../../src/contract';
+import { Start, useCapabilities, useSession } from '../../src/startup';
+import { draw } from './draw';
+import { type Reply, type SessionReply, StandInShell } from './shell';
+
+/** Capabilities that the copy of the contract documents, with the feature `email` on. */
+export const capabilities: Capabilities = {
+  features: { email: true },
+  sign_in_providers: [],
+  terms_of_service: null,
+};
+
+/** The user whom the session signs in. */
+export const USER = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+
+/** A session of {@link USER} whose account owes no step, as the copy of the contract documents one. */
+export const aSession: Session = {
+  id: '5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716',
+  user_id: USER,
+  created_at: '2026-12-11T10:00:00Z',
+  access_token_expires_at: '2026-12-11T10:00:00Z',
+  refresh_token_expires_at: '2026-12-11T10:00:00Z',
+  expires_at: '2026-12-11T10:00:00Z',
+  authenticated_at: '2026-12-11T10:00:00Z',
+  email_verification_required: false,
+  second_factor_setup_required: false,
+  terms_acceptance_due: false,
+  device_id: null,
+  device_name: null,
+  provider: null,
+};
+
+/** A session that the API answered, as the shell answers it. */
+type SignedIn = Extract<SessionReply, { kind: 'signed_in' }>;
+
+/** The session of {@link aSession}, as the shell answers it. */
+export const signedIn: SignedIn = { kind: 'signed_in', session: aSession };
+
+/** The session of {@link aSession} whose account owes the proof of its email address, as the shell answers it. */
+export const owingTheProof: SignedIn = {
+  kind: 'signed_in',
+  session: { ...aSession, email_verification_required: true },
+};
+
+/** The words that {@link Next} shows where the session's account owes the proof of its email address. */
+export const OWES_THE_PROOF = 'Owes the proof of the email address';
+
+/** The answer of 200 to `GET /v1/capabilities` that gives `given`. */
+export const read = (given: Capabilities = capabilities) => ({
+  kind: 'success' as const,
+  status: 200,
+  body: given,
+});
+
+/**
+ * What the start draws once it has read the capabilities and the session: whether the feature
+ * `email` is on, the session, by its kind and the user whom it signs in, and whether its account
+ * owes the proof of its email address.
+ */
+function Next() {
+  const held = useSession();
+  return (
+    <>
+      <p>{useCapabilities().features.email ? 'Email is on' : 'Email is off'}</p>
+      <p>{held.kind === 'signed_in' ? `Signed in as ${held.session.user_id}` : `Session: ${held.kind}`}</p>
+      {held.kind === 'signed_in' && held.session.email_verification_required ? <p>{OWES_THE_PROOF}</p> : null}
+    </>
+  );
+}
+
+/**
+ * Draws the start, with what it draws once it has read them after it, on a stand-in for the shell
+ * that gives the reads of the capabilities `replies`, and each ask for the session `sessions`, or
+ * no session.
+ */
+export function started(replies: Reply[], ...sessions: SessionReply[]) {
+  const shell = new StandInShell();
+  shell.replies('GET /v1/capabilities', ...replies);
+  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
+  const { root } = draw(
+    <Start>
+      <Next />
+    </Start>,
+  );
+  return { shell, root };
+}

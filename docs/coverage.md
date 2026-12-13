@@ -65,7 +65,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A part of a file's bytes, with `Range`, `If-Range` and `206` | [On the device](plan.md#on-the-device): Files, a download taken up again where it stopped |
 | An upload, and a body that is too large | [On the device](plan.md#on-the-device): Files. UI-06 for `request.payload_too_large` |
 | A signed URL | UI-06 for `request.signed_url_expired` |
-| The stream, its frames and `Last-Event-ID` | STARTUP-013 to STARTUP-017 of [the `startup` spec](spec/startup.md#the-stream). ARCH-07, ARCH-13 |
+| The stream, its frames and `Last-Event-ID` | STARTUP-013 to STARTUP-019 of [the `startup` spec](spec/startup.md#the-stream). ARCH-07, ARCH-13 |
 | Telemetry, and the person's consent to it | SHELL-046 to SHELL-054 of [the `shell` spec](spec/shell.md#telemetry), and STARTUP-010 and STARTUP-017 of [the `startup` spec](spec/startup.md#the-session-in-the-shell). CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | A request's `traceparent` | [The API, through the shell](architecture.md#the-api-through-the-shell): no request carries the header. ADR-0036, for why, and for the link of a span to the API's trace |

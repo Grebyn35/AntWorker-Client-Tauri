@@ -3,7 +3,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { AnswerTo, OperationRequest, Session } from '../contract';
+import type { AnswerTo, Frame, OperationRequest, Session } from '../contract';
 
 /** An update that is downloaded and ready to install. */
 export interface ReadyUpdate {
@@ -112,6 +112,15 @@ export function log(line: WindowLine): Promise<void> {
  */
 export function onSessionEnded(handler: () => void): Promise<() => void> {
   return listen<null>('session_ended', () => handler());
+}
+
+/**
+ * Calls `handler` with each frame of the stream that the shell gives the window, in the order in
+ * which they came (STARTUP-014), until the function that the promise gives is called. Resolves
+ * once the window listens.
+ */
+export function onFrame(handler: (frame: Frame) => void): Promise<() => void> {
+  return listen<Frame>('frame', (message) => handler(message.payload));
 }
 
 /**

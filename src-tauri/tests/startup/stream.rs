@@ -7,7 +7,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::telemetry::{SEND_EVERY, sending, sent};
+use crate::support::telemetry::{
+    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, sending, sent,
+};
 use crate::support::{
     REFRESH, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, Started, expired, plain, refused, renewed,
     send_line, signed_in, started, unauthenticated, wait_for, wait_until_kept,
@@ -323,23 +325,26 @@ fn startup_016_an_open_that_ends_the_session_opens_none_until_the_next_tokens() 
     assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A2"));
 }
 
-#[test]
-fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consents() {
-    let events = Events::new();
-    let started = {
-        // `sending` opens the stream with the stand-in's stream of no frame, and the next open
-        // gets `events`.
-        let started = sending();
-        started.api.reply(OPEN, Reply::events(&events));
-        started
-    };
-    let first_stream = started.api.opens().len();
-    assert_eq!(first_stream, 1);
+/// An app that sends its telemetry, as [`sending`] makes one, whose stream, which it opened again
+/// once the first went quiet, sends `events`.
+fn sending_on(events: &Events) -> Started {
+    // `sending` opens the stream with the stand-in's stream of no frame, and the next open gets
+    // `events`.
+    let started = sending();
+    assert_eq!(started.api.opens().len(), 1);
+    started.api.reply(OPEN, Reply::events(events));
     // The shell takes the next stream once the first goes quiet.
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
     started.device.wait_until_shell_waits_for(seconds(1));
     started.device.pass_the_wait_of(seconds(1));
     assert_eq!(opens(&started, 2).len(), 2);
+    started
+}
+
+#[test]
+fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consents() {
+    let events = Events::new();
+    let started = sending_on(&events);
 
     events.frame(
         "telemetry_consent.updated",
@@ -359,4 +364,42 @@ fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consent
 
     let batches = sent(&started, 1);
     assert_eq!(batches[0].path, "/v1/users/me/telemetry/logs");
+}
+
+#[test]
+fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
+    let events = Events::new();
+    let started = sending_on(&events);
+    started.api.reply(CONSENT, consent(false));
+    let frames = started.messages("frame");
+
+    events.frame(
+        "stream.opened",
+        None,
+        &json!({ "truncated": true, "heartbeat_seconds": 25 }),
+    );
+    wait_for("the frame reaches the window", || frames.try_recv().ok());
+
+    assert_eq!(
+        consent_lines(&started, 2),
+        [json!("given"), json!("withheld")]
+    );
+    assert_eq!(consent_reads(&started).len(), 2);
+}
+
+#[test]
+fn startup_017_a_stream_opened_whose_replay_wasnt_cut_short_tells_the_shell_nothing_of_the_consent()
+{
+    let events = Events::new();
+    let started = sending_on(&events);
+    started.api.reply(CONSENT, consent(false));
+    let frames = started.messages("frame");
+
+    events.frame("stream.opened", None, &opened(25));
+    wait_for("the frame reaches the window", || frames.try_recv().ok());
+
+    // A consent that the shell knew nothing of would be asked for before what it holds is sent.
+    send_line(&started, "after.frame");
+    assert!(!sent(&started, 1).is_empty());
+    assert_eq!(consent_reads(&started).len(), 1);
 }
