@@ -2,6 +2,7 @@
 //! failed (SHELL-052).
 
 use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID, problem_body};
@@ -17,6 +18,9 @@ const SPAN_ID: &str = "00f067aa0ba902b7";
 
 /// The nanoseconds since 1970 of the time that the device's clock shows until a test moves it.
 const CLOCK_NANOS: &str = "1767323045678000000";
+
+/// How long the shell waits for a request's answer, from its first try's start (SHELL-024).
+const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// The removal of the person's picture, whose request may carry an `If-Match`.
 const REMOVE_AVATAR: &str = "DELETE /v1/users/me/avatar";
@@ -184,7 +188,8 @@ fn shell_052_an_answer_that_the_copy_doesnt_document_is_undocumented() {
 }
 
 #[test]
-fn shell_052_no_answer_and_a_try_that_cant_be_made_are_no_answer() {
+fn shell_052_a_connection_that_ends_first_is_a_connection_error_and_a_try_that_cant_be_made_other()
+{
     let started = sending();
     started.api.reply(SIGN_IN, Reply::closed());
     assert!(started.send(sign_in("ada@example.com")).is_err());
@@ -193,14 +198,32 @@ fn shell_052_no_answer_and_a_try_that_cant_be_made_are_no_answer() {
 
     let spans = spans_sent(&started);
 
-    for name in [SIGN_IN, REMOVE_AVATAR] {
+    for (name, error) in [(SIGN_IN, "connection_error"), (REMOVE_AVATAR, "_OTHER")] {
         let span = span_named(&spans, name);
         let attributes = attributes(&span);
-        assert_eq!(attributes["error.type"], text("no_answer"), "{name}");
+        assert_eq!(attributes["error.type"], text(error), "{name}");
         assert_eq!(attributes.get("http.response.status_code"), None, "{name}");
         assert_eq!(span["status"], json!({ "code": 2 }), "{name}");
         assert_eq!(span["links"], json!([]), "{name}");
     }
+}
+
+#[test]
+fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
+    let started = sending();
+    started.api.reply(CURRENT, Reply::silent());
+    let window = started.window();
+    let request = thread::spawn(move || send_in(&window, current()));
+    started.device.wait_until_shell_waits_for(ANSWER_WAIT);
+    started.device.pass_the_wait_of(ANSWER_WAIT);
+    assert!(joined("the request ends", request).is_err());
+
+    let span = span_named(&spans_sent(&started), CURRENT);
+
+    let attributes = attributes(&span);
+    assert_eq!(attributes["error.type"], text("timeout"));
+    assert_eq!(attributes.get("http.response.status_code"), None);
+    assert_eq!(span["status"], json!({ "code": 2 }));
 }
 
 #[test]

@@ -88,8 +88,8 @@ pub enum Ended {
     Refused { status: u16, error: &'static str },
     /// An answer of the status that the copy doesn't document.
     Undocumented(u16),
-    /// No answer.
-    NoAnswer,
+    /// No answer, with the name that [`super::names::ERROR_TYPE`] gives how none came.
+    NoAnswer(&'static str),
 }
 
 impl Ended {
@@ -99,7 +99,7 @@ impl Ended {
             Self::Succeeded(status) | Self::Refused { status, .. } | Self::Undocumented(status) => {
                 Some(status)
             }
-            Self::NoAnswer => None,
+            Self::NoAnswer(_) => None,
         }
     }
 
@@ -109,7 +109,7 @@ impl Ended {
             Self::Succeeded(_) => None,
             Self::Refused { error, .. } => Some(error),
             Self::Undocumented(_) => Some("undocumented"),
-            Self::NoAnswer => Some("no_answer"),
+            Self::NoAnswer(error) => Some(error),
         }
     }
 }

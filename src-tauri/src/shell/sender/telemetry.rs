@@ -8,11 +8,13 @@ use std::time::SystemTime;
 use serde_json::Value;
 
 use super::answer::{self, Answered, Success, Unread};
+use super::unanswered::Unanswered;
 use super::{Body, OperationAnswer, SendFailure, Sender, Sent};
 use crate::contract::operations::Operation;
 use crate::contract::requests::AnswerBody;
 use crate::contract::{Fields, Json, from_json};
 use crate::shell::device::Device;
+use crate::shell::failure::FailureKind;
 use crate::shell::log::Log;
 use crate::shell::telemetry::{Ended, Ids, Link, Request};
 
@@ -91,7 +93,11 @@ impl Sender {
                     .map_or("_OTHER", |(_, code)| *code),
             },
             Err(Unread::Undocumented(status)) => Ended::Undocumented(*status),
-            Err(Unread::NoAnswer(_) | Unread::Unsent(_)) => Ended::NoAnswer,
+            Err(Unread::NoAnswer(kind)) if *kind == FailureKind::of(&Unanswered::Waited) => {
+                Ended::NoAnswer("timeout")
+            }
+            Err(Unread::NoAnswer(_)) => Ended::NoAnswer("connection_error"),
+            Err(Unread::Unsent(_)) => Ended::NoAnswer("_OTHER"),
         };
         self.telemetry.request(
             ids,

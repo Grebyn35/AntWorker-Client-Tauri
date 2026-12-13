@@ -19,9 +19,11 @@ pub const URL_TEMPLATE: &str = "url.template";
 /// number from 100 to 999, which is what the status of an answer that the sender reads may be.
 pub const STATUS_CODE: &str = "http.response.status_code";
 
-/// The attribute that holds how a try of a request ended where it failed: the code of a refusal that the
-/// copy documents for the operation, `_OTHER` for a refusal of any other code, `no_answer` where
-/// no answer came, and `undocumented` where the answer is none that the copy documents (ARCH-05).
+/// The attribute that holds how a try of a request ended where it failed: the code of a refusal
+/// that the copy documents for the operation, `_OTHER` for a refusal of any other code and for a
+/// try that the shell couldn't make, `undocumented` where the answer is none that the copy
+/// documents (ARCH-05), `timeout` where the request's time to wait for its answer ended during
+/// the try, and `connection_error` where no answer came otherwise.
 pub const ERROR_TYPE: &str = "error.type";
 
 /// The attribute of a span that holds the number of a try of a request among the tries after the
