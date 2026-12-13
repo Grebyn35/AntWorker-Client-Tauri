@@ -4,15 +4,16 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use test_support::{Reply, SPAN_ID, TRACE_ID, problem_body};
+use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
     CAPABILITIES, attributes, integer, names, points, points_of, sending, sent,
     session_read_in_two_tries, spans, text,
 };
 use crate::support::{
-    ANSWER_WAIT, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE, current, joined,
-    nanos_at, refused, send_aside, session, sign_in,
+    ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
+    change_role, current, joined, member, nanos_at, refused, refused_undocumented, send_aside,
+    session, sign_in,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -119,6 +120,53 @@ fn shell_047_the_template_is_the_operations_path_with_no_id() {
 }
 
 #[test]
+fn shell_047_a_spans_method_is_its_requests() {
+    let started = sending();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    started
+        .send(change_role("admin"))
+        .expect("the role is changed");
+
+    let (spans, points) = tries_sent(&started);
+
+    let span = span_named(&spans, CHANGE_ROLE);
+    let attributes = attributes(&span);
+    assert_eq!(attributes["http.request.method"], text("PATCH"));
+    assert_eq!(measure_of(&points, &span), attributes);
+}
+
+#[test]
+fn shell_047_a_try_to_which_no_answer_came_holds_no_status() {
+    let started = sending();
+    started.api.reply(SIGN_IN, Reply::closed());
+    assert!(started.send(sign_in("ada@example.com")).is_err());
+
+    let (spans, points) = tries_sent(&started);
+
+    let span = span_named(&spans, SIGN_IN);
+    let attributes = attributes(&span);
+    assert_eq!(attributes.get("http.response.status_code"), None, "{span}");
+    assert_eq!(measure_of(&points, &span), attributes);
+}
+
+#[test]
+fn shell_047_a_try_of_a_batch_of_the_telemetry_is_no_span() {
+    let started = sending();
+    sent(&started, 3);
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    started.send(current()).expect("the session is read");
+
+    let (spans, points) = tries_sent(&started);
+
+    assert_eq!(names(&spans), [CURRENT]);
+    let measured: Vec<Value> = points
+        .iter()
+        .map(|point| attributes(point)["url.template"].clone())
+        .collect();
+    assert_eq!(measured, [text("/v1/users/me/sessions/current")]);
+}
+
+#[test]
 fn shell_052_a_refusal_that_the_copy_documents_with_its_status_is_its_code() {
     let started = sending();
     started
@@ -154,11 +202,12 @@ fn shell_052_a_try_that_succeeded_holds_no_error_type_and_no_status() {
 
 #[test]
 fn shell_052_another_refusal_is_other() {
+    // Each refusal is one that the copy doesn't document for the operation with its status.
     for (status, code) in [(500, "request.made_up"), (503, "request.internal_error")] {
         let started = sending();
-        let problem = problem_body(status, code).to_string().into_bytes();
-        let reply = Reply::undocumented(status, "application/problem+json", problem);
-        started.api.reply(CURRENT, reply);
+        started
+            .api
+            .reply(CURRENT, refused_undocumented(status, code));
         assert!(started.send(current()).is_err());
 
         let (spans, points) = tries_sent(&started);
@@ -265,17 +314,23 @@ fn shell_047_a_span_links_to_no_trace_context_that_is_no_id() {
     let zeros_span = format!("trace;desc=00-{TRACE_ID}-{}-01", "0".repeat(16));
     let capitals = format!("trace;desc=00-{TRACE_ID}-{}-01", SPAN_ID.to_uppercase());
     let short = format!("trace;desc=00-{TRACE_ID}-{}-01", &SPAN_ID[1..]);
+    let long = format!("trace;desc=00-{TRACE_ID}-{SPAN_ID}0-01");
+    let letter = format!("trace;desc=00-{TRACE_ID}-g{}-01", &SPAN_ID[1..]);
     let trace_capitals = format!("trace;desc=00-{}-{SPAN_ID}-01", TRACE_ID.to_uppercase());
     let trace_short = format!("trace;desc=00-{}-{SPAN_ID}-01", &TRACE_ID[1..]);
     let trace_long = format!("trace;desc=00-{TRACE_ID}0-{SPAN_ID}-01");
+    let trace_letter = format!("trace;desc=00-g{}-{SPAN_ID}-01", &TRACE_ID[1..]);
     let timings = [
         zeros_trace,
         zeros_span,
         capitals,
         short,
+        long,
+        letter,
         trace_capitals,
         trace_short,
         trace_long,
+        trace_letter,
     ];
     for timing in timings {
         let started = sending();

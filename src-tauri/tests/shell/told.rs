@@ -1,17 +1,53 @@
 //! When the shell tells `startup` of a refusal of a step that the account owes or of a feature
 //! that is off, and ends the request as answered (SHELL-055).
 
-use serde_json::json;
-use test_support::{Reply, problem_body};
+use serde_json::{Value, json};
+use test_support::Reply;
 
 use crate::support::{
     CREATE, REFRESH, RESET, answered, create, expired, joined, plain, refreshes, refusal, refused,
-    renewed, reset, send_aside, signed_in, signed_in_again, started, wait_for, workspace,
+    refused_undocumented, renewed, reset, send_aside, signed_in, signed_in_again, started,
+    wait_for, workspace,
 };
 
 /// The request of the proof of the email address, which documents `request.feature_disabled`
 /// and `request.access_token_expired`.
 const VERIFICATION: &str = "POST /v1/users/me/email/verification";
+
+/// A code of SHELL-055 and a request whose operation the copy documents it for: `status`, with
+/// which the copy documents the code for the operation, `other`, with which it documents another
+/// code for the operation and not this one, and the message that tells the window of a refusal of
+/// the code (STARTUP-020).
+struct Case {
+    operation: &'static str,
+    request: Value,
+    code: &'static str,
+    status: u16,
+    other: u16,
+    message: &'static str,
+}
+
+/// The code of a step that the account owes, and the code of a feature that is off.
+fn cases() -> [Case; 2] {
+    [
+        Case {
+            operation: CREATE,
+            request: create("Acme"),
+            code: "request.email_unverified",
+            status: 403,
+            other: 409,
+            message: "step_owed",
+        },
+        Case {
+            operation: VERIFICATION,
+            request: plain(VERIFICATION),
+            code: "request.feature_disabled",
+            status: 503,
+            other: 500,
+            message: "feature_disabled",
+        },
+    ]
+}
 
 #[test]
 fn shell_055_a_step_that_the_account_owes_ends_the_request_as_answered() {
@@ -99,14 +135,9 @@ fn shell_055_a_code_that_the_copy_doesnt_document_for_the_operation_ends_as_the_
     let started = started();
     signed_in(&started, "A1", "R1");
     let told = started.messages("feature_disabled");
-    let problem = problem_body(503, "request.feature_disabled");
     started.api.reply(
         CREATE,
-        Reply::undocumented(
-            503,
-            "application/problem+json",
-            problem.to_string().into_bytes(),
-        ),
+        refused_undocumented(503, "request.feature_disabled"),
     );
 
     let ended = started.send(create("Acme"));
@@ -116,17 +147,73 @@ fn shell_055_a_code_that_the_copy_doesnt_document_for_the_operation_ends_as_the_
 }
 
 #[test]
-fn shell_055_the_request_sent_again_after_a_refresh_ends_as_answered_where_it_is_refused_so() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    started.api.replies(
-        VERIFICATION,
-        vec![expired(), refused(503, "request.feature_disabled")],
-    );
-    started.api.reply(REFRESH, renewed("A2", "R2"));
+fn shell_055_the_request_sent_again_after_a_refresh_tells_startup_and_ends_as_answered_where_it_is_refused_so()
+ {
+    for case in cases() {
+        let started = started();
+        signed_in(&started, "A1", "R1");
+        let messages = started.messages(case.message);
+        started.api.replies(
+            case.operation,
+            vec![expired(), refused(case.status, case.code)],
+        );
+        started.api.reply(REFRESH, renewed("A2", "R2"));
 
-    let ended = started.send(plain(VERIFICATION));
+        let ended = started.send(case.request);
 
-    assert_eq!(ended, answered("request.feature_disabled"));
-    assert_eq!(refreshes(&started).len(), 1);
+        assert_eq!(ended, answered(case.code), "{}", case.code);
+        assert_eq!(refreshes(&started).len(), 1, "{}", case.code);
+        wait_for("the window is told of the refusal", || {
+            messages.try_recv().ok()
+        });
+    }
+}
+
+#[test]
+fn shell_055_a_refusal_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
+ {
+    for case in cases() {
+        let started = started();
+        signed_in(&started, "A1", "R1");
+        let messages = started.messages(case.message);
+        started
+            .api
+            .reply(case.operation, refused_undocumented(case.other, case.code));
+
+        let ended = started.send(case.request);
+
+        assert_eq!(
+            ended,
+            refusal(case.other, case.code, &json!({})),
+            "{}",
+            case.code
+        );
+        assert!(messages.try_recv().is_err(), "{}", case.code);
+    }
+}
+
+#[test]
+fn shell_055_a_refusal_of_the_request_sent_again_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
+ {
+    for case in cases() {
+        let started = started();
+        signed_in(&started, "A1", "R1");
+        let messages = started.messages(case.message);
+        started.api.replies(
+            case.operation,
+            vec![expired(), refused_undocumented(case.other, case.code)],
+        );
+        started.api.reply(REFRESH, renewed("A2", "R2"));
+
+        let ended = started.send(case.request);
+
+        assert_eq!(
+            ended,
+            refusal(case.other, case.code, &json!({})),
+            "{}",
+            case.code
+        );
+        assert_eq!(refreshes(&started).len(), 1, "{}", case.code);
+        assert!(messages.try_recv().is_err(), "{}", case.code);
+    }
 }

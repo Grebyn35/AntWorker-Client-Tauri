@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::app::{Started, send_in, started, wait_for};
+use super::app::{Started, joined, send_in, started, wait_for};
 use super::requests::{
     REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,
 };
@@ -174,6 +174,28 @@ pub fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
         .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
     started.api.reply(REFRESH, refresh);
     started.send(plain(SIGN_OUT_OTHERS))
+}
+
+/// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
+/// refreshes the session's tokens to `A2` and `R2` (STARTUP-005), and whose request sent again
+/// (SHELL-045) the stand-in API holds, as `again`, while the person signs out: when the stand-in
+/// lets `again` go, the sender keeps no session's tokens, and so not the access token that the
+/// request sent again carried. The test has signed in before it. Gives the request's answer, or
+/// its failure.
+pub fn sent_again_after_a_sign_out(started: &Started, again: Reply) -> Result<Value, Value> {
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), again.held()]);
+    started.api.reply(REFRESH, renewed("A2", "R2"));
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+    let ending = send_aside(started, plain(SIGN_OUT_OTHERS));
+    // The sign-in, the refused request, the refresh, and the request sent again, which is held.
+    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+    started
+        .send(plain(SIGN_OUT))
+        .expect("the sign-out succeeds");
+    started.api.release();
+    joined("the request ends", ending)
 }
 
 /// What the window gets of a request of [`SIGN_OUT_OTHERS`] that succeeds.

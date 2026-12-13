@@ -182,7 +182,7 @@ fn shell_040_a_sign_in_and_a_registration_keep_the_hash_of_their_address() {
     signed_in(&started, sign_in(" \tAda@Example.COM \n"), USER, "D1");
     signed_in(
         &started,
-        register("grace@example.com", "Grace"),
+        register("\u{c}\rgrace@example.com\r\u{c}", "Grace"),
         GRACE,
         "G1",
     );

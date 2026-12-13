@@ -2,9 +2,9 @@
 //! that it took, and checks both against the copy of the contract (TEST-03, TEST-04). A reply that
 //! a test sets is checked when it is set, and a request when it comes: [`StandInApi::requests`],
 //! and the stand-in's end with its test, fail the test where a request is none that the copy
-//! takes, or none that the stand-in can read. It keeps the opens of the stream, which the shell
-//! sends by itself while it keeps a session's tokens, apart from the other requests
-//! ([`StandInApi::opens`]).
+//! takes, or none that the stand-in can read, and where a connection couldn't be taken. It keeps
+//! the opens of the stream, which the shell sends by itself while it keeps a session's tokens,
+//! apart from the other requests ([`StandInApi::opens`]).
 
 mod answer;
 mod copy;

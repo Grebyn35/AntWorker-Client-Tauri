@@ -5,8 +5,8 @@ use serde_json::json;
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, consent_levels, consent_lines, consent_reads, path,
-    read_capabilities, taking,
+    CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
+    consent_reads, path, read_capabilities, sending, taking, wait_for_try,
 };
 use crate::support::{
     CURRENT, FIRST, OPEN, SECOND, current, opened, refused, renew, session, signed_in, started,
@@ -107,6 +107,32 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() 
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     let reads = consent_reads(&started);
     assert_eq!(reads.len(), 2);
+    assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
+}
+
+#[test]
+fn shell_049_new_tokens_ask_nothing_after_a_batch_is_refused_with_feature_disabled() {
+    let started = sending();
+    started
+        .api
+        .reply(TRACES, refused(503, "request.feature_disabled"));
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_for_try(&started, TRACES);
+    renew(&started);
+
+    read_capabilities(&started, Some(true));
+
+    // The person of the new tokens is asked only once the capabilities have been read again.
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    let requests = started.api.requests();
+    let asked: Vec<&str> = requests
+        .iter()
+        .map(|request| request.path.as_str())
+        .filter(|asked| [path(CAPABILITIES), path(CONSENT)].contains(asked))
+        .collect();
+    let (capabilities, read) = (path(CAPABILITIES), path(CONSENT));
+    assert_eq!(asked, [capabilities, read, capabilities, read]);
+    let reads = consent_reads(&started);
     assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
 }
 

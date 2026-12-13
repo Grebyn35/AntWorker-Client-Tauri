@@ -3,12 +3,12 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use test_support::{Reply, problem_body};
+use test_support::Reply;
 
 use crate::support::{
     CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, USER, answer, change_role, create, empty_page,
-    joined, members, overloaded, refusal, refused, remove, reset, send_aside, started,
-    started_with_no_api, workspace,
+    joined, members, overloaded, refusal, refused, refused_undocumented, remove, reset, send_aside,
+    started, started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
@@ -164,20 +164,14 @@ fn shell_036_a_try_timed_out_of_a_post_without_a_key_ends_the_request() {
 #[test]
 fn shell_036_a_refusal_that_the_copy_doesnt_document_for_the_operation_ends_the_request() {
     let started = started();
-    let problem = |status: u16, code: &str| {
-        Reply::undocumented(
-            status,
-            "application/problem+json",
-            problem_body(status, code).to_string().into_bytes(),
-        )
-    };
-    started
-        .api
-        .reply(MEMBERS, problem(409, "request.idempotency_key_in_flight"));
+    started.api.reply(
+        MEMBERS,
+        refused_undocumented(409, "request.idempotency_key_in_flight"),
+    );
     let in_flight = started.send(members());
     started
         .api
-        .reply(MEMBERS, problem(500, "request.overloaded"));
+        .reply(MEMBERS, refused_undocumented(500, "request.overloaded"));
     let overloaded = started.send(members());
     started
         .api

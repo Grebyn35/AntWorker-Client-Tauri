@@ -7,19 +7,26 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, hold_lines, integer,
-    metric, path, points_of, read_capabilities, records, resource, sending, sent,
-    sets_of_their_own, spans, text,
+    CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
+    consent_reads, hold_lines, integer, metric, path, points_of, read_capabilities, records,
+    resource, sending, sent, sets_of_their_own, spans, text, wait_for_try,
 };
 use crate::support::{
     CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_aside, send_line,
-    session,
+    session, signed_in, signed_out, wait_for,
 };
 
 /// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
 fn wait_for_waits(started: &Started, count: usize) {
-    crate::support::wait_for(&format!("the shell began {count} waits to send"), || {
+    wait_for(&format!("the shell began {count} waits to send"), || {
         (started.device.waits_begun(SEND_EVERY) >= count).then_some(())
+    });
+}
+
+/// Waits until the shell of `started` is in no wait of [`SEND_EVERY`].
+fn wait_for_no_wait(started: &Started) {
+    wait_for("the shell is in no wait to send", || {
+        (started.device.waits_of(SEND_EVERY) == 0).then_some(())
     });
 }
 
@@ -74,12 +81,53 @@ fn shell_048_a_change_of_the_tokens_or_an_answer_of_the_capabilities_ends_the_wa
 }
 
 #[test]
+fn shell_048_the_shell_waits_to_send_nothing_once_it_keeps_no_session() {
+    let started = sending();
+
+    signed_out(&started);
+
+    wait_for_no_wait(&started);
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 1);
+}
+
+#[test]
+fn shell_048_the_shell_waits_to_send_nothing_once_the_capabilities_dont_offer_the_telemetry() {
+    for offered in [Some(false), None] {
+        let started = sending();
+
+        read_capabilities(&started, offered);
+
+        wait_for_no_wait(&started);
+        assert_eq!(started.device.waits_begun(SEND_EVERY), 1, "{offered:?}");
+    }
+}
+
+#[test]
+fn shell_048_the_shell_waits_to_send_nothing_after_a_refusal_of_feature_disabled() {
+    let started = sending();
+    started
+        .api
+        .reply(LOGS, refused(503, "request.feature_disabled"));
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_for_try(&started, LOGS);
+
+    read_capabilities(&started, Some(true));
+
+    // The shell waits again once the capabilities offer the telemetry again, and not before.
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 2);
+}
+
+#[test]
 fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values() {
     let started = sending();
+    started.device.move_clock(1_000);
     for level in ["warn", "error"] {
         let line = json!({ "line": { "level": level, "event": "window.failed", "values": { "kind": "Io" } } });
         assert_eq!(started.command("log", line), Ok(Value::Null));
     }
+    // The shell takes what it holds a second after the window's lines.
+    started.device.move_clock(1_000);
 
     let records = records(&sent(&started, 3)[2]);
 
@@ -108,6 +156,9 @@ fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values()
         severities,
         [(json!(13), json!("warn")), (json!(17), json!("error"))]
     );
+    for record in &failed {
+        assert_eq!(record["timeUnixNano"], nanos_at(1_000), "{record}");
+    }
     assert_eq!(attributes(failed[0])["half"], text("window"));
     assert_eq!(attributes(failed[0])["kind"], text("Io"));
 }
@@ -297,6 +348,32 @@ fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
 }
 
 #[test]
+fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_was_sent_for() {
+    let started = sending();
+    started.api.reply(
+        TRACES,
+        refused(403, "client_telemetry.consent_required").held(),
+    );
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_for("the stand-in takes the batch of the spans", || {
+        batches(&started)
+            .iter()
+            .any(|batch| batch.path == path(TRACES))
+            .then_some(())
+    });
+    renew(&started);
+
+    started.api.release();
+
+    // The person of the new tokens is asked, who consents, and the shell waits to send again.
+    assert_eq!(consent_lines(&started, 2), [json!("given"), json!("given")]);
+    let reads = consent_reads(&started);
+    assert_eq!(reads.len(), 2);
+    assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
+    wait_for_waits(&started, 2);
+}
+
+#[test]
 fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_until_the_next_capabilities() {
     let started = sending();
     started
@@ -341,6 +418,26 @@ fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_
 }
 
 #[test]
+fn shell_050_lines_that_went_before_the_shell_last_began_to_hold_them_are_not_counted() {
+    let started = sending();
+    hold_lines(&started, 513);
+    signed_out(&started);
+    signed_in(&started, "A1", "R1");
+    // The shell holds again, asks for the second session's consent, and then waits to send.
+    started.wait_for_lines("telemetry.consent", 2);
+
+    sent(&started, 3);
+    wait_for_try(&started, LOGS);
+
+    let dropped: Vec<Value> = started
+        .log_lines()
+        .into_iter()
+        .filter(|line| line["event"] == "telemetry.dropped")
+        .collect();
+    assert_eq!(dropped, Vec::<Value>::new());
+}
+
+#[test]
 fn shell_050_the_spans_and_the_measures_that_went_are_counted_with_the_lines() {
     let started = sending();
     // Each try is a span and a measure of a set of its own, of 1,025 in all: the shell holds 512
@@ -370,14 +467,4 @@ fn shell_050_the_spans_and_the_measures_that_went_are_counted_with_the_lines() {
     let went = (given.len() - 512) + (tries.len() - 512) + (sets.len() - 1024);
     assert_eq!(lines[at]["count"], went.to_string());
     assert_eq!(lines[at]["level"], "warn");
-}
-
-/// Waits until the log of `started` holds the line of a try of a batch of `operation`.
-fn wait_for_try(started: &Started, operation: &str) {
-    crate::support::wait_for(&format!("a try of {operation}"), || {
-        started
-            .log_lines()
-            .into_iter()
-            .find(|line| line["operation"] == operation)
-    });
 }

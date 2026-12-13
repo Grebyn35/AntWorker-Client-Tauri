@@ -2,13 +2,14 @@
 //! sends a request again, and when a request ends as answered (SHELL-044, SHELL-045).
 
 use serde_json::{Value, json};
-use test_support::{Reply, problem_body};
+use test_support::Reply;
 
 use crate::support::{
     ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, answered,
     authorization_of_a_users_request, create, expired, joined, kept, keys, opens, overloaded,
-    plain, refreshed_by, refreshes, refusal, renewed, send_aside, sent, signed_in, signed_in_again,
-    signed_out_others, started, unauthenticated, wait_for, wait_until_kept, workspace,
+    plain, refreshed_by, refreshes, refusal, refused_undocumented, renewed, send_aside, sent,
+    sent_again_after_a_sign_out, signed_in, signed_in_again, signed_out_others, started,
+    unauthenticated, wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -136,14 +137,9 @@ fn shell_044_a_try_that_carried_none_while_none_is_kept_ends_as_the_refusal() {
 fn shell_044_a_code_that_the_copy_doesnt_document_for_the_status_asks_for_no_answer() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    let problem = problem_body(403, "request.access_token_expired");
     started.api.reply(
         SIGN_OUT_OTHERS,
-        Reply::undocumented(
-            403,
-            "application/problem+json",
-            problem.to_string().into_bytes(),
-        ),
+        refused_undocumented(403, "request.access_token_expired"),
     );
 
     let ended = started.send(plain(SIGN_OUT_OTHERS));
@@ -268,24 +264,46 @@ fn shell_045_a_request_sent_again_that_is_refused_as_unauthenticated_asks_for_st
 fn shell_045_a_request_sent_again_whose_access_token_is_no_longer_kept_ends_as_answered() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), expired().held()]);
-    started.api.reply(REFRESH, renewed("A2", "R2"));
-    started.api.reply(SIGN_OUT, Reply::empty(204));
-    let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
 
-    started
-        .send(plain(SIGN_OUT))
-        .expect("the sign-out succeeds");
-    started.api.release();
+    let ended = sent_again_after_a_sign_out(&started, expired());
 
-    assert_eq!(
-        joined("the request ends", ending),
-        answered("request.access_token_expired")
-    );
+    assert_eq!(ended, answered("request.access_token_expired"));
     assert_eq!(refreshes(&started).len(), 1);
+}
+
+#[test]
+fn shell_045_a_request_sent_again_that_is_refused_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
+ {
+    for code in ["request.access_token_expired", "request.unauthenticated"] {
+        let started = started();
+        signed_in(&started, "A1", "R1");
+
+        let ended = sent_again_after_a_sign_out(&started, refused_undocumented(403, code));
+
+        assert_eq!(ended, refusal(403, code, &json!({})), "{code}");
+    }
+}
+
+#[test]
+fn shell_045_a_request_sent_again_that_is_refused_as_unauthenticated_with_a_status_that_the_copy_doesnt_document_asks_for_no_answer()
+ {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    let ended_session = started.messages("session_ended");
+    started.api.replies(
+        SIGN_OUT_OTHERS,
+        vec![
+            expired(),
+            refused_undocumented(403, "request.unauthenticated"),
+        ],
+    );
+    started.api.reply(REFRESH, renewed("A2", "R2"));
+
+    let ended = started.send(plain(SIGN_OUT_OTHERS));
+
+    assert_eq!(ended, refusal(403, "request.unauthenticated", &json!({})));
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+    assert!(ended_session.try_recv().is_err());
 }
 
 #[test]

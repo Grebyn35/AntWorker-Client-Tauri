@@ -1,6 +1,7 @@
 //! What the shell tests of the telemetry share: an app that sends its telemetry, the lines, the
 //! read of the session in two tries and the requests of as many sets of the values of a measure's
-//! attributes as a test asks for, the batches that the stand-in took, and the records in them.
+//! attributes as a test asks for, the batches that the stand-in took, the wait for the line of a
+//! try of one, and the records in them.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -192,6 +193,16 @@ pub fn sent(started: &Started, count: usize) -> Vec<Received> {
         let taken = batches(started);
         (taken.len() >= before + count).then(|| taken[before..].to_vec())
     })
+}
+
+/// Waits until the log of `started` holds the line of a try of a batch of `operation`.
+pub fn wait_for_try(started: &Started, operation: &str) {
+    super::wait_for(&format!("a try of {operation}"), || {
+        started
+            .log_lines()
+            .into_iter()
+            .find(|line| line["operation"] == operation)
+    });
 }
 
 /// The path of `operation`.

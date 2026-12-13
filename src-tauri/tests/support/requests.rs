@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use test_support::{Reply, TRACE_ID};
+use test_support::{Reply, TRACE_ID, problem_body};
 
 use super::Started;
 
@@ -214,6 +214,17 @@ pub fn refused(status: u16, code: &str) -> Reply {
 /// A refusal of `request.overloaded`, which turns a request away, with no `Retry-After`.
 pub fn overloaded() -> Reply {
     refused(503, "request.overloaded")
+}
+
+/// A refusal of `code`, of `status`, that the stand-in API sends as it is, without the check of
+/// whether the copy documents it for the operation that it answers: only a test of what the client
+/// does with an answer that the contract doesn't document gives one, which says so (TEST-04).
+pub fn refused_undocumented(status: u16, code: &str) -> Reply {
+    Reply::undocumented(
+        status,
+        "application/problem+json",
+        problem_body(status, code).to_string().into_bytes(),
+    )
 }
 
 /// The answer of the request of `operation`, as the window gets it, whose status is `status` and

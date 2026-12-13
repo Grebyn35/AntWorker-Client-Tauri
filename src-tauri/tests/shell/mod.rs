@@ -18,6 +18,7 @@ mod server_timing;
 mod session;
 mod spans;
 mod stream;
+mod telemetry_bound;
 mod telemetry_held;
 mod telemetry_sending;
 mod time_left;

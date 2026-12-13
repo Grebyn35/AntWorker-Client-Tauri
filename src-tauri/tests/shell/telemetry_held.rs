@@ -1,11 +1,12 @@
 //! What the shell holds for its telemetry (SHELL-046).
 
-use test_support::Reply;
+use serde_json::Value;
+use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, batches, consent, events, hold_lines, names,
-    path, points, read_capabilities, records, sending, sent, sets_of_their_own, spans, taking,
-    text,
+    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, batches, consent, events,
+    hold_lines, names, path, points, read_capabilities, records, sending, sent, sets_of_their_own,
+    spans, taking, text,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
@@ -24,10 +25,18 @@ fn read_sessions(started: &Started, count: usize) {
 
 /// The names of the spans of `batch` but the stream's open, which `startup` sends once the shell
 /// keeps a session's tokens, at the same time as the read of the consent (STARTUP-013).
-fn session_spans(batch: &test_support::Received) -> Vec<String> {
+fn session_spans(batch: &Received) -> Vec<String> {
     names(&spans(batch))
         .into_iter()
         .filter(|name| name != OPEN)
+        .collect()
+}
+
+/// The `url.template` of each point of `batch`, a batch of the measures.
+fn templates(batch: &Received) -> Vec<Value> {
+    points(batch)
+        .iter()
+        .map(|point| attributes(point)["url.template"].clone())
         .collect()
 }
 
@@ -91,6 +100,11 @@ fn shell_046_nothing_is_held_while_no_session_is_kept() {
     let batches = sent(&started, 3);
 
     assert_eq!(session_spans(&batches[0]), [CONSENT]);
+    let measured: Vec<Value> = templates(&batches[1])
+        .into_iter()
+        .filter(|template| *template != text(path(OPEN)))
+        .collect();
+    assert_eq!(measured, [text(path(CONSENT))]);
     let events = events(&records(&batches[2]));
     for event in ["app.started", "before.signing_in"] {
         assert!(!events.iter().any(|held| held == event), "{events:?}");
@@ -131,6 +145,7 @@ fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
         let batches = sent(&started, 3);
 
         assert_eq!(names(&spans(&batches[0])), [CONSENT], "{offered:?}");
+        assert_eq!(templates(&batches[1]), [text(path(CONSENT))], "{offered:?}");
         let events = events(&records(&batches[2]));
         assert!(
             !events.iter().any(|event| event == "not.offered"),
@@ -163,6 +178,16 @@ fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
     assert_eq!(count(CURRENT), 1, "{names:?}");
     assert_eq!(count(CONSENT), 1, "{names:?}");
     assert_eq!(count(REFRESH), 0, "{names:?}");
+    // Each set of the values of a measure's attributes is a point of its own: the refused read of
+    // the session and the one after the refresh are two.
+    let templates = templates(&batches[1]);
+    let points = |name: &str| {
+        let template = text(path(name));
+        templates.iter().filter(|held| **held == template).count()
+    };
+    assert_eq!(points(CURRENT), 1, "{templates:?}");
+    assert_eq!(points(CONSENT), 1, "{templates:?}");
+    assert_eq!(points(REFRESH), 0, "{templates:?}");
 }
 
 #[test]
@@ -219,6 +244,24 @@ fn shell_046_the_shell_holds_the_measures_of_1024_sets_of_values() {
 
         assert_eq!(points(&batches[1]).len(), points_held, "{more}");
     }
+}
+
+#[test]
+fn shell_046_a_measure_of_a_set_that_is_held_is_held_while_1024_sets_are() {
+    // The stream's open and the reads of the capabilities and of the consent are 3 sets of their
+    // own, and each of the answers that make the others is one that the copy doesn't document.
+    let started = sending();
+    sets_of_their_own(&started, 1021);
+
+    // A request of the first of those sets again.
+    sets_of_their_own(&started, 1);
+
+    let points = points(&sent(&started, 3)[1]);
+    assert_eq!(points.len(), 1024);
+    let counts: Vec<&Value> = points.iter().map(|point| &point["count"]).collect();
+    let twice = counts.iter().filter(|count| **count == "2").count();
+    let once = counts.iter().filter(|count| **count == "1").count();
+    assert_eq!((twice, once), (1, 1023), "{counts:?}");
 }
 
 /// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of the
