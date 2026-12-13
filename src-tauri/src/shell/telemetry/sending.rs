@@ -85,8 +85,9 @@ where
 
 /// Sends what the shell holds for the tokens of `stamp`, where it may still send it, batch by
 /// batch through the app's sender, each of at most [`otlp::BATCH_BOUND`] bytes, until the shell may
-/// send no more. Where the shell dropped lines, spans or measures since it last sent, the log
-/// gets the line `telemetry.dropped`, at `warn`, with their count. A batch that ends with a
+/// send no more. Where the bounds of what the shell holds dropped lines, spans or measures since
+/// it last took what it held, or began to hold them, the log gets the line `telemetry.dropped`, at
+/// `warn`, with their count. A batch that ends with a
 /// failure is not sent again, and a refusal of it tells the telemetry its code (SHELL-050).
 async fn send<R: Runtime>(
     app: &AppHandle<R>,

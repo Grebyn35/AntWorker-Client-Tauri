@@ -6,6 +6,7 @@
 //! sends by itself while it keeps a session's tokens, apart from the other requests
 //! ([`StandInApi::opens`]).
 
+mod answer;
 mod copy;
 mod events;
 mod formats;
@@ -15,8 +16,7 @@ mod tests;
 mod trace;
 
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 pub use events::{Events, OPEN};
 pub use request::Received;
 
-use crate::{try_for, wait_for};
+use crate::wait_for;
 use trace::traced;
 pub use trace::{SPAN_ID, TRACE_ID};
 
@@ -240,7 +240,8 @@ pub fn problem_body(status: u16, code: &str) -> Value {
 /// How long the stand-in holds a reply that no release lets go ([`Reply::held`]).
 const HELD: Duration = Duration::from_secs(20);
 
-/// The stand-in API, on a loopback address, until it is dropped.
+/// The stand-in API, on a loopback address, which answers each connection that comes while the
+/// test's process runs, also once it is dropped.
 pub struct StandInApi {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
@@ -258,7 +259,7 @@ struct State {
     /// How many releases ([`StandInApi::release`]) no held reply has taken yet.
     released: usize,
     /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
-    /// can't read is none that it reads.
+    /// can't read is none that it reads, and why each connection that came couldn't be taken.
     refused: Vec<String>,
 }
 
@@ -272,8 +273,10 @@ fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
 }
 
 impl StandInApi {
-    /// Starts a stand-in on a port that the system picks, which answers no operation until a test
-    /// sets what it answers.
+    /// Starts a stand-in on a port that the system picks. Until a test sets what an operation is
+    /// answered, the stand-in answers a request of it with 501 and no body, and an open of the
+    /// stream with a stream that sends no frame. A connection that it can't take fails the test,
+    /// as a request that the copy doesn't take does.
     ///
     /// # Panics
     ///
@@ -289,9 +292,17 @@ impl StandInApi {
         thread::spawn({
             let state = Arc::clone(&state);
             move || {
-                for stream in listener.incoming().flatten() {
-                    let state = Arc::clone(&state);
-                    thread::spawn(move || answer(stream, &state));
+                for stream in listener.incoming() {
+                    match stream {
+                        Ok(stream) => {
+                            let state = Arc::clone(&state);
+                            thread::spawn(move || answer::answer(stream, &state));
+                        }
+                        Err(error) => locked(&state).refused.push(format!(
+                            "a connection that the stand-in couldn't take: {}",
+                            error.kind()
+                        )),
+                    }
                 }
             }
         });
@@ -339,13 +350,13 @@ impl StandInApi {
     /// # Panics
     ///
     /// Panics where a request is none that the copy takes, or none that the stand-in can read,
-    /// with why (TEST-04).
+    /// with why (TEST-04), and where a connection couldn't be taken.
     #[must_use]
     pub fn requests(&self) -> Vec<Received> {
         let state = locked(&self.state);
         assert!(
             state.refused.is_empty(),
-            "the copy of the contract takes no such request: {:?}",
+            "the stand-in refused what it took: {:?}",
             state.refused
         );
         state.received.clone()
@@ -362,7 +373,7 @@ impl StandInApi {
     ///
     /// # Panics
     ///
-    /// Panics where that doesn't happen within 20 seconds.
+    /// Panics where that doesn't happen within 20 seconds, and as [`StandInApi::requests`] does.
     #[must_use]
     pub fn wait_for_requests(&self, count: usize) -> Vec<Received> {
         wait_for(
@@ -376,120 +387,15 @@ impl StandInApi {
 
 impl Drop for StandInApi {
     /// Fails the test where a request that the stand-in took is none that the copy takes, or none
-    /// that the stand-in can read, unless the test fails already.
+    /// that the stand-in can read, or where a connection couldn't be taken, unless the test fails
+    /// already.
     fn drop(&mut self) {
         if !thread::panicking() {
             let refused = locked(&self.state).refused.clone();
             assert!(
                 refused.is_empty(),
-                "the copy of the contract takes no such request: {refused:?}"
+                "the stand-in refused what it took: {refused:?}"
             );
         }
-    }
-}
-
-/// Keeps `received`, an open of the stream apart from the other requests, and gives its reply: of a
-/// request that the copy takes, the reply that the test set for its operation, or where it set
-/// none, a stream that sends nothing for an open of the stream and 501 with no body otherwise, and
-/// 501 with no body of a request that the copy doesn't take, whose refusal it keeps.
-fn reply_to(received: Received, state: &Mutex<State>) -> Reply {
-    let checked = request::check(&received);
-    let is_open = checked.as_deref() == Ok(events::OPEN);
-    let mut state = locked(state);
-    if is_open {
-        state.opens.push(received);
-    } else {
-        state.received.push(received);
-    }
-    let reply = match checked {
-        Ok(operation) => state.replies.get_mut(&operation).and_then(|replies| {
-            if replies.len() > 1 {
-                Some(replies.remove(0))
-            } else {
-                replies.first().cloned()
-            }
-        }),
-        Err(why) => {
-            state.refused.push(why);
-            None
-        }
-    };
-    reply.unwrap_or_else(|| {
-        if is_open {
-            Reply::events(&Events::new())
-        } else {
-            Reply::empty(501)
-        }
-    })
-}
-
-/// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says, with the
-/// reply that [`reply_to`] gives, which gives the request's trace ID as [`TRACE_ID`] says. Of a
-/// reply that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, it sends the head and
-/// the first half of the body. A connection that ends or fails before its first byte holds no
-/// request, and one whose bytes are no whole request of HTTP/1.1 that [`request::read`] reads is
-/// refused, and answered with nothing.
-fn answer(mut stream: TcpStream, state: &Mutex<State>) {
-    if !stream.peek(&mut [0]).is_ok_and(|read| read > 0) {
-        return;
-    }
-    let Some(received) = request::read(&mut stream) else {
-        locked(state)
-            .refused
-            .push("bytes that are no whole request of HTTP/1.1".to_owned());
-        return;
-    };
-    let traceparent = received.header("traceparent").map(str::to_owned);
-    let mut reply = reply_to(received, state);
-    let trace_id = trace::trace(&mut reply, traceparent.as_deref());
-    if reply.held {
-        // A held reply that no release lets go within the bound is never sent, and the stand-in
-        // closes the connection.
-        let released = try_for(HELD, || {
-            let mut state = locked(state);
-            (state.released > 0).then(|| state.released -= 1)
-        });
-        if released.is_none() {
-            return;
-        }
-    }
-    if reply.closed {
-        return;
-    }
-    if let Some(events) = &reply.events {
-        events::send(&mut stream, &reply, events, trace_id);
-        return;
-    }
-    if reply.silent {
-        // The connection stays open while the stand-in keeps the stream, which it reads until
-        // the client closes it.
-        let mut rest = Vec::new();
-        drop(stream.read_to_end(&mut rest));
-        return;
-    }
-    let mut head = format!(
-        "HTTP/1.1 {} Reply\r\nContent-Length: {}\r\nConnection: close\r\n",
-        reply.status,
-        reply.body.len()
-    );
-    for (name, value) in &reply.headers {
-        head.push_str(&format!("{name}: {value}\r\n"));
-    }
-    head.push_str("\r\n");
-    let body = match reply.cut {
-        Some(_) => &reply.body[..reply.body.len() / 2],
-        None => &reply.body[..],
-    };
-    // A client that is gone takes no answer.
-    drop(
-        stream
-            .write_all(head.as_bytes())
-            .and_then(|()| stream.write_all(body)),
-    );
-    if reply.cut == Some(Cut::Stalls) {
-        // The connection stays open while the stand-in keeps the stream, which it reads until
-        // the client closes it.
-        let mut rest = Vec::new();
-        drop(stream.read_to_end(&mut rest));
     }
 }

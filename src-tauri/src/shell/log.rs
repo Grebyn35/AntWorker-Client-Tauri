@@ -66,8 +66,9 @@ pub struct Log {
 }
 
 struct Shared {
-    /// Whole after each of the changes that are made under its lock, so also where a thread
-    /// panicked while it held the lock.
+    /// Whole after each change made under its lock, since none of them panics: the push of a line
+    /// with the count of the lines given, the take of a line, the count of the lines written, and
+    /// the setting of `closed`.
     queue: Mutex<Queue>,
     /// Signalled when a line is given, and when the logger is dropped.
     given: Condvar,

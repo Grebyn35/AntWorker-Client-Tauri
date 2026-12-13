@@ -14,8 +14,8 @@
 //! parts of others that the window holds as its own files, as [`own`] says, and then with those
 //! of the parts that a package of the window's build puts into the bundle, as [`bundled`] says.
 //!
-//! On Linux, the task also writes the notices of what the `.AppImage` carries of others' but the
-//! crates, the window's packages and the window's own parts of others, as [`appimage`] says.
+//! On Linux, the task also writes the notices of what the `.AppImage` carries of others' but what
+//! `shell.txt` and `window.txt` hold the notices of, as [`appimage`] says.
 
 use std::fs;
 use std::path::Path;

@@ -49,7 +49,8 @@ pub enum Offer {
     Body(String),
 }
 
-/// A place that serves updates, on a loopback address, until it is dropped.
+/// A place that serves updates, on a loopback address, until it is dropped. Its drop fails the
+/// test where a connection that came couldn't be taken, unless the test fails already.
 pub struct UpdatePlace {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
@@ -93,6 +94,8 @@ struct State {
     /// The path of each request that was answered, in the order in which they came.
     asked: Vec<String>,
     closed: bool,
+    /// Why each connection that came couldn't be taken.
+    failed: Vec<String>,
 }
 
 /// The place's state, also after a test panicked while it held the lock: each change under the
@@ -129,6 +132,7 @@ impl UpdatePlace {
             offer: Offer::Status(204),
             asked: Vec::new(),
             closed: false,
+            failed: Vec::new(),
         }));
         let gate = Arc::new(Gate::default());
         thread::spawn({
@@ -139,10 +143,16 @@ impl UpdatePlace {
                     if locked(&state).closed {
                         break;
                     }
-                    if let Ok(stream) = stream {
-                        let state = Arc::clone(&state);
-                        let gate = Arc::clone(&gate);
-                        thread::spawn(move || answer(stream, address, &state, &gate));
+                    match stream {
+                        Ok(stream) => {
+                            let state = Arc::clone(&state);
+                            let gate = Arc::clone(&gate);
+                            thread::spawn(move || answer(stream, address, &state, &gate));
+                        }
+                        Err(error) => locked(&state).failed.push(format!(
+                            "a connection that the place couldn't take: {}",
+                            error.kind()
+                        )),
                     }
                 }
             }
@@ -218,10 +228,20 @@ impl UpdatePlace {
 
 impl Drop for UpdatePlace {
     fn drop(&mut self) {
-        locked(&self.state).closed = true;
+        let failed = {
+            let mut state = locked(&self.state);
+            state.closed = true;
+            state.failed.clone()
+        };
         self.gate.set(false);
         // A connection wakes the thread that listens, which then ends.
         drop(TcpStream::connect(self.address));
+        if !thread::panicking() {
+            assert!(
+                failed.is_empty(),
+                "the place that serves updates failed: {failed:?}"
+            );
+        }
     }
 }
 

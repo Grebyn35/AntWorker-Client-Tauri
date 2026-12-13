@@ -216,7 +216,7 @@ impl StandInApi {
     ///
     /// # Panics
     ///
-    /// Panics where that doesn't happen within 20 seconds.
+    /// Panics where that doesn't happen within 20 seconds, and as [`StandInApi::opens`] does.
     #[must_use]
     pub fn wait_for_opens(&self, count: usize) -> Vec<Received> {
         wait_for(

@@ -8,10 +8,11 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
+use super::answer::answer;
 use super::copy::{self, conforms};
 use super::formats::{check_format, pattern};
 use super::request::{self, Received};
-use super::{State, answer, locked};
+use super::{State, locked};
 
 /// Whether `schema` describes `value`.
 fn holds(schema: &Value, value: &Value) -> bool {

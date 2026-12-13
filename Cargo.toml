@@ -13,13 +13,13 @@ publish = false
 [workspace.dependencies]
 test-support = { path = "tests/support" }
 
-# The login keychain on macOS, the store of secrets that the shell keeps the session's tokens in
-# (SEC-01).
+# The login keychain on macOS, the store of secrets that the shell keeps the session's tokens and
+# the device tokens in (SEC-01).
 apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # The Secret Service on Linux, over libdbus, which Tauri's `dbus` already links, the store of
-# secrets that the shell keeps the session's tokens in (SEC-01). No feature of its cryptography,
-# since the shell's session is `plain`, as the `shell` spec's Design says.
+# secrets that the shell keeps the session's tokens and the device tokens in (SEC-01). No feature
+# of its cryptography, since the shell's session is `plain`, as the `shell` spec's Design says.
 dbus-secret-service = { version = "4.2.0", default-features = false }
 # The entries of the store of secrets on Windows and macOS, which `windows-native-keyring-store`
 # and `apple-native-keyring-store` give (SEC-01).
@@ -43,9 +43,10 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # Reads a `pattern` of the copy of the contract, a regular expression, for the stand-in API's check
 # of what passes through it (TEST-04). Tauri's crates already take it.
 regex = { version = "1.13.2", default-features = false, features = ["std"] }
-# Sends the requests to the API, as Tauri's updater does, through the proxy that the system names
-# (ADR-0025): TLS is rustls's, with no provider of reqwest's own, since the sender gives it ring's
-# (SEC-13).
+# Sends the requests to the API, as Tauri's updater does, with `system-proxy`, for the proxy that
+# the system names (ADR-0025), which a run on each system shows before a document says what it
+# does (the `shell` spec's Open design questions): TLS is rustls's, with no provider of
+# reqwest's own, since the sender gives it ring's (SEC-13).
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
 # SHA-256, which hashes an email address beside its device token (SHELL-040). rustls already takes
 # it for TLS (SEC-13).
@@ -74,13 +75,16 @@ tokio = { version = "1.54.1", default-features = false }
 # (OPS-08) and for the build's check of it, and writes each value of a request's query, through
 # its writer of `application/x-www-form-urlencoded`, for the sender (SEC-17).
 url = { version = "2.5.9", default-features = false, features = ["std"] }
-# Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09).
+# Reads a UUID of the contract, an ID's `format` `uuid`, as the format says (ARCH-04, SEC-09), and
+# makes one of version 4, of the installation's ID (SHELL-033) and of an `Idempotency-Key`
+# (SHELL-038).
 uuid = { version = "1.29.3", default-features = false, features = ["serde", "std"] }
 # The Credential Manager on Windows, the store of secrets that the shell keeps the session's
-# tokens in (SEC-01). No `search`, which the shell doesn't use, and which brings `regex`.
+# tokens and the device tokens in (SEC-01). No `search`, which the shell doesn't use, and which
+# brings `regex`.
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
 # Reads the regional format that the person chose on Windows, for the device's region
-# (SHELL-019).
+# (SHELL-019), and the computer's name, for the device's name (SHELL-034).
 windows-registry = { version = "0.6.1", default-features = false, features = ["std"] }
 # Clears the memory of a secret when it is dropped, which the standard library can't do without
 # `unsafe` (SEC-01, CODE-06).

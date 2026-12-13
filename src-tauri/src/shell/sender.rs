@@ -196,9 +196,8 @@ impl Sender {
     /// `device`, whose store of secrets keeps the session's tokens and the device tokens, and
     /// whose device store, in `data_dir` where the system names it, keeps the installation's ID,
     /// which tells `telemetry` of the session's tokens and of the requests. Its connections check a
-    /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), go
-    /// through the proxy that the system names but to a loopback address (ADR-0025), and follow
-    /// no redirect.
+    /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), connect
+    /// to a loopback address through no proxy (ADR-0025), and follow no redirect.
     ///
     /// # Errors
     ///

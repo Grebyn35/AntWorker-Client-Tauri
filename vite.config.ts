@@ -16,14 +16,24 @@ function productName(): string {
   throw new Error('src-tauri/tauri.conf.json gives no productName');
 }
 
-/** The package of `node_modules` that the module `id` is a file of, or `null` for none. */
-function packageOf(id: string): string | null {
-  const at = id.lastIndexOf('/node_modules/');
-  if (at === -1) {
+/**
+ * The folder of the package that the module `id` is a file of, as `package-lock.json` names it,
+ * such as `node_modules/a/node_modules/@b/c`, where `id` is under the folder `node_modules` of
+ * `here`, the repository's, and `null` otherwise.
+ */
+function packageFolderOf(id: string, here: string): string | null {
+  if (!id.startsWith(`${here}/node_modules/`)) {
     return null;
   }
-  const parts = id.slice(at + '/node_modules/'.length).split('/');
-  return parts[0]?.startsWith('@') ? `${parts[0]}/${parts[1]}` : (parts[0] ?? null);
+  const parts = id.slice(here.length + 1).split('/');
+  const folder: string[] = [];
+  let at = 0;
+  while (parts[at] === 'node_modules') {
+    const length = parts[at + 1]?.startsWith('@') ? 2 : 1;
+    folder.push(...parts.slice(at, at + 1 + length));
+    at += 1 + length;
+  }
+  return folder.join('/');
 }
 
 /**
@@ -35,8 +45,9 @@ function holdsLicenseText(path: string): boolean {
 }
 
 /**
- * The packages whose license text the installed app carries, by their names: those that
- * `package-lock.json` doesn't mark `"dev": true` and whose folder holds a file of a license's text.
+ * The packages whose license text the installed app carries, by their folders, as
+ * `package-lock.json` names them: those that it doesn't mark `"dev": true` and whose folder holds a
+ * file of a license's text.
  */
 function noticedPackages(): Set<string> {
   const lock: unknown = JSON.parse(readFileSync('package-lock.json', 'utf8'));
@@ -47,9 +58,8 @@ function noticedPackages(): Set<string> {
   const noticed = new Set<string>();
   for (const [path, entry] of Object.entries(held)) {
     const dev = typeof entry === 'object' && entry !== null && 'dev' in entry && entry.dev === true;
-    const name = packageOf(`/${path}`);
-    if (name !== null && !dev && holdsLicenseText(path)) {
-      noticed.add(name);
+    if (path.startsWith('node_modules/') && !dev && holdsLicenseText(path)) {
+      noticed.add(path);
     }
   }
   return noticed;
@@ -80,9 +90,11 @@ function bundledModules(): string[] {
 /**
  * Fails the build where the window's bundle holds code that the installed app carries no notice
  * of (CODE-12): the bundle's modules may be the window's own files, its page and the files under
- * `src/`, the files of the packages of `noticedPackages`, and a module whose name is `\0`
- * followed by a text that starts with the `module` of a part of `BUNDLED`, and nothing else, such
- * as another module that a tool of the build puts in.
+ * `src/`, the files of the packages of `noticedPackages`, each in its own folder, so that a copy
+ * of a package that the lock marks `"dev": true` is none of them where another copy of it is, and
+ * a module whose name is `\0` followed by a text that starts with the `module` of a part of
+ * `BUNDLED`, and nothing else, such as another module that a tool of the build puts in, or a file
+ * of a folder `node_modules` outside the repository's.
  */
 function noticedCodeOnly(): Plugin {
   return {
@@ -98,9 +110,9 @@ function noticedCodeOnly(): Plugin {
       const unnoticed = Object.values(bundle)
         .flatMap((output) => (output.type === 'chunk' ? output.moduleIds : []))
         .filter((id) => {
-          const name = packageOf(id);
-          if (name !== null) {
-            return !noticed.has(name);
+          const folder = packageFolderOf(id, here);
+          if (folder !== null) {
+            return !noticed.has(folder);
           }
           return (
             id !== page && !id.startsWith(own) && !modules.some((module) => id.startsWith(`\0${module}`))
@@ -181,25 +193,65 @@ function scriptsUnder(directory: string): string[] {
 }
 
 /**
- * The names that the stylesheet `text` styles HeroUI's parts by: each class, and each value of
- * `data-slot` with how the selector compares it (`=`, `^=` or `$=`), outside its comments, its
- * strings and the addresses of `url()`.
+ * A selector of an attribute that compares `data-slot`'s value: `[data-slot`, how it compares it
+ * (`=`, `~=`, `|=`, `^=`, `$=` or `*=`), the value, between double quotes, between single quotes
+ * or bare, and `]`, with no flag of case, and with spaces between them or none.
  */
-function partNames(text: string): { classes: string[]; slots: [string, string][] } {
+const SLOT_SELECTOR =
+  /\[\s*data-slot\s*([~|^$*]?=)\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?[A-Za-z_][\w-]*))\s*\]/g;
+
+/**
+ * The names that the stylesheet `text` styles HeroUI's parts by, outside its comments and the
+ * addresses of `url()`: each class, outside its strings of either quote, and each value of
+ * `data-slot` that a selector of `SLOT_SELECTOR` compares, with how it compares it. `unread` holds
+ * each `data-slot` that the text names otherwise, but in `[data-slot]`, which compares no value.
+ */
+function partNames(text: string): {
+  classes: string[];
+  slots: [string, string][];
+  unread: string[];
+} {
   const bare = text.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/url\([^)]*\)/g, '');
-  const slots = [...bare.matchAll(/data-slot([\^$]?=)"([^"]*)"/g)].map((found): [string, string] => [
+  const slots = [...bare.matchAll(SLOT_SELECTOR)].map((found): [string, string] => [
     found[1] ?? '',
-    found[2] ?? '',
+    found[2] ?? found[3] ?? found[4] ?? '',
   ]);
-  const unquoted = bare.replaceAll(/"[^"]*"/g, '');
+  const unread = [
+    ...bare
+      .replaceAll(SLOT_SELECTOR, '')
+      .replaceAll(/\[\s*data-slot\s*\]/g, '')
+      .matchAll(/.{0,20}data-slot.{0,20}/g),
+  ].map((found) => found[0].trim());
+  const unquoted = bare.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
   const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)/g)].map((found) => found[1] ?? '');
-  return { classes, slots };
+  return { classes, slots, unread };
 }
 
 /**
- * Fails the build where a stylesheet of `PART_STYLES` names a class, or a value of `data-slot`,
- * that no word of the code of `HEROUI_CODE` is, or, for `^=` and `$=`, starts or ends with, as after
- * an update of HeroUI that renamed a part, whose rules would then style nothing.
+ * Whether a value of `data-slot` that HeroUI's code gives its parts, as `known` holds them by its
+ * words, is one that a selector that compares the value `value` as `compared` matches.
+ */
+function slotHeld(compared: string, value: string, words: Set<string>, known: string[]): boolean {
+  switch (compared) {
+    case '^=':
+      return known.some((word) => word.startsWith(value));
+    case '$=':
+      return known.some((word) => word.endsWith(value));
+    case '*=':
+      return known.some((word) => word.includes(value));
+    case '|=':
+      return words.has(value) || known.some((word) => word.startsWith(`${value}-`));
+    default:
+      return words.has(value);
+  }
+}
+
+/**
+ * Fails the build where a stylesheet of `PART_STYLES` names a class that no word of the code of
+ * `HEROUI_CODE` is, or a value of `data-slot` that no such word is, or, for `^=`, `$=` and `*=`,
+ * starts with, ends with or holds, and for `|=` is or starts with followed by `-`, as after an update of
+ * HeroUI that renamed a part, whose rules would then style nothing. It fails, too, where a
+ * stylesheet names `data-slot` in a form that `partNames` doesn't read.
  */
 export function heroUiNames(): Plugin {
   return {
@@ -210,18 +262,13 @@ export function heroUiNames(): Plugin {
       const unknown = readdirSync(PART_STYLES)
         .filter((name) => name.endsWith('.css'))
         .flatMap((name) => {
-          const { classes, slots } = partNames(readFileSync(join(PART_STYLES, name), 'utf8'));
+          const { classes, slots, unread } = partNames(readFileSync(join(PART_STYLES, name), 'utf8'));
           const missing = [
             ...classes.filter((part) => !words.has(part)).map((part) => `.${part}`),
             ...slots
-              .filter(([compared, value]) =>
-                compared === '^='
-                  ? !known.some((word) => word.startsWith(value))
-                  : compared === '$='
-                    ? !known.some((word) => word.endsWith(value))
-                    : !words.has(value),
-              )
+              .filter(([compared, value]) => !slotHeld(compared, value, words, known))
               .map(([compared, value]) => `[data-slot${compared}"${value}"]`),
+            ...unread.map((form) => `data-slot in a form that the check doesn't read: ${form}`),
           ];
           return [...new Set(missing)].map((part) => `${name}: ${part}`);
         });
