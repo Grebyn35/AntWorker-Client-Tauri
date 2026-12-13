@@ -103,7 +103,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
     let settings = with_address(&read(&root.join(BUNDLE))?, &address)?;
     fs::write(root.join(BUNDLE), settings).map_err(|error| format!("{BUNDLE}: {error}"))?;
     crate::output::print(&[format!(
-        "The product's installers reach the API at {address}. A development build reaches the address that src-tauri/tauri.conf.json names."
+        "The product's installers reach the API at {address}. A build of Cargo's profile debug, such as just dev's, reaches the address that src-tauri/tauri.conf.json names."
     )]);
     Ok(())
 }

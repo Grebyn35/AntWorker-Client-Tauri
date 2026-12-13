@@ -12,7 +12,8 @@ use crate::shell::device::Device;
 use crate::shell::log::Log;
 
 impl Sender {
-    /// How the request `sent` ends, which ended as `attempted` (SHELL-044). Where its last try was
+    /// How the request `sent` ends, whose last try ended as `ended`, carrying the access token of
+    /// the tokens whose stamp is `carried`, where it carried one (SHELL-044). Where its last try was
     /// refused with a code of [`Told`] that the copy documents for the operation, the sender tells
     /// its answers, and the request ends as answered (SHELL-055). Where it was refused with a code
     /// of [`Asked`] that the copy documents for the operation, and carried

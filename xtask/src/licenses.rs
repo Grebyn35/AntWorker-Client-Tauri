@@ -24,7 +24,8 @@ use crate::walk;
 
 /// A package of `package-lock.json` whose code may reach the window's bundle: one that the
 /// file doesn't mark `"dev": true`. The build of the window fails where its bundle holds code
-/// of any other, as `vite.config.ts` says.
+/// of any other package, but of a part that a package of the build puts in and that
+/// `xtask/src/notices/bundled/parts.json` lists, as `vite.config.ts` says.
 pub struct Package {
     /// The package's path in the lock file, which is its folder from the root, such as
     /// `node_modules/b/node_modules/a`.

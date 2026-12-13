@@ -385,4 +385,15 @@ mod tests {
             assert_eq!(read(root.root()), Err(why.to_owned()), "{text}");
         }
     }
+
+    #[test]
+    fn code_14_the_list_fails_with_why_where_it_cant_be_read_or_is_no_json() {
+        let root = Tree::empty();
+        assert_eq!(read(root.root()), Err(root.text_error(LIST)));
+
+        root.write(LIST, "[");
+        let why = serde_json::from_str::<Value>("[").expect_err("no JSON");
+
+        assert_eq!(read(root.root()), Err(why.to_string()));
+    }
 }

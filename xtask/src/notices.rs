@@ -6,7 +6,8 @@
 //! license's standard text holds in place of a crate's line of copyright. `window.txt` holds
 //! those of the packages whose code may reach the window's bundle, from the files of each
 //! package's own folder, the path that `package-lock.json` gives it: the build of the window
-//! fails where its bundle holds code of any other, as `vite.config.ts` says.
+//! fails where its bundle holds code of any other package, but of a part that a package of the
+//! build puts in and that `xtask/src/notices/bundled/parts.json` lists, as `vite.config.ts` says.
 //!
 //! `shell.txt` ends with the license texts of the parts that a crate carries under a license of
 //! their own, which the repository holds, as [`carried`] says, and `window.txt` with those of the

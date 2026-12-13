@@ -236,3 +236,29 @@ fn code_14_a_lock_file_that_the_check_cant_read_fails_with_why() {
         );
     }
 }
+
+#[test]
+fn code_14_a_list_of_the_bundle_s_parts_or_a_lock_file_that_the_check_cant_read_fails_with_why() {
+    let tree = repository("MIT and Apache-2.0", TWO, TWO, NO_PACKAGES);
+    let list = BTreeSet::from(["MIT".to_owned()]);
+    let error = tree.text_error(bundled::LIST);
+    assert_eq!(
+        check_bundled(tree.root(), &[], &list),
+        [Failure::file(bundled::LIST, error)]
+    );
+
+    tree.write(bundled::LIST, "{}");
+    assert_eq!(
+        check_bundled(tree.root(), &[], &list),
+        [Failure::file(bundled::LIST, "it is no array")]
+    );
+
+    tree.write(bundled::LIST, "[]");
+    tree.remove(LOCK);
+    let error = tree.text_error(LOCK);
+
+    assert_eq!(
+        check_bundled(tree.root(), &[], &list),
+        [Failure::file(LOCK, error)]
+    );
+}

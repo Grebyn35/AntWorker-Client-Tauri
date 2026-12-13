@@ -63,7 +63,8 @@ use unanswered::{NoAnswer, Unanswered};
 pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
 
 /// How long the sender waits for an answer, from the start of a request's first try to the end
-/// of the answer's body, before the request ends with no answer, and with no further try.
+/// of the answer's body, or to the end of its head for the open of the stream, whose body is the
+/// stream's (SHELL-024), before the request ends with no answer, and with no further try.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// The area's settings in the build's settings, `plugins.shell`.
@@ -113,8 +114,8 @@ pub enum SendFailure {
     /// where it has one, is a number of seconds ([`answer::read`]).
     Refusal(Refusal),
     /// No answer: the request reached no API, or its answer never came, as where the shell
-    /// couldn't make its last try, the try reached no API or got no answer, or its answer didn't
-    /// end within [`ANSWER_WAIT`].
+    /// couldn't make its last try, the try reached no API or got no answer, or its answer, or the
+    /// head of the stream's, didn't end within [`ANSWER_WAIT`].
     NoAnswer,
     /// An answer that is neither a refusal nor a success that the copy of the contract documents
     /// for the operation, which [`answer`] says the forms of.
@@ -185,8 +186,8 @@ pub struct Sender {
     /// themselves, which the shell's composition file gives it as the app starts, before the
     /// window opens ([`Sender::answer_with`]).
     answers: OnceLock<Arc<dyn Answers>>,
-    /// The shell's telemetry, which holds the span and the measure of each try of a request of
-    /// [`Body::Request`] (SHELL-047).
+    /// The shell's telemetry, which holds the span and the measure of each try of a request but
+    /// a try of a batch of the telemetry, the open of the stream among them (SHELL-047).
     telemetry: Arc<Telemetry>,
 }
 

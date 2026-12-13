@@ -68,7 +68,7 @@ impl Sender {
     }
 
     /// Tells the telemetry of the try of `sent` whose number among the request's tries is
-    /// `tried`, from the start to the end of `times`, which ended as `ended`, where `traced` gives
+    /// `tried`, from `start` to `end`, which ended as `ended`, where `traced` gives
     /// the IDs of its span, as it gives none of a batch of the telemetry (SHELL-047).
     pub(super) fn tried<T: Success>(
         &self,

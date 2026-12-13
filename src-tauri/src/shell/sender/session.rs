@@ -106,9 +106,12 @@ pub struct Session {
     store: Store,
     /// Set once the tokens that the store held at the app's start are read.
     read: OnceCell<()>,
-    /// The tokens that the sender keeps. Whole after each change, which is one call of
-    /// [`Kept::change`]: of what the store held, once, as the app starts ([`Session::read`]), and
-    /// otherwise made with the lock held while the writer of the store is given the change.
+    /// The tokens that the sender keeps, with the time that their access token has left. Whole
+    /// after each change, which is a call of [`Kept::change`] and the assignment of the time left
+    /// after it, or the assignment of the time left alone ([`Session::keep_time_left`]), none of
+    /// which panics: of what the store held, once, as the app starts ([`Session::read`]), and
+    /// otherwise made with the lock held, while the writer of the store is given a change of the
+    /// tokens.
     kept: Mutex<Kept>,
     /// The shell's telemetry, which is told of each change of the tokens with the lock held, so
     /// that it is told of them in the order in which they changed (SHELL-046).
