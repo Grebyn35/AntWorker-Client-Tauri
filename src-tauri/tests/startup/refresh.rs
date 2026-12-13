@@ -5,10 +5,10 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, answered, app,
-    authorization_of_a_users_request, create, expired, joined, kept, keys, plain, refreshes,
-    refusal, refused, renewed, send_aside, sent, signed_in, started, unauthenticated, wait_for,
-    wait_until_kept,
+    CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, WORKSPACE, answered, app,
+    authorization_of_a_users_request, create, expired, invite, joined, kept, keys, plain,
+    refreshes, refusal, refused, renewed, send_aside, sent, signed_in, started, unauthenticated,
+    wait_for, wait_until_kept,
 };
 
 /// What the window gets of a request of [`SIGN_OUT_OTHERS`] that succeeds.
@@ -170,27 +170,32 @@ fn startup_007_unauthenticated_ends_the_session() {
 fn startup_007_the_end_takes_out_each_key_that_is_kept() {
     let started = started();
     signed_in(&started, "A1", "R1");
-    // A wait that the shell doesn't wait for, so that the request ends at its first try, and the
-    // shell keeps its key (SHELL-038).
+    // A wait that the shell doesn't wait for, so that each request ends at its first try, and the
+    // shell keeps its key, one for each of the two operations (SHELL-038).
     let limited = refused(429, "request.rate_limited").header("Retry-After", "60");
-    started.api.reply(CREATE, limited);
-    started
-        .send(create("Acme"))
-        .expect_err("the request is refused");
+    started.api.reply(CREATE, limited.clone());
+    started.api.reply(INVITE, limited);
+    let keyed = [create("Acme"), invite(WORKSPACE, "\"1\"")];
+    for request in keyed.clone() {
+        started.send(request).expect_err("the request is refused");
+    }
     started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
     started
         .send(plain(SIGN_OUT_OTHERS))
         .expect_err("the request ends as answered");
 
-    started
-        .send(create("Acme"))
-        .expect_err("the request is refused");
+    for request in keyed {
+        started.send(request).expect_err("the request is refused");
+    }
 
     let keys = keys(&started);
-    // The sign-in, the first request of `CREATE`, the refused request, and the second request.
-    assert_eq!(keys.len(), 4);
-    assert!(keys[3].is_some());
-    assert_ne!(keys[3], keys[1]);
+    // The sign-in, the first requests of `CREATE` and of `INVITE`, the refused request, and the
+    // second requests.
+    assert_eq!(keys.len(), 6);
+    assert!(keys[4].is_some());
+    assert!(keys[5].is_some());
+    assert_ne!(keys[4], keys[1]);
+    assert_ne!(keys[5], keys[2]);
 }
 
 #[test]

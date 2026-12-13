@@ -20,8 +20,8 @@ pub const URL_TEMPLATE: &str = "url.template";
 pub const STATUS_CODE: &str = "http.response.status_code";
 
 /// The attribute that holds how a try of a request ended where it failed: the code of a refusal
-/// that the copy documents for the operation, `_OTHER` for a refusal of any other code and for a
-/// try that the shell couldn't make, `undocumented` where the answer is none that the copy
+/// that the copy documents for the operation with the refusal's status, `_OTHER` for a refusal of
+/// any other code and for a try that the shell couldn't make, `undocumented` where the answer is none that the copy
 /// documents (ARCH-05), `timeout` where the request's time to wait for its answer ended during
 /// the try, and `connection_error` where no answer came otherwise.
 pub const ERROR_TYPE: &str = "error.type";

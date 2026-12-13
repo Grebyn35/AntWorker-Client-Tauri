@@ -5,8 +5,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, expired, joined, kept, plain, refreshes,
-    refused, seconds, send_aside, sent, signed_in_with, started, timed, wait_for, wait_until_kept,
+    REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, expired, joined, kept, plain,
+    refreshes, refused, seconds, send_aside, sent, signed_in_with, started, timed, wait_for,
+    wait_until_kept,
 };
 
 /// Waits until the API has taken `count` refreshes, and gives their bodies.
@@ -221,4 +222,46 @@ fn startup_012_the_loop_waits_20_seconds_after_each_refresh_that_it_asked_for() 
             json!({ "refresh_token": "R2" })
         ]
     );
+}
+
+#[test]
+fn startup_012_the_loop_waits_20_seconds_after_a_refresh_that_it_asked_for_which_sent_none() {
+    // The refresh of an answer to an expired token, under way while the loop's refresh waits for
+    // it, gives other tokens, or ends the session, so that the loop's refresh sends none.
+    let others = Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }));
+    let cases = [
+        (timed(200, "A2", "R2", 16), others, Some(kept("A2", "R2"))),
+        (
+            refused(401, "auth.session_expired"),
+            answered("request.access_token_expired"),
+            None,
+        ),
+    ];
+    for (refreshed, ended, kept_then) in cases {
+        let started = started();
+        started
+            .api
+            .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
+        started.api.reply(REFRESH, refreshed.held());
+        signed_in_with(&started, timed(201, "A1", "R1", 16));
+        started.device.wait_until_shell_waits_for(seconds(12));
+        let request = send_aside(&started, plain(SIGN_OUT_OTHERS));
+        // The sign-in, the refused request, and its answer's refresh, which the stand-in holds.
+        assert_eq!(started.api.wait_for_requests(3).len(), 3);
+
+        started.device.pass_the_wait_of(seconds(12));
+        started.api.release();
+
+        assert_eq!(joined("the request ends", request), ended);
+        wait_until_kept(&started, kept_then.as_deref());
+        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+        assert_eq!(refreshes(&started).len(), 1);
+        if kept_then.is_some() {
+            // Once its wait has passed, the loop counts three quarters of the 16 seconds of the
+            // other tokens.
+            started.device.pass_the_wait_of(REFRESH_WAIT);
+            started.device.wait_until_shell_waits_for(seconds(12));
+            assert_eq!(refreshes(&started).len(), 1);
+        }
+    }
 }

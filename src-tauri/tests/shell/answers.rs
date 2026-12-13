@@ -1,14 +1,14 @@
 //! When the shell asks `startup` for its answer to a refusal of the session's tokens, when it
 //! sends a request again, and when a request ends as answered (SHELL-044, SHELL-045).
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, Started, answered,
-    authorization_of_a_users_request, create, expired, joined, kept, keys, overloaded, plain,
-    refreshes, refusal, renewed, send_aside, sent, signed_in, started, unauthenticated,
-    wait_until_kept, workspace,
+    ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, answered,
+    authorization_of_a_users_request, create, expired, joined, kept, keys, opens, overloaded,
+    plain, refreshes, refusal, renewed, send_aside, sent, signed_in, signed_in_again, started,
+    unauthenticated, wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -22,13 +22,6 @@ fn expected(sent: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
             )
         })
         .collect()
-}
-
-/// Signs in again, where the API's answer gives `access_token` and `refresh_token`, while a
-/// request is on its way.
-fn signed_in_again(started: &Started, access_token: &str, refresh_token: &str) {
-    signed_in(started, access_token, refresh_token);
-    wait_until_kept(started, Some(&kept(access_token, refresh_token)));
 }
 
 #[test]
@@ -188,21 +181,67 @@ fn shell_045_the_request_sent_again_has_its_own_tries_and_the_key_of_the_first()
         vec![
             expired(),
             overloaded(),
+            overloaded(),
             Reply::json(201, &workspace("Acme")),
         ],
     );
     started.api.reply(REFRESH, renewed("A2", "R2"));
 
-    let (ended, waits) = started.send_through_waits(create("Acme"), 1);
+    // The first request's one try, then the three of the request sent again.
+    let (ended, waits) = started.send_through_waits(create("Acme"), 2);
 
     assert_eq!(ended.expect("the request succeeds")["status"], 201);
-    assert_eq!(waits.len(), 1);
+    assert_eq!(waits.len(), 2);
+    let tries = wait_for("the log holds the four tries of the request", || {
+        let tries: Vec<Value> = started
+            .log_lines()
+            .into_iter()
+            .filter(|line| line["event"] == "request.answered" && line["operation"] == CREATE)
+            .map(|line| line["try"].clone())
+            .collect();
+        (tries.len() >= 4).then_some(tries)
+    });
+    assert_eq!(tries, ["1", "1", "2", "3"]);
     let keys = keys(&started);
-    // The sign-in, the first request, the refresh, and the two tries of the request sent again.
-    assert_eq!(keys.len(), 5);
+    // The sign-in, the first request, the refresh, and the three tries of the request sent again.
+    assert_eq!(keys.len(), 6);
     assert!(keys[1].is_some());
-    assert_eq!(keys[3], keys[1]);
-    assert_eq!(keys[4], keys[1]);
+    for key in &keys[3..] {
+        assert_eq!(*key, keys[1]);
+    }
+}
+
+#[test]
+fn shell_045_the_request_sent_again_has_its_own_30_seconds() {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::silent()]);
+    started.api.reply(REFRESH, renewed("A2", "R2").held());
+    // The stream's open, whose 30 seconds begin before it reaches the API.
+    opens(&started, 1);
+    let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
+    // The sign-in, the refused request, and the refresh, which the stand-in holds.
+    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    let begun = started.device.waits_begun(ANSWER_WAIT);
+
+    started.api.release();
+    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+
+    // The request sent again began 30 seconds of its own, which are the only ones left once the
+    // head of the stream's open has come, and whose passing ends it.
+    assert_eq!(started.device.waits_begun(ANSWER_WAIT), begun + 1);
+    wait_for("the shell is in one wait of 30 seconds", || {
+        (started.device.waits_of(ANSWER_WAIT) == 1).then_some(())
+    });
+    assert!(!ending.is_finished());
+    started.device.pass_the_wait_of(ANSWER_WAIT);
+    assert_eq!(
+        joined("the request ends", ending),
+        Err(json!({ "kind": "no_answer" }))
+    );
+    assert_eq!(started.api.requests().len(), 4);
 }
 
 #[test]

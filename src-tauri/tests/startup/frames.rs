@@ -1,4 +1,4 @@
-//! `startup`'s reader of the stream's frames, as the window gets them (STARTUP-014).
+//! The sender's reader of the stream's frames, as the window gets them (STARTUP-014).
 
 use std::time::Duration;
 
@@ -70,6 +70,7 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
         &json!({ "consented": true }),
     );
     events.frame("stream.beat", None, &json!({}));
+    events.frame("stream.closed", None, &json!({ "reason": "shutdown" }));
 
     assert_eq!(
         next_frame(&frames),
@@ -81,6 +82,10 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
     );
     assert_eq!(next_frame(&frames), consent_frame(FIRST, true));
     assert_eq!(next_frame(&frames), beat());
+    assert_eq!(
+        next_frame(&frames),
+        json!({ "event": "stream.closed", "data": { "reason": "shutdown" }, "trace_id": TRACE_ID })
+    );
 }
 
 #[test]

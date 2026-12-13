@@ -5,7 +5,8 @@ use serde_json::json;
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities, taking,
+    CONSENT, SEND_EVERY, consent, consent_levels, consent_lines, consent_reads, path,
+    read_capabilities, taking,
 };
 use crate::support::{
     CURRENT, FIRST, OPEN, SECOND, current, refused, renew, session, signed_in, started,
@@ -34,6 +35,7 @@ fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_se
     );
     assert_eq!(requests[3].header("authorization"), Some("Bearer A0"));
     assert_eq!(consent_lines(&started, 1), [json!("given")]);
+    assert_eq!(consent_levels(&started, 1), [json!("info")]);
 }
 
 #[test]
@@ -86,6 +88,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
         consent_lines(&started, 2),
         [json!("unread"), json!("given")]
     );
+    assert_eq!(consent_levels(&started, 2), [json!("info"), json!("info")]);
 }
 
 #[test]
@@ -123,6 +126,7 @@ fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothin
         consent_lines(&started, 2),
         [json!("given"), json!("withheld")]
     );
+    assert_eq!(consent_levels(&started, 2), [json!("info"), json!("info")]);
     assert_eq!(consent_reads(&started).len(), 2);
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
 }

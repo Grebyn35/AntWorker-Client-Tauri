@@ -67,6 +67,9 @@ fn sending_on(events: &Events) -> Started {
     assert_eq!(started.api.opens().len(), 1);
     started.api.reply(OPEN, Reply::events(events));
     // The shell takes the next stream once the first goes quiet.
+    started
+        .device
+        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
     started
         .device

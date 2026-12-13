@@ -1,7 +1,7 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! the time that the test moves it to and whose waits the test ends, a generator of random numbers that gives the number
-//! that the test gives, an installer that installs nothing and records what it
-//! was given, a setting of how dates and numbers are written that the test gives, a store of
+//! the time that the test moves it to and whose waits the test ends, a generator of random numbers
+//! that gives the number that the test gives, an installer that installs nothing and records what
+//! it was given, a setting of how dates and numbers are written that the test gives, a store of
 //! secrets in memory, whose calls the test can make fail, a directory of the device store of the
 //! test's own, and a device's name that the test gives.
 
@@ -167,11 +167,13 @@ impl TestDevice {
         self.state().device_name_fails = true;
     }
 
-    /// What the device holds, also after a test panicked while it held the lock: each change
-    /// under the lock is one push, one removal or one assignment.
+    /// What the device holds, whole also after a thread panicked while it held the lock: a hold
+    /// that changes it makes one push, insert, removal or assignment, which changes nothing where
+    /// it panics; the two pushes of `wait`, where a panic of the second drops the wait that `waits`
+    /// holds; or the `retain` that takes dropped waits out, alone or before a removal.
     #[expect(
         clippy::disallowed_methods,
-        reason = "a stand-in's lock, whose value a test that panicked left whole"
+        reason = "a lock whose value each change under it leaves whole, as its doc comment says"
     )]
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -253,8 +255,8 @@ impl TestDevice {
         })
     }
 
-    /// Moves the clock past the wait of none of the lengths of `but` that the shell began last, of
-    /// those that it is in.
+    /// Ends the wait of none of the lengths of `but` that the shell began last, of those that it is
+    /// in.
     ///
     /// # Panics
     ///
@@ -284,7 +286,7 @@ impl TestDevice {
         });
     }
 
-    /// Moves the clock past the first wait of `length` that the shell is in.
+    /// Ends the first wait of `length` that the shell is in.
     ///
     /// # Panics
     ///
@@ -313,7 +315,7 @@ impl TestDevice {
         self.moved.fetch_add(milliseconds, Ordering::SeqCst);
     }
 
-    /// Moves the clock past the first wait that the shell is in.
+    /// Ends the first wait that the shell is in.
     ///
     /// # Panics
     ///
@@ -329,7 +331,7 @@ impl TestDevice {
         ends.send(()).expect("the shell still waits");
     }
 
-    /// Moves the clock past the wait that the shell began last, of those that it is in.
+    /// Ends the wait that the shell began last, of those that it is in.
     ///
     /// # Panics
     ///

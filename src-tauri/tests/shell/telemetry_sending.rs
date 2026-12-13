@@ -1,6 +1,7 @@
 //! When and how the shell sends what it holds (SHELL-048, SHELL-051), and what a batch's failure
 //! does (SHELL-050).
 
+use std::collections::BTreeSet;
 use std::thread;
 
 use serde_json::{Value, json};
@@ -8,7 +9,8 @@ use test_support::Reply;
 
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, integer, metric,
-    path, points, read_capabilities, records, resource, sending, sent, spans, text,
+    path, points_of, read_capabilities, records, resource, sending, sent, sets_of_their_own, spans,
+    text,
 };
 use crate::support::{
     CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_in, send_line, session,
@@ -111,6 +113,33 @@ fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values()
 }
 
 #[test]
+fn shell_051_a_records_values_are_its_lines_each_cut_to_256_characters() {
+    let started = sending();
+    let trace_id = "é".repeat(257);
+    let problem = json!({ "trace_id": trace_id });
+    started.api.reply(
+        CURRENT,
+        Reply::problem(500, "request.internal_error", &problem),
+    );
+    assert!(started.send(current()).is_err());
+
+    let records = records(&sent(&started, 3)[2]);
+
+    let cut = "é".repeat(256);
+    let line = started
+        .log_lines()
+        .into_iter()
+        .find(|line| line["operation"] == CURRENT)
+        .expect("the line of the read");
+    assert_eq!(line["trace_id"], cut.as_str());
+    let record = records
+        .iter()
+        .find(|record| attributes(record).get("operation") == Some(&text(CURRENT)))
+        .expect("the record of the read's line");
+    assert_eq!(attributes(record)["trace_id"], text(&cut));
+}
+
+#[test]
 fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_record_holds_any() {
     let started = sending();
     started.api.reply(CURRENT, Reply::json(200, &session()));
@@ -119,7 +148,7 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
     let batches = sent(&started, 3);
 
     let ids = |item: &Value| (item["traceId"].clone(), item["spanId"].clone());
-    let spans: Vec<(Value, Value)> = spans(&batches[0]).iter().map(ids).collect();
+    let spans = spans(&batches[0]);
     let records = records(&batches[2]);
     let about_tries: Vec<&Value> = records
         .iter()
@@ -130,8 +159,15 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
         .map(|record| attributes(record)["operation"].clone())
         .collect();
     assert!(operations.contains(&text(CURRENT)), "{operations:?}");
+    // Each operation here was sent once, in one try, whose span is named by the operation.
     for record in &about_tries {
-        assert!(spans.contains(&ids(record)), "{record}");
+        let operation = &attributes(record)["operation"];
+        let own: Vec<&Value> = spans
+            .iter()
+            .filter(|span| text(span["name"].as_str().expect("a name")) == *operation)
+            .collect();
+        assert_eq!(own.len(), 1, "{record}");
+        assert_eq!(ids(record), ids(own[0]), "{record}");
     }
     let others = records.len() - about_tries.len();
     assert!(others > 0);
@@ -147,10 +183,12 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
 #[test]
 fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() {
     let started = sending();
-    started
-        .api
-        .replies(CURRENT, vec![Reply::json(200, &session()).held(); 2]);
-    for (read, milliseconds) in [(1, 250), (2, 251)] {
+    let lengths = [250, 251, 10_000, 10_001];
+    started.api.replies(
+        CURRENT,
+        vec![Reply::json(200, &session()).held(); lengths.len()],
+    );
+    for (read, milliseconds) in (1..).zip(lengths) {
         let window = started.window();
         let request = thread::spawn(move || send_in(&window, current()));
         crate::support::wait_for("the stand-in holds the read", || {
@@ -173,29 +211,29 @@ fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() 
     assert_eq!(metric["name"], "http.client.request.duration");
     assert_eq!(metric["unit"], "s");
     assert_eq!(metric["histogram"]["aggregationTemporality"], 1);
-    let point = points(batch)
-        .into_iter()
-        .find(|point| attributes(point)["url.template"] == text("/v1/users/me/sessions/current"))
-        .expect("a point of the reads");
+    let points = points_of(batch, "/v1/users/me/sessions/current");
+    assert_eq!(points.len(), 1, "{points:?}");
+    let point = &points[0];
     assert_eq!(
         point["explicitBounds"],
         json!([
             0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0
         ])
     );
+    // 0.25 s is at the bound of the bucket 6, and 0.251 s past it, in the bucket 7; 10 s is at the
+    // last bound, of the bucket 13, and 10.001 s past it, in the bucket after the last bound.
     let mut buckets = vec!["0"; 15];
-    buckets[6] = "1";
-    buckets[7] = "1";
+    for bucket in [6, 7, 13, 14] {
+        buckets[bucket] = "1";
+    }
     assert_eq!(point["bucketCounts"], json!(buckets));
-    assert_eq!(point["count"], "2");
+    assert_eq!(point["count"], "4");
+    assert_eq!(point["sum"], json!(20.502));
     assert_eq!(point["min"], json!(0.25));
-    assert_eq!(point["max"], json!(0.251));
+    assert_eq!(point["max"], json!(10.001));
     assert_eq!(point["startTimeUnixNano"], nanos_at(0));
-    assert_eq!(point["timeUnixNano"], nanos_at(501));
-    assert_eq!(
-        attributes(&point)["http.response.status_code"],
-        integer(200)
-    );
+    assert_eq!(point["timeUnixNano"], nanos_at(20_502));
+    assert_eq!(attributes(point)["http.response.status_code"], integer(200));
 }
 
 #[test]
@@ -305,6 +343,38 @@ fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_
             assert_eq!(line["level"], "warn");
         }
     }
+}
+
+#[test]
+fn shell_050_the_spans_and_the_measures_that_went_are_counted_with_the_lines() {
+    let started = sending();
+    // Each try is a span and a measure of a set of its own, of 1,025 in all: the shell holds 512
+    // spans and the measures of 1,024 sets. Each answer that makes a set is one that the copy
+    // doesn't document.
+    sets_of_their_own(&started, 1022);
+
+    sent(&started, 3);
+    wait_for_try(&started, LOGS);
+
+    let lines = started.log_lines();
+    let at = lines
+        .iter()
+        .position(|line| line["event"] == "telemetry.dropped")
+        .expect("the line of what went");
+    let given = &lines[..at];
+    let tries: Vec<&Value> = given
+        .iter()
+        .filter(|line| line.get("try").is_some())
+        .collect();
+    let sets: BTreeSet<String> = tries
+        .iter()
+        .map(|line| format!("{} {}", line["operation"], line["status"]))
+        .collect();
+    assert_eq!(tries.len(), 1025);
+    assert_eq!(sets.len(), 1025);
+    let went = (given.len() - 512) + (tries.len() - 512) + (sets.len() - 1024);
+    assert_eq!(lines[at]["count"], went.to_string());
+    assert_eq!(lines[at]["level"], "warn");
 }
 
 /// Waits until the log of `started` holds the line of a try of a batch of `operation`.

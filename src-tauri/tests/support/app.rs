@@ -313,9 +313,9 @@ impl Started {
         send_in(&self.window(), request)
     }
 
-    /// Sends the shell `request` from a thread of its own, as [`Started::send`] does, moves the
-    /// clock past each of the `waits` waits that the shell begins between its tries, and gives the
-    /// answer, or the failure, with the length of each wait. A wait of [`REFRESH_WAIT`] or of
+    /// Sends the shell `request` from a thread of its own, as [`Started::send`] does, ends each of
+    /// the `waits` waits that the shell begins between its tries, and gives the answer, or the
+    /// failure, with the length of each wait. A wait of [`REFRESH_WAIT`] or of
     /// [`STREAM_FIRST_FRAME_WAIT`] is none of them, but `startup`'s, which a session's time left, or
     /// its stream, begins.
     ///
@@ -401,9 +401,9 @@ impl Started {
     }
 }
 
-/// Sends the shell the command `name`, as `plugin:shell|send`, from `window`, as the window's code
-/// would, and gives its answer, or its failure: a test that waits for the answer on a thread of its own
-/// sends it so, since the app itself stays on the test's thread.
+/// Sends the shell the command `name`, such as `plugin:shell|send`, from `window`, as the window's
+/// code would, and gives its answer, or its failure: a test that waits for the answer on a thread
+/// of its own sends it so, since the app itself stays on the test's thread.
 ///
 /// # Panics
 ///

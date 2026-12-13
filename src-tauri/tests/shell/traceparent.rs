@@ -9,7 +9,7 @@ use crate::support::telemetry::{
     CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, sending, sent, spans,
 };
 use crate::support::{
-    CURRENT, Started, current, joined, overloaded, send_in, session, started,
+    CURRENT, Started, current, joined, overloaded, send_in, session, signed_out,
     started_with_a_session,
 };
 
@@ -76,12 +76,15 @@ fn shell_056_no_try_carries_one_before_the_shell_knows_of_the_consent_nor_a_batc
 
 #[test]
 fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered_or_withheld() {
-    let alone = started();
-    read_capabilities(&alone, Some(true));
-    assert_eq!(carried(&alone, CAPABILITIES), [None]);
-    drop(alone);
+    // The first two apps may send what they hold, until the test takes away the session's tokens
+    // of the one, and the offer of the telemetry of the other.
+    let signed_out_app = sending();
+    signed_out(&signed_out_app);
+    read_capabilities(&signed_out_app, Some(true));
+    assert_eq!(carried(&signed_out_app, CAPABILITIES), [None, None]);
+    drop(signed_out_app);
 
-    let unoffered = started_with_a_session();
+    let unoffered = sending();
     read_capabilities(&unoffered, Some(false));
     unoffered.api.reply(CURRENT, Reply::json(200, &session()));
     unoffered.send(current()).expect("the session is read");

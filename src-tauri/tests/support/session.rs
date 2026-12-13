@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use super::app::{Started, send_in, started, wait_for};
-use super::requests::{REFRESH, SIGN_IN, app, refused, session, session_with, sign_in};
+use super::requests::{
+    REFRESH, SIGN_IN, SIGN_OUT, app, plain, refused, session, session_with, sign_in,
+};
 
 /// The name under which the store of secrets holds the session's tokens.
 pub const SESSION: &str = "session";
@@ -74,6 +76,13 @@ pub fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
         .expect("the sign-in succeeds");
 }
 
+/// Signs in as [`signed_in`] does, where the API's answer gives `access_token` and
+/// `refresh_token`, and waits until the store of secrets holds them as the session's.
+pub fn signed_in_again(started: &Started, access_token: &str, refresh_token: &str) {
+    signed_in(started, access_token, refresh_token);
+    wait_until_kept(started, Some(&kept(access_token, refresh_token)));
+}
+
 /// The window's read of the current session.
 pub fn current() -> Value {
     json!({ "operation": CURRENT })
@@ -87,6 +96,12 @@ pub fn renew(started: &Started) {
         .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
     started.api.reply(REFRESH, renewed("A1", "R1"));
     started.send(current()).expect("the session is read");
+}
+
+/// Signs the person of `started` out, which the API takes.
+pub fn signed_out(started: &Started) {
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+    started.send(plain(SIGN_OUT)).expect("the person signs out");
 }
 
 /// A refusal of `request.access_token_expired`.

@@ -7,8 +7,8 @@ use crate::support::{
     REMOVE_AVATAR, Start, Started, members, quiet, start, started, wait_for_start,
 };
 
-/// Sends the window's request of [`REMOVE_AVATAR`] whose `If-Match` holds a line feed, moving the
-/// clock past no wait, and gives its end.
+/// Sends the window's request of [`REMOVE_AVATAR`] whose `If-Match` holds a line feed, ending no
+/// wait of the shell's, and gives its end.
 fn sent_unmade(started: &Started) -> Result<Value, Value> {
     let request = json!({ "operation": REMOVE_AVATAR, "if_match": "\"7\"\n" });
     let (ended, waits) = started.send_through_waits(request, 0);

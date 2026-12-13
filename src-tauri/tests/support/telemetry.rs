@@ -1,5 +1,6 @@
-//! What the shell tests of the telemetry share: an app that sends its telemetry, the batches that
-//! the stand-in took, and the records in them.
+//! What the shell tests of the telemetry share: an app that sends its telemetry, the requests of
+//! as many sets of the values of a measure's attributes as a test asks for, the batches that the
+//! stand-in took, and the records in them.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -7,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Received, Reply};
 
-use super::{OPEN, Started, joined, send_aside, started_with_a_session};
+use super::{OPEN, Started, joined, plain, send_aside, started_with_a_session};
 
 /// The read of the deployment's capabilities.
 pub const CAPABILITIES: &str = "GET /v1/capabilities";
@@ -80,6 +81,33 @@ pub fn sending() -> Started {
     started
 }
 
+/// Sends `count` requests, each of a set of the values of the attributes of its measure of its
+/// own: reads of the person, of the session and of the workspaces, each answered with a status of
+/// [`undocumented`] and the body `[]`, of `application/json`, which the copy documents for none of
+/// them (TEST-04).
+///
+/// # Panics
+///
+/// Panics where `count` is more than those operations and statuses make sets of.
+pub fn sets_of_their_own(started: &Started, count: usize) {
+    let operations = ["GET /v1/users/me", super::CURRENT, "GET /v1/workspaces"];
+    let mut sets = operations
+        .iter()
+        .flat_map(|operation| undocumented().map(move |status| (*operation, status)));
+    for _ in 0..count {
+        let (operation, status) = sets.next().expect("enough sets");
+        let reply = Reply::undocumented(status, "application/json", b"[]".to_vec());
+        started.api.reply(operation, reply);
+        let _ended = started.send(plain(operation));
+    }
+}
+
+/// The statuses that [`sets_of_their_own`] answers with: 200 to 599, but those of an answer that
+/// holds no body.
+fn undocumented() -> impl Iterator<Item = u16> {
+    (200..=599).filter(|status| ![204, 205, 304].contains(status))
+}
+
 /// The reads of the consent that the stand-in took.
 pub fn consent_reads(started: &Started) -> Vec<Received> {
     started
@@ -92,10 +120,20 @@ pub fn consent_reads(started: &Started) -> Vec<Received> {
 
 /// The values of the lines `telemetry.consent` of `started`'s log, once it holds `count`.
 pub fn consent_lines(started: &Started, count: usize) -> Vec<Value> {
+    of_consent_lines(started, count, "consent")
+}
+
+/// The level of each line `telemetry.consent` of `started`'s log, once it holds `count`.
+pub fn consent_levels(started: &Started, count: usize) -> Vec<Value> {
+    of_consent_lines(started, count, "level")
+}
+
+/// What each line `telemetry.consent` of `started`'s log holds under `key`, once it holds `count`.
+fn of_consent_lines(started: &Started, count: usize, key: &str) -> Vec<Value> {
     started
         .wait_for_lines("telemetry.consent", count)
         .into_iter()
-        .map(|line| line["consent"].clone())
+        .map(|line| line[key].clone())
         .collect()
 }
 
@@ -109,8 +147,8 @@ pub fn batches(started: &Started) -> Vec<Received> {
         .collect()
 }
 
-/// Moves the clock past the shell's wait to send, and gives the requests of the telemetry that the
-/// stand-in takes after it, once it has taken `count` of them.
+/// Ends the shell's wait to send, and gives the requests of the telemetry that the stand-in takes
+/// after it, once it has taken `count` of them.
 pub fn sent(started: &Started, count: usize) -> Vec<Received> {
     let before = batches(started).len();
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -150,6 +188,14 @@ pub fn metric(batch: &Received) -> Value {
 /// The points of `batch`, a batch of the measures.
 pub fn points(batch: &Received) -> Vec<Value> {
     list(&metric(batch), "/histogram/dataPoints")
+}
+
+/// The points of `batch`, a batch of the measures, whose `url.template` is `template`.
+pub fn points_of(batch: &Received, template: &str) -> Vec<Value> {
+    points(batch)
+        .into_iter()
+        .filter(|point| attributes(point)["url.template"] == text(template))
+        .collect()
 }
 
 /// The resource of `batch`'s first, by the names of its attributes.

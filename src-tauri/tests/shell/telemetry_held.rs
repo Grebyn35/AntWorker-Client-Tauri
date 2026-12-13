@@ -1,15 +1,14 @@
 //! What the shell holds for its telemetry (SHELL-046).
 
-use serde_json::json;
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, SEND_EVERY, consent, events, names, points, read_capabilities, records,
-    sending, sent, spans, taking, text,
+    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, batches, consent, events, names, path, points,
+    read_capabilities, records, sending, sent, sets_of_their_own, spans, taking, text,
 };
 use crate::support::{
-    CURRENT, OPEN, REFRESH, SESSION, SIGN_OUT, Start, Started, app, current, kept, quiet, renew,
-    send_line, session, signed_in, start, started, started_with_a_session,
+    CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
+    send_line, session, signed_in, signed_out, start, started, started_with_a_session, wait_for,
 };
 
 /// Sends `count` reads of the current session, each answered by `reply` of its number among them.
@@ -101,10 +100,7 @@ fn shell_046_nothing_is_held_while_no_session_is_kept() {
 fn shell_046_what_is_held_goes_where_the_session_ends() {
     let started = sending();
     send_line(&started, "first.session");
-    started.api.reply(SIGN_OUT, Reply::empty(204));
-    started
-        .send(json!({ "operation": SIGN_OUT }))
-        .expect("the person signs out");
+    signed_out(&started);
     signed_in(&started, "A1", "R1");
     // The shell asks for the second session's consent, and then waits to send.
     assert_eq!(started.api.wait_for_requests(5).len(), 5);
@@ -209,7 +205,8 @@ fn shell_046_the_shell_holds_512_lines_and_then_the_oldest_goes() {
 
 #[test]
 fn shell_046_the_shell_holds_512_spans_and_then_the_oldest_goes() {
-    for (more, first) in [(510, CAPABILITIES), (511, CONSENT)] {
+    // The stream's open and the reads of the capabilities and of the consent are the first 3 spans.
+    for (more, first) in [(509, OPEN), (510, CAPABILITIES)] {
         let started = sending();
         read_sessions(&started, more, |_| Reply::json(200, &session()));
 
@@ -221,30 +218,82 @@ fn shell_046_the_shell_holds_512_spans_and_then_the_oldest_goes() {
     }
 }
 
-/// The statuses of answers that the copy doesn't document for the read of the session, each of
-/// which holds a body.
-fn statuses() -> impl Iterator<Item = u16> {
-    (200..=599).filter(|status| ![204, 205, 304].contains(status))
-}
-
 #[test]
 fn shell_046_the_shell_holds_the_measures_of_1024_sets_of_values() {
-    // The reads of the capabilities and of the consent are 2 sets of their own.
-    for (more, points_held) in [(1022, 1024), (1023, 1024)] {
+    // The stream's open and the reads of the capabilities and of the consent are 3 sets of their
+    // own, and each of the answers that make the others is one that the copy doesn't document.
+    for (more, points_held) in [(1021, 1024), (1022, 1024)] {
         let started = sending();
-        let operations = ["GET /v1/users/me", CURRENT, "GET /v1/workspaces"];
-        let mut sets = operations
-            .iter()
-            .flat_map(|operation| statuses().map(move |status| (*operation, status)));
-        for _ in 0..more {
-            let (operation, status) = sets.next().expect("enough sets");
-            let reply = Reply::undocumented(status, "application/json", b"[]".to_vec());
-            started.api.reply(operation, reply);
-            let _ended = started.send(json!({ "operation": operation }));
-        }
+        sets_of_their_own(&started, more);
 
         let batches = sent(&started, 3);
 
         assert_eq!(points(&batches[1]).len(), points_held, "{more}");
+    }
+}
+
+/// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of the
+/// spans with `refusal`. The window gives the line `during.refusal` while the batch is under way,
+/// and `after.refusal` once a read of the session carries no `traceparent`, which a try carries
+/// while the shell may send what it holds (SHELL-056): the shell gives the line and the span of
+/// that read after it has dealt with the refusal, too.
+fn refuse_the_spans(started: &Started, refusal: Reply) {
+    started.api.reply(TRACES, refusal.held());
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_for("the stand-in takes the batch of the spans", || {
+        batches(started)
+            .iter()
+            .any(|batch| batch.path == path(TRACES))
+            .then_some(())
+    });
+    send_line(started, "during.refusal");
+    started.api.release();
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    wait_for("a read of the session that carries no traceparent", || {
+        started.send(current()).expect("the session is read");
+        let reads: Vec<_> = started
+            .api
+            .requests()
+            .into_iter()
+            .filter(|request| request.path == path(CURRENT))
+            .collect();
+        reads
+            .last()
+            .is_some_and(|read| read.header("traceparent").is_none())
+            .then_some(())
+    });
+    send_line(started, "after.refusal");
+    taking(started);
+}
+
+#[test]
+fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_feature_disabled() {
+    let started = sending();
+    refuse_the_spans(&started, refused(503, "request.feature_disabled"));
+    read_capabilities(&started, Some(true));
+    send_line(&started, "offered.again");
+
+    let batches = sent(&started, 1);
+
+    assert_eq!(batches[0].path, path(LOGS));
+    assert_eq!(events(&records(&batches[0])), ["offered.again"]);
+}
+
+#[test]
+fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_consent_required() {
+    let started = sending();
+    refuse_the_spans(&started, refused(403, "client_telemetry.consent_required"));
+    started.api.reply(CONSENT, consent(true));
+    renew(&started);
+
+    let batches = sent(&started, 3);
+
+    let names = names(&spans(&batches[0]));
+    let count = |name: &str| names.iter().filter(|held| *held == name).count();
+    assert_eq!(count(CURRENT), 1, "{names:?}");
+    assert_eq!(count(CONSENT), 1, "{names:?}");
+    let events = events(&records(&batches[2]));
+    for event in ["during.refusal", "after.refusal"] {
+        assert!(!events.iter().any(|held| held == event), "{events:?}");
     }
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use super::names::REQUEST_DURATION;
 use crate::contract::operations::{Method, Operation};
-use crate::shell::log::Level;
+use crate::shell::log::{Level, cut};
 
 /// How many lines of the log the shell holds at most: where a line would make them more, the
 /// oldest goes.
@@ -33,7 +33,8 @@ pub struct Line {
 
 impl Line {
     /// The line of `half`, at `time` and `level`, which says that `event` happened, with `values`,
-    /// and is about no try.
+    /// and is about no try: `half`, `event` and each of `values` cut as [`cut`] cuts each value of
+    /// the line in the log (SHELL-005, SHELL-051).
     pub fn of(
         time: SystemTime,
         level: Level,
@@ -44,11 +45,11 @@ impl Line {
         Self {
             time,
             level,
-            half: half.to_owned(),
-            event: event.to_owned(),
+            half: cut(half).to_owned(),
+            event: cut(event).to_owned(),
             values: values
                 .iter()
-                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .map(|(name, value)| ((*name).to_owned(), cut(value).to_owned()))
                 .collect(),
             span: None,
         }

@@ -232,13 +232,21 @@ fn time_of(now: SystemTime) -> String {
     )
 }
 
-/// Adds `"name":"value",` to `line`, with `value` cut to [`VALUE_CHARS`] characters.
+/// Adds `"name":"value",` to `line`, with `value` cut as [`cut`] cuts it.
 fn push_pair(line: &mut String, name: &str, value: &str) {
-    let cut: String = value.chars().take(VALUE_CHARS).collect();
     line.push_str(&serde_json::Value::from(name).to_string());
     line.push(':');
-    line.push_str(&serde_json::Value::from(cut).to_string());
+    line.push_str(&serde_json::Value::from(cut(value)).to_string());
     line.push(',');
+}
+
+/// `value`, cut to its first [`VALUE_CHARS`] characters where it holds more: each value of a line
+/// of the log, as the line holds it (SHELL-005), and as the telemetry holds the line (SHELL-051).
+pub fn cut(value: &str) -> &str {
+    value
+        .char_indices()
+        .nth(VALUE_CHARS)
+        .map_or(value, |(at, _)| &value[..at])
 }
 
 /// Makes every panic of the process a line of `log`, with the place in the code that panicked,

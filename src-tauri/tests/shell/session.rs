@@ -7,16 +7,17 @@ use test_support::Reply;
 use crate::support::{
     REFRESH, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, Started, USER,
     WORKSPACE, answer, app, authorization, authorization_of_a_users_request, expired, kept, plain,
-    refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in, started,
-    started_with_a_session, wait_until_kept,
+    refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
+    signed_out, started, started_with_a_session, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
 const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}";
 
 /// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
-/// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and the
-/// request is sent again, which the API answers 204. Gives the request's answer, or its failure.
+/// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and gives
+/// the request's answer, or its failure. Where the refresh succeeds, the request is sent again,
+/// which the API answers 204.
 fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
     started
         .api
@@ -54,8 +55,9 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
 fn shell_027_new_tokens_take_the_place_of_those_kept() {
     let started = started();
     signed_in(&started, "A1", "R1");
+    wait_until_kept(&started, Some(&kept("A1", "R1")));
 
-    refreshed_by(&started, renewed("A2", "R2")).expect("the request sent again succeeds");
+    signed_in(&started, "A2", "R2");
 
     wait_until_kept(&started, Some(&kept("A2", "R2")));
     assert_eq!(
@@ -279,11 +281,8 @@ fn shell_032_a_failed_removal_is_a_line() {
     signed_in(&started, "A1", "R1");
     wait_until_kept(&started, Some(&kept("A1", "R1")));
     started.device.fail_secrets(SecretCall::Remove);
-    started.api.reply(SIGN_OUT, Reply::empty(204));
 
-    started
-        .send(plain(SIGN_OUT))
-        .expect("the sign-out succeeds");
+    signed_out(&started);
 
     let line = started.wait_for_line("secrets.failed");
     assert_eq!(line["secret"], SESSION);

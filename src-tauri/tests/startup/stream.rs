@@ -1,15 +1,14 @@
-//! `startup`'s stream: its open while the shell keeps a session's tokens, its ends, the waits
-//! before it opens again, and the refusals of its open (STARTUP-013, STARTUP-015,
-//! STARTUP-016).
+//! `startup`'s stream: its open while the shell keeps a session's tokens, with the answer to a
+//! refusal of the access token, its ends, and the waits before it opens again (STARTUP-013,
+//! STARTUP-015).
 
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    CURRENT, FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, Started,
-    ask_for_session, expired, opens, plain, refused, renewed, seconds, session, session_with,
-    signed_in, started, unauthenticated, wait_for, wait_until_kept,
+    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, opens, plain,
+    refused, renew, renewed, seconds, signed_in, started, wait_for, wait_until_kept,
 };
 
 /// The payload of `stream.opened` of `heartbeat_seconds`.
@@ -113,6 +112,35 @@ fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_nam
 }
 
 #[test]
+fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_next_open_names_no_id()
+ {
+    let started = started();
+    let first = Events::new();
+    first.frame("stream.opened", None, &opened(25));
+    first.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    first.end();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(&first), Reply::events(&Events::new())],
+    );
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+    signed_in(&started, "A1", "R1");
+    started.device.wait_until_shell_waits_for(seconds(1));
+
+    started.send(plain(SIGN_OUT)).expect("the person signs out");
+    wait_for("the wait to open the stream again ends", || {
+        (started.device.waits_of(seconds(1)) == 0).then_some(())
+    });
+    signed_in(&started, "A2", "R2");
+
+    assert_eq!(opens(&started, 2)[1], (Some("Bearer A2".to_owned()), None));
+}
+
+#[test]
 fn startup_013_an_open_refused_as_expired_is_sent_again_after_the_refresh() {
     let started = started();
     started
@@ -199,6 +227,28 @@ fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
 }
 
 #[test]
+fn startup_015_no_frame_for_45_seconds_before_the_stream_opened_ends_the_stream() {
+    let started = started();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(&Events::new()), Reply::events(&Events::new())],
+    );
+    signed_in(&started, "A1", "R1");
+    started
+        .device
+        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
+
+    started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
+
+    let line = started.wait_for_line("stream.quiet");
+    assert_eq!(line["level"], "warn");
+    // A stream that read no `stream.opened` is the first open in a row that ended so.
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started.device.pass_the_wait_of(seconds(1));
+    assert_eq!(opens(&started, 2).len(), 2);
+}
+
+#[test]
 fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
     let started = started();
     let events = Events::new();
@@ -209,10 +259,82 @@ fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 
     events.frame("stream.opened", None, &opened(0));
-
     wait_for("the wait of 45 seconds begins again", || {
         (started.device.waits_begun(STREAM_FIRST_FRAME_WAIT) == 2).then_some(())
     });
+    started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
+
+    let line = started.wait_for_line("stream.quiet");
+    assert_eq!(line["level"], "warn");
+}
+
+#[test]
+fn startup_015_a_frame_dropped_with_a_line_begins_the_wait_for_a_frame_again_and_one_dropped_without_one_doesnt()
+ {
+    let started = started();
+    let events = Events::new();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(&events), Reply::events(&Events::new())],
+    );
+    signed_in(&started, "A1", "R1");
+    events.frame("stream.opened", None, &opened(25));
+    started.device.wait_until_shell_waits_for(seconds(50));
+
+    // Frames that the copy doesn't document: one of a listed event that doesn't read, which is
+    // dropped with the line `stream.unreadable`, then one with no `data` and one whose event the
+    // copy doesn't list, which are dropped without one (STARTUP-014).
+    events.raw(b"event: stream.beat\ndata: [true]\n\n");
+    events.raw(b"event: stream.beat\n\n");
+    events.raw(b"event: something.new\ndata: {\"data\":{},\"trace_id\":null}\n\n");
+    events.end();
+    started.device.wait_until_shell_waits_for(seconds(1));
+
+    assert_eq!(started.device.waits_begun(seconds(50)), 2);
+}
+
+#[test]
+fn startup_015_a_change_of_the_tokens_while_the_stream_is_open_begins_no_new_wait_for_a_frame() {
+    let started = started();
+    let events = Events::new();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(&events), Reply::events(&Events::new())],
+    );
+    signed_in(&started, "A1", "R1");
+    events.frame("stream.opened", None, &opened(25));
+    started.device.wait_until_shell_waits_for(seconds(50));
+
+    // A refresh changes the session's tokens.
+    renew(&started);
+    started.device.pass_the_wait_of(seconds(50));
+
+    let line = started.wait_for_line("stream.quiet");
+    assert_eq!(line["level"], "warn");
+    started.device.wait_until_shell_waits_for(seconds(1));
+    assert_eq!(started.device.waits_begun(seconds(50)), 1);
+}
+
+#[test]
+fn startup_015_a_change_of_the_tokens_doesnt_end_the_wait_before_the_stream_opens_again() {
+    let started = started();
+    started.api.replies(
+        OPEN,
+        vec![
+            Reply::events(&opened_and_ended()),
+            Reply::events(&Events::new()),
+        ],
+    );
+    signed_in(&started, "A1", "R1");
+    started.device.wait_until_shell_waits_for(seconds(1));
+
+    // A refresh changes the session's tokens.
+    renew(&started);
+
+    assert_eq!(started.device.waits_of(seconds(1)), 1);
+    assert_eq!(started.api.opens().len(), 1);
+    started.device.pass_the_wait_of(seconds(1));
+    assert_eq!(opens(&started, 2).len(), 2);
 }
 
 #[test]
@@ -231,166 +353,4 @@ fn startup_015_opens_that_end_otherwise_wait_twice_as_long_each_time_up_to_64_se
     }
 
     assert_eq!(opens(&started, 9).len(), 9);
-}
-
-#[test]
-fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_the_tokens_change() {
-    for code in [
-        "request.email_unverified",
-        "request.second_factor_setup_required",
-    ] {
-        let started = started();
-        started.api.replies(
-            OPEN,
-            vec![refused(403, code), Reply::events(&Events::new())],
-        );
-        signed_in(&started, "A1", "R1");
-        assert_eq!(opens(&started, 1).len(), 1);
-
-        signed_in(&started, "A3", "R3");
-
-        // The stream opened again for the new tokens, and began no wait to open it again.
-        assert_eq!(
-            opens(&started, 2)[1].0.as_deref(),
-            Some("Bearer A3"),
-            "{code}"
-        );
-        assert_eq!(started.device.waits_begun(seconds(1)), 0, "{code}");
-    }
-}
-
-/// An app whose open of the stream was refused with `request.email_unverified`, once the window
-/// was told that the account owes a step, whose next open gets a stream that sends no frame.
-fn owing_a_step() -> Started {
-    let started = started();
-    started.api.replies(
-        OPEN,
-        vec![
-            refused(403, "request.email_unverified"),
-            Reply::events(&Events::new()),
-        ],
-    );
-    let owed = started.messages("step_owed");
-    signed_in(&started, "A1", "R1");
-    wait_for("the window is told that the account owes a step", || {
-        owed.try_recv().ok()
-    });
-    assert_eq!(opens(&started, 1).len(), 1);
-    started
-}
-
-#[test]
-fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_a_read_of_the_session_owes_none() {
-    let started = owing_a_step();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-
-    ask_for_session(&started).expect("the session is read");
-
-    assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A1"));
-}
-
-#[test]
-fn startup_016_a_read_of_the_session_that_owes_a_step_opens_nothing() {
-    for owed in [
-        "email_verification_required",
-        "second_factor_setup_required",
-    ] {
-        let started = owing_a_step();
-        started.api.reply(
-            CURRENT,
-            Reply::json(200, &session_with(&json!({ owed: true }))),
-        );
-
-        ask_for_session(&started).expect("the session is read");
-        signed_in(&started, "A2", "R2");
-
-        // The stream opened again for the new tokens alone.
-        let opened: Vec<_> = opens(&started, 2).into_iter().map(|open| open.0).collect();
-        assert_eq!(
-            opened,
-            [Some("Bearer A1".to_owned()), Some("Bearer A2".to_owned())],
-            "{owed}"
-        );
-    }
-}
-
-#[test]
-fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_before_it_opens() {
-    let started = started();
-    let refusal = || refused(403, "request.email_unverified");
-    started.api.replies(
-        OPEN,
-        vec![
-            refusal(),
-            refusal(),
-            refusal(),
-            Reply::events(&Events::new()),
-        ],
-    );
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    let owed = started.messages("step_owed");
-    let told = || {
-        wait_for("the window is told that the account owes a step", || {
-            owed.try_recv().ok()
-        });
-    };
-    signed_in(&started, "A1", "R1");
-    told();
-
-    // The first read that owes no step opens the stream at once.
-    ask_for_session(&started).expect("the session is read");
-    told();
-    assert_eq!(opens(&started, 2).len(), 2);
-    assert_eq!(started.device.waits_begun(seconds(1)), 0);
-
-    // The second waits a second, and the third two.
-    ask_for_session(&started).expect("the session is read");
-    started.device.wait_until_shell_waits_for(seconds(1));
-    assert_eq!(started.api.opens().len(), 2);
-    started.device.pass_the_wait_of(seconds(1));
-    told();
-    assert_eq!(opens(&started, 3).len(), 3);
-    ask_for_session(&started).expect("the session is read");
-    started.device.wait_until_shell_waits_for(seconds(2));
-    started.device.pass_the_wait_of(seconds(2));
-
-    assert_eq!(opens(&started, 4).len(), 4);
-}
-
-#[test]
-fn startup_016_an_open_that_fails_otherwise_opens_again_after_the_wait() {
-    for refusal in [
-        refused(409, "realtime.too_many_streams"),
-        refused(503, "realtime.unavailable"),
-    ] {
-        let started = started();
-        started
-            .api
-            .replies(OPEN, vec![refusal, Reply::events(&Events::new())]);
-        signed_in(&started, "A1", "R1");
-
-        started.device.wait_until_shell_waits_for(seconds(1));
-        started.device.pass_the_wait_of(seconds(1));
-
-        assert_eq!(opens(&started, 2).len(), 2);
-    }
-}
-
-#[test]
-fn startup_016_an_open_that_ends_the_session_opens_none_until_the_next_tokens() {
-    let started = started();
-    started
-        .api
-        .replies(OPEN, vec![unauthenticated(), Reply::events(&Events::new())]);
-    let told = started.messages("session_ended");
-    signed_in(&started, "A1", "R1");
-
-    wait_for("the window is told that the session ended", || {
-        told.try_recv().ok()
-    });
-    wait_until_kept(&started, None);
-    assert_eq!(started.device.waits_begun(seconds(1)), 0);
-    signed_in(&started, "A2", "R2");
-
-    assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A2"));
 }

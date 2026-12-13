@@ -26,6 +26,7 @@ pub const REFRESH: &str = "POST /v1/sessions/refresh";
 pub const SIGN_OUT: &str = "DELETE /v1/users/me/sessions/current";
 pub const RESET: &str = "POST /v1/password-resets";
 pub const CREATE: &str = "POST /v1/workspaces";
+pub const INVITE: &str = "POST /v1/workspaces/{workspace_id}/invitations";
 pub const MEMBERS: &str = "GET /v1/workspaces/{workspace_id}/members";
 pub const CHANGE_ROLE: &str = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}";
 pub const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
@@ -181,6 +182,17 @@ pub fn reset() -> Value {
 /// The window's request of [`CREATE`] of a workspace named `name`.
 pub fn create(name: &str) -> Value {
     json!({ "operation": CREATE, "body": { "name": name } })
+}
+
+/// The window's request of [`INVITE`], to the workspace `workspace_id`, against the version
+/// `etag`.
+pub fn invite(workspace_id: &str, etag: &str) -> Value {
+    json!({
+        "operation": INVITE,
+        "path": { "workspace_id": workspace_id },
+        "body": { "email": "grace@example.com", "role": "member" },
+        "if_match": etag,
+    })
 }
 
 /// The workspace named `name`, as [`CREATE`] answers it.

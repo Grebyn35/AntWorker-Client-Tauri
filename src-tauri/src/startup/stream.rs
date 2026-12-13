@@ -52,17 +52,19 @@ enum Came {
     Next(Next),
     /// The wait for a frame passed.
     Quiet,
-    /// The sender's tokens changed.
-    Tokens,
+    /// The sender keeps no tokens.
+    NoTokens,
     /// The sender is gone, as the app ends.
     Gone,
 }
 
 /// Holds the stream of the app `app` open while the sender keeps a session's tokens, for as long
 /// as the app runs (STARTUP-013), and opens it again after each end after the wait of
-/// [`reopen_wait`] (STARTUP-015), or, after a refusal of [`OWES_A_STEP`], once the tokens change or
-/// the account owes no step, after the wait of [`reopen_wait`] where the open ended so with the
-/// same tokens before (STARTUP-016). Each wait is through the app's device (CODE-20).
+/// [`reopen_wait`] (STARTUP-015), which ends where the sender keeps no tokens meanwhile
+/// (STARTUP-013), or, after a refusal of [`OWES_A_STEP`], once the tokens change or the account
+/// owes no step, after the wait of [`reopen_wait`] where the open ended so with the same tokens
+/// before, unless the tokens change meanwhile (STARTUP-016). Each wait is through the app's device
+/// (CODE-20).
 pub async fn run<R: Runtime>(app: AppHandle<R>) {
     let mut tokens = shell::tokens(&app);
     let mut last_id: Option<String> = None;
@@ -116,22 +118,37 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
                     return;
                 }
                 // New tokens open the stream at once, and so does the first read of a session
-                // that owes no step; the next such reads with the same tokens wait, as for an
-                // open that failed.
-                if *tokens.borrow() != kept || in_a_row < 2 {
-                    continue;
+                // that owes no step; the next such reads with the same tokens wait as for an open
+                // that failed, and new tokens end that wait too.
+                if *tokens.borrow() == kept
+                    && in_a_row >= 2
+                    && !waited(
+                        shell::wait(&app, reopen_wait(in_a_row - 1)),
+                        tokens.changed(),
+                    )
+                    .await
+                {
+                    return;
                 }
-                reopen_wait(in_a_row - 1)
+                continue;
             }
             Ended::Held(false) | Ended::Failed => {
                 failed = failed.saturating_add(1);
                 reopen_wait(failed)
             }
         };
-        if !waited(shell::wait(&app, wait), tokens.changed()).await {
+        if !waited(shell::wait(&app, wait), kept_none(&mut tokens)).await {
             return;
         }
     }
+}
+
+/// Completes once the sender keeps no tokens, as `tokens` tells, and fails once what tells of them
+/// is gone, as the app ends.
+async fn kept_none(
+    tokens: &mut watch::Receiver<Option<Stamp>>,
+) -> Result<(), watch::error::RecvError> {
+    tokens.wait_for(Option::is_none).await.map(drop)
 }
 
 /// The wait before the area opens the stream again after `failed` opens in a row that ended
@@ -152,8 +169,8 @@ fn quiet_after(heartbeat_seconds: Option<u64>) -> Duration {
     }
 }
 
-/// Reads `stream` of the app `app` until it ends, until no frame has come for the wait of
-/// [`quiet_after`], or until the sender keeps no tokens, and says whether it read its
+/// Reads `stream` of the app `app` until it ends, until [`Stream::next`] has given nothing for the
+/// wait of [`quiet_after`], or until the sender keeps no tokens, and says whether it read its
 /// `stream.opened`. Each frame that reads goes to the window as the message [`FRAME`], one of
 /// `telemetry_consent.updated` tells the shell of the consent, and so does one of `stream.opened`
 /// that says that its replay was cut short (STARTUP-017), and one that doesn't read is the line
@@ -169,7 +186,7 @@ async fn hold<R: Runtime>(
     let mut opened = false;
     loop {
         let quiet = shell::wait(app, quiet_after(heartbeat_seconds));
-        let came = first(stream.next(), quiet, tokens.changed()).await;
+        let came = first(stream.next(), quiet, kept_none(tokens)).await;
         *last_id = stream.last_id().map(str::to_owned);
         match came {
             Came::Next(Next::Frame(frame)) => {
@@ -191,49 +208,45 @@ async fn hold<R: Runtime>(
             Came::Next(Next::Unreadable(event)) => {
                 shell::log_error(app, "stream.unreadable", &[("frame", &event)]);
             }
-            Came::Next(Next::Ended) | Came::Gone => return opened,
+            Came::Next(Next::Ended) | Came::NoTokens | Came::Gone => return opened,
             Came::Quiet => {
                 shell::log_warn(app, "stream.quiet", &[]);
                 return opened;
-            }
-            Came::Tokens => {
-                if tokens.borrow_and_update().is_none() {
-                    return opened;
-                }
             }
         }
     }
 }
 
-/// What comes first of `next`, `quiet` and `changed`.
+/// What comes first of `next`, `quiet` and `no_tokens`, which completes once the sender keeps no
+/// tokens and fails once it is gone.
 async fn first<E>(
     next: impl Future<Output = Next>,
     quiet: impl Future<Output = ()>,
-    changed: impl Future<Output = Result<(), E>>,
+    no_tokens: impl Future<Output = Result<(), E>>,
 ) -> Came {
-    let (mut next, mut quiet, mut changed) = (pin!(next), pin!(quiet), pin!(changed));
+    let (mut next, mut quiet, mut no_tokens) = (pin!(next), pin!(quiet), pin!(no_tokens));
     poll_fn(|context| {
         if let Poll::Ready(read) = next.as_mut().poll(context) {
             return Poll::Ready(Came::Next(read));
         }
-        if let Poll::Ready(change) = changed.as_mut().poll(context) {
-            return Poll::Ready(change.map_or(Came::Gone, |()| Came::Tokens));
+        if let Poll::Ready(none) = no_tokens.as_mut().poll(context) {
+            return Poll::Ready(none.map_or(Came::Gone, |()| Came::NoTokens));
         }
         quiet.as_mut().poll(context).map(|()| Came::Quiet)
     })
     .await
 }
 
-/// Completes once `wait` has passed or `changed` has come, whichever is first, and says whether
-/// the sender is still there.
+/// Completes once `wait` or `end` has completed, whichever is first, and says whether the sender
+/// is still there: `end` fails once it is gone.
 async fn waited<E>(
     wait: impl Future<Output = ()>,
-    changed: impl Future<Output = Result<(), E>>,
+    end: impl Future<Output = Result<(), E>>,
 ) -> bool {
-    let (mut wait, mut changed) = (pin!(wait), pin!(changed));
+    let (mut wait, mut end) = (pin!(wait), pin!(end));
     poll_fn(|context| {
-        if let Poll::Ready(change) = changed.as_mut().poll(context) {
-            return Poll::Ready(change.is_ok());
+        if let Poll::Ready(ended) = end.as_mut().poll(context) {
+            return Poll::Ready(ended.is_ok());
         }
         wait.as_mut().poll(context).map(|()| true)
     })

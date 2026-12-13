@@ -5,8 +5,8 @@ use serde_json::json;
 use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CREATE, REFRESH, RESET, answered, create, expired, plain, refreshes, refusal, refused, renewed,
-    reset, signed_in, started,
+    CREATE, REFRESH, RESET, answered, create, expired, joined, plain, refreshes, refusal, refused,
+    renewed, reset, send_aside, signed_in, signed_in_again, started, wait_for, workspace,
 };
 
 /// The request of the proof of the email address, which documents `request.feature_disabled`
@@ -35,6 +35,63 @@ fn shell_055_a_feature_that_is_off_ends_the_request_as_answered_also_where_it_ca
         .reply(RESET, refused(503, "request.feature_disabled"));
 
     assert_eq!(started.send(reset()), answered("request.feature_disabled"));
+}
+
+#[test]
+fn shell_055_a_try_that_carried_another_access_token_than_the_one_kept_ends_as_answered() {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    let owed = started.messages("step_owed");
+    started.api.replies(
+        CREATE,
+        vec![
+            refused(403, "request.email_unverified").held(),
+            Reply::json(201, &workspace("Acme")),
+        ],
+    );
+    let ending = send_aside(&started, create("Acme"));
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+
+    signed_in_again(&started, "A2", "R2");
+    started.api.release();
+
+    assert_eq!(
+        joined("the request ends", ending),
+        answered("request.email_unverified")
+    );
+    wait_for("the window is told that the account owes a step", || {
+        owed.try_recv().ok()
+    });
+    // The two sign-ins and the one try of the request, which isn't sent again.
+    assert_eq!(started.api.requests().len(), 3);
+}
+
+#[test]
+fn shell_055_a_try_that_carried_none_while_a_token_is_kept_ends_as_answered() {
+    let started = started();
+    let off = started.messages("feature_disabled");
+    started.api.replies(
+        VERIFICATION,
+        vec![
+            refused(503, "request.feature_disabled").held(),
+            refused(500, "request.internal_error"),
+        ],
+    );
+    let ending = send_aside(&started, plain(VERIFICATION));
+    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+
+    signed_in_again(&started, "A1", "R1");
+    started.api.release();
+
+    assert_eq!(
+        joined("the request ends", ending),
+        answered("request.feature_disabled")
+    );
+    wait_for("the window is told that a feature is off", || {
+        off.try_recv().ok()
+    });
+    // The one try of the request, which isn't sent again, and the sign-in.
+    assert_eq!(started.api.requests().len(), 2);
 }
 
 #[test]

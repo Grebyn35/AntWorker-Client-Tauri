@@ -139,8 +139,8 @@ pub struct Telemetry {
 }
 
 impl Telemetry {
-    /// The telemetry of the app of `resource`, which holds nothing until it is told of the
-    /// session.
+    /// The telemetry of the app of `resource`, which holds what is recorded from its start, before
+    /// the sender has read the store of secrets (SHELL-030), and from then on as SHELL-046 says.
     pub fn new(resource: Resource) -> Self {
         Self {
             resource,

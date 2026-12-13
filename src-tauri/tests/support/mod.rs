@@ -16,17 +16,17 @@ pub use app::{
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice, nanos_at, seconds};
 pub use requests::{
-    ANSWER_WAIT, CHANGE_ROLE, CREATE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER, REMOVE,
-    REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role, create,
-    empty_page, keys, member, members, overloaded, page, plain, provider_sign_in, refresh, refusal,
-    refused, register, remove, reset, sent_refused, session, session_with, sign_in, sign_in_body,
-    workspace,
+    ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
+    REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,
+    create, empty_page, invite, keys, member, members, overloaded, page, plain, provider_sign_in,
+    refresh, refusal, refused, register, remove, reset, sent_refused, session, session_with,
+    sign_in, sign_in_body, workspace,
 };
 pub use session::{
     CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
     authorization_of_a_users_request, current, current_for, expired, expiring_in, kept, refreshes,
-    renew, renewed, send_aside, sent, signed_in, signed_in_with, started_with_a_session, timed,
-    unauthenticated, wait_until_kept,
+    renew, renewed, send_aside, sent, signed_in, signed_in_again, signed_in_with, signed_out,
+    started_with_a_session, timed, unauthenticated, wait_until_kept,
 };
 pub use stream::{FIRST, OPEN, SECOND, opens};

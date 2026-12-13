@@ -5,11 +5,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, RESET, SIGN_OUT, WORKSPACE, answer, create, joined, keys, overloaded, plain, refusal,
-    refused, reset, send_in, started, workspace,
+    CREATE, INVITE, RESET, SIGN_OUT, WORKSPACE, answer, create, invite, joined, keys, overloaded,
+    plain, refusal, refused, reset, send_in, started, workspace,
 };
-
-const INVITE: &str = "POST /v1/workspaces/{workspace_id}/invitations";
 
 /// Another workspace's ID.
 const OTHER_WORKSPACE: &str = "7a2d3b9f-4c5e-4f6a-9b8c-1d2e3f4a5b6c";
@@ -43,17 +41,6 @@ fn shell_038_each_try_of_a_keyed_request_carries_one_quoted_uuid_and_others_carr
         keys,
         [Some(key.clone()), Some(key.clone()), Some(key), None]
     );
-}
-
-/// The window's request of [`INVITE`], to the workspace `workspace_id`, against the version
-/// `etag`.
-fn invite(workspace_id: &str, etag: &str) -> Value {
-    json!({
-        "operation": INVITE,
-        "path": { "workspace_id": workspace_id },
-        "body": { "email": "grace@example.com", "role": "member" },
-        "if_match": etag,
-    })
 }
 
 /// The invitation that [`INVITE`] answers.
