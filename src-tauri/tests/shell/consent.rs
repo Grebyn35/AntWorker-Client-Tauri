@@ -5,24 +5,12 @@ use serde_json::json;
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities,
-    started_with_a_session, taking,
+    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities, taking,
 };
 use crate::support::{
-    CURRENT, REFRESH, Started, expired, refused, renewed, session, signed_in, started, wait_for,
+    CURRENT, FIRST, OPEN, SECOND, current, refused, renew, session, signed_in, started,
+    started_with_a_session, wait_for,
 };
-
-/// Renews the session's tokens of `started` to `A1` and `R1`, by a read of the session that the
-/// API refuses with `request.access_token_expired`, and a refresh.
-fn renew(started: &Started) {
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
-    started
-        .send(json!({ "operation": CURRENT }))
-        .expect("the session is read");
-}
 
 #[test]
 fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
@@ -87,9 +75,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
     read_capabilities(&started, Some(true));
     assert_eq!(consent_lines(&started, 1), [json!("unread")]);
     started.api.reply(CURRENT, Reply::json(200, &session()));
-    started
-        .send(json!({ "operation": CURRENT }))
-        .expect("the session is read");
+    started.send(current()).expect("the session is read");
     assert_eq!(consent_reads(&started).len(), 1);
 
     read_capabilities(&started, Some(true));
@@ -145,9 +131,7 @@ fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothin
 fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_way() {
     let started = started_with_a_session();
     let events = Events::new();
-    started
-        .api
-        .reply("GET /v1/users/me/events", Reply::events(&events));
+    started.api.reply(OPEN, Reply::events(&events));
     started.api.reply(CONSENT, consent(true).held());
     taking(&started);
     let frames = started.messages("frame");
@@ -159,7 +143,7 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
 
     events.frame(
         "telemetry_consent.updated",
-        Some("0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8"),
+        Some(FIRST),
         &json!({ "consented": false }),
     );
     wait_for("the frame reaches the window", || frames.try_recv().ok());
@@ -175,7 +159,7 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
     events.frame(
         "telemetry_consent.updated",
-        Some("1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9"),
+        Some(SECOND),
         &json!({ "consented": true }),
     );
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -185,9 +169,7 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
 fn shell_054_a_consent_that_may_be_old_is_asked_again_and_the_answer_under_way_tells_nothing() {
     let started = started_with_a_session();
     let events = Events::new();
-    started
-        .api
-        .reply("GET /v1/users/me/events", Reply::events(&events));
+    started.api.reply(OPEN, Reply::events(&events));
     started
         .api
         .replies(CONSENT, vec![consent(true).held(), consent(false)]);

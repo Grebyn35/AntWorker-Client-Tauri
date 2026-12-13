@@ -3,11 +3,9 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Start, Started, members, quiet, start, started, wait_for_start};
-
-/// The removal of the person's picture: an operation of the method `DELETE`, which a further try
-/// of would do what the first did, and which takes `If-Match`.
-const REMOVE_AVATAR: &str = "DELETE /v1/users/me/avatar";
+use crate::support::{
+    REMOVE_AVATAR, Start, Started, members, quiet, start, started, wait_for_start,
+};
 
 /// Sends the window's request of [`REMOVE_AVATAR`] whose `If-Match` holds a line feed, moving the
 /// clock past no wait, and gives its end.

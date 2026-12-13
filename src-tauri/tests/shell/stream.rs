@@ -7,10 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::{OPEN, signed_in, started, wait_for};
-
-/// The request's 30 seconds.
-const ANSWER_WAIT: Duration = Duration::from_secs(30);
+use crate::support::{ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, signed_in, started, wait_for};
 
 #[test]
 fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_body() {
@@ -37,7 +34,7 @@ fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_bod
     // The second's head came, and no wait of 30 seconds bounds its body.
     started
         .device
-        .wait_until_shell_waits_for(Duration::from_secs(45));
+        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
     assert_eq!(started.device.waits_of(ANSWER_WAIT), 0);
 }
 

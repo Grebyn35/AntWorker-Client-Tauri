@@ -2,25 +2,15 @@
 //! before it opens again, and the refusals of its open (STARTUP-013, STARTUP-015,
 //! STARTUP-016).
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
+use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    CURRENT, OPEN, REFRESH, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, Started, ask_for_session, expired,
-    opens, plain, refused, renewed, session, session_with, signed_in, started, unauthenticated,
-    wait_for, wait_until_kept,
+    CURRENT, FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, Started,
+    ask_for_session, expired, opens, plain, refused, renewed, seconds, session, session_with,
+    signed_in, started, unauthenticated, wait_for, wait_until_kept,
 };
-
-/// The IDs of frames.
-const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
-const SECOND: &str = "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
-
-/// A length of `seconds`.
-const fn seconds(seconds: u64) -> Duration {
-    Duration::from_secs(seconds)
-}
 
 /// The payload of `stream.opened` of `heartbeat_seconds`.
 fn opened(heartbeat_seconds: u64) -> Value {
@@ -47,7 +37,7 @@ fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_token
     let started = started();
     started.api.reply(OPEN, Reply::events(&Events::new()));
     started
-        .send(json!({ "operation": "GET /v1/capabilities" }))
+        .send(json!({ "operation": CAPABILITIES }))
         .expect_err("the stand-in answers no read of the capabilities");
     assert!(started.api.opens().is_empty());
 

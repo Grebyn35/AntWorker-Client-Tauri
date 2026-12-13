@@ -4,20 +4,9 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, SESSION, Started, app, ask_for_session, expired, kept, refused, renewed, session,
-    started, unauthenticated,
+    CURRENT, REFRESH, ask_for_session, expired, refused, renewed, session, started,
+    started_with_a_session, unauthenticated,
 };
-
-const REFRESH: &str = "POST /v1/sessions/refresh";
-
-/// An app that has started, whose store of secrets holds a session's tokens.
-fn started_with_a_session() -> Started {
-    let started = started();
-    started
-        .device
-        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
-    started
-}
 
 #[test]
 fn startup_008_the_session_is_none_where_no_tokens_are_kept() {

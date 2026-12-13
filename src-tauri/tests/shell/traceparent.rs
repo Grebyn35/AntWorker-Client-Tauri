@@ -2,19 +2,16 @@
 
 use std::thread;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, sending, sent, spans,
+};
+use crate::support::{
+    CURRENT, Started, current, joined, overloaded, send_in, session, started,
     started_with_a_session,
 };
-use crate::support::{CURRENT, Started, joined, overloaded, send_in, session, started};
-
-/// The request of the current session.
-fn current() -> Value {
-    json!({ "operation": CURRENT })
-}
 
 /// The `traceparent` of `span`, a span that a batch holds, as SHELL-056 writes it.
 fn traceparent_of(span: &Value) -> String {

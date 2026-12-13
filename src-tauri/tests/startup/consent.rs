@@ -8,13 +8,12 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities, sending,
-    sent, started_with_a_session, taking,
+    sent, taking,
 };
-use crate::support::{OPEN, STREAM_FIRST_FRAME_WAIT, Started, opens, refused, send_line, wait_for};
-
-/// The IDs of frames.
-const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
-const SECOND: &str = "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
+use crate::support::{
+    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opens, refused, send_line,
+    started_with_a_session, wait_for,
+};
 
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
 /// gives what the log says that `startup` answered.

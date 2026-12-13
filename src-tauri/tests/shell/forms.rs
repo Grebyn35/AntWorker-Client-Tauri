@@ -10,7 +10,7 @@ use test_support::Reply;
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, USER, WORKSPACE,
     answer, change_role, empty_page, member, members, page, provider_sign_in, refresh, register,
-    sent_refused, session, session_with, sign_in, started,
+    sent_refused, session, sign_in, signed_in, started,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -118,14 +118,12 @@ fn given_for_held() -> [Value; 2] {
             "device_name": true,
             "device_token": ["W1"],
             "device_tokens": "W1",
-            "refresh_token": null,
         }),
         json!({
             "device_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
             "device_name": "Grace's laptop",
             "device_token": "W1",
             "device_tokens": ["W1"],
-            "refresh_token": "W1",
         }),
     ]
 }
@@ -137,8 +135,8 @@ fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_wind
         .device
         .keep_device_store(br#"{"installation_id":"kept_ID-1"}"#);
     let device = json!({ "device_id": "kept_ID-1", "device_name": DEVICE_NAME });
-    let mut signed_in = device.clone();
-    signed_in["device_token"] = json!("D1");
+    let mut with_token = device.clone();
+    with_token["device_token"] = json!("D1");
     let mut provider = device.clone();
     provider["device_tokens"] = json!(["D1"]);
     // Each request, with what the shell puts in its body while it keeps no token, and once it
@@ -149,7 +147,7 @@ fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_wind
             SIGN_IN,
             sign_in("ada@example.com"),
             device.clone(),
-            signed_in,
+            with_token,
         ),
         (PROVIDER, provider_sign_in(), device.clone(), provider),
         (
@@ -162,14 +160,7 @@ fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_wind
 
     for kept in [false, true] {
         if kept {
-            let tokens =
-                json!({ "access_token": "A1", "refresh_token": "R1", "device_token": "D1" });
-            started
-                .api
-                .reply(SIGN_IN, Reply::json(201, &session_with(&tokens)));
-            started
-                .send(sign_in("ada@example.com"))
-                .expect("the sign-in succeeds");
+            signed_in(&started, "A1", "R1");
         }
         for (operation, request, none, some) in &requests {
             let put = if kept { some } else { none };

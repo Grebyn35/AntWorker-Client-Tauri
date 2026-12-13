@@ -1,6 +1,6 @@
 //! What the shell tests share (TEST-07): the app as a test starts it, what keeps a test's app apart
-//! from the others', the stand-in for the device, and what the tests of the requests to the API
-//! and of the telemetry share.
+//! from the others', the stand-in for the device, and what the tests of the requests to the API,
+//! of the session's tokens, of the stream and of the telemetry share.
 
 mod apart;
 mod app;
@@ -14,17 +14,19 @@ pub use app::{
     NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_in,
     send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
-pub use device::{DEVICE_NAME, SecretCall, TestDevice};
+pub use device::{DEVICE_NAME, SecretCall, TestDevice, nanos_at, seconds};
 pub use requests::{
-    CHANGE_ROLE, CREATE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER, REMOVE, RESET,
-    SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role, create, empty_page, keys, member,
-    members, overloaded, page, plain, provider_sign_in, refresh, refusal, refused, register,
-    remove, reset, sent_refused, session, session_with, sign_in, sign_in_body, workspace,
+    ANSWER_WAIT, CHANGE_ROLE, CREATE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER, REMOVE,
+    REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role, create,
+    empty_page, keys, member, members, overloaded, page, plain, provider_sign_in, refresh, refusal,
+    refused, register, remove, reset, sent_refused, session, session_with, sign_in, sign_in_body,
+    workspace,
 };
 pub use session::{
-    CURRENT, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS, STREAM_FIRST_FRAME_WAIT,
-    answered, ask_for_session, authorization, authorization_of_a_users_request, current_for,
-    expired, expiring_in, kept, refreshes, renewed, send_aside, sent, signed_in, signed_in_with,
-    timed, unauthenticated, wait_until_kept,
+    CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
+    STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
+    authorization_of_a_users_request, current, current_for, expired, expiring_in, kept, refreshes,
+    renew, renewed, send_aside, sent, signed_in, signed_in_with, started_with_a_session, timed,
+    unauthenticated, wait_until_kept,
 };
-pub use stream::{OPEN, opens};
+pub use stream::{FIRST, OPEN, SECOND, opens};

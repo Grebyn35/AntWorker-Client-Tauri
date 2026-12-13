@@ -2,33 +2,17 @@
 //! failed (SHELL-052).
 
 use std::thread;
-use std::time::Duration;
 
 use serde_json::{Value, json};
-use test_support::{Reply, TRACE_ID, problem_body};
+use test_support::{Reply, SPAN_ID, TRACE_ID, problem_body};
 
-use crate::support::telemetry::{attributes, integer, names, points, sending, sent, spans, text};
-use crate::support::{
-    CURRENT, MEMBERS, SIGN_IN, Started, WORKSPACE, joined, overloaded, refused, send_in, session,
-    sign_in,
+use crate::support::telemetry::{
+    CAPABILITIES, attributes, integer, names, points, sending, sent, spans, text,
 };
-
-/// The span's ID that the stand-in's `Server-Timing` gives, beside [`TRACE_ID`].
-const SPAN_ID: &str = "00f067aa0ba902b7";
-
-/// The nanoseconds since 1970 of the time that the device's clock shows until a test moves it.
-const CLOCK_NANOS: &str = "1767323045678000000";
-
-/// How long the shell waits for a request's answer, from its first try's start (SHELL-024).
-const ANSWER_WAIT: Duration = Duration::from_secs(30);
-
-/// The removal of the person's picture, whose request may carry an `If-Match`.
-const REMOVE_AVATAR: &str = "DELETE /v1/users/me/avatar";
-
-/// The request of the current session.
-fn current() -> Value {
-    json!({ "operation": CURRENT })
-}
+use crate::support::{
+    ANSWER_WAIT, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE, current, joined,
+    nanos_at, overloaded, refused, send_in, session, sign_in,
+};
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
 fn spans_sent(started: &Started) -> Vec<Value> {
@@ -68,8 +52,8 @@ fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_
 
     let span = span_named(&spans, CURRENT);
     assert_eq!(span["kind"], 3);
-    assert_eq!(span["startTimeUnixNano"], CLOCK_NANOS);
-    assert_eq!(span["endTimeUnixNano"], CLOCK_NANOS);
+    assert_eq!(span["startTimeUnixNano"], nanos_at(0));
+    assert_eq!(span["endTimeUnixNano"], nanos_at(0));
     assert!(is_hex(&span["traceId"], 32), "{span}");
     assert!(is_hex(&span["spanId"], 16), "{span}");
     let expected = [
@@ -86,7 +70,7 @@ fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_
     // The read of the session carried its span's `traceparent`, whose trace its answer continued.
     assert_eq!(span["links"], json!([]), "{span}");
     // The read of the capabilities began before the shell knew of the consent, so it carried none.
-    let capabilities = span_named(&spans, "GET /v1/capabilities");
+    let capabilities = span_named(&spans, CAPABILITIES);
     assert_eq!(
         capabilities["links"],
         json!([{ "traceId": TRACE_ID, "spanId": SPAN_ID }])

@@ -1,20 +1,13 @@
 //! `startup`'s refresh of the session's tokens before their access token expires (STARTUP-011,
 //! STARTUP-012).
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, expired, joined, kept, plain, refreshes,
-    refused, send_aside, sent, signed_in_with, started, timed, wait_for, wait_until_kept,
+    refused, seconds, send_aside, sent, signed_in_with, started, timed, wait_for, wait_until_kept,
 };
-
-/// A length of `seconds`.
-const fn seconds(seconds: u64) -> Duration {
-    Duration::from_secs(seconds)
-}
 
 /// Waits until the API has taken `count` refreshes, and gives their bodies.
 fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {

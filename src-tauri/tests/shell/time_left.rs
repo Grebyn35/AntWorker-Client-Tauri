@@ -2,22 +2,14 @@
 //! (SHELL-053). `startup`'s first wait for the tokens shows it: three quarters of it, where that is
 //! less than [`REFRESH_WAIT`] (STARTUP-011).
 
-use std::time::Duration;
-
 use serde_json::json;
 use test_support::Reply;
 
-use crate::support::telemetry::started_with_a_session;
 use crate::support::{
     CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, authorization_of_a_users_request, current_for,
-    expiring_in, joined, plain, refreshes, send_aside, session_with, sign_in, signed_in_with,
-    started, timed, wait_for,
+    expiring_in, joined, plain, refreshes, seconds, send_aside, session_with, sign_in,
+    signed_in_with, started, started_with_a_session, timed, wait_for,
 };
-
-/// A length of `seconds`.
-const fn seconds(seconds: u64) -> Duration {
-    Duration::from_secs(seconds)
-}
 
 #[test]
 fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_in_each_form() {

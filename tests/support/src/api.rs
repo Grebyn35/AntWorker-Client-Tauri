@@ -23,10 +23,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-pub use events::Events;
+pub use events::{Events, OPEN};
 pub use request::Received;
 
 use crate::{try_for, wait_for};
+pub use trace::SPAN_ID;
 use trace::traced;
 
 /// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,

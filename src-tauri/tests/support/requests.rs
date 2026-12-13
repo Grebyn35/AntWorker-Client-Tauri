@@ -3,6 +3,8 @@
 //! as the copy documents them, the app's identifier, for which the store of secrets keeps the
 //! secrets, and the keys that the requests carried.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID};
 
@@ -27,6 +29,13 @@ pub const CREATE: &str = "POST /v1/workspaces";
 pub const MEMBERS: &str = "GET /v1/workspaces/{workspace_id}/members";
 pub const CHANGE_ROLE: &str = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}";
 pub const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
+
+/// The removal of the person's picture: an operation of the method `DELETE`, which a further try
+/// of would do what the first did, and which takes `If-Match`.
+pub const REMOVE_AVATAR: &str = "DELETE /v1/users/me/avatar";
+
+/// How long the shell waits for a request's answer, from its first try's start (SHELL-024).
+pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// When the access token of [`session`] expires: 15 minutes after the time of the stand-in API's
 /// `Date` (SHELL-053).

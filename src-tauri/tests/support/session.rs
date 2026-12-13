@@ -6,14 +6,17 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::app::{Started, send_in, wait_for};
-use super::requests::{SIGN_IN, app, refused, session_with, sign_in};
+use super::app::{Started, send_in, started, wait_for};
+use super::requests::{REFRESH, SIGN_IN, app, refused, session, session_with, sign_in};
 
 /// The name under which the store of secrets holds the session's tokens.
 pub const SESSION: &str = "session";
 
 /// An operation whose `x-access` is `user`, which takes no parameter and no body, and answers 204.
 pub const SIGN_OUT_OTHERS: &str = "DELETE /v1/users/me/sessions/others";
+
+/// The path of [`SIGN_OUT_OTHERS`].
+pub const OTHERS_PATH: &str = "/v1/users/me/sessions/others";
 
 /// The read of the session that authenticated the request.
 pub const CURRENT: &str = "GET /v1/users/me/sessions/current";
@@ -33,6 +36,15 @@ pub const STREAM_FIRST_FRAME_WAIT: Duration = Duration::from_secs(45);
 /// The session's tokens as the store of secrets holds them.
 pub fn kept(access_token: &str, refresh_token: &str) -> String {
     json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()
+}
+
+/// An app that has started, whose store of secrets holds the session's tokens `A0` and `R0`.
+pub fn started_with_a_session() -> Started {
+    let started = started();
+    started
+        .device
+        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    started
 }
 
 /// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
@@ -60,6 +72,21 @@ pub fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
     started
         .send(sign_in("ada@example.com"))
         .expect("the sign-in succeeds");
+}
+
+/// The window's read of the current session.
+pub fn current() -> Value {
+    json!({ "operation": CURRENT })
+}
+
+/// Renews the session's tokens of `started` to `A1` and `R1`, by a read of the session that the
+/// API refuses with `request.access_token_expired`, and a refresh.
+pub fn renew(started: &Started) {
+    started
+        .api
+        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
+    started.api.reply(REFRESH, renewed("A1", "R1"));
+    started.send(current()).expect("the session is read");
 }
 
 /// A refusal of `request.access_token_expired`.

@@ -5,12 +5,11 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, REFRESH, SESSION, SIGN_OUT_OTHERS, answered, app, authorization_of_a_users_request,
-    create, expired, joined, kept, keys, plain, refreshes, refusal, refused, renewed, send_aside,
-    sent, signed_in, started, unauthenticated, wait_for, wait_until_kept,
+    CREATE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, answered, app,
+    authorization_of_a_users_request, create, expired, joined, kept, keys, plain, refreshes,
+    refusal, refused, renewed, send_aside, sent, signed_in, started, unauthenticated, wait_for,
+    wait_until_kept,
 };
-
-const OTHERS_PATH: &str = "/v1/users/me/sessions/others";
 
 /// What the window gets of a request of [`SIGN_OUT_OTHERS`] that succeeds.
 fn signed_out_others() -> Result<serde_json::Value, serde_json::Value> {

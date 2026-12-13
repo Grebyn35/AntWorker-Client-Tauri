@@ -1,7 +1,7 @@
 //! The trace ID of an answer's `Server-Timing`: one that comes in several lines, of which a list
 //! field is one list (RFC 9110, 5.3), and one whose span's ID is none (SHELL-026).
 
-use test_support::Reply;
+use test_support::{Reply, SPAN_ID};
 
 use crate::support::{CHANGE_ROLE, OTHER_TRACE_ID, change_role, member, started};
 
@@ -15,7 +15,7 @@ fn shell_026_a_trace_id_in_the_second_line_of_server_timing_is_the_lines() {
             .header("Server-Timing", "cache;dur=2")
             .header(
                 "Server-Timing",
-                &format!("trace;desc=00-{OTHER_TRACE_ID}-00f067aa0ba902b7-01"),
+                &format!("trace;desc=00-{OTHER_TRACE_ID}-{SPAN_ID}-01"),
             ),
     );
 

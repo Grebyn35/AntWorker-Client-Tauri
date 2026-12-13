@@ -11,13 +11,8 @@ use crate::support::telemetry::{
     path, points, read_capabilities, records, resource, sending, sent, spans, text,
 };
 use crate::support::{
-    CURRENT, REFRESH, Started, app, expired, joined, refused, renewed, send_in, send_line, session,
+    CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_in, send_line, session,
 };
-
-/// The read of the current session.
-fn current() -> Value {
-    json!({ "operation": CURRENT })
-}
 
 /// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
 fn wait_for_waits(started: &Started, count: usize) {
@@ -66,11 +61,7 @@ fn shell_048_a_change_of_the_tokens_or_an_answer_of_the_capabilities_ends_the_wa
     let started = sending();
     read_capabilities(&started, Some(true));
     wait_for_waits(&started, 2);
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
-    started.send(current()).expect("the session is read");
+    renew(&started);
     // The new tokens end the second wait, and the shell asks for their consent, and waits again.
     wait_for_waits(&started, 3);
     assert_eq!(started.device.waits_of(SEND_EVERY), 1);
@@ -95,7 +86,7 @@ fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values()
     assert_eq!(first["body"], text("app.started"));
     assert_eq!(first["severityNumber"], 9);
     assert_eq!(first["severityText"], "info");
-    assert_eq!(first["timeUnixNano"], "1767323045678000000");
+    assert_eq!(first["timeUnixNano"], nanos_at(0));
     assert_eq!(attributes(first)["half"], text("shell"));
     assert_eq!(attributes(first)["version"], text(&started.version()));
     let failed: Vec<&Value> = records
@@ -199,8 +190,8 @@ fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() 
     assert_eq!(point["count"], "2");
     assert_eq!(point["min"], json!(0.25));
     assert_eq!(point["max"], json!(0.251));
-    assert_eq!(point["startTimeUnixNano"], "1767323045678000000");
-    assert_eq!(point["timeUnixNano"], "1767323046179000000");
+    assert_eq!(point["startTimeUnixNano"], nanos_at(0));
+    assert_eq!(point["timeUnixNano"], nanos_at(501));
     assert_eq!(
         attributes(&point)["http.response.status_code"],
         integer(200)
@@ -259,11 +250,7 @@ fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
     started.device.pass_the_wait_of(SEND_EVERY);
     wait_for_try(&started, TRACES);
     started.api.reply(CONSENT, consent(false));
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
-    started.send(current()).expect("the session is read");
+    renew(&started);
     // The new tokens' consent is asked, which the loop asks only once it has dealt with the
     // refusal.
     started.wait_for_lines("telemetry.consent", 2);

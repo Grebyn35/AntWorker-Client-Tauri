@@ -5,13 +5,11 @@ use serde_json::json;
 use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CREATE, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, Started, answered,
+    CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, Started, answered,
     authorization_of_a_users_request, create, expired, joined, kept, keys, overloaded, plain,
     refreshes, refusal, renewed, send_aside, sent, signed_in, started, unauthenticated,
     wait_until_kept, workspace,
 };
-
-const OTHERS_PATH: &str = "/v1/users/me/sessions/others";
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
 /// access tokens given.

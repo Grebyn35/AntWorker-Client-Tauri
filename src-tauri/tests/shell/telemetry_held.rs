@@ -1,21 +1,16 @@
 //! What the shell holds for its telemetry (SHELL-046).
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, events, names, points, read_capabilities, records, sending, sent,
-    spans, started_with_a_session, taking, text,
+    CAPABILITIES, CONSENT, SEND_EVERY, consent, events, names, points, read_capabilities, records,
+    sending, sent, spans, taking, text,
 };
 use crate::support::{
-    CURRENT, REFRESH, SESSION, SIGN_OUT, Start, Started, app, expired, kept, quiet, renewed,
-    send_line, session, signed_in, start, started,
+    CURRENT, OPEN, REFRESH, SESSION, SIGN_OUT, Start, Started, app, current, kept, quiet, renew,
+    send_line, session, signed_in, start, started, started_with_a_session,
 };
-
-/// The read of the current session.
-fn current() -> Value {
-    json!({ "operation": CURRENT })
-}
 
 /// Sends `count` reads of the current session, each answered by `reply` of its number among them.
 fn read_sessions(started: &Started, count: u16, reply: impl Fn(u16) -> Reply) {
@@ -32,7 +27,7 @@ fn read_sessions(started: &Started, count: u16, reply: impl Fn(u16) -> Reply) {
 fn session_spans(batch: &test_support::Received) -> Vec<String> {
     names(&spans(batch))
         .into_iter()
-        .filter(|name| name != "GET /v1/users/me/events")
+        .filter(|name| name != OPEN)
         .collect()
 }
 
@@ -161,11 +156,7 @@ fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
     read_capabilities(&started, Some(true));
     let line = started.wait_for_line("telemetry.consent");
     assert_eq!(line["consent"], "withheld");
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
-    started.send(current()).expect("the session is read");
+    renew(&started);
     started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
@@ -218,7 +209,7 @@ fn shell_046_the_shell_holds_512_lines_and_then_the_oldest_goes() {
 
 #[test]
 fn shell_046_the_shell_holds_512_spans_and_then_the_oldest_goes() {
-    for (more, first) in [(510, "GET /v1/capabilities"), (511, CONSENT)] {
+    for (more, first) in [(510, CAPABILITIES), (511, CONSENT)] {
         let started = sending();
         read_sessions(&started, more, |_| Reply::json(200, &session()));
 

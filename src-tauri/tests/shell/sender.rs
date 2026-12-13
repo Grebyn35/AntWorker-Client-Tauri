@@ -8,9 +8,9 @@ use serde_json::{Value, json};
 use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER, WORKSPACE,
-    answer, change_role, joined, member, members, page, plain, refusal, remove, reset, send_in,
-    session, session_with, sign_in, started, started_with_no_api,
+    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER,
+    WORKSPACE, answer, change_role, joined, member, members, page, plain, refusal, remove, reset,
+    send_in, session, session_with, sign_in, started, started_with_no_api,
 };
 
 #[test]
@@ -88,7 +88,7 @@ fn shell_021_a_request_that_is_no_request_of_the_copys_is_refused_and_sends_noth
 
     for request in [
         plain("GET /v1/nothing"),
-        plain("GET /v1/users/me/events"),
+        plain(OPEN),
         change_role("king"),
         unread_path,
         extra,

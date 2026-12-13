@@ -24,6 +24,19 @@ use zeroize::Zeroizing;
 /// 03:04:05.678 on 2 January 2026, in Coordinated Universal Time (UTC).
 const CLOCK: Duration = Duration::from_millis(1_767_323_045_678);
 
+/// A length of `seconds`.
+pub const fn seconds(seconds: u64) -> Duration {
+    Duration::from_secs(seconds)
+}
+
+/// The time that the device's clock shows once a test has moved it `milliseconds` past where it
+/// stands, as OTLP/JSON writes a time: its nanoseconds since 1970, in a string.
+pub fn nanos_at(milliseconds: u64) -> String {
+    (CLOCK + Duration::from_millis(milliseconds))
+        .as_nanos()
+        .to_string()
+}
+
 /// The name of the device store's file, in the directory of the device store.
 const DEVICE_STORE: &str = "device.json";
 

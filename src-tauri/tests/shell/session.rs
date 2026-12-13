@@ -8,7 +8,7 @@ use crate::support::{
     REFRESH, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, Started, USER,
     WORKSPACE, answer, app, authorization, authorization_of_a_users_request, expired, kept, plain,
     refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in, started,
-    wait_until_kept,
+    started_with_a_session, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
@@ -156,10 +156,7 @@ fn shell_029_the_refresh_carries_the_refresh_token_that_is_kept() {
 
 #[test]
 fn shell_030_the_first_request_carries_the_access_token_that_the_store_held() {
-    let started = started();
-    started
-        .device
-        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    let started = started_with_a_session();
 
     assert_eq!(
         authorization_of_a_users_request(&started).as_deref(),
@@ -169,10 +166,7 @@ fn shell_030_the_first_request_carries_the_access_token_that_the_store_held() {
 
 #[test]
 fn shell_030_a_refresh_after_the_start_carries_the_refresh_token_that_the_store_held() {
-    let started = started();
-    started
-        .device
-        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    let started = started_with_a_session();
 
     refreshed_by(&started, refused(401, "auth.invalid_refresh_token"))
         .expect_err("the refused refresh ends the session");
@@ -250,10 +244,7 @@ fn shell_031_a_refused_sign_out_and_another_operations_204_leave_the_session() {
 
 #[test]
 fn shell_032_a_store_that_fails_to_read_is_a_line_and_no_session() {
-    let started = started();
-    started
-        .device
-        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    let started = started_with_a_session();
     started.device.fail_secrets(SecretCall::Read);
 
     assert_eq!(authorization_of_a_users_request(&started), None);
@@ -266,10 +257,7 @@ fn shell_032_a_store_that_fails_to_read_is_a_line_and_no_session() {
 
 #[test]
 fn shell_032_a_failed_write_keeps_the_tokens_in_memory_and_removes_those_that_the_store_held() {
-    let started = started();
-    started
-        .device
-        .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
+    let started = started_with_a_session();
     started.device.fail_secrets(SecretCall::Write);
 
     signed_in(&started, "A1", "R1");

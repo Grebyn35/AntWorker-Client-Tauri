@@ -5,11 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::{OPEN, Started, send_line, signed_in, started, wait_for};
-
-/// The IDs of frames.
-const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
-const SECOND: &str = "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
+use crate::support::{FIRST, OPEN, SECOND, Started, send_line, signed_in, started, wait_for};
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
 const FRAME_BOUND: usize = 1024 * 1024;

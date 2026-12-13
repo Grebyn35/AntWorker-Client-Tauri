@@ -4,7 +4,7 @@
 use super::TRACE_ID;
 
 /// The span's ID that a reply's trace context gives, beside its trace ID.
-const SPAN_ID: &str = "00f067aa0ba902b7";
+pub const SPAN_ID: &str = "00f067aa0ba902b7";
 
 /// The headers that a reply starts with, as the copy documents them on every answer: the date,
 /// and the trace context, whose trace ID is [`TRACE_ID`].
