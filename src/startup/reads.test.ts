@@ -173,16 +173,20 @@ test('startup_019_a_read_again_that_answers_a_session_that_ended_holds_it', asyn
 });
 
 test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_session_that_it_answers', async () => {
-  const { shell } = await holding(signedIn, { kind: 'waits' });
-  await act(() => shell.frame(opened(true)));
-  await shell.sentTimes('session', 2);
+  for (const answer of [signedIn, { kind: 'none' as const }]) {
+    const { shell } = await holding(signedIn, { kind: 'waits' });
+    await act(() => shell.frame(opened(true)));
+    await shell.sentTimes('session', 2);
 
-  await act(async () => shell.send('session_ended', null));
-  await act(async () => shell.answerSessionWaiting(signedIn));
-  await settled();
+    await act(async () => shell.send('session_ended', null));
+    await act(async () => shell.answerSessionWaiting(answer));
+    await settled();
 
-  expect(screen.getByText('Session: ended')).toBeDefined();
-  expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    expect(screen.getByText('Session: ended')).toBeDefined();
+    expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    undraw();
+    removeStandInShell();
+  }
 });
 
 test('startup_021_the_message_that_the_account_owes_a_step_has_the_window_read_the_session_again', async () => {

@@ -136,6 +136,34 @@ fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_
 }
 
 #[test]
+fn startup_013_a_refresh_between_a_frame_and_the_next_open_keeps_the_last_frames_id() {
+    let started = started();
+    let first = Events::new();
+    first.frame("stream.opened", None, &opened(false, 25));
+    first.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    first.end();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(&first), Reply::events(&Events::new())],
+    );
+    signed_in(&started, "A0", "R0");
+    started.device.wait_until_shell_waits_for(seconds(1));
+
+    // A refresh changes the session's tokens, and the shell keeps tokens all the while.
+    renew(&started);
+    started.device.pass_the_wait_of(seconds(1));
+
+    assert_eq!(
+        opens(&started, 2)[1],
+        (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
+    );
+}
+
+#[test]
 fn startup_013_an_open_refused_as_expired_is_sent_again_after_the_refresh() {
     let started = started();
     started
@@ -348,4 +376,30 @@ fn startup_015_opens_that_end_otherwise_wait_twice_as_long_each_time_up_to_64_se
     }
 
     assert_eq!(opens(&started, 9).len(), 9);
+}
+
+#[test]
+fn startup_015_a_stream_that_read_its_stream_opened_ends_the_row_of_opens_that_ended_otherwise() {
+    let started = started();
+    started.api.replies(
+        OPEN,
+        vec![
+            Reply::events(&ended()),
+            Reply::events(&ended()),
+            Reply::events(&opened_and_ended()),
+            Reply::events(&ended()),
+            Reply::events(&Events::new()),
+        ],
+    );
+    signed_in(&started, "A1", "R1");
+
+    // Two opens that ended otherwise wait 1 second and then 2, the stream that read its
+    // `stream.opened` 1, and the open after it, which ended otherwise, is the first of a row.
+    for (open, wait) in [1, 2, 1, 1].into_iter().enumerate() {
+        started.device.wait_until_shell_waits_for(seconds(wait));
+        assert_eq!(started.api.opens().len(), open + 1, "{open}");
+        started.device.pass_the_wait_of(seconds(wait));
+    }
+
+    assert_eq!(opens(&started, 5).len(), 5);
 }

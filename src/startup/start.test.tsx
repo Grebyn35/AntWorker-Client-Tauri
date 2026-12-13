@@ -222,14 +222,18 @@ test('startup_009_the_message_that_the_session_ended_ends_the_session_that_the_w
 });
 
 test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_session_that_it_answers', async () => {
-  const { shell } = started([read()], { kind: 'waits' });
-  await shell.sentTimes('session', 1);
+  for (const answer of [signedIn, { kind: 'none' as const }]) {
+    const { shell } = started([read()], { kind: 'waits' });
+    await shell.sentTimes('session', 1);
 
-  await act(async () => shell.send('session_ended', null));
-  await act(async () => shell.answerSessionWaiting(signedIn));
+    await act(async () => shell.send('session_ended', null));
+    await act(async () => shell.answerSessionWaiting(answer));
 
-  await screen.findByText('Session: ended');
-  expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    await screen.findByText('Session: ended');
+    expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    undraw();
+    removeStandInShell();
+  }
 });
 
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {

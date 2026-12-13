@@ -5,11 +5,14 @@
 //! secrets in memory, whose calls the test can make fail, a directory of the device store of the
 //! test's own, and a device's name that the test gives.
 
+mod secrets;
+
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -19,6 +22,8 @@ use tauri::Env;
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
+
+pub use secrets::SecretCall;
 
 /// How long after the start of 1970 the device's clock stands until a test moves it: at
 /// 03:04:05.678 on 2 January 2026, in Coordinated Universal Time (UTC).
@@ -35,6 +40,16 @@ pub fn nanos_at(milliseconds: u64) -> String {
     (CLOCK + Duration::from_millis(milliseconds))
         .as_nanos()
         .to_string()
+}
+
+/// How many devices the tests have made, which gives each device its id ([`TestDevice::id`]).
+static MADE: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// The id of the device whose wait ended last on this thread, and 0 where none has ended or a
+    /// read of that device's clock on this thread has come since
+    /// ([`TestDevice::clock_reads_after_waits`]).
+    static WAIT_ENDED: Cell<u64> = const { Cell::new(0) };
 }
 
 /// The name of the device store's file, in the directory of the device store.
@@ -61,6 +76,12 @@ pub struct TestDevice {
     /// How many milliseconds the test moved the clock past [`CLOCK`], apart from the state, so
     /// that the shell's hook of a panic reads the time without the state's lock.
     moved: AtomicU64,
+    /// What tells the device apart from every other that the tests make, from 1 on, which each
+    /// wait of the device's that ends writes on its thread ([`WAIT_ENDED`]).
+    id: u64,
+    /// How many reads of the clock [`TestDevice::clock_reads_after_waits`] counts, apart from the
+    /// state, so that a read of the clock takes no lock of the state's, as of [`Self::moved`].
+    clock_reads: AtomicUsize,
 }
 
 #[derive(Default)]
@@ -93,17 +114,6 @@ struct State {
     device_name_fails: bool,
 }
 
-/// A call of the store of secrets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SecretCall {
-    /// A read of a secret.
-    Read,
-    /// A write of a secret.
-    Write,
-    /// A removal of a secret.
-    Remove,
-}
-
 impl TestDevice {
     /// A device whose log is in `log_dir`, and on which an installer put the app where `installed`
     /// is `Some(true)`, and didn't where it is `Some(false)`. Where it is `None`, the device can't
@@ -117,6 +127,8 @@ impl TestDevice {
             data_dir,
             installed,
             moved: AtomicU64::new(0),
+            id: MADE.fetch_add(1, Ordering::SeqCst) + 1,
+            clock_reads: AtomicUsize::new(0),
             state: Mutex::new(State {
                 device_name: Some(DEVICE_NAME.to_owned()),
                 random: Some(0),
@@ -310,6 +322,15 @@ impl TestDevice {
             .count()
     }
 
+    /// How many times the shell read the device's clock first after a wait of the device's that
+    /// the test ended took its end, on the thread on which it took it, with no other device's wait
+    /// ending there between: the code that waited reads the clock so where it reads it before it
+    /// waits for anything else. A read on another thread, and each read after the first since the
+    /// wait's end, count for none.
+    pub fn clock_reads_after_waits(&self) -> usize {
+        self.clock_reads.load(Ordering::SeqCst)
+    }
+
     /// Moves the clock `milliseconds` further, and ends no wait.
     pub fn move_clock(&self, milliseconds: u64) {
         self.moved.fetch_add(milliseconds, Ordering::SeqCst);
@@ -367,37 +388,6 @@ impl TestDevice {
     pub fn fail_region_setting(&self) {
         self.state().region_setting_fails = true;
     }
-
-    /// What the store of secrets holds for the app `app` under `name`.
-    pub fn secret(&self, app: &str, name: &str) -> Option<String> {
-        self.state()
-            .secrets
-            .get(&(app.to_owned(), name.to_owned()))
-            .cloned()
-    }
-
-    /// Puts `secret` into the store of secrets for the app `app` under `name`, as an earlier
-    /// start of the app would have.
-    pub fn keep_secret(&self, app: &str, name: &str, secret: &str) {
-        self.state()
-            .secrets
-            .insert((app.to_owned(), name.to_owned()), secret.to_owned());
-    }
-
-    /// Makes each call of the store of secrets of the kind `call` fail from here on.
-    pub fn fail_secrets(&self, call: SecretCall) {
-        self.state().secrets_fail.push(call);
-    }
-
-    /// Whether the calls of the store of secrets of the kind `call` fail, as [`Self::fail_secrets`]
-    /// made them.
-    fn secrets_fail(&self, call: SecretCall) -> Result<(), FailureKind> {
-        if self.state().secrets_fail.contains(&call) {
-            Err(FailureKind::of(&TestFailure))
-        } else {
-            Ok(())
-        }
-    }
 }
 
 impl Device for TestDevice {
@@ -416,6 +406,10 @@ impl Device for TestDevice {
     }
 
     fn now(&self) -> SystemTime {
+        if WAIT_ENDED.get() == self.id {
+            WAIT_ENDED.set(0);
+            self.clock_reads.fetch_add(1, Ordering::SeqCst);
+        }
         SystemTime::UNIX_EPOCH + CLOCK + Duration::from_millis(self.moved.load(Ordering::SeqCst))
     }
 
@@ -425,11 +419,13 @@ impl Device for TestDevice {
         state.waits.push((time, ends));
         state.begun.push(time);
         drop(state);
+        let id = self.id;
         Box::pin(async move {
             // A test that ends drops what ends the wait, and the wait then never ends.
             if ended.await.is_err() {
                 std::future::pending::<()>().await;
             }
+            WAIT_ENDED.set(id);
         })
     }
 

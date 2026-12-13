@@ -137,6 +137,31 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_
 }
 
 #[test]
+fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_opens_again_once_the_tokens_change()
+ {
+    let started = owing_a_step();
+    started.api.replies(
+        OPEN,
+        vec![
+            refused(403, "request.email_unverified"),
+            Reply::events(&Events::new()),
+        ],
+    );
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    let owed = started.messages("step_owed");
+    // The read that owes no step opens the stream, whose open is refused with the same tokens.
+    ask_for_session(&started).expect("the session is read");
+    told(&owed);
+    assert_eq!(opens(&started, 2).len(), 2);
+
+    signed_in(&started, "A2", "R2");
+
+    // The stream opened again for the new tokens, and began no wait to open it again.
+    assert_eq!(opens(&started, 3)[2].0.as_deref(), Some("Bearer A2"));
+    assert_eq!(started.device.waits_begun(seconds(1)), 0);
+}
+
+#[test]
 fn startup_016_a_refusal_as_owing_a_step_after_one_with_other_tokens_opens_at_once_after_the_read()
 {
     let started = owing_a_step();
