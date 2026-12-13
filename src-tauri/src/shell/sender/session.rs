@@ -117,6 +117,9 @@ pub struct Session {
     /// it, which is given each change of it with the lock held, so that a reader gets the changes
     /// in the order in which they came.
     left: watch::Sender<Option<TimeLeft>>,
+    /// The stamp of the tokens that are kept, where any are, which is given each change of them
+    /// with the lock held, as the time left is.
+    stamps: watch::Sender<Option<Stamp>>,
 }
 
 impl Session {
@@ -129,6 +132,7 @@ impl Session {
             kept: Mutex::new(Kept::default()),
             telemetry,
             left: watch::Sender::new(None),
+            stamps: watch::Sender::new(None),
         }
     }
 
@@ -149,6 +153,13 @@ impl Session {
             .map(|(stamp, (left, at))| TimeLeft { stamp, left, at });
         self.telemetry.session(stamp);
         self.left.send_replace(kept.left);
+        self.stamps.send_replace(stamp);
+    }
+
+    /// What tells of the stamp of the tokens that are kept, where any are, at each change of them,
+    /// from its value now on.
+    pub fn stamps(&self) -> watch::Receiver<Option<Stamp>> {
+        self.stamps.subscribe()
     }
 
     /// What tells of the time that the access token of the tokens that are kept has left, from

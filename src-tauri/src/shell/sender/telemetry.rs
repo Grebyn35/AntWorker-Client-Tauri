@@ -51,7 +51,7 @@ impl Sender {
             body: Body::Batch(&batch),
             parts: &Value::Null,
             key: None,
-            read: taken,
+            read: |operation, answered| taken(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;
@@ -60,7 +60,7 @@ impl Sender {
 
     /// Tells the telemetry of the try of `sent` whose number among the request's tries is
     /// `tried`, from the start to the end of `times`, which ended as `ended`, and whose answer
-    /// gave the trace context `link`, where `sent` is a request of [`Body::Request`] (SHELL-047).
+    /// gave the trace context `link`, where `sent` is no batch of the telemetry (SHELL-047).
     pub(super) fn tried<T: Success>(
         &self,
         sent: &Sent<'_, T>,
@@ -69,7 +69,7 @@ impl Sender {
         ended: &Result<T, Unread>,
         link: Option<Link>,
     ) {
-        if !matches!(sent.body, Body::Request { .. }) {
+        if matches!(sent.body, Body::Batch(_)) {
             return;
         }
         let operation = sent.operation;

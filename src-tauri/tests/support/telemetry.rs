@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Received, Reply};
 
-use super::{SESSION, Started, app, kept, started};
+use super::{SESSION, Started, app, joined, kept, send_aside, started};
 
 /// The read of the deployment's capabilities.
 pub const CAPABILITIES: &str = "GET /v1/capabilities";
@@ -71,12 +71,20 @@ pub fn started_with_a_session() -> Started {
 
 /// An app that sends what it holds once its wait passes: its store of secrets held a session's
 /// tokens, the capabilities that it read offer the telemetry, and the person consents. It is in
-/// the wait of [`SEND_EVERY`].
+/// the wait of [`SEND_EVERY`]. The stream opens as the shell takes up the store's tokens, at the
+/// read of the capabilities, whose answer the stand-in holds until the stream's open has ended,
+/// so that the open's line and span are the oldest that the shell holds (STARTUP-013).
 pub fn sending() -> Started {
     let started = started_with_a_session();
     started.api.reply(CONSENT, consent(true));
     taking(&started);
-    read_capabilities(&started, Some(true));
+    let offered = Reply::json(200, &capabilities(Some(true))).held();
+    started.api.reply(CAPABILITIES, offered);
+    let read = send_aside(&started, json!({ "operation": CAPABILITIES }));
+    let opened = started.wait_for_line("request.answered");
+    assert_eq!(opened["operation"], "GET /v1/users/me/events");
+    started.api.release();
+    joined("the capabilities are read", read).expect("the capabilities are read");
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     started
 }

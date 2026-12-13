@@ -28,11 +28,13 @@ pub trait Success {
 }
 
 /// What came back of a request: its status, its headers, and its body, or `None` where the body
-/// was longer than [`super::ANSWER_BOUND`].
+/// was longer than [`super::ANSWER_BOUND`], or its connection, where the answer is the stream's,
+/// whose body the stream's reader reads ([`super::stream`]).
 pub struct Answered {
     pub status: u16,
     pub headers: HeaderMap,
     pub body: Option<Zeroizing<Vec<u8>>>,
+    pub open: Option<reqwest::Response>,
 }
 
 /// A refusal, as the window gets it: the answer's status, the problem's code and trace ID, the
@@ -292,8 +294,8 @@ pub fn link(headers: &HeaderMap) -> Option<Link> {
 /// make the try (SHELL-026). Each names the operation
 /// and the try, and one about an answer its status, and the trace ID that the answer gave, where
 /// it gave one: a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing`
-/// gave ([`trace_id`]) (CODE-21). The shell holds the line for its telemetry where `sent` is a
-/// request of [`Body::Request`], and holds none of a try of a batch of its telemetry (SHELL-046).
+/// gave ([`trace_id`]) (CODE-21). The shell holds the line for its telemetry, but none of a try
+/// of a batch of its telemetry (SHELL-046).
 pub fn log<T: Success>(
     log: &Log,
     sent: &Sent<'_, T>,
@@ -302,7 +304,7 @@ pub fn log<T: Success>(
     traced: Option<&str>,
 ) {
     let operation = sent.operation;
-    let held = matches!(sent.body, Body::Request { .. });
+    let held = !matches!(sent.body, Body::Batch(_));
     let write = |level, event, values: &[(&str, &str)]| {
         if held {
             log.write(level, "shell", event, values);

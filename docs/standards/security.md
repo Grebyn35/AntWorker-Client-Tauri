@@ -78,7 +78,7 @@ No setting of a build and no code path lets the app install an update whose sign
 
 ### SEC-11 The log and telemetry carry no secret and no personal data
 A line of the log and a record of telemetry hold no secret, nothing that a person typed to prove who they are, and no personal data, such as a name, an email address or a file's name. They may hold an ID that the API gave, and a trace ID.
-- Why: a log is read by people who should learn nothing of a person from it, and telemetry leaves the device ([On the device](../plan.md#on-the-device)).
+- Why: a log is read by people who should learn nothing of a person from it, and telemetry leaves the device ([the `shell` spec](../spec/shell.md#telemetry)).
 - Check: `review`.
 
 ### SEC-19 The app keeps nothing of what the API gave on the device but what this rule lists

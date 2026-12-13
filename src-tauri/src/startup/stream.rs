@@ -1,0 +1,212 @@
+//! The stream (STARTUP-013 to STARTUP-017): one stream open while the sender keeps a session's
+//! tokens, taken up again after each end with the last frame's `id`, and each frame passed to the
+//! window.
+
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::task::Poll;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Runtime};
+use tokio::sync::watch;
+
+use crate::contract::frames::Frame;
+use crate::shell::{self, Next, SendFailure, Stamp, Stream};
+
+/// The message that gives the window a frame of the stream (STARTUP-014).
+const FRAME: &str = "frame";
+
+/// The codes of the refusals of the open after which the stream opens again only once the
+/// sender's tokens change (STARTUP-016): the account owes a step.
+const OWES_A_STEP: [&str; 2] = [
+    "request.email_unverified",
+    "request.second_factor_setup_required",
+];
+
+/// How long a stream waits for a frame before its `stream.opened` has come, and after a
+/// `stream.opened` whose `heartbeat_seconds` is 0, before the area closes it (STARTUP-015).
+pub const FIRST_FRAME_WAIT: Duration = Duration::from_secs(45);
+
+/// The wait before the area opens the stream again after a stream that read its `stream.opened`,
+/// and the first of the waits that double after opens that ended otherwise (STARTUP-015).
+pub const FIRST_REOPEN_WAIT: Duration = Duration::from_secs(1);
+
+/// The longest wait before the area opens the stream again (STARTUP-015).
+pub const LONGEST_REOPEN_WAIT: Duration = Duration::from_secs(64);
+
+/// How the stream, or its open, ended.
+enum Ended {
+    /// The stream was open, and read its `stream.opened` where this holds `true`.
+    Held(bool),
+    /// The open was refused with a code of [`OWES_A_STEP`].
+    OwesAStep,
+    /// The open failed otherwise.
+    Failed,
+}
+
+/// What came first of what [`hold`] waits for.
+enum Came {
+    /// What the reader read next.
+    Next(Next),
+    /// The wait for a frame passed.
+    Quiet,
+    /// The sender's tokens changed.
+    Tokens,
+    /// The sender is gone, as the app ends.
+    Gone,
+}
+
+/// Holds the stream of the app `app` open while the sender keeps a session's tokens, for as long
+/// as the app runs (STARTUP-013), and opens it again after each end after the wait of
+/// [`reopen_wait`] (STARTUP-015), or once the tokens change after a refusal of [`OWES_A_STEP`]
+/// (STARTUP-016). Each wait is through the app's device (CODE-20).
+pub async fn run<R: Runtime>(app: AppHandle<R>) {
+    let mut tokens = shell::tokens(&app);
+    let mut last_id: Option<String> = None;
+    // How many opens in a row ended before their stream read its `stream.opened`.
+    let mut failed: u32 = 0;
+    loop {
+        let kept = *tokens.borrow_and_update();
+        if kept.is_none() {
+            last_id = None;
+            failed = 0;
+            if tokens.changed().await.is_err() {
+                return;
+            }
+            continue;
+        }
+        let ended = match shell::open_stream(&app, last_id.as_deref()).await {
+            Ok(stream) => Ended::Held(hold(&app, stream, &mut last_id, &mut tokens).await),
+            Err(SendFailure::Refusal(refusal)) if OWES_A_STEP.contains(&refusal.code()) => {
+                Ended::OwesAStep
+            }
+            Err(_) => Ended::Failed,
+        };
+        // Where the sender keeps no tokens by then, as after a sign-out or a refusal that ended the
+        // session, the next pass drops the last frame's `id` and waits for tokens.
+        if tokens.borrow().is_none() {
+            continue;
+        }
+        let wait = match ended {
+            Ended::Held(true) => {
+                failed = 0;
+                FIRST_REOPEN_WAIT
+            }
+            Ended::OwesAStep => {
+                if tokens.changed().await.is_err() {
+                    return;
+                }
+                continue;
+            }
+            Ended::Held(false) | Ended::Failed => {
+                failed = failed.saturating_add(1);
+                reopen_wait(failed)
+            }
+        };
+        if !waited(shell::wait(&app, wait), tokens.changed()).await {
+            return;
+        }
+    }
+}
+
+/// The wait before the area opens the stream again after `failed` opens in a row that ended
+/// before their stream read its `stream.opened`: [`FIRST_REOPEN_WAIT`], doubled after each of
+/// them but the first, up to [`LONGEST_REOPEN_WAIT`].
+fn reopen_wait(failed: u32) -> Duration {
+    let doubled = FIRST_REOPEN_WAIT.saturating_mul(1 << failed.saturating_sub(1).min(6));
+    doubled.min(LONGEST_REOPEN_WAIT)
+}
+
+/// How long the area waits for a frame of a stream before it closes it: twice the
+/// `heartbeat_seconds` of its `stream.opened`, and [`FIRST_FRAME_WAIT`] before one has come or
+/// where it is 0 (STARTUP-015).
+fn quiet_after(heartbeat_seconds: Option<u64>) -> Duration {
+    match heartbeat_seconds {
+        None | Some(0) => FIRST_FRAME_WAIT,
+        Some(seconds) => Duration::from_secs(seconds.saturating_mul(2)),
+    }
+}
+
+/// Reads `stream` of the app `app` until it ends, until no frame has come for the wait of
+/// [`quiet_after`], or until the sender keeps no tokens, and says whether it read its
+/// `stream.opened`. Each frame that reads goes to the window as the message [`FRAME`], one of
+/// `telemetry_consent.updated` tells the shell of the consent (STARTUP-017), and one that doesn't
+/// read is the line `stream.unreadable` (STARTUP-014). `last_id` is the last frame's `id` from
+/// then on.
+async fn hold<R: Runtime>(
+    app: &AppHandle<R>,
+    mut stream: Stream,
+    last_id: &mut Option<String>,
+    tokens: &mut watch::Receiver<Option<Stamp>>,
+) -> bool {
+    let mut heartbeat_seconds = None;
+    let mut opened = false;
+    loop {
+        let quiet = shell::wait(app, quiet_after(heartbeat_seconds));
+        let came = first(stream.next(), quiet, tokens.changed()).await;
+        *last_id = stream.last_id().map(str::to_owned);
+        match came {
+            Came::Next(Next::Frame(frame)) => {
+                if let Frame::StreamOpened(first_frame) = &frame {
+                    opened = true;
+                    heartbeat_seconds = Some(first_frame.data.heartbeat_seconds.0);
+                }
+                if let Frame::TelemetryConsentUpdated(consent) = &frame {
+                    shell::consented(app, consent.data.consented);
+                }
+                if let Err(error) = app.emit(FRAME, &frame) {
+                    let kind = shell::FailureKind::of(&error);
+                    shell::log_error(app, "stream.frame_not_told", &[("kind", kind.name())]);
+                }
+            }
+            Came::Next(Next::Unreadable(event)) => {
+                shell::log_error(app, "stream.unreadable", &[("frame", &event)]);
+            }
+            Came::Next(Next::Ended) | Came::Gone => return opened,
+            Came::Quiet => {
+                shell::log_warn(app, "stream.quiet", &[]);
+                return opened;
+            }
+            Came::Tokens => {
+                if tokens.borrow_and_update().is_none() {
+                    return opened;
+                }
+            }
+        }
+    }
+}
+
+/// What comes first of `next`, `quiet` and `changed`.
+async fn first<E>(
+    next: impl Future<Output = Next>,
+    quiet: impl Future<Output = ()>,
+    changed: impl Future<Output = Result<(), E>>,
+) -> Came {
+    let (mut next, mut quiet, mut changed) = (pin!(next), pin!(quiet), pin!(changed));
+    poll_fn(|context| {
+        if let Poll::Ready(read) = next.as_mut().poll(context) {
+            return Poll::Ready(Came::Next(read));
+        }
+        if let Poll::Ready(change) = changed.as_mut().poll(context) {
+            return Poll::Ready(change.map_or(Came::Gone, |()| Came::Tokens));
+        }
+        quiet.as_mut().poll(context).map(|()| Came::Quiet)
+    })
+    .await
+}
+
+/// Completes once `wait` has passed or `changed` has come, whichever is first, and says whether
+/// the sender is still there.
+async fn waited<E>(
+    wait: impl Future<Output = ()>,
+    changed: impl Future<Output = Result<(), E>>,
+) -> bool {
+    let (mut wait, mut changed) = (pin!(wait), pin!(changed));
+    poll_fn(|context| {
+        if let Poll::Ready(change) = changed.as_mut().poll(context) {
+            return Poll::Ready(change.is_ok());
+        }
+        wait.as_mut().poll(context).map(|()| true)
+    })
+    .await
+}

@@ -27,6 +27,15 @@ fn read_sessions(started: &Started, count: u16, reply: impl Fn(u16) -> Reply) {
     }
 }
 
+/// The names of the spans of `batch` but the stream's open, which `startup` sends once the shell
+/// keeps a session's tokens, at the same time as the read of the consent (STARTUP-013).
+fn session_spans(batch: &test_support::Received) -> Vec<String> {
+    names(&spans(batch))
+        .into_iter()
+        .filter(|name| name != "GET /v1/users/me/events")
+        .collect()
+}
+
 #[test]
 fn shell_046_the_lines_of_both_halves_are_held_from_the_start_while_a_session_is_kept() {
     let started = sending();
@@ -86,7 +95,7 @@ fn shell_046_nothing_is_held_while_no_session_is_kept() {
 
     let batches = sent(&started, 3);
 
-    assert_eq!(names(&spans(&batches[0])), [CONSENT]);
+    assert_eq!(session_spans(&batches[0]), [CONSENT]);
     let events = events(&records(&batches[2]));
     for event in ["app.started", "before.signing_in"] {
         assert!(!events.iter().any(|held| held == event), "{events:?}");
@@ -113,7 +122,7 @@ fn shell_046_what_is_held_goes_where_the_session_ends() {
         !events.iter().any(|event| event == "first.session"),
         "{events:?}"
     );
-    assert_eq!(names(&spans(&batches[0])), [CONSENT]);
+    assert_eq!(session_spans(&batches[0]), [CONSENT]);
 }
 
 #[test]

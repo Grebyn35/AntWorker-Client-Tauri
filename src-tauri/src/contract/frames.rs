@@ -127,6 +127,48 @@ pub enum Frame {
     WorkspaceUpdated(WorkspaceUpdatedFrame),
 }
 
+/// The event of each frame of [`Frame`], in the order of its variants.
+pub const EVENTS: [&str; 38] = [
+    "export.completed",
+    "export.failed",
+    "export.requested",
+    "file.deleted",
+    "file.uploaded",
+    "identity.added",
+    "identity.removed",
+    "invitation.cancelled",
+    "invitation.created",
+    "invitation.declined",
+    "invitation.received",
+    "invitation.revised",
+    "invitation.turned_down",
+    "invitation.updated",
+    "invitation.withdrawn",
+    "member.joined",
+    "member.left",
+    "member.removed",
+    "member.role_changed",
+    "member.updated",
+    "membership.created",
+    "recovery_codes.issued",
+    "second_factor.enabled",
+    "second_factor.removed",
+    "session.created",
+    "session.ended",
+    "stream.beat",
+    "stream.closed",
+    "stream.opened",
+    "superadmin.added",
+    "superadmin.removed",
+    "telemetry_consent.updated",
+    "terms.accepted",
+    "user.updated",
+    "user_file.deleted",
+    "user_file.uploaded",
+    "workspace.transferred",
+    "workspace.updated",
+];
+
 /// The schema `ExportCompletedFrame`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExportCompletedFrame {

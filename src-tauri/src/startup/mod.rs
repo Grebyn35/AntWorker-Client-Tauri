@@ -1,7 +1,7 @@
 //! The `startup` area's part of the shell: the session that the window asks for at its start, the
 //! answers to the general refusals of the session's tokens, which refresh the tokens and end the
-//! session (ADR-0034), the refresh of the tokens before their access token expires, and the answer
-//! to whether the person consents to the sending of their telemetry.
+//! session (ADR-0034), the refresh of the tokens before their access token expires, the stream, and
+//! the answer to whether the person consents to the sending of their telemetry.
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -9,6 +9,7 @@ mod answers;
 mod consent;
 mod fresh;
 mod session;
+mod stream;
 
 use std::sync::Arc;
 
@@ -31,9 +32,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 /// Starts the area, once the app is ready to open a window: the refresh of the session's tokens
-/// before their access token expires (STARTUP-011).
+/// before their access token expires (STARTUP-011), and the stream (STARTUP-013).
 pub fn start<R: Runtime>(app: &AppHandle<R>) {
     tauri::async_runtime::spawn(fresh::run(app.clone()));
+    tauri::async_runtime::spawn(stream::run(app.clone()));
 }
 
 /// The area's answers to the general refusals of the session's tokens, for the app `app`, which

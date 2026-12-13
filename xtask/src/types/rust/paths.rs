@@ -33,6 +33,14 @@ pub enum Frame {
         ));
     }
     text.push_str("}\n");
+    text.push_str(&format!(
+        "\n/// The event of each frame of [`Frame`], in the order of its variants.\npub const EVENTS: [&str; {}] = [\n",
+        frames.len()
+    ));
+    for frame in frames {
+        text.push_str(&format!("    \"{}\",\n", frame.event));
+    }
+    text.push_str("];\n");
     for frame in frames {
         let id = match frame.id {
             Id::Required => "    /// `id`.\n    pub id: Uuid,\n".to_owned(),

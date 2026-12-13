@@ -9,10 +9,12 @@ mod answer;
 mod answered;
 mod cleared;
 mod device_tokens;
+mod exchange;
 mod held;
 mod installation;
 mod session;
 mod store;
+mod stream;
 mod telemetry;
 mod tries;
 mod unanswered;
@@ -24,7 +26,6 @@ use std::sync::{Arc, OnceLock};
 use std::task::Poll;
 use std::time::{Duration, SystemTime};
 
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH};
 use reqwest::redirect::Policy;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
@@ -32,30 +33,29 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime, Url};
-use zeroize::Zeroizing;
 
 use super::answers::{Answers, Stamp};
 use super::device::Device;
 use super::failure::FailureKind;
 use super::log::Log;
 use super::telemetry::Telemetry;
+use crate::contract::FromObject;
 use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
-use crate::contract::{FromObject, Secret};
 
 pub use answer::Refusal;
 pub use session::{Ending, TimeLeft};
+pub use stream::{Next, Stream};
 
-use address::{is_loopback, method, url};
+use address::is_loopback;
 use answer::{Success, Unread};
-use cleared::ClearedBuffer;
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
 use installation::Installation;
 use session::Session;
 use store::Store;
 use tries::Keys;
-use unanswered::{NoAnswer, Unanswered, unanswered};
+use unanswered::{NoAnswer, Unanswered};
 
 /// The most bytes of the body of an answer that the sender reads into memory (SEC-18): an answer
 /// whose body is longer is no answer that the copy of the contract documents.
@@ -64,9 +64,6 @@ pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
 /// How long the sender waits for an answer, from the start of a request's first try to the end
 /// of the answer's body, before the request ends with no answer, and with no further try.
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
-
-/// The header that carries the key of a request of an operation that takes one (SHELL-038).
-const IDEMPOTENCY_KEY: HeaderName = HeaderName::from_static("idempotency-key");
 
 /// The area's settings in the build's settings, `plugins.shell`.
 #[derive(Debug, Deserialize)]
@@ -153,7 +150,7 @@ struct Sent<'a, T> {
     body: Body<'a>,
     parts: &'a Value,
     key: Option<&'a str>,
-    read: fn(&'static Operation, &answer::Answered) -> Result<T, Unread>,
+    read: fn(&'static Operation, answer::Answered) -> Result<T, Unread>,
 }
 
 /// What the body of a request that the sender sends is made of.
@@ -167,6 +164,8 @@ enum Body<'a> {
     },
     /// A batch of the shell's telemetry, as the bytes of its body.
     Batch(&'a [u8]),
+    /// No body, of a request that the shell sends of itself, such as the stream's open.
+    Empty,
 }
 
 /// How a request ended, and the stamp of the tokens whose access token its last try carried,
@@ -255,6 +254,17 @@ impl Sender {
         self.session.stamp()
     }
 
+    /// What tells of the stamp of the session's tokens that the sender keeps, where it keeps any,
+    /// at each change of them, from its value now on.
+    pub fn tokens(&self) -> tokio::sync::watch::Receiver<Option<Stamp>> {
+        self.session.stamps()
+    }
+
+    /// The stamp of the session's tokens that the sender keeps, where it keeps any.
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.session.stamp()
+    }
+
     /// What tells of the time that the access token of the session's tokens that the sender keeps
     /// has left, where an answer gave it, from its value now on (SHELL-053).
     pub fn time_left(&self) -> tokio::sync::watch::Receiver<Option<TimeLeft>> {
@@ -306,7 +316,7 @@ impl Sender {
             },
             parts: &parts,
             key: key.as_deref(),
-            read: answer::read,
+            read: |operation, answered| answer::read(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, carried) = self.answered(&sent, attempted, device, log).await;
@@ -347,12 +357,11 @@ impl Sender {
                 return (ended, stamp);
             };
             let (ended, traced, link, unconnected) = match exchanged {
-                Ok(answered) => (
-                    (sent.read)(operation, &answered),
-                    answer::trace_id(&answered.headers),
-                    answer::link(&answered.headers),
-                    false,
-                ),
+                Ok(answered) => {
+                    let traced = answer::trace_id(&answered.headers);
+                    let link = answer::link(&answered.headers);
+                    ((sent.read)(operation, answered), traced, link, false)
+                }
                 Err(NoAnswer::Unconnected) => (
                     Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Connect))),
                     None,
@@ -373,57 +382,6 @@ impl Sender {
             }
             tried += 1;
         }
-    }
-
-    /// Sends a try of the request `sent`, with its key as its `Idempotency-Key` where it has one,
-    /// and with `token` as its access token where it has one, and reads its answer's status, its
-    /// headers and at most [`ANSWER_BOUND`] bytes of its body. The try is [`NoAnswer::Unsent`]
-    /// where it can't be made: where the address can hold no path, the body can't be written as
-    /// JSON, or a header can't hold its value, as the access token, the window's `if_match` or
-    /// the key.
-    async fn exchange<T>(
-        &self,
-        sent: &Sent<'_, T>,
-        token: Option<&Secret>,
-    ) -> Result<answer::Answered, NoAnswer> {
-        let (operation, parts, key) = (sent.operation, sent.parts, sent.key);
-        let url = url(&self.address, operation, parts)?;
-        let body = match sent.body {
-            Body::Request { request, fields } => self.body(operation, request, parts, fields)?,
-            Body::Batch(batch) => Some(batch.to_vec()),
-        };
-        let mut request = self.client.request(method(operation.method), url);
-        if let (Some(media), Some(body)) = (operation.body.first(), body) {
-            request = request
-                .header(CONTENT_TYPE, HeaderValue::from_static(media))
-                .body(body);
-        }
-        if let Some(token) = token {
-            request = request.header(AUTHORIZATION, bearer(token)?);
-        }
-        if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
-            let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
-            request = request.header(IF_MATCH, etag);
-        }
-        if let Some(key) = key {
-            let key = HeaderValue::from_str(key).map_err(|error| FailureKind::of(&error))?;
-            request = request.header(IDEMPOTENCY_KEY, key);
-        }
-        let mut response = request.send().await.map_err(|error| unanswered(&error))?;
-        let mut body = ClearedBuffer::default();
-        let mut long = false;
-        while let Some(chunk) = response.chunk().await.map_err(|error| unanswered(&error))? {
-            if body.len() + chunk.len() > ANSWER_BOUND {
-                long = true;
-                break;
-            }
-            body.push(&chunk);
-        }
-        Ok(answer::Answered {
-            status: response.status().as_u16(),
-            headers: response.headers().clone(),
-            body: (!long).then(|| body.bytes()),
-        })
     }
 }
 
@@ -464,19 +422,6 @@ fn parts(request: &OperationRequest) -> Option<(&'static Operation, Value)> {
     let name = parts.get("operation").and_then(Value::as_str)?;
     let operation = OPERATIONS.iter().find(|operation| operation.name == name)?;
     Some((operation, parts))
-}
-
-/// The value of the header `Authorization` that carries `token` (SHELL-028), which marks itself
-/// as sensitive, so that no debug form of it prints the token. Its text is written into a buffer
-/// of its whole length, so that no growth of it leaves a copy of the token that nothing clears.
-fn bearer(token: &Secret) -> Result<HeaderValue, FailureKind> {
-    const BEARER: &str = "Bearer ";
-    let mut text = Zeroizing::new(String::with_capacity(BEARER.len() + token.text().len()));
-    text.push_str(BEARER);
-    text.push_str(token.text());
-    let mut value = HeaderValue::from_str(&text).map_err(|error| FailureKind::of(&error))?;
-    value.set_sensitive(true);
-    Ok(value)
 }
 
 /// Completes as `future` does, or with `None` once `deadline` has passed, whichever is first.

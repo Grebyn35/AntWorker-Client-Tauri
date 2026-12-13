@@ -234,6 +234,18 @@ impl Telemetry {
         });
     }
 
+    /// Tells the telemetry that the person of the tokens of `stamp` consents, where `consents` is
+    /// true, and that they don't otherwise, as a frame of the stream told `startup`, in place of
+    /// what it knew (SHELL-054).
+    pub fn told(&self, stamp: Stamp, consents: bool) {
+        let known = if consents {
+            Known::Given
+        } else {
+            Known::Withheld
+        };
+        self.change(|state| state.consent = Some((stamp, known)));
+    }
+
     /// Tells the telemetry that a batch sent for the tokens of `stamp` was refused with `code`
     /// (SHELL-050): the person doesn't consent where it is `client_telemetry.consent_required`,
     /// and the deployment doesn't offer the telemetry where it is `request.feature_disabled`.

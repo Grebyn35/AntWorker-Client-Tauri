@@ -25,6 +25,11 @@ pub const REFRESH_PATH: &str = "/v1/sessions/refresh";
 /// expires, and its wait once each such refresh has ended (STARTUP-011, STARTUP-012).
 pub const REFRESH_WAIT: Duration = Duration::from_secs(20);
 
+/// How long `startup`'s stream waits for a frame before its `stream.opened` has come, which the
+/// stand-in API's stream of an app that holds a session's tokens sends none of where the test sets
+/// no reply of the stream (STARTUP-015).
+pub const STREAM_FIRST_FRAME_WAIT: Duration = Duration::from_secs(45);
+
 /// The session's tokens as the store of secrets holds them.
 pub fn kept(access_token: &str, refresh_token: &str) -> String {
     json!({ "access_token": access_token, "refresh_token": refresh_token }).to_string()

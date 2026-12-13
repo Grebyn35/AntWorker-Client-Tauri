@@ -2,9 +2,12 @@
 //! that it took, and checks both against the copy of the contract (TEST-03, TEST-04). A reply that
 //! a test sets is checked when it is set, and a request when it comes: [`StandInApi::requests`],
 //! and the stand-in's end with its test, fail the test where a request is none that the copy
-//! takes, or none that the stand-in can read.
+//! takes, or none that the stand-in can read. It keeps the opens of the stream, which the shell
+//! sends by itself while it keeps a session's tokens, apart from the other requests
+//! ([`StandInApi::opens`]).
 
 mod copy;
+mod events;
 mod formats;
 mod request;
 #[cfg(test)]
@@ -19,6 +22,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+pub use events::Events;
 pub use request::Received;
 
 use crate::{try_for, wait_for};
@@ -42,6 +46,9 @@ pub struct Reply {
     checked: bool,
     /// Whether the stand-in holds the reply until the test releases it ([`StandInApi::release`]).
     held: bool,
+    /// The stream whose frames the stand-in sends after the reply's head, where the reply is the
+    /// stream's ([`Reply::events`]).
+    events: Option<Events>,
 }
 
 /// What the stand-in does after the first half of a reply's body, where it sends no more of it.
@@ -73,6 +80,7 @@ impl Reply {
             cut: None,
             checked: true,
             held: false,
+            events: None,
         }
     }
 
@@ -165,6 +173,16 @@ impl Reply {
         self
     }
 
+    /// The answer of 200 of the stream, `text/event-stream`, after whose head the stand-in sends
+    /// the frames that the test sends through `events`, and keeps the connection open until the
+    /// test ends `events` ([`Events::end`]).
+    #[must_use]
+    pub fn events(events: &Events) -> Self {
+        let mut reply = Self::of(200, "text/event-stream", Vec::new());
+        reply.events = Some(events.clone());
+        reply
+    }
+
     /// The reply with the header `name` of the value `value` beside its own.
     #[must_use]
     pub fn header(mut self, name: &str, value: &str) -> Self {
@@ -192,6 +210,7 @@ impl Reply {
             cut: None,
             checked: true,
             held: false,
+            events: None,
         }
     }
 }
@@ -242,6 +261,8 @@ struct State {
     replies: BTreeMap<String, Vec<Reply>>,
     /// Each request that came, in the order in which they came.
     received: Vec<Received>,
+    /// Each open of the stream that came, in the order in which they came.
+    opens: Vec<Received>,
     /// How many held replies the test has released that the stand-in hasn't sent yet.
     released: usize,
     /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
@@ -371,11 +392,44 @@ impl Drop for StandInApi {
     }
 }
 
-/// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says. A
-/// request that the copy takes is answered with the reply that the test set for its operation,
-/// and one that it doesn't, or of an operation that has none, with 501 and no body. Of a reply
-/// that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, it sends the head and the
-/// first half of the body. A connection
+/// Keeps `received`, an open of the stream apart from the other requests, and gives its reply: of a
+/// request that the copy takes, the reply that the test set for its operation, or where it set
+/// none, a stream that sends nothing for an open of the stream and 501 with no body otherwise, and
+/// 501 with no body of a request that the copy doesn't take, whose refusal it keeps.
+fn reply_to(received: Received, state: &Mutex<State>) -> Reply {
+    let checked = request::check(&received);
+    let is_open = checked.as_deref() == Ok(events::OPEN);
+    let mut state = locked(state);
+    if is_open {
+        state.opens.push(received);
+    } else {
+        state.received.push(received);
+    }
+    let reply = match checked {
+        Ok(operation) => state.replies.get_mut(&operation).and_then(|replies| {
+            if replies.len() > 1 {
+                Some(replies.remove(0))
+            } else {
+                replies.first().cloned()
+            }
+        }),
+        Err(why) => {
+            state.refused.push(why);
+            None
+        }
+    };
+    reply.unwrap_or_else(|| {
+        if is_open {
+            Reply::events(&Events::new())
+        } else {
+            Reply::empty(501)
+        }
+    })
+}
+
+/// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says, with the
+/// reply that [`reply_to`] gives. Of a reply that [`Reply::stalled_in_body`] or
+/// [`Reply::closed_in_body`] gives, it sends the head and the first half of the body. A connection
 /// that ends or fails before its first byte holds no request, and one whose bytes are no whole
 /// request of HTTP/1.1 that [`request::read`] reads is refused, and answered with nothing.
 fn answer(mut stream: TcpStream, state: &Mutex<State>) {
@@ -388,25 +442,7 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
             .push("bytes that are no whole request of HTTP/1.1".to_owned());
         return;
     };
-    let checked = request::check(&received);
-    let reply = {
-        let mut state = locked(state);
-        state.received.push(received);
-        match checked {
-            Ok(operation) => state.replies.get_mut(&operation).and_then(|replies| {
-                if replies.len() > 1 {
-                    Some(replies.remove(0))
-                } else {
-                    replies.first().cloned()
-                }
-            }),
-            Err(why) => {
-                state.refused.push(why);
-                None
-            }
-        }
-    };
-    let reply = reply.unwrap_or_else(|| Reply::empty(501));
+    let reply = reply_to(received, state);
     if reply.held {
         // A held reply that the test doesn't release within the bound is never sent, and the
         // stand-in closes the connection.
@@ -419,6 +455,10 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         }
     }
     if reply.closed {
+        return;
+    }
+    if let Some(events) = &reply.events {
+        events::send(&mut stream, &reply, events);
         return;
     }
     if reply.silent {

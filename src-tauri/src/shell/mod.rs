@@ -38,7 +38,7 @@ pub use answers::{Answer, Answers, Asked, Stamp};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
-pub use sender::{ANSWER_BOUND, Ending, OperationAnswer, SendFailure, TimeLeft};
+pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Stream, TimeLeft};
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
 
@@ -101,6 +101,43 @@ pub async fn session<R: Runtime>(app: &AppHandle<R>) -> Option<Stamp> {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     app.state::<Sender>().session(&device, &log).await
+}
+
+/// Opens the stream through the app's sender, with `last_id` as its `Last-Event-ID` where it is
+/// given (STARTUP-013), and gives the stream, whose frames its reader reads (STARTUP-014).
+///
+/// # Errors
+///
+/// Fails as [`SendFailure`] says.
+pub async fn open_stream<R: Runtime>(
+    app: &AppHandle<R>,
+    last_id: Option<&str>,
+) -> Result<Stream, SendFailure> {
+    let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
+    app.state::<Sender>()
+        .open_stream(last_id, &device, &log)
+        .await
+}
+
+/// What tells of the stamp of the session's tokens that the app's sender keeps, where it keeps
+/// any, at each change of them, from its value now on.
+pub fn tokens<R: Runtime>(app: &AppHandle<R>) -> watch::Receiver<Option<Stamp>> {
+    app.state::<Sender>().tokens()
+}
+
+/// Tells the app's telemetry that the person of the session's tokens that the sender keeps
+/// consents to its sending, where `consents` is true, and that they don't otherwise, as a frame
+/// of the stream told `startup` (SHELL-054). Where the sender keeps no tokens, it tells nothing.
+pub fn consented<R: Runtime>(app: &AppHandle<R>, consents: bool) {
+    if let Some(stamp) = app.state::<Sender>().stamp() {
+        app.state::<Arc<Telemetry>>().told(stamp, consents);
+    }
+}
+
+/// Gives the log the line `event`, at `warn`, with `values` (CODE-15).
+pub fn log_warn<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &str)]) {
+    app.state::<Arc<Log>>().warn(event, values);
 }
 
 /// What tells of the time that the access token of the session's tokens that the app's sender

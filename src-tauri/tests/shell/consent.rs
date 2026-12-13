@@ -1,14 +1,14 @@
 //! When the shell asks whether the person consents to the sending of their telemetry
-//! (SHELL-049).
+//! (SHELL-049), and what it holds of a consent that `startup` tells it (SHELL-054).
 
 use serde_json::{Value, json};
-use test_support::{Received, Reply};
+use test_support::{Events, Received, Reply};
 
 use crate::support::telemetry::{
     CONSENT, SEND_EVERY, consent, path, read_capabilities, started_with_a_session, taking,
 };
 use crate::support::{
-    CURRENT, REFRESH, Started, expired, refused, renewed, session, signed_in, started,
+    CURRENT, REFRESH, Started, expired, refused, renewed, session, signed_in, started, wait_for,
 };
 
 /// The reads of the consent that the stand-in took.
@@ -157,4 +157,44 @@ fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothin
     );
     assert_eq!(consent_reads(&started).len(), 2);
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
+}
+
+#[test]
+fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_way() {
+    let started = started_with_a_session();
+    let events = Events::new();
+    started
+        .api
+        .reply("GET /v1/users/me/events", Reply::events(&events));
+    started.api.reply(CONSENT, consent(true).held());
+    taking(&started);
+    let frames = started.messages("frame");
+    read_capabilities(&started, Some(true));
+    wait_for("the shell asks for the consent", || {
+        (!consent_reads(&started).is_empty()).then_some(())
+    });
+    assert_eq!(started.api.wait_for_opens(1).len(), 1);
+
+    events.frame(
+        "telemetry_consent.updated",
+        Some("0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8"),
+        &json!({ "consented": false }),
+    );
+    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    started.api.release();
+
+    // The answer that came after the frame tells the shell nothing: it sends nothing.
+    assert_eq!(
+        started.wait_for_line("telemetry.consent")["consent"],
+        "given"
+    );
+    events.frame("stream.beat", None, &json!({}));
+    wait_for("the beat reaches the window", || frames.try_recv().ok());
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
+    events.frame(
+        "telemetry_consent.updated",
+        Some("1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9"),
+        &json!({ "consented": true }),
+    );
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
 }

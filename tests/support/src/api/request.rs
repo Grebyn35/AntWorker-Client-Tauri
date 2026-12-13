@@ -266,7 +266,8 @@ fn followed_schema(schema: &Value) -> &Value {
 /// Checks `reply`, which a test sets for `operation`, against the copy: its status is one that
 /// the copy documents for the operation, and its body is of a media type that the copy documents
 /// for that status, and is what that media type's schema describes, or none where the copy
-/// documents none. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
+/// documents none. The body of a reply of [`Reply::events`] is the stream's frames, each of which
+/// is checked as the test sends it. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
 /// and one that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, isn't checked.
 ///
 /// # Panics
@@ -295,6 +296,11 @@ pub fn check_reply(operation: &str, reply: &Reply) {
     let media = reply.media();
     match (content, media) {
         (None, None) if reply.body.is_empty() => {}
+        // The stream's frames are checked as the test sends them ([`super::Events::frame`]).
+        (Some(content), Some(media)) if reply.events.is_some() => assert!(
+            content.contains_key(media),
+            "the copy documents no stream of `{media}` for {operation}"
+        ),
         (Some(content), Some(media)) => {
             let schema = content
                 .get(media)

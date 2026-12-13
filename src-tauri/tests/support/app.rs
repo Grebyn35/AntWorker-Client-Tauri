@@ -16,7 +16,7 @@ use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
 use super::apart::Apart;
-use super::session::REFRESH_WAIT;
+use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
 /// The address that the window's own page has on this system, which is where Tauri takes a
 /// command from as the window's.
@@ -315,8 +315,9 @@ impl Started {
 
     /// Sends the shell `request` from a thread of its own, as [`Started::send`] does, moves the
     /// clock past each of the `waits` waits that the shell begins between its tries, and gives the
-    /// answer, or the failure, with the length of each wait. A wait of [`REFRESH_WAIT`] is none of
-    /// them, but `startup`'s, which a session's time left begins.
+    /// answer, or the failure, with the length of each wait. A wait of [`REFRESH_WAIT`] or of
+    /// [`STREAM_FIRST_FRAME_WAIT`] is none of them, but `startup`'s, which a session's time left, or
+    /// its stream, begins.
     ///
     /// # Panics
     ///
@@ -332,11 +333,10 @@ impl Started {
         let mut lengths = Vec::new();
         for _ in 0..waits {
             // The request's 30 seconds are one wait, and a wait between tries the second.
-            let length = self
-                .device
-                .wait_until_shell_is_in_waits_but(2, REFRESH_WAIT);
+            let startups = [REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT];
+            let length = self.device.wait_until_shell_is_in_waits_but(2, &startups);
             lengths.push(length);
-            self.device.pass_the_last_wait_but(REFRESH_WAIT);
+            self.device.pass_the_last_wait_but(&startups);
         }
         (joined("the request ends", sent), lengths)
     }
