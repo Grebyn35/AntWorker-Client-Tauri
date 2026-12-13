@@ -20,7 +20,7 @@ The window's components stand on the parts that the kit names: HeroUI's, whose b
 The window's code and the shell deal with each other in two ways, both through one module of the window, the bridge (ARCH-01):
 
 - **A command.** The window asks the shell to do something, and gets an answer or a failure: to send an operation of the contract, to fetch a picture that the API serves, such as an avatar, to start a provider's sign-in, to let the person pick a file. A command has a name, a typed input and a typed answer.
-- **A message.** The shell tells the window what happened, unasked: a frame of the stream arrived, the session ended, an update is ready.
+- **A message.** The shell tells the window what happened, unasked: a frame of the stream arrived, the session ended, the account owes a step, a feature of the deployment is off, an update is ready.
 
 ARCH-02 says what the window asks of the network, SEC-04 how it is granted a command, and SEC-02 what no answer and no message carries. The build's settings name no pattern for what passes between the halves, so they keep Tauri's default, and not the isolation pattern that Tauri's page `concept/Inter-Process Communication/isolation.md` describes, in which a page of the app's own checks the window's messages: the shell grants each command by its name (SEC-04), and parses what the window sends it (SEC-09), as ADR-0026 says.
 
