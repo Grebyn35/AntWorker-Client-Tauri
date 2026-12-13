@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::held::{self, Line, Series, Span, Taken};
+use super::held::{self, Line, Series, Span, Taken, hex};
 use super::names::{
     ERROR_TYPE, METHOD, REQUEST, REQUEST_DURATION, RESEND_COUNT, STATUS_CODE, URL_TEMPLATE,
 };
@@ -123,8 +123,8 @@ fn span(span: &Span) -> Value {
         .map(|link| json!({ "traceId": link.trace_id, "spanId": link.span_id }))
         .collect();
     let mut span = json!({
-        "traceId": hex(&span.trace_id),
-        "spanId": hex(&span.span_id),
+        "traceId": hex(&span.ids.trace_id),
+        "spanId": hex(&span.ids.span_id),
         "name": request.operation.name,
         "kind": REQUEST.kind,
         "startTimeUnixNano": nanos(request.start),
@@ -166,7 +166,8 @@ fn point(series: &Series, histogram: &held::Histogram, taken: &Taken) -> Value {
 }
 
 /// The record of a line of the log: its time, its level as a severity, its event as its event's
-/// name and its body, and the half that wrote it and its values as its attributes.
+/// name and its body, the half that wrote it and its values as its attributes, and the IDs of the
+/// span of the try that it is about, where it is about one.
 fn line(line: &Line) -> Value {
     let severity = match line.level {
         Level::Info => 9,
@@ -180,14 +181,19 @@ fn line(line: &Line) -> Value {
                 .map(|(name, value)| attribute(name, text(value))),
         )
         .collect();
-    json!({
+    let mut record = json!({
         "timeUnixNano": nanos(line.time),
         "severityNumber": severity,
         "severityText": line.level.name(),
         "eventName": line.event,
         "body": text(&line.event),
         "attributes": attributes,
-    })
+    });
+    if let Some(span) = line.span {
+        record["traceId"] = json!(hex(&span.trace_id));
+        record["spanId"] = json!(hex(&span.span_id));
+    }
+    record
 }
 
 /// The attributes of `attributes` whose names `names` lists, as the list of a span or a metric
@@ -213,11 +219,6 @@ fn text(text: &str) -> Value {
 /// The value of an integer, which the protocol writes as a decimal text.
 fn integer(number: u64) -> Value {
     json!({ "intValue": number.to_string() })
-}
-
-/// `bytes` in hexadecimal digits of small letters.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The nanoseconds of `time` since the start of 1970, as a decimal text, or `0` for a time before

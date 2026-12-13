@@ -22,7 +22,7 @@ use time::OffsetDateTime;
 use super::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
-use super::telemetry::Telemetry;
+use super::telemetry::{Ids, Telemetry};
 
 /// The name of the log file, in the directory of the app's logs.
 pub const LOG_FILE: &str = "app.log";
@@ -161,6 +161,15 @@ impl Log {
         let now = self.device.now();
         self.telemetry.line(now, level, half, event, values);
         self.queue(line_of(now, level, half, event, values));
+    }
+
+    /// Writes a line of the shell's about the try whose span's IDs are `span`, which says that
+    /// `event` happened, at `level`, with `values`, and tells the telemetry of it with those IDs
+    /// (SHELL-051).
+    pub fn write_in(&self, span: Ids, level: Level, event: &str, values: &[(&str, &str)]) {
+        let now = self.device.now();
+        self.telemetry.line_of_try(span, now, level, event, values);
+        self.queue(line_of(now, level, "shell", event, values));
     }
 
     /// Writes a line of the shell's, which says that `event` happened, at `level`, with `values`,

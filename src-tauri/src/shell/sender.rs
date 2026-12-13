@@ -54,6 +54,7 @@ use held::DeviceFields;
 use installation::Installation;
 use session::Session;
 use store::Store;
+use telemetry::Traced;
 use tries::Keys;
 use unanswered::{NoAnswer, Unanswered};
 
@@ -349,12 +350,18 @@ impl Sender {
                 .flatten();
             let token = carried.as_ref().map(|(token, _)| token);
             let stamp = carried.as_ref().map(|(_, stamp)| *stamp);
+            let begun = (!matches!(sent.body, Body::Batch(_)))
+                .then(|| self.telemetry.begin())
+                .flatten();
+            let span = begun.map(|(ids, _)| ids);
+            let traceparent = begun.and_then(|(ids, sending)| sending.then(|| ids.traceparent()));
             let started = device.now();
-            let Some(exchanged) = within(self.exchange(sent, token), deadline.as_mut()).await
-            else {
+            let exchange = self.exchange(sent, token, traceparent.as_deref());
+            let Some(exchanged) = within(exchange, deadline.as_mut()).await else {
                 let ended = Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Waited)));
-                answer::log(log, sent, tried, &ended, None);
-                self.tried(sent, (started, device.now()), tried, &ended, None);
+                answer::log(log, sent, tried, &ended, None, span);
+                let traced = Traced { span, link: None };
+                self.tried(sent, (started, device.now()), tried, &ended, traced);
                 return (ended, stamp);
             };
             let (ended, traced, link, unconnected) = match exchanged {
@@ -372,8 +379,9 @@ impl Sender {
                 Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, None, false),
                 Err(NoAnswer::Unsent(kind)) => (Err(Unread::Unsent(kind)), None, None, false),
             };
-            answer::log(log, sent, tried, &ended, traced.as_deref());
-            self.tried(sent, (started, device.now()), tried, &ended, link);
+            answer::log(log, sent, tried, &ended, traced.as_deref(), span);
+            let traced = Traced { span, link };
+            self.tried(sent, (started, device.now()), tried, &ended, traced);
             let Some(wait) = tries::again(operation, &ended, unconnected, tried, device.as_ref())
             else {
                 return (ended, stamp);

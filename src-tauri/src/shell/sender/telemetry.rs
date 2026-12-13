@@ -14,10 +14,17 @@ use crate::contract::requests::AnswerBody;
 use crate::contract::{Fields, Json, from_json};
 use crate::shell::device::Device;
 use crate::shell::log::Log;
-use crate::shell::telemetry::{Ended, Link, Request};
+use crate::shell::telemetry::{Ended, Ids, Link, Request};
 
 /// The media type of a batch's body, and of the body of its answer.
 const JSON: &str = "application/json";
+
+/// What a try's span holds of its trace: its IDs, where the try is a span, and the trace context
+/// that the try's answer gave, where it gave one.
+pub struct Traced {
+    pub span: Option<Ids>,
+    pub link: Option<Link>,
+}
 
 /// The answer to a batch that the API took.
 pub struct Taken {
@@ -59,19 +66,19 @@ impl Sender {
     }
 
     /// Tells the telemetry of the try of `sent` whose number among the request's tries is
-    /// `tried`, from the start to the end of `times`, which ended as `ended`, and whose answer
-    /// gave the trace context `link`, where `sent` is no batch of the telemetry (SHELL-047).
+    /// `tried`, from the start to the end of `times`, which ended as `ended`, where `traced` gives
+    /// the IDs of its span, as it gives none of a batch of the telemetry (SHELL-047).
     pub(super) fn tried<T: Success>(
         &self,
         sent: &Sent<'_, T>,
         (start, end): (SystemTime, SystemTime),
         tried: u32,
         ended: &Result<T, Unread>,
-        link: Option<Link>,
+        traced: Traced,
     ) {
-        if matches!(sent.body, Body::Batch(_)) {
+        let Some(ids) = traced.span else {
             return;
-        }
+        };
         let operation = sent.operation;
         let ended = match ended {
             Ok(answer) => Ended::Succeeded(answer.status()),
@@ -86,14 +93,17 @@ impl Sender {
             Err(Unread::Undocumented(status)) => Ended::Undocumented(*status),
             Err(Unread::NoAnswer(_) | Unread::Unsent(_)) => Ended::NoAnswer,
         };
-        self.telemetry.request(Request {
-            operation,
-            start,
-            end,
-            tried,
-            ended,
-            link,
-        });
+        self.telemetry.request(
+            ids,
+            Request {
+                operation,
+                start,
+                end,
+                tried,
+                ended,
+                link: traced.link,
+            },
+        );
     }
 
     /// Tells the telemetry whether the deployment offers the clients' telemetry, where `answered`

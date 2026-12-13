@@ -88,6 +88,18 @@ fn shell_047_each_try_is_a_span_of_its_operation_with_its_attributes_and_link() 
 }
 
 #[test]
+fn shell_047_a_span_whose_answer_names_its_own_trace_links_to_nothing() {
+    let started = sending();
+    let continued = Reply::json(200, &session()).continuing();
+    started.api.reply(CURRENT, continued);
+    started.send(current()).expect("the session is read");
+
+    let span = span_named(&spans_sent(&started), CURRENT);
+
+    assert_eq!(span["links"], json!([]), "{span}");
+}
+
+#[test]
 fn shell_047_the_template_is_the_operations_path_with_no_id() {
     let started = sending();
     let request = json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } });

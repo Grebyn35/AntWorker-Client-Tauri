@@ -13,7 +13,7 @@ use crate::contract::schemas::Problem;
 use crate::contract::{self, requests};
 use crate::shell::failure::FailureKind;
 use crate::shell::log::{Level, Log};
-use crate::shell::telemetry::Link;
+use crate::shell::telemetry::{Ids, Link};
 
 /// The media type of a problem.
 const PROBLEM: &str = "application/problem+json";
@@ -294,23 +294,23 @@ pub fn link(headers: &HeaderMap) -> Option<Link> {
 /// make the try (SHELL-026). Each names the operation
 /// and the try, and one about an answer its status, and the trace ID that the answer gave, where
 /// it gave one: a refusal's problem's, and otherwise `traced`, which the answer's `Server-Timing`
-/// gave ([`trace_id`]) (CODE-21). The shell holds the line for its telemetry, but none of a try
-/// of a batch of its telemetry (SHELL-046).
+/// gave ([`trace_id`]) (CODE-21). The shell holds the line for its telemetry, with the IDs of
+/// the try's span where `span` gives them (SHELL-051), but none of a try of a batch of its
+/// telemetry (SHELL-046).
 pub fn log<T: Success>(
     log: &Log,
     sent: &Sent<'_, T>,
     tried: u32,
     ended: &Result<T, Unread>,
     traced: Option<&str>,
+    span: Option<Ids>,
 ) {
     let operation = sent.operation;
     let held = !matches!(sent.body, Body::Batch(_));
-    let write = |level, event, values: &[(&str, &str)]| {
-        if held {
-            log.write(level, "shell", event, values);
-        } else {
-            log.write_unheld(level, event, values);
-        }
+    let write = |level, event, values: &[(&str, &str)]| match (held, span) {
+        (true, Some(span)) => log.write_in(span, level, event, values),
+        (true, None) => log.write(level, "shell", event, values),
+        (false, _) => log.write_unheld(level, event, values),
     };
     let tried = tried.to_string();
     let (status, trace_id) = match ended {

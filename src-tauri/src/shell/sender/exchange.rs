@@ -19,9 +19,13 @@ const LAST_EVENT_ID: HeaderName = HeaderName::from_static("last-event-id");
 /// The header that carries the key of a request of an operation that takes one (SHELL-038).
 const IDEMPOTENCY_KEY: HeaderName = HeaderName::from_static("idempotency-key");
 
+/// The header that carries the trace context of a try's span (SHELL-056).
+const TRACEPARENT: HeaderName = HeaderName::from_static("traceparent");
+
 impl Sender {
     /// Sends a try of the request `sent`, with its key as its `Idempotency-Key` where it has one,
-    /// and with `token` as its access token where it has one, and reads its answer's status, its
+    /// with `token` as its access token where it has one, and with `traceparent` as its
+    /// `traceparent` where it has one (SHELL-056), and reads its answer's status, its
     /// headers and at most [`ANSWER_BOUND`] bytes of its body, but for the stream's open, whose
     /// connection it gives where the answer's status opens the stream ([`stream::is_open`]). The
     /// try is [`NoAnswer::Unsent`] where it can't be made: where the address can hold no path, the
@@ -31,6 +35,7 @@ impl Sender {
         &self,
         sent: &Sent<'_, T>,
         token: Option<&Secret>,
+        traceparent: Option<&str>,
     ) -> Result<answer::Answered, NoAnswer> {
         let (operation, parts, key) = (sent.operation, sent.parts, sent.key);
         let url = url(&self.address, operation, parts)?;
@@ -55,6 +60,11 @@ impl Sender {
         if let Some(key) = key {
             let key = HeaderValue::from_str(key).map_err(|error| FailureKind::of(&error))?;
             request = request.header(IDEMPOTENCY_KEY, key);
+        }
+        if let Some(traceparent) = traceparent {
+            let traceparent =
+                HeaderValue::from_str(traceparent).map_err(|error| FailureKind::of(&error))?;
+            request = request.header(TRACEPARENT, traceparent);
         }
         if let Some(id) = parts.get("last_event_id").and_then(Value::as_str) {
             let id = HeaderValue::from_str(id).map_err(|error| FailureKind::of(&error))?;

@@ -12,6 +12,7 @@ mod formats;
 mod request;
 #[cfg(test)]
 mod tests;
+mod trace;
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -26,6 +27,7 @@ pub use events::Events;
 pub use request::Received;
 
 use crate::{try_for, wait_for};
+use trace::traced;
 
 /// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,
 /// unless the test gives the problem another ([`Reply::problem`]).
@@ -49,6 +51,8 @@ pub struct Reply {
     /// The stream whose frames the stand-in sends after the reply's head, where the reply is the
     /// stream's ([`Reply::events`]).
     events: Option<Events>,
+    /// Whether the reply continues the trace of the request's `traceparent` ([`Reply::continuing`]).
+    continues: bool,
 }
 
 /// What the stand-in does after the first half of a reply's body, where it sends no more of it.
@@ -72,15 +76,8 @@ impl Reply {
     #[must_use]
     pub fn empty(status: u16) -> Self {
         Self {
-            status,
             headers: traced(),
-            body: Vec::new(),
-            silent: false,
-            closed: false,
-            cut: None,
-            checked: true,
-            held: false,
-            events: None,
+            ..Self::of(status, "", Vec::new())
         }
     }
 
@@ -166,6 +163,17 @@ impl Reply {
         Self { held: true, ..self }
     }
 
+    /// The reply, whose `Server-Timing` continues the trace of the request's `traceparent`, where
+    /// it carried one whose trace ID is 32 digits of hexadecimal in small letters, as the copy says
+    /// that the API continues a valid one, and is the reply's own otherwise.
+    #[must_use]
+    pub fn continuing(self) -> Self {
+        Self {
+            continues: true,
+            ..self
+        }
+    }
+
     /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
     #[must_use]
     pub fn untraced(mut self) -> Self {
@@ -211,6 +219,7 @@ impl Reply {
             checked: true,
             held: false,
             events: None,
+            continues: false,
         }
     }
 }
@@ -228,21 +237,6 @@ pub fn problem_body(status: u16, code: &str) -> Value {
         "detail": "A detail.",
         "trace_id": TRACE_ID,
     })
-}
-
-/// The headers that a reply starts with, as the copy documents them on every answer: the date,
-/// and the trace context, as `trace;desc=<traceparent>`, whose trace ID is [`TRACE_ID`].
-fn traced() -> Vec<(String, String)> {
-    vec![
-        (
-            "Date".to_owned(),
-            "Fri, 11 Dec 2026 10:00:00 GMT".to_owned(),
-        ),
-        (
-            "Server-Timing".to_owned(),
-            format!("trace;desc=00-{TRACE_ID}-00f067aa0ba902b7-01"),
-        ),
-    ]
 }
 
 /// How long the stand-in holds a reply that the test doesn't release ([`Reply::held`]).
@@ -442,7 +436,11 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
             .push("bytes that are no whole request of HTTP/1.1".to_owned());
         return;
     };
-    let reply = reply_to(received, state);
+    let traceparent = received.header("traceparent").map(str::to_owned);
+    let mut reply = reply_to(received, state);
+    if reply.continues {
+        trace::continue_in(&mut reply.headers, traceparent.as_deref());
+    }
     if reply.held {
         // A held reply that the test doesn't release within the bound is never sent, and the
         // stand-in closes the connection.

@@ -19,7 +19,7 @@ use super::lock::Held as _;
 use super::log::Level;
 
 pub use consent::{Consent, Consents};
-pub use held::{Ended, Link, Request};
+pub use held::{Ended, Ids, Link, Request};
 pub use otlp::Resource;
 pub use sending::run;
 
@@ -186,35 +186,64 @@ impl Telemetry {
         event: &str,
         values: &[(&str, &str)],
     ) {
+        self.hold(|| Line::of(time, level, half, event, values));
+    }
+
+    /// Holds the shell's line of the log about the try whose span's IDs are `span`, as
+    /// [`Telemetry::line`] holds a line, with those IDs (SHELL-051).
+    pub fn line_of_try(
+        &self,
+        span: Ids,
+        time: SystemTime,
+        level: Level,
+        event: &str,
+        values: &[(&str, &str)],
+    ) {
+        self.hold(|| Line {
+            span: Some(span),
+            ..Line::of(time, level, "shell", event, values)
+        });
+    }
+
+    /// Holds the line that `line` makes, where the shell holds what is recorded.
+    fn hold(&self, line: impl FnOnce() -> Line) {
         let mut state = self.state();
         if state.holds() {
-            state.held.line(Line {
-                time,
-                level,
-                half: half.to_owned(),
-                event: event.to_owned(),
-                values: values
-                    .iter()
-                    .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-                    .collect(),
-            });
+            state.held.line(line());
         }
     }
 
-    /// Holds the span of `request`, and its measure, where the shell holds what is recorded, and
-    /// the system's generator of random numbers gives the span's IDs.
-    pub fn request(&self, request: Request) {
-        let (mut trace_id, mut span_id) = ([0; 16], [0; 8]);
-        if getrandom::fill(&mut trace_id).is_err() || getrandom::fill(&mut span_id).is_err() {
-            return;
+    /// The IDs of the span of a try that begins now, from the system's generator of random
+    /// numbers, and whether the shell may send what it holds now (SHELL-048), so that the try
+    /// carries the span's `traceparent` (SHELL-056). `None` where the generator gives none, and
+    /// the try is then no span.
+    pub fn begin(&self) -> Option<(Ids, bool)> {
+        let mut ids = Ids {
+            trace_id: [0; 16],
+            span_id: [0; 8],
+        };
+        if getrandom::fill(&mut ids.trace_id).is_err() || getrandom::fill(&mut ids.span_id).is_err()
+        {
+            return None;
+        }
+        Some((ids, self.state().sending().is_some()))
+    }
+
+    /// Holds the span of `request`, of the IDs `ids`, and its measure, where the shell holds what
+    /// is recorded. The span links to the trace context of the try's answer where that names
+    /// another trace than the span's (SHELL-047).
+    pub fn request(&self, ids: Ids, mut request: Request) {
+        let own = held::hex(&ids.trace_id);
+        if request
+            .link
+            .as_ref()
+            .is_some_and(|link| link.trace_id == own)
+        {
+            request.link = None;
         }
         let mut state = self.state();
         if state.holds() {
-            state.held.request(Span {
-                trace_id,
-                span_id,
-                request,
-            });
+            state.held.request(Span { ids, request });
         }
     }
 

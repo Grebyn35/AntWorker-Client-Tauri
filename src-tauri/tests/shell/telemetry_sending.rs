@@ -8,7 +8,7 @@ use test_support::Reply;
 
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, integer, metric,
-    path, points, read_capabilities, records, resource, sending, sent, text,
+    path, points, read_capabilities, records, resource, sending, sent, spans, text,
 };
 use crate::support::{
     CURRENT, REFRESH, Started, app, expired, joined, refused, renewed, send_in, send_line, session,
@@ -117,6 +117,40 @@ fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values()
     );
     assert_eq!(attributes(failed[0])["half"], text("window"));
     assert_eq!(attributes(failed[0])["kind"], text("Io"));
+}
+
+#[test]
+fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_record_holds_any() {
+    let started = sending();
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    started.send(current()).expect("the session is read");
+
+    let batches = sent(&started, 3);
+
+    let ids = |item: &Value| (item["traceId"].clone(), item["spanId"].clone());
+    let spans: Vec<(Value, Value)> = spans(&batches[0]).iter().map(ids).collect();
+    let records = records(&batches[2]);
+    let about_tries: Vec<&Value> = records
+        .iter()
+        .filter(|record| attributes(record).contains_key("try"))
+        .collect();
+    let operations: Vec<Value> = about_tries
+        .iter()
+        .map(|record| attributes(record)["operation"].clone())
+        .collect();
+    assert!(operations.contains(&text(CURRENT)), "{operations:?}");
+    for record in &about_tries {
+        assert!(spans.contains(&ids(record)), "{record}");
+    }
+    let others = records.len() - about_tries.len();
+    assert!(others > 0);
+    for record in records
+        .iter()
+        .filter(|record| !about_tries.contains(record))
+    {
+        assert_eq!(record.get("traceId"), None, "{record}");
+        assert_eq!(record.get("spanId"), None, "{record}");
+    }
 }
 
 #[test]

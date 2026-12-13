@@ -33,7 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
-- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`, or `traceparent` (ADR-0036). The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
+- **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. A request carries a `traceparent` where SHELL-056 says (ADR-0036). The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
 
 Some general refusals are answered by the shell, or by one area, before the code that sent the request learns of them (UI-06).
 

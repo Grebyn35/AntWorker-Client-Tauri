@@ -27,6 +27,48 @@ pub struct Line {
     pub half: String,
     pub event: String,
     pub values: Vec<(String, String)>,
+    /// The IDs of the span of the try that the line is about, where it is about one (SHELL-051).
+    pub span: Option<Ids>,
+}
+
+impl Line {
+    /// The line of `half`, at `time` and `level`, which says that `event` happened, with `values`,
+    /// and is about no try.
+    pub fn of(
+        time: SystemTime,
+        level: Level,
+        half: &str,
+        event: &str,
+        values: &[(&str, &str)],
+    ) -> Self {
+        Self {
+            time,
+            level,
+            half: half.to_owned(),
+            event: event.to_owned(),
+            values: values
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
+            span: None,
+        }
+    }
+}
+
+/// The IDs of a try's span: its trace ID, of 16 bytes, and its span's ID, of 8.
+#[derive(Clone, Copy)]
+pub struct Ids {
+    pub trace_id: [u8; 16],
+    pub span_id: [u8; 8],
+}
+
+impl Ids {
+    /// The span's `traceparent`, of the version `00` of the trace context of the World Wide Web
+    /// Consortium (W3C), with the flags `01`, which say that the client may have recorded the
+    /// span (SHELL-056).
+    pub fn traceparent(&self) -> String {
+        format!("00-{}-{}-01", hex(&self.trace_id), hex(&self.span_id))
+    }
 }
 
 /// The trace context of a try's answer, which its `Server-Timing` gave: its trace ID, of 32 digits
@@ -86,8 +128,7 @@ pub struct Request {
 
 /// The span of a try, with its IDs.
 pub struct Span {
-    pub trace_id: [u8; 16],
-    pub span_id: [u8; 8],
+    pub ids: Ids,
     pub request: Request,
 }
 
@@ -215,6 +256,11 @@ impl Held {
             dropped: held.dropped,
         }
     }
+}
+
+/// `bytes` in hexadecimal digits of small letters.
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The name of `method`, as a request carries it.

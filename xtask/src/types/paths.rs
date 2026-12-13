@@ -72,8 +72,8 @@ pub const IF_MATCH: &str = "If-Match";
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
 /// The headers of a request that the window's request ([`Operation::window`]) doesn't hold,
-/// beside [`IF_MATCH`]: the key of an action, which the sender makes ([`IDEMPOTENCY_KEY`]),
-/// `traceparent` and `If-None-Match`.
+/// beside [`IF_MATCH`]: the key of an action ([`IDEMPOTENCY_KEY`]) and the trace context of a try,
+/// `traceparent`, which the sender makes, and `If-None-Match`, which no request carries.
 pub const SENDERS_HEADERS: [&str; 3] = [IDEMPOTENCY_KEY, "traceparent", "If-None-Match"];
 
 /// An operation of the copy.

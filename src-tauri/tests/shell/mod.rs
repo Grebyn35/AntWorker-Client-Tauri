@@ -22,6 +22,7 @@ mod telemetry_held;
 mod telemetry_sending;
 mod time_left;
 mod told;
+mod traceparent;
 mod tries;
 mod unsent;
 mod update;
