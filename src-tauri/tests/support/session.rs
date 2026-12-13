@@ -124,7 +124,8 @@ pub fn authorization_of_a_users_request(started: &Started) -> Option<String> {
     authorization(started)
 }
 
-/// Each request that the API took, as its path and its `Authorization`, in their order.
+/// Each request that the API took, other than an open of the stream, as its path and its
+/// `Authorization`, in their order.
 pub fn sent(started: &Started) -> Vec<(String, Option<String>)> {
     started
         .api

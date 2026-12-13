@@ -169,8 +169,9 @@ pub enum Method {
 /// Reads each frame: each schema that `components.schemas.Frame.oneOf` refers to, by a member of
 /// no other key but `$ref` and those that [`model::known`] passes over, where `Frame` holds no
 /// other key but a `description`, an object of `event`, the one value of the schema's `x-event`,
-/// `data`, a text whose `contentSchema` is an object of `data`, a reference to the payload's
-/// schema, and `trace_id`, a text or `null`, and `id`, a UUID, where it has one.
+/// `data`, a text whose `contentMediaType` is `application/json` and whose `contentSchema` is an
+/// object of `data`, a reference to the payload's schema, and `trace_id`, a text or `null`, and
+/// `id`, a UUID, where it has one.
 ///
 /// # Errors
 ///
@@ -229,7 +230,7 @@ fn frame(schemas: &Map<String, Value>, name: &str) -> Result<Frame, Unread> {
     let unread = || {
         Unread::at(
             &at,
-            "is no frame of `event`, `data` of a `contentSchema` of `data` and `trace_id`, and `id`",
+            "is no frame of `event`, `data` of the `contentMediaType` `application/json` and a `contentSchema` of `data` and `trace_id`, and `id`",
         )
     };
     let event = schema

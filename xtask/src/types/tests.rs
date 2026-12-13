@@ -377,7 +377,7 @@ fn arch_04_each_form_that_the_task_does_not_read_fails() {
             r##""type": "string"
           },
           "event": { "enum": ["member.left"]"##,
-            "/components/schemas/LeftFrame is no frame of `event`, `data` of a `contentSchema` of `data` and `trace_id`, and `id`",
+            "/components/schemas/LeftFrame is no frame of `event`, `data` of the `contentMediaType` `application/json` and a `contentSchema` of `data` and `trace_id`, and `id`",
         ),
         (
             r##"{ "$ref": "#/components/schemas/Removed" }] }"##,

@@ -67,10 +67,12 @@ impl Received {
     }
 }
 
-/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends before a whole one,
-/// where its first line holds no method and target, where a header holds no `:`, where a name or
-/// a value of its query holds a `%` without two digits of hexadecimal after it, or is no UTF-8
-/// once decoded, and where its `Content-Length` is no number.
+/// Reads a request of HTTP/1.1 from `stream`: `None` where the stream ends or fails before the line
+/// feed of the empty line that ends its headers, or before the last byte of the body that its
+/// `Content-Length` gives, where a line of its head is no UTF-8, where its first line holds no
+/// method and target, where a header holds no `:`, where a name or a value of its query holds a
+/// `%` without two digits of hexadecimal after it, or is no UTF-8 once decoded, and where its
+/// `Content-Length` is no number.
 pub fn read(stream: &mut TcpStream) -> Option<Received> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -95,7 +97,8 @@ pub fn read(stream: &mut TcpStream) -> Option<Received> {
     loop {
         let mut header = String::new();
         reader.read_line(&mut header).ok()?;
-        let header = header.trim_end();
+        // The stream's end gives an empty line, and a line that it cuts off has no line feed.
+        let header = header.strip_suffix('\n')?.trim_end();
         if header.is_empty() {
             break;
         }

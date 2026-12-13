@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply};
+use test_support::{Events, Reply, TRACE_ID};
 
 use crate::support::{FIRST, OPEN, SECOND, Started, send_line, signed_in, started, wait_for};
 
@@ -48,9 +48,10 @@ fn consent_frame(id: &str, consented: bool) -> Value {
     })
 }
 
-/// `stream.beat`, as the window gets it.
+/// `stream.beat`, as the window gets it, with the trace ID of an open that carried no
+/// `traceparent`, [`TRACE_ID`].
 fn beat() -> Value {
-    json!({ "event": "stream.beat", "data": {}, "trace_id": null })
+    json!({ "event": "stream.beat", "data": {}, "trace_id": TRACE_ID })
 }
 
 #[test]
@@ -75,7 +76,7 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
         json!({
             "event": "stream.opened",
             "data": { "truncated": false, "heartbeat_seconds": 25 },
-            "trace_id": null,
+            "trace_id": TRACE_ID,
         })
     );
     assert_eq!(next_frame(&frames), consent_frame(FIRST, true));

@@ -210,8 +210,9 @@ pub fn answer(operation: &str, status: u16, body: &Value) -> Result<Value, Value
     Ok(json!({ "operation": operation, "status": status, "body": body }))
 }
 
-/// The refusal of `code`, of `status`, with [`TRACE_ID`], as the window gets it, with `more` among
-/// its fields, where a field of `more` takes the place of the refusal's own of its name.
+/// The refusal of `code`, of `status`, with [`TRACE_ID`], as the window gets it of a request that
+/// carried no `traceparent`, with `more` among its fields, where a field of `more` takes the place
+/// of the refusal's own of its name.
 pub fn refusal(status: u16, code: &str, more: &Value) -> Result<Value, Value> {
     let mut refusal = json!({
         "kind": "refusal",
@@ -225,7 +226,8 @@ pub fn refusal(status: u16, code: &str, more: &Value) -> Result<Value, Value> {
     Err(refusal)
 }
 
-/// The `Idempotency-Key` of each request that the stand-in API took, in their order.
+/// The `Idempotency-Key` of each request that the stand-in API took, other than an open of the
+/// stream, in their order.
 pub fn keys(started: &Started) -> Vec<Option<String>> {
     started
         .api

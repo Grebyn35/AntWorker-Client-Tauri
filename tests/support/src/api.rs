@@ -27,14 +27,8 @@ pub use events::{Events, OPEN};
 pub use request::Received;
 
 use crate::{try_for, wait_for};
-pub use trace::SPAN_ID;
 use trace::traced;
-
-/// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,
-/// unless the test gives the problem another ([`Reply::problem`]), and but in the `Server-Timing`
-/// of a reply to a request that carried a `traceparent`, whose trace that reply continues, as the
-/// copy says the API does.
-pub const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
+pub use trace::{SPAN_ID, TRACE_ID};
 
 /// What the stand-in answers a request of an operation.
 #[derive(Clone)]
@@ -49,20 +43,23 @@ pub struct Reply {
     cut: Option<Cut>,
     /// Whether the stand-in checks the reply against the copy when a test sets it.
     checked: bool,
-    /// Whether the stand-in holds the reply until the test releases it ([`StandInApi::release`]).
+    /// Whether the stand-in holds the reply until a release lets it go ([`StandInApi::release`]).
     held: bool,
     /// The stream whose frames the stand-in sends after the reply's head, where the reply is the
     /// stream's ([`Reply::events`]).
     events: Option<Events>,
-    /// Whether the reply's `Server-Timing` continues the trace of the request's `traceparent`,
-    /// which each reply's does but one's that [`Reply::untraced`] gives.
+    /// Whether the reply continues the trace of the request's `traceparent` ([`TRACE_ID`]), which
+    /// each reply does but one that [`Reply::untraced`] gives.
     continues: bool,
+    /// The problem of a reply of [`Reply::problem`] to which the test gives no `trace_id`, whose
+    /// `trace_id` the stand-in makes the request's trace ID ([`TRACE_ID`]) as it answers.
+    problem: Option<Value>,
 }
 
 /// What the stand-in does after the first half of a reply's body, where it sends no more of it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cut {
-    /// It keeps the connection open until the test ends.
+    /// It keeps the connection open until the client closes it.
     Stalls,
     /// It closes the connection.
     Closes,
@@ -96,18 +93,19 @@ impl Reply {
 
     /// A problem of `status` and `code`, [`problem_body`] with `more` among its fields, where a
     /// field of `more` takes the place of the problem's own of its name, which the copy must
-    /// document for the operation.
+    /// document for the operation. Where `more` holds no `trace_id`, the problem's is the trace ID
+    /// of the request that it answers ([`TRACE_ID`]).
     #[must_use]
     pub fn problem(status: u16, code: &str, more: &Value) -> Self {
         let mut problem = problem_body(status, code);
         if let (Some(problem), Some(more)) = (problem.as_object_mut(), more.as_object()) {
             problem.extend(more.clone());
         }
-        Self::of(
-            status,
-            "application/problem+json",
-            problem.to_string().into_bytes(),
-        )
+        let body = problem.to_string().into_bytes();
+        Self {
+            problem: more.get("trace_id").is_none().then_some(problem),
+            ..Self::of(status, "application/problem+json", body)
+        }
     }
 
     /// An answer of `status` whose body is `body`, of the media type `media`, which the copy need
@@ -121,7 +119,7 @@ impl Reply {
         }
     }
 
-    /// No answer: the stand-in keeps the connection open until the test ends.
+    /// No answer: the stand-in keeps the connection open until the client closes it.
     #[must_use]
     pub fn silent() -> Self {
         Self {
@@ -141,7 +139,7 @@ impl Reply {
 
     /// The reply's head, with the `Content-Length` of its whole body, and the first half of its
     /// body, after which the stand-in sends no more of it and keeps the connection open until the
-    /// test ends.
+    /// client closes it.
     #[must_use]
     pub fn stalled_in_body(self) -> Self {
         Self {
@@ -160,16 +158,17 @@ impl Reply {
         }
     }
 
-    /// The reply, which the stand-in sends once the test has released it ([`StandInApi::release`]),
-    /// and not before: it takes the request when it comes, as it takes any.
+    /// The reply, which the stand-in sends once a release lets it go ([`StandInApi::release`]), and
+    /// not before: it takes the request when it comes, as it takes any.
     #[must_use]
     pub fn held(self) -> Self {
         Self { held: true, ..self }
     }
 
-    /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem, and
-    /// continues no trace of the request's: a `Server-Timing` that the test gives it is the
-    /// reply's.
+    /// The reply without its `Server-Timing`, and continuing no trace of the request's: the
+    /// `trace_id` of its problem, where it is one of [`Reply::problem`] to which the test gives
+    /// none, and of each frame of the stream's own, is [`TRACE_ID`]. A `Server-Timing` that the
+    /// test gives it is the reply's.
     #[must_use]
     pub fn untraced(mut self) -> Self {
         self.headers.retain(|(name, _)| name != "Server-Timing");
@@ -179,7 +178,8 @@ impl Reply {
 
     /// The answer of 200 of the stream, `text/event-stream`, after whose head the stand-in sends
     /// the frames that the test sends through `events`, and keeps the connection open until the
-    /// test ends `events` ([`Events::end`]).
+    /// test ends `events` ([`Events::end`]) and the stand-in has sent what came through it, or
+    /// until the stand-in has had nothing to send for 30 seconds.
     #[must_use]
     pub fn events(events: &Events) -> Self {
         let mut reply = Self::of(200, "text/event-stream", Vec::new());
@@ -216,13 +216,15 @@ impl Reply {
             held: false,
             events: None,
             continues: true,
+            problem: None,
         }
     }
 }
 
 /// A problem of `status` and `code`, with [`TRACE_ID`], as the copy's `Problem` describes one: the
-/// body of [`Reply::problem`], and of a reply of [`Reply::undocumented`] that a test gives as a
-/// problem.
+/// body of [`Reply::problem`], which gives the trace ID of the request that it answers in its
+/// place, as [`Reply::problem`] says, and of a reply of [`Reply::undocumented`] that a test gives
+/// as a problem, which the stand-in sends as the test gives it.
 #[must_use]
 pub fn problem_body(status: u16, code: &str) -> Value {
     json!({
@@ -235,7 +237,7 @@ pub fn problem_body(status: u16, code: &str) -> Value {
     })
 }
 
-/// How long the stand-in holds a reply that the test doesn't release ([`Reply::held`]).
+/// How long the stand-in holds a reply that no release lets go ([`Reply::held`]).
 const HELD: Duration = Duration::from_secs(20);
 
 /// The stand-in API, on a loopback address, until it is dropped.
@@ -249,19 +251,22 @@ struct State {
     /// What each operation is answered, by its name: the next request with the first reply, and
     /// each after it with the next, but for the last, which answers each request from then on.
     replies: BTreeMap<String, Vec<Reply>>,
-    /// Each request that came, in the order in which they came.
+    /// Each request that came, other than an open of the stream, in the order in which they came.
     received: Vec<Received>,
     /// Each open of the stream that came, in the order in which they came.
     opens: Vec<Received>,
-    /// How many held replies the test has released that the stand-in hasn't sent yet.
+    /// How many releases ([`StandInApi::release`]) no held reply has taken yet.
     released: usize,
     /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
     /// can't read is none that it reads.
     refused: Vec<String>,
 }
 
-/// The stand-in's state, also after a test panicked while it held the lock: each change under
-/// the lock is one insert, one push or one removal, so what the lock holds is whole.
+/// The stand-in's state, also after a thread panicked while it held the lock, as
+/// [`StandInApi::requests`] does where a request was refused: each change under the lock is one
+/// insert into `replies`, one removal of the first reply of a list of `replies`, one push onto
+/// `received`, `opens` or `refused`, or one step of `released` up or down, and no field's value
+/// depends on another's, so what the lock holds is whole.
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -328,7 +333,8 @@ impl StandInApi {
             .insert(operation.to_owned(), replies);
     }
 
-    /// Each request that the stand-in took, in the order in which they came.
+    /// Each request that the stand-in took, other than an open of the stream
+    /// ([`StandInApi::opens`]), in the order in which they came.
     ///
     /// # Panics
     ///
@@ -345,14 +351,14 @@ impl StandInApi {
         state.received.clone()
     }
 
-    /// Lets the stand-in send the oldest reply that it holds ([`Reply::held`]), or the next one
-    /// that it holds where it holds none yet.
+    /// Lets the stand-in send one reply that it holds ([`Reply::held`]): any one of them where it
+    /// holds several, and the next that it holds where it holds none.
     pub fn release(&self) {
         locked(&self.state).released += 1;
     }
 
-    /// Waits until the stand-in took `count` requests, and gives them, as [`StandInApi::requests`]
-    /// does.
+    /// Waits until the stand-in took `count` requests other than opens of the stream, and gives
+    /// them, as [`StandInApi::requests`] does.
     ///
     /// # Panics
     ///
@@ -360,7 +366,7 @@ impl StandInApi {
     #[must_use]
     pub fn wait_for_requests(&self, count: usize) -> Vec<Received> {
         wait_for(
-            &format!("the stand-in API took {count} requests"),
+            &format!("the stand-in API took {count} requests other than opens of the stream"),
             Duration::from_secs(20),
             || (locked(&self.state).received.len() >= count).then_some(()),
         );
@@ -418,10 +424,11 @@ fn reply_to(received: Received, state: &Mutex<State>) -> Reply {
 }
 
 /// Takes the request on `stream`, keeps it, and answers it as the stand-in's state says, with the
-/// reply that [`reply_to`] gives. Of a reply that [`Reply::stalled_in_body`] or
-/// [`Reply::closed_in_body`] gives, it sends the head and the first half of the body. A connection
-/// that ends or fails before its first byte holds no request, and one whose bytes are no whole
-/// request of HTTP/1.1 that [`request::read`] reads is refused, and answered with nothing.
+/// reply that [`reply_to`] gives, which gives the request's trace ID as [`TRACE_ID`] says. Of a
+/// reply that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, it sends the head and
+/// the first half of the body. A connection that ends or fails before its first byte holds no
+/// request, and one whose bytes are no whole request of HTTP/1.1 that [`request::read`] reads is
+/// refused, and answered with nothing.
 fn answer(mut stream: TcpStream, state: &Mutex<State>) {
     if !stream.peek(&mut [0]).is_ok_and(|read| read > 0) {
         return;
@@ -434,12 +441,10 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
     };
     let traceparent = received.header("traceparent").map(str::to_owned);
     let mut reply = reply_to(received, state);
-    if reply.continues {
-        trace::continue_in(&mut reply.headers, traceparent.as_deref());
-    }
+    let trace_id = trace::trace(&mut reply, traceparent.as_deref());
     if reply.held {
-        // A held reply that the test doesn't release within the bound is never sent, and the
-        // stand-in closes the connection.
+        // A held reply that no release lets go within the bound is never sent, and the stand-in
+        // closes the connection.
         let released = try_for(HELD, || {
             let mut state = locked(state);
             (state.released > 0).then(|| state.released -= 1)
@@ -452,7 +457,7 @@ fn answer(mut stream: TcpStream, state: &Mutex<State>) {
         return;
     }
     if let Some(events) = &reply.events {
-        events::send(&mut stream, &reply, events);
+        events::send(&mut stream, &reply, events, trace_id);
         return;
     }
     if reply.silent {

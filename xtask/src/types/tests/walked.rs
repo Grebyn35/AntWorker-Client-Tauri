@@ -6,7 +6,7 @@ use super::{NO_PAGE, assert_unread};
 
 #[test]
 fn arch_04_a_form_of_an_object_that_the_task_walks_and_does_not_read_fails() {
-    let frame = "/components/schemas/JoinedFrame is no frame of `event`, `data` of a `contentSchema` of `data` and `trace_id`, and `id`";
+    let frame = "/components/schemas/JoinedFrame is no frame of `event`, `data` of the `contentMediaType` `application/json` and a `contentSchema` of `data` and `trace_id`, and `id`";
     let cases = [
         (
             r##""responses": {
@@ -46,6 +46,11 @@ fn arch_04_a_form_of_an_object_that_the_task_walks_and_does_not_read_fails() {
             r##""type": "integer"
           },
           "event": { "enum": ["member.joined"]"##,
+            frame,
+        ),
+        (
+            r##""contentMediaType": "application/json","##,
+            r##""contentMediaType": "text/plain","##,
             frame,
         ),
         (

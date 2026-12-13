@@ -1,5 +1,7 @@
 //! The tests of the stand-in API's checks against the copy of the contract (TEST-04).
 
+mod trace;
+
 use std::io::Write;
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::Mutex;
@@ -378,6 +380,11 @@ fn test_04_bytes_that_are_no_whole_request_are_refused() {
         b"GET /v1/capabilities?a=%ff HTTP/1.1\r\n\r\n",
         b"POST /v1/password-resets HTTP/1.1\r\nContent-Length: many\r\n\r\n",
         b"POST /v1/password-resets HTTP/1.1\r\nContent-Length: 10\r\n\r\n{}",
+        b"GET /v1/capabilities HTTP/1.1\r\n",
+        b"GET /v1/capabilities HTTP/1.1\r\nHost: x\r\n",
+        b"GET /v1/capabilities HTTP/1.1\r\nHost: x",
+        b"GET /v1/capabilities HTTP/1.1\r\nHost: x\r\n\r",
+        b"GET /v1/capabilities HTTP/1.1\r\nHost: \xff\r\n\r\n",
     ] {
         let state = Mutex::new(State::default());
 
