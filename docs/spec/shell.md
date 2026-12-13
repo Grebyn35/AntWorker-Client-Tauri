@@ -16,7 +16,7 @@ What the app does on the device that belongs to no screen ([the plan](../plan.md
 
 | Board | Behaviors |
 |---|---|
-| `Desk-01-Window.dc.html` | SHELL-001: the window's title and its sizes. SHELL-019: the device's region, which dates and times follow |
+| `Desk-01-Window.dc.html` | SHELL-001: the window's title and its sizes. SHELL-019 and SHELL-057: the device's region, which dates and times follow |
 | `Desk-04-Update.dc.html` | SHELL-011 to SHELL-017: when the app asks for a newer version, what it does with one, what the window shows before the app, and what a restart does |
 
 ## Behaviors
@@ -59,6 +59,7 @@ What the app does on the device that belongs to no screen ([the plan](../plan.md
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
 | SHELL-019 | When the window asks, the shell answers the device's region, which the system's setting of how dates and numbers are written names after its language and any script, in two letters or three digits, in capitals: `SE` of `sv-SE`, of `en_SE`, of `sv_SE.UTF-8` and of `en_SE@rg=gbzzzz`. Where the setting names no such region, as `C.UTF-8` doesn't, and where the system holds no setting, the answer is none. Where the setting can't be read, the answer is none, and the log gets a line, `region.unread`, at `warn`, with the kind of the failure | UI-12, CODE-14, CODE-21 | `shell_019_` |
+| SHELL-057 | The window's composition file asks the shell for the device's region (SHELL-019) before it draws the window, and draws it once the shell has answered, so that `formatDate` writes in the region's form from the window's first drawing: a date as `3 Dec 2026` where the region is `SE`, and as `Dec 3, 2026` where the answer is none (COMPONENTS-003, COMPONENTS-004). Where the ask fails, the window is drawn all the same, with the answer none, and the log gets the line `region.unanswered`, at `error` | UI-12, ARCH-12, CODE-14, CODE-21 | `shell_057_` |
 
 ### Requests to the API
 
@@ -134,7 +135,7 @@ What the app does on the device that belongs to no screen ([the plan](../plan.md
 
 ## Design
 
-**The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|region`, `plugin:shell|send`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the five, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the one command of Tauri's own by which the window's code listens for a message. The shell holds the commands of Tauri's updater plugin too, which it asks itself, and grants the window none of them.
+**The area in the shell.** The area's part of the shell is a Tauri plugin named `shell`, so its commands are `plugin:shell|log`, `plugin:shell|region`, `plugin:shell|send`, `plugin:shell|restart_to_update` and `plugin:shell|update_status`. `src-tauri/build.rs` names the five, which gives each a permission of its own, and `src-tauri/capabilities/main.json` grants the window each of them, and the two commands of Tauri's own by which the window's code listens for a message and stops listening for it. The shell holds the commands of Tauri's updater plugin too, which it asks itself, and grants the window none of them.
 
 **The device.** What a shell test stands in for of the system is behind one trait, `Device`: the directory of the log file, the standard output, the time, the passing of time, the generator of random numbers, whether an installer put the app on the device, the installing of an update, the opening of the app again, the setting of how dates and numbers are written, the system's store of secrets, the directory of the device store, and the device's name. `SystemDevice` is the system itself, which gives no directory, so that the log file and the device store are in Tauri's places for an app's logs and for its data. A shell test gives the app a stand-in for it when it builds the app, takes the window's place itself, and gives the app a place that serves updates of the test's own through the build's settings (TEST-03). The log's writer makes, reads and writes the file and its directories itself, through the standard library.
 

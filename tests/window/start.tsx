@@ -48,6 +48,9 @@ export const owingTheProof: SignedIn = {
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */
 export const OWES_THE_PROOF = 'Owes the proof of the email address';
 
+/** The words that {@link Next} shows where the session's account owes the setup of a second factor. */
+export const OWES_THE_SECOND_FACTOR = 'Owes the setup of a second factor';
+
 /** The answer of 200 to `GET /v1/capabilities` that gives `given`. */
 export const read = (given: Capabilities = capabilities) => ({
   kind: 'success' as const,
@@ -58,7 +61,7 @@ export const read = (given: Capabilities = capabilities) => ({
 /**
  * What the start draws once it has read the capabilities and the session: whether the feature
  * `email` is on, the session, by its kind and the user whom it signs in, and whether its account
- * owes the proof of its email address.
+ * owes the proof of its email address and the setup of a second factor.
  */
 function Next() {
   const held = useSession();
@@ -67,6 +70,9 @@ function Next() {
       <p>{useCapabilities().features.email ? 'Email is on' : 'Email is off'}</p>
       <p>{held.kind === 'signed_in' ? `Signed in as ${held.session.user_id}` : `Session: ${held.kind}`}</p>
       {held.kind === 'signed_in' && held.session.email_verification_required ? <p>{OWES_THE_PROOF}</p> : null}
+      {held.kind === 'signed_in' && held.session.second_factor_setup_required ? (
+        <p>{OWES_THE_SECOND_FACTOR}</p>
+      ) : null}
     </>
   );
 }
@@ -77,7 +83,25 @@ function Next() {
  * no session.
  */
 export function started(replies: Reply[], ...sessions: SessionReply[]) {
+  return startedOn(new StandInShell(), replies, sessions);
+}
+
+/**
+ * Draws the start as {@link started} does, with no session, on a stand-in for the shell that
+ * takes each line of the log and refuses each command of `refused`, by its whole name, from before
+ * the start's first drawing.
+ */
+export function startedRefusing(refused: readonly string[], replies: Reply[]) {
   const shell = new StandInShell();
+  shell.answer('log', () => null);
+  for (const command of refused) {
+    shell.refuse(command);
+  }
+  return startedOn(shell, replies, []);
+}
+
+/** Draws the start as {@link started} says, on `shell`. */
+function startedOn(shell: StandInShell, replies: Reply[], sessions: SessionReply[]) {
   shell.replies('GET /v1/capabilities', ...replies);
   shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
   const { root } = draw(

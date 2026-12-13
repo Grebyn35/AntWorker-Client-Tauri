@@ -2,7 +2,7 @@
 // messages (ARCH-01).
 
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { AnswerTo, Frame, OperationRequest, Session } from '../contract';
 
 /** An update that is downloaded and ready to install. */
@@ -107,27 +107,40 @@ export function log(line: WindowLine): Promise<void> {
 }
 
 /**
+ * The function that stops what `listening` listens for, once it listens, which gives the promise
+ * of the shell's answer: it rejects where the shell refuses to stop.
+ */
+async function stoppable(listening: Promise<UnlistenFn>): Promise<() => Promise<void>> {
+  const stop = await listening;
+  return async () => {
+    // Tauri's type gives the function no result, where the function gives the promise of the
+    // shell's answer.
+    await stop();
+  };
+}
+
+/**
  * Calls `handler` each time the shell says that the session ended (STARTUP-007), until the
  * function that the promise gives is called. Resolves once the window listens.
  */
-export function onSessionEnded(handler: () => void): Promise<() => void> {
-  return listen<null>('session_ended', () => handler());
+export function onSessionEnded(handler: () => void): Promise<() => Promise<void>> {
+  return stoppable(listen<null>('session_ended', () => handler()));
 }
 
 /**
  * Calls `handler` each time the shell says that the account owes a step (STARTUP-020), until the
  * function that the promise gives is called. Resolves once the window listens.
  */
-export function onStepOwed(handler: () => void): Promise<() => void> {
-  return listen<null>('step_owed', () => handler());
+export function onStepOwed(handler: () => void): Promise<() => Promise<void>> {
+  return stoppable(listen<null>('step_owed', () => handler()));
 }
 
 /**
  * Calls `handler` each time the shell says that a feature of the deployment is off (STARTUP-020),
  * until the function that the promise gives is called. Resolves once the window listens.
  */
-export function onFeatureDisabled(handler: () => void): Promise<() => void> {
-  return listen<null>('feature_disabled', () => handler());
+export function onFeatureDisabled(handler: () => void): Promise<() => Promise<void>> {
+  return stoppable(listen<null>('feature_disabled', () => handler()));
 }
 
 /**
@@ -135,8 +148,8 @@ export function onFeatureDisabled(handler: () => void): Promise<() => void> {
  * which they came (STARTUP-014), until the function that the promise gives is called. Resolves
  * once the window listens.
  */
-export function onFrame(handler: (frame: Frame) => void): Promise<() => void> {
-  return listen<Frame>('frame', (message) => handler(message.payload));
+export function onFrame(handler: (frame: Frame) => void): Promise<() => Promise<void>> {
+  return stoppable(listen<Frame>('frame', (message) => handler(message.payload)));
 }
 
 /**

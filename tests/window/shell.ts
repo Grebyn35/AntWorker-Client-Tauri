@@ -1,12 +1,14 @@
 // The stand-in for the shell in a window test (TEST-03): it answers the bridge's commands with
-// what a test gives it, records what the window sent, and sends the shell's messages.
+// what a test gives it, records what the window sent, and sends the shell's messages. It refuses
+// a command that the window's grants don't name, as the shell does (SHELL-004), and the test then
+// fails as the stand-in goes.
 
-import { emit } from '@tauri-apps/api/event';
+import { readFileSync } from 'node:fs';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
-import { checkFrame, checkRefusal, checkSuccess } from './contract';
+import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 
 /** A command that the window sent. */
@@ -19,16 +21,19 @@ export interface Sent {
 /** What answers a command: a function of the command's input that gives the answer, or a promise of it. */
 type Answer = (input: unknown) => unknown;
 
-/** The trace ID of a refusal that the stand-in gives, as the stand-in API's `TRACE_ID`. */
+/**
+ * The trace ID of a refusal that the stand-in gives, and of a frame of the stream's own that a test
+ * gives, as the stand-in API's `TRACE_ID`.
+ */
 export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 
 /**
  * What the stand-in gives the window for a request of an operation, in an API's place: a success,
  * with the status and the body that the copy of the contract documents for the operation, a
  * refusal of a status and a code that the copy documents for it, with the wait that the test
- * gives it, no answer, an answer that the copy doesn't document, or nothing
- * until the test gives the request its reply
- * ({@link StandInShell.answerWaiting}).
+ * gives it, no answer, an answer that the copy doesn't document, a general refusal that an area
+ * answered, by a code of a refusal that the copy documents for the operation (ARCH-05), or nothing
+ * until the test gives the request its reply ({@link StandInShell.answerWaiting}).
  */
 export type Reply =
   | { readonly kind: 'success'; readonly status: number; readonly body: unknown }
@@ -40,6 +45,16 @@ export type Reply =
     }
   | { readonly kind: 'no_answer' }
   | { readonly kind: 'undocumented' }
+  | {
+      readonly kind: 'answered';
+      readonly code: string;
+      /**
+       * `false` where the copy need not document a refusal of `code` for the operation: only a
+       * test of what the window does with a failure that the contract doesn't document gives one,
+       * and its name says so (TEST-04).
+       */
+      readonly checked?: false;
+    }
   | { readonly kind: 'waits' };
 
 /** A request that waits for its reply. */
@@ -56,6 +71,43 @@ interface Waiting {
  */
 export type SessionReply = SessionRead | { readonly kind: 'unread' } | { readonly kind: 'waits' };
 
+/** The window's grants, from the repository's root. */
+const GRANTS = 'src-tauri/capabilities/main.json';
+
+/** The members of the list `permissions` of {@link GRANTS}, read once. */
+let grants: readonly string[] | null = null;
+
+/** Each command that the window sent and that its grants don't name, since the stand-in was made. */
+let ungranted: string[] = [];
+
+/**
+ * Whether the window's grants name `command`: a command `plugin:<plugin>|<name>`, each of small
+ * letters and `_`, where the list `permissions` of {@link GRANTS} holds `<plugin>:allow-<name>` or
+ * `core:<plugin>:allow-<name>`, with `-` for each `_` of `<name>`. Throws where `permissions` is no
+ * list of texts, which the stand-in doesn't read.
+ */
+function granted(command: string): boolean {
+  if (grants === null) {
+    const settings: unknown = JSON.parse(readFileSync(GRANTS, 'utf8'));
+    const listed: unknown = Reflect.get(Object(settings), 'permissions');
+    if (!Array.isArray(listed) || listed.some((grant) => typeof grant !== 'string')) {
+      throw new Error(`the stand-in reads ${GRANTS}'s \`permissions\` as a list of texts alone`);
+    }
+    grants = listed as string[];
+  }
+  const named = /^plugin:([a-z_]+)\|([a-z_]+)$/.exec(command);
+  if (named === null) {
+    return false;
+  }
+  const allow = `${named[1]}:allow-${named[2]?.replaceAll('_', '-')}`;
+  return grants.includes(allow) || grants.includes(`core:${allow}`);
+}
+
+/** Tauri's mock of the way from the window's page to the shell, of which the stand-in reads the call of a command. */
+interface Internals {
+  invoke: (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
+}
+
 /** The stand-in for the shell, which a test tells what to answer. */
 export class StandInShell {
   /** Each command that the window sent to the shell, in the order in which it sent them. */
@@ -65,6 +117,10 @@ export class StandInShell {
   private readonly waiting: Waiting[] = [];
   private sessionReplies: SessionReply[] = [];
   private readonly sessionsWaiting: ((reply: Exclude<SessionReply, { kind: 'waits' }>) => void)[] = [];
+  /** The commands, by their whole names, that the stand-in refuses as the shell refuses one that fails. */
+  private readonly refused = new Set<string>();
+  /** What answers a command that the window is granted, and sends the shell's messages. */
+  private readonly passOn: Internals['invoke'];
 
   constructor() {
     mockIPC(
@@ -79,6 +135,28 @@ export class StandInShell {
       },
       { shouldMockEvents: true },
     );
+    const internals = Reflect.get(window, '__TAURI_INTERNALS__') as Internals;
+    const passOn = internals.invoke;
+    this.passOn = passOn;
+    ungranted = [];
+    internals.invoke = (command, input, options) => {
+      if (!granted(command)) {
+        ungranted.push(command);
+        return Promise.reject(new Error(`the window's grants don't name ${command}`));
+      }
+      if (this.refused.has(command)) {
+        return Promise.reject(new Error(`the stand-in refuses ${command}`));
+      }
+      return passOn(command, input, options);
+    };
+  }
+
+  /**
+   * Refuses `command`, by its whole name, such as `plugin:event|unlisten`, from here on, as the
+   * shell refuses a command that fails.
+   */
+  refuse(command: string): void {
+    this.refused.add(command);
   }
 
   /** Answers `command` with what `answer` gives, from here on. */
@@ -181,7 +259,7 @@ export class StandInShell {
 
   /** Sends the window a message, as the shell does unasked. */
   async send(message: string, payload: unknown): Promise<void> {
-    await emit(message, payload);
+    await this.passOn('plugin:event|emit', { event: message, payload });
   }
 
   /**
@@ -191,7 +269,7 @@ export class StandInShell {
    */
   async frame(frame: Frame): Promise<void> {
     checkFrame(frame as unknown as Parameters<typeof checkFrame>[0]);
-    await emit('frame', frame);
+    await this.send('frame', frame);
   }
 
   /** The inputs of each `command` that the window sent. */
@@ -215,6 +293,8 @@ function check(operation: string, reply: Reply): void {
     checkSuccess(operation, reply.status, reply.body as Parameters<typeof checkSuccess>[2]);
   } else if (reply.kind === 'refusal') {
     checkRefusal(operation, reply.status, reply.code);
+  } else if (reply.kind === 'answered' && reply.checked !== false) {
+    checkAnswered(operation, reply.code);
   }
 }
 
@@ -260,6 +340,8 @@ function failure(reply: Exclude<Reply, { kind: 'waits' | 'success' }>): SendFail
       return { kind: 'no_answer' };
     case 'undocumented':
       return { kind: 'undocumented' };
+    case 'answered':
+      return { kind: 'answered', code: reply.code };
   }
 }
 
@@ -288,7 +370,15 @@ export function startOnStandIn(
   return { shell, page, root };
 }
 
-/** Takes the stand-in away, after a test. */
+/**
+ * Takes the stand-in away, after a test. Throws where the window sent a command that its grants
+ * don't name, since the stand-in was made.
+ */
 export function removeStandInShell(): void {
   clearMocks();
+  const sent = ungranted;
+  ungranted = [];
+  if (sent.length > 0) {
+    throw new Error(`the window sent what ${GRANTS} doesn't grant it: ${sent.join(', ')}`);
+  }
 }

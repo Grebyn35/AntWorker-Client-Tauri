@@ -6,20 +6,14 @@
 import type { Capabilities, Frame } from '../contract';
 import { type SessionRead, send, session } from '../shell';
 
-/**
- * The session that the window holds (ARCH-13): none, one that ended, or the session that the API
- * answered, with its user's ID and the steps that its account owes.
- */
-export type HeldSession = SessionRead;
-
 /** Where the reads of the start are, and what the window holds once they have succeeded. */
 export type Read =
   | { readonly kind: 'reading' }
   | { readonly kind: 'failed'; readonly capabilities: Capabilities | null }
-  | { readonly kind: 'read'; readonly capabilities: Capabilities; readonly session: HeldSession };
+  | { readonly kind: 'read'; readonly capabilities: Capabilities; readonly session: SessionRead };
 
 /** A session that ended (STARTUP-009). */
-const ended: HeldSession = { kind: 'ended' };
+const ended: SessionRead = { kind: 'ended' };
 
 /**
  * The window's reads of the capabilities and of the session, and what they gave, of which it
@@ -33,7 +27,10 @@ export class Reads {
   private reading = false;
   /** Whether the shell said that the session ended while the read of the session under way was. */
   private endedWhileRead = false;
-  /** Whether a frame asked for the session to be read again while a read of it was under way. */
+  /**
+   * Whether a read of the session again was asked for while a read of it was under way
+   * (STARTUP-018, STARTUP-021).
+   */
   private again = false;
   /** Whether a read of the capabilities again is under way. */
   private readingCapabilities = false;
@@ -182,9 +179,9 @@ export class Reads {
   /**
    * Asks the shell for the session, and gives `answered` its answer, or a session that ended
    * where the shell said so while it was read, or calls `failed` where the read failed. Then reads
-   * the session again where a frame asked for that while it was read.
+   * the session again where a read again was asked for while it was read.
    */
-  private askForSession(answered: (answer: HeldSession) => void, failed: () => void): void {
+  private askForSession(answered: (answer: SessionRead) => void, failed: () => void): void {
     this.reading = true;
     this.endedWhileRead = false;
     this.again = false;
@@ -194,7 +191,10 @@ export class Reads {
     );
   }
 
-  /** Ends the read of the session under way with `end`, and reads it again where a frame asked. */
+  /**
+   * Ends the read of the session under way with `end`, and reads the session again where a read
+   * again was asked for while it was under way.
+   */
   private readEnded(end: () => void): void {
     end();
     const again = this.again;

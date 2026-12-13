@@ -5,9 +5,10 @@
 // stand-in API's own check, `tests/support/src/api/copy.rs`, does.
 
 import { readFileSync } from 'node:fs';
+import { checkFormat, pattern } from './formats';
 
 /** A value of JSON. */
-type Json = null | boolean | number | string | readonly Json[] | { readonly [name: string]: Json };
+export type Json = null | boolean | number | string | readonly Json[] | { readonly [name: string]: Json };
 
 /** An object of JSON. */
 type JsonObject = { readonly [name: string]: Json };
@@ -19,11 +20,15 @@ const READ = new Set([
   'properties',
   'required',
   'additionalProperties',
+  'propertyNames',
   'items',
+  'minItems',
+  'maxItems',
   'enum',
   'oneOf',
   'allOf',
   'format',
+  'pattern',
   'minimum',
   'maximum',
   'minLength',
@@ -31,25 +36,15 @@ const READ = new Set([
 ]);
 
 /**
- * The keywords of a schema that `conforms` passes over: the words for humans and the marks of the
- * contract, and the bounds that it doesn't read, a text's `pattern`, a list's number of items and
- * the names of a map's fields, which the API holds a request to.
+ * The keywords of a schema that `conforms` passes over, which say nothing of a value: the words for
+ * humans and the marks of the contract.
  */
-const PASSED_OVER = new Set([
-  'description',
-  'default',
-  'x-audit-action',
-  'x-event',
-  'pattern',
-  'maxItems',
-  'minItems',
-  'propertyNames',
-]);
+const PASSED_OVER = new Set(['description', 'default', 'x-audit-action', 'x-event']);
 
 let read: JsonObject | null = null;
 
 /** The copy, `contract/openapi.json` from the repository's root, read once. */
-function copy(): JsonObject {
+export function copy(): JsonObject {
   read ??= objectOf(JSON.parse(readFileSync('contract/openapi.json', 'utf8')) as Json);
   if (read === null) {
     throw new Error('the copy of the contract is no object');
@@ -68,6 +63,15 @@ function resolved(reference: string): Json | undefined {
     at = objectOf(at)?.[part.replaceAll('~1', '/').replaceAll('~0', '~')];
   }
   return at;
+}
+
+/** The schema of the copy at `reference`, such as `#/components/schemas/DeviceId`. Throws where there is none. */
+export function ofTheCopy(reference: string): Json {
+  const schema = resolved(reference);
+  if (schema === undefined) {
+    throw new Error(`the copy holds no schema at ${reference}`);
+  }
+  return schema;
 }
 
 /** `value` where it is a `$ref` of the copy, what it refers to, and otherwise `value`. */
@@ -139,6 +143,26 @@ export function checkRefusal(operation: string, status: number, code: string): v
 }
 
 /**
+ * Throws where the copy documents no refusal of `operation`, of any status, whose problem's code is
+ * `code`.
+ */
+export function checkAnswered(operation: string, code: string): void {
+  const [method = '', path = ''] = operation.split(' ');
+  const item = objectOf(objectOf(copy().paths)?.[path])?.[method.toLowerCase()];
+  const answers = objectOf(objectOf(item)?.responses) ?? {};
+  const codes = Object.entries(answers)
+    .filter(([status]) => Number(status) >= 400)
+    .flatMap(([, answer]) => {
+      const refusal = followed(answer);
+      const schema = refusal === null ? null : schemaOf(refusal, 'application/problem+json');
+      return schema === null ? [] : codesOf(schema);
+    });
+  if (!codes.includes(code)) {
+    throw new Error(`the copy documents no refusal ${code} of ${operation}`);
+  }
+}
+
+/**
  * Throws where the copy's event catalog, the schema `Frame`, holds no frame `frame` as the shell
  * gives it the window: the frame's `event`, its `id` where it has one, and the `data` and the
  * `trace_id` that the data of the frame of the catalog holds (STARTUP-014).
@@ -188,9 +212,12 @@ function codesOf(schema: Json): string[] {
 
 /**
  * Throws, with where and why, where a keyword of `schema`, a schema of the copy, doesn't hold of
- * `value`, at `at`, and where `schema` holds a keyword of neither `READ` nor `PASSED_OVER`.
+ * `value`, at `at`, where `schema` holds a keyword of neither `READ` nor `PASSED_OVER`, where it
+ * holds a `format` or a `pattern` that the stand-in doesn't read ({@link checkFormat},
+ * {@link pattern}), and where a `format` or a `pattern` is no text, or a bound of `bounds` and
+ * `list` no number.
  */
-function conforms(schema: Json, value: Json, at: string): void {
+export function conforms(schema: Json, value: Json, at: string): void {
   const keywords = objectOf(schema);
   if (keywords === null) {
     throw new Error(`${at}: the copy's schema is no object`);
@@ -222,12 +249,7 @@ function conforms(schema: Json, value: Json, at: string): void {
   }
   bounds(keywords, value, at);
   object(keywords, value, at);
-  const items = keywords.items;
-  if (items !== undefined && Array.isArray(value)) {
-    value.forEach((item, index) => {
-      conforms(items, item, `${at}/${index}`);
-    });
-  }
+  list(keywords, value, at);
   const all = keywords.allOf;
   if (Array.isArray(all)) {
     for (const member of all) {
@@ -272,42 +294,77 @@ function isOf(value: Json, kind: string): boolean {
   }
 }
 
-/** Checks the `format`, the `minimum` and `maximum`, and the `minLength` and `maxLength` of `schema` against `value`, at `at`. */
-function bounds(schema: JsonObject, value: Json, at: string): void {
-  const format = schema.format;
-  if (typeof format === 'string' && typeof value === 'string') {
-    const holds =
-      format === 'uuid'
-        ? /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value)
-        : format === 'date-time'
-          ? value.length >= 20 && value[10] === 'T'
-          : true;
-    if (!holds) {
-      throw new Error(`${at}: ${value} is no text of the format \`${format}\``);
-    }
+/** The number that `keyword` of `schema` holds, or `null` where it holds none. Throws where it holds no number. */
+function bound(schema: JsonObject, keyword: string, at: string): number | null {
+  const given = schema[keyword];
+  if (given === undefined) {
+    return null;
   }
-  const least = schema.minimum;
-  const most = schema.maximum;
-  if (
-    typeof value === 'number' &&
-    ((typeof least === 'number' && value < least) || (typeof most === 'number' && value > most))
-  ) {
+  if (typeof given !== 'number') {
+    throw new Error(
+      `${at}: the copy's schema holds \`${keyword}\` that is no number, which the stand-in doesn't read`,
+    );
+  }
+  return given;
+}
+
+/** The text that `keyword` of `schema` holds, or `null` where it holds none. Throws where it holds no text. */
+function text(schema: JsonObject, keyword: string, at: string): string | null {
+  const given = schema[keyword];
+  if (given === undefined) {
+    return null;
+  }
+  if (typeof given !== 'string') {
+    throw new Error(
+      `${at}: the copy's schema holds \`${keyword}\` that is no text, which the stand-in doesn't read`,
+    );
+  }
+  return given;
+}
+
+/**
+ * Checks the `format` of `schema` against `value`, its `minimum` and `maximum`, where `value` is a
+ * number, and its `minLength`, `maxLength` and `pattern`, where it is a text, at `at`.
+ */
+function bounds(schema: JsonObject, value: Json, at: string): void {
+  const format = text(schema, 'format', at);
+  if (format !== null) {
+    withWhere(() => checkFormat(format, value), at);
+  }
+  const least = bound(schema, 'minimum', at);
+  const most = bound(schema, 'maximum', at);
+  if (typeof value === 'number' && ((least !== null && value < least) || (most !== null && value > most))) {
     throw new Error(`${at}: ${value} is out of its bounds`);
   }
-  const shortest = schema.minLength;
-  const longest = schema.maxLength;
-  if (typeof value === 'string') {
-    const length = [...value].length;
-    if (
-      (typeof shortest === 'number' && length < shortest) ||
-      (typeof longest === 'number' && length > longest)
-    ) {
-      throw new Error(`${at}: a text of ${length} characters is out of its bounds`);
-    }
+  const shortest = bound(schema, 'minLength', at);
+  const longest = bound(schema, 'maxLength', at);
+  const written = text(schema, 'pattern', at);
+  const matcher = written === null ? null : withWhere(() => pattern(written), at);
+  if (typeof value !== 'string') {
+    return;
+  }
+  const length = [...value].length;
+  if ((shortest !== null && length < shortest) || (longest !== null && length > longest)) {
+    throw new Error(`${at}: a text of ${length} characters is out of its bounds`);
+  }
+  if (matcher !== null && !matcher.test(value)) {
+    throw new Error(`${at}: ${JSON.stringify(value)} doesn't match the pattern ${JSON.stringify(written)}`);
   }
 }
 
-/** Checks the `properties`, the `required` and the `additionalProperties` of `schema` against `value`, where it is an object, at `at`. */
+/** What `make` gives, or, where it throws, its error with `at` before its message. */
+function withWhere<T>(make: () => T, at: string): T {
+  try {
+    return make();
+  } catch (refused) {
+    throw new Error(`${at}: ${refused instanceof Error ? refused.message : String(refused)}`);
+  }
+}
+
+/**
+ * Checks the `properties`, the `required`, the `additionalProperties` and the `propertyNames` of
+ * `schema` against `value`, where it is an object, at `at`.
+ */
 function object(schema: JsonObject, value: Json, at: string): void {
   const fields = objectOf(value);
   if (fields === null) {
@@ -321,7 +378,11 @@ function object(schema: JsonObject, value: Json, at: string): void {
     }
   }
   const more = schema.additionalProperties;
+  const names = schema.propertyNames;
   for (const [name, field] of Object.entries(fields)) {
+    if (names !== undefined) {
+      conforms(names, name, `${at}/${name}, its name`);
+    }
     const property = properties?.[name];
     if (property !== undefined) {
       conforms(property, field, `${at}/${name}`);
@@ -330,5 +391,23 @@ function object(schema: JsonObject, value: Json, at: string): void {
     } else if (objectOf(more) !== null) {
       conforms(more as Json, field, `${at}/${name}`);
     }
+  }
+}
+
+/** Checks the `minItems`, the `maxItems` and the `items` of `schema` against `value`, where it is a list, at `at`. */
+function list(schema: JsonObject, value: Json, at: string): void {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const least = bound(schema, 'minItems', at);
+  const most = bound(schema, 'maxItems', at);
+  if ((least !== null && value.length < least) || (most !== null && value.length > most)) {
+    throw new Error(`${at}: a list of ${value.length} items is out of its bounds`);
+  }
+  const items = schema.items;
+  if (items !== undefined) {
+    value.forEach((item, index) => {
+      conforms(items, item, `${at}/${index}`);
+    });
   }
 }

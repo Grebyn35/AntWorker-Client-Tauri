@@ -5,8 +5,8 @@
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
 import type { Capabilities } from '../contract';
-import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, write } from '../shell';
-import { type HeldSession, type Read, Reads } from './reads';
+import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
+import { type Read, Reads } from './reads';
 import { say } from './words';
 
 /** The capabilities that the start read, which a read again changes (ARCH-13). */
@@ -15,7 +15,7 @@ const HeldCapabilities = createContext<Capabilities | null>(null);
 /**
  * The session that the start read, which the shell's message and a read again change (ARCH-13).
  */
-const Held = createContext<HeldSession | null>(null);
+const Held = createContext<SessionRead | null>(null);
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -33,7 +33,7 @@ export function useCapabilities(): Capabilities {
  * The session that the window holds (STARTUP-004, STARTUP-009, STARTUP-019), in what `Start`
  * draws once it has read it. Throws in what `Start` doesn't draw.
  */
-export function useSession(): HeldSession {
+export function useSession(): SessionRead {
   const held = use(Held);
   if (held === null) {
     throw new Error('the session is read by what the start draws once it has read it');
@@ -59,14 +59,18 @@ export function Start({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     let gone = false;
     const stops: (() => void)[] = [];
-    // A message that the window can't listen for is a line of the log, and the start goes on.
-    const listened = (message: string, listening: Promise<() => void>) =>
+    // A message that the window can't listen for is a line of the log, and the start goes on. So
+    // is one that it can't stop listening for as the start goes.
+    const listened = (message: string, listening: Promise<() => Promise<void>>) =>
       listening.then(
         (stop) => {
+          const stopped = () => {
+            stop().catch(() => write('error', 'message.unstopped', { message }));
+          };
           if (gone) {
-            stop();
+            stopped();
           } else {
-            stops.push(stop);
+            stops.push(stopped);
           }
         },
         () => write('error', 'message.unheard', { message }),
@@ -97,8 +101,8 @@ export function Start({ children }: { readonly children: ReactNode }) {
     ]).then(startReads, startReads);
     return () => {
       gone = true;
-      for (const stop of stops) {
-        stop();
+      for (const stopped of stops) {
+        stopped();
       }
     };
   }, [reads]);
@@ -114,8 +118,11 @@ export function Start({ children }: { readonly children: ReactNode }) {
       return (
         <div className="flex flex-1 items-center justify-center bg-canvas px-4 py-8">
           <div className="flex w-[400px] flex-col gap-5 rounded-window bg-surface p-8 shadow-card">
-            <h1 className="type-title">{say.unreachable}</h1>
-            <p className="type-body text-ink-2">{say.checkConnection}</p>
+            {/* The panel takes the spinner's place by itself (UI-10). */}
+            <div role="alert" className="flex flex-col gap-5">
+              <h1 className="type-title">{say.unreachable}</h1>
+              <p className="type-body text-ink-2">{say.checkConnection}</p>
+            </div>
             <div className="flex flex-col gap-2">
               <Button variant="primary" onPress={() => reads.tryAgain()}>
                 {say.tryAgain}

@@ -3,5 +3,4 @@
 //
 // This is the area's index file (ARCH-10).
 
-export type { HeldSession } from './reads';
 export { Start, useCapabilities, useSession } from './start';

@@ -5,8 +5,8 @@
 
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { WindowLocale } from './components';
-import { showUpdateLine, start } from './shell';
+import { followRegion, WindowLocale } from './components';
+import { region, showUpdateLine, start, write } from './shell';
 import { Start } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
@@ -21,5 +21,14 @@ screens.className = 'flex flex-1 flex-col';
 const line = document.createElement('div');
 root.className = 'flex min-h-screen flex-col';
 root.replaceChildren(screens, line);
-createRoot(screens).render(createElement(WindowLocale, null, createElement(Start, null, null)));
-showUpdateLine(line);
+/** Draws the window, whose dates and times follow `answer`, the device's region. */
+const drawn = (answer: string | null): void => {
+  followRegion(answer);
+  createRoot(screens).render(createElement(WindowLocale, null, createElement(Start, null, null)));
+  showUpdateLine(line);
+};
+// The window is drawn once the shell has answered the device's region (SHELL-057).
+region().then(drawn, () => {
+  write('error', 'region.unanswered', {});
+  drawn(null);
+});

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { removeStandInShell } from '../../tests/window/shell';
+import { removeStandInShell, TRACE_ID } from '../../tests/window/shell';
 import {
   capabilities,
   OWES_THE_PROOF,
@@ -25,7 +25,7 @@ afterEach(() => {
 const opened = (cut: boolean): Frame => ({
   event: 'stream.opened',
   data: { truncated: cut, heartbeat_seconds: 25 },
-  trace_id: null,
+  trace_id: TRACE_ID,
 });
 
 /** Lets what the window does by itself after a message come about, such as a read that it sends. */
@@ -283,4 +283,21 @@ test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window
     undraw();
     removeStandInShell();
   }
+});
+
+test('startup_022_a_read_again_that_an_area_answered_keeps_the_capabilities_where_the_copy_documents_no_such_refusal_of_it', async () => {
+  // The copy documents no refusal of the read of the capabilities that an area answers (UI-06),
+  // so the stand-in gives one that the contract doesn't document (TEST-04).
+  const { shell } = await holdingCapabilities(read(), {
+    kind: 'answered',
+    code: 'request.feature_disabled',
+    checked: false,
+  });
+
+  await act(() => shell.send('feature_disabled', null));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  await settled();
+
+  expect(screen.getByText('Email is on')).toBeDefined();
+  expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
 });

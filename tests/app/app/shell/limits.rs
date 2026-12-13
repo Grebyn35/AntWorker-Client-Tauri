@@ -112,9 +112,15 @@ fn shell_004_a_command_answers_only_where_the_window_is_granted_it_by_its_name()
         "plugin:event|emit",
         "{ event: 'update_ready', payload: { version: '9.9.9' } }",
     );
+    // The window's code stops listening by this command (`src/startup/start.tsx`).
+    let unlisten = driver.invoke(
+        "plugin:event|unlisten",
+        &format!("{{ event: 'update_ready', eventId: {} }}", listen[1]),
+    );
 
     assert_eq!(granted, json!(["ok", null]));
     assert_eq!(not_granted[0], "refused", "{not_granted}");
     assert_eq!(listen[0], "ok", "{listen}");
     assert_eq!(emit[0], "refused", "{emit}");
+    assert_eq!(unlisten[0], "ok", "{unlisten}");
 }

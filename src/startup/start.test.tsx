@@ -1,11 +1,21 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
-import { capabilities, read, signedIn, started, USER } from '../../tests/window/start';
+import {
+  aSession,
+  capabilities,
+  OWES_THE_PROOF,
+  OWES_THE_SECOND_FACTOR,
+  read,
+  signedIn,
+  started,
+  startedRefusing,
+  USER,
+} from '../../tests/window/start';
 
 afterEach(() => {
   // The start stops listening for the shell's message as it goes, which needs the stand-in.
@@ -13,10 +23,15 @@ afterEach(() => {
   removeStandInShell();
 });
 
-/** Fails unless the page shows the panel that says the server can't be reached, and nothing of the spinner. */
+/**
+ * Fails unless the page shows the panel that says the server can't be reached, whose heading and line
+ * a screen reader hears as an alert, and nothing of the spinner.
+ */
 async function expectUnreachable(root: HTMLElement): Promise<void> {
-  expect(await screen.findByRole('heading', { name: "Can't reach the server" })).toBeDefined();
-  expect(screen.getByText('Check your connection, then try again.')).toBeDefined();
+  const alert = await screen.findByRole('alert');
+  expect(within(alert).getByRole('heading', { name: "Can't reach the server" })).toBeDefined();
+  expect(within(alert).getByText('Check your connection, then try again.')).toBeDefined();
+  expect(within(alert).queryByRole('button')).toBeNull();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
   await expectAccessible(root);
@@ -83,6 +98,14 @@ test('startup_002_a_read_with_no_answer_shows_the_panel', async () => {
 
 test('startup_002_an_answer_that_the_copy_doesn_t_document_shows_the_panel', async () => {
   const { root } = started([{ kind: 'undocumented' }]);
+
+  await expectUnreachable(root);
+});
+
+test('startup_002_a_read_that_an_area_answered_shows_the_panel_where_the_copy_documents_no_such_refusal_of_it', async () => {
+  // The copy documents no refusal of the read of the capabilities that an area answers (UI-06),
+  // so the stand-in gives one that the contract doesn't document (TEST-04).
+  const { root } = started([{ kind: 'answered', code: 'request.feature_disabled', checked: false }]);
 
   await expectUnreachable(root);
 });
@@ -162,6 +185,18 @@ test('startup_004_what_the_start_draws_reads_the_session_that_the_api_answered',
   started([read()], signedIn);
 
   await screen.findByText(`Signed in as ${USER}`);
+  expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
+  expect(screen.queryByText(OWES_THE_SECOND_FACTOR)).toBeNull();
+});
+
+test('startup_004_what_the_start_draws_reads_the_steps_that_the_session_s_account_owes', async () => {
+  const owingBoth = { ...aSession, email_verification_required: true, second_factor_setup_required: true };
+
+  started([read()], { kind: 'signed_in', session: owingBoth });
+
+  await screen.findByText(`Signed in as ${USER}`);
+  expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
+  expect(screen.getByText(OWES_THE_SECOND_FACTOR)).toBeDefined();
 });
 
 test('startup_004_what_the_start_draws_reads_no_session_where_the_shell_answered_none', async () => {
@@ -195,4 +230,32 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 
   await screen.findByText('Session: ended');
   expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+});
+
+test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {
+  const { shell } = startedRefusing(['plugin:event|listen'], [read()]);
+
+  await screen.findByText('Email is on');
+  await shell.sentTimes('log', 4);
+  expect(shell.inputsOf('log')).toEqual(
+    ['session_ended', 'frame', 'step_owed', 'feature_disabled'].map((message) => ({
+      line: { level: 'error', event: 'message.unheard', values: { message } },
+    })),
+  );
+});
+
+test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_undrawn_is_a_line_of_the_log', async () => {
+  const { shell } = started([read()]);
+  shell.answer('log', () => null);
+  await screen.findByText('Email is on');
+  shell.refuse('plugin:event|unlisten');
+
+  undraw();
+
+  await shell.sentTimes('log', 4);
+  expect(shell.inputsOf('log')).toEqual(
+    ['session_ended', 'frame', 'step_owed', 'feature_disabled'].map((message) => ({
+      line: { level: 'error', event: 'message.unstopped', values: { message } },
+    })),
+  );
 });
