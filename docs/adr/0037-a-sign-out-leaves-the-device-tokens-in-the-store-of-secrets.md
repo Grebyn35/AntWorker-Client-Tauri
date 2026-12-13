@@ -20,4 +20,4 @@ The owner chose, on 2026-12-13, as the lead developer recommended: **V3.5.3's pa
 
 ## Status
 
-Accepted.
+Proposed.
