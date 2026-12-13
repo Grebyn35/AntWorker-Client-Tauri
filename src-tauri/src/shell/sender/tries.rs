@@ -62,10 +62,10 @@ pub fn again<T>(
 
 /// Whether a try of a request of `operation`, which ended as `ended`, failed on its way
 /// (SHELL-036): where no connection could be made (`unconnected`), where the answer is a refusal
-/// of [`TURNED_AWAY`] that the copy documents for `operation`, and, for an operation that
-/// [`is_repeatable`], where no answer came otherwise, and where the answer is a refusal of
-/// [`UNSETTLED`] that the copy documents for it. A try that the shell couldn't make doesn't fail
-/// on its way.
+/// of [`TURNED_AWAY`] that the copy documents for `operation` with the refusal's status, and, for
+/// an operation that [`is_repeatable`], where no answer came otherwise, and where the answer is a
+/// refusal of [`UNSETTLED`] that the copy documents for it with the refusal's status. A try that
+/// the shell couldn't make doesn't fail on its way.
 fn fails_on_its_way<T>(
     operation: &Operation,
     ended: &Result<T, Unread>,

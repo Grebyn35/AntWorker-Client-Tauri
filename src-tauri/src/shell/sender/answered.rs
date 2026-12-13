@@ -14,16 +14,16 @@ use crate::shell::log::Log;
 impl Sender {
     /// How the request `sent` ends, whose last try ended as `ended`, carrying the access token of
     /// the tokens whose stamp is `carried`, where it carried one (SHELL-044). Where its last try was
-    /// refused with a code of [`Told`] that the copy documents for the operation, the sender tells
-    /// its answers, and the request ends as answered (SHELL-055). Where it was refused with a code
-    /// of [`Asked`] that the copy documents for the operation, and carried
-    /// the access token that the sender keeps, the sender asks its answers ([`Sender::ask`]),
-    /// and goes on as the answer says: it sends the request again ([`Sender::again`]), ends it as
-    /// answered, or ends it with the answer's failure. Where the try carried another access
-    /// token, or none for an operation that is not `public` while the sender keeps one, it sends
-    /// the request again, and where it carried one and the sender keeps none, it ends the
-    /// request as answered. Otherwise the request ends as it ended. Its end comes with the stamp
-    /// of the tokens whose access token the last try carried, where it carried one.
+    /// refused with a code of [`Told`] that the copy documents for the operation with the refusal's
+    /// status, the sender tells its answers, and the request ends as answered (SHELL-055). Where it
+    /// was refused with a code of [`Asked`] that the copy documents for the operation with the
+    /// refusal's status, and carried the access token that the sender keeps, the sender asks its
+    /// answers ([`Sender::ask`]), and goes on as the answer says: it sends the request again
+    /// ([`Sender::again`]), ends it as answered, or ends it with the answer's failure. Where the try
+    /// carried another access token, or none for an operation that is not `public` while the
+    /// sender keeps one, it sends the request again, and where it carried one and the sender keeps
+    /// none, it ends the request as answered. Otherwise the request ends as it ended. Its end comes
+    /// with the stamp of the tokens whose access token the last try carried, where it carried one.
     pub(super) async fn answered<T: Success>(
         &self,
         sent: &Sent<'_, T>,
@@ -59,9 +59,10 @@ impl Sender {
 
     /// Sends the request `sent` again, once, as a request of its own, with its own tries and its
     /// own [`super::ANSWER_WAIT`], and the key of the first (SHELL-045). It ends as it ends, but where its
-    /// last try was refused with a code of [`Told`] that the copy documents for the operation, as
-    /// answered once the sender told its answers (SHELL-055), and where it was refused with a code
-    /// of [`Asked`] that the copy documents for the operation:
+    /// last try was refused with a code of [`Told`] that the copy documents for the operation with
+    /// the refusal's status, as answered once the sender told its answers (SHELL-055), and where it
+    /// was refused with a code of [`Asked`] that the copy documents for the operation with the
+    /// refusal's status:
     /// where the try carried an access token and the sender keeps none, as answered, and where
     /// the refusal is of [`Asked::Unauthenticated`] and the try carried the access token that the
     /// sender keeps, as the answer that the sender asks for says, or as it ended where the answer

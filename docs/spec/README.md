@@ -44,4 +44,4 @@ Each spec is linked from here in the change that writes it (DOC-08).
 
 - [components](components.md): the components that the screens are built from, and the functions for dates and times and for words.
 - [shell](shell.md): what the app does on the device that belongs to no screen.
-- [startup](startup.md): the start of the window, the capabilities and the session that it reads, and the answers to the refusals of the session's tokens.
+- [startup](startup.md): the start of the window, the capabilities and the session that it reads, the answers to the general refusals that UI-06 gives the area, the refresh of the session's tokens before their access token expires, the answer to whether the person consents to the sending of their telemetry, and the stream.

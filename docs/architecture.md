@@ -41,13 +41,13 @@ Some general refusals are answered by the shell, or by one area, before the code
 
 The shell holds the session: its tokens, and what it is. The window knows the session by what the shell tells it: whether there is one, which user it signs in, and which steps the account owes ([What a screen offers](#what-a-screen-offers)), which the shell answers when the window asks, and that the session ended, which it says by a message (STARTUP-007, STARTUP-008).
 
-The `startup` area's part of the shell keeps the session's time. ARCH-08 says what that means for the refresh of the tokens, and for the device's clock.
+The sender keeps the time that the session's access token has left (SHELL-053), and the `startup` area's part of the shell decides by it when the tokens are refreshed (STARTUP-011). ARCH-08 says what that means for the refresh of the tokens, and for the device's clock.
 
 The window's composition file shows, by what `startup` holds of the session, one of the screens before the app, or the window's frame. The start-up screen shows while the app reads the capabilities and takes up the session that the store of secrets holds, another screen before the app while there is no session or the account owes a step, and the window's frame otherwise (ARCH-12). Under the panel of each screen before the app, the composition file places the line that says an update is ready, which is `shell`'s.
 
 ## The stream
 
-The `startup` area's part of the shell holds the stream, as STARTUP-013 to STARTUP-016 of [the `startup` spec](spec/startup.md#the-stream) say. It passes each frame to the window as a message, and the `startup` area's part of the window hands the frame to each area that asked for frames of its name. An area changes what it holds by a frame as it does by an answer, and reads it again where a frame names it, or where the stream's replay was cut short (ARCH-13).
+The `startup` area's part of the shell holds the stream open, through the sender, which opens it and reads its frames, as STARTUP-013 to STARTUP-016 of [the `startup` spec](spec/startup.md#the-stream) and the spec's Design say. It passes each frame to the window as a message, and the `startup` area's part of the window hands the frame to each area that asked for frames of its name. An area changes what it holds by a frame as it does by an answer, and reads it again where a frame names it, or where the stream's replay was cut short (ARCH-13).
 
 ## The code, by area
 
@@ -161,11 +161,11 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 |---|---|---|
 | Secrets | `src-tauri/src/shell/`, the store of secrets, in which the sender keeps the session's tokens and the device tokens | `shell` |
 | A session across starts | `src-tauri/src/startup/`, and the start-up screen in `src/startup/` | `startup` |
-| Fresh tokens | `src-tauri/src/startup/` | `startup` |
+| Fresh tokens | `src-tauri/src/startup/`, and the time that the access token has left in `src-tauri/src/shell/`, which the sender keeps | `startup`, and `shell` for the time left |
 | Leaving a session | `src-tauri/src/shell/`, the sender, which removes the session's tokens from the store of secrets where a session ends: at the 204 that answers the person's sign-out or the deletion of the account (SHELL-031), and where an answer of `startup`'s ends the session, which the row of the answers to the general refusals joins | `shell`, and `startup` for its answers that end the session |
 | Requests to the API | `src-tauri/src/shell/`, the sender | `shell` |
 | A request that fails on its way | `src-tauri/src/shell/`, the sender | `shell` |
-| The stream | `src-tauri/src/startup/`, and the frames' way to the areas in `src/startup/` | `startup` |
+| The stream | `src-tauri/src/startup/`, the open and the reader of the frames in `src-tauri/src/shell/`, which are the sender's, and the frames' way to the areas in `src/startup/` | `startup`, and `shell` for the open and the reader |
 | A provider's sign-in | `src-tauri/src/shell/`, which `sign_in` and `security` use | `shell` for the system's browser and the listener, `sign_in` for signing in and proving who the person is through a provider, and `security` for adding a provider to an account |
 | The device's name and the installation's ID | `src-tauri/src/shell/`: the sender adds them, and the device store keeps the installation's ID | `shell` |
 | Telemetry | `src-tauri/src/shell/`, which sends it, and `src/shell/`, through which the window records it. The sender tells the shell's telemetry what the capabilities say of it, as the window reads them, and `src-tauri/src/startup/` answers the shell whether the person consents, which the shell's composition file joins (ARCH-12) | `shell`, and `startup` for the person's consent |
@@ -261,6 +261,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Refusal | An answer of the API of 400 or more whose body is a problem, and whose `Retry-After`, where it has one, is a number of seconds (ARCH-05) |
 | Region | The device's region: the country or the area that the system's setting of how dates and numbers are written names, as `SE`, which the shell reads (SHELL-019), and in whose form the window writes a date, a time and a number (UI-12) |
 | Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
+| Replay | The frames that the API sends on a stream whose open carries a `Last-Event-ID` (STARTUP-013), after the stream's first frame, `stream.opened`, of what happened after the frame of that ID and before the stream opened. Where the API doesn't send all of them, the `stream.opened` says that the replay was cut short, by its `truncated` (STARTUP-017) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
 | Sender | The one module of the shell that sends every request to the API |
@@ -276,7 +277,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Superadmin | A user whom a deployment lets list, create, transfer and delete workspaces, whichever they belong to |
 | Threat model | The document that lists what could go wrong for the client's security, and which rule or behavior answers each |
 | Token of the kit | A named value of the design, such as a color or a radius, which the components and the screens use by its name |
-| Trace ID | The ID that the API gives each request, which a problem and a frame carry |
+| Trace ID | The ID of a trace: the one that the API gives each request, which a problem, a frame and an answer's `Server-Timing` carry, and the one that the shell gives the span of a try of a request (SHELL-047), which the API's trace of the try takes where the try carries the span's `traceparent` (SHELL-056) |
 | Trace reference | A refusal's trace ID as a screen shows it, shortened, for a person to quote |
 | Webview | The part of a system that draws web content inside an app's window, in which the window's code runs |
 | Window | The half of the app that draws the screens, written in TypeScript, and the one window of the system that shows it |

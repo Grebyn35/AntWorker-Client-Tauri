@@ -54,7 +54,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What a deployment offers: its features, its providers and its terms of service | ADR-0010, [What a screen offers](architecture.md#what-a-screen-offers) |
 | Who may send an operation, by its `x-access` and its `x-permission` | [What a screen offers](architecture.md#what-a-screen-offers), UI-04 |
 | What the account owes before the app's pages | [What a screen offers](architecture.md#what-a-screen-offers), UI-06 |
-| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Leaving a session. ARCH-08, and for what is built SHELL-027 to SHELL-032, SHELL-044, SHELL-045 and SHELL-053 of [the `shell` spec](spec/shell.md#the-sessions-tokens), and STARTUP-005 to STARTUP-009, STARTUP-011 and STARTUP-012 of [the `startup` spec](spec/startup.md#the-session-in-the-shell) |
+| The session's tokens, their refresh, and the device's clock | [On the device](plan.md#on-the-device): Leaving a session. ARCH-08, and for what is built SHELL-027 to SHELL-032 and SHELL-053 of [the `shell` spec](spec/shell.md#the-sessions-tokens), SHELL-044 and SHELL-045 of [its answers of `startup`](spec/shell.md#the-answers-of-startup), STARTUP-005 to STARTUP-008, STARTUP-011 and STARTUP-012 of [the `startup` spec](spec/startup.md#the-session-in-the-shell), and STARTUP-009 of [its start](spec/startup.md#the-start) |
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
 | A request that fails on its way, with `Idempotency-Key` and `Retry-After` | SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) |
@@ -66,11 +66,11 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | An upload, and a body that is too large | [On the device](plan.md#on-the-device): Files. UI-06 for `request.payload_too_large` |
 | A signed URL | UI-06 for `request.signed_url_expired` |
 | The stream, its frames and `Last-Event-ID` | STARTUP-013 to STARTUP-019 of [the `startup` spec](spec/startup.md#the-stream). ARCH-07, ARCH-13 |
-| Telemetry, and the person's consent to it | SHELL-046 to SHELL-054 and SHELL-056 of [the `shell` spec](spec/shell.md#telemetry), and STARTUP-010 and STARTUP-017 of [the `startup` spec](spec/startup.md#the-session-in-the-shell). CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
+| Telemetry, and the person's consent to it | SHELL-046 to SHELL-052, SHELL-054 and SHELL-056 of [the `shell` spec](spec/shell.md#telemetry), STARTUP-010 of [the `startup` spec](spec/startup.md#the-session-in-the-shell), and STARTUP-017 of [its stream](spec/startup.md#the-stream). CODE-22, SEC-11, and [The foundation](architecture.md#the-foundation) |
 | A trace ID | UI-05: the trace reference. SEC-11 |
 | A request's `traceparent` | SHELL-056 and SHELL-047 of [the `shell` spec](spec/shell.md#telemetry). ADR-0036, for when a request carries it, and for the link of a span to the API's trace |
 | What a newer contract adds within its version | ARCH-07, and [The copy of the contract](operations/ci.md#the-copy-of-the-contract) |
-| The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 and SHELL-039 to SHELL-043 of [the `shell` spec](spec/shell.md#the-device). ADR-0032 for what the store keeps beside each device token |
+| The device's name, the installation's ID and the device tokens | SHELL-033 to SHELL-035 of [the `shell` spec](spec/shell.md#the-device), and SHELL-039 to SHELL-043 of [its device tokens](spec/shell.md#the-device-tokens). ADR-0032 for what the store keeps beside each device token |
 | A provider's sign-in | SEC-07, SEC-08, and [On the device](plan.md#on-the-device): A provider's sign-in |
 | The API's address | [On the device](plan.md#on-the-device): Requests to the API, and the API's address in [the `shell` spec](spec/shell.md#design)'s Design. OPS-08 for the address that a product's installers reach, and [Running the app against an API](operations/ci.md#running-the-app-against-an-api) for the address of the app that `just dev` runs |
 
@@ -126,7 +126,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |
 | `plugin/store.mdx` | [On the device](plan.md#on-the-device): What the person chose on this device. OPS-07 |
-| `plugin/stronghold.mdx` | SHELL-027 and SHELL-039 of [the `shell` spec](spec/shell.md#the-sessions-tokens): the system's own store, which the spec's Design names for each system. SEC-01 |
+| `plugin/stronghold.mdx` | SHELL-027 of [the `shell` spec](spec/shell.md#the-sessions-tokens) and SHELL-039 of [its device tokens](spec/shell.md#the-device-tokens): the system's own store, which the spec's Design names for each system. SEC-01 |
 | `plugin/updater.mdx` | ADR-0004, ADR-0009, SEC-10, [How an installed app updates](operations/updates.md). How much of a download the app holds in memory: step 8 |
 | `plugin/window-state.mdx` | SHELL-001, from `Desk-01-Window.dc.html`: the window opens at the size that the screens are drawn at |
 | `reference/environment-variables.mdx` | OPS-01 for a build where the environment holds no private half of the key of the updates, OPS-05, and [Signatures](operations/releases.md#signatures) |
@@ -179,4 +179,3 @@ Each of these, with the reason:
 - **An address that opens the app** (`plugin/deep-linking.mdx`): the code that an email brings is typed into the app (`Screen-07-Reset-password.dc.html`, `Screen-08-Verify-email.dc.html`, `Dlg-03-Change-email.dc.html`), an invitation arrives in it (`Dlg-09-Notifications.dc.html`), and a provider's answer comes to a loopback address (SEC-08).
 - **A connection of the window's own, or a server of the app's** (`plugin/websocket.mdx`, `plugin/localhost.mdx`): the window asks the network for nothing (ARCH-02), its files are the app's own (SEC-03), and the shell holds the stream (SEC-18).
 - **The window's reach into the file system, kept on the device** (`plugin/persisted-scope.mdx`): the shell, and not the window, reads and writes the files that the person picks ([The foundation](architecture.md#the-foundation) of the architecture).
-- **The API's traces, joined by the client's:** left out until the contract says how (ADR-0005).
