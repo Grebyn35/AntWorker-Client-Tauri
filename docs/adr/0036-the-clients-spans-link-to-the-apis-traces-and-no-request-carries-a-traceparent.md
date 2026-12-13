@@ -6,7 +6,7 @@ ADR-0005 left out the trace-context headers that the earlier client sent on ever
 
 The fifth step builds the sending of telemetry, with a span of each try of a request (SHELL-047), so whether a request carries the `traceparent` of its span, and the client's spans and the API's are one trace, is decided now (the comment of 2026-12-12 in #5). This decision reads that point of ADR-0005 again, and leaves the rest of ADR-0005 standing.
 
-A `traceparent` holds, beside the trace's and the span's IDs, the flags of the trace, whose first says whether the caller may have kept what it recorded of the trace, by which a tracer whose sampling follows its parent keeps a trace or drops it. The copy says nothing of what the API does with that flag.
+A `traceparent` holds, beside the trace's and the span's IDs, the flags of the trace, whose first says whether the caller may have kept what it recorded of the trace, by which a tracer whose sampling follows its parent keeps a trace or drops it. The copy of the contract that this decision was proposed from, the AntWorker API's of its release `v0.1.0-rc.13`, said nothing of what the API does with that flag.
 
 ## Decision
 

@@ -128,7 +128,8 @@ fn shell_039_a_device_token_is_kept_as_its_accounts_newest_in_place_of_the_one_b
 }
 
 #[test]
-fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_65() {
+fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_of_65_which_the_copy_doesnt_document()
+ {
     let started = started();
     let longest = "t".repeat(64);
 
@@ -141,7 +142,12 @@ fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_65() 
             entry(USER, Some(ADA_HASH), "x")
         ]),
     );
-    signed_in(&started, sign_in("ada@example.com"), USER, &"t".repeat(65));
+    let longer = session_of(USER, &"t".repeat(65)).to_string().into_bytes();
+    let longer = Reply::undocumented(201, "application/json", longer);
+    started.api.reply(SIGN_IN, longer);
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("the sign-in succeeds");
     signed_in(&started, sign_in("ada@example.com"), USER, "");
     started
         .api

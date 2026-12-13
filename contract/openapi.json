@@ -543,6 +543,7 @@
         "properties": {
           "challenge": {
             "description": "The challenge, which completing the sign-in sends back, unless it went in a cookie.",
+            "maxLength": 64,
             "type": "string"
           },
           "expires_at": {
@@ -4599,7 +4600,7 @@
             ]
           },
           "device_tokens": {
-            "description": "Each device token that the device holds, up to 20, since the client learns which account\nsigns in only from the answer: the sign-in uses the first, in their order, that is valid\nfor the account's email, and counts the others as none (AUTH-111). A browser leaves it\nout, and its cookies carry them.",
+            "description": "Each device token that the device holds, up to 20, since the client learns which account\nsigns in only from the answer: the sign-in uses the first, in their order, that is valid\nfor the account's email, and counts the others as none (AUTH-111). The description of\n`device_token` in `SessionResponse` says what a valid one changes. A browser leaves it\nout, and its cookies carry them.",
             "items": {
               "maxLength": 64,
               "minLength": 1,
@@ -5708,6 +5709,7 @@
         "properties": {
           "access_token": {
             "description": "The access token, where the request carried no `Origin`. A request that carries one, as a\nbrowser's does, gets the tokens as cookies, which no script reads, in place of these\nthree fields (AUTH-015).",
+            "maxLength": 64,
             "type": "string"
           },
           "access_token_expires_at": {
@@ -5745,7 +5747,8 @@
             ]
           },
           "device_token": {
-            "description": "The device token of a registration or a sign-in, where the request carried no `Origin`\n(AUTH-015), which the client sends with its next sign-in (AUTH-019).",
+            "description": "The device token of a registration or a sign-in, where the request carried no `Origin`\n(AUTH-015), which the client sends with its next sign-in (AUTH-019). What a valid one\nchanges of that sign-in is which limits count it: a sign-in with a password counts in the\ntoken's own limit rather than in its email's (AUTH-006), and the completion of a challenge\nwhose sign-in brought a valid one counts in that token's own bucket rather than in its\nuser's (AUTH-061), so that attempts from elsewhere refuse neither. The sign-in, or the\ncompletion of its challenge, that starts a session with it ends it, as it gives the next.\nIt spares the sign-in none of its proofs: the password or the provider's code, and the\nsecond factor of an account with an authenticator app.",
+            "maxLength": 64,
             "type": "string"
           },
           "email_verification_required": {
@@ -5769,6 +5772,7 @@
           },
           "refresh_token": {
             "description": "The refresh token, where the request carried no `Origin` (AUTH-015).",
+            "maxLength": 64,
             "type": "string"
           },
           "refresh_token_expires_at": {
@@ -6016,7 +6020,7 @@
             ]
           },
           "device_token": {
-            "description": "The device token that the account's last registration or sign-in on this device returned\n(AUTH-019). A browser leaves it out, and its cookie carries it. One of this length that\nisn't valid for the email counts as none.",
+            "description": "The device token that the account's last registration or sign-in on this device returned\n(AUTH-019), whose description in `SessionResponse` says what a valid one changes. A\nbrowser leaves it out, and its cookie carries it. One of this length that isn't valid for\nthe email counts as none.",
             "maxLength": 64,
             "minLength": 1,
             "type": [
@@ -7609,7 +7613,7 @@
   "info": {
     "description": "The HTTP contract of the API's `/v1`.\n\nA later release of `/v1` only adds to it (API-18): operations, optional fields of a request, fields of an answer, a request taken where it was refused, a permission's name, and an alternative of an answer that lists its alternatives: a frame type of the stream's catalog `Frame`, an action of the audit log's catalog `AuditEntry`, and an error code of an operation. A client passes over a field of an answer, a frame, an entry of a log and a permission's name that it doesn't know (API-05, ADR-0214, ADR-0230), and answers an error code that it doesn't know as its status says (API-04). Anything else changes only with `/v2`, a new value of a closed set that an answer holds among them, such as a member's `role`.\n\nA fork that leaves out one of the template's parts leaves out what the part holds: its operations, its frames, its actions, its permissions, its member of the capabilities' `features`, whose absence tells a client that the API lacks the part (SYSTEM-001), and the fields that it adds to the answers of the rest, which no schema requires, and which an answer leaves out where it has none (ADR-0281).",
     "title": "antworker-api",
-    "version": "0.1.0-rc.13"
+    "version": "0.1.0-rc.14"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7618,7 +7622,7 @@
         "operationId": "capabilities",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -7922,7 +7926,7 @@
         "operationId": "request_reset",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -8283,7 +8287,7 @@
         "operationId": "confirm_reset",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -8785,7 +8789,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -9367,7 +9371,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -10047,7 +10051,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -10727,7 +10731,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -11272,7 +11276,7 @@
         "operationId": "sign_in",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -11732,7 +11736,7 @@
         "operationId": "sign_in_through",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -12349,7 +12353,7 @@
         "operationId": "refresh",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -12768,7 +12772,7 @@
         "operationId": "complete_sign_in",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -13229,7 +13233,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -13655,7 +13659,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -14210,7 +14214,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -14683,7 +14687,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -15210,7 +15214,7 @@
         "operationId": "register",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -15635,7 +15639,7 @@
         "operationId": "delete_account",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -16096,7 +16100,7 @@
         "operationId": "me",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -16525,7 +16529,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -17144,7 +17148,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -17569,7 +17573,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -18037,7 +18041,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -18583,7 +18587,7 @@
         "operationId": "request_change",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -19063,7 +19067,7 @@
         "operationId": "confirm_change",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -19594,7 +19598,7 @@
         "operationId": "request_code",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -20061,7 +20065,7 @@
         "operationId": "confirm_code",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -20601,7 +20605,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -21096,7 +21100,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -21510,7 +21514,7 @@
         "operationId": "request_export",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -21944,7 +21948,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -22448,7 +22452,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -23126,7 +23130,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -23573,7 +23577,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -24128,7 +24132,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -24597,7 +24601,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -25131,7 +25135,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -25872,7 +25876,7 @@
         "operationId": "identities",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -26288,7 +26292,7 @@
         "operationId": "add_password",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -26769,7 +26773,7 @@
         "operationId": "link_provider",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -27315,7 +27319,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -27863,7 +27867,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -28289,7 +28293,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -28869,7 +28873,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -29330,7 +29334,7 @@
         "operationId": "change_password",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -29762,7 +29766,7 @@
         "operationId": "second_factors",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -30177,7 +30181,7 @@
         "operationId": "new_recovery_codes",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -30646,7 +30650,7 @@
         "operationId": "remove_app",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -31108,7 +31112,7 @@
         "operationId": "start_setup",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -31525,7 +31529,7 @@
         "operationId": "confirm_setup",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -32040,7 +32044,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -32456,7 +32460,7 @@
         "operationId": "sign_out",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -32862,7 +32866,7 @@
         "operationId": "current",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -33226,7 +33230,7 @@
         "operationId": "reauthenticate",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -33656,7 +33660,7 @@
         "operationId": "reauthenticate_through",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -34140,7 +34144,7 @@
         "operationId": "end_other_sessions",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -34561,7 +34565,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -35023,7 +35027,7 @@
         "operationId": "standing",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -35439,7 +35443,7 @@
         "operationId": "consent",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -35868,7 +35872,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -36355,7 +36359,7 @@
         "operationId": "send_logs",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -36800,7 +36804,7 @@
         "operationId": "send_metrics",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -37245,7 +37249,7 @@
         "operationId": "send_traces",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -37689,7 +37693,7 @@
         "operationId": "read_terms",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -38106,7 +38110,7 @@
         "operationId": "accept_terms",
         "parameters": [
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -38622,7 +38626,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -39046,7 +39050,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -39599,7 +39603,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -40070,7 +40074,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -40561,7 +40565,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -41242,7 +41246,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -41755,7 +41759,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -42264,7 +42268,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -42881,7 +42885,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -43362,7 +43366,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -43908,7 +43912,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -44696,7 +44700,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -45191,7 +45195,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -45901,7 +45905,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -46382,7 +46386,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -46884,7 +46888,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -47443,7 +47447,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -47929,7 +47933,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -48445,7 +48449,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -48932,7 +48936,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -49463,7 +49467,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -49964,7 +49968,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -50522,7 +50526,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -51052,7 +51056,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
@@ -51660,7 +51664,7 @@
             }
           },
           {
-            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own; the request of one that isn't valid starts a trace of its own (PLATFORM-041).",
+            "description": "A W3C Trace Context `traceparent`. A valid one makes the request's trace continue its trace, so the trace ID of the answer's `server-timing` is its own, and its flags change nothing of what the API records: the API samples the request's trace whatever they say, and the flags of the answer's `server-timing` are `01`. The request of one that isn't valid starts a trace of its own (PLATFORM-041).",
             "in": "header",
             "name": "traceparent",
             "required": false,
