@@ -58,7 +58,8 @@ fn is_hex(id: &Value, length: usize) -> bool {
 }
 
 #[test]
-fn shell_047_each_try_is_a_span_of_its_operation_with_its_attributes_and_link() {
+fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_names_another_trace()
+ {
     let started = sending();
     started.api.reply(CURRENT, Reply::json(200, &session()));
     started.send(current()).expect("the session is read");
@@ -82,25 +83,16 @@ fn shell_047_each_try_is_a_span_of_its_operation_with_its_attributes_and_link() 
         .collect();
     assert_eq!(attributes(&span), expected);
     assert_eq!(span.get("status"), None);
+    // The read of the session carried its span's `traceparent`, whose trace its answer continued.
+    assert_eq!(span["links"], json!([]), "{span}");
+    // The read of the capabilities began before the shell knew of the consent, so it carried none.
+    let capabilities = span_named(&spans, "GET /v1/capabilities");
     assert_eq!(
-        span["links"],
+        capabilities["links"],
         json!([{ "traceId": TRACE_ID, "spanId": SPAN_ID }])
     );
-    let capabilities = span_named(&spans, "GET /v1/capabilities");
     assert_ne!(capabilities["traceId"], span["traceId"]);
     assert_ne!(capabilities["spanId"], span["spanId"]);
-}
-
-#[test]
-fn shell_047_a_span_whose_answer_names_its_own_trace_links_to_nothing() {
-    let started = sending();
-    let continued = Reply::json(200, &session()).continuing();
-    started.api.reply(CURRENT, continued);
-    started.send(current()).expect("the session is read");
-
-    let span = span_named(&spans_sent(&started), CURRENT);
-
-    assert_eq!(span["links"], json!([]), "{span}");
 }
 
 #[test]

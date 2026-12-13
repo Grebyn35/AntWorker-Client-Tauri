@@ -30,7 +30,9 @@ use crate::{try_for, wait_for};
 use trace::traced;
 
 /// The trace ID that a reply of the stand-in gives, in its `Server-Timing` and in its problem,
-/// unless the test gives the problem another ([`Reply::problem`]).
+/// unless the test gives the problem another ([`Reply::problem`]), and but in the `Server-Timing`
+/// of a reply to a request that carried a `traceparent`, whose trace that reply continues, as the
+/// copy says the API does.
 pub const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
 
 /// What the stand-in answers a request of an operation.
@@ -51,7 +53,8 @@ pub struct Reply {
     /// The stream whose frames the stand-in sends after the reply's head, where the reply is the
     /// stream's ([`Reply::events`]).
     events: Option<Events>,
-    /// Whether the reply continues the trace of the request's `traceparent` ([`Reply::continuing`]).
+    /// Whether the reply's `Server-Timing` continues the trace of the request's `traceparent`,
+    /// which each reply's does but one's that [`Reply::untraced`] gives.
     continues: bool,
 }
 
@@ -163,21 +166,13 @@ impl Reply {
         Self { held: true, ..self }
     }
 
-    /// The reply, whose `Server-Timing` continues the trace of the request's `traceparent`, where
-    /// it carried one whose trace ID is 32 digits of hexadecimal in small letters, as the copy says
-    /// that the API continues a valid one, and is the reply's own otherwise.
-    #[must_use]
-    pub fn continuing(self) -> Self {
-        Self {
-            continues: true,
-            ..self
-        }
-    }
-
-    /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem.
+    /// The reply without its `Server-Timing`, so that it gives no trace ID but in a problem, and
+    /// continues no trace of the request's: a `Server-Timing` that the test gives it is the
+    /// reply's.
     #[must_use]
     pub fn untraced(mut self) -> Self {
         self.headers.retain(|(name, _)| name != "Server-Timing");
+        self.continues = false;
         self
     }
 
@@ -219,7 +214,7 @@ impl Reply {
             checked: true,
             held: false,
             events: None,
-            continues: false,
+            continues: true,
         }
     }
 }

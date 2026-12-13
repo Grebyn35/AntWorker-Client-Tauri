@@ -24,7 +24,7 @@ The other designs:
 
 - The `shell` spec's SHELL-047, SHELL-051 and SHELL-056 say what a try carries and what its span and its line's record hold, and the architecture's [The API, through the shell](../architecture.md#the-api-through-the-shell) names the header.
 - Where a span is not sent after its try carried its `traceparent`, as where a newer span took its place (SHELL-046), or the batch that held it failed (SHELL-050), the API's trace of the try names a parent span that the client never sent.
-- The stand-in API continues the trace of a request's `traceparent` where a test asks it to (`Reply::continuing`), as the copy says the API does.
+- The stand-in API continues the trace of a request's `traceparent` in its answer's `Server-Timing`, as the copy says the API does.
 
 ## Status
 
