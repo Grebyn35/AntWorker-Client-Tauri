@@ -54,9 +54,8 @@ impl Sender {
             read: taken,
         };
         let attempted = self.attempt(&sent, device, log).await;
-        self.answered(&sent, attempted, device, log)
-            .await
-            .map(|_| ())
+        let (ended, _) = self.answered(&sent, attempted, device, log).await;
+        ended.map(|_| ())
     }
 
     /// Tells the telemetry of the try of `sent` whose number among the request's tries is

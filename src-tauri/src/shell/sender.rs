@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, OnceLock};
 use std::task::Poll;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH};
 use reqwest::redirect::Policy;
@@ -44,7 +44,7 @@ use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::{FromObject, Secret};
 
 pub use answer::Refusal;
-pub use session::Ending;
+pub use session::{Ending, TimeLeft};
 
 use address::{is_loopback, method, url};
 use answer::{Success, Unread};
@@ -79,7 +79,8 @@ pub struct Settings {
 /// An answer that is no problem, as the window gets it: the operation's name, the status, the
 /// body that the copy of the contract documents for the status (ARCH-05), and the entity tag of
 /// the answer's `ETag`, where the copy documents that header for the status and the answer
-/// carries one (ARCH-13).
+/// carries one (ARCH-13). The window doesn't get the time of the answer's `date`, which the sender
+/// keeps the time left of the session's access token by (SHELL-053).
 #[derive(Debug, Clone, Serialize)]
 pub struct OperationAnswer {
     operation: &'static str,
@@ -87,6 +88,8 @@ pub struct OperationAnswer {
     body: AnswerBody,
     #[serde(skip_serializing_if = "Option::is_none")]
     etag: Option<String>,
+    #[serde(skip)]
+    date: Option<SystemTime>,
 }
 
 impl OperationAnswer {
@@ -252,6 +255,12 @@ impl Sender {
         self.session.stamp()
     }
 
+    /// What tells of the time that the access token of the session's tokens that the sender keeps
+    /// has left, where an answer gave it, from its value now on (SHELL-053).
+    pub fn time_left(&self) -> tokio::sync::watch::Receiver<Option<TimeLeft>> {
+        self.session.time_left()
+    }
+
     /// Ends the session where the sender keeps the tokens of `stamp`, with each key that it keeps
     /// (SHELL-038), and says what it did (STARTUP-007).
     pub fn end_session(&self, stamp: Stamp) -> Ending {
@@ -300,12 +309,12 @@ impl Sender {
             read: answer::read,
         };
         let attempted = self.attempt(&sent, device, log).await;
-        let ended = self.answered(&sent, attempted, device, log).await;
+        let (ended, carried) = self.answered(&sent, attempted, device, log).await;
         if let Some(key) = key {
             self.keys.keep(operation, &parts, key, &ended);
         }
         let mut ended = ended?;
-        self.take_held(operation, request, &mut ended, log);
+        self.take_held(operation, request, &mut ended, (carried, device.now()), log);
         self.noted(&ended);
         Ok(ended)
     }

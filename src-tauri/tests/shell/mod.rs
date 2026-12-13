@@ -19,6 +19,7 @@ mod session;
 mod spans;
 mod telemetry_held;
 mod telemetry_sending;
+mod time_left;
 mod tries;
 mod unsent;
 mod update;

@@ -18,32 +18,32 @@ impl Sender {
     /// answered, or ends it with the answer's failure. Where the try carried another access
     /// token, or none for an operation that is not `public` while the sender keeps one, it sends
     /// the request again, and where it carried one and the sender keeps none, it ends the
-    /// request as answered. Otherwise the request ends as it ended.
+    /// request as answered. Otherwise the request ends as it ended. Its end comes with the stamp
+    /// of the tokens whose access token the last try carried, where it carried one.
     pub(super) async fn answered<T: Success>(
         &self,
         sent: &Sent<'_, T>,
         (ended, carried): Attempted<T>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<T, SendFailure> {
+    ) -> (Result<T, SendFailure>, Option<Stamp>) {
         let Some(asked) = asked(sent.operation, &ended) else {
-            return ended.map_err(Unread::failure);
+            return (ended.map_err(Unread::failure), carried);
         };
+        let answered = Err(SendFailure::Answered { code: asked.code() });
         match (carried, self.session.stamp()) {
-            (Some(carried), Some(kept)) if carried == kept => {
-                match self.ask(asked, carried).await {
-                    Some(Answer::Renewed) => self.again(sent, device, log).await,
-                    Some(Answer::Ended) => Err(SendFailure::Answered { code: asked.code() }),
-                    Some(Answer::Failed(failure)) => Err(failure),
-                    None => ended.map_err(Unread::failure),
-                }
-            }
-            (Some(_), None) => Err(SendFailure::Answered { code: asked.code() }),
+            (Some(stamp), Some(kept)) if stamp == kept => match self.ask(asked, stamp).await {
+                Some(Answer::Renewed) => self.again(sent, device, log).await,
+                Some(Answer::Ended) => (answered, carried),
+                Some(Answer::Failed(failure)) => (Err(failure), carried),
+                None => (ended.map_err(Unread::failure), carried),
+            },
+            (Some(_), None) => (answered, carried),
             (Some(_), Some(_)) => self.again(sent, device, log).await,
             (None, Some(_)) if sent.operation.access != OperationAccess::Public => {
                 self.again(sent, device, log).await
             }
-            (None, _) => ended.map_err(Unread::failure),
+            (None, _) => (ended.map_err(Unread::failure), carried),
         }
     }
 
@@ -53,28 +53,31 @@ impl Sender {
     /// where the try carried an access token and the sender keeps none, as answered, and where
     /// the refusal is of [`Asked::Unauthenticated`] and the try carried the access token that the
     /// sender keeps, as the answer that the sender asks for says, or as it ended where the answer
-    /// leaves the session to other tokens.
+    /// leaves the session to other tokens. Its end comes with the stamp of the tokens whose access
+    /// token its last try carried, where it carried one.
     async fn again<T: Success>(
         &self,
         sent: &Sent<'_, T>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<T, SendFailure> {
+    ) -> (Result<T, SendFailure>, Option<Stamp>) {
         let (ended, carried) = self.attempt(sent, device, log).await;
         let Some(asked) = asked(sent.operation, &ended) else {
-            return ended.map_err(Unread::failure);
+            return (ended.map_err(Unread::failure), carried);
         };
-        match (carried, self.session.stamp()) {
-            (Some(_), None) => Err(SendFailure::Answered { code: asked.code() }),
-            (Some(carried), Some(kept)) if carried == kept && asked == Asked::Unauthenticated => {
-                match self.ask(asked, carried).await {
-                    Some(Answer::Ended) => Err(SendFailure::Answered { code: asked.code() }),
+        let answered = Err(SendFailure::Answered { code: asked.code() });
+        let end = match (carried, self.session.stamp()) {
+            (Some(_), None) => answered,
+            (Some(stamp), Some(kept)) if stamp == kept && asked == Asked::Unauthenticated => {
+                match self.ask(asked, stamp).await {
+                    Some(Answer::Ended) => answered,
                     Some(Answer::Failed(failure)) => Err(failure),
                     Some(Answer::Renewed) | None => ended.map_err(Unread::failure),
                 }
             }
             _ => ended.map_err(Unread::failure),
-        }
+        };
+        (end, carried)
     }
 
     /// The answer of the answers that the sender was given to `asked`, of a try that carried the

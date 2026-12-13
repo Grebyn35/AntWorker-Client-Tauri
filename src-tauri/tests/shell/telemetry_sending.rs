@@ -73,7 +73,7 @@ fn shell_048_a_change_of_the_tokens_or_an_answer_of_the_capabilities_ends_the_wa
     started.send(current()).expect("the session is read");
     // The new tokens end the second wait, and the shell asks for their consent, and waits again.
     wait_for_waits(&started, 3);
-    assert_eq!(started.device.waits(), 1);
+    assert_eq!(started.device.waits_of(SEND_EVERY), 1);
 
     let batches = sent(&started, 3);
 

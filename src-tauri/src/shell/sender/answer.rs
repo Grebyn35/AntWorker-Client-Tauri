@@ -1,7 +1,9 @@
 //! What the sender reads of an answer: the answer that the window gets, or the failure, and the
 //! line of the log about the request (ARCH-05, SEC-09, CODE-21).
 
-use reqwest::header::{CONTENT_TYPE, ETAG, HeaderMap, HeaderName, RETRY_AFTER};
+use std::time::SystemTime;
+
+use reqwest::header::{CONTENT_TYPE, DATE, ETAG, HeaderMap, HeaderName, RETRY_AFTER};
 use serde::Serialize;
 use zeroize::Zeroizing;
 
@@ -139,6 +141,7 @@ pub fn read(operation: &'static Operation, answered: &Answered) -> Result<Operat
             status: answered.status,
             body: read,
             etag,
+            date: date(&answered.headers),
         }),
         _ => Err(undocumented()),
     }
@@ -156,6 +159,14 @@ fn field<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<Option<&'a str
         Some(_) => None,
         None => first.to_str().ok().map(Some),
     }
+}
+
+/// The time of the `date` of the answer whose headers are `headers`, where it has one `date`, of
+/// visible ASCII ([`field`]), that reads as an HTTP date of RFC 9110, in any of its three forms, as
+/// the copy documents the `date` of every answer. `None` otherwise.
+fn date(headers: &HeaderMap) -> Option<SystemTime> {
+    let text = field(headers, &DATE).flatten()?;
+    httpdate::parse_http_date(text).ok()
 }
 
 /// The seconds of `text`, the value of a `Retry-After`: its digits, between spaces or tabs,

@@ -1,0 +1,231 @@
+//! `startup`'s refresh of the session's tokens before their access token expires (STARTUP-011,
+//! STARTUP-012).
+
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use test_support::Reply;
+
+use crate::support::{
+    REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, expired, joined, kept, plain, refreshes,
+    refused, send_aside, sent, signed_in_with, started, timed, wait_for, wait_until_kept,
+};
+
+/// A length of `seconds`.
+const fn seconds(seconds: u64) -> Duration {
+    Duration::from_secs(seconds)
+}
+
+/// Waits until the API has taken `count` refreshes, and gives their bodies.
+fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
+    wait_for(&format!("the API takes {count} refreshes"), || {
+        let refreshes = refreshes(started);
+        (refreshes.len() >= count).then_some(refreshes)
+    })
+}
+
+#[test]
+fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_waits()
+{
+    let started = started();
+    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
+    // Three quarters of 60 seconds are 45: two waits of 20 seconds, and one of 5.
+    signed_in_with(&started, timed(201, "A1", "R1", 60));
+
+    for _ in 0..2 {
+        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+        started.device.pass_the_wait_of(REFRESH_WAIT);
+    }
+    started.device.wait_until_shell_waits_for(seconds(5));
+    assert!(refreshes(&started).is_empty());
+    started.device.pass_the_wait_of(seconds(5));
+
+    assert_eq!(
+        wait_for_refreshes(&started, 1),
+        [json!({ "refresh_token": "R1" })]
+    );
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+}
+
+#[test]
+fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_clock()
+{
+    let started = started();
+    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
+    // Three quarters of 900 seconds are 675, of which the clock moves 674 as the device sleeps.
+    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    started.device.move_clock(674_000);
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    // The longer count is the clock's, so the loop waits for the one second left.
+    started.device.wait_until_shell_waits_for(seconds(1));
+    assert!(refreshes(&started).is_empty());
+    started.device.move_clock(1_000);
+    started.device.pass_the_wait_of(seconds(1));
+
+    assert_eq!(
+        wait_for_refreshes(&started, 1),
+        [json!({ "refresh_token": "R1" })]
+    );
+}
+
+#[test]
+fn startup_011_a_wait_ends_no_later_than_20_seconds_and_reads_the_clock_again() {
+    let started = started();
+    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
+    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    // The device slept for an hour, which its waits needn't count.
+    started.device.move_clock(3_600_000);
+    assert!(refreshes(&started).is_empty());
+
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    assert_eq!(
+        wait_for_refreshes(&started, 1),
+        [json!({ "refresh_token": "R1" })]
+    );
+}
+
+#[test]
+fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one_refresh() {
+    let started = started();
+    signed_in_with(&started, timed(201, "A1", "R1", 16));
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
+    started
+        .api
+        .reply(REFRESH, timed(200, "A2", "R2", 900).held());
+    started.device.wait_until_shell_waits_for(seconds(12));
+    started.device.pass_the_wait_of(seconds(12));
+    // The sign-in and the loop's refresh, which the stand-in holds.
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+
+    let request = send_aside(&started, plain(SIGN_OUT_OTHERS));
+    // The refused request, whose answer waits for the loop's refresh.
+    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    started.api.release();
+
+    assert_eq!(
+        joined("the request ends", request),
+        Ok(json!({ "operation": SIGN_OUT_OTHERS, "status": 204, "body": null }))
+    );
+    assert_eq!(refreshes(&started), [json!({ "refresh_token": "R1" })]);
+    let sent = sent(&started);
+    let last = sent.last().expect("the request was sent again");
+    assert_eq!(last.1.as_deref(), Some("Bearer A2"));
+}
+
+#[test]
+fn startup_012_a_refresh_that_succeeds_keeps_its_tokens_whose_time_left_the_loop_counts() {
+    let started = started();
+    started.api.replies(
+        REFRESH,
+        vec![timed(200, "A2", "R2", 16), timed(200, "A3", "R3", 900)],
+    );
+    signed_in_with(&started, timed(201, "A1", "R1", 16));
+    started.device.wait_until_shell_waits_for(seconds(12));
+    started.device.pass_the_wait_of(seconds(12));
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+
+    // The wait once the refresh has ended, then three quarters of the 16 seconds of the new
+    // tokens.
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+    started.device.wait_until_shell_waits_for(seconds(12));
+    assert_eq!(refreshes(&started).len(), 1);
+    started.device.pass_the_wait_of(seconds(12));
+
+    assert_eq!(
+        wait_for_refreshes(&started, 2),
+        [
+            json!({ "refresh_token": "R1" }),
+            json!({ "refresh_token": "R2" })
+        ]
+    );
+}
+
+#[test]
+fn startup_012_a_refusal_of_the_refresh_that_ends_the_session_ends_it() {
+    for code in ["auth.session_expired", "auth.invalid_refresh_token"] {
+        let started = started();
+        started.api.reply(REFRESH, refused(401, code));
+        signed_in_with(&started, timed(201, "A1", "R1", 16));
+        let told = started.messages("session_ended");
+        started.device.wait_until_shell_waits_for(seconds(12));
+        started.device.pass_the_wait_of(seconds(12));
+
+        wait_until_kept(&started, None);
+        wait_for("the window is told that the session ended", || {
+            told.try_recv().ok()
+        });
+        let line = started.wait_for_line("session.ended");
+        assert_eq!(line["code"], code);
+        // Once its wait has passed, the loop has no tokens to refresh: the next that it counts
+        // are those of the next sign-in.
+        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+        started.device.pass_the_wait_of(REFRESH_WAIT);
+        signed_in_with(&started, timed(201, "A4", "R4", 8));
+        started.device.wait_until_shell_waits_for(seconds(6));
+        assert_eq!(refreshes(&started).len(), 1);
+    }
+}
+
+#[test]
+fn startup_012_a_refresh_that_fails_otherwise_keeps_the_tokens_and_is_sent_again_after_20_seconds()
+{
+    let started = started();
+    started.api.replies(
+        REFRESH,
+        vec![
+            refused(500, "request.internal_error"),
+            timed(200, "A2", "R2", 900),
+        ],
+    );
+    signed_in_with(&started, timed(201, "A1", "R1", 16));
+    started.device.wait_until_shell_waits_for(seconds(12));
+    started.device.pass_the_wait_of(seconds(12));
+    assert_eq!(wait_for_refreshes(&started, 1).len(), 1);
+
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    assert_eq!(refreshes(&started).len(), 1);
+    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    assert_eq!(
+        wait_for_refreshes(&started, 2),
+        [
+            json!({ "refresh_token": "R1" }),
+            json!({ "refresh_token": "R1" })
+        ]
+    );
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+}
+
+#[test]
+fn startup_012_the_loop_waits_20_seconds_after_each_refresh_that_it_asked_for() {
+    let started = started();
+    // Tokens whose answer's `Date` is not before their expiry have no time at all left, and the
+    // refresh gives the same again.
+    started.api.replies(
+        REFRESH,
+        vec![timed(200, "A2", "R2", 0), timed(200, "A3", "R3", 0)],
+    );
+    signed_in_with(&started, timed(201, "A1", "R1", 0));
+    assert_eq!(wait_for_refreshes(&started, 1).len(), 1);
+
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+    assert_eq!(refreshes(&started).len(), 1);
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    assert_eq!(
+        wait_for_refreshes(&started, 2),
+        [
+            json!({ "refresh_token": "R1" }),
+            json!({ "refresh_token": "R2" })
+        ]
+    );
+}

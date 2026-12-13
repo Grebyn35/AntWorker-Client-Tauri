@@ -172,6 +172,14 @@ impl Reply {
         self
     }
 
+    /// The reply without its headers named `name`, such as its `Date`.
+    #[must_use]
+    pub fn without(mut self, name: &str) -> Self {
+        self.headers
+            .retain(|(header, _)| !header.eq_ignore_ascii_case(name));
+        self
+    }
+
     fn of(status: u16, media: &str, body: Vec<u8>) -> Self {
         let mut headers = traced();
         headers.push(("Content-Type".to_owned(), media.to_owned()));

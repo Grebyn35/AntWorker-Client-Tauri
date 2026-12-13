@@ -54,6 +54,7 @@ pub fn build<R: Runtime>(
             shell::answer_with(app.handle(), startup::answers(app.handle()));
             shell::consent_with(app.handle(), startup::consents(app.handle()));
             shell::start(app.handle())?;
+            startup::start(app.handle());
             Ok(())
         })
         .build(context)

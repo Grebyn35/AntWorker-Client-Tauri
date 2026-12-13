@@ -28,6 +28,10 @@ pub const MEMBERS: &str = "GET /v1/workspaces/{workspace_id}/members";
 pub const CHANGE_ROLE: &str = "PATCH /v1/workspaces/{workspace_id}/members/{user_id}";
 pub const REMOVE: &str = "DELETE /v1/workspaces/{workspace_id}/members/{user_id}";
 
+/// When the access token of [`session`] expires: 15 minutes after the time of the stand-in API's
+/// `Date` (SHELL-053).
+pub const ACCESS_TOKEN_EXPIRES_AT: &str = "2026-12-11T10:15:00Z";
+
 /// A session of [`USER`], as the copy's `SessionResponse` describes one, without its tokens.
 pub fn session() -> Value {
     let time = "2026-12-11T10:00:00Z";
@@ -35,7 +39,7 @@ pub fn session() -> Value {
         "id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
         "user_id": USER,
         "created_at": time,
-        "access_token_expires_at": time,
+        "access_token_expires_at": ACCESS_TOKEN_EXPIRES_AT,
         "refresh_token_expires_at": time,
         "expires_at": time,
         "authenticated_at": time,

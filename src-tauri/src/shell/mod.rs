@@ -1,8 +1,10 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
 //! device's region and name, the system's store of secrets, the sender of the requests to the
-//! API, with the device store of the installation's ID, the trait of the answers to the general
-//! refusals that the sender asks for (ADR-0034), and the telemetry, with the trait of the answer
-//! to whether the person consents to its sending.
+//! API, with the device store of the installation's ID and the time that the session's access
+//! token has left, the trait of the answers to the general refusals that the sender asks for
+//! (ADR-0034), the telemetry, with the trait of the answer to whether the person consents to its
+//! sending, and the device's clock and waits, through which the other areas read the time and wait
+//! (CODE-20).
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -21,10 +23,14 @@ mod update;
 mod window;
 mod window_line;
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Builder, Manager, Runtime};
+use tokio::sync::watch;
 
 use crate::contract::requests::OperationRequest;
 
@@ -32,7 +38,7 @@ pub use answers::{Answer, Answers, Asked, Stamp};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
-pub use sender::{ANSWER_BOUND, Ending, OperationAnswer, SendFailure};
+pub use sender::{ANSWER_BOUND, Ending, OperationAnswer, SendFailure, TimeLeft};
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
 
@@ -95,6 +101,25 @@ pub async fn session<R: Runtime>(app: &AppHandle<R>) -> Option<Stamp> {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     app.state::<Sender>().session(&device, &log).await
+}
+
+/// What tells of the time that the access token of the session's tokens that the app's sender
+/// keeps has left, where an answer gave it, from its value now on (SHELL-053).
+pub fn time_left<R: Runtime>(app: &AppHandle<R>) -> watch::Receiver<Option<TimeLeft>> {
+    app.state::<Sender>().time_left()
+}
+
+/// The device's clock now (CODE-20).
+pub fn now<R: Runtime>(app: &AppHandle<R>) -> SystemTime {
+    app.state::<Arc<dyn Device>>().now()
+}
+
+/// Completes once `time` has passed, as the app's device counts it (CODE-20).
+pub fn wait<R: Runtime>(
+    app: &AppHandle<R>,
+    time: Duration,
+) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+    app.state::<Arc<dyn Device>>().wait(time)
 }
 
 /// Ends the session where the app's sender keeps the tokens of `stamp`, and says what it did

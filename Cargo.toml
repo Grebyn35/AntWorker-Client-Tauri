@@ -27,6 +27,10 @@ keyring-core = { version = "1.1.0", default-features = false }
 # A number from the system's generator of random numbers, which picks the sender's wait between
 # the tries of a request (SHELL-037). `uuid` already takes it for an ID of version 4.
 getrandom = { version = "0.4.3", default-features = false }
+# Reads the `date` of an answer, from which the shell counts the time that the session's access
+# token has left (SHELL-053), in each of the three forms of an HTTP date that RFC 9110 has a reader
+# take.
+httpdate = { version = "1.0.3", default-features = false }
 # Signs what a test serves as an update, with a key of the test's own (TEST-03), and opens a
 # private half for the check of the key's secrets (OPS-05).
 minisign = { version = "0.10.0", default-features = false }

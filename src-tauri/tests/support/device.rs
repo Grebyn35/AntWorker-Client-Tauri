@@ -213,6 +213,49 @@ impl TestDevice {
         self.live_waits().waits.len()
     }
 
+    /// How many waits of `length` the shell is in.
+    pub fn waits_of(&self, length: Duration) -> usize {
+        let state = self.live_waits();
+        state
+            .waits
+            .iter()
+            .filter(|(time, _)| *time == length)
+            .count()
+    }
+
+    /// Waits until the shell is in `count` waits of another length than `but`, and gives the length
+    /// of the one of them that began last.
+    pub fn wait_until_shell_is_in_waits_but(&self, count: usize, but: Duration) -> Duration {
+        super::wait_for(&format!("the shell is in {count} waits"), || {
+            let state = self.live_waits();
+            let others: Vec<Duration> = state
+                .waits
+                .iter()
+                .map(|(time, _)| *time)
+                .filter(|time| *time != but)
+                .collect();
+            (others.len() >= count)
+                .then(|| others.last().copied())
+                .flatten()
+        })
+    }
+
+    /// Moves the clock past the wait of another length than `but` that the shell began last, of
+    /// those that it is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Self::pass_the_wait`] does.
+    pub fn pass_the_last_wait_but(&self, but: Duration) {
+        let last = {
+            let mut state = self.live_waits();
+            let at = state.waits.iter().rposition(|(time, _)| *time != but);
+            at.map(|at| state.waits.remove(at))
+        };
+        let (_, ends) = last.expect("the shell is in a wait");
+        ends.send(()).expect("the shell still waits");
+    }
+
     /// Waits until the shell is in a wait of `length`.
     pub fn wait_until_shell_waits_for(&self, length: Duration) {
         super::wait_for(&format!("the shell waits for {length:?}"), || {

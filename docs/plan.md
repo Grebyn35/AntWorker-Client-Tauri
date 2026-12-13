@@ -81,7 +81,6 @@ What the app does on the device around its screens: where it keeps a session's s
 
 | Duty | What the app does |
 |---|---|
-| Fresh tokens | Refreshes the session's tokens before they expire, also after the device has slept |
 | Leaving a session | Removes the session's tokens from the store of secrets when the session ends, by the person or by the API. The device tokens stay |
 | Requests to the API | The shell makes every request to the API, those for the pictures that a screen shows among them, and the window makes none. The app is built for one API's address, over HTTPS alone, but for a loopback address in a build of Cargo's profile `debug`, such as `just dev`'s, and a build with no address fails as a build. The shell's connections, these and the updater's, go through the proxy that the system names, and trust the certificates that the system trusts (ADR-0025) |
 | The stream | Holds one stream of server-sent events (SSE) open while a session lasts, takes it up again from the last frame's ID when it breaks, and passes each frame to the window |

@@ -16,6 +16,7 @@ use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
 use super::apart::Apart;
+use super::session::REFRESH_WAIT;
 
 /// The address that the window's own page has on this system, which is where Tauri takes a
 /// command from as the window's.
@@ -314,7 +315,8 @@ impl Started {
 
     /// Sends the shell `request` from a thread of its own, as [`Started::send`] does, moves the
     /// clock past each of the `waits` waits that the shell begins between its tries, and gives the
-    /// answer, or the failure, with the length of each wait.
+    /// answer, or the failure, with the length of each wait. A wait of [`REFRESH_WAIT`] is none of
+    /// them, but `startup`'s, which a session's time left begins.
     ///
     /// # Panics
     ///
@@ -330,8 +332,11 @@ impl Started {
         let mut lengths = Vec::new();
         for _ in 0..waits {
             // The request's 30 seconds are one wait, and a wait between tries the second.
-            lengths.push(self.device.wait_until_shell_is_in_waits(2));
-            self.device.pass_the_last_wait();
+            let length = self
+                .device
+                .wait_until_shell_is_in_waits_but(2, REFRESH_WAIT);
+            lengths.push(length);
+            self.device.pass_the_last_wait_but(REFRESH_WAIT);
         }
         (joined("the request ends", sent), lengths)
     }

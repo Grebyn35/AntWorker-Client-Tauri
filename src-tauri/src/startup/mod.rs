@@ -1,27 +1,39 @@
 //! The `startup` area's part of the shell: the session that the window asks for at its start, the
 //! answers to the general refusals of the session's tokens, which refresh the tokens and end the
-//! session (ADR-0034), and the answer to whether the person consents to the sending of their
-//! telemetry.
+//! session (ADR-0034), the refresh of the tokens before their access token expires, and the answer
+//! to whether the person consents to the sending of their telemetry.
 //!
 //! This is the area's index file (ARCH-10).
 
 mod answers;
 mod consent;
+mod fresh;
 mod session;
 
 use std::sync::Arc;
 
 use tauri::plugin::TauriPlugin;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::shell::{Answers, Consents};
 
-/// The area's plugin, whose one command gives the window the session (STARTUP-008).
+/// The area's plugin, whose one command gives the window the session (STARTUP-008), and which
+/// gives the app the lock that makes a refresh one at a time (STARTUP-005, STARTUP-011).
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("startup")
         .invoke_handler(tauri::generate_handler![session::session])
+        .setup(|app, _| {
+            app.manage(answers::Refreshing::default());
+            Ok(())
+        })
         .build()
+}
+
+/// Starts the area, once the app is ready to open a window: the refresh of the session's tokens
+/// before their access token expires (STARTUP-011).
+pub fn start<R: Runtime>(app: &AppHandle<R>) {
+    tauri::async_runtime::spawn(fresh::run(app.clone()));
 }
 
 /// The area's answers to the general refusals of the session's tokens, for the app `app`, which

@@ -1,6 +1,7 @@
 //! What the tests of the session's tokens share: the shell's and `startup`'s (TEST-07).
 
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_support::Reply;
@@ -19,6 +20,10 @@ pub const CURRENT: &str = "GET /v1/users/me/sessions/current";
 
 /// The path of the refresh of the session's tokens.
 pub const REFRESH_PATH: &str = "/v1/sessions/refresh";
+
+/// The longest wait of `startup`'s refresh of the session's tokens before their access token
+/// expires, and its wait once each such refresh has ended (STARTUP-011, STARTUP-012).
+pub const REFRESH_WAIT: Duration = Duration::from_secs(20);
 
 /// The session's tokens as the store of secrets holds them.
 pub fn kept(access_token: &str, refresh_token: &str) -> String {
@@ -121,4 +126,40 @@ pub fn send_aside(started: &Started, request: Value) -> JoinHandle<Result<Value,
 /// The failure of the kind `answered` that holds `code`, as the window gets it.
 pub fn answered(code: &str) -> Result<Value, Value> {
     Err(json!({ "kind": "answered", "code": code }))
+}
+
+/// The time of the stand-in API's `Date` that `seconds` follow, as the copy writes a timestamp:
+/// when an access token that has `seconds` left at that `Date` expires (SHELL-053).
+pub fn expiring_in(seconds: u64) -> String {
+    format!("2026-12-11T10:{:02}:{:02}Z", seconds / 60, seconds % 60)
+}
+
+/// The answer of `status` of a sign-in or a refresh that gives `access_token` and `refresh_token`,
+/// whose access token has `seconds` left at the stand-in API's `Date` (SHELL-053).
+pub fn timed(status: u16, access_token: &str, refresh_token: &str, seconds: u64) -> Reply {
+    Reply::json(
+        status,
+        &session_with(&json!({
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "access_token_expires_at": expiring_in(seconds),
+        })),
+    )
+}
+
+/// Signs in, where the API's answer is `answer`, which gives the session's tokens.
+pub fn signed_in_with(started: &Started, answer: Reply) {
+    started.api.reply(SIGN_IN, answer);
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("the sign-in succeeds");
+}
+
+/// The answer of 200 of [`CURRENT`], whose access token has `seconds` left at the stand-in API's
+/// `Date` (SHELL-053).
+pub fn current_for(seconds: u64) -> Reply {
+    Reply::json(
+        200,
+        &session_with(&json!({ "access_token_expires_at": expiring_in(seconds) })),
+    )
 }

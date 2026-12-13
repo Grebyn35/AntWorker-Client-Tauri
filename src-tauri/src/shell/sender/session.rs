@@ -1,13 +1,15 @@
 //! The session's tokens that the sender keeps (SHELL-027 to SHELL-032): in memory, for the
-//! requests that carry them, each change of them with its [`Stamp`] (SHELL-044), and in the
-//! system's store of secrets, whose writer ([`Store`]) writes them in the order in which they
-//! changed, so that no request waits for the store.
+//! requests that carry them, each change of them with its [`Stamp`] (SHELL-044), with the time
+//! that their access token has left where an answer gave it (SHELL-053), and in the system's store
+//! of secrets, whose writer ([`Store`]) writes them in the order in which they changed, so that no
+//! request waits for the store.
 
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, watch};
 
 use super::cleared;
 use super::store::{self, Change, Store, Unread};
@@ -54,19 +56,31 @@ impl Serialize for Tokens {
     }
 }
 
-/// The tokens that the sender keeps, where it keeps any, and how many times they changed, which
-/// is the number of the [`Stamp`] of the tokens that it keeps.
+/// The time that the access token of the tokens of `stamp` had left, `left`, as an answer that the
+/// sender read when the device's clock said `at` gave it (SHELL-053).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimeLeft {
+    pub stamp: Stamp,
+    pub left: Duration,
+    pub at: SystemTime,
+}
+
+/// The tokens that the sender keeps, where it keeps any, how many times they changed, which is the
+/// number of the [`Stamp`] of the tokens that it keeps, and the time that their access token has
+/// left, where an answer gave it.
 #[derive(Default)]
 struct Kept {
     tokens: Option<Tokens>,
     changes: u64,
+    left: Option<TimeLeft>,
 }
 
 impl Kept {
-    /// Keeps `tokens`, or none, as a change of their own.
+    /// Keeps `tokens`, or none, as a change of their own, with no time left.
     fn change(&mut self, tokens: Option<Tokens>) {
         self.tokens = tokens;
         self.changes += 1;
+        self.left = None;
     }
 
     /// The stamp of the tokens that are kept, where any are.
@@ -99,6 +113,10 @@ pub struct Session {
     /// The shell's telemetry, which is told of each change of the tokens with the lock held, so
     /// that it is told of them in the order in which they changed (SHELL-046).
     telemetry: Arc<Telemetry>,
+    /// The time that the access token of the tokens that are kept has left, where an answer gave
+    /// it, which is given each change of it with the lock held, so that a reader gets the changes
+    /// in the order in which they came.
+    left: watch::Sender<Option<TimeLeft>>,
 }
 
 impl Session {
@@ -110,14 +128,43 @@ impl Session {
             read: OnceCell::new(),
             kept: Mutex::new(Kept::default()),
             telemetry,
+            left: watch::Sender::new(None),
         }
     }
 
-    /// Keeps `tokens`, or none, in `kept`, as a change of their own, and tells the telemetry of
-    /// the stamp of the tokens that are kept, where any are.
-    fn change(&self, kept: &mut Kept, tokens: Option<Tokens>) {
+    /// Keeps `tokens`, or none, in `kept`, as a change of their own, with the time that their
+    /// access token has left, of `left`: the time, and the device's clock when the answer that gave
+    /// it came, where one gave it. It tells the telemetry of the stamp of the tokens that are kept,
+    /// where any are, and gives the time left to what reads it.
+    fn change(
+        &self,
+        kept: &mut Kept,
+        tokens: Option<Tokens>,
+        left: Option<(Duration, SystemTime)>,
+    ) {
         kept.change(tokens);
-        self.telemetry.session(kept.stamp());
+        let stamp = kept.stamp();
+        kept.left = stamp
+            .zip(left)
+            .map(|(stamp, (left, at))| TimeLeft { stamp, left, at });
+        self.telemetry.session(stamp);
+        self.left.send_replace(kept.left);
+    }
+
+    /// What tells of the time that the access token of the tokens that are kept has left, from
+    /// its value now on (SHELL-053).
+    pub fn time_left(&self) -> watch::Receiver<Option<TimeLeft>> {
+        self.left.subscribe()
+    }
+
+    /// Keeps `left`, the time that the access token of the tokens of `stamp` has left, counted from
+    /// the device's clock at `at`, where the sender still keeps those tokens (SHELL-053).
+    pub fn keep_time_left(&self, stamp: Stamp, left: Duration, at: SystemTime) {
+        let mut kept = self.kept.lock().held();
+        if kept.stamp() == Some(stamp) {
+            kept.left = Some(TimeLeft { stamp, left, at });
+            self.left.send_replace(kept.left);
+        }
     }
 
     /// Reads the tokens that the store held at the app's start, once, before the first request
@@ -134,7 +181,7 @@ impl Session {
                 });
                 let mut kept = self.kept.lock().held();
                 match read {
-                    Ok(tokens) => self.change(&mut kept, tokens),
+                    Ok(tokens) => self.change(&mut kept, tokens, None),
                     Err(kind) => {
                         self.telemetry.session(None);
                         drop(kept);
@@ -170,20 +217,27 @@ impl Session {
     }
 
     /// Keeps `access_token` and `refresh_token` as the session's tokens, in place of those that
-    /// the sender kept, and gives them to the writer of the store (SHELL-027), which removes what
-    /// the store held where it fails to write them, so that no start after it takes up tokens
+    /// the sender kept, with the time that the access token has left, of `left`, where the answer
+    /// gave it (SHELL-053), and gives them to the writer of the store (SHELL-027), which removes
+    /// what the store held where it fails to write them, so that no start after it takes up tokens
     /// that the API has replaced (SHELL-032). Where they can't be written as text, the log says
     /// so, and the writer removes what the store held. It holds the lock of the tokens while it
     /// gives the writer the change, as [`Session::end`] does, so that the writer takes the changes
     /// in the order in which the tokens in memory changed.
-    pub fn keep(&self, access_token: Secret, refresh_token: Secret, log: &Log) {
+    pub fn keep(
+        &self,
+        access_token: Secret,
+        refresh_token: Secret,
+        left: Option<(Duration, SystemTime)>,
+        log: &Log,
+    ) {
         let tokens = Tokens {
             access_token,
             refresh_token,
         };
         let text = cleared::json_text(&tokens);
         let mut kept = self.kept.lock().held();
-        self.change(&mut kept, Some(tokens));
+        self.change(&mut kept, Some(tokens), left);
         match text {
             Ok(text) => self.store.change(Change::Write {
                 name: SESSION,
@@ -201,7 +255,7 @@ impl Session {
     /// with the lock of the tokens held as [`Session::keep`] holds it.
     pub fn end(&self) {
         let mut kept = self.kept.lock().held();
-        self.change(&mut kept, None);
+        self.change(&mut kept, None, None);
         self.store.change(Change::Remove { name: SESSION });
     }
 
@@ -213,7 +267,7 @@ impl Session {
             None => Ending::NoneKept,
             Some(kept_stamp) if kept_stamp != stamp => Ending::OtherKept,
             Some(_) => {
-                self.change(&mut kept, None);
+                self.change(&mut kept, None, None);
                 self.store.change(Change::Remove { name: SESSION });
                 Ending::Ended
             }

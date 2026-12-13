@@ -1,15 +1,19 @@
 //! What the shell alone holds (SEC-02), in the bodies of the requests that take it, and out of
-//! the answers that give it: the session's tokens, the device tokens, the installation's ID and
-//! the device's name.
+//! the answers that give it: the session's tokens, with the time that their access token has
+//! left, the device tokens, the installation's ID and the device's name.
+
+use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
+use time::OffsetDateTime;
 
 use super::cleared::ClearedBuffer;
 use super::device_tokens::hash;
 use super::{OperationAnswer, Sender};
 use crate::contract::operations::Operation;
 use crate::contract::requests::{AnswerBody, OperationRequest};
-use crate::contract::schemas::{DeviceId, DeviceName};
+use crate::contract::schemas::{DeviceId, DeviceName, Timestamp};
+use crate::shell::answers::Stamp;
 use crate::shell::failure::FailureKind;
 use crate::shell::log::Log;
 
@@ -18,6 +22,10 @@ const ENDING: [&str; 2] = [
     "DELETE /v1/users/me/sessions/current",
     "DELETE /v1/users/me",
 ];
+
+/// The operation whose answer gives the time left of the access token that its try carried
+/// (SHELL-053).
+const CURRENT: &str = "GET /v1/users/me/sessions/current";
 
 /// The fields of a body that the shell alone holds of the device: the installation's ID, and
 /// the device's name where the system gives one (SHELL-034).
@@ -31,21 +39,28 @@ impl Sender {
     /// `operation`, and keeps it: the session's tokens of a `SessionResponse` that holds both
     /// (SHELL-027), and its device token (SHELL-039), beside the hash of the email address that
     /// SHELL-040 names, and the challenge that a sign-in with a password answered (SHELL-040).
-    /// Where `operation` is one of [`ENDING`] and the answer's status is 204, it ends the session
-    /// (SHELL-031), with each key that the sender kept (SHELL-038). A failure of the store of
-    /// secrets is a line of `log` (SHELL-032).
+    /// The time that the access token of the tokens has left comes with them, and an answer of
+    /// [`CURRENT`] gives that of the tokens of `carried`, the stamp of the tokens whose access token
+    /// its last try carried, where the sender still keeps them, each counted from the device's
+    /// clock at `at` (SHELL-053). Where `operation` is one of [`ENDING`] and the answer's status is
+    /// 204, it ends the session (SHELL-031), with each key that the sender kept (SHELL-038). A
+    /// failure of the store of secrets is a line of `log` (SHELL-032).
     pub(super) fn take_held(
         &self,
         operation: &Operation,
         request: &OperationRequest,
         answered: &mut OperationAnswer,
+        (carried, at): (Option<Stamp>, SystemTime),
         log: &Log,
     ) {
+        let date = answered.date;
         match &mut answered.body {
             AnswerBody::SessionResponse(response) => {
                 let tokens = (response.access_token.take(), response.refresh_token.take());
                 if let (Some(access_token), Some(refresh_token)) = tokens {
-                    self.session.keep(access_token, refresh_token, log);
+                    let left = time_left(&response.access_token_expires_at, date);
+                    let left = left.map(|left| (left, at));
+                    self.session.keep(access_token, refresh_token, left, log);
                 }
                 if let Some(device_token) = response.device_token.take() {
                     let email_hash = match request {
@@ -66,6 +81,12 @@ impl Sender {
                 {
                     self.device_tokens
                         .challenged(challenge.clone(), &body.email.0);
+                }
+            }
+            AnswerBody::Session(session) if operation.name == CURRENT => {
+                let left = time_left(&session.access_token_expires_at, date);
+                if let (Some(stamp), Some(left)) = (carried, left) {
+                    self.session.keep_time_left(stamp, left, at);
                 }
             }
             _ if answered.status == 204 && ENDING.contains(&operation.name) => {
@@ -126,4 +147,11 @@ impl Sender {
         written.map_err(|error| FailureKind::of(&error.classify()))?;
         Ok(Some(bytes.into_vec()))
     }
+}
+
+/// The time that an access token that expires at `expires_at` has left at `date`, the time of the
+/// answer's `date`, where it has one (SHELL-053): zero where `date` is not before `expires_at`.
+fn time_left(expires_at: &Timestamp, date: Option<SystemTime>) -> Option<Duration> {
+    let left = expires_at.0 - OffsetDateTime::from(date?);
+    Some(Duration::try_from(left).unwrap_or(Duration::ZERO))
 }
