@@ -1,8 +1,10 @@
 // The window's composition file, `src/main.ts`, started in a window test, as the app's page
 // starts it.
 
-import { vi } from 'vitest';
+import { waitFor } from '@testing-library/dom';
+import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
+import type { StandInShell } from './shell';
 
 /**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
@@ -17,4 +19,13 @@ export async function startTheWindow(): Promise<typeof formatDate> {
   await import('../../src/main');
   const components = await import('../../src/components');
   return components.formatDate;
+}
+
+/**
+ * Waits until the start that the window drew on `shell` listens for the shell's messages: it reads
+ * the capabilities once it listens (STARTUP-023), and a test that ended before then would take the
+ * stand-in away while a listen is under way.
+ */
+export async function startListens(shell: StandInShell): Promise<void> {
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
 }
