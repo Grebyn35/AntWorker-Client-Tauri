@@ -1,18 +1,21 @@
-//! When the sender asks for the answers to a refusal of the session's tokens, and when it sends a
-//! request again (SHELL-044, SHELL-045).
+//! When the sender asks for the answers to a refusal of the session's tokens, when it tells of one
+//! of the other refusals that an area answers, and when it sends a request again (SHELL-044,
+//! SHELL-045, SHELL-055).
 
 use std::sync::Arc;
 
 use super::answer::{Success, Unread};
 use super::{Attempted, SendFailure, Sender, Sent};
 use crate::contract::operations::{Operation, OperationAccess};
-use crate::shell::answers::{Answer, Asked, Stamp};
+use crate::shell::answers::{Answer, Asked, Stamp, Told};
 use crate::shell::device::Device;
 use crate::shell::log::Log;
 
 impl Sender {
     /// How the request `sent` ends, which ended as `attempted` (SHELL-044). Where its last try was
-    /// refused with a code of [`Asked`] that the copy documents for the operation, and carried
+    /// refused with a code of [`Told`] that the copy documents for the operation, the sender tells
+    /// its answers, and the request ends as answered (SHELL-055). Where it was refused with a code
+    /// of [`Asked`] that the copy documents for the operation, and carried
     /// the access token that the sender keeps, the sender asks its answers ([`Sender::ask`]),
     /// and goes on as the answer says: it sends the request again ([`Sender::again`]), ends it as
     /// answered, or ends it with the answer's failure. Where the try carried another access
@@ -27,7 +30,13 @@ impl Sender {
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
     ) -> (Result<T, SendFailure>, Option<Stamp>) {
-        let Some(asked) = asked(sent.operation, &ended) else {
+        let Some(code) = refused_with(sent.operation, &ended) else {
+            return (ended.map_err(Unread::failure), carried);
+        };
+        if let Some(told) = Told::of(code) {
+            return (self.told(told, ended), carried);
+        }
+        let Some(asked) = Asked::of(code) else {
             return (ended.map_err(Unread::failure), carried);
         };
         let answered = Err(SendFailure::Answered { code: asked.code() });
@@ -49,7 +58,9 @@ impl Sender {
 
     /// Sends the request `sent` again, once, as a request of its own, with its own tries and its
     /// own [`super::ANSWER_WAIT`], and the key of the first (SHELL-045). It ends as it ends, but where its
-    /// last try was refused with a code of [`Asked`] that the copy documents for the operation:
+    /// last try was refused with a code of [`Told`] that the copy documents for the operation, as
+    /// answered once the sender told its answers (SHELL-055), and where it was refused with a code
+    /// of [`Asked`] that the copy documents for the operation:
     /// where the try carried an access token and the sender keeps none, as answered, and where
     /// the refusal is of [`Asked::Unauthenticated`] and the try carried the access token that the
     /// sender keeps, as the answer that the sender asks for says, or as it ended where the answer
@@ -62,7 +73,13 @@ impl Sender {
         log: &Arc<Log>,
     ) -> (Result<T, SendFailure>, Option<Stamp>) {
         let (ended, carried) = self.attempt(sent, device, log).await;
-        let Some(asked) = asked(sent.operation, &ended) else {
+        let Some(code) = refused_with(sent.operation, &ended) else {
+            return (ended.map_err(Unread::failure), carried);
+        };
+        if let Some(told) = Told::of(code) {
+            return (self.told(told, ended), carried);
+        }
+        let Some(asked) = Asked::of(code) else {
             return (ended.map_err(Unread::failure), carried);
         };
         let answered = Err(SendFailure::Answered { code: asked.code() });
@@ -80,6 +97,17 @@ impl Sender {
         (end, carried)
     }
 
+    /// How a request that was refused with `told`, and ended as `ended`, ends: as answered, once the
+    /// sender told the answers that it was given of the refusal (SHELL-055), and as it ended where
+    /// it was given none, which no app that the composition file builds is.
+    fn told<T>(&self, told: Told, ended: Result<T, Unread>) -> Result<T, SendFailure> {
+        let Some(answers) = self.answers.get() else {
+            return ended.map_err(Unread::failure);
+        };
+        answers.tell(told);
+        Err(SendFailure::Answered { code: told.code() })
+    }
+
     /// The answer of the answers that the sender was given to `asked`, of a try that carried the
     /// access token of the tokens of `carried`. `None` where it was given none, which no app that
     /// the composition file builds is.
@@ -89,9 +117,9 @@ impl Sender {
     }
 }
 
-/// The refusal of `ended` that the sender asks for an answer to ([`Asked`]): a refusal of a code
-/// of [`Asked`] that the copy documents for `operation`, by its status.
-fn asked<T>(operation: &Operation, ended: &Result<T, Unread>) -> Option<Asked> {
+/// The code of the refusal of `ended`, where the copy documents that code for `operation` with
+/// the refusal's status.
+fn refused_with<'a, T>(operation: &Operation, ended: &'a Result<T, Unread>) -> Option<&'a str> {
     let Err(Unread::Refused(refusal)) = ended else {
         return None;
     };
@@ -99,5 +127,5 @@ fn asked<T>(operation: &Operation, ended: &Result<T, Unread>) -> Option<Asked> {
         .refusals
         .iter()
         .any(|(status, code)| *status == refusal.status() && *code == refusal.code());
-    documented.then(|| Asked::of(refusal.code())).flatten()
+    documented.then(|| refusal.code())
 }

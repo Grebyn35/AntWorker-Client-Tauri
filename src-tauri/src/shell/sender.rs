@@ -180,8 +180,9 @@ pub struct Sender {
     device_tokens: DeviceTokens,
     installation: Installation,
     keys: Keys,
-    /// The answers that the sender asks for, which the shell's composition file gives it as the
-    /// app starts, before the window opens ([`Sender::answer_with`]).
+    /// The answers that the sender asks for, and tells of the refusals that they answer by
+    /// themselves, which the shell's composition file gives it as the app starts, before the
+    /// window opens ([`Sender::answer_with`]).
     answers: OnceLock<Arc<dyn Answers>>,
     /// The shell's telemetry, which holds the span and the measure of each try of a request of
     /// [`Body::Request`] (SHELL-047).
@@ -282,8 +283,8 @@ impl Sender {
     }
 
     /// Sends `request`, and reads its answer, as [`Sender::attempt`] does, and where its last try
-    /// was refused with a code of [`Asked`](super::Asked), goes on as [`Sender::answered`] says, all through
-    /// `device`. The keys keep the key that [`Keys::keep`] says, the shell keeps what
+    /// was refused with a code of [`Asked`](super::Asked) or [`Told`](super::Told), goes on as
+    /// [`Sender::answered`] says, all through `device`. The keys keep the key that [`Keys::keep`] says, the shell keeps what
     /// [`Sender::take_held`] says of the answer, and the telemetry what [`Sender::noted`] says.
     async fn send(
         &self,

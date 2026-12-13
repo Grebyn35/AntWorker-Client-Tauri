@@ -1,5 +1,5 @@
-//! The answers to the general refusals that the sender asks an area for, which the shell's
-//! composition file gives the sender as the app starts, so that `shell` names no area that
+//! The answers to the general refusals that the sender asks an area for, or tells it of, which the
+//! shell's composition file gives the sender as the app starts, so that `shell` names no area that
 //! answers a refusal (ADR-0034, ARCH-12, ARCH-16).
 
 use std::future::Future;
@@ -39,6 +39,41 @@ impl Asked {
     }
 }
 
+/// A general refusal that the sender tells an area of, which answers it by itself, after which the
+/// request ends as answered (SHELL-055).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Told {
+    /// `request.email_unverified`.
+    EmailUnverified,
+    /// `request.second_factor_setup_required`.
+    SecondFactorSetupRequired,
+    /// `request.feature_disabled`.
+    FeatureDisabled,
+}
+
+impl Told {
+    /// The refusal's code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::EmailUnverified => "request.email_unverified",
+            Self::SecondFactorSetupRequired => "request.second_factor_setup_required",
+            Self::FeatureDisabled => "request.feature_disabled",
+        }
+    }
+
+    /// The refusal of `code`, where it is one that the sender tells an area of.
+    pub(super) fn of(code: &str) -> Option<Self> {
+        [
+            Self::EmailUnverified,
+            Self::SecondFactorSetupRequired,
+            Self::FeatureDisabled,
+        ]
+        .into_iter()
+        .find(|told| told.code() == code)
+    }
+}
+
 /// How an area answered a refusal, which says how the request goes on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
@@ -52,7 +87,7 @@ pub enum Answer {
     Failed(SendFailure),
 }
 
-/// The answers that the sender asks for (ADR-0034).
+/// The answers that the sender asks for, and the refusals that it tells of (ADR-0034).
 pub trait Answers: Send + Sync {
     /// Answers `asked`, which refused a try that carried the access token of the tokens of
     /// `carried`, which the sender kept when the refusal came.
@@ -61,4 +96,7 @@ pub trait Answers: Send + Sync {
         asked: Asked,
         carried: Stamp,
     ) -> Pin<Box<dyn Future<Output = Answer> + Send + '_>>;
+
+    /// Tells the area of `told`, which refused a try of a request (SHELL-055).
+    fn tell(&self, told: Told);
 }

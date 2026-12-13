@@ -1,6 +1,8 @@
 //! The area's answers to the general refusals of the session's tokens (STARTUP-005 to
 //! STARTUP-007): the refresh of the tokens, one refresh at a time, which the refresh before the
-//! access token expires sends too (STARTUP-011), and the session's end.
+//! access token expires sends too (STARTUP-011), and the session's end; and to the refusals of a
+//! step that the account owes and of a feature that is off, which it tells the window of
+//! (STARTUP-020).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -8,12 +10,19 @@ use std::pin::Pin;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::Mutex;
 
+use super::owing::Owing;
 use crate::contract::requests::OperationRequest;
 use crate::contract::schemas::RefreshRequest;
-use crate::shell::{self, Answer, Answers, Asked, Ending, SendFailure, Stamp};
+use crate::shell::{self, Answer, Answers, Asked, Ending, SendFailure, Stamp, Told};
 
 /// The message that tells the window that the session ended (STARTUP-007).
 const SESSION_ENDED: &str = "session_ended";
+
+/// The message that tells the window that the account owes a step (STARTUP-020).
+const STEP_OWED: &str = "step_owed";
+
+/// The message that tells the window that a feature of the deployment is off (STARTUP-020).
+const FEATURE_DISABLED: &str = "feature_disabled";
 
 /// The codes with which the API refuses a refresh that ends the session (STARTUP-006).
 const ENDS_THE_SESSION: [&str; 2] = ["auth.session_expired", "auth.invalid_refresh_token"];
@@ -47,6 +56,18 @@ impl<R: Runtime> Answers for StartupAnswers<R> {
             Asked::Unauthenticated => {
                 let answer = end(&self.app, carried, asked.code());
                 Box::pin(async move { answer })
+            }
+        }
+    }
+
+    fn tell(&self, told: Told) {
+        match told {
+            Told::EmailUnverified | Told::SecondFactorSetupRequired => {
+                self.app.state::<Owing>().set(true);
+                tell_window(&self.app, STEP_OWED, "step.owed_not_told");
+            }
+            Told::FeatureDisabled => {
+                tell_window(&self.app, FEATURE_DISABLED, "feature.disabled_not_told");
             }
         }
     }
@@ -85,13 +106,19 @@ fn end<R: Runtime>(app: &AppHandle<R>, carried: Stamp, code: &str) -> Answer {
     match shell::end_session(app, carried) {
         Ending::Ended => {
             shell::log_info(app, "session.ended", &[("code", code)]);
-            if let Err(error) = app.emit(SESSION_ENDED, ()) {
-                let kind = shell::FailureKind::of(&error);
-                shell::log_error(app, "session.ended_not_told", &[("kind", kind.name())]);
-            }
+            tell_window(app, SESSION_ENDED, "session.ended_not_told");
             Answer::Ended
         }
         Ending::NoneKept => Answer::Ended,
         Ending::OtherKept => Answer::Renewed,
+    }
+}
+
+/// Gives the window of the app `app` the message `message`, and the log the line `not_told`, at
+/// `error`, with the kind of the failure, where the message can't be given.
+fn tell_window<R: Runtime>(app: &AppHandle<R>, message: &str, not_told: &str) {
+    if let Err(error) = app.emit(message, ()) {
+        let kind = shell::FailureKind::of(&error);
+        shell::log_error(app, not_told, &[("kind", kind.name())]);
     }
 }

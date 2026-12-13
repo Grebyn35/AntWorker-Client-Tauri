@@ -7,9 +7,10 @@ use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::watch;
 
+use super::owing::Owing;
 use crate::contract::frames::Frame;
 use crate::shell::{self, Next, SendFailure, Stamp, Stream};
 
@@ -17,7 +18,8 @@ use crate::shell::{self, Next, SendFailure, Stamp, Stream};
 const FRAME: &str = "frame";
 
 /// The codes of the refusals of the open after which the stream opens again only once the
-/// sender's tokens change (STARTUP-016): the account owes a step.
+/// sender's tokens change, or once a read of the session answers one whose account owes no step
+/// (STARTUP-016): the account owes a step.
 const OWES_A_STEP: [&str; 2] = [
     "request.email_unverified",
     "request.second_factor_setup_required",
@@ -38,7 +40,7 @@ pub const LONGEST_REOPEN_WAIT: Duration = Duration::from_secs(64);
 enum Ended {
     /// The stream was open, and read its `stream.opened` where this holds `true`.
     Held(bool),
-    /// The open was refused with a code of [`OWES_A_STEP`].
+    /// The open ended as answered, with a code of [`OWES_A_STEP`].
     OwesAStep,
     /// The open failed otherwise.
     Failed,
@@ -58,13 +60,17 @@ enum Came {
 
 /// Holds the stream of the app `app` open while the sender keeps a session's tokens, for as long
 /// as the app runs (STARTUP-013), and opens it again after each end after the wait of
-/// [`reopen_wait`] (STARTUP-015), or once the tokens change after a refusal of [`OWES_A_STEP`]
-/// (STARTUP-016). Each wait is through the app's device (CODE-20).
+/// [`reopen_wait`] (STARTUP-015), or, after a refusal of [`OWES_A_STEP`], once the tokens change or
+/// the account owes no step, after the wait of [`reopen_wait`] where the open ended so with the
+/// same tokens before (STARTUP-016). Each wait is through the app's device (CODE-20).
 pub async fn run<R: Runtime>(app: AppHandle<R>) {
     let mut tokens = shell::tokens(&app);
     let mut last_id: Option<String> = None;
     // How many opens in a row ended before their stream read its `stream.opened`.
     let mut failed: u32 = 0;
+    // The tokens with which opens in a row ended as answered for a step that the account owes,
+    // and how many.
+    let mut owed: (Option<Stamp>, u32) = (None, 0);
     loop {
         let kept = *tokens.borrow_and_update();
         if kept.is_none() {
@@ -77,9 +83,7 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
         }
         let ended = match shell::open_stream(&app, last_id.as_deref()).await {
             Ok(stream) => Ended::Held(hold(&app, stream, &mut last_id, &mut tokens).await),
-            Err(SendFailure::Refusal(refusal)) if OWES_A_STEP.contains(&refusal.code()) => {
-                Ended::OwesAStep
-            }
+            Err(SendFailure::Answered { code }) if OWES_A_STEP.contains(&code) => Ended::OwesAStep,
             Err(_) => Ended::Failed,
         };
         // Where the sender keeps no tokens by then, as after a sign-out or a refusal that ended the
@@ -87,16 +91,37 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
         if tokens.borrow().is_none() {
             continue;
         }
+        if !matches!(ended, Ended::OwesAStep) {
+            owed = (None, 0);
+        }
         let wait = match ended {
             Ended::Held(true) => {
                 failed = 0;
                 FIRST_REOPEN_WAIT
             }
             Ended::OwesAStep => {
-                if tokens.changed().await.is_err() {
+                let in_a_row = if owed.0 == kept {
+                    owed.1.saturating_add(1)
+                } else {
+                    1
+                };
+                owed = (kept, in_a_row);
+                let mut owing = app.state::<Owing>().watch();
+                let owes_none = async move {
+                    if owing.wait_for(|owes| !*owes).await.is_err() {
+                        std::future::pending::<()>().await;
+                    }
+                };
+                if !waited(owes_none, tokens.changed()).await {
                     return;
                 }
-                continue;
+                // New tokens open the stream at once, and so does the first read of a session
+                // that owes no step; the next such reads with the same tokens wait, as for an
+                // open that failed.
+                if *tokens.borrow() != kept || in_a_row < 2 {
+                    continue;
+                }
+                reopen_wait(in_a_row - 1)
             }
             Ended::Held(false) | Ended::Failed => {
                 failed = failed.saturating_add(1);

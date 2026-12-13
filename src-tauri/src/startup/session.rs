@@ -1,8 +1,9 @@
 //! The session that the window asks for at its start (STARTUP-008).
 
 use serde::Serialize;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
+use super::owing::Owing;
 use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::schemas::Session;
 use crate::shell::{self, SendFailure};
@@ -34,7 +35,7 @@ pub enum SessionFailure {
 
 /// The session: none where the sender keeps no session's tokens once it has read the store of
 /// secrets, and otherwise the one that `GET /v1/users/me/sessions/current` answers, through the
-/// sender (STARTUP-008).
+/// sender (STARTUP-008), which tells the stream whether its account owes a step (STARTUP-016).
 ///
 /// # Errors
 ///
@@ -50,7 +51,11 @@ pub async fn session<R: Runtime>(app: AppHandle<R>) -> Result<SessionRead, Sessi
         .await
         .map(shell::OperationAnswer::into_body)
     {
-        Ok(AnswerBody::Session(session)) => Ok(SessionRead::SignedIn { session }),
+        Ok(AnswerBody::Session(session)) => {
+            let owes = session.email_verification_required || session.second_factor_setup_required;
+            app.state::<Owing>().set(owes);
+            Ok(SessionRead::SignedIn { session })
+        }
         Err(SendFailure::Answered { .. }) => Ok(SessionRead::Ended),
         Ok(_) | Err(_) => Err(SessionFailure::Unread),
     }

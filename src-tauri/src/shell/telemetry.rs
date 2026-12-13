@@ -252,9 +252,11 @@ impl Telemetry {
         self.change(|state| state.consent = None);
     }
 
-    /// Tells the telemetry that a batch sent for the tokens of `stamp` was refused with `code`
-    /// (SHELL-050): the person doesn't consent where it is `client_telemetry.consent_required`,
-    /// and the deployment doesn't offer the telemetry where it is `request.feature_disabled`.
+    /// Tells the telemetry that a batch sent for the tokens of `stamp` was refused with `code`,
+    /// which ended it as a refusal, or as answered where the sender told `startup` of the refusal
+    /// (SHELL-055) (SHELL-050): the person doesn't consent where it is
+    /// `client_telemetry.consent_required`, and the deployment doesn't offer the telemetry where
+    /// it is `request.feature_disabled`.
     fn refused(&self, stamp: Stamp, code: &str) {
         match code {
             "client_telemetry.consent_required" => {

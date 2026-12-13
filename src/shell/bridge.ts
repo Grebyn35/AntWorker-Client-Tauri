@@ -115,6 +115,22 @@ export function onSessionEnded(handler: () => void): Promise<() => void> {
 }
 
 /**
+ * Calls `handler` each time the shell says that the account owes a step (STARTUP-020), until the
+ * function that the promise gives is called. Resolves once the window listens.
+ */
+export function onStepOwed(handler: () => void): Promise<() => void> {
+  return listen<null>('step_owed', () => handler());
+}
+
+/**
+ * Calls `handler` each time the shell says that a feature of the deployment is off (STARTUP-020),
+ * until the function that the promise gives is called. Resolves once the window listens.
+ */
+export function onFeatureDisabled(handler: () => void): Promise<() => void> {
+  return listen<null>('feature_disabled', () => handler());
+}
+
+/**
  * Calls `handler` with each frame of the stream that the shell gives the window, in the order in
  * which they came (STARTUP-014), until the function that the promise gives is called. Resolves
  * once the window listens.

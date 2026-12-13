@@ -7,10 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::{signed_in, started, wait_for};
-
-/// The stream's operation.
-const OPEN: &str = "GET /v1/users/me/events";
+use crate::support::{OPEN, signed_in, started, wait_for};
 
 /// The request's 30 seconds.
 const ANSWER_WAIT: Duration = Duration::from_secs(30);

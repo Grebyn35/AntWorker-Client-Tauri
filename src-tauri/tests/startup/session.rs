@@ -1,19 +1,14 @@
 //! The session that the window asks for at its start (STARTUP-008).
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, SESSION, Started, app, expired, kept, refused, renewed, session, started,
-    unauthenticated,
+    CURRENT, SESSION, Started, app, ask_for_session, expired, kept, refused, renewed, session,
+    started, unauthenticated,
 };
 
 const REFRESH: &str = "POST /v1/sessions/refresh";
-
-/// Asks the shell for the session, as the window's code would.
-fn asked(started: &Started) -> Result<Value, Value> {
-    started.command_of("startup", "session", json!({}))
-}
 
 /// An app that has started, whose store of secrets holds a session's tokens.
 fn started_with_a_session() -> Started {
@@ -29,7 +24,7 @@ fn startup_008_the_session_is_none_where_no_tokens_are_kept() {
     let started = started();
     started.api.reply(CURRENT, Reply::json(200, &session()));
 
-    assert_eq!(asked(&started), Ok(json!({ "kind": "none" })));
+    assert_eq!(ask_for_session(&started), Ok(json!({ "kind": "none" })));
     assert!(started.api.requests().is_empty());
 }
 
@@ -38,7 +33,7 @@ fn startup_008_the_session_is_the_one_that_the_api_answered() {
     let started = started_with_a_session();
     started.api.reply(CURRENT, Reply::json(200, &session()));
 
-    let read = asked(&started);
+    let read = ask_for_session(&started);
 
     assert_eq!(
         read,
@@ -55,7 +50,7 @@ fn startup_008_a_read_that_ended_as_answered_is_a_session_that_ended() {
     let started = started_with_a_session();
     started.api.reply(CURRENT, unauthenticated());
 
-    assert_eq!(asked(&started), Ok(json!({ "kind": "ended" })));
+    assert_eq!(ask_for_session(&started), Ok(json!({ "kind": "ended" })));
 }
 
 #[test]
@@ -67,7 +62,7 @@ fn startup_008_an_expired_token_is_refreshed_before_the_session_is_answered() {
     started.api.reply(REFRESH, renewed("A1", "R1"));
 
     assert_eq!(
-        asked(&started),
+        ask_for_session(&started),
         Ok(json!({ "kind": "signed_in", "session": session() }))
     );
 }
@@ -79,6 +74,6 @@ fn startup_008_a_read_that_failed_otherwise_fails_as_unread() {
         let started = started_with_a_session();
         started.api.reply(CURRENT, reply.clone());
 
-        assert_eq!(asked(&started), Err(json!({ "kind": "unread" })));
+        assert_eq!(ask_for_session(&started), Err(json!({ "kind": "unread" })));
     }
 }

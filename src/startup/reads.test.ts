@@ -1,9 +1,18 @@
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { removeStandInShell } from '../../tests/window/shell';
-import { OWES_THE_PROOF, owingTheProof, read, signedIn, started, USER } from '../../tests/window/start';
+import {
+  capabilities,
+  OWES_THE_PROOF,
+  owingTheProof,
+  read,
+  signedIn,
+  started,
+  USER,
+} from '../../tests/window/start';
 import type { Frame } from '../contract';
 
 afterEach(() => {
@@ -174,4 +183,104 @@ test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_se
 
   expect(screen.getByText('Session: ended')).toBeDefined();
   expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+});
+
+test('startup_021_the_message_that_the_account_owes_a_step_has_the_window_read_the_session_again', async () => {
+  const { shell } = await holding(signedIn, owingTheProof);
+
+  await act(() => shell.send('step_owed', null));
+
+  await screen.findByText(OWES_THE_PROOF);
+  expect(shell.inputsOf('session')).toHaveLength(2);
+});
+
+/** The answer of the capabilities whose feature `email` is off. */
+const emailOff = () => read({ ...capabilities, features: { email: false } });
+
+/** Draws the start, which gives the reads of the capabilities `replies`, and waits until it shows the first. */
+async function holdingCapabilities(...replies: Parameters<typeof started>[0]) {
+  const drawn = started(replies, signedIn);
+  await screen.findByText('Email is on');
+  return drawn;
+}
+
+test('startup_022_the_message_that_a_feature_is_off_has_the_window_read_the_capabilities_again_and_hold_them', async () => {
+  const { shell } = await holdingCapabilities(read(), emailOff());
+
+  await act(() => shell.send('feature_disabled', null));
+
+  await screen.findByText('Email is off');
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
+  expect(shell.inputsOf('session')).toHaveLength(1);
+});
+
+test('startup_022_messages_while_a_read_again_is_under_way_make_one_read_more', async () => {
+  const { shell } = await holdingCapabilities(read(), { kind: 'waits' }, emailOff());
+  await act(() => shell.send('feature_disabled', null));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+
+  await act(() => shell.send('feature_disabled', null));
+  await act(() => shell.send('feature_disabled', null));
+  await settled();
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+
+  await screen.findByText('Email is off');
+  await settled();
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);
+});
+
+test('startup_022_a_message_while_the_start_reads_has_the_window_read_the_capabilities_again_once_it_holds_them', async () => {
+  const { shell } = started([{ kind: 'waits' }, emailOff()], signedIn);
+  await shell.sentTimes('send', 1);
+
+  await act(() => shell.send('feature_disabled', null));
+  await settled();
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+
+  await screen.findByText('Email is off');
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
+});
+
+test('startup_022_a_message_after_the_start_failed_has_the_window_read_the_capabilities_again_once_it_holds_them', async () => {
+  const { shell } = started([{ kind: 'no_answer' }, read(), emailOff()], signedIn);
+  await screen.findByRole('heading', { name: "Can't reach the server" });
+
+  await act(() => shell.send('feature_disabled', null));
+  await settled();
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  await screen.findByText('Email is off');
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);
+});
+
+test('startup_022_while_the_window_reads_the_capabilities_again_the_screen_shows_what_it_holds_and_no_spinner', async () => {
+  const { shell } = await holdingCapabilities(read(), { kind: 'waits' });
+
+  await act(() => shell.send('feature_disabled', null));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+
+  expect(screen.getByText('Email is on')).toBeDefined();
+  expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+});
+
+test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window_holds', async () => {
+  for (const failed of [
+    { kind: 'no_answer' as const },
+    { kind: 'refusal' as const, status: 500, code: 'request.internal_error' },
+    { kind: 'undocumented' as const },
+  ]) {
+    const { shell } = await holdingCapabilities(read(), failed);
+
+    await act(() => shell.send('feature_disabled', null));
+    await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+    await settled();
+
+    expect(screen.getByText('Email is on')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
+    undraw();
+    removeStandInShell();
+  }
 });

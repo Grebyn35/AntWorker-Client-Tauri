@@ -7,6 +7,7 @@ mod app;
 mod device;
 mod requests;
 mod session;
+mod stream;
 pub mod telemetry;
 
 pub use app::{
@@ -22,7 +23,8 @@ pub use requests::{
 };
 pub use session::{
     CURRENT, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS, STREAM_FIRST_FRAME_WAIT,
-    answered, authorization, authorization_of_a_users_request, current_for, expired, expiring_in,
-    kept, refreshes, renewed, send_aside, sent, signed_in, signed_in_with, timed, unauthenticated,
-    wait_until_kept,
+    answered, ask_for_session, authorization, authorization_of_a_users_request, current_for,
+    expired, expiring_in, kept, refreshes, renewed, send_aside, sent, signed_in, signed_in_with,
+    timed, unauthenticated, wait_until_kept,
 };
+pub use stream::{OPEN, opens};

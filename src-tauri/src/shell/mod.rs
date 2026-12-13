@@ -1,8 +1,8 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
 //! device's region and name, the system's store of secrets, the sender of the requests to the
 //! API, with the device store of the installation's ID and the time that the session's access
-//! token has left, the trait of the answers to the general refusals that the sender asks for
-//! (ADR-0034), the telemetry, with the trait of the answer to whether the person consents to its
+//! token has left, the trait of the answers to the general refusals that the sender asks for or
+//! tells of (ADR-0034), the telemetry, with the trait of the answer to whether the person consents to its
 //! sending, and the device's clock and waits, through which the other areas read the time and wait
 //! (CODE-20).
 //!
@@ -34,7 +34,7 @@ use tokio::sync::watch;
 
 use crate::contract::requests::OperationRequest;
 
-pub use answers::{Answer, Answers, Asked, Stamp};
+pub use answers::{Answer, Answers, Asked, Stamp, Told};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;

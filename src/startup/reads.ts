@@ -1,6 +1,7 @@
 // What the window reads of the API at its start and after it: the deployment's capabilities and
-// the session, which the start reads (STARTUP-001 to STARTUP-004), and the session again, which a
-// frame of the stream asks for (STARTUP-018, STARTUP-019).
+// the session, which the start reads (STARTUP-001 to STARTUP-004), the session again, which a
+// frame of the stream and a step that the account owes ask for (STARTUP-018, STARTUP-019,
+// STARTUP-021), and the capabilities again, which a feature that is off asks for (STARTUP-022).
 
 import type { Capabilities, Frame } from '../contract';
 import { type SessionRead, send, session } from '../shell';
@@ -23,7 +24,8 @@ const ended: HeldSession = { kind: 'ended' };
 /**
  * The window's reads of the capabilities and of the session, and what they gave, of which it
  * tells `show` at each change. One read of the session is under way at a time, the start's or
- * one again, so that the answer of an older read never takes the place of a newer one's.
+ * one again, and one read of the capabilities again, so that the answer of an older read never
+ * takes the place of a newer one's.
  */
 export class Reads {
   private read: Read = { kind: 'reading' };
@@ -33,6 +35,13 @@ export class Reads {
   private endedWhileRead = false;
   /** Whether a frame asked for the session to be read again while a read of it was under way. */
   private again = false;
+  /** Whether a read of the capabilities again is under way. */
+  private readingCapabilities = false;
+  /**
+   * Whether the shell said that a feature is off while a read of the capabilities again was under
+   * way, or before the window held what the start read.
+   */
+  private capabilitiesAgain = false;
 
   constructor(private readonly show: (read: Read) => void) {}
 
@@ -76,6 +85,23 @@ export class Reads {
     }
   }
 
+  /**
+   * Reads the session again, as a frame that says that the replay was cut short does, where the
+   * shell says that the account owes a step (STARTUP-021).
+   */
+  stepOwed(): void {
+    this.readSessionAgain();
+  }
+
+  /**
+   * Reads the capabilities again, where the shell says that a feature is off: at once where the
+   * window holds what the start read and reads no capabilities again, once the read again under
+   * way has ended, and otherwise once the window holds what the start read (STARTUP-022).
+   */
+  featureDisabled(): void {
+    this.readCapabilitiesAgain();
+  }
+
   private hold(read: Read): void {
     this.read = read;
     this.show(read);
@@ -93,8 +119,40 @@ export class Reads {
   private readSession(capabilities: Capabilities): void {
     this.hold({ kind: 'reading' });
     this.askForSession(
-      (answer) => this.hold({ kind: 'read', capabilities, session: answer }),
+      (answer) => {
+        this.hold({ kind: 'read', capabilities, session: answer });
+        if (this.capabilitiesAgain) {
+          this.readCapabilitiesAgain();
+        }
+      },
       () => this.hold({ kind: 'failed', capabilities }),
+    );
+  }
+
+  /**
+   * Reads the capabilities again where the window holds what the start read and no read of them
+   * again is under way, and otherwise has them read again once it does. The capabilities that the
+   * window holds stay where the read fails (STARTUP-022).
+   */
+  private readCapabilitiesAgain(): void {
+    if (this.read.kind !== 'read' || this.readingCapabilities) {
+      this.capabilitiesAgain = true;
+      return;
+    }
+    this.readingCapabilities = true;
+    this.capabilitiesAgain = false;
+    const ended = (capabilities: Capabilities | null) => {
+      if (capabilities !== null && this.read.kind === 'read') {
+        this.hold({ ...this.read, capabilities });
+      }
+      this.readingCapabilities = false;
+      if (this.capabilitiesAgain) {
+        this.readCapabilitiesAgain();
+      }
+    };
+    send({ operation: 'GET /v1/capabilities' }).then(
+      (answer) => ended(answer.body),
+      () => ended(null),
     );
   }
 

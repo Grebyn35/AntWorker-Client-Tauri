@@ -7,7 +7,7 @@
 import { recordUncaughtErrors, write } from './logger';
 
 export type { SendFailure, SessionRead } from './bridge';
-export { onFrame, onSessionEnded, send, session } from './bridge';
+export { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, send, session } from './bridge';
 export { write } from './logger';
 export { showUpdateLine } from './update_line';
 

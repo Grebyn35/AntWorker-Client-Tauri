@@ -5,11 +5,11 @@
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
 import type { Capabilities } from '../contract';
-import { onFrame, onSessionEnded, write } from '../shell';
+import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, write } from '../shell';
 import { type HeldSession, type Read, Reads } from './reads';
 import { say } from './words';
 
-/** The capabilities that the start read, which the window holds while it runs (ARCH-13). */
+/** The capabilities that the start read, which a read again changes (ARCH-13). */
 const HeldCapabilities = createContext<Capabilities | null>(null);
 
 /**
@@ -18,8 +18,8 @@ const HeldCapabilities = createContext<Capabilities | null>(null);
 const Held = createContext<HeldSession | null>(null);
 
 /**
- * The capabilities that the start read (STARTUP-004), which hold for what `Start` draws once
- * it has read them. Throws in what `Start` doesn't draw.
+ * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
+ * draws once it has read them. Throws in what `Start` doesn't draw.
  */
 export function useCapabilities(): Capabilities {
   const capabilities = use(HeldCapabilities);
@@ -49,7 +49,8 @@ export function useSession(): HeldSession {
  * capabilities and the session that they gave (STARTUP-004). From its first drawing, it holds a
  * session that ended once the shell says so (STARTUP-009), and takes the frames of the stream,
  * of which one that says that the stream's replay was cut short has it read the session again
- * (STARTUP-018).
+ * (STARTUP-018), as the shell's message that the account owes a step does (STARTUP-021), and
+ * the shell's message that a feature is off has it read the capabilities again (STARTUP-022).
  */
 export function Start({ children }: { readonly children: ReactNode }) {
   const [read, show] = useState<Read>({ kind: 'reading' });
@@ -84,6 +85,14 @@ export function Start({ children }: { readonly children: ReactNode }) {
       listened(
         'frame',
         onFrame((frame) => reads.frame(frame)),
+      ),
+      listened(
+        'step_owed',
+        onStepOwed(() => reads.stepOwed()),
+      ),
+      listened(
+        'feature_disabled',
+        onFeatureDisabled(() => reads.featureDisabled()),
       ),
     ]).then(startReads, startReads);
     return () => {

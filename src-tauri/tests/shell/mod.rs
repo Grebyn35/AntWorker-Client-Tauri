@@ -21,6 +21,7 @@ mod stream;
 mod telemetry_held;
 mod telemetry_sending;
 mod time_left;
+mod told;
 mod tries;
 mod unsent;
 mod update;

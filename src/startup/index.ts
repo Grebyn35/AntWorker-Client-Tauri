@@ -1,5 +1,5 @@
 // The `startup` area's part of the window: the start-up screen, and the capabilities and the
-// session that the start read, with the session that a frame of the stream has it read again.
+// session that the start read, which it reads again where the stream or the shell says so.
 //
 // This is the area's index file (ARCH-10).
 

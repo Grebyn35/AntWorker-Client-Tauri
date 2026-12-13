@@ -133,6 +133,12 @@ pub fn answered(code: &str) -> Result<Value, Value> {
     Err(json!({ "kind": "answered", "code": code }))
 }
 
+/// Asks the shell for the session, as the window's code would (STARTUP-008), and gives its answer,
+/// or its failure.
+pub fn ask_for_session(started: &Started) -> Result<Value, Value> {
+    started.command_of("startup", "session", json!({}))
+}
+
 /// The time of the stand-in API's `Date` that `seconds` follow, as the copy writes a timestamp:
 /// when an access token that has `seconds` left at that `Date` expires (SHELL-053).
 pub fn expiring_in(seconds: u64) -> String {

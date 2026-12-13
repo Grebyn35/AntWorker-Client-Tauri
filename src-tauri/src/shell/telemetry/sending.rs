@@ -112,10 +112,10 @@ async fn send<R: Runtime>(
         if !telemetry.sends_for(stamp) {
             return;
         }
-        if let Err(SendFailure::Refusal(refusal)) =
-            sender.send_batch(operation, batch, device, log).await
-        {
-            telemetry.refused(stamp, refusal.code());
+        match sender.send_batch(operation, batch, device, log).await {
+            Err(SendFailure::Refusal(refusal)) => telemetry.refused(stamp, refusal.code()),
+            Err(SendFailure::Answered { code }) => telemetry.refused(stamp, code),
+            Ok(()) | Err(_) => {}
         }
     }
 }

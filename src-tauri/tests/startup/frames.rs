@@ -5,10 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::{Started, send_line, signed_in, started, wait_for};
-
-/// The stream's operation.
-const OPEN: &str = "GET /v1/users/me/events";
+use crate::support::{OPEN, Started, send_line, signed_in, started, wait_for};
 
 /// The IDs of frames.
 const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
