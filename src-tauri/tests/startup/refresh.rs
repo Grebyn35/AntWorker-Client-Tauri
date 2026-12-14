@@ -8,9 +8,9 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, Started, WORKSPACE, answered,
-    app, authorization_of_a_users_request, create, expired, invite, joined, kept, keys,
-    next_message, plain, refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent,
-    signed_in, signed_out_others, started, unauthenticated, wait_until_kept,
+    app, authorization_of_a_users_request, create, expired, invite, joined, kept, kept_with_no_end,
+    keys, plain, refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent, signed_in,
+    signed_out_others, started, the_session_ended, unauthenticated, wait_until_kept,
 };
 
 /// An app that has signed in with the tokens `A1` and `R1`, and the messages `session_ended` that
@@ -100,9 +100,7 @@ fn startup_006_a_refresh_refused_as_the_sessions_end_ends_the_session() {
         let ended = refreshed_by(&started, refused(401, code));
 
         assert_eq!(ended, answered("request.access_token_expired"), "{code}");
-        wait_until_kept(&started, None);
-        next_message(&told, "session_ended");
-        let line = started.wait_for_line("session.ended");
+        let line = the_session_ended(&started, &told);
         assert_eq!(line["code"], code);
         // The request isn't sent again: the sign-in, the request and the refresh.
         assert_eq!(started.api.requests().len(), 3, "{code}");
@@ -146,9 +144,7 @@ fn startup_007_unauthenticated_ends_the_session() {
     let ended = started.send(plain(SIGN_OUT_OTHERS));
 
     assert_eq!(ended, answered("request.unauthenticated"));
-    wait_until_kept(&started, None);
-    next_message(&told, "session_ended");
-    let line = started.wait_for_line("session.ended");
+    let line = the_session_ended(&started, &told);
     assert_eq!(line["level"], "info");
     assert_eq!(line["code"], "request.unauthenticated");
     assert_eq!(authorization_of_a_users_request(&started), None);
@@ -206,6 +202,5 @@ fn startup_007_a_session_whose_tokens_a_sign_in_replaced_meanwhile_doesnt_end() 
         sent(&started).last(),
         Some(&(OTHERS_PATH.to_owned(), Some("Bearer A2".to_owned())))
     );
-    wait_until_kept(&started, Some(&kept("A2", "R2")));
-    assert!(told.try_recv().is_err());
+    kept_with_no_end(&started, &told);
 }

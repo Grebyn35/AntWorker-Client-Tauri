@@ -7,9 +7,9 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, next_message, opened,
-    opens, refused, renew, renewed, seconds, signed_in, signed_out, started, wait_for,
-    wait_until_kept,
+    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, lines_so_far,
+    next_message, opened, opens, refused, renew, renewed, seconds, signed_in, signed_out, started,
+    wait_for, wait_until_kept,
 };
 
 /// A stream that has sent `stream.opened`, with a heartbeat of 25 seconds.
@@ -206,13 +206,15 @@ fn startup_013_an_open_refused_as_expired_is_sent_again_after_the_refresh() {
 }
 
 #[test]
-fn startup_015_a_stream_that_read_its_stream_opened_is_opened_again_after_one_second() {
+fn startup_015_a_stream_whose_connection_ends_after_its_stream_opened_is_opened_again_after_one_second_and_the_log_gets_no_stream_quiet()
+ {
     let started = waiting_to_open_again(&opened_stream(), "A1", "R1");
     assert_eq!(started.api.opens().len(), 1);
 
     let opens = opened_again_after_a_second(&started);
 
     assert_eq!(opens.len(), 2);
+    assert_eq!(lines_so_far(&started, "stream.quiet").len(), 0);
 }
 
 #[test]

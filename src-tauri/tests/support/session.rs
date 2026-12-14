@@ -1,12 +1,14 @@
 //! What the tests of the session's tokens share: the shell's and `startup`'s (TEST-07).
 
+use std::sync::mpsc::Receiver;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::app::{Started, joined, send_in, started, wait_for};
+use super::app::{Started, joined, next_message, send_in, started, wait_for};
+use super::lines::lines_so_far;
 use super::requests::{
     REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,
 };
@@ -66,6 +68,25 @@ pub fn wait_until_kept(started: &Started, secret: Option<&str>) {
         "the store of secrets holds the session that the test expects",
         || (started.device.secret(&app, SESSION).as_deref() == secret).then_some(()),
     );
+}
+
+/// Waits until the store of secrets holds the tokens `A2` and `R2` as the session's, and fails
+/// where `told`, which takes the messages `session_ended` that the shell sends, holds one, or where
+/// the log holds a line `session.ended`, as [`lines_so_far`] reads it: the session didn't end
+/// (STARTUP-007).
+pub fn kept_with_no_end(started: &Started, told: &Receiver<Value>) {
+    wait_until_kept(started, Some(&kept("A2", "R2")));
+    assert!(told.try_recv().is_err());
+    assert_eq!(lines_so_far(started, "session.ended").len(), 0);
+}
+
+/// Waits until the store of secrets holds no session's tokens, `told`, which takes the messages
+/// `session_ended` that the shell sends, holds one, and the log holds a line `session.ended`, and
+/// gives that line: the session ended (STARTUP-007).
+pub fn the_session_ended(started: &Started, told: &Receiver<Value>) -> Value {
+    wait_until_kept(started, None);
+    next_message(told, "session_ended");
+    started.wait_for_line("session.ended")
 }
 
 /// Signs in, where the API's answer gives `access_token` and `refresh_token`.

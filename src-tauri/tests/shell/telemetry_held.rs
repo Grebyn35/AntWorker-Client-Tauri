@@ -40,6 +40,15 @@ fn set_of_request((operation, status): &(&str, u16)) -> (Value, Value) {
     (text(path(operation)), integer(u64::from(*status)))
 }
 
+/// How many spans of `batch`, a batch of the spans, each of `operations` names.
+fn span_counts(batch: &Received, operations: &[&str]) -> Vec<usize> {
+    let names = names(&spans(batch));
+    operations
+        .iter()
+        .map(|operation| names.iter().filter(|name| name == operation).count())
+        .collect()
+}
+
 /// The `url.template` of each point of `batch`, a batch of the measures.
 fn templates(batch: &Received) -> Vec<Value> {
     points(batch)
@@ -78,7 +87,6 @@ fn shell_046_a_line_that_the_log_writes_of_itself_is_held() {
         .device
         .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
     offered_with_consent(&started, vec![consent(true)], Some(true));
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
 
@@ -174,11 +182,10 @@ fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
 
     let batches = sent(&started, 3);
 
-    let names = names(&spans(&batches[0]));
-    let count = |name: &str| names.iter().filter(|held| *held == name).count();
-    assert_eq!(count(CURRENT), 1, "{names:?}");
-    assert_eq!(count(CONSENT), 1, "{names:?}");
-    assert_eq!(count(REFRESH), 0, "{names:?}");
+    assert_eq!(
+        span_counts(&batches[0], &[CURRENT, CONSENT, REFRESH]),
+        [1, 1, 0]
+    );
     // Each set of the values of a measure's attributes is a point of its own: the refused read of
     // the session and the one after the refresh are two.
     let templates = templates(&batches[1]);
@@ -330,10 +337,7 @@ fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_cons
 
     let batches = sent(&started, 3);
 
-    let names = names(&spans(&batches[0]));
-    let count = |name: &str| names.iter().filter(|held| *held == name).count();
-    assert_eq!(count(CURRENT), 1, "{names:?}");
-    assert_eq!(count(CONSENT), 1, "{names:?}");
+    assert_eq!(span_counts(&batches[0], &[CURRENT, CONSENT]), [1, 1]);
     let events = events(&records(&batches[2]));
     for event in ["during.refusal", "after.refusal"] {
         assert!(!events.iter().any(|held| held == event), "{events:?}");

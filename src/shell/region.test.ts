@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
+import type { formatDate } from '../components';
 
 afterEach(removeStandInShell);
 
@@ -19,6 +20,20 @@ function shellOfTheWindow(): StandInShell {
   return shell;
 }
 
+/**
+ * Waits until the window that the test started on `shell` shows the start-up screen's spinner,
+ * and its start listens for the shell's messages, and gives how its `formatDate` writes
+ * {@link AT} as a date, and each line `region.unanswered` that the window gave the log by then.
+ */
+async function drawn(shell: StandInShell, format: typeof formatDate) {
+  await screen.findByRole('status', { name: 'Starting' });
+  await startListens(shell);
+  const unanswered = shell
+    .inputsOf('log')
+    .filter((input) => (input as { line: { event: string } }).line.event === 'region.unanswered');
+  return { date: format(AT, 'date'), unanswered };
+}
+
 test(
   'shell_057_the_window_is_drawn_once_the_shell_has_answered_the_region_and_its_dates_follow_it',
   IMPORT_BOUND,
@@ -33,9 +48,7 @@ test(
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
     answerRegion('SE');
-    await screen.findByRole('status', { name: 'Starting' });
-    expect(formatDate(AT, 'date')).toBe('3 Dec 2026');
-    await startListens(shell);
+    expect(await drawn(shell, formatDate)).toEqual({ date: '3 Dec 2026', unanswered: [] });
   },
 );
 
@@ -48,9 +61,7 @@ test(
 
     const formatDate = await startTheWindow();
 
-    await screen.findByRole('status', { name: 'Starting' });
-    expect(formatDate(AT, 'date')).toBe('Dec 3, 2026');
-    await startListens(shell);
+    expect(await drawn(shell, formatDate)).toEqual({ date: 'Dec 3, 2026', unanswered: [] });
   },
 );
 
@@ -64,13 +75,9 @@ test(
 
     const formatDate = await startTheWindow();
 
-    await screen.findByRole('status', { name: 'Starting' });
-    expect(formatDate(AT, 'date')).toBe('Dec 3, 2026');
-    await waitFor(() =>
-      expect(shell.inputsOf('log')).toContainEqual({
-        line: { level: 'error', event: 'region.unanswered', values: {} },
-      }),
-    );
-    await startListens(shell);
+    expect(await drawn(shell, formatDate)).toEqual({
+      date: 'Dec 3, 2026',
+      unanswered: [{ line: { level: 'error', event: 'region.unanswered', values: {} } }],
+    });
   },
 );

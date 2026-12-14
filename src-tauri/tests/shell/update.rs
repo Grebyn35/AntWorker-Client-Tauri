@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
 use crate::support::{
-    NEWER_VERSION, Start, Started, newer, next_message, release, send_line, start, wait_for,
+    NEWER_VERSION, Start, Started, lines_so_far, newer, next_message, release, start, wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -58,14 +58,8 @@ fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_th
 /// sent after it is there.
 fn assert_asks_for_none_and_says_so_once(started: &Started) {
     started.wait_for_line("update.unavailable");
-    send_line(started, "window.after");
-    started.wait_for_line("window.after");
 
-    let said: Vec<Value> = started
-        .log_lines()
-        .into_iter()
-        .filter(|line| line["event"] == "update.unavailable")
-        .collect();
+    let said = lines_so_far(started, "update.unavailable");
     assert_eq!(said.len(), 1, "the log says so once");
     assert_eq!(said[0]["level"], "error");
     assert_eq!(started.updates.asked_for_newest(), 0);

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, names, points, points_of, read_sessions, sending, sent,
-    session_read_in_timed_tries, session_read_in_two_tries, spans, text,
+    CAPABILITIES, attributes, integer, is_hex, names, points, points_of, read_sessions, sending,
+    sent, session_read_in_timed_tries, spans, text,
 };
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
@@ -26,6 +26,32 @@ fn spans_sent(started: &Started) -> Vec<Value> {
 fn tries_sent(started: &Started) -> (Vec<Value>, Vec<Value>) {
     let batches = sent(started, 3);
     (spans(&batches[0]), points(&batches[1]))
+}
+
+/// The span of the one try of `operation` that the sending after the wait holds, of an app that
+/// [`sending`] started, and the attributes of its measure.
+fn span_and_measure(started: &Started, operation: &str) -> (Value, BTreeMap<String, Value>) {
+    let (spans, points) = tries_sent(started);
+    let span = span_named(&spans, operation);
+    let measure = measure_of(&points, &span);
+    (span, measure)
+}
+
+/// The span and the measure ([`span_and_measure`]) of a read of the session that the stand-in
+/// answers with `reply`, which ends the read with a failure, of an app that [`sending`] started.
+fn failed_read(started: &Started, reply: Reply) -> (Value, BTreeMap<String, Value>) {
+    started.api.reply(CURRENT, reply);
+    assert!(started.send(current()).is_err());
+    span_and_measure(started, CURRENT)
+}
+
+/// An app that [`sending`] started, whose sign-in ended with no answer: the stand-in closed its
+/// connection.
+fn sign_in_unanswered() -> Started {
+    let started = sending();
+    started.api.reply(SIGN_IN, Reply::closed());
+    assert!(started.send(sign_in("ada@example.com")).is_err());
+    started
 }
 
 /// The attributes of the one point of `points` whose `url.template` is that of `span`.
@@ -52,16 +78,6 @@ fn span_named(spans: &[Value], name: &str) -> Value {
     named[0].clone()
 }
 
-/// Whether `id` is `length` digits of hexadecimal, in small letters.
-fn is_hex(id: &Value, length: usize) -> bool {
-    id.as_str().is_some_and(|id| {
-        id.len() == length
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
-}
-
 #[test]
 fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_names_another_trace()
  {
@@ -74,8 +90,9 @@ fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_
     assert_eq!(span["kind"], 3);
     assert_eq!(span["startTimeUnixNano"], nanos_at(0));
     assert_eq!(span["endTimeUnixNano"], nanos_at(0));
-    assert!(is_hex(&span["traceId"], 32), "{span}");
-    assert!(is_hex(&span["spanId"], 16), "{span}");
+    let id = |name: &str| span[name].as_str().expect("an ID").to_owned();
+    assert!(is_hex(&id("traceId"), 32), "{span}");
+    assert!(is_hex(&id("spanId"), 16), "{span}");
     let expected = [
         ("http.request.method", text("GET")),
         ("url.template", text("/v1/users/me/sessions/current")),
@@ -136,16 +153,13 @@ fn shell_047_a_spans_method_is_its_requests() {
 
 #[test]
 fn shell_047_a_try_to_which_no_answer_came_holds_no_status() {
-    let started = sending();
-    started.api.reply(SIGN_IN, Reply::closed());
-    assert!(started.send(sign_in("ada@example.com")).is_err());
+    let started = sign_in_unanswered();
 
-    let (spans, points) = tries_sent(&started);
+    let (span, measure) = span_and_measure(&started, SIGN_IN);
 
-    let span = span_named(&spans, SIGN_IN);
     let attributes = attributes(&span);
     assert_eq!(attributes.get("http.response.status_code"), None, "{span}");
-    assert_eq!(measure_of(&points, &span), attributes);
+    assert_eq!(measure, attributes);
 }
 
 #[test]
@@ -167,19 +181,14 @@ fn shell_047_a_try_of_a_batch_of_the_telemetry_is_no_span() {
 #[test]
 fn shell_052_a_refusal_that_the_copy_documents_with_its_status_is_its_code() {
     let started = sending();
-    started
-        .api
-        .reply(CURRENT, refused(500, "request.internal_error"));
-    assert!(started.send(current()).is_err());
 
-    let (spans, points) = tries_sent(&started);
+    let (span, measure) = failed_read(&started, refused(500, "request.internal_error"));
 
-    let span = span_named(&spans, CURRENT);
     let attributes = attributes(&span);
     assert_eq!(attributes["error.type"], text("request.internal_error"));
     assert_eq!(attributes["http.response.status_code"], integer(500));
     assert_eq!(span["status"], json!({ "code": 2 }));
-    assert_eq!(measure_of(&points, &span), attributes);
+    assert_eq!(measure, attributes);
 }
 
 #[test]
@@ -202,17 +211,12 @@ fn shell_052_another_refusal_is_other() {
     // Each refusal is one that the copy doesn't document for the operation with its status.
     for (status, code) in [(500, "request.made_up"), (503, "request.internal_error")] {
         let started = sending();
-        started
-            .api
-            .reply(CURRENT, refused_undocumented(status, code));
-        assert!(started.send(current()).is_err());
 
-        let (spans, points) = tries_sent(&started);
+        let (span, measure) = failed_read(&started, refused_undocumented(status, code));
 
-        let span = span_named(&spans, CURRENT);
         assert_eq!(attributes(&span)["error.type"], text("_OTHER"), "{code}");
         assert_eq!(span["status"], json!({ "code": 2 }));
-        assert_eq!(measure_of(&points, &span), attributes(&span), "{code}");
+        assert_eq!(measure, attributes(&span), "{code}");
     }
 }
 
@@ -220,25 +224,20 @@ fn shell_052_another_refusal_is_other() {
 fn shell_052_an_answer_that_the_copy_doesnt_document_is_undocumented() {
     let started = sending();
     let reply = Reply::undocumented(202, "application/json", b"{}".to_vec());
-    started.api.reply(CURRENT, reply);
-    assert!(started.send(current()).is_err());
 
-    let (spans, points) = tries_sent(&started);
+    let (span, measure) = failed_read(&started, reply);
 
-    let span = span_named(&spans, CURRENT);
     let attributes = attributes(&span);
     assert_eq!(attributes["error.type"], text("undocumented"));
     assert_eq!(attributes["http.response.status_code"], integer(202));
     assert_eq!(span["status"], json!({ "code": 2 }));
-    assert_eq!(measure_of(&points, &span), attributes);
+    assert_eq!(measure, attributes);
 }
 
 #[test]
 fn shell_052_a_connection_that_ends_first_is_a_connection_error_and_a_try_that_cant_be_made_other()
 {
-    let started = sending();
-    started.api.reply(SIGN_IN, Reply::closed());
-    assert!(started.send(sign_in("ada@example.com")).is_err());
+    let started = sign_in_unanswered();
     let unsent = json!({ "operation": REMOVE_AVATAR, "if_match": "\"7\"\n" });
     assert!(started.send(unsent).is_err());
 
@@ -264,45 +263,51 @@ fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
     started.device.pass_the_wait_of(ANSWER_WAIT);
     assert!(joined("the request ends", request).is_err());
 
-    let (spans, points) = tries_sent(&started);
+    let (span, measure) = span_and_measure(&started, CURRENT);
 
-    let span = span_named(&spans, CURRENT);
     let attributes = attributes(&span);
     assert_eq!(attributes["error.type"], text("timeout"));
     assert_eq!(attributes.get("http.response.status_code"), None);
     assert_eq!(span["status"], json!({ "code": 2 }));
-    assert_eq!(measure_of(&points, &span), attributes);
+    assert_eq!(measure, attributes);
 }
 
 #[test]
 fn shell_047_a_try_after_the_first_holds_its_resend_count() {
     let started = sending();
-    session_read_in_two_tries(&started);
+    let tries = [overloaded(), overloaded(), Reply::json(200, &session())].map(|reply| (reply, 0));
+    session_read_in_timed_tries(&started, &tries, 0).expect("the third try succeeds");
 
     let batches = sent(&started, 3);
 
-    let spans: Vec<Value> = spans(&batches[0])
-        .into_iter()
+    let tried: Vec<BTreeMap<String, Value>> = spans(&batches[0])
+        .iter()
         .filter(|span| span["name"] == CURRENT)
+        .map(attributes)
         .collect();
-    assert_eq!(spans.len(), 2);
-    let (first, second) = (attributes(&spans[0]), attributes(&spans[1]));
-    assert_eq!(first.get("http.request.resend_count"), None);
-    assert_eq!(first["error.type"], text("request.overloaded"));
-    assert_eq!(second["http.request.resend_count"], integer(1));
-    assert_eq!(second.get("error.type"), None);
-    // Each try is a measure of its own, with its span's attributes but the resend count.
-    let points = points_of(&batches[1], "/v1/users/me/sessions/current");
-    let measures: Vec<BTreeMap<String, Value>> = points.iter().map(attributes).collect();
-    let mut resent = second;
-    resent.remove("http.request.resend_count");
+    let counts: Vec<Option<&Value>> = tried
+        .iter()
+        .map(|span| span.get("http.request.resend_count"))
+        .collect();
+    assert_eq!(counts, [None, Some(&integer(1)), Some(&integer(2))]);
+    assert_eq!(tried[0]["error.type"], text("request.overloaded"));
+    assert_eq!(tried[2].get("error.type"), None);
+    // Each try is a measure with its span's attributes but the resend count: the first two tries
+    // are of one set, whose point counts both, and the third of another.
+    let measure = |at: usize| {
+        let mut measure = tried[at].clone();
+        measure.remove("http.request.resend_count");
+        measure
+    };
+    assert_eq!(measure(0), measure(1));
+    let measures: Vec<(BTreeMap<String, Value>, Value)> =
+        points_of(&batches[1], "/v1/users/me/sessions/current")
+            .iter()
+            .map(|point| (attributes(point), point["count"].clone()))
+            .collect();
     assert_eq!(measures.len(), 2, "{measures:?}");
-    assert!(measures.contains(&first), "{measures:?}");
-    assert!(measures.contains(&resent), "{measures:?}");
-    assert!(
-        points.iter().all(|point| point["count"] == "1"),
-        "{points:?}"
-    );
+    assert!(measures.contains(&(measure(1), json!("2"))), "{measures:?}");
+    assert!(measures.contains(&(measure(2), json!("1"))), "{measures:?}");
 }
 
 #[test]

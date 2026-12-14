@@ -11,11 +11,11 @@ use crate::support::telemetry::{
     consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
     read_capabilities, read_sessions, records, refuse_batch, resource, send_long_line, sending,
     sending_with_stream, sent, sent_and_logged, sent_holding_lines, session_read_in_timed_tries,
-    sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
+    sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits, wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, FIRST, app, current, nanos_at, next_message, refused, renew, send_line, session,
-    signed_in, signed_out,
+    CURRENT, FIRST, Started, app, current, nanos_at, next_message, refused, renew, send_line,
+    session, signed_in, signed_out,
 };
 
 #[test]
@@ -254,6 +254,32 @@ fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() 
 }
 
 #[test]
+fn shell_051_each_set_of_the_values_of_a_measures_attributes_is_a_point_of_its_own() {
+    let started = sending();
+    // Two reads of the session that the API answers, and one that it refuses: two sets of the one
+    // `url.template`.
+    read_sessions(&started, 2);
+    started
+        .api
+        .reply(CURRENT, refused(500, "request.internal_error"));
+    assert!(started.send(current()).is_err());
+
+    let points = points_of(&sent(&started, 3)[1], "/v1/users/me/sessions/current");
+
+    assert_eq!(points.len(), 2, "{points:?}");
+    for (status, error, count) in [(200, None, "2"), (500, Some("request.internal_error"), "1")] {
+        let of: Vec<&Value> = points
+            .iter()
+            .filter(|point| attributes(point)["http.response.status_code"] == integer(status))
+            .collect();
+        assert_eq!(of.len(), 1, "{status}: {points:?}");
+        let error_type = attributes(of[0]).get("error.type").cloned();
+        assert_eq!(error_type, error.map(text), "{status}");
+        assert_eq!(of[0]["count"], count, "{status}");
+    }
+}
+
+#[test]
 fn shell_048_the_lines_go_in_as_few_batches_of_at_most_1048576_bytes_as_hold_them() {
     let started = sending();
     started.wait_for_line("telemetry.consent");
@@ -329,16 +355,13 @@ fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_w
     wait_for_waits(&started, 2);
 }
 
-#[test]
-fn shell_050_a_refusal_of_consent_required_tells_nothing_of_other_tokens_that_the_shell_keeps() {
+/// An app that [`sending_with_stream`] started, whose stand-in holds its answer to the shell's
+/// batch of the spans, `refusal`, which the stand-in's release sends, while the shell's tokens
+/// change to `A1` and `R1`, whose person a frame of the stream then tells `startup` consents.
+fn refusal_held_for_other_tokens(refusal: Reply) -> Started {
     let events = Events::new();
-    let started = sending_with_stream(&events);
-    let frames = started.messages("frame");
-    hold_refusal_of_batch(
-        &started,
-        TRACES,
-        refused(403, "client_telemetry.consent_required"),
-    );
+    let (started, frames) = sending_with_stream(&events);
+    hold_refusal_of_batch(&started, TRACES, refusal);
     renew(&started);
     events.frame(
         "telemetry_consent.updated",
@@ -346,12 +369,31 @@ fn shell_050_a_refusal_of_consent_required_tells_nothing_of_other_tokens_that_th
         &json!({ "consented": true }),
     );
     next_message(&frames, "frame");
+    started
+}
+
+#[test]
+fn shell_050_a_refusal_of_consent_required_tells_nothing_of_other_tokens_that_the_shell_keeps() {
+    let started = refusal_held_for_other_tokens(refused(403, "client_telemetry.consent_required"));
 
     started.api.release();
 
     // The shell holds what the frame told of the new tokens, so it asks nothing, and waits to send
     // for them.
     wait_for_waits(&started, 2);
+    assert_eq!(consent_reads(&started).len(), 1);
+}
+
+#[test]
+fn shell_050_a_refusal_of_feature_disabled_holds_whatever_tokens_the_shell_keeps() {
+    let started = refusal_held_for_other_tokens(refused(503, "request.feature_disabled"));
+
+    started.api.release();
+
+    // The shell holds that the deployment doesn't offer the telemetry, so it sends nothing for the
+    // new tokens, though the frame told that their person consents, and asks nothing.
+    wait_until_sending_ends(&started);
+    assert_eq!(started.device.waits_begun(SEND_EVERY), 1);
     assert_eq!(consent_reads(&started).len(), 1);
 }
 

@@ -4,31 +4,50 @@
 use std::sync::mpsc::Receiver;
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply};
+use test_support::{Events, Received, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
     consent_reads, offered_with_consent, path, read_capabilities, read_sessions, refuse_batch,
-    sending,
+    sending, wait_for_waits,
 };
 use crate::support::{
-    FIRST, OPEN, SECOND, Started, next_message, opened, refused, renew, signed_in, started,
-    started_with_a_session, wait_for,
+    FIRST, SECOND, Started, next_message, opened, refused, renew, signed_in, started,
+    started_with_a_session, wait_for, with_a_stream,
 };
 
 /// An app that keeps a session's tokens, whose stream the stand-in answers with `events`, and
 /// whose reads of the consent it answers with `replies`, the first of them held: the shell has
 /// asked for the consent, and the stream is open. It gives what the window gets of the frames, too.
 fn asking_with_a_stream(events: &Events, replies: Vec<Reply>) -> (Started, Receiver<Value>) {
-    let started = started_with_a_session();
-    started.api.reply(OPEN, Reply::events(events));
-    let frames = started.messages("frame");
+    let (started, frames) = with_a_stream(events);
     offered_with_consent(&started, replies, Some(true));
     wait_for("the shell asks for the consent", || {
         (!consent_reads(&started).is_empty()).then_some(())
     });
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
     (started, frames)
+}
+
+/// An app whose store of secrets held a session's tokens, whose read of the consent, once the
+/// capabilities offered the telemetry, `startup` couldn't read, and whose next the stand-in answers
+/// with the person's consent.
+fn unread_at_first() -> Started {
+    let started = started_with_a_session();
+    offered_with_consent(
+        &started,
+        vec![refused(500, "request.internal_error"), consent(true)],
+        Some(true),
+    );
+    assert_eq!(consent_lines(&started, 1), [json!("unread")]);
+    started
+}
+
+/// Waits until the shell of `started` waits to send, and gives each request that the stand-in
+/// took, in their order.
+fn requests_once_waiting(started: &Started) -> Vec<Received> {
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    started.api.requests()
 }
 
 #[test]
@@ -38,8 +57,7 @@ fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_se
     read_capabilities(&started, None);
     read_capabilities(&started, Some(true));
 
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    let requests = started.api.requests();
+    let requests = requests_once_waiting(&started);
     let paths: Vec<&str> = requests
         .iter()
         .map(|request| request.path.as_str())
@@ -79,14 +97,21 @@ fn shell_049_the_shell_asks_nothing_more_while_an_answer_is_under_way() {
 }
 
 #[test]
+fn shell_049_a_further_answer_of_the_capabilities_asks_nothing_where_the_shell_knows_the_consent() {
+    let started = sending();
+    assert_eq!(consent_reads(&started).len(), 1);
+
+    read_capabilities(&started, Some(true));
+
+    // The answer ends the shell's wait to send, and the shell begins another once it has dealt
+    // with the answer.
+    wait_for_waits(&started, 2);
+    assert_eq!(consent_reads(&started).len(), 1);
+}
+
+#[test]
 fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilities() {
-    let started = started_with_a_session();
-    offered_with_consent(
-        &started,
-        vec![refused(500, "request.internal_error"), consent(true)],
-        Some(true),
-    );
-    assert_eq!(consent_lines(&started, 1), [json!("unread")]);
+    let started = unread_at_first();
     read_sessions(&started, 1);
     assert_eq!(consent_reads(&started).len(), 1);
 
@@ -103,13 +128,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
 
 #[test]
 fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() {
-    let started = started_with_a_session();
-    offered_with_consent(
-        &started,
-        vec![refused(500, "request.internal_error"), consent(true)],
-        Some(true),
-    );
-    assert_eq!(consent_lines(&started, 1), [json!("unread")]);
+    let started = unread_at_first();
 
     renew(&started);
 
@@ -128,8 +147,7 @@ fn shell_049_new_tokens_ask_nothing_after_a_batch_is_refused_with_feature_disabl
     read_capabilities(&started, Some(true));
 
     // The person of the new tokens is asked only once the capabilities have been read again.
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    let requests = started.api.requests();
+    let requests = requests_once_waiting(&started);
     let asked: Vec<&str> = requests
         .iter()
         .map(|request| request.path.as_str())

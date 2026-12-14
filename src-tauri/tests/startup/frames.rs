@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply, TRACE_ID};
 
 use crate::support::{
-    FIRST, OPEN, SECOND, Started, next_message, opened, send_line, signed_in, started,
+    FIRST, OPEN, SECOND, Started, lines_so_far, next_message, opened, signed_in, started,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
@@ -23,16 +23,9 @@ fn streaming(events: &Events) -> (Started, std::sync::mpsc::Receiver<Value>) {
     (started, frames)
 }
 
-/// The lines `stream.unreadable` of the log, once a line that the test gives after them is
-/// written.
+/// The lines `stream.unreadable` of the log, as [`lines_so_far`] gives them.
 fn unreadable(started: &Started) -> Vec<Value> {
-    send_line(started, "after.frames");
-    started.wait_for_line("after.frames");
-    started
-        .log_lines()
-        .into_iter()
-        .filter(|line| line["event"] == "stream.unreadable")
-        .collect()
+    lines_so_far(started, "stream.unreadable")
 }
 
 /// `telemetry_consent.updated` of `id` and `consented`, as the window gets it.

@@ -1,10 +1,12 @@
 //! What the shell tests share (TEST-07): the app as a test starts it, what keeps a test's app apart
-//! from the others', the stand-in for the device, and what the tests of the requests to the API,
-//! of the session's tokens, of the stream and of the telemetry share.
+//! from the others', the stand-in for the device, the lines that the shell gave its log by a point
+//! of a test, and what the tests of the requests to the API, of the session's tokens, of the stream
+//! and of the telemetry share.
 
 mod apart;
 mod app;
 mod device;
+mod lines;
 mod requests;
 mod session;
 mod stream;
@@ -15,6 +17,7 @@ pub use app::{
     send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice, nanos_at, seconds};
+pub use lines::lines_so_far;
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
     REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,
@@ -26,8 +29,9 @@ pub use session::{
     CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
     authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
-    refreshed_by, refreshes, renew, renewed, send_aside, sent, sent_again_after_a_sign_out,
-    session_read_from_the_store, signed_in, signed_in_again, signed_in_with, signed_out,
-    signed_out_others, started_with_a_session, timed, unauthenticated, wait_until_kept,
+    kept_with_no_end, refreshed_by, refreshes, renew, renewed, send_aside, sent,
+    sent_again_after_a_sign_out, session_read_from_the_store, signed_in, signed_in_again,
+    signed_in_with, signed_out, signed_out_others, started_with_a_session, the_session_ended,
+    timed, unauthenticated, wait_until_kept,
 };
-pub use stream::{FIRST, OPEN, SECOND, opened, opens};
+pub use stream::{FIRST, OPEN, SECOND, opened, opens, with_a_stream};

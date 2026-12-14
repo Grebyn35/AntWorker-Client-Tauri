@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   aSession,
   capabilities,
@@ -43,6 +43,17 @@ async function tryAgainOnThePanel(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 }
 
+/**
+ * Gives the oldest read of the capabilities that waits for its reply the answer of {@link read},
+ * and fails unless the page then shows that the feature `email` is on, which the start draws once
+ * its reads have succeeded, and no spinner.
+ */
+async function capabilitiesRead(shell: StandInShell): Promise<void> {
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+  await screen.findByText('Email is on');
+  expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+}
+
 /** Fails unless the page shows the spinner of the start-up screen alone. */
 function expectStarting(): void {
   expect(screen.getByRole('status', { name: 'Starting' })).toBeDefined();
@@ -59,10 +70,7 @@ test('startup_001_the_start_reads_the_capabilities_and_shows_the_spinner_until_t
   expectStarting();
   await expectAccessible(root);
 
-  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
-
-  await screen.findByText('Email is on');
-  expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+  await capabilitiesRead(shell);
 });
 
 test('startup_001_the_start_asks_for_the_session_once_the_capabilities_are_read_and_shows_the_spinner_until_it_answers', async () => {
@@ -123,19 +131,17 @@ test('startup_002_a_read_of_the_session_that_failed_shows_the_panel', async () =
   expect(screen.queryByText('Email is on')).toBeNull();
 });
 
-test('startup_003_try_again_reads_the_capabilities_again_and_shows_the_spinner_until_the_read_ends', async () => {
+test('startup_003_try_again_reads_the_capabilities_again_showing_the_spinner_and_asks_for_the_session_once_they_answer', async () => {
   const { shell } = started([{ kind: 'no_answer' }, { kind: 'waits' }]);
 
   await tryAgainOnThePanel();
 
   await shell.sentTimes('send', 2);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
+  expect(shell.inputsOf('session')).toHaveLength(0);
   expectStarting();
 
-  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
-
-  await screen.findByText('Email is on');
-  expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+  await capabilitiesRead(shell);
   expect(shell.inputsOf('session')).toHaveLength(1);
 });
 

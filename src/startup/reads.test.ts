@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { removeStandInShell, TRACE_ID } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell, TRACE_ID } from '../../tests/window/shell';
 import {
   capabilities,
   OWES_THE_PROOF,
@@ -31,6 +31,18 @@ const opened = (cut: boolean): Frame => ({
 /** Lets what the window does by itself after a message come about, such as a read that it sends. */
 async function settled(): Promise<void> {
   await act(() => new Promise((done) => setTimeout(done, 0)));
+}
+
+/** Has the stream's `stream.opened` say that its replay was cut short, and then {@link settled}. */
+async function cutShortAndSettled(shell: StandInShell): Promise<void> {
+  await act(() => shell.frame(opened(true)));
+  await settled();
+}
+
+/** Has the shell say that a feature is off, and then {@link settled}. */
+async function featureOffAndSettled(shell: StandInShell): Promise<void> {
+  await act(() => shell.send('feature_disabled', null));
+  await settled();
 }
 
 /** Draws the start, which reads the capabilities and then each session of `sessions`, and waits until it shows the first. */
@@ -83,8 +95,7 @@ test('startup_018_a_replay_cut_short_while_the_window_holds_no_session_reads_not
   const { shell } = started([read()], { kind: 'none' }, signedIn);
   await screen.findByText('Session: none');
 
-  await act(() => shell.frame(opened(true)));
-  await settled();
+  await cutShortAndSettled(shell);
 
   expect(shell.inputsOf('session')).toHaveLength(1);
   expect(screen.getByText('Session: none')).toBeDefined();
@@ -95,8 +106,7 @@ test('startup_018_a_replay_cut_short_while_the_window_holds_a_session_that_ended
   await act(() => shell.send('session_ended', null));
   await screen.findByText('Session: ended');
 
-  await act(() => shell.frame(opened(true)));
-  await settled();
+  await cutShortAndSettled(shell);
 
   expect(shell.inputsOf('session')).toHaveLength(1);
   expect(screen.getByText('Session: ended')).toBeDefined();
@@ -118,8 +128,7 @@ test('startup_018_a_replay_cut_short_while_the_start_reads_the_session_reads_it_
   const { shell } = started([read()], { kind: 'waits' }, owingTheProof);
   await shell.sentTimes('session', 1);
 
-  await act(() => shell.frame(opened(true)));
-  await settled();
+  await cutShortAndSettled(shell);
   expect(shell.inputsOf('session')).toHaveLength(1);
   await act(async () => shell.answerSessionWaiting(signedIn));
 
@@ -143,8 +152,7 @@ test('startup_018_replays_cut_short_while_a_read_again_is_under_way_make_one_rea
   const { shell } = await readingAgain({ kind: 'waits' }, owingTheProof);
 
   await act(() => shell.frame(opened(true)));
-  await act(() => shell.frame(opened(true)));
-  await settled();
+  await cutShortAndSettled(shell);
   expect(shell.inputsOf('session')).toHaveLength(2);
   await act(async () => shell.answerSessionWaiting(signedIn));
 
@@ -226,8 +234,7 @@ test('startup_022_messages_while_a_read_again_is_under_way_make_one_read_more', 
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
 
   await act(() => shell.send('feature_disabled', null));
-  await act(() => shell.send('feature_disabled', null));
-  await settled();
+  await featureOffAndSettled(shell);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
   await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
 
@@ -240,8 +247,7 @@ test('startup_022_a_message_while_the_start_reads_has_the_window_read_the_capabi
   const { shell } = started([{ kind: 'waits' }, emailOff()], signedIn);
   await shell.sentTimes('send', 1);
 
-  await act(() => shell.send('feature_disabled', null));
-  await settled();
+  await featureOffAndSettled(shell);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
   await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
 
@@ -253,8 +259,7 @@ test('startup_022_a_message_after_the_start_failed_has_the_window_read_the_capab
   const { shell } = started([{ kind: 'no_answer' }, read(), emailOff()], signedIn);
   await screen.findByRole('heading', { name: "Can't reach the server" });
 
-  await act(() => shell.send('feature_disabled', null));
-  await settled();
+  await featureOffAndSettled(shell);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 

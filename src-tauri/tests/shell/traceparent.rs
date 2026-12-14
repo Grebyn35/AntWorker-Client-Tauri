@@ -4,8 +4,8 @@ use serde_json::Value;
 use test_support::Received;
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, read_sessions, sending,
-    sent, session_read_in_two_tries, spans,
+    CAPABILITIES, CONSENT, consent, consent_lines, is_hex, path, read_capabilities, read_sessions,
+    sending, sent, session_read_in_two_tries, spans,
 };
 use crate::support::{CURRENT, Started, signed_out, started_with_a_session};
 
@@ -13,6 +13,16 @@ use crate::support::{CURRENT, Started, signed_out, started_with_a_session};
 fn traceparent_of(span: &Value) -> String {
     let id = |name: &str| span[name].as_str().expect("an ID").to_owned();
     format!("00-{}-{}-01", id("traceId"), id("spanId"))
+}
+
+/// Whether `header` is of the form of a `traceparent` of SHELL-056: `00-`, 32 hexadecimal digits
+/// of small letters, `-`, 16 of them, and `-01`.
+fn of_the_form(header: &str) -> bool {
+    let parts: Vec<&str> = header.split('-').collect();
+    matches!(
+        parts.as_slice(),
+        ["00", trace_id, span_id, "01"] if is_hex(trace_id, 32) && is_hex(span_id, 16)
+    )
 }
 
 /// The `traceparent` of each request of `operation` that the stand-in of `started` took, in the
@@ -46,7 +56,11 @@ fn shell_056_each_try_that_begins_while_the_shell_may_send_carries_the_tracepare
         .collect();
     assert_eq!(expected.len(), 2);
     assert_ne!(expected[0], expected[1]);
-    assert_eq!(carried(&started, CURRENT), expected);
+    let headers = carried(&started, CURRENT);
+    assert_eq!(headers, expected);
+    for header in headers.iter().flatten() {
+        assert!(of_the_form(header), "{header}");
+    }
 }
 
 #[test]

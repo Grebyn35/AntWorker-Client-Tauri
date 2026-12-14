@@ -1,18 +1,25 @@
 //! What the shell tests of the telemetry share: its operations and the answers that the stand-in
 //! gives them, the apps that the tests start from, the steps that bring the telemetry to a state,
 //! such as the lines that it holds, the reads of the session, the sets of the measures and a batch
-//! that the stand-in refuses, the waits for what the shell did, and what the batches that the
-//! stand-in took hold.
+//! that the stand-in refuses, the waits for what the shell did, and, in [`otlp`], what the batches
+//! that the stand-in took hold.
 
-use std::collections::BTreeMap;
+mod otlp;
+
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use test_support::{Events, Received, Reply};
 
+pub use otlp::{
+    attributes, events, integer, is_hex, metric, names, points, points_of, records, resource,
+    spans, text,
+};
+
 use super::{
-    ANSWER_WAIT, CURRENT, OPEN, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded,
-    plain, send_aside, send_line, session, started_with_a_session, wait_for,
+    ANSWER_WAIT, CURRENT, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded, plain,
+    send_aside, send_line, session, started_with_a_session, wait_for, with_a_stream,
 };
 
 /// The read of the deployment's capabilities.
@@ -77,11 +84,10 @@ pub fn sending() -> Started {
 }
 
 /// An app that [`sending`] gives, whose stream the stand-in answers with `events`, which have
-/// sent no frame yet.
-pub fn sending_with_stream(events: &Events) -> Started {
-    let started = started_with_a_session();
-    started.api.reply(OPEN, Reply::events(events));
-    sending_from(started)
+/// sent no frame yet, and what the window gets of the frames.
+pub fn sending_with_stream(events: &Events) -> (Started, Receiver<Value>) {
+    let (started, frames) = with_a_stream(events);
+    (sending_from(started), frames)
 }
 
 /// `started`, an app whose store of secrets held a session's tokens, brought to what [`sending`]
@@ -166,20 +172,20 @@ pub fn session_read_in_two_tries(started: &Started) {
 
 /// Reads the session of `started`, an app that [`sending`] started, in a try for each of `tries`,
 /// whose answer, the reply beside it, the stand-in holds while the device's clock moves the
-/// milliseconds beside it, and gives what the read ended with. Before the second try, the clock
-/// moves `between` milliseconds during the shell's wait
-/// ([`pass_the_wait_before_the_second_try`]).
+/// milliseconds beside it, and gives what the read ended with. Before each try after the first,
+/// the clock moves `between` milliseconds during the shell's wait before it
+/// ([`pass_the_wait_before_a_further_try`]).
 ///
 /// # Panics
 ///
-/// Panics where `tries` holds more than 2, and where the shell doesn't make each try within the
-/// bound.
+/// Panics where `tries` holds more than 3, the tries of a request at most (SHELL-036), and where
+/// the shell doesn't make each try within the bound.
 pub fn session_read_in_timed_tries(
     started: &Started,
     tries: &[(Reply, u64)],
     between: u64,
 ) -> Result<Value, Value> {
-    assert!(tries.len() <= 2, "a read in 2 tries at most");
+    assert!(tries.len() <= 3, "a read in 3 tries at most (SHELL-036)");
     let before = session_reads(started);
     let replies = tries
         .iter()
@@ -189,7 +195,7 @@ pub fn session_read_in_timed_tries(
     let request = send_aside(started, current());
     for (at, (_, milliseconds)) in tries.iter().enumerate() {
         if at > 0 {
-            pass_the_wait_before_the_second_try(started, between);
+            pass_the_wait_before_a_further_try(started, between);
         }
         wait_for("the stand-in holds the try", || {
             (session_reads(started) > before + at).then_some(())
@@ -210,10 +216,10 @@ fn session_reads(started: &Started) -> usize {
         .count()
 }
 
-/// Waits until the shell of `started`, an app that [`sending`] started, waits before the second
-/// try of a request, moves the device's clock `milliseconds` further, and ends that wait.
-pub fn pass_the_wait_before_the_second_try(started: &Started, milliseconds: u64) {
-    // The wait before the second try is the one that is none of the stream's for its first frame,
+/// Waits until the shell of `started`, an app that [`sending`] started, waits before a further try
+/// of a request, moves the device's clock `milliseconds` further, and ends that wait.
+pub fn pass_the_wait_before_a_further_try(started: &Started, milliseconds: u64) {
+    // The wait before a further try is the one that is none of the stream's for its first frame,
     // the telemetry's and the request's 30 seconds, which the shell is in too.
     let others = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
     started.device.wait_until_shell_is_in_waits_but(1, &others);
@@ -405,95 +411,4 @@ pub fn path(operation: &str) -> &str {
     operation
         .split_once(' ')
         .map_or(operation, |(_, path)| path)
-}
-
-/// The spans of `batch`, a batch of the traces.
-pub fn spans(batch: &Received) -> Vec<Value> {
-    list(&batch.json(), "/resourceSpans/0/scopeSpans/0/spans")
-}
-
-/// The log records of `batch`, a batch of the lines.
-pub fn records(batch: &Received) -> Vec<Value> {
-    list(&batch.json(), "/resourceLogs/0/scopeLogs/0/logRecords")
-}
-
-/// The metric of `batch`, a batch of the measures.
-pub fn metric(batch: &Received) -> Value {
-    batch
-        .json()
-        .pointer("/resourceMetrics/0/scopeMetrics/0/metrics/0")
-        .cloned()
-        .expect("a batch of the measures holds a metric")
-}
-
-/// The points of `batch`, a batch of the measures.
-pub fn points(batch: &Received) -> Vec<Value> {
-    list(&metric(batch), "/histogram/dataPoints")
-}
-
-/// The points of `batch`, a batch of the measures, whose `url.template` is `template`.
-pub fn points_of(batch: &Received, template: &str) -> Vec<Value> {
-    points(batch)
-        .into_iter()
-        .filter(|point| attributes(point)["url.template"] == text(template))
-        .collect()
-}
-
-/// The resource of `batch`'s first, by the names of its attributes.
-pub fn resource(batch: &Received) -> BTreeMap<String, Value> {
-    let body = batch.json();
-    let first = ["resourceSpans", "resourceMetrics", "resourceLogs"]
-        .into_iter()
-        .find_map(|key| body.pointer(&format!("/{key}/0/resource")).cloned())
-        .expect("a batch holds a resource");
-    attributes(&first)
-}
-
-/// The attributes of `record`, a span, a point, a log record or a resource, each by its name,
-/// as its value.
-pub fn attributes(record: &Value) -> BTreeMap<String, Value> {
-    list(record, "/attributes")
-        .into_iter()
-        .map(|attribute| {
-            (
-                attribute["key"].as_str().expect("a key").to_owned(),
-                attribute["value"].clone(),
-            )
-        })
-        .collect()
-}
-
-/// The names of `spans`.
-pub fn names(spans: &[Value]) -> Vec<String> {
-    spans
-        .iter()
-        .map(|span| span["name"].as_str().expect("a name").to_owned())
-        .collect()
-}
-
-/// The events of `records`.
-pub fn events(records: &[Value]) -> Vec<String> {
-    records
-        .iter()
-        .map(|record| record["eventName"].as_str().expect("an event").to_owned())
-        .collect()
-}
-
-/// The value of a text, as an attribute holds it.
-pub fn text(text: &str) -> Value {
-    json!({ "stringValue": text })
-}
-
-/// The value of an integer, as an attribute holds it.
-pub fn integer(number: u64) -> Value {
-    json!({ "intValue": number.to_string() })
-}
-
-/// The list at `pointer` in `value`, or none where it holds none.
-fn list(value: &Value, pointer: &str) -> Vec<Value> {
-    value
-        .pointer(pointer)
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
 }

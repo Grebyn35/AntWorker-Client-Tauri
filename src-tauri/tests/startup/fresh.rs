@@ -6,9 +6,9 @@ use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
-    expired, joined, kept, next_message, plain, refreshes, refused, seconds, send_aside, sent,
-    session_read_from_the_store, signed_in_with, signed_out_others, started, timed, wait_for,
-    wait_until_kept,
+    expired, joined, kept, kept_with_no_end, plain, refreshes, refused, seconds, send_aside, sent,
+    session_read_from_the_store, signed_in_with, signed_out_others, started, the_session_ended,
+    timed, wait_for, wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
@@ -26,6 +26,23 @@ fn signed_in_for(seconds: u64) -> Started {
     let started = started();
     started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
     signed_in_with(&started, timed(201, "A1", "R1", seconds));
+    started
+}
+
+/// An app whose loop refreshed the tokens `A1` and `R1` ([`refreshed_after_12_seconds`]) to the
+/// tokens `A2` and `R2`, which have `seconds` left, and whose refreshes after that one the
+/// stand-in answers with the tokens `A3` and `R3`, which have 900 seconds left. Gives it once the
+/// store of secrets holds the tokens `A2` and `R2`, and the shell is in a wait of 20 seconds: the
+/// loop's after the refresh (STARTUP-012).
+fn refreshed_to_tokens_for(seconds: u64) -> Started {
+    let started = started();
+    started.api.replies(
+        REFRESH,
+        vec![timed(200, "A2", "R2", seconds), timed(200, "A3", "R3", 900)],
+    );
+    refreshed_after_12_seconds(&started);
+    wait_until_kept(&started, Some(&kept("A2", "R2")));
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
     started
 }
 
@@ -121,6 +138,27 @@ fn startup_011_tokens_with_no_time_left_are_refreshed_only_once_a_read_gives_the
 }
 
 #[test]
+fn startup_011_the_loop_counts_the_clock_from_the_answer_that_gave_the_time_left_and_its_waits_from_its_read_of_it()
+ {
+    // Three quarters of the 32 seconds of the refreshed tokens are 24. The clock moves 20 seconds
+    // during the loop's wait after the refresh, which begins once the refresh's answer has come,
+    // and ends before the loop reads the time left that the answer gave.
+    let started = refreshed_to_tokens_for(32);
+    started.device.move_clock(20_000);
+
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    // Whichever wait the loop begins first: one of the 4 seconds left, which are the 24 less the
+    // 20 that the clock moved since the refresh's answer, or a second one of 20 seconds.
+    wait_for("the loop waits after its read of the time left", || {
+        let left = started.device.waits_begun(seconds(4));
+        (left == 1 || started.device.waits_begun(REFRESH_WAIT) == 2).then_some(())
+    });
+    assert_eq!(refreshes(&started).len(), 1);
+    assert_eq!(started.device.waits_begun(seconds(4)), 1);
+}
+
+#[test]
 fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one_refresh() {
     let started = started();
     started
@@ -147,17 +185,10 @@ fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one
 
 #[test]
 fn startup_012_a_refresh_that_succeeds_keeps_its_tokens_whose_time_left_the_loop_counts() {
-    let started = started();
-    started.api.replies(
-        REFRESH,
-        vec![timed(200, "A2", "R2", 16), timed(200, "A3", "R3", 900)],
-    );
-    refreshed_after_12_seconds(&started);
-    wait_until_kept(&started, Some(&kept("A2", "R2")));
+    let started = refreshed_to_tokens_for(16);
 
     // The wait once the refresh has ended, then three quarters of the 16 seconds of the new
     // tokens.
-    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
     started.device.pass_the_wait_of(REFRESH_WAIT);
     started.device.wait_until_shell_waits_for(seconds(12));
     assert_eq!(refreshes(&started).len(), 1);
@@ -180,9 +211,7 @@ fn startup_012_a_refusal_of_the_refresh_that_ends_the_session_ends_it() {
         let told = started.messages("session_ended");
         refreshed_after_12_seconds(&started);
 
-        wait_until_kept(&started, None);
-        next_message(&told, "session_ended");
-        let line = started.wait_for_line("session.ended");
+        let line = the_session_ended(&started, &told);
         assert_eq!(line["code"], code);
         // Once its wait has passed, the loop has no tokens to refresh: the next that it counts
         // are those of the next sign-in.
@@ -249,8 +278,7 @@ fn startup_012_a_session_whose_refreshed_tokens_a_sign_in_replaced_meanwhile_doe
         authorization_of_a_users_request(&started).as_deref(),
         Some("Bearer A2")
     );
-    wait_until_kept(&started, Some(&kept("A2", "R2")));
-    assert!(told.try_recv().is_err());
+    kept_with_no_end(&started, &told);
 }
 
 #[test]
