@@ -41,7 +41,8 @@ fn main() {
 /// `Tauri.<system>.toml`, of the system that Cargo gives in `CARGO_CFG_TARGET_OS`, which Tauri's
 /// build merges into it where the features of Tauri's crates read that form, and the check
 /// doesn't read. It watches none of those files, since Cargo runs a build script that watches a
-/// file that doesn't exist again on every build. Otherwise it fails where
+/// file that doesn't exist again on every build: the check of the repository's settings refuses
+/// such a file (ADR-0039). Otherwise it fails where
 /// [`address::check_settings`] fails on the build's settings, which it reads: `tauri.conf.json`,
 /// with `TAURI_CONFIG`, where Cargo's environment has it, and the profile that Cargo gives in
 /// `PROFILE`.
