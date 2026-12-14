@@ -19,7 +19,7 @@ pub use otlp::{
 
 use super::{
     ANSWER_WAIT, CURRENT, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded, plain,
-    send_aside, send_line, session, started_with_a_session, wait_for, with_a_stream,
+    refused, send_aside, send_line, session, started_with_a_session, wait_for, with_a_stream,
 };
 
 /// The read of the deployment's capabilities.
@@ -71,6 +71,15 @@ pub fn read_capabilities(started: &Started, offered: Option<bool>) {
     started
         .send(json!({ "operation": CAPABILITIES }))
         .expect("the capabilities are read");
+}
+
+/// Sends the read of the capabilities, which the stand-in refuses with `request.internal_error`,
+/// a refusal that the copy documents for the read, so that the read ends with a failure.
+pub fn fail_to_read_capabilities(started: &Started) {
+    started
+        .api
+        .reply(CAPABILITIES, refused(500, "request.internal_error"));
+    assert!(started.send(plain(CAPABILITIES)).is_err());
 }
 
 /// An app that sends what it holds once its wait passes: its store of secrets held a session's

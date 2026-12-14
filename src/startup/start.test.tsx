@@ -13,7 +13,7 @@ import {
   read,
   signedIn,
   started,
-  startedRefusing,
+  startedOnPrepared,
   USER,
 } from '../../tests/window/start';
 
@@ -248,8 +248,20 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 /** The shell's messages that the start listens for, in the order in which it asks to listen for them. */
 const MESSAGES = ['session_ended', 'frame', 'step_owed', 'feature_disabled'];
 
+/**
+ * Waits until the window has stopped listening for as many messages as {@link MESSAGES} holds, and
+ * fails unless it stopped listening for each of them, in their order, and the log got no line.
+ */
+async function expectEachStoppedWithNoLine(shell: StandInShell): Promise<void> {
+  // The stops' answers, and a line that the end of a stop would write, come before `waitFor` hands
+  // back: `asyncWrapper` in `tests/window/draw.ts` runs a turn of the event loop after it.
+  await waitFor(() => expect(shell.stopped).toHaveLength(MESSAGES.length));
+  expect(shell.stopped).toEqual(MESSAGES);
+  expect(shell.inputsOf('log')).toEqual([]);
+}
+
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {
-  const { shell } = startedRefusing(['plugin:event|listen'], [read()]);
+  const { shell } = startedOnPrepared((stand) => stand.refuse('plugin:event|listen'), [read()]);
 
   await screen.findByText('Email is on');
   await shell.sentTimes('log', MESSAGES.length);
@@ -266,11 +278,18 @@ test('startup_023_once_the_start_is_undrawn_it_stops_listening_for_each_message_
 
   undraw();
 
-  // The stops' answers, and a line that the end of a stop would write, come before `waitFor` hands
-  // back: `asyncWrapper` in `tests/window/draw.ts` runs a turn of the event loop after it.
-  await waitFor(() => expect(shell.stopped).toHaveLength(MESSAGES.length));
-  expect(shell.stopped).toEqual(MESSAGES);
-  expect(shell.inputsOf('log')).toEqual([]);
+  await expectEachStoppedWithNoLine(shell);
+});
+
+test('startup_023_a_start_undrawn_before_its_listens_settle_stops_listening_for_each_message_once_they_settle', async () => {
+  const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
+
+  // The start is undrawn while the stand-in holds the answers of its listens, which settle once it
+  // gives them.
+  undraw();
+  shell.releaseListens();
+
+  await expectEachStoppedWithNoLine(shell);
 });
 
 test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_undrawn_is_a_line_of_the_log', async () => {

@@ -8,8 +8,8 @@ use test_support::{Events, Received, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
-    consent_reads, offered_with_consent, path, read_capabilities, read_sessions, refuse_batch,
-    sending, wait_for_waits,
+    consent_reads, fail_to_read_capabilities, offered_with_consent, path, read_capabilities,
+    read_sessions, refuse_batch, sending, wait_for_waits,
 };
 use crate::support::{
     FIRST, SECOND, Started, next_message, opened, refused, renew, signed_in, started,
@@ -50,6 +50,16 @@ fn requests_once_waiting(started: &Started) -> Vec<Received> {
     started.api.requests()
 }
 
+/// Waits until the shell of `started` waits to send, and gives the `Authorization` of each read of
+/// the consent that the stand-in took, in their order, or an empty text where a read carried none.
+fn asked_once_waiting(started: &Started) -> Vec<String> {
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    consent_reads(started)
+        .iter()
+        .map(|read| read.header("authorization").unwrap_or_default().to_owned())
+        .collect()
+}
+
 #[test]
 fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
     let started = started_with_a_session();
@@ -78,10 +88,7 @@ fn shell_049_the_shell_asks_nothing_while_no_session_is_kept() {
     offered_with_consent(&started, vec![consent(true)], Some(true));
     signed_in(&started, "A1", "R1");
 
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    let reads = consent_reads(&started);
-    assert_eq!(reads.len(), 1);
-    assert_eq!(reads[0].header("authorization"), Some("Bearer A1"));
+    assert_eq!(asked_once_waiting(&started), ["Bearer A1"]);
 }
 
 #[test]
@@ -127,15 +134,21 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
 }
 
 #[test]
-fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() {
-    let started = unread_at_first();
+fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens_and_not_at_a_failed_read()
+ {
+    // The second app's read of the capabilities fails, which is no answer of 200 to them: the shell
+    // asks nothing at it, and their last answer of 200 still offers the telemetry.
+    for failed_read in [false, true] {
+        let started = unread_at_first();
+        if failed_read {
+            fail_to_read_capabilities(&started);
+        }
 
-    renew(&started);
+        renew(&started);
 
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    let reads = consent_reads(&started);
-    assert_eq!(reads.len(), 2);
-    assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
+        let asked = asked_once_waiting(&started);
+        assert_eq!(asked, ["Bearer A0", "Bearer A1"], "{failed_read}");
+    }
 }
 
 #[test]

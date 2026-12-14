@@ -8,11 +8,11 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
-    consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
-    read_capabilities, read_sessions, records, refuse_batch, resource, send_long_line, sending,
-    sending_with_stream, sent, sent_after_a_read, sent_and_logged, sent_holding_lines,
-    session_read_in_timed_tries, sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
-    wait_until_sending_ends,
+    consent_reads, fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, metric,
+    path, points_of, read_capabilities, read_sessions, read_with_no_number, records, refuse_batch,
+    resource, send_long_line, sending, sending_with_stream, sent, sent_after_a_read,
+    sent_and_logged, sent_holding_lines, session_read_in_timed_tries, sets_of_their_own, spans,
+    text, wait_for_no_wait, wait_for_waits, wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, FIRST, Started, app, current, nanos_at, next_message, refused, renew, send_line,
@@ -215,6 +215,20 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
 }
 
 #[test]
+fn shell_051_the_record_of_the_line_of_a_try_that_is_no_span_holds_no_ids() {
+    let started = read_with_no_number();
+
+    let records = records(&sent(&started, 3)[2]);
+
+    let record = records
+        .iter()
+        .find(|record| attributes(record).get("operation") == Some(&text(CURRENT)))
+        .expect("the record of the read's line");
+    assert_eq!(record.get("traceId"), None, "{record}");
+    assert_eq!(record.get("spanId"), None, "{record}");
+}
+
+#[test]
 fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() {
     let started = sending();
     for milliseconds in [250, 251, 10_000, 10_001] {
@@ -397,9 +411,14 @@ fn shell_050_a_refusal_of_feature_disabled_holds_whatever_tokens_the_shell_keeps
 }
 
 #[test]
-fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_until_the_next_capabilities() {
+fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_through_a_failed_read_until_the_next_capabilities()
+ {
     let started = sending();
     refuse_batch(&started, TRACES, refused(503, "request.feature_disabled"));
+    // A read of the capabilities that fails is no answer of 200 to them: the shell still may not
+    // send, so a read of the session after it carries no `traceparent` (SHELL-056).
+    fail_to_read_capabilities(&started);
+    wait_until_sending_ends(&started);
     started.api.reply(TRACES, Reply::json(200, &json!({})));
     read_capabilities(&started, Some(true));
     wait_for_waits(&started, 2);

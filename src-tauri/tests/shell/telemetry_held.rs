@@ -4,10 +4,11 @@ use serde_json::Value;
 use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events, hold_lines,
-    hold_refusal_of_batch, integer, names, offered_with_consent, path, points, read_capabilities,
-    read_sessions, records, sending, sent, sets_of_their_own, spans, taking, text,
-    wait_for_the_open, wait_until_sending_ends,
+    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events,
+    fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, names,
+    offered_with_consent, path, points, read_capabilities, read_sessions, records, sending, sent,
+    sent_after_a_read, sets_of_their_own, spans, taking, text, wait_for_the_open,
+    wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, kept, quiet, refused, renew, send_line,
@@ -145,30 +146,54 @@ fn shell_046_what_is_held_goes_where_the_session_ends() {
 
 #[test]
 fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
-    for offered in [Some(false), None] {
+    // The third app's read of the capabilities after their answer of `false` fails, which is no
+    // answer of 200 to them: their last answer of 200 still doesn't offer the telemetry.
+    for (offered, failed_read) in [(Some(false), false), (None, false), (Some(false), true)] {
         let started = started_with_a_session();
         offered_with_consent(&started, vec![consent(true)], offered);
         // The stream's open, which the read of the capabilities began, has ended before the
         // capabilities offer the telemetry.
         wait_for_the_open(&started);
+        if failed_read {
+            fail_to_read_capabilities(&started);
+        }
         send_line(&started, "not.offered");
         read_capabilities(&started, Some(true));
         started.device.wait_until_shell_waits_for(SEND_EVERY);
 
         let batches = sent(&started, 3);
 
-        assert_eq!(names(&spans(&batches[0])), [CONSENT], "{offered:?}");
-        assert_eq!(templates(&batches[1]), [text(path(CONSENT))], "{offered:?}");
+        let case = format!("{offered:?} {failed_read}");
+        assert_eq!(names(&spans(&batches[0])), [CONSENT], "{case}");
+        assert_eq!(templates(&batches[1]), [text(path(CONSENT))], "{case}");
         let events = events(&records(&batches[2]));
         assert!(
             !events.iter().any(|event| event == "not.offered"),
-            "{events:?}"
+            "{case}: {events:?}"
         );
         assert!(
             !events.iter().any(|event| event == "app.started"),
-            "{events:?}"
+            "{case}: {events:?}"
         );
     }
+}
+
+#[test]
+fn shell_046_what_is_held_stays_through_a_read_of_the_capabilities_that_fails() {
+    let started = sending();
+    send_line(&started, "before.failing");
+    fail_to_read_capabilities(&started);
+    // An answer that offers the telemetry, as the one before the failed read did, after which the
+    // shell sends whatever it holds.
+    read_capabilities(&started, Some(true));
+
+    let batches = sent_after_a_read(&started);
+
+    let events = events(&records(&batches[2]));
+    assert!(
+        events.iter().any(|event| event == "before.failing"),
+        "{events:?}"
+    );
 }
 
 #[test]

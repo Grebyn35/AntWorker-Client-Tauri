@@ -87,14 +87,12 @@ export function started(replies: Reply[], ...sessions: SessionReply[]) {
 }
 
 /**
- * Draws the start as {@link started} does, with no session, on a stand-in for the shell that
- * refuses each command of `refused` too, by its whole name, from before the start's first drawing.
+ * Draws the start as {@link started} does, with no session, on a stand-in for the shell which
+ * `prepare` is given before the start's first drawing.
  */
-export function startedRefusing(refused: readonly string[], replies: Reply[]) {
+export function startedOnPrepared(prepare: (shell: StandInShell) => void, replies: Reply[]) {
   const shell = shellTakingLines();
-  for (const command of refused) {
-    shell.refuse(command);
-  }
+  prepare(shell);
   return startedOn(shell, replies, []);
 }
 

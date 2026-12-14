@@ -127,6 +127,12 @@ export class StandInShell {
   private readonly sessionsWaiting: ((reply: Exclude<SessionReply, { kind: 'waits' }>) => void)[] = [];
   /** The commands, by their whole names, that the stand-in refuses as the shell refuses one that fails. */
   private readonly refused = new Set<string>();
+  /**
+   * While the stand-in holds the answers of `plugin:event|listen` ({@link holdListens}), what gives
+   * the window each of those that it holds, in the order in which the window sent them, and `null`
+   * while it gives them at once.
+   */
+  private heldListens: (() => void)[] | null = null;
   /** What answers a command that the window is granted, and sends the shell's messages. */
   private readonly passOn: Internals['invoke'];
 
@@ -158,8 +164,33 @@ export class StandInShell {
       if (command === 'plugin:event|unlisten') {
         this.stopped.push(String(Reflect.get(Object(input), 'event')));
       }
+      const held = this.heldListens;
+      if (command === 'plugin:event|listen' && held !== null) {
+        const answer = passOn(command, input, options);
+        return new Promise((given) => held.push(() => given(answer)));
+      }
       return passOn(command, input, options);
     };
+  }
+
+  /**
+   * Holds the answer that Tauri's mock gives at once to each `plugin:event|listen` that the window
+   * sends from here on, until {@link releaseListens} gives it to the window.
+   */
+  holdListens(): void {
+    this.heldListens ??= [];
+  }
+
+  /**
+   * Gives the window the answer of each `plugin:event|listen` that the stand-in holds, in the order
+   * in which the window sent them, and holds none from here on.
+   */
+  releaseListens(): void {
+    const held = this.heldListens ?? [];
+    this.heldListens = null;
+    for (const given of held) {
+      given();
+    }
   }
 
   /**

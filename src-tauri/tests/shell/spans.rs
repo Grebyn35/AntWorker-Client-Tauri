@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, is_hex, names, points, points_of, read_sessions,
+    CAPABILITIES, attributes, integer, is_hex, names, path, points, points_of, read_sessions,
     read_with_no_number, sending, sent, sent_after_a_read, session_read_in_timed_tries, spans,
     text,
 };
@@ -412,12 +412,15 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
 }
 
 #[test]
-fn shell_047_a_try_for_which_the_generator_gives_no_number_is_no_span() {
+fn shell_047_a_try_for_which_the_generator_gives_no_number_is_no_span_and_no_measure() {
     let started = read_with_no_number();
 
-    let spans = spans_sent(&started);
+    let batches = sent(&started, 3);
+
+    let spans = spans(&batches[0]);
     assert!(
         !names(&spans).iter().any(|name| name == CURRENT),
         "{spans:?}"
     );
+    assert_eq!(points_of(&batches[1], path(CURRENT)), Vec::<Value>::new());
 }

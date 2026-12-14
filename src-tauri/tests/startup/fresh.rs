@@ -69,6 +69,15 @@ fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
     })
 }
 
+/// Ends the shell's first wait of 20 seconds, the loop's once its refresh has ended (STARTUP-012),
+/// waits until the shell waits for 12 seconds, three quarters of the 16 seconds that the tokens
+/// which the sender keeps have left, and fails unless the API has taken one refresh.
+fn counts_16_seconds_after_the_wait(started: &Started) {
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+    started.device.wait_until_shell_waits_for(seconds(12));
+    assert_eq!(refreshes(started).len(), 1);
+}
+
 #[test]
 fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_waits()
 {
@@ -155,22 +164,24 @@ fn startup_011_tokens_with_no_time_left_are_refreshed_only_once_a_read_gives_the
 #[test]
 fn startup_011_the_loop_counts_the_clock_from_the_answer_that_gave_the_time_left_and_its_waits_from_its_read_of_it()
  {
-    // Three quarters of the 32 seconds of the refreshed tokens are 24. The clock moves 20 seconds
-    // during the loop's wait after the refresh, which begins once the refresh's answer has come,
-    // and ends before the loop reads the time left that the answer gave.
+    // Three quarters of the 32 seconds of the refreshed tokens are 24. The clock moves 8 seconds
+    // during the loop's wait of 20 seconds after the refresh, which begins once the refresh's
+    // answer has come, and ends before the loop reads the time left that the answer gave.
     let started = refreshed_to_tokens_for(32);
-    started.device.move_clock(20_000);
+    started.device.move_clock(8_000);
 
     started.device.pass_the_wait_of(REFRESH_WAIT);
 
-    // Whichever wait the loop begins first: one of the 4 seconds left, which are the 24 less the
-    // 20 that the clock moved since the refresh's answer, or a second one of 20 seconds.
+    // Whichever wait the loop begins first: one of the 16 seconds left, which are the 24 less the 8
+    // that the clock moved since the refresh's answer, as the loop counts none of its wait that
+    // began before its read of the time left, one of the 4 that that wait's 20 seconds would leave,
+    // or a second one of 20 seconds.
     wait_for("the loop waits after its read of the time left", || {
-        let left = started.device.waits_begun(seconds(4));
+        let left = started.device.waits_begun(seconds(16)) + started.device.waits_begun(seconds(4));
         (left == 1 || started.device.waits_begun(REFRESH_WAIT) == 2).then_some(())
     });
     assert_eq!(refreshes(&started).len(), 1);
-    assert_eq!(started.device.waits_begun(seconds(4)), 1);
+    assert_eq!(started.device.waits_begun(seconds(16)), 1);
 }
 
 #[test]
@@ -198,9 +209,7 @@ fn startup_012_a_refresh_that_succeeds_keeps_its_tokens_whose_time_left_the_loop
 
     // The wait once the refresh has ended, then three quarters of the 16 seconds of the new
     // tokens.
-    started.device.pass_the_wait_of(REFRESH_WAIT);
-    started.device.wait_until_shell_waits_for(seconds(12));
-    assert_eq!(refreshes(&started).len(), 1);
+    counts_16_seconds_after_the_wait(&started);
     started.device.pass_the_wait_of(seconds(12));
 
     assert_eq!(
@@ -354,9 +363,7 @@ fn startup_012_the_loop_waits_20_seconds_after_a_refresh_that_it_asked_for_which
         if kept_then.is_some() {
             // Once its wait has passed, the loop counts three quarters of the 16 seconds of the
             // other tokens.
-            started.device.pass_the_wait_of(REFRESH_WAIT);
-            started.device.wait_until_shell_waits_for(seconds(12));
-            assert_eq!(refreshes(&started).len(), 1);
+            counts_16_seconds_after_the_wait(&started);
         }
     }
 }
