@@ -46,6 +46,21 @@ fn refreshed_to_tokens_for(seconds: u64) -> Started {
     started
 }
 
+/// An app whose request of [`SIGN_OUT_OTHERS`] the stand-in refuses as expired once and then
+/// takes, and whose refresh it answers with `refresh`, which it holds: signed in with the tokens
+/// `A1` and `R1`, which have 16 seconds left, once the loop waits for three quarters of them, 12
+/// seconds (STARTUP-011).
+fn refreshing_beside_a_refused_request(refresh: Reply) -> Started {
+    let started = started();
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
+    started.api.reply(REFRESH, refresh.held());
+    signed_in_with(&started, timed(201, "A1", "R1", 16));
+    started.device.wait_until_shell_waits_for(seconds(12));
+    started
+}
+
 /// Waits until the API has taken `count` refreshes, and gives their bodies.
 fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
     wait_for(&format!("the API takes {count} refreshes"), || {
@@ -160,14 +175,8 @@ fn startup_011_the_loop_counts_the_clock_from_the_answer_that_gave_the_time_left
 
 #[test]
 fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one_refresh() {
-    let started = started();
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started
-        .api
-        .reply(REFRESH, timed(200, "A2", "R2", 900).held());
-    refreshed_after_12_seconds(&started);
+    let started = refreshing_beside_a_refused_request(timed(200, "A2", "R2", 900));
+    started.device.pass_the_wait_of(seconds(12));
     // The sign-in and the loop's refresh, which the stand-in holds.
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
 
@@ -322,13 +331,7 @@ fn startup_012_the_loop_waits_20_seconds_after_a_refresh_that_it_asked_for_which
         ),
     ];
     for (refreshed, ended, kept_then) in cases {
-        let started = started();
-        started
-            .api
-            .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-        started.api.reply(REFRESH, refreshed.held());
-        signed_in_with(&started, timed(201, "A1", "R1", 16));
-        started.device.wait_until_shell_waits_for(seconds(12));
+        let started = refreshing_beside_a_refused_request(refreshed);
         let request = send_aside(&started, plain(SIGN_OUT_OTHERS));
         // The sign-in, the refused request, and its answer's refresh, which the stand-in holds.
         assert_eq!(started.api.wait_for_requests(3).len(), 3);

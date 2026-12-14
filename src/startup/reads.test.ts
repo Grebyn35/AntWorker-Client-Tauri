@@ -229,9 +229,7 @@ test('startup_022_the_message_that_a_feature_is_off_has_the_window_read_the_capa
 });
 
 test('startup_022_messages_while_a_read_again_is_under_way_make_one_read_more', async () => {
-  const { shell } = await holdingCapabilities(read(), { kind: 'waits' }, emailOff());
-  await act(() => shell.send('feature_disabled', null));
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  const { shell } = await readingCapabilitiesAgain({ kind: 'waits' }, emailOff());
 
   await act(() => shell.send('feature_disabled', null));
   await featureOffAndSettled(shell);
@@ -268,24 +266,30 @@ test('startup_022_a_message_after_the_start_failed_has_the_window_read_the_capab
 });
 
 test('startup_022_while_the_window_reads_the_capabilities_again_the_screen_shows_what_it_holds_and_no_spinner', async () => {
-  const { shell } = await holdingCapabilities(read(), { kind: 'waits' });
-
-  await act(() => shell.send('feature_disabled', null));
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  await readingCapabilitiesAgain({ kind: 'waits' });
 
   expect(screen.getByText('Email is on')).toBeDefined();
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
 });
 
 /**
- * Draws the start as {@link holdingCapabilities} does, with the replies `read()` and then `failed`,
- * has the shell say that a feature is off, waits until the window has sent the read again, and lets
- * what it does with that read's end come about.
+ * Draws the start as {@link holdingCapabilities} does, with the replies `read()` and then each of
+ * `replies`, has the shell say that a feature is off, and waits until the window has sent the read
+ * again.
+ */
+async function readingCapabilitiesAgain(...replies: Parameters<typeof started>[0]) {
+  const drawn = await holdingCapabilities(read(), ...replies);
+  await act(() => drawn.shell.send('feature_disabled', null));
+  await waitFor(() => expect(drawn.shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  return drawn;
+}
+
+/**
+ * Reads the capabilities again as {@link readingCapabilitiesAgain} does, with the reply `failed`,
+ * and lets what the window does with that read's end come about.
  */
 async function readAgainEndingWith(failed: Parameters<typeof started>[0][number]) {
-  const { shell } = await holdingCapabilities(read(), failed);
-  await act(() => shell.send('feature_disabled', null));
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  await readingCapabilitiesAgain(failed);
   await settled();
 }
 

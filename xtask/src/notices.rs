@@ -84,8 +84,14 @@ pub fn write(root: &Path, _arguments: &[String]) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// Fails, with what failed, as [`write()`] says, from where the parts that a crate carries can't
-/// be added to `crates` to where `window.txt` can't be written.
+/// Fails, with what failed, where the parts that a crate carries can't be added to `crates`, as
+/// [`carried::with_carried`] says, where they then hold a text of [`PLACEHOLDERS`], as
+/// [`without_placeholders`] says, where `shell.txt` can't be written again, where [`LOCK`] can't be
+/// read as [`packages`] says, where a package's folder can't be read, where a file of a license's
+/// text in it, as [`of_the_window`] reads one, can't be read as text, where the window's own parts
+/// can't be added to its notices, as [`own::with_own`] says, where the parts that the build puts in
+/// can't be added to them, as [`bundled::with_bundled`] says, and where `window.txt` can't be
+/// written.
 fn write_texts(
     root: &Path,
     directory: &Path,

@@ -115,19 +115,25 @@ fn startup_016_a_read_of_the_session_that_owes_no_step_and_ended_before_the_refu
     opened_again_for_the_next_tokens_alone(&started, "a read before the refusal");
 }
 
+/// An app that [`owing_a_step`] gives, whose next opens of the stream the stand-in answers with
+/// `next`, and each read of the session with one that owes no step, and the messages `step_owed`
+/// that the shell sends from here on.
+fn owing_a_step_then(next: Vec<Reply>) -> (Started, Receiver<Value>) {
+    let started = owing_a_step();
+    started.api.replies(OPEN, next);
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    let owed = started.messages("step_owed");
+    (started, owed)
+}
+
 /// An app whose open of the stream was refused with `request.email_unverified` twice with the
 /// same tokens: at the sign-in, and at once after a read of the session that owes no step. The
 /// stand-in answers the opens after them with `after`, and each read of the session with one that
-/// owes no step. It gives the messages `step_owed` that the shell sends from the first refusal on.
+/// owes no step. It gives the messages `step_owed` that the shell sends after the second refusal.
 fn owing_a_step_twice(after: Vec<Reply>) -> (Started, Receiver<Value>) {
-    let started = started();
-    let mut replies = vec![refused(403, "request.email_unverified"); 2];
-    replies.extend(after);
-    started.api.replies(OPEN, replies);
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    let owed = started.messages("step_owed");
-    signed_in(&started, "A1", "R1");
-    next_message(&owed, "step_owed");
+    let mut next = vec![refused(403, "request.email_unverified")];
+    next.extend(after);
+    let (started, owed) = owing_a_step_then(next);
     ask_for_session(&started).expect("the session is read");
     next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 2).len(), 2);
@@ -173,16 +179,10 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_opens_
 #[test]
 fn startup_016_a_refusal_as_owing_a_step_after_one_with_other_tokens_opens_at_once_after_the_read()
 {
-    let started = owing_a_step();
-    started.api.replies(
-        OPEN,
-        vec![
-            refused(403, "request.email_unverified"),
-            Reply::events(&Events::new()),
-        ],
-    );
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    let owed = started.messages("step_owed");
+    let (started, owed) = owing_a_step_then(vec![
+        refused(403, "request.email_unverified"),
+        Reply::events(&Events::new()),
+    ]);
     signed_in(&started, "A2", "R2");
     next_message(&owed, "step_owed");
 
@@ -194,17 +194,11 @@ fn startup_016_a_refusal_as_owing_a_step_after_one_with_other_tokens_opens_at_on
 
 #[test]
 fn startup_016_a_refusal_as_owing_a_step_after_another_end_opens_at_once_after_the_read() {
-    let started = owing_a_step();
-    started.api.replies(
-        OPEN,
-        vec![
-            refused(409, "realtime.too_many_streams"),
-            refused(403, "request.email_unverified"),
-            Reply::events(&Events::new()),
-        ],
-    );
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    let owed = started.messages("step_owed");
+    let (started, owed) = owing_a_step_then(vec![
+        refused(409, "realtime.too_many_streams"),
+        refused(403, "request.email_unverified"),
+        Reply::events(&Events::new()),
+    ]);
     ask_for_session(&started).expect("the session is read");
     started.device.wait_until_shell_waits_for(seconds(1));
     started.device.pass_the_wait_of(seconds(1));

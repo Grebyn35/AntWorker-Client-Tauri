@@ -5,7 +5,7 @@ use test_support::Received;
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, consent, consent_lines, is_hex, path, read_capabilities, read_sessions,
-    sending, sent, session_read_in_two_tries, spans,
+    read_with_no_number, sending, sent, session_read_in_two_tries, spans,
 };
 use crate::support::{CURRENT, Started, signed_out, started_with_a_session};
 
@@ -102,10 +102,7 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
 
 #[test]
 fn shell_056_a_try_for_which_the_generator_gives_no_number_carries_none() {
-    let started = sending();
-    started.device.fail_random_bytes();
-
-    read_sessions(&started, 1);
+    let started = read_with_no_number();
 
     assert_eq!(carried(&started, CURRENT), [None]);
 }

@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, is_hex, names, points, points_of, read_sessions, sending,
-    sent, session_read_in_timed_tries, spans, text,
+    CAPABILITIES, attributes, integer, is_hex, names, points, points_of, read_sessions,
+    read_with_no_number, sending, sent, sent_after_a_read, session_read_in_timed_tries, spans,
+    text,
 };
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
@@ -82,9 +83,8 @@ fn span_named(spans: &[Value], name: &str) -> Value {
 fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_names_another_trace()
  {
     let started = sending();
-    read_sessions(&started, 1);
 
-    let spans = spans_sent(&started);
+    let spans = spans(&sent_after_a_read(&started)[0]);
 
     let span = span_named(&spans, CURRENT);
     assert_eq!(span["kind"], 3);
@@ -194,9 +194,8 @@ fn shell_052_a_refusal_that_the_copy_documents_with_its_status_is_its_code() {
 #[test]
 fn shell_052_a_try_that_succeeded_holds_no_error_type_and_no_status() {
     let started = sending();
-    read_sessions(&started, 1);
 
-    let batches = sent(&started, 3);
+    let batches = sent_after_a_read(&started);
 
     let span = span_named(&spans(&batches[0]), CURRENT);
     assert_eq!(attributes(&span).get("error.type"), None);
@@ -414,10 +413,7 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
 
 #[test]
 fn shell_047_a_try_for_which_the_generator_gives_no_number_is_no_span() {
-    let started = sending();
-    started.device.fail_random_bytes();
-
-    read_sessions(&started, 1);
+    let started = read_with_no_number();
 
     let spans = spans_sent(&started);
     assert!(

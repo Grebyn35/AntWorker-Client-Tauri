@@ -163,6 +163,22 @@ pub fn read_sessions(started: &Started, count: usize) {
     }
 }
 
+/// Reads the session of `started`, an app that [`sending`] started, once, and gives the 3 batches
+/// that the shell sends after it ([`sent`]).
+pub fn sent_after_a_read(started: &Started) -> Vec<Received> {
+    read_sessions(started, 1);
+    sent(started, 3)
+}
+
+/// An app that [`sending`] started, whose generator of random numbers gives no bytes from here on,
+/// once it has read the session: in a try for which the generator gives no number (SHELL-047).
+pub fn read_with_no_number() -> Started {
+    let started = sending();
+    started.device.fail_random_bytes();
+    read_sessions(&started, 1);
+    started
+}
+
 /// Reads the session of `started`, an app that [`sending`] started, in two tries: the stand-in
 /// turns the first away with `request.overloaded`, and answers the second with the session.
 pub fn session_read_in_two_tries(started: &Started) {

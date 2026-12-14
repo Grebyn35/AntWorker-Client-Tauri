@@ -10,8 +10,9 @@ use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
     consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
     read_capabilities, read_sessions, records, refuse_batch, resource, send_long_line, sending,
-    sending_with_stream, sent, sent_and_logged, sent_holding_lines, session_read_in_timed_tries,
-    sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits, wait_until_sending_ends,
+    sending_with_stream, sent, sent_after_a_read, sent_and_logged, sent_holding_lines,
+    session_read_in_timed_tries, sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
+    wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, FIRST, Started, app, current, nanos_at, next_message, refused, renew, send_line,
@@ -177,9 +178,8 @@ fn shell_051_a_records_values_are_its_lines_each_cut_to_256_characters() {
 #[test]
 fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_record_holds_any() {
     let started = sending();
-    read_sessions(&started, 1);
 
-    let batches = sent(&started, 3);
+    let batches = sent_after_a_read(&started);
 
     let ids = |item: &Value| (item["traceId"].clone(), item["spanId"].clone());
     let spans = spans(&batches[0]);
@@ -309,9 +309,8 @@ fn shell_050_a_batch_that_fails_is_sent_no_more() {
         .replies(TRACES, vec![unavailable, Reply::json(200, &json!({}))]);
     sent(&started, 3);
     wait_for_waits(&started, 2);
-    read_sessions(&started, 1);
 
-    let batches = sent(&started, 3);
+    let batches = sent_after_a_read(&started);
 
     let spans = crate::support::telemetry::spans(&batches[0]);
     assert_eq!(crate::support::telemetry::names(&spans), [CURRENT]);

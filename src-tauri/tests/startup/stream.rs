@@ -5,7 +5,7 @@
 use serde_json::json;
 use test_support::{Events, Reply};
 
-use crate::support::telemetry::CAPABILITIES;
+use crate::support::telemetry::read_capabilities;
 use crate::support::{
     FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, lines_so_far,
     next_message, opened, opens, refused, renew, renewed, seconds, signed_in, signed_out, started,
@@ -105,9 +105,8 @@ fn went_quiet(started: &Started) {
 fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_tokens() {
     let started = started();
     started.api.reply(OPEN, Reply::events(&Events::new()));
-    started
-        .send(json!({ "operation": CAPABILITIES }))
-        .expect_err("the stand-in answers no read of the capabilities");
+    // The first request reads what the store of secrets holds (SHELL-030): no session's tokens.
+    read_capabilities(&started, Some(true));
     assert!(started.api.opens().is_empty());
 
     signed_in(&started, "A1", "R1");
