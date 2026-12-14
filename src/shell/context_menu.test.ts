@@ -1,5 +1,6 @@
-import { beforeAll, expect, test } from 'vitest';
-import { keepMenusToText } from './context_menu';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { start } from './index';
 
 /** The text and the offset in it that stand at the point that a test right-clicks. */
 let under: { text: Node; offset: number } | null = null;
@@ -14,8 +15,13 @@ beforeAll(() => {
     point.setStart(under.text, under.offset);
     return point;
   };
-  keepMenusToText(window);
+  // The area's start, which the window's composition file calls first (SHELL-010), keeps the menus
+  // to text, on a stand-in for the shell that takes the line that says that the window started.
+  shellTakingLines();
+  start(window);
 });
+
+afterAll(removeStandInShell);
 
 /** Right-clicks `target`, and gives whether the page let the webview's menu show. */
 function rightClick(target: EventTarget): boolean {
