@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
-use test_support::{Received, Reply};
+use test_support::{Events, Received, Reply};
 
 use super::{
-    ANSWER_WAIT, CURRENT, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded, plain,
-    send_aside, send_line, session, started_with_a_session, wait_for,
+    ANSWER_WAIT, CURRENT, OPEN, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded,
+    plain, send_aside, send_line, session, started_with_a_session, wait_for,
 };
 
 /// The read of the deployment's capabilities.
@@ -72,7 +72,20 @@ pub fn read_capabilities(started: &Started, offered: Option<bool>) {
 /// ([`wait_for_the_open`]), so that the open's line and span are the oldest that the shell holds
 /// (STARTUP-013).
 pub fn sending() -> Started {
+    sending_from(started_with_a_session())
+}
+
+/// An app that [`sending`] gives, whose stream the stand-in answers with `events`, which have
+/// sent no frame yet.
+pub fn sending_with_stream(events: &Events) -> Started {
     let started = started_with_a_session();
+    started.api.reply(OPEN, Reply::events(events));
+    sending_from(started)
+}
+
+/// `started`, an app whose store of secrets held a session's tokens, brought to what [`sending`]
+/// says.
+fn sending_from(started: Started) -> Started {
     started.api.reply(CONSENT, consent(true));
     taking(&started);
     let offered = Reply::json(200, &capabilities(Some(true))).held();

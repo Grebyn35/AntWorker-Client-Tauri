@@ -109,8 +109,7 @@ impl Reply {
     }
 
     /// An answer of `status` whose body is `body`, of the media type `media`, which the copy need
-    /// not document: only a test of what the client does with an answer that the contract doesn't
-    /// document gives one, and its name says so (TEST-04).
+    /// not document: only a test of one of TEST-04's exceptions gives one, and says so.
     #[must_use]
     pub fn undocumented(status: u16, media: &str, body: Vec<u8>) -> Self {
         Self {

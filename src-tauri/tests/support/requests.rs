@@ -217,8 +217,8 @@ pub fn overloaded() -> Reply {
 }
 
 /// A refusal of `code`, of `status`, that the stand-in API sends as it is, without the check of
-/// whether the copy documents it for the operation that it answers: only a test of what the client
-/// does with an answer that the contract doesn't document gives one, which says so (TEST-04).
+/// whether the copy documents it for the operation that it answers: only a test of one of
+/// TEST-04's exceptions gives one, and says so.
 pub fn refused_undocumented(status: u16, code: &str) -> Reply {
     Reply::undocumented(
         status,
@@ -229,8 +229,8 @@ pub fn refused_undocumented(status: u16, code: &str) -> Reply {
 
 /// Two answers that end a read with a failure that is neither of the kind `answered` nor of the
 /// kind `no_answer`: a refusal of `request.internal_error`, and an answer of 202 with the body
-/// `{}`, which the copy documents for no read, so that only a test of what the client does with an
-/// answer that the contract doesn't document gives it (TEST-04).
+/// `{}`, which the copy documents for no read, so that only a test of one of TEST-04's exceptions
+/// gives it, and says so.
 pub fn read_failures() -> [Reply; 2] {
     let undocumented = Reply::undocumented(202, "application/json", b"{}".to_vec());
     [refused(500, "request.internal_error"), undocumented]

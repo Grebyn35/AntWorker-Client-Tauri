@@ -50,6 +50,7 @@ fn startup_010_the_consent_is_withheld_where_it_is_false() {
 
 #[test]
 fn startup_010_a_read_that_ends_with_a_failure_is_unread() {
+    // The second of the failures is an answer that the copy doesn't document (TEST-04).
     for reply in read_failures() {
         let started = started_with_a_session();
 

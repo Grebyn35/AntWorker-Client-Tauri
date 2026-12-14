@@ -4,17 +4,17 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use test_support::Reply;
+use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
     consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
-    read_capabilities, records, refuse_batch, resource, send_long_line, sending, sent,
-    sets_of_their_own, spans, text, wait_for_try,
+    read_capabilities, records, refuse_batch, resource, send_long_line, sending,
+    sending_with_stream, sent, sets_of_their_own, spans, text, wait_for_try,
 };
 use crate::support::{
-    CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_aside, send_line,
-    session, signed_in, signed_out, wait_for,
+    CURRENT, FIRST, Started, app, current, joined, nanos_at, next_message, refused, renew,
+    send_aside, send_line, session, signed_in, signed_out, wait_for,
 };
 
 /// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
@@ -358,6 +358,32 @@ fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_w
     assert_eq!(reads.len(), 2);
     assert_eq!(reads[1].header("authorization"), Some("Bearer A1"));
     wait_for_waits(&started, 2);
+}
+
+#[test]
+fn shell_050_a_refusal_of_consent_required_tells_nothing_of_other_tokens_that_the_shell_keeps() {
+    let events = Events::new();
+    let started = sending_with_stream(&events);
+    let frames = started.messages("frame");
+    hold_refusal_of_batch(
+        &started,
+        TRACES,
+        refused(403, "client_telemetry.consent_required"),
+    );
+    renew(&started);
+    events.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    next_message(&frames, "frame");
+
+    started.api.release();
+
+    // The shell holds what the frame told of the new tokens, so it asks nothing, and waits to send
+    // for them.
+    wait_for_waits(&started, 2);
+    assert_eq!(consent_reads(&started).len(), 1);
 }
 
 #[test]

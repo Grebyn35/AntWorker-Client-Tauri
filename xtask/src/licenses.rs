@@ -204,7 +204,8 @@ fn check_bundled(root: &Path, files: &[String], list: &BTreeSet<String>) -> Vec<
     }
 }
 
-/// The check of [`check`] but for [`OWN`], with `carried` for the parts that a crate carries.
+/// The part of [`check`] that the first paragraph of its doc says, of the three lists, the window's
+/// packages and the parts that a crate carries, with `carried` in the place of [`CARRIED`].
 fn check_against(root: &Path, carried: &[Carried]) -> Vec<Failure> {
     let mut failures = Vec::new();
     let lists = (

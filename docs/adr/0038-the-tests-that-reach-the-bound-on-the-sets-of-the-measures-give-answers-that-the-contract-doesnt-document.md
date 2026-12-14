@@ -20,7 +20,7 @@ The alternatives were:
 ## Consequences
 
 - TEST-04 has two exceptions, and each test of either says so.
-- A test that brings the shell to another of its bounds, of the lines or of the spans, gives what the copy documents.
+- Each try of a test that reaches the bound on the sets is a span and a line of the log (SHELL-026, SHELL-047), so such a test passes the bounds of the spans and of the lines too, with the same answers. A test that brings the shell to the bound of the lines or of the spans, and not to that of the sets, gives what the copy documents.
 
 ## Status
 

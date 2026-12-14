@@ -182,19 +182,19 @@ impl Histogram {
 }
 
 /// What the shell holds, and how many lines and spans went, and measures were not held, since it
-/// last sent what it held.
+/// last took what it held, or since it last began to hold, as it holds nothing in between.
 #[derive(Default)]
 pub struct Held {
     lines: VecDeque<Line>,
     spans: VecDeque<Span>,
     series: BTreeMap<Series, Histogram>,
-    /// When the first measure of the series was held.
+    /// The start of the first try whose measure it holds.
     since: Option<SystemTime>,
     dropped: u64,
 }
 
-/// What the shell sends of what it held, with the time from which it held the measures to the
-/// time it took them.
+/// What the shell sends of what it held, with the start of the first try whose measure it held,
+/// and the time at which it took them.
 pub struct Taken {
     pub lines: Vec<Line>,
     pub spans: Vec<Span>,

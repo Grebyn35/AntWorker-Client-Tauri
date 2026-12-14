@@ -47,7 +47,7 @@ A field of an answer or of a frame that the copy of the contract doesn't documen
 - Check: `review`.
 
 ### ARCH-08 One part of the shell decides when the session's tokens are refreshed, and the device's clock ends no session
-The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person. A request that the API refuses as `request.access_token_expired`, on an operation for which the copy of the contract documents that refusal, is sent again once at most: after a refresh, or with the access token that took the place of the one that its try carried (SHELL-044, SHELL-045).
+The `startup` area's part of the shell alone decides when the session's tokens are refreshed, and no code of the window keeps a timer for it. No code ends a session, or treats a token as expired, because a time that the API gave has passed on the device's clock: a session ends by what the API says or by the person. A request that the API refuses as `request.access_token_expired`, on an operation for which the copy of the contract documents that refusal, is sent again once at most: after a refresh, or with the access token that the shell keeps, where its try carried another, or none while the shell kept one (SHELL-044, SHELL-045).
 - Why: a device whose clock is wrong keeps its session, and the timing is where the tokens are (ADR-0013).
 - Check: `review`.
 

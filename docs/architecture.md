@@ -247,6 +247,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Index file | The one file of an area's directory through which code outside the directory uses the area, but for the build's settings and a task's code, which may name and read any file of it (ARCH-10) |
 | Kit | The set of components that the design's boards are built with, in `design/kit/` |
 | Loopback address | An address that reaches only the device itself |
+| Measure | One value that the app records of a metric, such as how long one try of a request took, with the values of the metric's attributes (SHELL-047) |
 | Member | A user who belongs to a workspace, with a role in it |
 | Message | What the shell tells the window unasked, such as a frame that arrived |
 | Metric | A number that the app records over time as telemetry, such as how many requests failed, with its name, its kind, its unit and its attributes (CODE-22) |

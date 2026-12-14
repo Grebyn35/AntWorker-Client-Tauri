@@ -58,6 +58,7 @@ fn startup_008_an_expired_token_is_refreshed_before_the_session_is_answered() {
 
 #[test]
 fn startup_008_a_read_that_failed_otherwise_fails_as_unread() {
+    // The second of the failures is an answer that the copy doesn't document (TEST-04).
     for reply in read_failures() {
         let started = started_with_a_session();
         started.api.reply(CURRENT, reply.clone());
