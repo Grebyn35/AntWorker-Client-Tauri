@@ -87,7 +87,10 @@ export function tooltip(): string | null {
 
 /**
  * A person at the page, whose clock the test moves, as TEST-05 asks where the code counts time:
- * the page's timers wait until `moveClock` moves them.
+ * the page's timers wait until `moveClock` moves them. A reply that a test gives the stand-in for
+ * the shell before the request settles in a turn of the event loop that the person's actions don't
+ * run while the clock is moved, so such a test gives the request `waits`, and answers it with
+ * `answerWaiting` in an `act` that awaits it.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();
