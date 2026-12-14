@@ -40,6 +40,18 @@ async function holding(...sessions: Parameters<typeof started>[1][]) {
   return drawn;
 }
 
+/**
+ * Draws the start as {@link holding} does, with the sessions `signedIn` and then each of `sessions`,
+ * has the stream's `stream.opened` say that its replay was cut short, and waits until the window has
+ * asked for the session again.
+ */
+async function readingAgain(...sessions: Parameters<typeof started>[1][]) {
+  const drawn = await holding(signedIn, ...sessions);
+  await act(() => drawn.shell.frame(opened(true)));
+  await drawn.shell.sentTimes('session', 2);
+  return drawn;
+}
+
 test('startup_018_a_replay_cut_short_has_the_window_read_the_session_again', async () => {
   const { shell } = await holding(signedIn);
 
@@ -128,9 +140,7 @@ test('startup_018_a_replay_cut_short_while_the_start_reads_a_session_that_is_non
 });
 
 test('startup_018_replays_cut_short_while_a_read_again_is_under_way_make_one_read_more', async () => {
-  const { shell } = await holding(signedIn, { kind: 'waits' }, owingTheProof);
-  await act(() => shell.frame(opened(true)));
-  await shell.sentTimes('session', 2);
+  const { shell } = await readingAgain({ kind: 'waits' }, owingTheProof);
 
   await act(() => shell.frame(opened(true)));
   await act(() => shell.frame(opened(true)));
@@ -144,20 +154,14 @@ test('startup_018_replays_cut_short_while_a_read_again_is_under_way_make_one_rea
 });
 
 test('startup_019_while_the_window_reads_the_session_again_the_screen_shows_what_it_holds_and_no_spinner', async () => {
-  const { shell } = await holding(signedIn, { kind: 'waits' });
-
-  await act(() => shell.frame(opened(true)));
-  await shell.sentTimes('session', 2);
+  await readingAgain({ kind: 'waits' });
 
   expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
 });
 
 test('startup_019_a_read_again_that_fails_keeps_the_session_that_the_window_holds', async () => {
-  const { shell } = await holding(signedIn, { kind: 'unread' });
-
-  await act(() => shell.frame(opened(true)));
-  await shell.sentTimes('session', 2);
+  await readingAgain({ kind: 'unread' });
   await settled();
 
   expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
@@ -174,9 +178,7 @@ test('startup_019_a_read_again_that_answers_a_session_that_ended_holds_it', asyn
 
 test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_session_that_it_answers', async () => {
   for (const answer of [signedIn, { kind: 'none' as const }]) {
-    const { shell } = await holding(signedIn, { kind: 'waits' });
-    await act(() => shell.frame(opened(true)));
-    await shell.sentTimes('session', 2);
+    const { shell } = await readingAgain({ kind: 'waits' });
 
     await act(async () => shell.send('session_ended', null));
     await act(async () => shell.answerSessionWaiting(answer));
@@ -270,17 +272,26 @@ test('startup_022_while_the_window_reads_the_capabilities_again_the_screen_shows
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
 });
 
+/**
+ * Draws the start as {@link holdingCapabilities} does, with the replies `read()` and then `failed`,
+ * has the shell say that a feature is off, waits until the window has sent the read again, and lets
+ * what it does with that read's end come about.
+ */
+async function readAgainEndingWith(failed: Parameters<typeof started>[0][number]) {
+  const { shell } = await holdingCapabilities(read(), failed);
+  await act(() => shell.send('feature_disabled', null));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+  await settled();
+}
+
 test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window_holds', async () => {
   for (const failed of [
     { kind: 'no_answer' as const },
     { kind: 'refusal' as const, status: 500, code: 'request.internal_error' },
+    // An answer that the copy doesn't document (TEST-04).
     { kind: 'undocumented' as const },
   ]) {
-    const { shell } = await holdingCapabilities(read(), failed);
-
-    await act(() => shell.send('feature_disabled', null));
-    await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
-    await settled();
+    await readAgainEndingWith(failed);
 
     expect(screen.getByText('Email is on')).toBeDefined();
     expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
@@ -292,15 +303,7 @@ test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window
 test('startup_022_a_read_again_that_an_area_answered_keeps_the_capabilities_where_the_copy_documents_no_such_refusal_of_it', async () => {
   // The copy documents no refusal of the read of the capabilities that an area answers (UI-06),
   // so the stand-in gives one that the contract doesn't document (TEST-04).
-  const { shell } = await holdingCapabilities(read(), {
-    kind: 'answered',
-    code: 'request.feature_disabled',
-    checked: false,
-  });
-
-  await act(() => shell.send('feature_disabled', null));
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
-  await settled();
+  await readAgainEndingWith({ kind: 'answered', code: 'request.feature_disabled', checked: false });
 
   expect(screen.getByText('Email is on')).toBeDefined();
   expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();

@@ -1,7 +1,8 @@
-//! What the shell tests of the telemetry share: an app that sends its telemetry, the lines, the
-//! read of the session in two tries and the requests of as many sets of the values of a measure's
-//! attributes as a test asks for, a batch that the stand-in refuses, the batches that the stand-in
-//! took, the wait for the line of a try of one, and the records in them.
+//! What the shell tests of the telemetry share: its operations and the answers that the stand-in
+//! gives them, the apps that the tests start from, the steps that bring the telemetry to a state,
+//! such as the lines that it holds, the reads of the session, the sets of the measures and a batch
+//! that the stand-in refuses, the waits for what the shell did, and what the batches that the
+//! stand-in took hold.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -144,6 +145,16 @@ pub fn hold_lines(started: &Started, lines: usize) {
     }
     started.wait_for_lines("window.line", lines - written);
     assert_eq!(started.log_lines().len(), lines);
+}
+
+/// Sends `count` reads of the current session, each of which the stand-in answers with the session.
+pub fn read_sessions(started: &Started, count: usize) {
+    started
+        .api
+        .replies(CURRENT, vec![Reply::json(200, &session()); count]);
+    for _ in 0..count {
+        started.send(current()).expect("the session is read");
+    }
 }
 
 /// Reads the session of `started`, an app that [`sending`] started, in two tries: the stand-in
@@ -355,6 +366,20 @@ pub fn sent(started: &Started, count: usize) -> Vec<Received> {
         let taken = batches(started);
         (taken.len() >= before + count).then(|| taken[before..].to_vec())
     })
+}
+
+/// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
+pub fn wait_for_waits(started: &Started, count: usize) {
+    wait_for(&format!("the shell began {count} waits to send"), || {
+        (started.device.waits_begun(SEND_EVERY) >= count).then_some(())
+    });
+}
+
+/// Waits until the shell of `started` is in no wait of [`SEND_EVERY`].
+pub fn wait_for_no_wait(started: &Started) {
+    wait_for("the shell is in no wait to send", || {
+        (started.device.waits_of(SEND_EVERY) == 0).then_some(())
+    });
 }
 
 /// Waits until the log of `started` holds the line of a try of a batch of `operation`.

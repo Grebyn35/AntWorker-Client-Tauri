@@ -8,11 +8,12 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
-    consent_reads, offered_with_consent, path, read_capabilities, refuse_batch, sending,
+    consent_reads, offered_with_consent, path, read_capabilities, read_sessions, refuse_batch,
+    sending,
 };
 use crate::support::{
-    CURRENT, FIRST, OPEN, SECOND, Started, current, next_message, opened, refused, renew, session,
-    signed_in, started, started_with_a_session, wait_for,
+    FIRST, OPEN, SECOND, Started, next_message, opened, refused, renew, signed_in, started,
+    started_with_a_session, wait_for,
 };
 
 /// An app that keeps a session's tokens, whose stream the stand-in answers with `events`, and
@@ -86,8 +87,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
         Some(true),
     );
     assert_eq!(consent_lines(&started, 1), [json!("unread")]);
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
     assert_eq!(consent_reads(&started).len(), 1);
 
     read_capabilities(&started, Some(true));

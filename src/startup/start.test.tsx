@@ -37,6 +37,12 @@ async function expectUnreachable(root: HTMLElement): Promise<void> {
   await expectAccessible(root);
 }
 
+/** Presses Try again once the page shows the panel that says the server can't be reached. */
+async function tryAgainOnThePanel(): Promise<void> {
+  await screen.findByRole('heading', { name: "Can't reach the server" });
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+}
+
 /** Fails unless the page shows the spinner of the start-up screen alone. */
 function expectStarting(): void {
   expect(screen.getByRole('status', { name: 'Starting' })).toBeDefined();
@@ -119,9 +125,8 @@ test('startup_002_a_read_of_the_session_that_failed_shows_the_panel', async () =
 
 test('startup_003_try_again_reads_the_capabilities_again_and_shows_the_spinner_until_the_read_ends', async () => {
   const { shell } = started([{ kind: 'no_answer' }, { kind: 'waits' }]);
-  await screen.findByRole('heading', { name: "Can't reach the server" });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
 
   await shell.sentTimes('send', 2);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
@@ -140,9 +145,8 @@ test('startup_003_a_try_again_that_fails_shows_the_panel_again_whose_button_read
     { kind: 'refusal', status: 503, code: 'request.unavailable' },
     read(),
   ]);
-  await screen.findByRole('heading', { name: "Can't reach the server" });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
   await shell.sentTimes('send', 2);
   await expectUnreachable(root);
 
@@ -153,9 +157,8 @@ test('startup_003_a_try_again_that_fails_shows_the_panel_again_whose_button_read
 
 test('startup_003_try_again_after_the_read_of_the_session_failed_reads_the_session_alone', async () => {
   const { shell } = started([read()], { kind: 'unread' }, { kind: 'waits' });
-  await screen.findByRole('heading', { name: "Can't reach the server" });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
 
   await shell.sentTimes('session', 2);
   expectStarting();
@@ -236,13 +239,16 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
   }
 });
 
+/** The shell's messages that the start listens for, in the order in which it asks to listen for them. */
+const MESSAGES = ['session_ended', 'frame', 'step_owed', 'feature_disabled'];
+
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {
   const { shell } = startedRefusing(['plugin:event|listen'], [read()]);
 
   await screen.findByText('Email is on');
-  await shell.sentTimes('log', 4);
+  await shell.sentTimes('log', MESSAGES.length);
   expect(shell.inputsOf('log')).toEqual(
-    ['session_ended', 'frame', 'step_owed', 'feature_disabled'].map((message) => ({
+    MESSAGES.map((message) => ({
       line: { level: 'error', event: 'message.unheard', values: { message } },
     })),
   );
@@ -256,8 +262,8 @@ test('startup_023_once_the_start_is_undrawn_it_stops_listening_for_each_message_
 
   // The stops' answers, and a line that the end of a stop would write, come before `waitFor` hands
   // back: `asyncWrapper` in `tests/window/draw.ts` runs a turn of the event loop after it.
-  await waitFor(() => expect(shell.stopped).toHaveLength(4));
-  expect(shell.stopped).toEqual(['session_ended', 'frame', 'step_owed', 'feature_disabled']);
+  await waitFor(() => expect(shell.stopped).toHaveLength(MESSAGES.length));
+  expect(shell.stopped).toEqual(MESSAGES);
   expect(shell.inputsOf('log')).toEqual([]);
 });
 
@@ -268,9 +274,9 @@ test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_u
 
   undraw();
 
-  await shell.sentTimes('log', 4);
+  await shell.sentTimes('log', MESSAGES.length);
   expect(shell.inputsOf('log')).toEqual(
-    ['session_ended', 'frame', 'step_owed', 'feature_disabled'].map((message) => ({
+    MESSAGES.map((message) => ({
       line: { level: 'error', event: 'message.unstopped', values: { message } },
     })),
   );

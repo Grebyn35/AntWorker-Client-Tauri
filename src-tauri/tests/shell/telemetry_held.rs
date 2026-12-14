@@ -6,23 +6,13 @@ use test_support::{Received, Reply};
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events, hold_lines,
     hold_refusal_of_batch, integer, names, offered_with_consent, path, points, read_capabilities,
-    records, sending, sent, sets_of_their_own, spans, taking, text, wait_for_the_open,
-    wait_until_sending_ends,
+    read_sessions, records, sending, sent, sets_of_their_own, spans, taking, text,
+    wait_for_the_open, wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
-    send_line, session, signed_in, signed_out, start, started, started_with_a_session,
+    CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, kept, quiet, refused, renew, send_line,
+    signed_in, signed_out, start, started, started_with_a_session,
 };
-
-/// Sends `count` reads of the current session, each of which the stand-in answers with the session.
-fn read_sessions(started: &Started, count: usize) {
-    started
-        .api
-        .replies(CURRENT, vec![Reply::json(200, &session()); count]);
-    for _ in 0..count {
-        started.send(current()).expect("the session is read");
-    }
-}
 
 /// The names of the spans of `batch` but the stream's open, which `startup` sends once the shell
 /// keeps a session's tokens, at the same time as the read of the consent (STARTUP-013).

@@ -1,37 +1,59 @@
 //! `startup`'s answers to the refusals of the session's tokens: the refresh, one at a time, and the
 //! session's end (STARTUP-005 to STARTUP-007).
 
-use serde_json::json;
+use std::sync::mpsc::Receiver;
+
+use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, WORKSPACE, answered, app,
-    authorization_of_a_users_request, create, expired, invite, joined, kept, keys, next_message,
-    plain, refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent, signed_in,
-    signed_out_others, started, unauthenticated, wait_until_kept,
+    CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, Started, WORKSPACE, answered,
+    app, authorization_of_a_users_request, create, expired, invite, joined, kept, keys,
+    next_message, plain, refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent,
+    signed_in, signed_out_others, started, unauthenticated, wait_until_kept,
 };
+
+/// An app that has signed in with the tokens `A1` and `R1`, and the messages `session_ended` that
+/// its shell sends from here on.
+fn signed_in_and_told() -> (Started, Receiver<Value>) {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    let told = started.messages("session_ended");
+    (started, told)
+}
+
+/// Signs an app in with the tokens `A1` and `R1`, and sends two requests of [`SIGN_OUT_OTHERS`] at
+/// one time, which the stand-in answers with `others`, one each in their order, and each after
+/// them with the last. `others` refuses the first two as expired, so that `startup` refreshes the
+/// session's tokens (STARTUP-005), and the stand-in holds its answer of the refresh, `refresh`,
+/// until it has taken four requests: the sign-in, the two requests and the refresh. Gives the app,
+/// and the answer of each request, or its failure, the first's first.
+fn refused_at_one_time(
+    others: Vec<Reply>,
+    refresh: Reply,
+) -> (Started, Result<Value, Value>, Result<Value, Value>) {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    started.api.replies(SIGN_OUT_OTHERS, others);
+    started.api.reply(REFRESH, refresh.held());
+    let first = send_aside(&started, plain(SIGN_OUT_OTHERS));
+    let second = send_aside(&started, plain(SIGN_OUT_OTHERS));
+    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+    started.api.release();
+    let first = joined("the first request ends", first);
+    let second = joined("the second request ends", second);
+    (started, first, second)
+}
 
 #[test]
 fn startup_005_two_requests_refused_as_expired_at_one_time_send_one_refresh() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    started.api.replies(
-        SIGN_OUT_OTHERS,
+    let (started, first, second) = refused_at_one_time(
         vec![expired(), expired(), Reply::empty(204)],
+        renewed("A2", "R2"),
     );
-    started.api.reply(REFRESH, renewed("A2", "R2").held());
 
-    let first = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    let second = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    // The sign-in, the two refused requests and the one refresh, which the stand-in holds.
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
-    started.api.release();
-
-    assert_eq!(joined("the first request ends", first), signed_out_others());
-    assert_eq!(
-        joined("the second request ends", second),
-        signed_out_others()
-    );
+    assert_eq!(first, signed_out_others());
+    assert_eq!(second, signed_out_others());
     assert_eq!(refreshes(&started), [json!({ "refresh_token": "R1" })]);
     let sent = sent(&started);
     let again: Vec<_> = sent
@@ -45,26 +67,11 @@ fn startup_005_two_requests_refused_as_expired_at_one_time_send_one_refresh() {
 
 #[test]
 fn startup_005_an_answer_that_waited_for_a_refresh_that_ended_the_session_sends_none() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    started.api.reply(SIGN_OUT_OTHERS, expired());
-    started
-        .api
-        .reply(REFRESH, refused(401, "auth.session_expired").held());
+    let (started, first, second) =
+        refused_at_one_time(vec![expired()], refused(401, "auth.session_expired"));
 
-    let first = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    let second = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
-    started.api.release();
-
-    assert_eq!(
-        joined("the first request ends", first),
-        answered("request.access_token_expired")
-    );
-    assert_eq!(
-        joined("the second request ends", second),
-        answered("request.access_token_expired")
-    );
+    assert_eq!(first, answered("request.access_token_expired"));
+    assert_eq!(second, answered("request.access_token_expired"));
     assert_eq!(refreshes(&started).len(), 1);
 }
 
@@ -88,13 +95,9 @@ fn startup_006_a_refresh_that_succeeds_keeps_its_tokens_and_the_request_is_sent_
 #[test]
 fn startup_006_a_refresh_refused_as_the_sessions_end_ends_the_session() {
     for code in ["auth.session_expired", "auth.invalid_refresh_token"] {
-        let started = started();
-        signed_in(&started, "A1", "R1");
-        let told = started.messages("session_ended");
-        started.api.reply(SIGN_OUT_OTHERS, expired());
-        started.api.reply(REFRESH, refused(401, code));
+        let (started, told) = signed_in_and_told();
 
-        let ended = started.send(plain(SIGN_OUT_OTHERS));
+        let ended = refreshed_by(&started, refused(401, code));
 
         assert_eq!(ended, answered("request.access_token_expired"), "{code}");
         wait_until_kept(&started, None);
@@ -119,13 +122,10 @@ fn startup_006_a_refresh_that_fails_otherwise_keeps_the_tokens_and_ends_the_requ
     for (reply, failure) in failures {
         let started = started();
         signed_in(&started, "A1", "R1");
-        started.api.reply(SIGN_OUT_OTHERS, expired());
-        started.api.reply(REFRESH, reply);
 
-        let ended = started.send(plain(SIGN_OUT_OTHERS));
+        let ended = refreshed_by(&started, reply);
 
         assert_eq!(ended, failure);
-        started.api.reply(SIGN_OUT_OTHERS, Reply::empty(204));
         assert_eq!(
             authorization_of_a_users_request(&started).as_deref(),
             Some("Bearer A1")
@@ -139,10 +139,8 @@ fn startup_006_a_refresh_that_fails_otherwise_keeps_the_tokens_and_ends_the_requ
 
 #[test]
 fn startup_007_unauthenticated_ends_the_session() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let (started, told) = signed_in_and_told();
     wait_until_kept(&started, Some(&kept("A1", "R1")));
-    let told = started.messages("session_ended");
     started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
 
     let ended = started.send(plain(SIGN_OUT_OTHERS));
@@ -190,9 +188,7 @@ fn startup_007_the_end_takes_out_each_key_that_is_kept() {
 
 #[test]
 fn startup_007_a_session_whose_tokens_a_sign_in_replaced_meanwhile_doesnt_end() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    let told = started.messages("session_ended");
+    let (started, told) = signed_in_and_told();
     started
         .api
         .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);

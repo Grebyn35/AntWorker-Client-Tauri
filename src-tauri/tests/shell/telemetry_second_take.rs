@@ -2,12 +2,11 @@
 //! the bounds dropped (SHELL-050), and the start of the points of the measures (SHELL-051).
 
 use serde_json::Value;
-use test_support::Reply;
 
 use crate::support::telemetry::{
-    LOGS, METRICS, TRACES, points, sending, sent, sent_holding_lines, wait_for_tries,
+    LOGS, METRICS, TRACES, points, read_sessions, sending, sent, sent_holding_lines, wait_for_tries,
 };
-use crate::support::{CURRENT, current, nanos_at, send_line, session};
+use crate::support::{nanos_at, send_line};
 
 /// How many lines the shell holds at most (SHELL-046).
 const LINES: usize = 512;
@@ -55,8 +54,7 @@ fn shell_051_a_points_start_is_that_of_the_first_try_whose_measure_the_shell_hel
     started.device.move_clock(1_000);
     send_line(&started, "before.read");
     started.device.move_clock(1_000);
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
     started.device.move_clock(1_000);
 
     let batches = sent(&started, 3);

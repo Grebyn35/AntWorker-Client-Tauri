@@ -7,14 +7,21 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, next_message, opened,
-    opens, plain, refused, renew, renewed, seconds, signed_in, started, wait_for, wait_until_kept,
+    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, next_message, opened,
+    opens, refused, renew, renewed, seconds, signed_in, signed_out, started, wait_for,
+    wait_until_kept,
 };
+
+/// A stream that has sent `stream.opened`, with a heartbeat of 25 seconds.
+fn opened_stream() -> Events {
+    let events = Events::new();
+    events.frame("stream.opened", None, &opened(false, 25));
+    events
+}
 
 /// A stream that has ended once it sent `stream.opened`.
 fn opened_and_ended() -> Events {
-    let events = Events::new();
-    events.frame("stream.opened", None, &opened(false, 25));
+    let events = opened_stream();
     events.end();
     events
 }
@@ -24,6 +31,74 @@ fn ended() -> Events {
     let events = Events::new();
     events.end();
     events
+}
+
+/// A stream that has sent `stream.opened`, then the frame `telemetry_consent.updated` whose ID is
+/// [`FIRST`].
+fn told_of_the_consent() -> Events {
+    let events = opened_stream();
+    events.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    events
+}
+
+/// An app whose first open of the stream the stand-in answers with `first`, and each open after it
+/// with a stream that sends no frame.
+fn streaming_on(first: &Events) -> Started {
+    let started = started();
+    started.api.replies(
+        OPEN,
+        vec![Reply::events(first), Reply::events(&Events::new())],
+    );
+    started
+}
+
+/// An app that [`streaming_on`] gives, signed in with the tokens `A1` and `R1`, whose first stream
+/// has sent no frame yet. Gives the app and that stream.
+fn signed_in_streaming() -> (Started, Events) {
+    let first = Events::new();
+    let started = streaming_on(&first);
+    signed_in(&started, "A1", "R1");
+    (started, first)
+}
+
+/// An app that [`signed_in_streaming`] gives, whose stream has sent `stream.opened`, with a
+/// heartbeat of 25 seconds, once the shell waits 50 seconds, twice the heartbeat, for its next
+/// frame (STARTUP-015). Gives the app and its stream.
+fn beating() -> (Started, Events) {
+    let (started, events) = signed_in_streaming();
+    events.frame("stream.opened", None, &opened(false, 25));
+    started.device.wait_until_shell_waits_for(seconds(50));
+    (started, events)
+}
+
+/// Ends `first`, and gives an app that [`streaming_on`] gives with it, signed in with the tokens
+/// `access` and `refresh`, once its shell is in a wait of a second, as before it opens the stream
+/// again (STARTUP-015).
+fn waiting_to_open_again(first: &Events, access: &str, refresh: &str) -> Started {
+    first.end();
+    let started = streaming_on(first);
+    signed_in(&started, access, refresh);
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started
+}
+
+/// Waits until the shell of `started` is in a wait of a second, passes it, and gives what [`opens`]
+/// gives of the opens of the stream that the stand-in took, once it has taken two.
+fn opened_again_after_a_second(started: &Started) -> Vec<(Option<String>, Option<String>)> {
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started.device.pass_the_wait_of(seconds(1));
+    opens(started, 2)
+}
+
+/// Waits until the log of `started` holds a line `stream.quiet`, and reads that the first is at
+/// `warn`.
+fn went_quiet(started: &Started) {
+    let line = started.wait_for_line("stream.quiet");
+    assert_eq!(line["level"], "warn");
 }
 
 #[test]
@@ -42,14 +117,7 @@ fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_token
 
 #[test]
 fn startup_013_a_stream_opened_again_names_the_last_frames_id() {
-    let started = started();
-    let first = Events::new();
-    first.frame("stream.opened", None, &opened(false, 25));
-    first.frame(
-        "telemetry_consent.updated",
-        Some(FIRST),
-        &json!({ "consented": true }),
-    );
+    let first = told_of_the_consent();
     first.frame(
         "telemetry_consent.updated",
         Some(SECOND),
@@ -57,30 +125,18 @@ fn startup_013_a_stream_opened_again_names_the_last_frames_id() {
     );
     // An `id` that is no UUID of the copy's form changes nothing of the last.
     first.raw(b"event: stream.beat\nid: not-a-uuid\ndata: {\"data\":{},\"trace_id\":null}\n\n");
-    first.end();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&first), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A1", "R1");
+    let started = waiting_to_open_again(&first, "A1", "R1");
 
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
+    let opens = opened_again_after_a_second(&started);
 
-    let opens = opens(&started, 2);
     assert_eq!(opens[0].1, None);
     assert_eq!(opens[1].1.as_deref(), Some(SECOND));
 }
 
 #[test]
 fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_names_no_id() {
-    let started = started();
     let first = Events::new();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&first), Reply::events(&Events::new())],
-    );
-    started.api.reply(SIGN_OUT, Reply::empty(204));
+    let started = streaming_on(&first);
     let frames = started.messages("frame");
     signed_in(&started, "A1", "R1");
     first.frame(
@@ -90,7 +146,7 @@ fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_nam
     );
     next_message(&frames, "frame");
 
-    started.send(plain(SIGN_OUT)).expect("the person signs out");
+    signed_out(&started);
     wait_until_kept(&started, None);
     first.frame(
         "telemetry_consent.updated",
@@ -109,24 +165,9 @@ fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_nam
 #[test]
 fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_next_open_names_no_id()
  {
-    let started = started();
-    let first = Events::new();
-    first.frame("stream.opened", None, &opened(false, 25));
-    first.frame(
-        "telemetry_consent.updated",
-        Some(FIRST),
-        &json!({ "consented": true }),
-    );
-    first.end();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&first), Reply::events(&Events::new())],
-    );
-    started.api.reply(SIGN_OUT, Reply::empty(204));
-    signed_in(&started, "A1", "R1");
-    started.device.wait_until_shell_waits_for(seconds(1));
+    let started = waiting_to_open_again(&told_of_the_consent(), "A1", "R1");
 
-    started.send(plain(SIGN_OUT)).expect("the person signs out");
+    signed_out(&started);
     wait_for("the wait to open the stream again ends", || {
         (started.device.waits_of(seconds(1)) == 0).then_some(())
     });
@@ -137,28 +178,14 @@ fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_
 
 #[test]
 fn startup_013_a_refresh_between_a_frame_and_the_next_open_keeps_the_last_frames_id() {
-    let started = started();
-    let first = Events::new();
-    first.frame("stream.opened", None, &opened(false, 25));
-    first.frame(
-        "telemetry_consent.updated",
-        Some(FIRST),
-        &json!({ "consented": true }),
-    );
-    first.end();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&first), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A0", "R0");
-    started.device.wait_until_shell_waits_for(seconds(1));
+    let started = waiting_to_open_again(&told_of_the_consent(), "A0", "R0");
 
     // A refresh changes the session's tokens, and the shell keeps tokens all the while.
     renew(&started);
-    started.device.pass_the_wait_of(seconds(1));
+    let opens = opened_again_after_a_second(&started);
 
     assert_eq!(
-        opens(&started, 2)[1],
+        opens[1],
         (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
     );
 }
@@ -180,53 +207,30 @@ fn startup_013_an_open_refused_as_expired_is_sent_again_after_the_refresh() {
 
 #[test]
 fn startup_015_a_stream_that_read_its_stream_opened_is_opened_again_after_one_second() {
-    let started = started();
-    started.api.replies(
-        OPEN,
-        vec![
-            Reply::events(&opened_and_ended()),
-            Reply::events(&Events::new()),
-        ],
-    );
-    signed_in(&started, "A1", "R1");
-
-    started.device.wait_until_shell_waits_for(seconds(1));
+    let started = waiting_to_open_again(&opened_stream(), "A1", "R1");
     assert_eq!(started.api.opens().len(), 1);
-    started.device.pass_the_wait_of(seconds(1));
 
-    assert_eq!(opens(&started, 2).len(), 2);
+    let opens = opened_again_after_a_second(&started);
+
+    assert_eq!(opens.len(), 2);
 }
 
 #[test]
 fn startup_015_a_stream_that_the_api_closed_with_any_reason_is_opened_again_after_one_second() {
     for reason in ["shutdown", "access_changed"] {
-        let started = started();
-        let first = Events::new();
-        first.frame("stream.opened", None, &opened(false, 25));
+        let first = opened_stream();
         first.frame("stream.closed", None, &json!({ "reason": reason }));
-        first.end();
-        started.api.replies(
-            OPEN,
-            vec![Reply::events(&first), Reply::events(&Events::new())],
-        );
-        signed_in(&started, "A1", "R1");
+        let started = waiting_to_open_again(&first, "A1", "R1");
 
-        started.device.wait_until_shell_waits_for(seconds(1));
-        started.device.pass_the_wait_of(seconds(1));
+        let opens = opened_again_after_a_second(&started);
 
-        assert_eq!(opens(&started, 2).len(), 2, "{reason}");
+        assert_eq!(opens.len(), 2, "{reason}");
     }
 }
 
 #[test]
 fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
-    let started = started();
-    let first = Events::new();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&first), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A1", "R1");
+    let (started, first) = signed_in_streaming();
     // Before its `stream.opened`, the stream waits 45 seconds for a frame.
     started
         .device
@@ -243,41 +247,27 @@ fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
     started.device.wait_until_shell_waits_for(seconds(80));
     started.device.pass_the_wait_of(seconds(80));
 
-    let line = started.wait_for_line("stream.quiet");
-    assert_eq!(line["level"], "warn");
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
-    assert_eq!(opens(&started, 2).len(), 2);
+    went_quiet(&started);
+    assert_eq!(opened_again_after_a_second(&started).len(), 2);
 }
 
 #[test]
 fn startup_015_no_frame_for_45_seconds_before_the_stream_opened_ends_the_stream() {
-    let started = started();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&Events::new()), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A1", "R1");
+    let (started, _) = signed_in_streaming();
     started
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
 
-    let line = started.wait_for_line("stream.quiet");
-    assert_eq!(line["level"], "warn");
+    went_quiet(&started);
     // A stream that read no `stream.opened` is the first open in a row that ended so.
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
-    assert_eq!(opens(&started, 2).len(), 2);
+    assert_eq!(opened_again_after_a_second(&started).len(), 2);
 }
 
 #[test]
 fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
-    let started = started();
-    let events = Events::new();
-    started.api.reply(OPEN, Reply::events(&events));
-    signed_in(&started, "A1", "R1");
+    let (started, events) = signed_in_streaming();
     started
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
@@ -288,22 +278,13 @@ fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
     });
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
 
-    let line = started.wait_for_line("stream.quiet");
-    assert_eq!(line["level"], "warn");
+    went_quiet(&started);
 }
 
 #[test]
 fn startup_015_a_frame_dropped_with_a_line_begins_the_wait_for_a_frame_again_and_one_dropped_without_one_doesnt()
  {
-    let started = started();
-    let events = Events::new();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&events), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A1", "R1");
-    events.frame("stream.opened", None, &opened(false, 25));
-    started.device.wait_until_shell_waits_for(seconds(50));
+    let (started, events) = beating();
 
     // Frames that the copy doesn't document: one of a listed event that doesn't read, which is
     // dropped with the line `stream.unreadable`, then one with no `data` and one whose event the
@@ -319,46 +300,27 @@ fn startup_015_a_frame_dropped_with_a_line_begins_the_wait_for_a_frame_again_and
 
 #[test]
 fn startup_015_a_change_of_the_tokens_while_the_stream_is_open_begins_no_new_wait_for_a_frame() {
-    let started = started();
-    let events = Events::new();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&events), Reply::events(&Events::new())],
-    );
-    signed_in(&started, "A1", "R1");
-    events.frame("stream.opened", None, &opened(false, 25));
-    started.device.wait_until_shell_waits_for(seconds(50));
+    let (started, _) = beating();
 
     // A refresh changes the session's tokens.
     renew(&started);
     started.device.pass_the_wait_of(seconds(50));
 
-    let line = started.wait_for_line("stream.quiet");
-    assert_eq!(line["level"], "warn");
+    went_quiet(&started);
     started.device.wait_until_shell_waits_for(seconds(1));
     assert_eq!(started.device.waits_begun(seconds(50)), 1);
 }
 
 #[test]
 fn startup_015_a_change_of_the_tokens_doesnt_end_the_wait_before_the_stream_opens_again() {
-    let started = started();
-    started.api.replies(
-        OPEN,
-        vec![
-            Reply::events(&opened_and_ended()),
-            Reply::events(&Events::new()),
-        ],
-    );
-    signed_in(&started, "A1", "R1");
-    started.device.wait_until_shell_waits_for(seconds(1));
+    let started = waiting_to_open_again(&opened_stream(), "A1", "R1");
 
     // A refresh changes the session's tokens.
     renew(&started);
 
     assert_eq!(started.device.waits_of(seconds(1)), 1);
     assert_eq!(started.api.opens().len(), 1);
-    started.device.pass_the_wait_of(seconds(1));
-    assert_eq!(opens(&started, 2).len(), 2);
+    assert_eq!(opened_again_after_a_second(&started).len(), 2);
 }
 
 #[test]

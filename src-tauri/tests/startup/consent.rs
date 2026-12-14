@@ -1,6 +1,7 @@
 //! The answer of `startup` to whether the person consents to the sending of their telemetry
 //! (STARTUP-010), and what the stream's frames tell the shell of the consent (STARTUP-017).
 
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -8,11 +9,11 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities, sending,
-    sent, taking,
+    sent, taking, wait_for_no_wait,
 };
 use crate::support::{
     FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, next_message, opened, opens,
-    read_failures, send_line, started_with_a_session, wait_for,
+    read_failures, send_line, started_with_a_session,
 };
 
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
@@ -89,9 +90,7 @@ fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consent
         Some(FIRST),
         &json!({ "consented": false }),
     );
-    wait_for("the shell stops sending", || {
-        (started.device.waits_of(SEND_EVERY) == 0).then_some(())
-    });
+    wait_for_no_wait(&started);
     events.frame(
         "telemetry_consent.updated",
         Some(SECOND),
@@ -104,12 +103,20 @@ fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consent
     assert_eq!(batches[0].path, "/v1/users/me/telemetry/logs");
 }
 
-#[test]
-fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
+/// An app that [`sending_on`] gives, whose reads of the consent the stand-in answers with `false`
+/// from here on. Gives the app, its stream, as [`sending_on`] takes it, and the messages `frame`
+/// that the shell sends from here on.
+fn withheld_if_asked() -> (Started, Events, Receiver<Value>) {
     let events = Events::new();
     let started = sending_on(&events);
     started.api.reply(CONSENT, consent(false));
     let frames = started.messages("frame");
+    (started, events, frames)
+}
+
+#[test]
+fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
+    let (started, events, frames) = withheld_if_asked();
 
     events.frame("stream.opened", None, &opened(true, 25));
     next_message(&frames, "frame");
@@ -124,10 +131,7 @@ fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
 #[test]
 fn startup_017_a_stream_opened_whose_replay_wasnt_cut_short_tells_the_shell_nothing_of_the_consent()
 {
-    let events = Events::new();
-    let started = sending_on(&events);
-    started.api.reply(CONSENT, consent(false));
-    let frames = started.messages("frame");
+    let (started, events, frames) = withheld_if_asked();
 
     events.frame("stream.opened", None, &opened(false, 25));
     next_message(&frames, "frame");

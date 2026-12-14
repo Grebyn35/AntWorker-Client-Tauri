@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, names, points, points_of, sending, sent,
+    CAPABILITIES, attributes, integer, names, points, points_of, read_sessions, sending, sent,
     session_read_in_timed_tries, session_read_in_two_tries, spans, text,
 };
 use crate::support::{
@@ -66,8 +66,7 @@ fn is_hex(id: &Value, length: usize) -> bool {
 fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_names_another_trace()
  {
     let started = sending();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
 
     let spans = spans_sent(&started);
 
@@ -153,8 +152,7 @@ fn shell_047_a_try_to_which_no_answer_came_holds_no_status() {
 fn shell_047_a_try_of_a_batch_of_the_telemetry_is_no_span() {
     let started = sending();
     sent(&started, 3);
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
 
     let (spans, points) = tries_sent(&started);
 
@@ -187,8 +185,7 @@ fn shell_052_a_refusal_that_the_copy_documents_with_its_status_is_its_code() {
 #[test]
 fn shell_052_a_try_that_succeeded_holds_no_error_type_and_no_status() {
     let started = sending();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
 
     let batches = sent(&started, 3);
 
@@ -414,9 +411,8 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
 fn shell_047_a_try_for_which_the_generator_gives_no_number_is_no_span() {
     let started = sending();
     started.device.fail_random_bytes();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
 
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
 
     let spans = spans_sent(&started);
     assert!(

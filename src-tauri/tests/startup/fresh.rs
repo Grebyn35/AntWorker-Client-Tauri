@@ -20,6 +20,15 @@ fn refreshed_after_12_seconds(started: &Started) {
     started.device.pass_the_wait_of(seconds(12));
 }
 
+/// An app that has signed in with the tokens `A1` and `R1`, which have `seconds` left, and whose
+/// refreshes the stand-in answers with the tokens `A2` and `R2`, which have 900 seconds left.
+fn signed_in_for(seconds: u64) -> Started {
+    let started = started();
+    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
+    signed_in_with(&started, timed(201, "A1", "R1", seconds));
+    started
+}
+
 /// Waits until the API has taken `count` refreshes, and gives their bodies.
 fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
     wait_for(&format!("the API takes {count} refreshes"), || {
@@ -31,10 +40,8 @@ fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
 #[test]
 fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_waits()
 {
-    let started = started();
-    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
     // Three quarters of 60 seconds are 45: two waits of 20 seconds, and one of 5.
-    signed_in_with(&started, timed(201, "A1", "R1", 60));
+    let started = signed_in_for(60);
 
     for _ in 0..2 {
         started.device.wait_until_shell_waits_for(REFRESH_WAIT);
@@ -54,10 +61,8 @@ fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_pa
 #[test]
 fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_clock()
 {
-    let started = started();
-    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
     // Three quarters of 900 seconds are 675, of which the clock moves 674 as the device sleeps.
-    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    let started = signed_in_for(900);
     started.device.wait_until_shell_waits_for(REFRESH_WAIT);
     started.device.move_clock(674_000);
     started.device.pass_the_wait_of(REFRESH_WAIT);
@@ -76,9 +81,7 @@ fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_pa
 
 #[test]
 fn startup_011_a_wait_ends_no_later_than_20_seconds_and_reads_the_clock_again() {
-    let started = started();
-    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
-    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    let started = signed_in_for(900);
     started.device.wait_until_shell_waits_for(REFRESH_WAIT);
     // The device slept for an hour, which its waits needn't count.
     started.device.move_clock(3_600_000);

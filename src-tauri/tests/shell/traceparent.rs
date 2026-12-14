@@ -1,13 +1,13 @@
 //! The `traceparent` that a try of a request carries (SHELL-056).
 
 use serde_json::Value;
-use test_support::{Received, Reply};
+use test_support::Received;
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, sending, sent,
-    session_read_in_two_tries, spans,
+    CAPABILITIES, CONSENT, consent, consent_lines, path, read_capabilities, read_sessions, sending,
+    sent, session_read_in_two_tries, spans,
 };
-use crate::support::{CURRENT, Started, current, session, signed_out, started_with_a_session};
+use crate::support::{CURRENT, Started, signed_out, started_with_a_session};
 
 /// The `traceparent` of `span`, a span that a batch holds, as SHELL-056 writes it.
 fn traceparent_of(span: &Value) -> String {
@@ -74,8 +74,7 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
 
     let unoffered = sending();
     read_capabilities(&unoffered, Some(false));
-    unoffered.api.reply(CURRENT, Reply::json(200, &session()));
-    unoffered.send(current()).expect("the session is read");
+    read_sessions(&unoffered, 1);
     assert_eq!(carried(&unoffered, CURRENT), [None]);
     drop(unoffered);
 
@@ -83,8 +82,7 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
     withheld.api.reply(CONSENT, consent(false));
     read_capabilities(&withheld, Some(true));
     assert_eq!(consent_lines(&withheld, 1), ["withheld"]);
-    withheld.api.reply(CURRENT, Reply::json(200, &session()));
-    withheld.send(current()).expect("the session is read");
+    read_sessions(&withheld, 1);
     assert_eq!(carried(&withheld, CURRENT), [None]);
 }
 
@@ -92,9 +90,8 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
 fn shell_056_a_try_for_which_the_generator_gives_no_number_carries_none() {
     let started = sending();
     started.device.fail_random_bytes();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
 
-    started.send(current()).expect("the session is read");
+    read_sessions(&started, 1);
 
     assert_eq!(carried(&started, CURRENT), [None]);
 }
