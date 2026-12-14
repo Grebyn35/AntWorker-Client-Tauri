@@ -13,6 +13,7 @@ use super::{Body, OperationAnswer, SendFailure, Sender, Sent};
 use crate::contract::operations::Operation;
 use crate::contract::requests::AnswerBody;
 use crate::contract::{Fields, Json, from_json};
+use crate::shell::answers::Stamp;
 use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
 use crate::shell::log::Log;
@@ -41,8 +42,10 @@ impl Success for Taken {
 
 impl Sender {
     /// Sends `batch`, the body of a request of `operation`, one of the contract's three telemetry
-    /// operations, as JSON, with the tries and the answers of any request, through `device`
-    /// (SHELL-036, SHELL-044). It reads its answer as [`taken`] does.
+    /// operations, as JSON, for the tokens of `stamp`, with the tries and the answers of any
+    /// request, through `device` (SHELL-036, SHELL-044), but a try after the first only while the
+    /// telemetry may still send for those tokens ([`Sender::may_try_again`]), and no sending again
+    /// (SHELL-050). It reads its answer as [`taken`] does.
     ///
     /// # Errors
     ///
@@ -51,13 +54,14 @@ impl Sender {
         &self,
         operation: &'static Operation,
         batch: Vec<u8>,
+        stamp: Stamp,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
     ) -> Result<(), SendFailure> {
         self.session.read(device, log).await;
         let sent = Sent {
             operation,
-            body: Body::Batch(&batch),
+            body: Body::Batch(&batch, stamp),
             parts: &Value::Null,
             key: None,
             read: |operation, answered| taken(operation, &answered),
@@ -65,6 +69,16 @@ impl Sender {
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;
         ended.map(|_| ())
+    }
+
+    /// Whether the sender may make a try of `sent` after its first: of a batch of the telemetry,
+    /// while the telemetry may still send for the tokens that it sent the batch for (SHELL-050),
+    /// and of any other request, always.
+    pub(super) fn may_try_again<T: Success>(&self, sent: &Sent<'_, T>) -> bool {
+        match sent.body {
+            Body::Batch(_, stamp) => self.telemetry.sends_for(stamp),
+            Body::Request { .. } | Body::Empty => true,
+        }
     }
 
     /// Tells the telemetry of the try of `sent` whose number among the request's tries is

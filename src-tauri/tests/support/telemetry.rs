@@ -232,15 +232,26 @@ fn session_reads(started: &Started) -> usize {
         .count()
 }
 
+/// The waits that the shell of an app that [`sending`] started may be in beside its wait before a
+/// further try of a request: the stream's for its first frame, the telemetry's to send, and the
+/// request's 30 seconds.
+const BESIDE_A_FURTHER_TRY: [Duration; 3] = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
+
 /// Waits until the shell of `started`, an app that [`sending`] started, waits before a further try
-/// of a request, moves the device's clock `milliseconds` further, and ends that wait.
+/// of a request: in a wait that is none of [`BESIDE_A_FURTHER_TRY`].
+pub fn wait_before_a_further_try(started: &Started) {
+    started
+        .device
+        .wait_until_shell_is_in_waits_but(1, &BESIDE_A_FURTHER_TRY);
+}
+
+/// Waits until the shell of `started`, an app that [`sending`] started, waits before a further
+/// try of a request ([`wait_before_a_further_try`]), moves the device's clock `milliseconds`
+/// further, and ends that wait.
 pub fn pass_the_wait_before_a_further_try(started: &Started, milliseconds: u64) {
-    // The wait before a further try is the one that is none of the stream's for its first frame,
-    // the telemetry's and the request's 30 seconds, which the shell is in too.
-    let others = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
-    started.device.wait_until_shell_is_in_waits_but(1, &others);
+    wait_before_a_further_try(started);
     started.device.move_clock(milliseconds);
-    started.device.pass_the_last_wait_but(&others);
+    started.device.pass_the_last_wait_but(&BESIDE_A_FURTHER_TRY);
 }
 
 /// Sends the shell of `started` the window's line `window.long`, whose values hold as many

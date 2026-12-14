@@ -36,12 +36,34 @@ fn main() {
     }
 }
 
-/// Fails, with why, where [`address::check_settings`] fails on the build's settings, which it reads:
-/// `tauri.conf.json`, with `TAURI_CONFIG`, where Cargo's environment has it, and the profile
-/// that Cargo gives in `PROFILE`.
+/// Fails, with why, where a file of settings of the system that the build is for, which Tauri's
+/// build merges into `tauri.conf.json`, stands beside it, as `tauri.<system>.conf.json`,
+/// `tauri.<system>.conf.json5` or `Tauri.<system>.toml`, of the system that Cargo gives in
+/// `CARGO_CFG_TARGET_OS`, since the check doesn't read it, and otherwise where
+/// [`address::check_settings`] fails on the build's settings, which it reads: `tauri.conf.json`,
+/// with `TAURI_CONFIG`, where Cargo's environment has it, and the profile that Cargo gives in
+/// `PROFILE`.
 fn api_address() -> Result<(), String> {
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
+    let system = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let merged = [
+        format!("tauri.{system}.conf.json"),
+        format!("tauri.{system}.conf.json5"),
+        format!("Tauri.{system}.toml"),
+    ];
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a build script runs no async code, so it may block (CODE-07)"
+    )]
+    let found = merged
+        .iter()
+        .find(|name| std::path::Path::new(name).exists());
+    if let Some(found) = found {
+        return Err(format!(
+            "{found} holds settings of one system, which Tauri's build merges into the build's, and the check of the API's address doesn't read"
+        ));
+    }
     #[expect(
         clippy::disallowed_methods,
         reason = "a build script runs no async code, so it may block (CODE-07)"

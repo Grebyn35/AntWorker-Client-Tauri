@@ -243,15 +243,19 @@ const SLOT_SELECTOR =
 
 /**
  * The names that the stylesheet `text` styles HeroUI's parts by, outside its comments and the
- * addresses of `url()`: each class, outside its strings of either quote and the names that its
- * `@layer` rules give, from `@layer` to the first `{` or `;` after it, and each value of
- * `data-slot` that a selector of `SLOT_SELECTOR` compares, with how it compares it. `unread` holds
- * each `data-slot` that the text names otherwise, but in `[data-slot]`, which compares no value.
+ * addresses of `url()`: each class, outside its strings of either quote, the names that its
+ * `@layer` rules give, from `@layer`, in any case, to the first `{` or `;` after it, and the
+ * layers that its `layer()` of `@import` names, and each value of `data-slot` that a selector of
+ * `SLOT_SELECTOR` compares, with how it compares it. `unread` holds each `data-slot` that the text
+ * names otherwise, but in `[data-slot]`, which compares no value, and `unreadClasses` each
+ * selector of the attribute `class` that compares a value, which names a class in a form that
+ * this doesn't read.
  */
 function partNames(text: string): {
   classes: string[];
   slots: [string, string][];
   unread: string[];
+  unreadClasses: string[];
 } {
   const bare = text.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/url\([^)]*\)/g, '');
   const slots = [...bare.matchAll(SLOT_SELECTOR)].map((found): [string, string] => [
@@ -266,9 +270,11 @@ function partNames(text: string): {
   ].map((found) => found[0].trim());
   const unquoted = bare
     .replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')
-    .replaceAll(/@layer[^;{]*/g, '');
+    .replaceAll(/@layer[^;{]*/gi, '')
+    .replaceAll(/\blayer\([^)]*\)/gi, '');
   const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)/g)].map((found) => found[1] ?? '');
-  return { classes, slots, unread };
+  const unreadClasses = [...bare.matchAll(/\[\s*class\s*[~|^$*]?=[^\]]*\]/gi)].map((found) => found[0]);
+  return { classes, slots, unread, unreadClasses };
 }
 
 /**
@@ -295,7 +301,7 @@ function slotHeld(compared: string, value: string, words: Set<string>, known: st
  * `HEROUI_CODE` is, or a value of `data-slot` that no such word is, or, for `^=`, `$=` and `*=`,
  * starts with, ends with or holds, and for `|=` is or starts with followed by `-`, as after an update of
  * HeroUI that renamed a part, whose rules would then style nothing. It fails, too, where a
- * stylesheet names `data-slot` in a form that `partNames` doesn't read.
+ * stylesheet names `data-slot`, or a class, in a form that `partNames` doesn't read.
  */
 export function heroUiNames(): Plugin {
   return {
@@ -306,13 +312,16 @@ export function heroUiNames(): Plugin {
       const unknown = readdirSync(PART_STYLES)
         .filter((name) => name.endsWith('.css'))
         .flatMap((name) => {
-          const { classes, slots, unread } = partNames(readFileSync(join(PART_STYLES, name), 'utf8'));
+          const { classes, slots, unread, unreadClasses } = partNames(
+            readFileSync(join(PART_STYLES, name), 'utf8'),
+          );
           const missing = [
             ...classes.filter((part) => !words.has(part)).map((part) => `.${part}`),
             ...slots
               .filter(([compared, value]) => !slotHeld(compared, value, words, known))
               .map(([compared, value]) => `[data-slot${compared}"${value}"]`),
             ...unread.map((form) => `data-slot in a form that the check doesn't read: ${form}`),
+            ...unreadClasses.map((form) => `a class in a form that the check doesn't read: ${form}`),
           ];
           return [...new Set(missing)].map((part) => `${name}: ${part}`);
         });

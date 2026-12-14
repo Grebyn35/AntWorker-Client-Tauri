@@ -355,7 +355,7 @@ impl Telemetry {
     }
 
     /// Whether the shell may send what it holds for the tokens of `stamp`.
-    fn sends_for(&self, stamp: Stamp) -> bool {
+    pub fn sends_for(&self, stamp: Stamp) -> bool {
         self.state().sending() == Some(stamp)
     }
 }

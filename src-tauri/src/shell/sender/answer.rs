@@ -306,7 +306,7 @@ pub fn log<T: Success>(
     span: Option<Ids>,
 ) {
     let operation = sent.operation;
-    let held = !matches!(sent.body, Body::Batch(_));
+    let held = !matches!(sent.body, Body::Batch(..));
     let write = |level, event, values: &[(&str, &str)]| match (held, span) {
         (true, Some(span)) => log.write_in(span, level, event, values),
         (true, None) => log.write(level, "shell", event, values),

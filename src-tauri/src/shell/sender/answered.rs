@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use super::answer::{Success, Unread};
-use super::{Attempted, SendFailure, Sender, Sent};
+use super::{Attempted, Body, SendFailure, Sender, Sent};
 use crate::contract::operations::{Operation, OperationAccess};
 use crate::shell::answers::{Answer, Asked, Stamp, Told};
 use crate::shell::device::Device;
@@ -13,17 +13,18 @@ use crate::shell::log::Log;
 
 impl Sender {
     /// How the request `sent` ends, whose last try ended as `ended`, carrying the access token of
-    /// the tokens whose stamp is `carried`, where it carried one (SHELL-044). Where its last try was
-    /// refused with a code of [`Told`] that the copy documents for the operation with the refusal's
-    /// status, the sender tells its answers, and the request ends as answered (SHELL-055). Where it
-    /// was refused with a code of [`Asked`] that the copy documents for the operation with the
-    /// refusal's status, and carried the access token that the sender keeps, the sender asks its
-    /// answers ([`Sender::ask`]), and goes on as the answer says: it sends the request again
-    /// ([`Sender::again`]), ends it as answered, or ends it with the answer's failure. Where the try
-    /// carried another access token, or none for an operation that is not `public` while the
-    /// sender keeps one, it sends the request again, and where it carried one and the sender keeps
-    /// none, it ends the request as answered. Otherwise the request ends as it ended. Its end comes
-    /// with the stamp of the tokens whose access token the last try carried, where it carried one.
+    /// the tokens whose stamp is `carried`, where it carried one (SHELL-044). Where its last try
+    /// was refused with a code of [`Told`] that the copy documents for the operation with the
+    /// refusal's status, the sender tells its answers, and the request ends as answered
+    /// (SHELL-055). Where it was refused with a code of [`Asked`] that the copy documents for the
+    /// operation with the refusal's status, and carried the access token that the sender keeps, the
+    /// sender asks its answers ([`Sender::ask`]), and goes on as the answer says: it sends the
+    /// request again ([`Sender::again_but_a_batch`]), ends it as answered, or ends it with the
+    /// answer's failure. Where the try carried another access token, or none for an operation that
+    /// is not `public` while the sender keeps one, it sends the request again
+    /// ([`Sender::again_but_a_batch`]), and where it carried one and the sender keeps none, it ends
+    /// the request as answered. Otherwise the request ends as it ended. Its end comes with the
+    /// stamp of the tokens whose access token the last try carried, where it carried one.
     pub(super) async fn answered<T: Success>(
         &self,
         sent: &Sent<'_, T>,
@@ -43,18 +44,42 @@ impl Sender {
         let answered = Err(SendFailure::Answered { code: asked.code() });
         match (carried, self.session.stamp()) {
             (Some(stamp), Some(kept)) if stamp == kept => match self.ask(asked, stamp).await {
-                Some(Answer::Renewed) => self.again(sent, device, log).await,
+                Some(Answer::Renewed) => {
+                    self.again_but_a_batch(sent, ended, carried, device, log)
+                        .await
+                }
                 Some(Answer::Ended) => (answered, carried),
                 Some(Answer::Failed(failure)) => (Err(failure), carried),
                 None => (ended.map_err(Unread::failure), carried),
             },
             (Some(_), None) => (answered, carried),
-            (Some(_), Some(_)) => self.again(sent, device, log).await,
+            (Some(_), Some(_)) => {
+                self.again_but_a_batch(sent, ended, carried, device, log)
+                    .await
+            }
             (None, Some(_)) if sent.operation.access != OperationAccess::Public => {
-                self.again(sent, device, log).await
+                self.again_but_a_batch(sent, ended, carried, device, log)
+                    .await
             }
             (None, _) => (ended.map_err(Unread::failure), carried),
         }
+    }
+
+    /// Sends the request `sent` again as [`Sender::again`] does, but a batch of the telemetry,
+    /// which the sender sends no more: it ends as its last try, `ended`, ended, with `carried`,
+    /// the stamp of the tokens whose access token that try carried (SHELL-050).
+    async fn again_but_a_batch<T: Success>(
+        &self,
+        sent: &Sent<'_, T>,
+        ended: Result<T, Unread>,
+        carried: Option<Stamp>,
+        device: &Arc<dyn Device>,
+        log: &Arc<Log>,
+    ) -> (Result<T, SendFailure>, Option<Stamp>) {
+        if matches!(sent.body, Body::Batch(..)) {
+            return (ended.map_err(Unread::failure), carried);
+        }
+        self.again(sent, device, log).await
     }
 
     /// Sends the request `sent` again, once, as a request of its own, with its own tries and its

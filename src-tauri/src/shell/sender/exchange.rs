@@ -41,7 +41,7 @@ impl Sender {
         let url = url(&self.address, operation, parts)?;
         let body = match sent.body {
             Body::Request { request, fields } => self.body(operation, request, parts, fields)?,
-            Body::Batch(batch) => Some(batch.to_vec()),
+            Body::Batch(batch, _) => Some(batch.to_vec()),
             Body::Empty => None,
         };
         let mut request = self.client.request(method(operation.method), url);

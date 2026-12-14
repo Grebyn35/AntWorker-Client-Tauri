@@ -9,7 +9,8 @@ use url::{Host, Url};
 /// `plugins.shell.api`, where `url` reads no address of what they name, and where [`check`] fails
 /// on the address, for a build of Cargo's profile `profile`. `build.rs` gives it the text of
 /// `tauri.conf.json`, that of `TAURI_CONFIG`, which Tauri's command line gives the settings of
-/// `--config` in, as Tauri's build merges them, and the profile that Cargo gives it in `PROFILE`.
+/// `--config` in, as Tauri's build merges them, and the profile that Cargo gives it in `PROFILE`,
+/// where no file of settings of the build's system stands beside `tauri.conf.json`.
 /// It fails, too, where `settings` or `patch` is no JSON.
 pub fn check_settings(settings: &str, patch: Option<&str>, profile: &str) -> Result<(), String> {
     let read = |text: &str| serde_json::from_str::<Value>(text).map_err(|e| e.to_string());

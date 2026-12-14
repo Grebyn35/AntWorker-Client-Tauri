@@ -164,8 +164,9 @@ enum Body<'a> {
         request: &'a OperationRequest,
         fields: Option<&'a DeviceFields>,
     },
-    /// A batch of the shell's telemetry, as the bytes of its body.
-    Batch(&'a [u8]),
+    /// A batch of the shell's telemetry, as the bytes of its body, which the telemetry sent for the
+    /// tokens of the stamp.
+    Batch(&'a [u8], Stamp),
     /// No body, of a request that the shell sends of itself, such as the stream's open.
     Empty,
 }
@@ -333,9 +334,10 @@ impl Sender {
     }
 
     /// Sends `sent`, and reads its answer as `sent` reads it, in as many tries as [`tries::again`]
-    /// says, each with the key of `sent`, all within [`ANSWER_WAIT`] of the first try's start,
-    /// through `device`. The log gets the line of each try that [`answer::log`] says, and the
-    /// telemetry each try that [`Sender::tried`] says.
+    /// says, but each try after the first only where [`Sender::may_try_again`] lets it, each with
+    /// the key of `sent`, all within [`ANSWER_WAIT`] of the first try's start, through `device`.
+    /// The log gets the line of each try that [`answer::log`] says, and the telemetry each try that
+    /// [`Sender::tried`] says.
     async fn attempt<T: Success>(
         &self,
         sent: &Sent<'_, T>,
@@ -351,7 +353,7 @@ impl Sender {
                 .flatten();
             let token = carried.as_ref().map(|(token, _)| token);
             let stamp = carried.as_ref().map(|(_, stamp)| *stamp);
-            let begun = (!matches!(sent.body, Body::Batch(_)))
+            let begun = (!matches!(sent.body, Body::Batch(..)))
                 .then(|| self.telemetry.begin(device.as_ref()))
                 .flatten();
             let span = begun.map(|(ids, _)| ids);
@@ -387,7 +389,9 @@ impl Sender {
             else {
                 return (ended, stamp);
             };
-            if within(device.wait(wait), deadline.as_mut()).await.is_none() {
+            if within(device.wait(wait), deadline.as_mut()).await.is_none()
+                || !self.may_try_again(sent)
+            {
                 return (ended, stamp);
             }
             tried += 1;
