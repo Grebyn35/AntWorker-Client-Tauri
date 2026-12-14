@@ -6,6 +6,7 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "shell:allow-copy",
     "shell:allow-log",
     "shell:allow-region",
     "shell:allow-send",

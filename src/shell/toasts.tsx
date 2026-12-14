@@ -1,0 +1,138 @@
+// The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
+// an action that failed, of which the person can fix nothing, with the trace reference and the
+// button that copies the whole trace ID, and the one toast that says there is no connection.
+
+import { useSyncExternalStore } from 'react';
+import { Icons, Toast, toast } from '../components';
+import { copy, type SendFailure } from './bridge';
+import { say } from './words';
+
+/** How many characters of a trace ID its trace reference shows, as `Dlg-12-Failures-and-answers.dc.html` draws one. */
+const REFERENCE_LENGTH = 6;
+
+/** How long the button that copied a trace ID says so (UI-05). */
+const COPIED_FOR = 2_000;
+
+/** The key of the toast that says there is no connection, while it shows. */
+let noConnection: string | null = null;
+
+/** The region that holds the toasts, in the place that the components give it, which the window's composition file draws once. */
+export function Toasts() {
+  return <Toast.Provider />;
+}
+
+/**
+ * Shows what UI-05 gives `failure` of a request that a control sent, which the area that sent it
+ * shows no other way: a toast that stays, whose title is `title`, which names what was tried in
+ * the words of the control (SHELL-059), or the one toast that says there is no connection
+ * (SHELL-060). A failure of the kind `answered` shows nothing, but one of `request.feature_disabled`.
+ */
+export function toastFailure(title: string, failure: SendFailure): void {
+  switch (failure.kind) {
+    case 'refusal':
+      failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
+      return;
+    case 'undocumented':
+      failed(title, say.tryAgain, null);
+      return;
+    case 'answered':
+      if (failure.code === 'request.feature_disabled') {
+        failed(title, say.noLongerAvailable, null);
+      }
+      return;
+    case 'no_answer':
+      if (noConnection === null) {
+        noConnection = toast.danger(say.noConnection, {
+          description: say.checkConnection,
+          indicator: <Icons.WifiOff />,
+          timeout: 0,
+          onClose: () => {
+            noConnection = null;
+          },
+        });
+      }
+      return;
+  }
+}
+
+/**
+ * Shows a toast that stays until it is closed, of `title` and `line`, with the button that copies
+ * `traceId` where it is given (SHELL-059, SHELL-061).
+ */
+function failed(title: string, line: string, traceId: string | null): void {
+  if (traceId === null) {
+    toast.danger(title, { description: line, timeout: 0 });
+    return;
+  }
+  const copied = new Copied(traceId);
+  toast.danger(title, {
+    description: line,
+    timeout: 0,
+    actionProps: {
+      children: <CopyWords copied={copied} />,
+      onPress: copied.press,
+      variant: 'secondary',
+      size: 'sm',
+    },
+    onClose: copied.end,
+  });
+}
+
+/**
+ * Whether the button of one toast says that it copied the trace ID, which it says for
+ * {@link COPIED_FOR} after each copy, and the press that copies it (SHELL-061).
+ */
+class Copied {
+  private copied = false;
+  private readonly listeners = new Set<() => void>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly traceId: string) {}
+
+  /** Asks the shell to copy the trace ID, and says so for {@link COPIED_FOR} once it has. */
+  readonly press = (): void => {
+    copy(this.traceId).then(
+      () => {
+        clearTimeout(this.timer);
+        this.set(true);
+        this.timer = setTimeout(() => this.set(false), COPIED_FOR);
+      },
+      () => failed(say.couldntCopyReference, say.tryAgain, null),
+    );
+  };
+
+  /** Calls `listener` at each change of whether the button says that it copied. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Whether the button says that it copied. */
+  readonly snapshot = (): boolean => this.copied;
+
+  /** Ends the wait after a copy, as the toast closes. */
+  readonly end = (): void => clearTimeout(this.timer);
+
+  private set(copied: boolean): void {
+    this.copied = copied;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}
+
+/** The words of the button that copies the trace ID, with their icon: `Copied` while it says that it copied. */
+function CopyWords({ copied }: { readonly copied: Copied }) {
+  const done = useSyncExternalStore(copied.subscribe, copied.snapshot);
+  return done ? (
+    <>
+      <Icons.Check />
+      {say.copied}
+    </>
+  ) : (
+    <>
+      <Icons.Copy />
+      {say.copyReference}
+    </>
+  );
+}

@@ -10,6 +10,7 @@ use tauri::Env;
 use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
 
+use super::clipboard;
 use super::failure::FailureKind;
 #[cfg(target_os = "linux")]
 use super::machine_info;
@@ -19,7 +20,7 @@ use super::secrets;
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
 /// put the app on the device, the install of an update with the opening of the app again, the
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
-/// the device store, and the device's name.
+/// the device store, the device's name, and the system's clipboard.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -122,6 +123,13 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails, with the kind of the failure, where the system holds a name that can't be read.
     fn device_name(&self) -> Result<Option<String>, FailureKind>;
+
+    /// Puts `text` on the system's clipboard, in the place of what it held.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the clipboard doesn't take it.
+    fn copy(&self, text: &str) -> Result<(), FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -196,6 +204,10 @@ impl Device for SystemDevice {
 
     fn device_name(&self) -> Result<Option<String>, FailureKind> {
         device_name()
+    }
+
+    fn copy(&self, text: &str) -> Result<(), FailureKind> {
+        clipboard::write(text)
     }
 }
 

@@ -6,7 +6,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
-import { region, showUpdateLine, start, write } from './shell';
+import { region, showUpdateLine, start, Toasts, write } from './shell';
 import { Start } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
@@ -24,7 +24,9 @@ root.replaceChildren(screens, line);
 /** Draws the window, whose dates and times follow `answer`, the device's region. */
 const drawn = (answer: string | null): void => {
   followRegion(answer);
-  createRoot(screens).render(createElement(WindowLocale, null, createElement(Start, null, null)));
+  createRoot(screens).render(
+    createElement(WindowLocale, null, createElement(Start, null, null), createElement(Toasts, null)),
+  );
   showUpdateLine(line);
 };
 // The window is drawn once the shell has answered the device's region (SHELL-057).

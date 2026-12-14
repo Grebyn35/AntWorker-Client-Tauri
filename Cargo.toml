@@ -16,6 +16,9 @@ test-support = { path = "tests/support" }
 # The login keychain on macOS, the store of secrets that the shell keeps the session's tokens and
 # the device tokens in (SEC-01).
 apple-native-keyring-store = { version = "1.0.3", default-features = false, features = ["keychain"] }
+# The system's clipboard, which the shell puts a value on where a screen copies one (SHELL-058).
+# No `image-data`, since the shell copies text alone.
+arboard = { version = "3.7.0", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # The Secret Service on Linux, over libdbus, which Tauri's `dbus` already links, the store of
 # secrets that the shell keeps the session's tokens and the device tokens in (SEC-01). No feature

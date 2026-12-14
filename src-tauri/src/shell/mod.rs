@@ -1,5 +1,5 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
-//! device's region and name, the system's store of secrets, the sender of the requests to the
+//! device's region and name, the system's clipboard, the system's store of secrets, the sender of the requests to the
 //! API, with the device store of the installation's ID and the time that the session's access
 //! token has left, the trait of the answers to the general refusals that the sender asks for or
 //! tells of (ADR-0034), the telemetry, with the trait of the answer to whether the person consents to its
@@ -9,6 +9,7 @@
 //! This is the area's index file (ARCH-10).
 
 mod answers;
+mod clipboard;
 mod device;
 mod failure;
 mod lock;
@@ -187,6 +188,7 @@ pub fn log_error<R: Runtime>(app: &AppHandle<R>, event: &str, values: &[(&str, &
 fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
     tauri::plugin::Builder::<R, Settings>::new("shell")
         .invoke_handler(tauri::generate_handler![
+            clipboard::copy,
             window_line::log,
             region::region,
             sender::send,

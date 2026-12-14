@@ -1,9 +1,9 @@
 // What draws React's components in a window test.
 
-import { configure } from '@testing-library/dom';
+import { configure, waitFor } from '@testing-library/dom';
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { toast, WindowLocale } from '../../src/components';
 import { testPage } from './page';
 
@@ -75,8 +75,10 @@ afterEach(async () => {
   vi.useRealTimers();
   undraw();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
-  // with the test, so that no test meets another's (TEST-05).
+  // with the test, so that no test meets another's (TEST-05). A toast that closes stays in the
+  // queue while it leaves, for the 300 milliseconds of HeroUI's queue.
   act(() => toast.clear());
+  await waitFor(() => expect(toast.getQueue().visibleToasts).toEqual([]));
   await new Promise((turned) => setImmediate(turned));
 });
 

@@ -115,6 +115,30 @@ test('components_025_a_confirmation_s_close_button_is_named_close_where_a_screen
   expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
 });
 
+/** Draws the region of the toasts, and shows a toast in it. */
+function aToast(): void {
+  draw(<Toast.Provider />);
+  act(() => {
+    toast('Workspace renamed');
+  });
+}
+
+test('components_025_a_toast_s_close_button_is_named_close', async () => {
+  aToast();
+
+  expect(screen.getByRole('button', { name: 'Close' })).toBeDefined();
+  await expectAccessible(screen.getByRole('region'));
+});
+
+test('components_031_the_close_button_of_a_toast_carries_a_tooltip_of_its_name_when_keyboard_focus_reaches_it', async () => {
+  aToast();
+  expect(tooltip()).toBeNull();
+
+  await tabTo(screen.getByRole('button', { name: 'Close' }));
+
+  expect(tooltip()).toBe('Close');
+});
+
 test('components_025_the_empty_state_reads_no_results_found_where_a_screen_gives_it_nothing', async () => {
   const { root, redraw } = draw(<EmptyState />);
   expect(screen.getByText('No results found')).toBeDefined();

@@ -17,6 +17,7 @@ tauri-build = { workspace = true }
 url = { workspace = true }
 
 [dependencies]
+arboard = { workspace = true }
 getrandom = { workspace = true }
 httpdate = { workspace = true }
 reqwest = { workspace = true }

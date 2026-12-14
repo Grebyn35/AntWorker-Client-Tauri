@@ -101,6 +101,14 @@ export function session(): Promise<SessionRead> {
   return invoke<SessionRead>('plugin:startup|session');
 }
 
+/**
+ * Asks the shell to put `text` on the system's clipboard (SHELL-058). Rejects with `not_copied`
+ * where the clipboard doesn't take it, of which the shell's log has a line.
+ */
+export function copy(text: string): Promise<void> {
+  return invoke<void>('plugin:shell|copy', { text });
+}
+
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
 export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });

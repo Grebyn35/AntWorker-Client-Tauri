@@ -1,8 +1,8 @@
 // The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
 // right of the window (`Desk-01-Window.dc.html`), takes no key of the app's own
-// (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and the two
-// dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029) and carry a tooltip
-// (UI-10). The other overlays are HeroUI's parts as they are, which the area's index file gives.
+// (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and the toasts
+// and the two dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029) and
+// carry a tooltip (UI-10). The other overlays are HeroUI's parts as they are, which the area's index file gives.
 
 import {
   type AlertDialogCloseTriggerProps,
@@ -21,7 +21,8 @@ type QueuedToast = Parameters<Extract<ToastProviderProps['children'], (...args: 
 
 /**
  * A toast of the region's queue, as HeroUI's region draws one where it is given nothing to draw,
- * but with the area's spinner in the place of HeroUI's while the toast waits (COMPONENTS-025).
+ * but with the area's spinner in the place of HeroUI's while the toast waits, and the close button
+ * named in the area's words, with a tooltip of its name (COMPONENTS-025, COMPONENTS-031).
  */
 function queuedToast({ toast }: QueuedToast) {
   const { actionProps, description, indicator, isLoading, title, variant } = toast.content;
@@ -37,7 +38,10 @@ function queuedToast({ toast }: QueuedToast) {
         {description ? <HeroToast.Description>{description}</HeroToast.Description> : null}
       </HeroToast.Content>
       {actionProps?.children ? <HeroToast.ActionButton {...actionProps} /> : null}
-      <HeroToast.CloseButton />
+      <Tooltip>
+        <HeroToast.CloseButton aria-label={say.close} />
+        <Tooltip.Content>{say.close}</Tooltip.Content>
+      </Tooltip>
     </HeroToast>
   );
 }

@@ -70,8 +70,8 @@ pub const DEVICE_FILE: &str = file!();
 
 /// The failure that a test makes of an install, of a print, of the read of whether an installer
 /// put the app on the device, of the read of the setting of how dates and numbers are written,
-/// of a call of the store of secrets, of the read of the device's name, or of the generator of
-/// random numbers.
+/// of a call of the store of secrets, of the read of the device's name, of the generator of
+/// random numbers, or of a copy to the clipboard.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -126,6 +126,10 @@ struct State {
     device_name: Option<String>,
     /// Whether the read of the device's name fails.
     device_name_fails: bool,
+    /// Each text that the shell put on the clipboard, in the order in which it put them.
+    copied: Vec<String>,
+    /// Whether a copy to the clipboard fails.
+    copies_fail: bool,
 }
 
 impl TestDevice {
@@ -260,6 +264,16 @@ impl TestDevice {
     pub fn fail_region_setting(&self) {
         self.state().region_setting_fails = true;
     }
+
+    /// Each text that the shell put on the clipboard, in the order in which it put them.
+    pub fn copied(&self) -> Vec<String> {
+        self.state().copied.clone()
+    }
+
+    /// Makes each copy to the clipboard fail from here on.
+    pub fn fail_copies(&self) {
+        self.state().copies_fail = true;
+    }
 }
 
 impl Device for TestDevice {
@@ -376,5 +390,14 @@ impl Device for TestDevice {
             return Err(FailureKind::of(&TestFailure));
         }
         Ok(state.device_name.clone())
+    }
+
+    fn copy(&self, text: &str) -> Result<(), FailureKind> {
+        let mut state = self.state();
+        if state.copies_fail {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        state.copied.push(text.to_owned());
+        Ok(())
     }
 }
