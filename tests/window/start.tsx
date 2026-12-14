@@ -1,6 +1,7 @@
 // What the window tests of the start share: the capabilities and the sessions that the stand-in
 // for the shell gives, and the start drawn on it, with what it draws once it has read them.
 
+import type { ReactNode } from 'react';
 import type { Capabilities, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
 import { draw } from './draw';
@@ -63,7 +64,7 @@ export const read = (given: Capabilities = capabilities) => ({
  * `email` is on, the session, by its kind and the user whom it signs in, and whether its account
  * owes the proof of its email address and the setup of a second factor.
  */
-function Next() {
+export function Next() {
   const held = useSession();
   return (
     <>
@@ -96,14 +97,15 @@ export function startedOnPrepared(prepare: (shell: StandInShell) => void, replie
   return startedOn(shell, replies, []);
 }
 
-/** Draws the start as {@link started} says, on `shell`. */
-function startedOn(shell: StandInShell, replies: Reply[], sessions: SessionReply[]) {
+/** Draws the start as {@link started} says, on `shell`, with `next` as what it draws once it has read. */
+export function startedOn(
+  shell: StandInShell,
+  replies: Reply[],
+  sessions: SessionReply[],
+  next: ReactNode = <Next />,
+) {
   shell.replies('GET /v1/capabilities', ...replies);
   shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
-  const { root } = draw(
-    <Start>
-      <Next />
-    </Start>,
-  );
+  const { root } = draw(<Start>{next}</Start>);
   return { shell, root };
 }

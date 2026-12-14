@@ -4,7 +4,7 @@
 
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
-import type { Capabilities } from '../contract';
+import type { Capabilities, Session } from '../contract';
 import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
 import { type Read, Reads } from './reads';
 import { say } from './words';
@@ -16,6 +16,9 @@ const HeldCapabilities = createContext<Capabilities | null>(null);
  * The session that the start read, which the shell's message and a read again change (ARCH-13).
  */
 const Held = createContext<SessionRead | null>(null);
+
+/** What holds a session that an answer of the API gave (STARTUP-024). */
+const Holder = createContext<((session: Session) => void) | null>(null);
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -39,6 +42,19 @@ export function useSession(): SessionRead {
     throw new Error('the session is read by what the start draws once it has read it');
   }
   return held;
+}
+
+/**
+ * What holds a session that an answer of the API gave, such as a sign-in's, as the session that
+ * the window holds, in place of the one that it held (STARTUP-024), in what `Start` draws once it
+ * has read the session. Throws in what `Start` doesn't draw.
+ */
+export function useHoldSession(): (session: Session) => void {
+  const hold = use(Holder);
+  if (hold === null) {
+    throw new Error('a session is held by what the start draws once it has read the session');
+  }
+  return hold;
 }
 
 /**
@@ -134,7 +150,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
     case 'read':
       return (
         <HeldCapabilities value={read.capabilities}>
-          <Held value={read.session}>{children}</Held>
+          <Held value={read.session}>
+            <Holder value={reads.holdAnswered}>{children}</Holder>
+          </Held>
         </HeldCapabilities>
       );
   }

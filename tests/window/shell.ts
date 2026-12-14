@@ -42,6 +42,8 @@ export type Reply =
       readonly status: number;
       readonly code: string;
       readonly retry_after?: number;
+      /** The field errors of a refusal of `request.invalid_fields`: each field's JSON Pointer and its code. */
+      readonly errors?: readonly { readonly field: string; readonly code: string }[];
     }
   | { readonly kind: 'no_answer' }
   | { readonly kind: 'undocumented' }
@@ -377,6 +379,7 @@ function failure(reply: Exclude<Reply, { kind: 'waits' | 'success' }>): SendFail
         code: reply.code,
         trace_id: TRACE_ID,
         ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
+        ...(reply.errors === undefined ? {} : { errors: reply.errors }),
       };
     case 'no_answer':
       return { kind: 'no_answer' };

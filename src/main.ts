@@ -3,11 +3,12 @@
 // This is the window's composition file (ARCH-12): it names each area that has a part in the
 // window, and joins the areas into one page.
 
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import { region, showUpdateLine, start, Toasts, write } from './shell';
-import { Start } from './startup';
+import { SignIn } from './sign_in';
+import { Start, useSession } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
@@ -21,11 +22,24 @@ screens.className = 'flex flex-1 flex-col';
 const line = document.createElement('div');
 root.className = 'flex min-h-screen flex-col';
 root.replaceChildren(screens, line);
+/**
+ * What the window shows once the start has read the capabilities and the session: Sign in, while it
+ * holds no session or one that ended (STARTUP-025).
+ */
+function Screens(): ReactNode {
+  return useSession().kind === 'signed_in' ? null : createElement(SignIn, null);
+}
+
 /** Draws the window, whose dates and times follow `answer`, the device's region. */
 const drawn = (answer: string | null): void => {
   followRegion(answer);
   createRoot(screens).render(
-    createElement(WindowLocale, null, createElement(Start, null, null), createElement(Toasts, null)),
+    createElement(
+      WindowLocale,
+      null,
+      createElement(Start, null, createElement(Screens, null)),
+      createElement(Toasts, null),
+    ),
   );
   showUpdateLine(line);
 };

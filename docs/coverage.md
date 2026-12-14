@@ -116,7 +116,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `learn/window-customization.mdx` | [On the device](plan.md#on-the-device): The window, with the system's title bar |
 | `learn/window-menu.mdx` | UI-10: the keys are those of `Desk-02-Keyboard.dc.html`, those of the window's zoom, and the system's own. [On the device](plan.md#on-the-device): The window, whose menus hold no item of the app's own |
 | `learn/splashscreen.mdx` | [On the device](plan.md#on-the-device): one window, whose start-up screen `Screen-02-Start-up.dc.html` draws |
-| `plugin/clipboard.mdx` | [On the device](plan.md#on-the-device): The clipboard |
+| `plugin/clipboard.mdx` | [On the device](plan.md#on-the-device): The clipboard, and for what is built SHELL-058 of [the `shell` spec](spec/shell.md#the-clipboard), whose Design says what a run showed of each system |
 | `plugin/dialog.mdx` | [On the device](plan.md#on-the-device): Files, for the system's file picker and save panel. A dialog that asks the person something opens inside the window (`Dlg-01-In-the-window.dc.html`) |
 | `plugin/file-system.mdx`, `plugin/upload.mdx` | [On the device](plan.md#on-the-device): Files, what is under way when the app closes among it. SHELL-006 for the log file |
 | `plugin/http-client.mdx` | ARCH-03, SEC-06, SEC-18, and ADR-0025: through the proxy that the system names |

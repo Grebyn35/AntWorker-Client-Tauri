@@ -4,18 +4,21 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
   aSession,
   capabilities,
+  Next,
   OWES_THE_PROOF,
   OWES_THE_SECOND_FACTOR,
   read,
   signedIn,
   started,
+  startedOn,
   startedOnPrepared,
   USER,
 } from '../../tests/window/start';
+import { useHoldSession } from './index';
 
 afterEach(() => {
   // The start stops listening for the shell's message as it goes, which needs the stand-in.
@@ -250,6 +253,37 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 
     await screen.findByText('Session: ended');
     expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    undraw();
+    removeStandInShell();
+  }
+});
+
+/**
+ * What the start draws once it has read, as `Next` shows it, with a button that holds the session
+ * of {@link aSession} with its account owing the proof of its email address, as a sign-in's answer
+ * gives it.
+ */
+function HoldOnPress() {
+  const hold = useHoldSession();
+  return (
+    <>
+      <Next />
+      <button type="button" onClick={() => hold({ ...aSession, email_verification_required: true })}>
+        Hold the answered session
+      </button>
+    </>
+  );
+}
+
+test('startup_024_a_session_that_an_answer_gave_is_the_one_that_the_window_holds_in_place_of_none_or_one_that_ended', async () => {
+  for (const held of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
+    startedOn(shellTakingLines(), [read()], [held], <HoldOnPress />);
+    await screen.findByText(`Session: ${held.kind}`);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hold the answered session' }));
+
+    expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
+    expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
     undraw();
     removeStandInShell();
   }

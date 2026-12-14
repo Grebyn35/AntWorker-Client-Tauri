@@ -1,9 +1,10 @@
 // What the window reads of the API at its start and after it: the deployment's capabilities and
 // the session, which the start reads (STARTUP-001 to STARTUP-004), the session again, which a
 // frame of the stream and a step that the account owes ask for (STARTUP-018, STARTUP-019,
-// STARTUP-021), and the capabilities again, which a feature that is off asks for (STARTUP-022).
+// STARTUP-021), and the capabilities again, which a feature that is off asks for (STARTUP-022),
+// and the session that a sign-in's answer gave (STARTUP-024).
 
-import type { Capabilities, Frame } from '../contract';
+import type { Capabilities, Frame, Session } from '../contract';
 import { type SessionRead, send, session } from '../shell';
 
 /** Where the reads of the start are, and what the window holds once they have succeeded. */
@@ -71,6 +72,16 @@ export class Reads {
       this.hold({ ...this.read, session: ended });
     }
   }
+
+  /**
+   * Holds `session`, which an answer of the API gave, as the session that the API answered, in
+   * place of the session held, once the window holds what the start read (STARTUP-024).
+   */
+  readonly holdAnswered = (session: Session): void => {
+    if (this.read.kind === 'read') {
+      this.hold({ ...this.read, session: { kind: 'signed_in', session } });
+    }
+  };
 
   /**
    * Takes a frame of the stream: one `stream.opened` that says that the stream's replay was cut

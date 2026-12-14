@@ -1,0 +1,63 @@
+// The panel of a screen before the app, in which the sign-in's screens stand (UI-02), and what each
+// of them does with a refusal of `request.rate_limited` that the shell gives back (UI-06).
+
+import { type ReactNode, useEffect, useState } from 'react';
+import { formatDate } from '../components';
+import type { SendFailure } from '../shell';
+import { say } from './words';
+
+/** A column in the middle of the window, and the panel in it, which holds `children`. */
+export function Panel({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="flex flex-1 items-center justify-center bg-canvas px-4 py-8">
+      <div className="flex w-[400px] flex-col gap-5 rounded-window bg-surface p-8 shadow-card">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The time until which the button that sent a request waits, after a refusal of
+ * `request.rate_limited` that gave a `Retry-After`, or `null` while it waits for none, and what
+ * takes such a refusal: it answers whether `failure` is one. The screen draws itself again each
+ * second while the button waits, so that the line under the button says how far off the time is,
+ * and once the time has come, the button waits no more (SIGN_IN-006, SIGN_IN-013).
+ */
+export function useWait(): readonly [Date | null, (failure: SendFailure) => boolean] {
+  const [until, setUntil] = useState<Date | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (until === null) {
+      return;
+    }
+    const left = until.getTime() - Date.now();
+    if (left <= 0) {
+      setUntil(null);
+      return;
+    }
+    const next = setTimeout(() => tick((ticks) => ticks + 1), Math.min(left, 1_000));
+    return () => clearTimeout(next);
+  });
+  const waitOn = (failure: SendFailure): boolean => {
+    if (
+      failure.kind !== 'refusal' ||
+      failure.code !== 'request.rate_limited' ||
+      failure.retry_after === undefined
+    ) {
+      return false;
+    }
+    setUntil(new Date(Date.now() + failure.retry_after * 1_000));
+    return true;
+  };
+  return [until, waitOn];
+}
+
+/** The line under the button that waits until `until`, which says when the person can try again (UI-06). */
+export function WaitLine({ until }: { readonly until: Date }) {
+  return (
+    <p role="status" className="type-meta text-ink-2">
+      {say.tooManyTries(formatDate(until, 'until'))}
+    </p>
+  );
+}
