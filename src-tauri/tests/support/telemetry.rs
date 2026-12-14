@@ -1,17 +1,17 @@
 //! What the shell tests of the telemetry share: an app that sends its telemetry, the lines, the
 //! read of the session in two tries and the requests of as many sets of the values of a measure's
-//! attributes as a test asks for, the batches that the stand-in took, the wait for the line of a
-//! try of one, and the records in them.
+//! attributes as a test asks for, a batch that the stand-in refuses, the batches that the stand-in
+//! took, the wait for the line of a try of one, and the records in them.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use test_support::{Received, Reply};
 
 use super::{
-    CURRENT, OPEN, Started, current, joined, overloaded, plain, send_aside, send_line, session,
-    started_with_a_session,
+    ANSWER_WAIT, CURRENT, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded, plain,
+    send_aside, send_line, session, started_with_a_session, wait_for,
 };
 
 /// The read of the deployment's capabilities.
@@ -68,8 +68,9 @@ pub fn read_capabilities(started: &Started, offered: Option<bool>) {
 /// An app that sends what it holds once its wait passes: its store of secrets held a session's
 /// tokens, the capabilities that it read offer the telemetry, and the person consents. It is in
 /// the wait of [`SEND_EVERY`]. The stream opens as the shell takes up the store's tokens, at the
-/// read of the capabilities, whose answer the stand-in holds until the stream's open has ended,
-/// so that the open's line and span are the oldest that the shell holds (STARTUP-013).
+/// read of the capabilities, whose answer the stand-in holds until the stream's open has ended
+/// ([`wait_for_the_open`]), so that the open's line and span are the oldest that the shell holds
+/// (STARTUP-013).
 pub fn sending() -> Started {
     let started = started_with_a_session();
     started.api.reply(CONSENT, consent(true));
@@ -77,12 +78,21 @@ pub fn sending() -> Started {
     let offered = Reply::json(200, &capabilities(Some(true))).held();
     started.api.reply(CAPABILITIES, offered);
     let read = send_aside(&started, json!({ "operation": CAPABILITIES }));
-    let opened = started.wait_for_line("request.answered");
-    assert_eq!(opened["operation"], OPEN);
+    wait_for_the_open(&started);
     started.api.release();
     joined("the capabilities are read", read).expect("the capabilities are read");
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     started
+}
+
+/// Waits until the stream's open of `started`, which the stand-in answers with a stream that sends
+/// no frame, has ended: `startup` then waits 45 seconds for the stream's `stream.opened`
+/// (STARTUP-015), a wait that it begins once the sender has written the line of the open's try and
+/// told the telemetry of its span.
+pub fn wait_for_the_open(started: &Started) {
+    started
+        .device
+        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 }
 
 /// Has the shell of `started`, an app that [`sending`] started, hold `lines` lines in all, the
@@ -104,10 +114,70 @@ pub fn session_read_in_two_tries(started: &Started) {
         .api
         .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
     let request = send_aside(started, current());
-    // The telemetry's wait, the request's 30 seconds, and the wait before its second try.
-    started.device.wait_until_shell_is_in_waits(3);
-    started.device.pass_the_last_wait();
+    // The wait before the second try is the one that is none of the stream's for its first frame,
+    // the telemetry's and the request's 30 seconds, which the shell is in too.
+    let others = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
+    started.device.wait_until_shell_is_in_waits_but(1, &others);
+    started.device.pass_the_last_wait_but(&others);
     joined("the request ends", request).expect("the second try succeeds");
+}
+
+/// Sends the shell of `started` the window's line `window.long`, whose values hold as many
+/// characters as `lengths` gives, in its order.
+pub fn send_long_line(started: &Started, lengths: &[usize]) {
+    let values: Map<String, Value> = lengths
+        .iter()
+        .enumerate()
+        .map(|(at, length)| (format!("value_{at}"), json!("x".repeat(*length))))
+        .collect();
+    let line = json!({ "line": { "level": "info", "event": "window.long", "values": values } });
+    assert_eq!(started.command("log", line), Ok(Value::Null));
+}
+
+/// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of
+/// `operation` with `refusal`, a refusal that ends the sending (SHELL-050), ends the shell's wait
+/// to send, and waits until the shell has dealt with the refusal ([`wait_until_sending_ends`]).
+pub fn refuse_batch(started: &Started, operation: &str, refusal: Reply) {
+    started.api.reply(operation, refusal);
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_until_sending_ends(started);
+}
+
+/// Has the stand-in of `started`, an app that [`sending`] started, hold its answer to the shell's
+/// batch of `operation`, `refusal`, ends the shell's wait to send, and waits until the stand-in
+/// has taken the batch, whose answer the stand-in's release sends.
+pub fn hold_refusal_of_batch(started: &Started, operation: &str, refusal: Reply) {
+    started.api.reply(operation, refusal.held());
+    started.device.pass_the_wait_of(SEND_EVERY);
+    wait_for(
+        &format!("the stand-in takes the batch of {operation}"),
+        || {
+            batches(started)
+                .iter()
+                .any(|batch| batch.path == path(operation))
+                .then_some(())
+        },
+    );
+}
+
+/// Reads the session of `started` until a read carries no `traceparent`, which a try carries while
+/// the shell may send what it holds (SHELL-056): once the shell has dealt with a refusal of a
+/// batch that ends the sending (SHELL-050). The stand-in answers each read with the session.
+pub fn wait_until_sending_ends(started: &Started) {
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    wait_for("a read of the session that carries no traceparent", || {
+        started.send(current()).expect("the session is read");
+        let reads: Vec<Received> = started
+            .api
+            .requests()
+            .into_iter()
+            .filter(|request| request.path == path(CURRENT))
+            .collect();
+        reads
+            .last()
+            .is_some_and(|read| read.header("traceparent").is_none())
+            .then_some(())
+    });
 }
 
 /// Sends `count` requests, each of a set of the values of the attributes of its measure of its
@@ -189,7 +259,7 @@ pub fn sent(started: &Started, count: usize) -> Vec<Received> {
     let before = batches(started).len();
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     started.device.pass_the_wait_of(SEND_EVERY);
-    super::wait_for(&format!("the stand-in took {count} batches"), || {
+    wait_for(&format!("the stand-in took {count} batches"), || {
         let taken = batches(started);
         (taken.len() >= before + count).then(|| taken[before..].to_vec())
     })
@@ -197,7 +267,7 @@ pub fn sent(started: &Started, count: usize) -> Vec<Received> {
 
 /// Waits until the log of `started` holds the line of a try of a batch of `operation`.
 pub fn wait_for_try(started: &Started, operation: &str) {
-    super::wait_for(&format!("a try of {operation}"), || {
+    wait_for(&format!("a try of {operation}"), || {
         started
             .log_lines()
             .into_iter()

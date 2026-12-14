@@ -8,8 +8,9 @@ use test_support::Reply;
 
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
-    consent_reads, hold_lines, integer, metric, path, points_of, read_capabilities, records,
-    resource, sending, sent, sets_of_their_own, spans, text, wait_for_try,
+    consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
+    read_capabilities, records, refuse_batch, resource, send_long_line, sending, sent,
+    sets_of_their_own, spans, text, wait_for_try,
 };
 use crate::support::{
     CURRENT, Started, app, current, joined, nanos_at, refused, renew, send_aside, send_line,
@@ -105,11 +106,7 @@ fn shell_048_the_shell_waits_to_send_nothing_once_the_capabilities_dont_offer_th
 #[test]
 fn shell_048_the_shell_waits_to_send_nothing_after_a_refusal_of_feature_disabled() {
     let started = sending();
-    started
-        .api
-        .reply(LOGS, refused(503, "request.feature_disabled"));
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for_try(&started, LOGS);
+    refuse_batch(&started, LOGS, refused(503, "request.feature_disabled"));
 
     read_capabilities(&started, Some(true));
 
@@ -291,12 +288,8 @@ fn shell_048_the_lines_go_in_as_few_batches_of_at_most_1048576_bytes_as_hold_the
     let started = sending();
     started.wait_for_line("telemetry.consent");
     let written = started.log_lines().len();
-    let values: serde_json::Map<String, Value> = (0..8)
-        .map(|value| (format!("value_{value}"), json!("x".repeat(256))))
-        .collect();
     for _ in 0..500 {
-        let line = json!({ "line": { "level": "info", "event": "window.long", "values": values } });
-        assert_eq!(started.command("log", line), Ok(Value::Null));
+        send_long_line(&started, &[256; 8]);
     }
 
     let batches = sent(&started, 4);
@@ -332,11 +325,11 @@ fn shell_050_a_batch_that_fails_is_sent_no_more() {
 #[test]
 fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
     let started = sending();
-    started
-        .api
-        .reply(TRACES, refused(403, "client_telemetry.consent_required"));
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for_try(&started, TRACES);
+    refuse_batch(
+        &started,
+        TRACES,
+        refused(403, "client_telemetry.consent_required"),
+    );
     started.api.reply(CONSENT, consent(false));
     renew(&started);
     // The new tokens' consent is asked, which the loop asks only once it has dealt with the
@@ -350,17 +343,11 @@ fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
 #[test]
 fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_was_sent_for() {
     let started = sending();
-    started.api.reply(
+    hold_refusal_of_batch(
+        &started,
         TRACES,
-        refused(403, "client_telemetry.consent_required").held(),
+        refused(403, "client_telemetry.consent_required"),
     );
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for("the stand-in takes the batch of the spans", || {
-        batches(&started)
-            .iter()
-            .any(|batch| batch.path == path(TRACES))
-            .then_some(())
-    });
     renew(&started);
 
     started.api.release();
@@ -376,11 +363,7 @@ fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_w
 #[test]
 fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_until_the_next_capabilities() {
     let started = sending();
-    started
-        .api
-        .reply(TRACES, refused(503, "request.feature_disabled"));
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for_try(&started, TRACES);
+    refuse_batch(&started, TRACES, refused(503, "request.feature_disabled"));
     started.api.reply(TRACES, Reply::json(200, &json!({})));
     read_capabilities(&started, Some(true));
     wait_for_waits(&started, 2);

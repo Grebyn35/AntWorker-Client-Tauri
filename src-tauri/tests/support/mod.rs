@@ -11,16 +11,16 @@ mod stream;
 pub mod telemetry;
 
 pub use app::{
-    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, quiet, release, send_line,
-    start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
+    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, next_message, quiet, release,
+    send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{DEVICE_NAME, SecretCall, TestDevice, nanos_at, seconds};
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
     REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,
     create, empty_page, invite, keys, member, members, overloaded, page, plain, provider_sign_in,
-    refresh, refusal, refused, refused_undocumented, register, remove, reset, sent_refused,
-    session, session_with, sign_in, sign_in_body, workspace,
+    read_failures, refresh, refusal, refused, refused_undocumented, register, remove, reset,
+    sent_refused, session, session_with, sign_in, sign_in_body, workspace,
 };
 pub use session::{
     CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,

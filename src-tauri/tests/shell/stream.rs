@@ -7,7 +7,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::{ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, signed_in, started, wait_for};
+use crate::support::{
+    ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, next_message, signed_in, started,
+};
 
 #[test]
 fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_body() {
@@ -57,9 +59,7 @@ fn shell_025_the_streams_body_is_bounded_by_its_frames_alone() {
         );
     }
 
-    let read: Vec<Value> = (0..5)
-        .map(|_| wait_for("a frame reaches the window", || frames.try_recv().ok()))
-        .collect();
+    let read: Vec<Value> = (0..5).map(|_| next_message(&frames, "frame")).collect();
     assert!(
         read.iter()
             .all(|frame| frame["data"] == json!({ "consented": true }))

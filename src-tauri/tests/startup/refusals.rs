@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    CURRENT, OPEN, Started, ask_for_session, opens, refused, seconds, session, session_with,
-    signed_in, started, unauthenticated, wait_for, wait_until_kept,
+    CURRENT, OPEN, Started, ask_for_session, next_message, opens, refused, seconds, session,
+    session_with, signed_in, started, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -37,14 +37,6 @@ fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_the_tokens_chang
     }
 }
 
-/// Waits until the window gets a message of `owed`, the messages `step_owed`, which tells it that
-/// the account owes a step.
-fn told(owed: &Receiver<Value>) {
-    wait_for("the window is told that the account owes a step", || {
-        owed.try_recv().ok()
-    });
-}
-
 /// An app whose open of the stream was refused with `request.email_unverified`, once the window
 /// was told that the account owes a step, whose next open gets a stream that sends no frame.
 fn owing_a_step() -> Started {
@@ -58,7 +50,7 @@ fn owing_a_step() -> Started {
     );
     let owed = started.messages("step_owed");
     signed_in(&started, "A1", "R1");
-    told(&owed);
+    next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 1).len(), 1);
     started
 }
@@ -98,28 +90,33 @@ fn startup_016_a_read_of_the_session_that_owes_a_step_opens_nothing() {
     }
 }
 
-#[test]
-fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_before_it_opens() {
+/// An app whose open of the stream was refused with `request.email_unverified` twice with the
+/// same tokens: at the sign-in, and at once after a read of the session that owes no step. The
+/// stand-in answers the opens after them with `after`, and each read of the session with one that
+/// owes no step. It gives the messages `step_owed` that the shell sends from the first refusal on.
+fn owing_a_step_twice(after: Vec<Reply>) -> (Started, Receiver<Value>) {
     let started = started();
-    let refusal = || refused(403, "request.email_unverified");
-    started.api.replies(
-        OPEN,
-        vec![
-            refusal(),
-            refusal(),
-            refusal(),
-            Reply::events(&Events::new()),
-        ],
-    );
+    let mut replies = vec![refused(403, "request.email_unverified"); 2];
+    replies.extend(after);
+    started.api.replies(OPEN, replies);
     started.api.reply(CURRENT, Reply::json(200, &session()));
     let owed = started.messages("step_owed");
     signed_in(&started, "A1", "R1");
-    told(&owed);
-
-    // The first read that owes no step opens the stream at once.
+    next_message(&owed, "step_owed");
     ask_for_session(&started).expect("the session is read");
-    told(&owed);
+    next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 2).len(), 2);
+    (started, owed)
+}
+
+#[test]
+fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_before_it_opens() {
+    let after = vec![
+        refused(403, "request.email_unverified"),
+        Reply::events(&Events::new()),
+    ];
+    let (started, owed) = owing_a_step_twice(after);
+    // The first read that owes no step opened the stream at once.
     assert_eq!(started.device.waits_begun(seconds(1)), 0);
 
     // The second waits a second, and the third two.
@@ -127,7 +124,7 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_
     started.device.wait_until_shell_waits_for(seconds(1));
     assert_eq!(started.api.opens().len(), 2);
     started.device.pass_the_wait_of(seconds(1));
-    told(&owed);
+    next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 3).len(), 3);
     ask_for_session(&started).expect("the session is read");
     started.device.wait_until_shell_waits_for(seconds(2));
@@ -139,20 +136,7 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_
 #[test]
 fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_opens_again_once_the_tokens_change()
  {
-    let started = owing_a_step();
-    started.api.replies(
-        OPEN,
-        vec![
-            refused(403, "request.email_unverified"),
-            Reply::events(&Events::new()),
-        ],
-    );
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    let owed = started.messages("step_owed");
-    // The read that owes no step opens the stream, whose open is refused with the same tokens.
-    ask_for_session(&started).expect("the session is read");
-    told(&owed);
-    assert_eq!(opens(&started, 2).len(), 2);
+    let (started, _owed) = owing_a_step_twice(vec![Reply::events(&Events::new())]);
 
     signed_in(&started, "A2", "R2");
 
@@ -175,7 +159,7 @@ fn startup_016_a_refusal_as_owing_a_step_after_one_with_other_tokens_opens_at_on
     started.api.reply(CURRENT, Reply::json(200, &session()));
     let owed = started.messages("step_owed");
     signed_in(&started, "A2", "R2");
-    told(&owed);
+    next_message(&owed, "step_owed");
 
     ask_for_session(&started).expect("the session is read");
 
@@ -199,7 +183,7 @@ fn startup_016_a_refusal_as_owing_a_step_after_another_end_opens_at_once_after_t
     ask_for_session(&started).expect("the session is read");
     started.device.wait_until_shell_waits_for(seconds(1));
     started.device.pass_the_wait_of(seconds(1));
-    told(&owed);
+    next_message(&owed, "step_owed");
 
     ask_for_session(&started).expect("the session is read");
 
@@ -235,9 +219,7 @@ fn startup_016_an_open_that_ends_the_session_opens_none_until_the_next_tokens() 
     let told = started.messages("session_ended");
     signed_in(&started, "A1", "R1");
 
-    wait_for("the window is told that the session ended", || {
-        told.try_recv().ok()
-    });
+    next_message(&told, "session_ended");
     wait_until_kept(&started, None);
     assert_eq!(started.device.waits_begun(seconds(1)), 0);
     signed_in(&started, "A2", "R2");

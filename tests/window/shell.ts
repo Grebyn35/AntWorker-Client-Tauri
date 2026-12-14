@@ -354,6 +354,13 @@ export interface Started {
   readonly root: HTMLElement;
 }
 
+/** A stand-in for the shell that takes each line of the log. */
+export function shellTakingLines(): StandInShell {
+  const shell = new StandInShell();
+  shell.answer('log', () => null);
+  return shell;
+}
+
 /**
  * Starts the window's code, `start`, in a page of the test's own, on a stand-in for the shell
  * that answers the question for the ready update with `ready` and takes each line of the log.
@@ -362,9 +369,8 @@ export function startOnStandIn(
   start: (page: Window, root: HTMLElement) => void,
   ready: { version: string } | null = null,
 ): Started {
-  const shell = new StandInShell();
+  const shell = shellTakingLines();
   shell.answer('update_status', () => ready);
-  shell.answer('log', () => null);
   const { page, root } = testPage();
   start(page, root);
   return { shell, page, root };

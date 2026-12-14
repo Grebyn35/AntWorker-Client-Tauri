@@ -7,6 +7,13 @@ import type { formatDate } from '../../src/components';
 import type { StandInShell } from './shell';
 
 /**
+ * The bound of a test that imports the window's composition file within the test, which so reads
+ * the window's whole code, where a file's own imports are read before its tests start: such an
+ * import took more than vitest's 5 seconds on CI's macOS on Intel's chips.
+ */
+export const IMPORT_BOUND = { timeout: 30_000 };
+
+/**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
  * app in, on the stand-in for the shell that the test made, and gives the `formatDate` that it
  * draws the window with.

@@ -1,16 +1,9 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell, StandInShell } from '../../tests/window/shell';
-import { startListens, startTheWindow } from '../../tests/window/window';
+import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
 
 afterEach(removeStandInShell);
-
-/**
- * The bound of each test, each of which imports the window's composition file anew, and so reads
- * the window's whole code within the test: such an import took more than vitest's 5 seconds on
- * CI's macOS on Intel's chips, as the test of SHELL-010 in `logger.test.ts` says.
- */
-const BOUND = { timeout: 30_000 };
 
 /** A time whose date the region `SE` writes as `3 Dec 2026`, and no region as `Dec 3, 2026`. */
 const AT = new Date('2026-12-03T14:02:00Z');
@@ -20,8 +13,7 @@ const AT = new Date('2026-12-03T14:02:00Z');
  * leaves the start's read of the capabilities waiting, so that the start-up screen shows its spinner.
  */
 function shellOfTheWindow(): StandInShell {
-  const shell = new StandInShell();
-  shell.answer('log', () => null);
+  const shell = shellTakingLines();
   shell.answer('update_status', () => null);
   shell.replies('GET /v1/capabilities', { kind: 'waits' });
   return shell;
@@ -29,7 +21,7 @@ function shellOfTheWindow(): StandInShell {
 
 test(
   'shell_057_the_window_is_drawn_once_the_shell_has_answered_the_region_and_its_dates_follow_it',
-  BOUND,
+  IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow();
     let answerRegion: (region: string | null) => void = () => undefined;
@@ -49,7 +41,7 @@ test(
 
 test(
   'shell_057_where_the_shell_answers_no_region_the_window_s_dates_follow_its_language_alone',
-  BOUND,
+  IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow();
     shell.answer('region', () => null);
@@ -64,7 +56,7 @@ test(
 
 test(
   'shell_057_where_the_ask_for_the_region_fails_the_window_is_drawn_all_the_same_and_the_log_says_so',
-  BOUND,
+  IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow();
     shell.answer('region', () => 'SE');

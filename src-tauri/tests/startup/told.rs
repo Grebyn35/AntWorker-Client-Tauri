@@ -1,7 +1,7 @@
 //! What `startup`'s part of the shell tells the window of a refusal of a step that the account
 //! owes or of a feature that is off (STARTUP-020).
 
-use crate::support::{CREATE, RESET, create, refused, reset, signed_in, started, wait_for};
+use crate::support::{CREATE, RESET, create, next_message, refused, reset, signed_in, started};
 
 #[test]
 fn startup_020_a_step_that_the_account_owes_tells_the_window_so() {
@@ -19,9 +19,7 @@ fn startup_020_a_step_that_the_account_owes_tells_the_window_so() {
             .send(create("Acme"))
             .expect_err("the request ends as answered");
 
-        wait_for("the window is told that the account owes a step", || {
-            owed.try_recv().ok()
-        });
+        next_message(&owed, "step_owed");
         assert!(off.try_recv().is_err(), "{code}");
     }
 }
@@ -39,8 +37,6 @@ fn startup_020_a_feature_that_is_off_tells_the_window_so() {
         .send(reset())
         .expect_err("the request ends as answered");
 
-    wait_for("the window is told that a feature is off", || {
-        off.try_recv().ok()
-    });
+    next_message(&off, "feature_disabled");
     assert!(owed.try_recv().is_err());
 }

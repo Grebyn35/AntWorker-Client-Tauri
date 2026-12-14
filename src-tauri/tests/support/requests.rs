@@ -227,6 +227,15 @@ pub fn refused_undocumented(status: u16, code: &str) -> Reply {
     )
 }
 
+/// Two answers that end a read with a failure that is neither of the kind `answered` nor of the
+/// kind `no_answer`: a refusal of `request.internal_error`, and an answer of 202 with the body
+/// `{}`, which the copy documents for no read, so that only a test of what the client does with an
+/// answer that the contract doesn't document gives it (TEST-04).
+pub fn read_failures() -> [Reply; 2] {
+    let undocumented = Reply::undocumented(202, "application/json", b"{}".to_vec());
+    [refused(500, "request.internal_error"), undocumented]
+}
+
 /// The answer of the request of `operation`, as the window gets it, whose status is `status` and
 /// whose body is `body`.
 pub fn answer(operation: &str, status: u16, body: &Value) -> Result<Value, Value> {

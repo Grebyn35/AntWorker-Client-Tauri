@@ -1,9 +1,7 @@
 //! The bound of the bytes of a batch in which the shell sends what it holds (SHELL-048).
 
-use serde_json::{Map, Value, json};
-
 use crate::support::Started;
-use crate::support::telemetry::{LOGS, path, records, sending, sent};
+use crate::support::telemetry::{LOGS, path, records, send_long_line, sending, sent};
 
 /// The most bytes of a batch.
 const BOUND: usize = 1_048_576;
@@ -17,18 +15,6 @@ const CHARS: usize = 256;
 /// How many lines the window gives for the batches at the bound, fewer than the 512 that the shell
 /// holds (SHELL-046).
 const LINES: usize = 500;
-
-/// Sends the shell of `started` the window's line `window.long`, whose values hold as many
-/// characters as `lengths` gives, in its order.
-fn send_long_line(started: &Started, lengths: &[usize]) {
-    let values: Map<String, Value> = lengths
-        .iter()
-        .enumerate()
-        .map(|(at, length)| (format!("value_{at}"), json!("x".repeat(*length))))
-        .collect();
-    let line = json!({ "line": { "level": "info", "event": "window.long", "values": values } });
-    assert_eq!(started.command("log", line), Ok(Value::Null));
-}
 
 /// Sends the shell of `started` `count` lines of [`VALUES`] values of 1 character, and gives the
 /// bytes of the one batch, of the lines, that it sends once its wait has passed.

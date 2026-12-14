@@ -4,7 +4,7 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, REFRESH, ask_for_session, expired, refused, renewed, session, started,
+    CURRENT, REFRESH, ask_for_session, expired, read_failures, renewed, session, started,
     started_with_a_session, unauthenticated,
 };
 
@@ -58,8 +58,7 @@ fn startup_008_an_expired_token_is_refreshed_before_the_session_is_answered() {
 
 #[test]
 fn startup_008_a_read_that_failed_otherwise_fails_as_unread() {
-    let undocumented = Reply::undocumented(202, "application/json", b"{}".to_vec());
-    for reply in [refused(500, "request.internal_error"), undocumented] {
+    for reply in read_failures() {
         let started = started_with_a_session();
         started.api.reply(CURRENT, reply.clone());
 

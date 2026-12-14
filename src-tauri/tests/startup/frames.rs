@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply, TRACE_ID};
 
 use crate::support::{
-    FIRST, OPEN, SECOND, Started, opened, send_line, signed_in, started, wait_for,
+    FIRST, OPEN, SECOND, Started, next_message, opened, send_line, signed_in, started,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
@@ -21,11 +21,6 @@ fn streaming(events: &Events) -> (Started, std::sync::mpsc::Receiver<Value>) {
     signed_in(&started, "A1", "R1");
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
     (started, frames)
-}
-
-/// The next frame that the window gets.
-fn next_frame(frames: &std::sync::mpsc::Receiver<Value>) -> Value {
-    wait_for("a frame reaches the window", || frames.try_recv().ok())
 }
 
 /// The lines `stream.unreadable` of the log, once a line that the test gives after them is
@@ -71,17 +66,17 @@ fn startup_014_each_frame_goes_to_the_window_as_its_type_in_the_order_that_they_
     events.frame("stream.closed", None, &json!({ "reason": "shutdown" }));
 
     assert_eq!(
-        next_frame(&frames),
+        next_message(&frames, "frame"),
         json!({
             "event": "stream.opened",
             "data": opened(false, 25),
             "trace_id": TRACE_ID,
         })
     );
-    assert_eq!(next_frame(&frames), consent_frame(FIRST, true));
-    assert_eq!(next_frame(&frames), beat());
+    assert_eq!(next_message(&frames, "frame"), consent_frame(FIRST, true));
+    assert_eq!(next_message(&frames, "frame"), beat());
     assert_eq!(
-        next_frame(&frames),
+        next_message(&frames, "frame"),
         json!({ "event": "stream.closed", "data": { "reason": "shutdown" }, "trace_id": TRACE_ID })
     );
 }
@@ -102,8 +97,8 @@ fn startup_014_a_frame_reads_with_each_end_of_a_line_comments_and_its_data_on_se
             .as_bytes(),
     );
 
-    assert_eq!(next_frame(&frames), consent_frame(FIRST, true));
-    assert_eq!(next_frame(&frames), consent_frame(SECOND, false));
+    assert_eq!(next_message(&frames, "frame"), consent_frame(FIRST, true));
+    assert_eq!(next_message(&frames, "frame"), consent_frame(SECOND, false));
 }
 
 #[test]
@@ -117,7 +112,7 @@ fn startup_014_a_frame_with_no_data_or_whose_event_the_copy_doesnt_list_is_dropp
     events.raw(format!("event: telemetry_consent.updated\nid: {FIRST}\n\n").as_bytes());
     events.frame("stream.beat", None, &json!({}));
 
-    assert_eq!(next_frame(&frames), beat());
+    assert_eq!(next_message(&frames, "frame"), beat());
     assert_eq!(unreadable(&started).len(), 0);
 }
 
@@ -150,7 +145,7 @@ fn startup_014_a_frame_of_a_listed_event_that_doesnt_read_is_dropped_with_a_line
         events.raw(format!("event: telemetry_consent.updated\n{frame}").as_bytes());
         events.frame("stream.beat", None, &json!({}));
 
-        assert_eq!(next_frame(&frames), beat());
+        assert_eq!(next_message(&frames, "frame"), beat());
         let lines = unreadable(&started);
         let events: Vec<Value> = started
             .log_lines()
@@ -199,8 +194,8 @@ fn startup_014_a_line_of_the_bound_reads_and_one_past_it_doesnt() {
     );
     events.frame("stream.beat", None, &json!({}));
 
-    assert_eq!(next_frame(&frames), consent_frame(FIRST, true));
-    assert_eq!(next_frame(&frames), beat());
+    assert_eq!(next_message(&frames, "frame"), consent_frame(FIRST, true));
+    assert_eq!(next_message(&frames, "frame"), beat());
     assert_eq!(unreadable(&started).len(), 1);
 }
 
@@ -227,8 +222,8 @@ fn startup_014_the_id_of_a_frame_that_is_dropped_is_the_last_that_was_read() {
         );
         events.raw(frame.as_bytes());
         events.end();
-        next_frame(&frames);
-        next_frame(&frames);
+        next_message(&frames, "frame");
+        next_message(&frames, "frame");
         started
             .device
             .wait_until_shell_waits_for(Duration::from_secs(1));
@@ -270,7 +265,7 @@ fn startup_014_data_of_the_bound_reads_and_one_byte_past_it_doesnt() {
     );
     events.frame("stream.beat", None, &json!({}));
 
-    assert_eq!(next_frame(&frames), consent_frame(FIRST, true));
-    assert_eq!(next_frame(&frames), beat());
+    assert_eq!(next_message(&frames, "frame"), consent_frame(FIRST, true));
+    assert_eq!(next_message(&frames, "frame"), beat());
     assert_eq!(unreadable(&started).len(), 1);
 }

@@ -6,7 +6,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
-use crate::support::{NEWER_VERSION, Start, Started, newer, release, send_line, start, wait_for};
+use crate::support::{
+    NEWER_VERSION, Start, Started, newer, next_message, release, send_line, start, wait_for,
+};
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
 const PACKAGE: &[u8] = b"the package of a newer version";
@@ -141,7 +143,7 @@ fn shell_012_the_window_is_told_when_an_update_gets_ready() {
     started.updates.offer(started.newer(PACKAGE));
     started.device.pass_the_wait();
 
-    let message = wait_for("the shell tells the window", || messages.try_recv().ok());
+    let message = next_message(&messages, "update_ready");
     assert_eq!(message, json!({ "version": NEWER_VERSION }));
 }
 
@@ -171,7 +173,7 @@ fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downl
 
     started.device.pass_the_wait();
 
-    let message = wait_for("the shell tells the window", || messages.try_recv().ok());
+    let message = next_message(&messages, "update_ready");
     assert_eq!(message, json!({ "version": newest }));
     assert_eq!(started.updates.asked_for_package(), 2);
     assert_eq!(

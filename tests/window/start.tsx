@@ -4,7 +4,7 @@
 import type { Capabilities, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
 import { draw } from './draw';
-import { type Reply, type SessionReply, StandInShell } from './shell';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 
 /** Capabilities that the copy of the contract documents, with the feature `email` on. */
 export const capabilities: Capabilities = {
@@ -79,21 +79,19 @@ function Next() {
 
 /**
  * Draws the start, with what it draws once it has read them after it, on a stand-in for the shell
- * that gives the reads of the capabilities `replies`, and each ask for the session `sessions`, or
- * no session.
+ * that takes each line of the log, gives the reads of the capabilities `replies`, and each ask for
+ * the session `sessions`, or no session.
  */
 export function started(replies: Reply[], ...sessions: SessionReply[]) {
-  return startedOn(new StandInShell(), replies, sessions);
+  return startedOn(shellTakingLines(), replies, sessions);
 }
 
 /**
  * Draws the start as {@link started} does, with no session, on a stand-in for the shell that
- * takes each line of the log and refuses each command of `refused`, by its whole name, from before
- * the start's first drawing.
+ * refuses each command of `refused` too, by its whole name, from before the start's first drawing.
  */
 export function startedRefusing(refused: readonly string[], replies: Reply[]) {
-  const shell = new StandInShell();
-  shell.answer('log', () => null);
+  const shell = shellTakingLines();
   for (const command of refused) {
     shell.refuse(command);
   }

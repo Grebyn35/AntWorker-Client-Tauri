@@ -1,17 +1,36 @@
 //! When the shell asks whether the person consents to the sending of their telemetry
 //! (SHELL-049), and what it holds of a consent that `startup` tells it (SHELL-054).
 
-use serde_json::json;
+use std::sync::mpsc::Receiver;
+
+use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
-    consent_reads, path, read_capabilities, sending, taking, wait_for_try,
+    consent_reads, path, read_capabilities, refuse_batch, sending, taking,
 };
 use crate::support::{
-    CURRENT, FIRST, OPEN, SECOND, current, opened, refused, renew, session, signed_in, started,
-    started_with_a_session, wait_for,
+    CURRENT, FIRST, OPEN, SECOND, Started, current, next_message, opened, refused, renew, session,
+    signed_in, started, started_with_a_session, wait_for,
 };
+
+/// An app that keeps a session's tokens, whose stream the stand-in answers with `events`, and
+/// whose reads of the consent it answers with `replies`, the first of them held: the shell has
+/// asked for the consent, and the stream is open. It gives what the window gets of the frames, too.
+fn asking_with_a_stream(events: &Events, replies: Vec<Reply>) -> (Started, Receiver<Value>) {
+    let started = started_with_a_session();
+    started.api.reply(OPEN, Reply::events(events));
+    started.api.replies(CONSENT, replies);
+    taking(&started);
+    let frames = started.messages("frame");
+    read_capabilities(&started, Some(true));
+    wait_for("the shell asks for the consent", || {
+        (!consent_reads(&started).is_empty()).then_some(())
+    });
+    assert_eq!(started.api.wait_for_opens(1).len(), 1);
+    (started, frames)
+}
 
 #[test]
 fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
@@ -113,11 +132,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() 
 #[test]
 fn shell_049_new_tokens_ask_nothing_after_a_batch_is_refused_with_feature_disabled() {
     let started = sending();
-    started
-        .api
-        .reply(TRACES, refused(503, "request.feature_disabled"));
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for_try(&started, TRACES);
+    refuse_batch(&started, TRACES, refused(503, "request.feature_disabled"));
     renew(&started);
 
     read_capabilities(&started, Some(true));
@@ -159,24 +174,15 @@ fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothin
 
 #[test]
 fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_way() {
-    let started = started_with_a_session();
     let events = Events::new();
-    started.api.reply(OPEN, Reply::events(&events));
-    started.api.reply(CONSENT, consent(true).held());
-    taking(&started);
-    let frames = started.messages("frame");
-    read_capabilities(&started, Some(true));
-    wait_for("the shell asks for the consent", || {
-        (!consent_reads(&started).is_empty()).then_some(())
-    });
-    assert_eq!(started.api.wait_for_opens(1).len(), 1);
+    let (started, frames) = asking_with_a_stream(&events, vec![consent(true).held()]);
 
     events.frame(
         "telemetry_consent.updated",
         Some(FIRST),
         &json!({ "consented": false }),
     );
-    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
     started.api.release();
 
     // The answer that came after the frame tells the shell nothing: it sends nothing.
@@ -185,7 +191,7 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
         "given"
     );
     events.frame("stream.beat", None, &json!({}));
-    wait_for("the beat reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
     events.frame(
         "telemetry_consent.updated",
@@ -197,22 +203,12 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
 
 #[test]
 fn shell_054_a_consent_that_may_be_old_is_asked_again_and_the_answer_under_way_tells_nothing() {
-    let started = started_with_a_session();
     let events = Events::new();
-    started.api.reply(OPEN, Reply::events(&events));
-    started
-        .api
-        .replies(CONSENT, vec![consent(true).held(), consent(false)]);
-    taking(&started);
-    let frames = started.messages("frame");
-    read_capabilities(&started, Some(true));
-    wait_for("the shell asks for the consent", || {
-        (!consent_reads(&started).is_empty()).then_some(())
-    });
-    assert_eq!(started.api.wait_for_opens(1).len(), 1);
+    let replies = vec![consent(true).held(), consent(false)];
+    let (started, frames) = asking_with_a_stream(&events, replies);
 
     events.frame("stream.opened", None, &opened(true, 25));
-    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
     started.api.release();
 
     // The answer that came after the frame tells the shell nothing, and it asks again, whose

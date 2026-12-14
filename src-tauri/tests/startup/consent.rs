@@ -11,8 +11,8 @@ use crate::support::telemetry::{
     sent, taking,
 };
 use crate::support::{
-    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opened, opens, refused, send_line,
-    started_with_a_session, wait_for,
+    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, next_message, opened, opens,
+    read_failures, send_line, started_with_a_session, wait_for,
 };
 
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
@@ -50,8 +50,7 @@ fn startup_010_the_consent_is_withheld_where_it_is_false() {
 
 #[test]
 fn startup_010_a_read_that_ends_with_a_failure_is_unread() {
-    let undocumented = Reply::undocumented(202, "application/json", b"{}".to_vec());
-    for reply in [refused(500, "request.internal_error"), undocumented] {
+    for reply in read_failures() {
         let started = started_with_a_session();
 
         assert_eq!(answered(&started, reply), json!("unread"));
@@ -112,7 +111,7 @@ fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
     let frames = started.messages("frame");
 
     events.frame("stream.opened", None, &opened(true, 25));
-    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
 
     assert_eq!(
         consent_lines(&started, 2),
@@ -130,7 +129,7 @@ fn startup_017_a_stream_opened_whose_replay_wasnt_cut_short_tells_the_shell_noth
     let frames = started.messages("frame");
 
     events.frame("stream.opened", None, &opened(false, 25));
-    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
 
     // A consent that the shell knew nothing of would be asked for before what it holds is sent.
     send_line(&started, "after.frame");

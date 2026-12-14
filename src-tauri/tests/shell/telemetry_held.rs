@@ -4,13 +4,13 @@ use serde_json::Value;
 use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, batches, consent, events,
-    hold_lines, names, path, points, read_capabilities, records, sending, sent, sets_of_their_own,
-    spans, taking, text,
+    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events, hold_lines,
+    hold_refusal_of_batch, names, path, points, read_capabilities, records, sending, sent,
+    sets_of_their_own, spans, taking, text, wait_for_the_open, wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
-    send_line, session, signed_in, signed_out, start, started, started_with_a_session, wait_for,
+    send_line, session, signed_in, signed_out, start, started, started_with_a_session,
 };
 
 /// Sends `count` reads of the current session, each of which the stand-in answers with the session.
@@ -138,6 +138,9 @@ fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
         started.api.reply(CONSENT, consent(true));
         taking(&started);
         read_capabilities(&started, offered);
+        // The stream's open, which the read of the capabilities began, has ended before the
+        // capabilities offer the telemetry.
+        wait_for_the_open(&started);
         send_line(&started, "not.offered");
         read_capabilities(&started, Some(true));
         started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -266,34 +269,13 @@ fn shell_046_a_measure_of_a_set_that_is_held_is_held_while_1024_sets_are() {
 
 /// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of the
 /// spans with `refusal`. The window gives the line `during.refusal` while the batch is under way,
-/// and `after.refusal` once a read of the session carries no `traceparent`, which a try carries
-/// while the shell may send what it holds (SHELL-056): the shell gives the line and the span of
-/// that read after it has dealt with the refusal, too.
+/// and `after.refusal` once the shell has dealt with the refusal ([`wait_until_sending_ends`]),
+/// after the line and the span of the read of the session that shows it.
 fn refuse_the_spans(started: &Started, refusal: Reply) {
-    started.api.reply(TRACES, refusal.held());
-    started.device.pass_the_wait_of(SEND_EVERY);
-    wait_for("the stand-in takes the batch of the spans", || {
-        batches(started)
-            .iter()
-            .any(|batch| batch.path == path(TRACES))
-            .then_some(())
-    });
+    hold_refusal_of_batch(started, TRACES, refusal);
     send_line(started, "during.refusal");
     started.api.release();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-    wait_for("a read of the session that carries no traceparent", || {
-        started.send(current()).expect("the session is read");
-        let reads: Vec<_> = started
-            .api
-            .requests()
-            .into_iter()
-            .filter(|request| request.path == path(CURRENT))
-            .collect();
-        reads
-            .last()
-            .is_some_and(|read| read.header("traceparent").is_none())
-            .then_some(())
-    });
+    wait_until_sending_ends(started);
     send_line(started, "after.refusal");
     taking(started);
 }

@@ -457,6 +457,14 @@ pub fn send_line(started: &Started, event: &str) {
     assert_eq!(started.command("log", line), Ok(Value::Null));
 }
 
+/// Waits until `messages`, the messages of `name` that [`Started::messages`] takes, holds one that
+/// the shell sent, and gives the first that it holds.
+pub fn next_message(messages: &Receiver<Value>, name: &str) -> Value {
+    wait_for(&format!("the window gets the message {name}"), || {
+        messages.try_recv().ok()
+    })
+}
+
 /// Waits until `look` gives something, and gives it.
 ///
 /// # Panics

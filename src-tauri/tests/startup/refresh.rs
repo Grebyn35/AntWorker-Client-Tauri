@@ -6,9 +6,9 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, WORKSPACE, answered, app,
-    authorization_of_a_users_request, create, expired, invite, joined, kept, keys, plain,
-    refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent, signed_in,
-    signed_out_others, started, unauthenticated, wait_for, wait_until_kept,
+    authorization_of_a_users_request, create, expired, invite, joined, kept, keys, next_message,
+    plain, refreshed_by, refreshes, refusal, refused, renewed, send_aside, sent, signed_in,
+    signed_out_others, started, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -98,9 +98,7 @@ fn startup_006_a_refresh_refused_as_the_sessions_end_ends_the_session() {
 
         assert_eq!(ended, answered("request.access_token_expired"), "{code}");
         wait_until_kept(&started, None);
-        wait_for("the window is told that the session ended", || {
-            told.try_recv().ok()
-        });
+        next_message(&told, "session_ended");
         let line = started.wait_for_line("session.ended");
         assert_eq!(line["code"], code);
         // The request isn't sent again: the sign-in, the request and the refresh.
@@ -151,9 +149,7 @@ fn startup_007_unauthenticated_ends_the_session() {
 
     assert_eq!(ended, answered("request.unauthenticated"));
     wait_until_kept(&started, None);
-    wait_for("the window is told that the session ended", || {
-        told.try_recv().ok()
-    });
+    next_message(&told, "session_ended");
     let line = started.wait_for_line("session.ended");
     assert_eq!(line["level"], "info");
     assert_eq!(line["code"], "request.unauthenticated");

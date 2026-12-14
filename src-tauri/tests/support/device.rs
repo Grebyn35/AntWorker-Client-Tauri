@@ -352,17 +352,6 @@ impl TestDevice {
         ends.send(()).expect("the shell still waits");
     }
 
-    /// Ends the wait that the shell began last, of those that it is in.
-    ///
-    /// # Panics
-    ///
-    /// Panics as [`Self::pass_the_wait`] does.
-    pub fn pass_the_last_wait(&self) {
-        let last = self.live_waits().waits.pop();
-        let (_, ends) = last.expect("the shell is in a wait");
-        ends.send(()).expect("the shell still waits");
-    }
-
     /// Makes each install from here on fail.
     pub fn fail_installs(&self) {
         self.state().install_fails = true;

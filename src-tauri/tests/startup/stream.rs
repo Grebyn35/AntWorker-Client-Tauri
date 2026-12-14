@@ -7,8 +7,8 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::CAPABILITIES;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, opened, opens, plain,
-    refused, renew, renewed, seconds, signed_in, started, wait_for, wait_until_kept,
+    FIRST, OPEN, REFRESH, SECOND, SIGN_OUT, STREAM_FIRST_FRAME_WAIT, expired, next_message, opened,
+    opens, plain, refused, renew, renewed, seconds, signed_in, started, wait_for, wait_until_kept,
 };
 
 /// A stream that has ended once it sent `stream.opened`.
@@ -88,7 +88,7 @@ fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_nam
         Some(FIRST),
         &json!({ "consented": true }),
     );
-    wait_for("the frame reaches the window", || frames.try_recv().ok());
+    next_message(&frames, "frame");
 
     started.send(plain(SIGN_OUT)).expect("the person signs out");
     wait_until_kept(&started, None);

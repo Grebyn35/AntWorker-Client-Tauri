@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, REFRESH, RESET, answered, create, expired, joined, plain, refreshes, refusal, refused,
-    refused_undocumented, renewed, reset, send_aside, signed_in, signed_in_again, started,
-    wait_for, workspace,
+    CREATE, REFRESH, RESET, answered, create, expired, joined, next_message, plain, refreshes,
+    refusal, refused, refused_undocumented, renewed, reset, send_aside, signed_in, signed_in_again,
+    started, workspace,
 };
 
 /// The request of the proof of the email address, which documents `request.feature_disabled`
@@ -95,9 +95,7 @@ fn shell_055_a_try_that_carried_another_access_token_than_the_one_kept_ends_as_a
         joined("the request ends", ending),
         answered("request.email_unverified")
     );
-    wait_for("the window is told that the account owes a step", || {
-        owed.try_recv().ok()
-    });
+    next_message(&owed, "step_owed");
     // The two sign-ins and the one try of the request, which isn't sent again.
     assert_eq!(started.api.requests().len(), 3);
 }
@@ -123,9 +121,7 @@ fn shell_055_a_try_that_carried_none_while_a_token_is_kept_ends_as_answered() {
         joined("the request ends", ending),
         answered("request.feature_disabled")
     );
-    wait_for("the window is told that a feature is off", || {
-        off.try_recv().ok()
-    });
+    next_message(&off, "feature_disabled");
     // The one try of the request, which isn't sent again, and the sign-in.
     assert_eq!(started.api.requests().len(), 2);
 }
@@ -163,9 +159,7 @@ fn shell_055_the_request_sent_again_after_a_refresh_tells_startup_and_ends_as_an
 
         assert_eq!(ended, answered(case.code), "{}", case.code);
         assert_eq!(refreshes(&started).len(), 1, "{}", case.code);
-        wait_for("the window is told of the refusal", || {
-            messages.try_recv().ok()
-        });
+        next_message(&messages, case.message);
     }
 }
 

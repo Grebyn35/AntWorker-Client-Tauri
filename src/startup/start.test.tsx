@@ -250,7 +250,6 @@ test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_lo
 
 test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_undrawn_is_a_line_of_the_log', async () => {
   const { shell } = started([read()]);
-  shell.answer('log', () => null);
   await screen.findByText('Email is on');
   shell.refuse('plugin:event|unlisten');
 
