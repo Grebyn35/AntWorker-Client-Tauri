@@ -1,5 +1,6 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! the time that the test moves it to and whose waits the test ends, a generator of random numbers
+//! the time that the test moves it to and whose waits the test ends, a standard output whose writes
+//! fail or panic where the test makes them, a generator of random numbers
 //! that gives the number that the test gives, and the system's bytes but where the test makes it
 //! fail, an installer that installs nothing and records what
 //! it was given, a setting of how dates and numbers are written that the test gives, a store of
@@ -60,6 +61,13 @@ const DEVICE_STORE: &str = "device.json";
 /// The name that the system gives the computer, until a test sets another.
 pub const DEVICE_NAME: &str = "Ada's laptop";
 
+/// The message of the panic of a write to the standard output that
+/// [`TestDevice::panic_next_print`] makes panic, a text of the code's own (SHELL-008).
+pub const PRINT_PANIC: &str = "the stand-in device panicked in a print";
+
+/// The file of the stand-in device, which the place of the panic of such a write names.
+pub const DEVICE_FILE: &str = file!();
+
 /// The failure that a test makes of an install, of a print, of the read of whether an installer
 /// put the app on the device, of the read of the setting of how dates and numbers are written,
 /// of a call of the store of secrets, of the read of the device's name, or of the generator of
@@ -103,6 +111,8 @@ struct State {
     install_fails: bool,
     /// How many of the next writes to the standard output fail.
     prints_to_fail: usize,
+    /// Whether the next write to the standard output panics.
+    print_panics: bool,
     restarts: usize,
     /// The setting of how dates and numbers are written, as the system would name it.
     region_setting: Option<String>,
@@ -206,6 +216,13 @@ impl TestDevice {
         self.state().prints_to_fail = 1;
     }
 
+    /// Makes the next write to the standard output panic, with [`PRINT_PANIC`], on the thread that
+    /// writes it, and the writes after it take their lines, so that a line that is written after
+    /// the panic shows.
+    pub fn panic_next_print(&self) {
+        self.state().print_panics = true;
+    }
+
     /// Makes the number that the generator of random numbers gives `number`, or none, where it
     /// fails. It is 0 until a test sets it.
     pub fn set_random(&self, number: Option<u32>) {
@@ -252,6 +269,12 @@ impl Device for TestDevice {
 
     fn print(&self, line: &str) -> Result<(), FailureKind> {
         let mut state = self.state();
+        if state.print_panics {
+            state.print_panics = false;
+            // The lock is left before the panic, which then poisons none.
+            drop(state);
+            std::panic::panic_any(PRINT_PANIC);
+        }
         if state.prints_to_fail > 0 {
             state.prints_to_fail -= 1;
             return Err(FailureKind::of(&TestFailure));

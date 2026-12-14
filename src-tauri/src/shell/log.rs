@@ -9,7 +9,7 @@
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::panic;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
@@ -252,8 +252,8 @@ pub fn cut(value: &str) -> &str {
 
 /// Makes every panic of the process a line of `log`, with the place in the code that panicked,
 /// and its message where that is a text of the code's own, before the process's earlier handling
-/// of a panic runs, but a panic on the writer's own thread, whose line the writer doesn't write
-/// (SHELL-008).
+/// of a panic runs, but on the writer's own thread, where the writer writes the line once it has
+/// caught the panic of its write to the standard output (SHELL-008).
 pub fn record_panics(log: Arc<Log>) {
     /// Held while the process's handling of a panic is changed, so that two apps that start at
     /// once in one process, as in its tests, each keep the other's handling. It holds no value,
@@ -273,7 +273,7 @@ pub fn record_panics(log: Arc<Log>) {
             .unwrap_or_default();
         log.error("shell.panicked", &[("at", &at), ("message", message)]);
         // The handling of a panic after this may end the process, so the line is written first,
-        // also on a thread of the async runtime (CODE-07).
+        // on a thread of the async runtime too (CODE-07), and on any but the writer's own.
         log.flush();
         earlier(panic);
     }));
@@ -348,10 +348,13 @@ impl Writer {
         self.print(&line_of(now, Level::Error, "shell", event, values));
     }
 
-    /// Writes `line` to the standard output, and no further line once one write has failed.
+    /// Writes `line` to the standard output, and no further line once one write has failed or
+    /// panicked: a panic is caught, and the writer goes on with the lines that it holds, the line
+    /// of that panic among them, with no further call of the device's print (SHELL-008).
     fn print(&mut self, line: &str) {
-        if self.prints && self.device.print(line).is_err() {
-            self.prints = false;
+        if self.prints {
+            let printed = panic::catch_unwind(AssertUnwindSafe(|| self.device.print(line)));
+            self.prints = matches!(printed, Ok(Ok(())));
         }
     }
 }

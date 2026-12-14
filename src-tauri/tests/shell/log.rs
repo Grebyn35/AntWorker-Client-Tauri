@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Start, Started, build_with_updater, quiet, send_line, start, start_alone, wait_for,
-    wait_for_start,
+    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, quiet, send_line, start,
+    start_alone, wait_for, wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -185,6 +185,49 @@ fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_fi
         ["app.started", "update.off"],
         "no line came to the standard output once a write to it failed"
     );
+}
+
+/// An app started alone, whose next write to the standard output, on the log's writer's own
+/// thread, panics, once the log has its two lines of the start, and once it was given the lines
+/// `window.first` and `window.second` after them.
+fn a_print_panicked() -> Started {
+    let started = start_alone(quiet());
+    wait_for_start(&started);
+    started.device.panic_next_print();
+
+    send_line(&started, "window.first");
+    send_line(&started, "window.second");
+    started
+}
+
+#[test]
+fn shell_005_once_a_write_to_the_standard_output_panicked_it_takes_no_more_lines_and_the_file_takes_them()
+ {
+    let started = a_print_panicked();
+
+    started.wait_for_line("window.second");
+    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
+    assert_eq!(
+        events_printed(&started, 2),
+        ["app.started", "update.off"],
+        "no line came to the standard output once a write to it panicked"
+    );
+}
+
+#[test]
+fn shell_008_a_panic_on_the_log_writers_own_thread_is_a_line_with_its_place_and_its_own_message() {
+    let started = a_print_panicked();
+
+    let line = started.wait_for_line("shell.panicked");
+
+    assert_eq!(line["level"], "error");
+    assert!(
+        line["at"]
+            .as_str()
+            .is_some_and(|at| at.starts_with(&format!("{DEVICE_FILE}:"))),
+        "the line names the stand-in device's print: {line}"
+    );
+    assert_eq!(line["message"], PRINT_PANIC);
 }
 
 #[test]
