@@ -1,7 +1,8 @@
 //! What the shell tests of the stream share: its operation, the IDs of two frames, the payload of
-//! its `stream.opened`, an app whose stream sends what the test sends, an app signed in whose opens
-//! of it the stand-in answers with the test's replies, and the opens of it that the stand-in took,
-//! also once the shell's wait of a second before it opens the stream again has passed.
+//! its `stream.opened`, two streams that have sent frames, an app whose stream sends what the test
+//! sends, an app signed in whose opens of it the stand-in answers with the test's replies, one that
+//! signed out and in again while the stand-in held an open, and the opens of it that the stand-in
+//! took, also once the shell's wait of a second before it opens the stream again has passed.
 
 use std::sync::mpsc::Receiver;
 
@@ -9,7 +10,9 @@ use serde_json::{Value, json};
 pub use test_support::OPEN;
 use test_support::{Events, Reply};
 
-use super::{Started, seconds, signed_in, started, started_with_a_session};
+use super::{
+    Started, seconds, signed_in, signed_out, started, started_with_a_session, wait_until_kept,
+};
 
 /// The ID of a frame.
 pub const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
@@ -21,6 +24,50 @@ pub const SECOND: &str = "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
 /// stream beats every `heartbeat_seconds`.
 pub fn opened(truncated: bool, heartbeat_seconds: u64) -> Value {
     json!({ "truncated": truncated, "heartbeat_seconds": heartbeat_seconds })
+}
+
+/// A stream that has sent `stream.opened`, with a heartbeat of 25 seconds.
+pub fn opened_stream() -> Events {
+    let events = Events::new();
+    events.frame("stream.opened", None, &opened(false, 25));
+    events
+}
+
+/// A stream that has sent `stream.opened`, then the frame `telemetry_consent.updated` whose ID is
+/// [`FIRST`].
+pub fn told_of_the_consent() -> Events {
+    let events = opened_stream();
+    events.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    events
+}
+
+/// An app that [`signed_in_with_opens`] gives, whose first stream sent what [`told_of_the_consent`]
+/// gives and ended, and whose second open, which names [`FIRST`], the stand-in holds, with `second`
+/// as its answer, once the shell signed out, and then in again with the tokens `A2` and `R2`,
+/// while the stand-in held it.
+///
+/// # Panics
+///
+/// Panics where the second open names no [`FIRST`], and as [`opens`] does.
+pub fn signed_out_and_in_during_an_open(second: Reply) -> Started {
+    let first = told_of_the_consent();
+    first.end();
+    let started = signed_in_with_opens(vec![Reply::events(&first), second.held()]);
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started.device.pass_the_wait_of(seconds(1));
+    assert_eq!(
+        opens(&started, 2)[1],
+        (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
+    );
+
+    signed_out(&started);
+    wait_until_kept(&started, None);
+    signed_in(&started, "A2", "R2");
+    started
 }
 
 /// An app that has started, whose store of secrets holds the session's tokens `A0` and `R0`, and

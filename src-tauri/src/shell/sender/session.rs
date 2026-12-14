@@ -65,19 +65,21 @@ pub struct TimeLeft {
     pub at: SystemTime,
 }
 
-/// The tokens that the sender keeps, where it keeps any, how many times they changed, which is the
-/// number of the [`Stamp`] of the tokens that it keeps, and the time that their access token has
-/// left, where an answer gave it.
+/// The tokens that the sender keeps, where it keeps any, how many times they changed, and how many
+/// of those changes left it with no tokens, which the [`Stamp`] of the tokens that it keeps holds,
+/// and the time that their access token has left, where an answer gave it.
 #[derive(Default)]
 struct Kept {
     tokens: Option<Tokens>,
     changes: u64,
+    nones: u64,
     left: Option<TimeLeft>,
 }
 
 impl Kept {
     /// Keeps `tokens`, or none, as a change of their own, with no time left.
     fn change(&mut self, tokens: Option<Tokens>) {
+        self.nones += u64::from(tokens.is_none());
         self.tokens = tokens;
         self.changes += 1;
         self.left = None;
@@ -85,7 +87,10 @@ impl Kept {
 
     /// The stamp of the tokens that are kept, where any are.
     fn stamp(&self) -> Option<Stamp> {
-        self.tokens.as_ref().map(|_| Stamp(self.changes))
+        self.tokens.as_ref().map(|_| Stamp {
+            change: self.changes,
+            nones: self.nones,
+        })
     }
 }
 
@@ -160,7 +165,7 @@ impl Session {
     }
 
     /// What tells of the stamp of the tokens that are kept, where any are, at each change of them,
-    /// from its value now on.
+    /// from its value now on: the newest stamp alone ([`Stamp::kept_none_since`]).
     pub fn stamps(&self) -> watch::Receiver<Option<Stamp>> {
         self.stamps.subscribe()
     }

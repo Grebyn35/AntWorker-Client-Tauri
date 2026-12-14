@@ -10,7 +10,21 @@ use super::sender::SendFailure;
 /// The session's tokens at one change of them, which the sender gives each change, so that the
 /// tokens that a try carried and those that the sender keeps are compared without a token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Stamp(pub(super) u64);
+pub struct Stamp {
+    /// How many times the tokens had changed, with this change, which tells it from each other.
+    pub(super) change: u64,
+    /// How many of those changes left the sender with no tokens.
+    pub(super) nones: u64,
+}
+
+impl Stamp {
+    /// Whether the sender kept no tokens at a time between the tokens of `earlier` and these,
+    /// which tells tokens that came after a time with none from tokens that replaced others with
+    /// no time between, as a refresh's do, where only the newest stamp is read (STARTUP-013).
+    pub const fn kept_none_since(self, earlier: Self) -> bool {
+        self.nones != earlier.nones
+    }
+}
 
 /// A general refusal that the sender asks for an answer to (SHELL-044, SHELL-045).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

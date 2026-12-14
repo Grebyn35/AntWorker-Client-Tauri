@@ -37,6 +37,6 @@ pub use session::{
     timed, unauthenticated, wait_until_kept,
 };
 pub use stream::{
-    FIRST, OPEN, SECOND, opened, opened_again_after_a_second, opens, signed_in_with_opens,
-    with_a_stream,
+    FIRST, OPEN, SECOND, opened, opened_again_after_a_second, opened_stream, opens,
+    signed_in_with_opens, signed_out_and_in_during_an_open, told_of_the_consent, with_a_stream,
 };

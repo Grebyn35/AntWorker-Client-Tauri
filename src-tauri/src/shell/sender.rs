@@ -259,7 +259,8 @@ impl Sender {
     }
 
     /// What tells of the stamp of the session's tokens that the sender keeps, where it keeps any,
-    /// at each change of them, from its value now on.
+    /// at each change of them, from its value now on: the newest stamp alone
+    /// ([`Stamp::kept_none_since`]).
     pub fn tokens(&self) -> tokio::sync::watch::Receiver<Option<Stamp>> {
         self.session.stamps()
     }

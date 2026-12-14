@@ -121,7 +121,8 @@ pub async fn open_stream<R: Runtime>(
 }
 
 /// What tells of the stamp of the session's tokens that the app's sender keeps, where it keeps
-/// any, at each change of them, from its value now on.
+/// any, at each change of them, from its value now on: the newest stamp alone
+/// ([`Stamp::kept_none_since`]).
 pub fn tokens<R: Runtime>(app: &AppHandle<R>) -> watch::Receiver<Option<Stamp>> {
     app.state::<Sender>().tokens()
 }

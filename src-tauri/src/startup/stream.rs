@@ -52,7 +52,8 @@ enum Came {
     Next(Next),
     /// The wait for a frame passed.
     Quiet,
-    /// The sender keeps no tokens.
+    /// The sender kept no tokens at a time since those with which the area sent the open
+    /// ([`kept_none_since`]).
     NoTokens,
     /// The sender is gone, as the app ends.
     Gone,
@@ -60,7 +61,7 @@ enum Came {
 
 /// Holds the stream of the app `app` open while the sender keeps a session's tokens, for as long
 /// as the app runs (STARTUP-013), and opens it again after each end after the wait of
-/// [`reopen_wait`] (STARTUP-015), which ends where the sender keeps no tokens meanwhile
+/// [`reopen_wait`] (STARTUP-015), which ends where the sender kept no tokens meanwhile
 /// (STARTUP-013), or, after a refusal of [`OWES_A_STEP`], once the tokens change or the account
 /// owes no step, after the wait of [`reopen_wait`] where the open ended so with the same tokens
 /// before, unless the tokens change meanwhile (STARTUP-016). Each wait is through the app's device
@@ -73,24 +74,33 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
     // The tokens with which opens in a row ended as answered for a step that the account owes,
     // and how many.
     let mut owed: (Option<Stamp>, u32) = (None, 0);
+    // The tokens of the pass before, where the sender kept any then.
+    let mut before: Option<Stamp> = None;
     loop {
         let kept = *tokens.borrow_and_update();
-        if kept.is_none() {
+        // Where the sender keeps no tokens, or kept none since the pass before, as where a
+        // sign-out and new tokens both came before this pass, the last frame's `id` goes, and so
+        // does the row of opens that failed (STARTUP-013).
+        if before.is_none_or(|before| none_since(before, kept)) {
             last_id = None;
             failed = 0;
+        }
+        before = kept;
+        let Some(stamp) = kept else {
             if tokens.changed().await.is_err() {
                 return;
             }
             continue;
-        }
+        };
         let ended = match shell::open_stream(&app, last_id.as_deref()).await {
-            Ok(stream) => Ended::Held(hold(&app, stream, &mut last_id, &mut tokens).await),
+            Ok(stream) => Ended::Held(hold(&app, stream, stamp, &mut last_id, &mut tokens).await),
             Err(SendFailure::Answered { code }) if OWES_A_STEP.contains(&code) => Ended::OwesAStep,
             Err(_) => Ended::Failed,
         };
-        // Where the sender keeps no tokens by then, as after a sign-out or a refusal that ended the
-        // session, the next pass drops the last frame's `id` and waits for tokens.
-        if tokens.borrow().is_none() {
+        // Where the sender kept no tokens since this pass, as after a sign-out or a refusal that
+        // ended the session, the next pass drops the last frame's `id`, and waits for tokens where
+        // it keeps none.
+        if none_since(stamp, *tokens.borrow()) {
             continue;
         }
         if !matches!(ended, Ended::OwesAStep) {
@@ -137,18 +147,29 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
                 reopen_wait(failed)
             }
         };
-        if !waited(shell::wait(&app, wait), kept_none(&mut tokens)).await {
+        if !waited(shell::wait(&app, wait), kept_none_since(&mut tokens, stamp)).await {
             return;
         }
     }
 }
 
-/// Completes once the sender keeps no tokens, as `tokens` tells, and fails once what tells of them
-/// is gone, as the app ends.
-async fn kept_none(
+/// Whether the sender kept no tokens at a time since it kept those of `stamp`, where it keeps
+/// those of `now`, or none.
+fn none_since(stamp: Stamp, now: Option<Stamp>) -> bool {
+    now.is_none_or(|now| now.kept_none_since(stamp))
+}
+
+/// Completes once the sender has kept no tokens at a time since it kept those of `stamp`, as
+/// `tokens` tells, also where it keeps tokens again by then, and fails once what tells of them is
+/// gone, as the app ends.
+async fn kept_none_since(
     tokens: &mut watch::Receiver<Option<Stamp>>,
+    stamp: Stamp,
 ) -> Result<(), watch::error::RecvError> {
-    tokens.wait_for(Option::is_none).await.map(drop)
+    tokens
+        .wait_for(|now| none_since(stamp, *now))
+        .await
+        .map(drop)
 }
 
 /// The wait before the area opens the stream again after `failed` opens in a row that ended
@@ -169,16 +190,17 @@ fn quiet_after(heartbeat_seconds: Option<u64>) -> Duration {
     }
 }
 
-/// Reads `stream` of the app `app` until it ends, until [`Stream::next`] has given nothing for the
-/// wait of [`quiet_after`], or until the sender keeps no tokens, and says whether it read its
-/// `stream.opened`. Each frame that reads goes to the window as the message [`FRAME`], one of
-/// `telemetry_consent.updated` tells the shell of the consent, and so does one of `stream.opened`
-/// that says that its replay was cut short (STARTUP-017), and one that doesn't read is the line
-/// `stream.unreadable` (STARTUP-014). `last_id` is the last frame's `id` from
-/// then on.
+/// Reads `stream` of the app `app`, opened with the tokens of `stamp`, until it ends, until
+/// [`Stream::next`] has given nothing for the wait of [`quiet_after`], or until the sender has kept
+/// no tokens since those, and says whether it read its `stream.opened`. Each frame that reads goes
+/// to the window as the message [`FRAME`], one of `telemetry_consent.updated` tells the shell of
+/// the consent, and so does one of `stream.opened` that says that its replay was cut short
+/// (STARTUP-017), and one that doesn't read is the line `stream.unreadable` (STARTUP-014).
+/// `last_id` is the last frame's `id` from then on.
 async fn hold<R: Runtime>(
     app: &AppHandle<R>,
     mut stream: Stream,
+    stamp: Stamp,
     last_id: &mut Option<String>,
     tokens: &mut watch::Receiver<Option<Stamp>>,
 ) -> bool {
@@ -186,7 +208,7 @@ async fn hold<R: Runtime>(
     let mut opened = false;
     loop {
         let quiet = shell::wait(app, quiet_after(heartbeat_seconds));
-        let came = first(stream.next(), quiet, kept_none(tokens)).await;
+        let came = first(stream.next(), quiet, kept_none_since(tokens, stamp)).await;
         *last_id = stream.last_id().map(str::to_owned);
         match came {
             Came::Next(Next::Frame(frame)) => {
@@ -217,8 +239,9 @@ async fn hold<R: Runtime>(
     }
 }
 
-/// What comes first of `next`, `quiet` and `no_tokens`, which completes once the sender keeps no
-/// tokens and fails once it is gone.
+/// What comes first of `next`, `quiet` and `no_tokens`, which completes once the sender has kept
+/// no tokens since the open and fails once it is gone. Where `no_tokens` has come, it comes first,
+/// so that no frame is read once the area has read that (STARTUP-013).
 async fn first<E>(
     next: impl Future<Output = Next>,
     quiet: impl Future<Output = ()>,
@@ -226,11 +249,11 @@ async fn first<E>(
 ) -> Came {
     let (mut next, mut quiet, mut no_tokens) = (pin!(next), pin!(quiet), pin!(no_tokens));
     poll_fn(|context| {
-        if let Poll::Ready(read) = next.as_mut().poll(context) {
-            return Poll::Ready(Came::Next(read));
-        }
         if let Poll::Ready(none) = no_tokens.as_mut().poll(context) {
             return Poll::Ready(none.map_or(Came::Gone, |()| Came::NoTokens));
+        }
+        if let Poll::Ready(read) = next.as_mut().poll(context) {
+            return Poll::Ready(Came::Next(read));
         }
         quiet.as_mut().poll(context).map(|()| Came::Quiet)
     })

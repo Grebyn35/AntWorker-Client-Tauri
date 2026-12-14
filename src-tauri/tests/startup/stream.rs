@@ -8,17 +8,10 @@ use test_support::{Events, Reply};
 use crate::support::telemetry::read_capabilities;
 use crate::support::{
     FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, lines_so_far,
-    next_message, opened, opened_again_after_a_second, opens, refreshed_by, refused, renew,
-    renewed, seconds, signed_in, signed_in_with_opens, signed_out, started, wait_for,
-    wait_until_kept,
+    next_message, opened, opened_again_after_a_second, opened_stream, opens, refreshed_by, refused,
+    renew, renewed, seconds, signed_in, signed_in_with_opens, signed_out,
+    signed_out_and_in_during_an_open, started, told_of_the_consent, wait_for, wait_until_kept,
 };
-
-/// A stream that has sent `stream.opened`, with a heartbeat of 25 seconds.
-fn opened_stream() -> Events {
-    let events = Events::new();
-    events.frame("stream.opened", None, &opened(false, 25));
-    events
-}
 
 /// A stream that has ended once it sent `stream.opened`.
 fn opened_and_ended() -> Events {
@@ -31,18 +24,6 @@ fn opened_and_ended() -> Events {
 fn ended() -> Events {
     let events = Events::new();
     events.end();
-    events
-}
-
-/// A stream that has sent `stream.opened`, then the frame `telemetry_consent.updated` whose ID is
-/// [`FIRST`].
-fn told_of_the_consent() -> Events {
-    let events = opened_stream();
-    events.frame(
-        "telemetry_consent.updated",
-        Some(FIRST),
-        &json!({ "consented": true }),
-    );
     events
 }
 
@@ -166,6 +147,32 @@ fn startup_013_once_the_shell_keeps_no_tokens_during_the_wait_to_open_again_the_
     signed_in(&started, "A2", "R2");
 
     assert_eq!(opens(&started, 2)[1], (Some("Bearer A2".to_owned()), None));
+}
+
+#[test]
+fn startup_013_a_sign_out_and_new_tokens_during_an_open_have_its_stream_closed_unread_and_the_next_open_name_no_id()
+ {
+    let second = opened_stream();
+    second.frame(
+        "telemetry_consent.updated",
+        Some(SECOND),
+        &json!({ "consented": true }),
+    );
+    let started = signed_out_and_in_during_an_open(Reply::events(&second));
+    let frames = started.messages("frame");
+
+    started.api.release();
+
+    assert_eq!(opens(&started, 3)[2], (Some("Bearer A2".to_owned()), None));
+    assert!(
+        frames.try_recv().is_err(),
+        "no frame of the stream of the open before came"
+    );
+    assert_eq!(
+        started.device.waits_begun(seconds(1)),
+        1,
+        "the next open came with no wait"
+    );
 }
 
 #[test]
@@ -325,6 +332,28 @@ fn startup_015_opens_that_end_otherwise_wait_twice_as_long_each_time_up_to_64_se
     opened_after_each_wait(&started, &[1, 2, 4, 8, 16, 32, 64, 64]);
 
     assert_eq!(opens(&started, 9).len(), 9);
+}
+
+#[test]
+fn startup_015_a_time_with_no_tokens_ends_the_row_of_opens_that_ended_otherwise() {
+    let started = signed_in_with_opens(vec![
+        Reply::events(&ended()),
+        Reply::events(&ended()),
+        Reply::events(&Events::new()),
+        Reply::events(&ended()),
+    ]);
+    // Two opens that ended otherwise wait 1 second and then 2, and the third stream stays open.
+    opened_after_each_wait(&started, &[1, 2]);
+    opens(&started, 3);
+
+    signed_out(&started);
+    wait_until_kept(&started, None);
+    signed_in(&started, "A2", "R2");
+
+    // The open with the new tokens ended otherwise, and is the first of a row.
+    started.device.wait_until_shell_waits_for(seconds(1));
+    assert_eq!(started.api.opens().len(), 4);
+    assert_eq!(started.device.waits_begun(seconds(1)), 2);
 }
 
 #[test]

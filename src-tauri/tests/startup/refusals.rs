@@ -9,7 +9,7 @@ use test_support::{Events, Reply};
 use crate::support::{
     ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message,
     opened_again_after_a_second, opens, refused, seconds, session, session_with, signed_in,
-    signed_in_with_opens, unauthenticated, wait_until_kept,
+    signed_in_with_opens, signed_out_and_in_during_an_open, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -208,6 +208,21 @@ fn startup_016_an_open_that_fails_otherwise_opens_again_after_the_wait() {
 
         assert_eq!(opened_again_after_a_second(&started).len(), 2);
     }
+}
+
+#[test]
+fn startup_016_an_open_that_fails_after_a_sign_out_and_new_tokens_opens_the_next_at_once_with_no_id()
+ {
+    let started = signed_out_and_in_during_an_open(refused(409, "realtime.too_many_streams"));
+
+    started.api.release();
+
+    assert_eq!(opens(&started, 3)[2], (Some("Bearer A2".to_owned()), None));
+    assert_eq!(
+        started.device.waits_begun(seconds(1)),
+        1,
+        "the next open came with no wait"
+    );
 }
 
 #[test]
