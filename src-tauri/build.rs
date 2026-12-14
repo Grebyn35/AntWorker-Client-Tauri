@@ -36,10 +36,12 @@ fn main() {
     }
 }
 
-/// Fails, with why, where a file of settings of the system that the build is for, which Tauri's
-/// build merges into `tauri.conf.json`, stands beside it, as `tauri.<system>.conf.json`,
-/// `tauri.<system>.conf.json5` or `Tauri.<system>.toml`, of the system that Cargo gives in
-/// `CARGO_CFG_TARGET_OS`, since the check doesn't read it, and otherwise where
+/// Fails, with why, where a file of settings of the system that the build is for stands beside
+/// `tauri.conf.json`, as `tauri.<system>.conf.json`, `tauri.<system>.conf.json5` or
+/// `Tauri.<system>.toml`, of the system that Cargo gives in `CARGO_CFG_TARGET_OS`, which Tauri's
+/// build merges into it where the features of Tauri's crates read that form, and the check
+/// doesn't read. It watches none of those files, since Cargo runs a build script that watches a
+/// file that doesn't exist again on every build. Otherwise it fails where
 /// [`address::check_settings`] fails on the build's settings, which it reads: `tauri.conf.json`,
 /// with `TAURI_CONFIG`, where Cargo's environment has it, and the profile that Cargo gives in
 /// `PROFILE`.
@@ -61,7 +63,7 @@ fn api_address() -> Result<(), String> {
         .find(|name| std::path::Path::new(name).exists());
     if let Some(found) = found {
         return Err(format!(
-            "{found} holds settings of one system, which Tauri's build merges into the build's, and the check of the API's address doesn't read"
+            "{found} holds settings of one system, which Tauri's build merges into the build's where the features of Tauri's crates read that form, and the check of the API's address doesn't read"
         ));
     }
     #[expect(

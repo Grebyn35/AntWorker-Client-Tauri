@@ -131,20 +131,20 @@ impl Log {
         self.write(Level::Info, "shell", event, values);
     }
 
-    /// Writes a line that says that `event` failed in a way that the app makes good by itself
-    /// (CODE-21).
+    /// Writes a line that says that `event` happened, with `values`, at `warn`, of whose lines
+    /// CODE-21 says.
     pub fn warn(&self, event: &str, values: &[(&str, &str)]) {
         self.write(Level::Warn, "shell", event, values);
     }
 
-    /// Writes a line that says that `event` failed in a way that the app doesn't make good by
-    /// itself, or that `event` is a defect (CODE-21).
+    /// Writes a line that says that `event` happened, with `values`, at `error`, of whose lines
+    /// CODE-21 says.
     pub fn error(&self, event: &str, values: &[(&str, &str)]) {
         self.write(Level::Error, "shell", event, values);
     }
 
     /// Returns once every line that was given before this call is written, or the writer has
-    /// ended.
+    /// ended, and at once on the writer's own thread, which can't wait for itself.
     pub fn flush(&self) {
         if thread::current().id() == self.writer {
             return;
@@ -252,7 +252,8 @@ pub fn cut(value: &str) -> &str {
 
 /// Makes every panic of the process a line of `log`, with the place in the code that panicked,
 /// and its message where that is a text of the code's own, before the process's earlier handling
-/// of a panic runs.
+/// of a panic runs, but a panic on the writer's own thread, whose line the writer doesn't write
+/// (SHELL-008).
 pub fn record_panics(log: Arc<Log>) {
     /// Held while the process's handling of a panic is changed, so that two apps that start at
     /// once in one process, as in its tests, each keep the other's handling. It holds no value,

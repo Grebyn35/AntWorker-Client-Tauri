@@ -234,22 +234,25 @@ function scriptsUnder(directory: string): string[] {
 }
 
 /**
- * A selector of an attribute that compares `data-slot`'s value: `[data-slot`, how it compares it
- * (`=`, `~=`, `|=`, `^=`, `$=` or `*=`), the value, between double quotes, between single quotes
- * or bare, and `]`, with no flag of case, and with spaces between them or none.
+ * A selector of an attribute that compares `data-slot`'s value: `[data-slot`, in any case, as a
+ * selector reads an attribute's name in any case, how it compares it (`=`, `~=`, `|=`, `^=`, `$=`
+ * or `*=`), the value, between double quotes, between single quotes or bare, and `]`, with no flag
+ * of case, and with spaces between them or none.
  */
 const SLOT_SELECTOR =
-  /\[\s*data-slot\s*([~|^$*]?=)\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?[A-Za-z_][\w-]*))\s*\]/g;
+  /\[\s*data-slot\s*([~|^$*]?=)\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|(-?[A-Za-z_][\w-]*))\s*\]/gi;
 
 /**
  * The names that the stylesheet `text` styles HeroUI's parts by, outside its comments and the
  * addresses of `url()`: each class, outside its strings of either quote, the names that its
  * `@layer` rules give, from `@layer`, in any case, to the first `{` or `;` after it, and the
- * layers that its `layer()` of `@import` names, and each value of `data-slot` that a selector of
- * `SLOT_SELECTOR` compares, with how it compares it. `unread` holds each `data-slot` that the text
- * names otherwise, but in `[data-slot]`, which compares no value, and `unreadClasses` each
- * selector of the attribute `class` that compares a value, which names a class in a form that
- * this doesn't read.
+ * layers that its `layer()` of `@import` names, as a `.` and an ASCII letter followed by ASCII
+ * letters, digits, `_` and `-` and by no `\`, and each value of `data-slot` that a selector of
+ * `SLOT_SELECTOR` compares, with how it compares it. `unread` holds each `data-slot`, in any case,
+ * or with its `-` escaped, that the text names otherwise, but in `[data-slot]`, which compares no
+ * value, and `unreadClasses` each selector of the attribute `class` that compares a value, each
+ * `.` followed by `_`, `-`, `\` or a character past ASCII, and each class of the form above that
+ * a `\` follows, each of which names a class in a form that this doesn't read.
  */
 function partNames(text: string): {
   classes: string[];
@@ -265,15 +268,18 @@ function partNames(text: string): {
   const unread = [
     ...bare
       .replaceAll(SLOT_SELECTOR, '')
-      .replaceAll(/\[\s*data-slot\s*\]/g, '')
-      .matchAll(/.{0,20}data-slot.{0,20}/g),
+      .replaceAll(/\[\s*data-slot\s*\]/gi, '')
+      .matchAll(/.{0,20}data(?:-|\\-)slot.{0,20}/gi),
   ].map((found) => found[0].trim());
   const unquoted = bare
     .replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')
     .replaceAll(/@layer[^;{]*/gi, '')
     .replaceAll(/\blayer\([^)]*\)/gi, '');
-  const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)/g)].map((found) => found[1] ?? '');
-  const unreadClasses = [...bare.matchAll(/\[\s*class\s*[~|^$*]?=[^\]]*\]/gi)].map((found) => found[0]);
+  const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)(?![\w\\-])/g)].map((found) => found[1] ?? '');
+  const unreadClasses = [
+    ...bare.matchAll(/\[\s*class\s*[~|^$*]?=[^\]]*\]/gi),
+    ...unquoted.matchAll(/\.(?:[_\\-]|\P{ASCII})[^\s{,]*|\.[A-Za-z][\w-]*\\[^\s{,]*/gu),
+  ].map((found) => found[0]);
   return { classes, slots, unread, unreadClasses };
 }
 
@@ -300,8 +306,8 @@ function slotHeld(compared: string, value: string, words: Set<string>, known: st
  * Fails the build where a stylesheet of `PART_STYLES` names a class that no word of the code of
  * `HEROUI_CODE` is, or a value of `data-slot` that no such word is, or, for `^=`, `$=` and `*=`,
  * starts with, ends with or holds, and for `|=` is or starts with followed by `-`, as after an update of
- * HeroUI that renamed a part, whose rules would then style nothing. It fails, too, where a
- * stylesheet names `data-slot`, or a class, in a form that `partNames` doesn't read.
+ * HeroUI that renamed a part, whose rules would then style nothing. It fails, too, on each form of
+ * `data-slot` or of a class that `partNames` gives as one that it doesn't read.
  */
 export function heroUiNames(): Plugin {
   return {
