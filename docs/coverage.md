@@ -114,7 +114,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `distribute/Sign/linux.mdx` | Whether the `.AppImage` carries a signature of its own, beside the updater's: step 8 |
 | `distribute/Pipelines/github.mdx` | OPS-03, [What CI runs](operations/ci.md#what-ci-runs) |
 | `learn/window-customization.mdx` | [On the device](plan.md#on-the-device): The window, with the system's title bar |
-| `learn/window-menu.mdx` | UI-10: the keys are those of `Desk-02-Keyboard.dc.html`, those of the window's zoom, and the system's own. [On the device](plan.md#on-the-device): The window, whose menus hold no item of the app's own |
+| `learn/window-menu.mdx` | UI-10: the keys are those of `Desk-02-Keyboard.dc.html`, those of the window's zoom, and the system's own. [On the device](plan.md#on-the-device): The window, whose menus hold no item of the app's own, and for what is built SHELL-063 of [the `shell` spec](spec/shell.md#the-window-and-its-limits), whose Design says what a run showed of each system's menus and keys |
 | `learn/splashscreen.mdx` | [On the device](plan.md#on-the-device): one window, whose start-up screen `Screen-02-Start-up.dc.html` draws |
 | `plugin/clipboard.mdx` | [On the device](plan.md#on-the-device): The clipboard, and for what is built SHELL-058 of [the `shell` spec](spec/shell.md#the-clipboard), whose Design says what a run showed of each system |
 | `plugin/dialog.mdx` | [On the device](plan.md#on-the-device): Files, for the system's file picker and save panel. A dialog that asks the person something opens inside the window (`Dlg-01-In-the-window.dc.html`) |

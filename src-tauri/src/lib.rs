@@ -24,6 +24,8 @@ pub use shell::{ANSWER_BOUND, Device, FailureKind, LOG_FILE, UPDATE_CHECK_EVERY}
     reason = "an app that can't be built from what its build holds has nothing to run, and says why as it ends"
 )]
 pub fn run() {
+    // The builder sets its own menu on macOS, the system's standard one, which the app keeps: a
+    // field takes the system's keys there, such as copy and paste, through that menu alone.
     match build(Builder::default(), context(), Arc::new(shell::SystemDevice)) {
         Ok(app) => app.run(|_, _| {}),
         Err(error) => panic!("the app could not be built: {error}"),

@@ -28,6 +28,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - A request that the app sends while it may send its telemetry carries the trace context of its span, so the app's span and the API's spans of the request are one trace, and what the app sends of its log's line about each try that is a span holds that span's IDs. A try that got no answer is measured as a timeout or a connection's failure, and one that the app couldn't make as another failure, `_OTHER`.
 - The toasts through which a screen says that an action failed and the person can fix nothing: each stays until it is closed, names what was tried, and quotes the refusal's trace reference, with a button that copies the whole trace ID to the system's clipboard, and one toast, however many requests fail, says that there is no connection.
 - Signing in with an email address and a password, and, for an account with an authenticator app, with the app's code or one of its recovery codes, with what the API refuses said beside each field or under the button, and the line that says why where the session ended.
+- The window's menus and keys: on macOS the system's standard menus, through which a field takes the system's keys, such as copy and paste; a right-click shows the webview's menu on a text field and on selected text alone, and no longer its menu of a browser's items, such as Reload, elsewhere; and on Windows the webview's browser keys, such as F5, which reloaded the window, do nothing.
 
 ### Upgrade notes
 
