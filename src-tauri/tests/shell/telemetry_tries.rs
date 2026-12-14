@@ -2,10 +2,11 @@
 //! that it sent the batch for, and the sending again that no batch gets (SHELL-050).
 
 use serde_json::json;
-use test_support::Reply;
+use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    SEND_EVERY, TRACES, batches, consent_reads, pass_the_wait_before_a_further_try, path, sending,
+    SEND_EVERY, TRACES, batches, consent_reads, pass_the_wait_before_a_further_try, path,
+    refusal_held_through_a_renewal, renew_and_tell_consent, sending, sending_with_stream,
     wait_before_a_further_try, wait_for_waits,
 };
 use crate::support::{
@@ -20,11 +21,19 @@ fn batches_of_the_spans(started: &Started) -> usize {
         .count()
 }
 
-/// An app that [`sending`] started, whose first batch of the spans the stand-in turns away with
-/// `request.unavailable`, which the shell tries again (SHELL-036), and whose next it takes, once the
-/// shell waits before the batch's second try.
+/// An app that [`sending`] started, whose first batch of the spans the stand-in turned away
+/// ([`turn_away_the_spans`]).
 fn spans_turned_away() -> Started {
     let started = sending();
+    turn_away_the_spans(&started);
+    started
+}
+
+/// Has the stand-in of `started`, an app that [`sending`] or [`sending_with_stream`] started, turn
+/// the shell's first batch of the spans away with `request.unavailable`, which the shell tries
+/// again (SHELL-036), and take its next, ends the shell's wait to send, and waits until the shell
+/// waits before the batch's second try.
+fn turn_away_the_spans(started: &Started) {
     started.api.replies(
         TRACES,
         vec![
@@ -33,8 +42,7 @@ fn spans_turned_away() -> Started {
         ],
     );
     started.device.pass_the_wait_of(SEND_EVERY);
-    wait_before_a_further_try(&started);
-    started
+    wait_before_a_further_try(started);
 }
 
 #[test]
@@ -63,6 +71,20 @@ fn shell_050_a_batch_is_tried_again_only_while_the_shell_may_send_for_its_tokens
 }
 
 #[test]
+fn shell_050_a_batch_is_not_tried_again_for_other_tokens_that_the_shell_may_send_for() {
+    let events = Events::new();
+    let (started, frames) = sending_with_stream(&events);
+    turn_away_the_spans(&started);
+    renew_and_tell_consent(&started, &events, &frames);
+
+    pass_the_wait_before_a_further_try(&started, 0);
+
+    // The shell waits to send for the new tokens only once the batch has ended.
+    wait_for_waits(&started, 2);
+    assert_eq!(batches_of_the_spans(&started), 1);
+}
+
+#[test]
 fn shell_050_the_shell_sends_no_batch_again() {
     let started = sending();
     started.api.reply(TRACES, expired());
@@ -74,5 +96,17 @@ fn shell_050_the_shell_sends_no_batch_again() {
     // ones, and waits to send for them, only once the batch has ended.
     wait_for_waits(&started, 2);
     assert_eq!(consent_reads(&started).len(), 2);
+    assert_eq!(batches_of_the_spans(&started), 1);
+}
+
+#[test]
+fn shell_050_the_shell_sends_no_batch_again_whose_try_carried_another_access_token_than_it_keeps() {
+    let started = refusal_held_through_a_renewal(expired());
+
+    started.api.release();
+
+    // The shell asks for the consent of the new tokens, and waits to send for them, only once the
+    // batch has ended.
+    wait_for_waits(&started, 2);
     assert_eq!(batches_of_the_spans(&started), 1);
 }

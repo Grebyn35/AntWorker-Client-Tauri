@@ -176,12 +176,16 @@ test('startup_019_a_read_again_that_fails_keeps_the_session_that_the_window_hold
   expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
 });
 
-test('startup_019_a_read_again_that_answers_a_session_that_ended_holds_it', async () => {
-  const { shell } = await holding(signedIn, { kind: 'ended' });
+test('startup_019_a_read_again_that_answers_a_session_that_ended_or_none_holds_it', async () => {
+  for (const answer of [{ kind: 'ended' as const }, { kind: 'none' as const }]) {
+    const { shell } = await holding(signedIn, answer);
 
-  await act(() => shell.frame(opened(true)));
+    await act(() => shell.frame(opened(true)));
 
-  await screen.findByText('Session: ended');
+    await screen.findByText(`Session: ${answer.kind}`);
+    undraw();
+    removeStandInShell();
+  }
 });
 
 test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_session_that_it_answers', async () => {

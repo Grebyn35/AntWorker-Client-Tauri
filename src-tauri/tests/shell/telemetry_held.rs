@@ -7,7 +7,7 @@ use crate::support::telemetry::{
     CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events,
     fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, names,
     offered_with_consent, path, points, read_capabilities, read_sessions, records, sending, sent,
-    sent_after_a_read, sets_of_their_own, spans, taking, text, wait_for_the_open,
+    sent_after_a_read, sets_of_their_own, spans, taking, text, wait_for_the_open, wait_for_waits,
     wait_until_sending_ends,
 };
 use crate::support::{
@@ -183,9 +183,11 @@ fn shell_046_what_is_held_stays_through_a_read_of_the_capabilities_that_fails() 
     let started = sending();
     send_line(&started, "before.failing");
     fail_to_read_capabilities(&started);
-    // An answer that offers the telemetry, as the one before the failed read did, after which the
-    // shell sends whatever it holds.
+    // An answer that offers the telemetry, as the one before the failed read did. It ends the
+    // shell's wait to send, and the shell sends whatever it holds once its next wait has passed
+    // (SHELL-048).
     read_capabilities(&started, Some(true));
+    wait_for_waits(&started, 2);
 
     let batches = sent_after_a_read(&started);
 

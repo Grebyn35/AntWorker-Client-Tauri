@@ -9,16 +9,16 @@ use test_support::{Events, Received, Reply};
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
     consent_reads, fail_to_read_capabilities, offered_with_consent, path, read_capabilities,
-    read_sessions, refuse_batch, sending, wait_for_waits,
+    read_sessions, records, refuse_batch, sending, sent_after_a_read, wait_for_waits,
 };
 use crate::support::{
-    FIRST, SECOND, Started, next_message, opened, refused, renew, signed_in, started,
+    FIRST, SECOND, Started, next_message, opened, refused, renew, send_line, signed_in, started,
     started_with_a_session, wait_for, with_a_stream,
 };
 
 /// An app that keeps a session's tokens, whose stream the stand-in answers with `events`, and
-/// whose reads of the consent it answers with `replies`, the first of them held: the shell has
-/// asked for the consent, and the stream is open. It gives what the window gets of the frames, too.
+/// whose reads of the consent it answers with `replies`: the shell has asked for the consent, and
+/// the stream is open. It gives what the window gets of the frames, too.
 fn asking_with_a_stream(events: &Events, replies: Vec<Reply>) -> (Started, Receiver<Value>) {
     let (started, frames) = with_a_stream(events);
     offered_with_consent(&started, replies, Some(true));
@@ -206,7 +206,8 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
     next_message(&frames, "frame");
     started.api.release();
 
-    // The answer that came after the frame tells the shell nothing: it sends nothing.
+    // The answer that came after the frame tells the shell nothing: it sends nothing, and holds
+    // nothing, such as the window's line, until a frame tells that the person consents.
     assert_eq!(
         started.wait_for_line("telemetry.consent")["consent"],
         "given"
@@ -214,12 +215,19 @@ fn shell_054_a_consent_that_startup_tells_takes_the_place_of_the_answer_under_wa
     events.frame("stream.beat", None, &json!({}));
     next_message(&frames, "frame");
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
+    send_line(&started, "while.withheld");
     events.frame(
         "telemetry_consent.updated",
         Some(SECOND),
         &json!({ "consented": true }),
     );
     started.device.wait_until_shell_waits_for(SEND_EVERY);
+    let batches = sent_after_a_read(&started);
+    let held = crate::support::telemetry::events(&records(&batches[2]));
+    assert!(
+        !held.iter().any(|event| event == "while.withheld"),
+        "{held:?}"
+    );
 }
 
 #[test]
@@ -240,4 +248,25 @@ fn shell_054_a_consent_that_may_be_old_is_asked_again_and_the_answer_under_way_t
     );
     assert_eq!(consent_reads(&started).len(), 2);
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
+}
+
+#[test]
+fn shell_054_a_consent_that_may_be_old_is_asked_again_where_the_shell_holds_it_withheld_or_unread()
+{
+    let unread = refused(500, "request.internal_error");
+    for (first, known) in [(consent(false), "withheld"), (unread, "unread")] {
+        let events = Events::new();
+        let (started, frames) = asking_with_a_stream(&events, vec![first, consent(true)]);
+        assert_eq!(consent_lines(&started, 1), [json!(known)]);
+
+        events.frame("stream.opened", None, &opened(true, 25));
+        next_message(&frames, "frame");
+
+        assert_eq!(
+            consent_lines(&started, 2),
+            [json!(known), json!("given")],
+            "{known}"
+        );
+        assert_eq!(consent_reads(&started).len(), 2, "{known}");
+    }
 }

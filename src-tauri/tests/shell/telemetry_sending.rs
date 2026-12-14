@@ -9,14 +9,15 @@ use test_support::{Events, Reply};
 use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
     consent_reads, fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, metric,
-    path, points_of, read_capabilities, read_sessions, read_with_no_number, records, refuse_batch,
-    resource, send_long_line, sending, sending_with_stream, sent, sent_after_a_read,
-    sent_and_logged, sent_holding_lines, session_read_in_timed_tries, sets_of_their_own, spans,
-    text, wait_for_no_wait, wait_for_waits, wait_until_sending_ends,
+    path, points_of, read_capabilities, read_sessions, read_with_no_number, records,
+    refusal_held_through_a_renewal, refuse_batch, renew_and_tell_consent, resource, send_long_line,
+    sending, sending_with_stream, sent, sent_after_a_read, sent_and_logged, sent_holding_lines,
+    session_read_in_timed_tries, sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
+    wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, FIRST, Started, app, current, nanos_at, next_message, refused, renew, send_line,
-    session, signed_in, signed_out,
+    CURRENT, Started, app, current, nanos_at, refused, renew, send_line, session, signed_in,
+    signed_out,
 };
 
 #[test]
@@ -350,13 +351,7 @@ fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
 
 #[test]
 fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_was_sent_for() {
-    let started = sending();
-    hold_refusal_of_batch(
-        &started,
-        TRACES,
-        refused(403, "client_telemetry.consent_required"),
-    );
-    renew(&started);
+    let started = refusal_held_through_a_renewal(refused(403, "client_telemetry.consent_required"));
 
     started.api.release();
 
@@ -375,13 +370,7 @@ fn refusal_held_for_other_tokens(refusal: Reply) -> Started {
     let events = Events::new();
     let (started, frames) = sending_with_stream(&events);
     hold_refusal_of_batch(&started, TRACES, refusal);
-    renew(&started);
-    events.frame(
-        "telemetry_consent.updated",
-        Some(FIRST),
-        &json!({ "consented": true }),
-    );
-    next_message(&frames, "frame");
+    renew_and_tell_consent(&started, &events, &frames);
     started
 }
 

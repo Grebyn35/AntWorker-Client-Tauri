@@ -1,6 +1,7 @@
 //! What the shell tests of the stream share: its operation, the IDs of two frames, the payload of
-//! its `stream.opened`, an app whose stream sends what the test sends, and the opens of it that the
-//! stand-in took.
+//! its `stream.opened`, an app whose stream sends what the test sends, an app signed in whose opens
+//! of it the stand-in answers with the test's replies, and the opens of it that the stand-in took,
+//! also once the shell's wait of a second before it opens the stream again has passed.
 
 use std::sync::mpsc::Receiver;
 
@@ -8,7 +9,7 @@ use serde_json::{Value, json};
 pub use test_support::OPEN;
 use test_support::{Events, Reply};
 
-use super::{Started, started_with_a_session};
+use super::{Started, seconds, signed_in, started, started_with_a_session};
 
 /// The ID of a frame.
 pub const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
@@ -31,6 +32,17 @@ pub fn with_a_stream(events: &Events) -> (Started, Receiver<Value>) {
     (started, frames)
 }
 
+/// An app signed in with the tokens `A1` and `R1`, whose opens of the stream the stand-in answers
+/// with `opens`, one each, in their order, and each open after them with a stream that sends no
+/// frame.
+pub fn signed_in_with_opens(mut opens: Vec<Reply>) -> Started {
+    let started = started();
+    opens.push(Reply::events(&Events::new()));
+    started.api.replies(OPEN, opens);
+    signed_in(&started, "A1", "R1");
+    started
+}
+
 /// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took,
 /// once it has taken `count` of them, or more.
 ///
@@ -48,4 +60,12 @@ pub fn opens(started: &Started, count: usize) -> Vec<(Option<String>, Option<Str
             (header("authorization"), header("last-event-id"))
         })
         .collect()
+}
+
+/// Waits until the shell of `started` is in a wait of a second, passes it, and gives what [`opens`]
+/// gives of the opens of the stream that the stand-in took, once it has taken two.
+pub fn opened_again_after_a_second(started: &Started) -> Vec<(Option<String>, Option<String>)> {
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started.device.pass_the_wait_of(seconds(1));
+    opens(started, 2)
 }

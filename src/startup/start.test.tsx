@@ -90,6 +90,16 @@ test('startup_001_the_start_asks_for_the_session_once_the_capabilities_are_read_
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
 });
 
+test('startup_001_the_start_asks_for_no_session_where_the_read_of_the_capabilities_fails', async () => {
+  const { shell } = started([{ kind: 'no_answer' }]);
+
+  // The panel shows once the read has ended, which is where the start asks for the session after a
+  // read that succeeds.
+  await screen.findByRole('heading', { name: "Can't reach the server" });
+
+  expect(shell.inputsOf('session')).toHaveLength(0);
+});
+
 test('startup_002_a_refusal_of_the_read_shows_the_panel_that_says_the_server_can_t_be_reached', async () => {
   const { shell, root } = started([{ kind: 'refusal', status: 500, code: 'request.internal_error' }]);
 

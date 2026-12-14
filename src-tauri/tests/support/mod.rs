@@ -34,4 +34,7 @@ pub use session::{
     signed_in_with, signed_out, signed_out_others, started_with_a_session, the_session_ended,
     timed, unauthenticated, wait_until_kept,
 };
-pub use stream::{FIRST, OPEN, SECOND, opened, opens, with_a_stream};
+pub use stream::{
+    FIRST, OPEN, SECOND, opened, opened_again_after_a_second, opens, signed_in_with_opens,
+    with_a_stream,
+};

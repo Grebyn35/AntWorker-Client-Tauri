@@ -2,7 +2,6 @@
 //! (STARTUP-010), and what the stream's frames tell the shell of the consent (STARTUP-017).
 
 use std::sync::mpsc::Receiver;
-use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
@@ -12,8 +11,8 @@ use crate::support::telemetry::{
     sent, taking, wait_for_no_wait,
 };
 use crate::support::{
-    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, next_message, opened, opens,
-    read_failures, send_line, started_with_a_session,
+    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, next_message, opened,
+    opened_again_after_a_second, read_failures, send_line, started_with_a_session,
 };
 
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
@@ -72,11 +71,7 @@ fn sending_on(events: &Events) -> Started {
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
-    started
-        .device
-        .wait_until_shell_waits_for(Duration::from_secs(1));
-    started.device.pass_the_wait_of(Duration::from_secs(1));
-    assert_eq!(opens(&started, 2).len(), 2);
+    assert_eq!(opened_again_after_a_second(&started).len(), 2);
     started
 }
 

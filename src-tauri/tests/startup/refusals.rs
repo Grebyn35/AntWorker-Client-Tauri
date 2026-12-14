@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message, opens,
-    refused, seconds, session, session_with, signed_in, started, unauthenticated, wait_until_kept,
+    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message,
+    opened_again_after_a_second, opens, refused, seconds, session, session_with, signed_in,
+    signed_in_with_opens, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -17,12 +18,7 @@ fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_the_tokens_chang
         "request.email_unverified",
         "request.second_factor_setup_required",
     ] {
-        let started = started();
-        started.api.replies(
-            OPEN,
-            vec![refused(403, code), Reply::events(&Events::new())],
-        );
-        signed_in(&started, "A1", "R1");
+        let started = signed_in_with_opens(vec![refused(403, code)]);
         assert_eq!(opens(&started, 1).len(), 1);
 
         signed_in(&started, "A3", "R3");
@@ -46,16 +42,8 @@ fn owing_a_step() -> Started {
 /// An app as [`owing_a_step`] gives it, whose open the stand-in took, and refused once `meanwhile`
 /// had run.
 fn owing_a_step_after(meanwhile: impl FnOnce(&Started)) -> Started {
-    let started = started();
-    started.api.replies(
-        OPEN,
-        vec![
-            refused(403, "request.email_unverified").held(),
-            Reply::events(&Events::new()),
-        ],
-    );
+    let started = signed_in_with_opens(vec![refused(403, "request.email_unverified").held()]);
     let owed = started.messages("step_owed");
-    signed_in(&started, "A1", "R1");
     assert_eq!(opens(&started, 1).len(), 1);
     meanwhile(&started);
     started.api.release();
@@ -216,26 +204,15 @@ fn startup_016_an_open_that_fails_otherwise_opens_again_after_the_wait() {
         refused(409, "realtime.too_many_streams"),
         refused(503, "realtime.unavailable"),
     ] {
-        let started = started();
-        started
-            .api
-            .replies(OPEN, vec![refusal, Reply::events(&Events::new())]);
-        signed_in(&started, "A1", "R1");
+        let started = signed_in_with_opens(vec![refusal]);
 
-        started.device.wait_until_shell_waits_for(seconds(1));
-        started.device.pass_the_wait_of(seconds(1));
-
-        assert_eq!(opens(&started, 2).len(), 2);
+        assert_eq!(opened_again_after_a_second(&started).len(), 2);
     }
 }
 
 #[test]
 fn startup_016_an_open_that_gets_no_answer_once_the_tries_end_opens_again_after_the_wait() {
-    let started = started();
-    let mut replies = vec![Reply::closed(); 6];
-    replies.push(Reply::events(&Events::new()));
-    started.api.replies(OPEN, replies);
-    signed_in(&started, "A1", "R1");
+    let started = signed_in_with_opens(vec![Reply::closed(); 6]);
 
     // Two opens in a row whose three tries each get no answer, after which the area waits 1 second
     // and then 2 before it opens the stream again. The waits before a second try and a third are
@@ -258,12 +235,11 @@ fn startup_016_an_open_that_gets_no_answer_once_the_tries_end_opens_again_after_
 
 #[test]
 fn startup_016_an_open_that_ends_the_session_opens_none_until_the_next_tokens() {
-    let started = started();
-    started
-        .api
-        .replies(OPEN, vec![unauthenticated(), Reply::events(&Events::new())]);
+    // The stand-in holds its refusal of the open until the test listens for the message
+    // `session_ended`.
+    let started = signed_in_with_opens(vec![unauthenticated().held()]);
     let told = started.messages("session_ended");
-    signed_in(&started, "A1", "R1");
+    started.api.release();
 
     next_message(&told, "session_ended");
     wait_until_kept(&started, None);

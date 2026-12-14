@@ -12,9 +12,9 @@ use crate::support::telemetry::{
     text,
 };
 use crate::support::{
-    ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
-    change_role, current, joined, member, nanos_at, overloaded, refused, refused_undocumented,
-    send_aside, session, sign_in,
+    ANSWER_WAIT, CHANGE_ROLE, CREATE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, SIGN_OUT_OTHERS,
+    Started, WORKSPACE, change_role, create, current, joined, member, nanos_at, overloaded, plain,
+    refused, refused_undocumented, send_aside, session, sign_in, workspace,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -138,17 +138,43 @@ fn shell_047_the_template_is_the_operations_path_with_no_id() {
 #[test]
 fn shell_047_a_spans_method_is_its_requests() {
     let started = sending();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
-    started
-        .send(change_role("admin"))
-        .expect("the role is changed");
+    let requests = [
+        (
+            CHANGE_ROLE,
+            change_role("admin"),
+            Reply::json(200, &member()),
+            "PATCH",
+        ),
+        (
+            CREATE,
+            create("Acme"),
+            Reply::json(201, &workspace("Acme")),
+            "POST",
+        ),
+        (
+            SIGN_OUT_OTHERS,
+            plain(SIGN_OUT_OTHERS),
+            Reply::empty(204),
+            "DELETE",
+        ),
+    ];
+    for (operation, request, reply, _) in &requests {
+        started.api.reply(operation, reply.clone());
+        started.send(request.clone()).expect("the request succeeds");
+    }
 
     let (spans, points) = tries_sent(&started);
 
-    let span = span_named(&spans, CHANGE_ROLE);
-    let attributes = attributes(&span);
-    assert_eq!(attributes["http.request.method"], text("PATCH"));
-    assert_eq!(measure_of(&points, &span), attributes);
+    for (operation, _, _, method) in &requests {
+        let span = span_named(&spans, operation);
+        let attributes = attributes(&span);
+        assert_eq!(
+            attributes["http.request.method"],
+            text(method),
+            "{operation}"
+        );
+        assert_eq!(measure_of(&points, &span), attributes, "{operation}");
+    }
 }
 
 #[test]

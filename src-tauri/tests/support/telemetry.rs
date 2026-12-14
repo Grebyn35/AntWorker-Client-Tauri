@@ -18,8 +18,9 @@ pub use otlp::{
 };
 
 use super::{
-    ANSWER_WAIT, CURRENT, STREAM_FIRST_FRAME_WAIT, Started, current, joined, overloaded, plain,
-    refused, send_aside, send_line, session, started_with_a_session, wait_for, with_a_stream,
+    ANSWER_WAIT, CURRENT, FIRST, REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT, Started, current, joined,
+    next_message, overloaded, plain, refused, renew, send_aside, send_line, session,
+    started_with_a_session, wait_for, with_a_stream,
 };
 
 /// The read of the deployment's capabilities.
@@ -112,6 +113,20 @@ fn sending_from(started: Started) -> Started {
     joined("the capabilities are read", read).expect("the capabilities are read");
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     started
+}
+
+/// Renews the session's tokens of `started` to `A1` and `R1` ([`renew`]), has the stand-in's stream,
+/// which sends `events`, send the frame `telemetry_consent.updated` that tells that their person
+/// consents, and waits until the window, which gets the frames in `frames`, has got it: `startup`
+/// has told the shell of the consent by then (STARTUP-017).
+pub fn renew_and_tell_consent(started: &Started, events: &Events, frames: &Receiver<Value>) {
+    renew(started);
+    events.frame(
+        "telemetry_consent.updated",
+        Some(FIRST),
+        &json!({ "consented": true }),
+    );
+    next_message(frames, "frame");
 }
 
 /// Waits until the stream's open of `started`, which the stand-in answers with a stream that sends
@@ -242,9 +257,15 @@ fn session_reads(started: &Started) -> usize {
 }
 
 /// The waits that the shell of an app that [`sending`] started may be in beside its wait before a
-/// further try of a request: the stream's for its first frame, the telemetry's to send, and the
-/// request's 30 seconds.
-const BESIDE_A_FURTHER_TRY: [Duration; 3] = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
+/// further try of a request: the stream's for its first frame, the telemetry's to send, the
+/// request's 30 seconds, and `startup`'s of [`REFRESH_WAIT`], which a session's time left begins
+/// (STARTUP-011).
+const BESIDE_A_FURTHER_TRY: [Duration; 4] = [
+    STREAM_FIRST_FRAME_WAIT,
+    SEND_EVERY,
+    ANSWER_WAIT,
+    REFRESH_WAIT,
+];
 
 /// Waits until the shell of `started`, an app that [`sending`] started, waits before a further try
 /// of a request: in a wait that is none of [`BESIDE_A_FURTHER_TRY`].
@@ -299,6 +320,17 @@ pub fn hold_refusal_of_batch(started: &Started, operation: &str, refusal: Reply)
                 .then_some(())
         },
     );
+}
+
+/// An app that [`sending`] started, whose stand-in holds its answer to the shell's batch of the
+/// spans, `refusal`, which the stand-in's release sends ([`hold_refusal_of_batch`]), and takes each
+/// batch after it ([`taking`]), while the shell's tokens change to `A1` and `R1` ([`renew`]).
+pub fn refusal_held_through_a_renewal(refusal: Reply) -> Started {
+    let started = sending();
+    hold_refusal_of_batch(&started, TRACES, refusal);
+    taking(&started);
+    renew(&started);
+    started
 }
 
 /// Reads the session of `started` until a read carries no `traceparent`, which a try carries while
