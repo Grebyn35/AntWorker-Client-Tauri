@@ -1,9 +1,10 @@
 // The button: Beautiful UI's look, from its commit `44a274e`, on React Aria Components' button,
-// with the variant `danger` of the kit (ADR-0028).
+// with the variant `danger` of the kit, and the spinner of a button that is working (ADR-0028).
 
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 import { cn } from './cn';
+import { Spinner } from './spinner';
 
 const filledShadow = 'shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]';
 
@@ -16,6 +17,7 @@ export const buttonVariants = cva(
   `inline-flex items-center justify-center font-medium select-none
    transition-[transform,background-color,opacity] duration-150 ease-out
    active:scale-[0.96] disabled:opacity-50 disabled:pointer-events-none
+   data-pending:opacity-50 data-pending:pointer-events-none
    forced-colors:border forced-colors:border-[ButtonBorder]`,
   {
     variants: {
@@ -44,20 +46,34 @@ export const buttonVariants = cva(
 );
 
 /**
- * What a button takes: the properties of React Aria Components' button but `isPending`, and its
- * look's.
+ * What a button takes: the properties of React Aria Components' button, and its look's.
  */
-export interface ButtonProps
-  extends Omit<AriaButtonProps, 'className' | 'isPending'>,
-    VariantProps<typeof buttonVariants> {
+export interface ButtonProps extends Omit<AriaButtonProps, 'className'>, VariantProps<typeof buttonVariants> {
   /** Classes that the button's own give way to where they set the same property (`cn`). */
   readonly className?: string;
 }
 
 /**
  * A button: `onPress` runs once for each press of it, by a pointer, by Enter or by Space, and
- * not while `isDisabled` holds (COMPONENTS-001, COMPONENTS-002).
+ * not while `isDisabled` holds (COMPONENTS-001, COMPONENTS-002). While `isPending` holds, it is
+ * working: it shows the spinner before its words, with the look of a button that is disabled, and
+ * takes no press, but keeps the focus that it has, and a screen reader hears it by its words
+ * alone (COMPONENTS-032).
  */
-export function Button({ variant, size, className, ...props }: ButtonProps) {
-  return <AriaButton className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+export function Button({ variant, size, className, isPending, children, ...props }: ButtonProps) {
+  return (
+    <AriaButton
+      className={cn(buttonVariants({ variant, size }), className)}
+      isPending={isPending ?? false}
+      {...props}
+    >
+      {(values) => (
+        <>
+          {/* A screen reader hears the button by its words, and React Aria's `aria-disabled` says that it takes no press. */}
+          {isPending ? <Spinner aria-hidden size="sm" color="current" /> : null}
+          {typeof children === 'function' ? children(values) : children}
+        </>
+      )}
+    </AriaButton>
+  );
 }

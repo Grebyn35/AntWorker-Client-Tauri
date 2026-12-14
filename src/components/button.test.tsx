@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
@@ -57,4 +57,62 @@ test('components_002_a_button_disabled_while_it_has_focus_takes_no_enter_and_no_
   await userEvent.keyboard(' ');
 
   expect(pressed).not.toHaveBeenCalled();
+});
+
+/** Fails unless the page holds the button `name`, named by its words alone, which shows the spinner and takes no press. */
+function expectWorking(name: string): HTMLElement {
+  const button = screen.getByRole('button', { name });
+  expect(within(button).getByRole('status', { hidden: true })).toBeDefined();
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  return button;
+}
+
+test('components_032_a_working_button_shows_the_spinner_is_named_by_its_words_and_takes_no_click', async () => {
+  const pressed = vi.fn();
+  const { root } = draw(
+    <Button onPress={pressed} isPending>
+      Signing in
+    </Button>,
+  );
+
+  await userEvent.click(expectWorking('Signing in'));
+
+  expect(pressed).not.toHaveBeenCalled();
+  await expectAccessible(root);
+});
+
+test('components_032_a_button_that_starts_working_while_it_has_focus_keeps_it_and_takes_no_enter_and_no_space', async () => {
+  const pressed = vi.fn();
+  const { redraw } = draw(<Button onPress={pressed}>Sign in</Button>);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sign in' }));
+
+  redraw(
+    <Button onPress={pressed} isPending>
+      Signing in
+    </Button>,
+  );
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+
+  expect(document.activeElement).toBe(expectWorking('Signing in'));
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+test('components_032_a_button_whose_work_ended_shows_no_spinner_and_takes_a_press_again', async () => {
+  const pressed = vi.fn();
+  const { redraw } = draw(
+    <Button onPress={pressed} isPending>
+      Signing in
+    </Button>,
+  );
+  expectWorking('Signing in');
+
+  redraw(<Button onPress={pressed}>Sign in</Button>);
+  const button = screen.getByRole('button', { name: 'Sign in' });
+  await userEvent.click(button);
+
+  expect(within(button).queryByRole('status', { hidden: true })).toBeNull();
+  expect(button.getAttribute('aria-disabled')).toBeNull();
+  expect(pressed).toHaveBeenCalledTimes(1);
 });
