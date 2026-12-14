@@ -353,6 +353,24 @@ mod tests {
     }
 
     #[test]
+    fn code_14_the_parts_fail_with_why_where_the_lock_is_no_json_or_lacks_packages_or_a_version() {
+        let no_json = serde_json::from_str::<Value>(r#"{"packages": "#).expect_err("no JSON");
+        let cases = [
+            (r#"{"packages": "#, no_json.to_string()),
+            (r#"{"lockfileVersion": 3}"#, "no `packages`".to_owned()),
+            (
+                r#"{"packages": {"node_modules/b": {"license": "MIT"}}}"#,
+                "node_modules/b has no version".to_owned(),
+            ),
+        ];
+        for (lock, why) in cases {
+            let failures = check(&[part()], &held(), lock, &list());
+
+            assert_eq!(failures, [Failure::file(LOCK, why)], "{lock}");
+        }
+    }
+
+    #[test]
     fn code_12_a_part_passes_with_its_license_its_text_and_its_package_s_version() {
         let lock = lock(&[("node_modules/b", "1.0.0")]);
 

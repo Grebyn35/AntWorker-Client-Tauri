@@ -231,16 +231,17 @@ fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
     started
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
-    first.frame("stream.opened", None, &opened(false, 25));
-    started.device.wait_until_shell_waits_for(seconds(50));
+    first.frame("stream.opened", None, &opened(false, 40));
+    // Twice the 40 seconds of its beat.
+    started.device.wait_until_shell_waits_for(seconds(80));
     // Each frame begins the wait again.
     first.frame("stream.beat", None, &json!({}));
     wait_for("the wait begins again", || {
-        (started.device.waits_begun(seconds(50)) == 2).then_some(())
+        (started.device.waits_begun(seconds(80)) == 2).then_some(())
     });
 
-    started.device.wait_until_shell_waits_for(seconds(50));
-    started.device.pass_the_wait_of(seconds(50));
+    started.device.wait_until_shell_waits_for(seconds(80));
+    started.device.pass_the_wait_of(seconds(80));
 
     let line = started.wait_for_line("stream.quiet");
     assert_eq!(line["level"], "warn");

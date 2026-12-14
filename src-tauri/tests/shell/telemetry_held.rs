@@ -5,7 +5,7 @@ use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events, hold_lines,
-    hold_refusal_of_batch, names, path, points, read_capabilities, records, sending, sent,
+    hold_refusal_of_batch, integer, names, path, points, read_capabilities, records, sending, sent,
     sets_of_their_own, spans, taking, text, wait_for_the_open, wait_until_sending_ends,
 };
 use crate::support::{
@@ -30,6 +30,23 @@ fn session_spans(batch: &Received) -> Vec<String> {
         .into_iter()
         .filter(|name| name != OPEN)
         .collect()
+}
+
+/// The `url.template` of `point`, a point of the measures, and its `http.response.status_code`,
+/// or null where it holds none.
+fn set_of(point: &Value) -> (Value, Value) {
+    let attributes = attributes(point);
+    let status = attributes.get("http.response.status_code").cloned();
+    (
+        attributes["url.template"].clone(),
+        status.unwrap_or_default(),
+    )
+}
+
+/// The `url.template` and the `http.response.status_code` of the point of a request of
+/// `operation` answered with `status`.
+fn set_of_request((operation, status): &(&str, u16)) -> (Value, Value) {
+    (text(path(operation)), integer(u64::from(*status)))
 }
 
 /// The `url.template` of each point of `batch`, a batch of the measures.
@@ -236,16 +253,42 @@ fn shell_046_the_shell_holds_512_spans_and_then_the_oldest_goes() {
 }
 
 #[test]
-fn shell_046_the_shell_holds_the_measures_of_1024_sets_of_values() {
+fn shell_046_the_shell_holds_the_measures_of_1024_sets_of_values_and_drops_a_measure_of_another_set()
+ {
     // The stream's open and the reads of the capabilities and of the consent are 3 sets of their
     // own, and each of the answers that make the others is one that the copy doesn't document.
-    for (more, points_held) in [(1021, 1024), (1022, 1024)] {
+    for more in [1021, 1022] {
         let started = sending();
-        sets_of_their_own(&started, more);
+        let sets = sets_of_their_own(&started, more);
 
         let batches = sent(&started, 3);
 
-        assert_eq!(points(&batches[1]).len(), points_held, "{more}");
+        let points = points(&batches[1]);
+        assert_eq!(points.len(), 1024, "{more}");
+        let held: Vec<(Value, Value)> = points.iter().map(set_of).collect();
+        // The 3 sets of their own and the first 1,021 of the others are the 1,024 whose measures
+        // stay, and the measure of a set after them is dropped.
+        let (within, past) = sets.split_at(1021);
+        let missing: Vec<(Value, Value)> = within
+            .iter()
+            .map(set_of_request)
+            .filter(|set| !held.contains(set))
+            .collect();
+        assert!(missing.is_empty(), "{more}: {missing:?}");
+        let past_held: Vec<(Value, Value)> = past
+            .iter()
+            .map(set_of_request)
+            .filter(|set| held.contains(set))
+            .collect();
+        assert_eq!(past.len(), more - 1021);
+        assert!(past_held.is_empty(), "{more}: {past_held:?}");
+        for operation in [OPEN, CAPABILITIES, CONSENT] {
+            let template = text(path(operation));
+            assert!(
+                held.iter().any(|(held, _)| *held == template),
+                "{operation}: {more}"
+            );
+        }
     }
 }
 
@@ -257,14 +300,18 @@ fn shell_046_a_measure_of_a_set_that_is_held_is_held_while_1024_sets_are() {
     sets_of_their_own(&started, 1021);
 
     // A request of the first of those sets again.
-    sets_of_their_own(&started, 1);
+    let again = sets_of_their_own(&started, 1);
 
     let points = points(&sent(&started, 3)[1]);
     assert_eq!(points.len(), 1024);
-    let counts: Vec<&Value> = points.iter().map(|point| &point["count"]).collect();
-    let twice = counts.iter().filter(|count| **count == "2").count();
-    let once = counts.iter().filter(|count| **count == "1").count();
-    assert_eq!((twice, once), (1, 1023), "{counts:?}");
+    let once = points.iter().filter(|point| point["count"] == "1").count();
+    let twice: Vec<(Value, Value)> = points
+        .iter()
+        .filter(|point| point["count"] == "2")
+        .map(set_of)
+        .collect();
+    assert_eq!(once, 1023);
+    assert_eq!(twice, [set_of_request(&again[0])]);
 }
 
 /// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of the

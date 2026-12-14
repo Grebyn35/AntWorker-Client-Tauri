@@ -127,12 +127,19 @@ pub fn session_read_in_two_tries(started: &Started) {
         .api
         .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
     let request = send_aside(started, current());
+    pass_the_wait_before_the_second_try(started, 0);
+    joined("the request ends", request).expect("the second try succeeds");
+}
+
+/// Waits until the shell of `started`, an app that [`sending`] started, waits before the second
+/// try of a request, moves the device's clock `milliseconds` further, and ends that wait.
+pub fn pass_the_wait_before_the_second_try(started: &Started, milliseconds: u64) {
     // The wait before the second try is the one that is none of the stream's for its first frame,
     // the telemetry's and the request's 30 seconds, which the shell is in too.
     let others = [STREAM_FIRST_FRAME_WAIT, SEND_EVERY, ANSWER_WAIT];
     started.device.wait_until_shell_is_in_waits_but(1, &others);
+    started.device.move_clock(milliseconds);
     started.device.pass_the_last_wait_but(&others);
-    joined("the request ends", request).expect("the second try succeeds");
 }
 
 /// Sends the shell of `started` the window's line `window.long`, whose values hold as many
@@ -198,20 +205,23 @@ pub fn wait_until_sending_ends(started: &Started) {
 /// [`undocumented`] and the body `[]`, of `application/json`, which the copy documents for none of
 /// them, so that each ends with a failure of the kind `undocumented` (SHELL-023). They bring the
 /// shell to SHELL-046's bound on the sets of its measures, or past it, which TEST-04 allows of
-/// answers that the copy doesn't document (ADR-0038).
+/// answers that the copy doesn't document (ADR-0038). It gives the operation and the status of
+/// each request, in the order in which it sent them.
 ///
 /// # Panics
 ///
 /// Panics where `count` is more than those operations and statuses make sets of, and where a
 /// request ends otherwise.
-pub fn sets_of_their_own(started: &Started, count: usize) {
+pub fn sets_of_their_own(started: &Started, count: usize) -> Vec<(&'static str, u16)> {
     let operations = ["GET /v1/users/me", CURRENT, "GET /v1/workspaces"];
-    let mut sets = operations
+    let sets: Vec<(&'static str, u16)> = operations
         .iter()
-        .flat_map(|operation| undocumented().map(move |status| (*operation, status)));
-    for _ in 0..count {
-        let (operation, status) = sets.next().expect("enough sets");
-        let reply = Reply::undocumented(status, "application/json", b"[]".to_vec());
+        .flat_map(|operation| undocumented().map(move |status| (*operation, status)))
+        .take(count)
+        .collect();
+    assert_eq!(sets.len(), count, "enough sets");
+    for (operation, status) in &sets {
+        let reply = Reply::undocumented(*status, "application/json", b"[]".to_vec());
         started.api.reply(operation, reply);
         assert_eq!(
             started.send(plain(operation)),
@@ -219,6 +229,7 @@ pub fn sets_of_their_own(started: &Started, count: usize) {
             "{operation} {status}"
         );
     }
+    sets
 }
 
 /// The statuses that [`sets_of_their_own`] answers with: 200 to 599, but those of an answer that
@@ -280,11 +291,19 @@ pub fn sent(started: &Started, count: usize) -> Vec<Received> {
 
 /// Waits until the log of `started` holds the line of a try of a batch of `operation`.
 pub fn wait_for_try(started: &Started, operation: &str) {
-    wait_for(&format!("a try of {operation}"), || {
-        started
+    wait_for_tries(started, operation, 1);
+}
+
+/// Waits until the log of `started` holds the lines of `count` tries of batches of `operation`, or
+/// more.
+pub fn wait_for_tries(started: &Started, operation: &str, count: usize) {
+    wait_for(&format!("{count} tries of {operation}"), || {
+        let tries = started
             .log_lines()
             .into_iter()
-            .find(|line| line["operation"] == operation)
+            .filter(|line| line["operation"] == operation)
+            .count();
+        (tries >= count).then_some(())
     });
 }
 

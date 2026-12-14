@@ -110,8 +110,17 @@ interface Internals {
 
 /** The stand-in for the shell, which a test tells what to answer. */
 export class StandInShell {
-  /** Each command that the window sent to the shell, in the order in which it sent them. */
+  /**
+   * Each command that the window sent to the shell and the stand-in took, in the order in which it
+   * sent them, but for those of Tauri's plugin of events, `plugin:event|…`, which Tauri's mock
+   * answers itself ({@link stopped} holds the stops among them).
+   */
   readonly sent: Sent[] = [];
+  /**
+   * The message of each `plugin:event|unlisten` that the window sent and the stand-in took, in the
+   * order in which the window sent them: each stop of a listener of a message of the shell.
+   */
+  readonly stopped: string[] = [];
   private readonly answers = new Map<string, Answer>();
   private readonly replied = new Map<string, Reply[]>();
   private readonly waiting: Waiting[] = [];
@@ -146,6 +155,9 @@ export class StandInShell {
       }
       if (this.refused.has(command)) {
         return Promise.reject(new Error(`the stand-in refuses ${command}`));
+      }
+      if (command === 'plugin:event|unlisten') {
+        this.stopped.push(String(Reflect.get(Object(input), 'event')));
       }
       return passOn(command, input, options);
     };

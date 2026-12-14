@@ -9,10 +9,11 @@ use super::Reply;
 /// The trace ID of a request that the stand-in answers, which the reply gives in its
 /// `Server-Timing`, in its problem where it is one of [`Reply::problem`] to which the test gives no
 /// `trace_id`, and as the `trace_id` of each frame of the stream's own where it is the stream's
-/// ([`Events::frame`](super::Events::frame)). To a request whose `traceparent` holds a trace ID,
-/// its second part, of 32 digits of hexadecimal in small letters, the reply gives that trace ID in
-/// those places instead, whose trace it continues, as the copy says the API continues the trace of
-/// a valid one. A reply of [`Reply::untraced`] gives what [`Reply::untraced`] says instead.
+/// ([`Events::frame`](super::Events::frame)). To a request whose `traceparent` is a valid one of
+/// the version `00` of the W3C's Trace Context, as `continued` says, the reply gives its trace ID,
+/// its second part, in those places instead, whose trace it continues, as the copy says the API
+/// continues the trace of a valid one. A reply of [`Reply::untraced`] gives what
+/// [`Reply::untraced`] says instead.
 pub const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
 
 /// The span's ID that a reply's trace context gives, beside its trace ID.
@@ -50,16 +51,31 @@ pub fn trace<'a>(reply: &mut Reply, traceparent: Option<&'a str>) -> &'a str {
     trace_id
 }
 
-/// The trace ID of `traceparent`, its second part, where it is 32 digits of hexadecimal in small
-/// letters: the trace that the reply to a request that carried it continues, as the copy says
-/// that the API continues the trace of a valid one. `None` where it is not.
+/// The trace ID of `traceparent`, its second part, where it is a valid one of the version `00` of
+/// the W3C's Trace Context: four parts between `-`, which are `00`, a trace ID of 32 digits of
+/// hexadecimal in small letters, a parent's ID of 16 and flags of 2, where neither ID is all
+/// zeros. That is the trace that the reply to a request that carried it continues, as the copy
+/// says that the API continues the trace of a valid one. `None` otherwise, as for a `traceparent`
+/// of another version, which no test sends.
 fn continued(traceparent: &str) -> Option<&str> {
-    let trace_id = traceparent.split('-').nth(1)?;
-    let is_hex = trace_id.len() == 32
-        && trace_id
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-    is_hex.then_some(trace_id)
+    let hex = |part: &str, digits: usize| {
+        part.len() == digits
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    let not_zeros = |part: &str| part.bytes().any(|b| b != b'0');
+    let parts: Vec<&str> = traceparent.split('-').collect();
+    let [version, trace_id, parent_id, flags] = parts.as_slice() else {
+        return None;
+    };
+    let valid = *version == "00"
+        && hex(trace_id, 32)
+        && hex(parent_id, 16)
+        && hex(flags, 2)
+        && not_zeros(trace_id)
+        && not_zeros(parent_id);
+    valid.then_some(*trace_id)
 }
 
 /// The header `Server-Timing` of the trace context of `trace_id` and [`SPAN_ID`].

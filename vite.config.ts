@@ -133,26 +133,57 @@ const HEROUI_ICONS = 'node_modules/@heroui/react/dist/components/icons.js';
 /** The module of the kit's icons, which the build puts in the place of `HEROUI_ICONS`. */
 const KIT_ICONS = 'src/components/heroui-icons.tsx';
 
-/** The names that the module at `path` exports, by `export { … }` and by `export const`. */
-function exportedNames(path: string): Set<string> {
+/**
+ * At the start of a line, `export`, any whitespace, `{`, the list that `exportedNames` reads, of
+ * ASCII letters, digits, `_`, `$`, commas and whitespace, and `}`.
+ */
+const LISTED = /^export\s*\{([\w$\s,]*)\}/gm;
+
+/**
+ * At the start of a line, `export`, `const` and the name that `exportedNames` reads, of ASCII
+ * letters, digits, `_` and `$`, with whitespace between them, `=` after any whitespace, and then a
+ * text that holds no `,`, no `;` and no line feed, up to a `;` that ends the line.
+ */
+const DECLARED = /^export\s+const\s+([\w$]+)\s*=[^,;\n]*;$/gm;
+
+/**
+ * What the text of the module at `path` exports, as the check reads it. `names` holds, of each
+ * match of `LISTED`, each part of its list between commas, from after its last `as` that has
+ * whitespace on each side, without the whitespace around it, where that is not empty, and the
+ * name of each match of `DECLARED`. `unread` holds each `export` and each `exports` of the text
+ * beside which stands no ASCII letter, digit or `_`, in a comment or a string too, but the `export`
+ * that starts a match of `LISTED` or `DECLARED`, each with what follows it up to the end of its
+ * line, of 40 characters at most in all.
+ */
+function exportedNames(path: string): { names: Set<string>; unread: string[] } {
   const text = readFileSync(path, 'utf8');
-  const listed = [...text.matchAll(/export\s*\{([^}]*)\}/g)]
-    .flatMap((list) => list[1]?.split(',') ?? [])
-    .map(
-      (name) =>
-        name
-          .split(/\sas\s/)
-          .pop()
-          ?.trim() ?? '',
-    );
-  const declared = [...text.matchAll(/export\s+const\s+(\w+)/g)].map((name) => name[1] ?? '');
-  return new Set([...listed, ...declared].filter((name) => name !== ''));
+  const listed = [...text.matchAll(LISTED)];
+  const declared = [...text.matchAll(DECLARED)];
+  const names = [
+    ...listed
+      .flatMap((list) => list[1]?.split(',') ?? [])
+      .map(
+        (name) =>
+          name
+            .split(/\sas\s/)
+            .pop()
+            ?.trim() ?? '',
+      ),
+    ...declared.map((name) => name[1] ?? ''),
+  ].filter((name) => name !== '');
+  const read = new Set([...listed, ...declared].map((found) => found.index));
+  const unread = [...text.matchAll(/\bexports?\b/g)]
+    .filter((word) => !read.has(word.index))
+    .map((word) => text.slice(word.index, word.index + 40).split(/[\n\r\u2028\u2029]/, 1)[0] ?? '');
+  return { names: new Set(names), unread };
 }
 
 /**
  * Puts `KIT_ICONS` in the place of `HEROUI_ICONS`, so that HeroUI's parts draw the kit's icons
  * (ADR-0028). The build fails where `HEROUI_ICONS` is not there, as after an update of HeroUI
- * that moved it, and where it exports a name that `KIT_ICONS` doesn't.
+ * that moved it, where the `unread` that `exportedNames` gives either module holds a text, which
+ * the failure names, and otherwise where the `names` that it gives `HEROUI_ICONS` hold one that
+ * those that it gives `KIT_ICONS` don't.
  */
 export function kitIcons(): Plugin {
   return {
@@ -162,8 +193,18 @@ export function kitIcons(): Plugin {
       if (!existsSync(HEROUI_ICONS)) {
         this.error(`HeroUI's icons are not at ${HEROUI_ICONS}, where ${KIT_ICONS} takes their place`);
       }
+      const heroUis = exportedNames(HEROUI_ICONS);
       const ours = exportedNames(KIT_ICONS);
-      const lacking = [...exportedNames(HEROUI_ICONS)].filter((name) => !ours.has(name));
+      const unread = [
+        ...heroUis.unread.map((form) => `${HEROUI_ICONS}: ${form}`),
+        ...ours.unread.map((form) => `${KIT_ICONS}: ${form}`),
+      ];
+      if (unread.length > 0) {
+        this.error(
+          `the icons' modules hold exports in a form that the check doesn't read: ${unread.join('; ')}`,
+        );
+      }
+      const lacking = [...heroUis.names].filter((name) => !ours.names.has(name));
       if (lacking.length > 0) {
         this.error(`${KIT_ICONS} lacks icons that HeroUI's parts draw: ${lacking.join(', ')}`);
       }

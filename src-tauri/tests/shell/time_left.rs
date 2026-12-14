@@ -7,8 +7,8 @@ use test_support::Reply;
 
 use crate::support::{
     CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, answer, authorization_of_a_users_request, current_for,
-    expiring_in, joined, plain, refreshes, seconds, send_aside, session_with, sign_in,
-    signed_in_with, started, started_with_a_session, timed, wait_for,
+    expiring_in, joined, plain, refreshes, seconds, send_aside, session_read_from_the_store,
+    session_with, sign_in, signed_in_with, started, started_with_a_session, timed, wait_for,
 };
 
 #[test]
@@ -56,10 +56,7 @@ fn shell_053_the_time_left_is_counted_from_the_answers_date() {
 
 #[test]
 fn shell_053_the_read_of_the_current_session_gives_the_time_left_of_the_tokens_its_try_carried() {
-    let started = started_with_a_session();
-    started.api.reply(CURRENT, current_for(16));
-
-    started.send(plain(CURRENT)).expect("the session is read");
+    let started = session_read_from_the_store(16);
 
     started.device.wait_until_shell_waits_for(seconds(12));
     // The tokens that the store of secrets held had no time left before the read's answer.

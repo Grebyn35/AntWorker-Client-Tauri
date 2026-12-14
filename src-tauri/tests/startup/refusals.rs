@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    CURRENT, OPEN, Started, ask_for_session, next_message, opens, refused, seconds, session,
-    session_with, signed_in, started, unauthenticated, wait_until_kept,
+    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message, opens,
+    refused, seconds, session, session_with, signed_in, started, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -40,19 +40,40 @@ fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_the_tokens_chang
 /// An app whose open of the stream was refused with `request.email_unverified`, once the window
 /// was told that the account owes a step, whose next open gets a stream that sends no frame.
 fn owing_a_step() -> Started {
+    owing_a_step_after(|_| {})
+}
+
+/// An app as [`owing_a_step`] gives it, whose open the stand-in took, and refused once `meanwhile`
+/// had run.
+fn owing_a_step_after(meanwhile: impl FnOnce(&Started)) -> Started {
     let started = started();
     started.api.replies(
         OPEN,
         vec![
-            refused(403, "request.email_unverified"),
+            refused(403, "request.email_unverified").held(),
             Reply::events(&Events::new()),
         ],
     );
     let owed = started.messages("step_owed");
     signed_in(&started, "A1", "R1");
-    next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 1).len(), 1);
+    meanwhile(&started);
+    started.api.release();
+    next_message(&owed, "step_owed");
     started
+}
+
+/// Signs `started`, an app whose open of the stream for the tokens `A1` was refused, in with the
+/// tokens `A2` and `R2`, and fails, with `case`, unless the open of the stream after that one was
+/// for them.
+fn opened_again_for_the_next_tokens_alone(started: &Started, case: &str) {
+    signed_in(started, "A2", "R2");
+    let opened: Vec<_> = opens(started, 2).into_iter().map(|open| open.0).collect();
+    assert_eq!(
+        opened,
+        [Some("Bearer A1".to_owned()), Some("Bearer A2".to_owned())],
+        "{case}"
+    );
 }
 
 #[test]
@@ -78,16 +99,20 @@ fn startup_016_a_read_of_the_session_that_owes_a_step_opens_nothing() {
         );
 
         ask_for_session(&started).expect("the session is read");
-        signed_in(&started, "A2", "R2");
 
-        // The stream opened again for the new tokens alone.
-        let opened: Vec<_> = opens(&started, 2).into_iter().map(|open| open.0).collect();
-        assert_eq!(
-            opened,
-            [Some("Bearer A1".to_owned()), Some("Bearer A2".to_owned())],
-            "{owed}"
-        );
+        opened_again_for_the_next_tokens_alone(&started, owed);
     }
+}
+
+#[test]
+fn startup_016_a_read_of_the_session_that_owes_no_step_and_ended_before_the_refusal_opens_nothing()
+{
+    let started = owing_a_step_after(|started| {
+        started.api.reply(CURRENT, Reply::json(200, &session()));
+        ask_for_session(started).expect("the session is read");
+    });
+
+    opened_again_for_the_next_tokens_alone(&started, "a read before the refusal");
 }
 
 /// An app whose open of the stream was refused with `request.email_unverified` twice with the
@@ -208,6 +233,33 @@ fn startup_016_an_open_that_fails_otherwise_opens_again_after_the_wait() {
 
         assert_eq!(opens(&started, 2).len(), 2);
     }
+}
+
+#[test]
+fn startup_016_an_open_that_gets_no_answer_once_the_tries_end_opens_again_after_the_wait() {
+    let started = started();
+    let mut replies = vec![Reply::closed(); 6];
+    replies.push(Reply::events(&Events::new()));
+    started.api.replies(OPEN, replies);
+    signed_in(&started, "A1", "R1");
+
+    // Two opens in a row whose three tries each get no answer, after which the area waits 1 second
+    // and then 2 before it opens the stream again. The waits before a second try and a third are
+    // of none of the lengths of the open's 30 seconds and of the wait of the refresh before the
+    // access token expires, which the shell is in too.
+    let others = [ANSWER_WAIT, REFRESH_WAIT];
+    for (open, wait) in [1, 2].into_iter().enumerate() {
+        for _ in 0..2 {
+            started.device.wait_until_shell_is_in_waits_but(1, &others);
+            started.device.pass_the_last_wait_but(&others);
+        }
+        let length = started.device.wait_until_shell_is_in_waits_but(1, &others);
+        assert_eq!(length, seconds(wait));
+        assert_eq!(started.api.opens().len(), 3 * (open + 1), "{wait}");
+        started.device.pass_the_wait_of(seconds(wait));
+    }
+
+    assert_eq!(opens(&started, 7).len(), 7);
 }
 
 #[test]

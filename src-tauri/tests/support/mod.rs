@@ -27,7 +27,7 @@ pub use session::{
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
     authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
     refreshed_by, refreshes, renew, renewed, send_aside, sent, sent_again_after_a_sign_out,
-    signed_in, signed_in_again, signed_in_with, signed_out, signed_out_others,
-    started_with_a_session, timed, unauthenticated, wait_until_kept,
+    session_read_from_the_store, signed_in, signed_in_again, signed_in_with, signed_out,
+    signed_out_others, started_with_a_session, timed, unauthenticated, wait_until_kept,
 };
 pub use stream::{FIRST, OPEN, SECOND, opened, opens};

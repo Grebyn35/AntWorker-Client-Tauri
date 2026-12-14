@@ -262,3 +262,22 @@ fn code_14_a_list_of_the_bundle_s_parts_or_a_lock_file_that_the_check_cant_read_
         [Failure::file(LOCK, error)]
     );
 }
+
+#[test]
+fn code_14_the_check_fails_at_a_lock_file_that_it_cant_read_for_the_packages_and_for_the_bundle_s_parts()
+ {
+    let tree = repository("MIT and Apache-2.0", TWO, TWO, NO_PACKAGES);
+    tree.write(bundled::LIST, "[]");
+    tree.remove(LOCK);
+    let error = tree.text_error(LOCK);
+
+    let failures = check(tree.root());
+
+    // The check reads the parts of `CARRIED` and `OWN` too, which fail against this tree.
+    let at_the_lock: Vec<&Failure> = failures
+        .iter()
+        .filter(|failure| failure.path == LOCK)
+        .collect();
+    let why = Failure::file(LOCK, error);
+    assert_eq!(at_the_lock, [&why, &why]);
+}

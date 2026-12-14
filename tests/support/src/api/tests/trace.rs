@@ -89,6 +89,42 @@ fn test_04_a_problems_trace_id_is_the_trace_id_of_its_request_unless_the_test_gi
 }
 
 #[test]
+fn test_04_a_reply_continues_no_trace_of_a_traceparent_that_isnt_valid() {
+    let api = StandInApi::start();
+    let problem = Reply::problem(500, "request.internal_error", &json!({}));
+    api.reply("GET /v1/capabilities", problem);
+    let its_own = timing(TRACE_ID);
+
+    for traceparent in [
+        // A trace ID of 31 digits, and of 33.
+        "00-0af7651916cd43dd8448eb211c80319-b7ad6b7169203331-01",
+        "00-0af7651916cd43dd8448eb211c80319c0-b7ad6b7169203331-01",
+        // A digit of the trace ID in a capital letter, and a letter that is no digit of
+        // hexadecimal.
+        "00-0AF7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "00-0gf7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        // A trace ID of zeros, and a parent's ID of zeros.
+        "00-00000000000000000000000000000000-b7ad6b7169203331-01",
+        "00-0af7651916cd43dd8448eb211c80319c-0000000000000000-01",
+        // A parent's ID of 15 digits, and one with a capital letter.
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b716920333-01",
+        "00-0af7651916cd43dd8448eb211c80319c-B7ad6b7169203331-01",
+        // Flags of one digit, and none.
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-1",
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331",
+        // A part after the flags, and the version `ff`.
+        "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01-00",
+        "ff-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+    ] {
+        let (served, body) = exchanged(&api, "GET /v1/capabilities", Some(traceparent));
+
+        let problem: Value = serde_json::from_str(&body).expect("the problem is JSON");
+        assert_eq!(served, its_own, "{traceparent}");
+        assert_eq!(problem["trace_id"], TRACE_ID, "{traceparent}");
+    }
+}
+
+#[test]
 fn test_04_a_frame_of_the_streams_own_gives_the_trace_id_of_its_open_and_an_event_null() {
     for (untraced, traceparent, expected_timing, trace_id) in [
         (false, Some(TRACEPARENT), timing(CONTINUED), CONTINUED),

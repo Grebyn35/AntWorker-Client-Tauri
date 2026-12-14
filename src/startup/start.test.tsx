@@ -248,6 +248,19 @@ test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_lo
   );
 });
 
+test('startup_023_once_the_start_is_undrawn_it_stops_listening_for_each_message_and_the_log_gets_no_line', async () => {
+  const { shell } = started([read()]);
+  await screen.findByText('Email is on');
+
+  undraw();
+
+  // The stops' answers, and a line that the end of a stop would write, come before `waitFor` hands
+  // back: `asyncWrapper` in `tests/window/draw.ts` runs a turn of the event loop after it.
+  await waitFor(() => expect(shell.stopped).toHaveLength(4));
+  expect(shell.stopped).toEqual(['session_ended', 'frame', 'step_owed', 'feature_disabled']);
+  expect(shell.inputsOf('log')).toEqual([]);
+});
+
 test('startup_023_a_message_that_the_start_can_t_stop_listening_for_once_it_is_undrawn_is_a_line_of_the_log', async () => {
   const { shell } = started([read()]);
   await screen.findByText('Email is on');

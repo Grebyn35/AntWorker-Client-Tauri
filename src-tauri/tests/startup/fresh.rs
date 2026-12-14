@@ -7,7 +7,8 @@ use test_support::Reply;
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
     expired, joined, kept, next_message, plain, refreshes, refused, seconds, send_aside, sent,
-    signed_in_with, signed_out_others, started, timed, wait_for, wait_until_kept,
+    session_read_from_the_store, signed_in_with, signed_out_others, started, timed, wait_for,
+    wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
@@ -88,6 +89,31 @@ fn startup_011_a_wait_ends_no_later_than_20_seconds_and_reads_the_clock_again() 
     assert_eq!(
         wait_for_refreshes(&started, 1),
         [json!({ "refresh_token": "R1" })]
+    );
+}
+
+#[test]
+fn startup_011_tokens_with_no_time_left_are_refreshed_only_once_a_read_gives_them_their_time_left()
+{
+    // The tokens that the store of secrets held have no time left until the read's answer gives
+    // them 16 seconds (SHELL-053).
+    let started = session_read_from_the_store(16);
+
+    // Whichever wait the loop begins first: for three quarters of the 16 seconds, or the one after
+    // a refresh.
+    wait_for("the loop waits", || {
+        let begun =
+            started.device.waits_begun(seconds(12)) + started.device.waits_begun(REFRESH_WAIT);
+        (begun > 0).then_some(())
+    });
+    assert_eq!(started.device.waits_begun(REFRESH_WAIT), 0);
+    assert!(refreshes(&started).is_empty());
+    started.api.reply(REFRESH, timed(200, "A1", "R1", 900));
+    started.device.pass_the_wait_of(seconds(12));
+
+    assert_eq!(
+        wait_for_refreshes(&started, 1),
+        [json!({ "refresh_token": "R0" })]
     );
 }
 

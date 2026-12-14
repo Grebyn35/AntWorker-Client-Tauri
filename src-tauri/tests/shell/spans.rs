@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, names, points, points_of, sending, sent,
-    session_read_in_two_tries, spans, text,
+    CAPABILITIES, attributes, integer, names, pass_the_wait_before_the_second_try, points,
+    points_of, sending, sent, session_read_in_two_tries, spans, text,
 };
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
-    change_role, current, joined, member, nanos_at, refused, refused_undocumented, send_aside,
-    session, sign_in,
+    change_role, current, joined, member, nanos_at, overloaded, refused, refused_undocumented,
+    send_aside, session, sign_in,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -305,6 +305,46 @@ fn shell_047_a_try_after_the_first_holds_its_resend_count() {
     assert!(
         points.iter().all(|point| point["count"] == "1"),
         "{points:?}"
+    );
+}
+
+#[test]
+fn shell_047_each_tries_span_runs_from_its_start_to_its_end_by_the_devices_time() {
+    let started = sending();
+    started.api.replies(
+        CURRENT,
+        vec![overloaded().held(), Reply::json(200, &session()).held()],
+    );
+    let request = send_aside(&started, current());
+    // The stand-in holds the answer to each try while the clock moves: the first try runs from 0
+    // to 100 ms, the wait before the second from 100 to 300 ms, and the second try from 300 to
+    // 700 ms. The reads of the capabilities and of the consent are the first 2 requests other than
+    // the stream's open.
+    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    started.device.move_clock(100);
+    started.api.release();
+    pass_the_wait_before_the_second_try(&started, 200);
+    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+    started.device.move_clock(400);
+    started.api.release();
+    joined("the request ends", request).expect("the second try succeeds");
+
+    let spans = spans_sent(&started);
+
+    let time = |span: &Value, key: &str| span[key].as_str().expect("a time").to_owned();
+    let times: Vec<(String, String)> = spans
+        .iter()
+        .filter(|span| span["name"] == CURRENT)
+        .map(|span| {
+            (
+                time(span, "startTimeUnixNano"),
+                time(span, "endTimeUnixNano"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        times,
+        [(nanos_at(0), nanos_at(100)), (nanos_at(300), nanos_at(700))]
     );
 }
 

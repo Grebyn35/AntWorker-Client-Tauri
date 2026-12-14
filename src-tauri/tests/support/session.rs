@@ -49,6 +49,16 @@ pub fn started_with_a_session() -> Started {
     started
 }
 
+/// An app whose store of secrets holds the session's tokens `A0` and `R0`, which a read of
+/// [`CURRENT`] that the window sent took up (SHELL-030), and which the API answered with an access
+/// token that has `seconds` left at the stand-in API's `Date` (SHELL-053).
+pub fn session_read_from_the_store(seconds: u64) -> Started {
+    let started = started_with_a_session();
+    started.api.reply(CURRENT, current_for(seconds));
+    started.send(plain(CURRENT)).expect("the session is read");
+    started
+}
+
 /// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
 pub fn wait_until_kept(started: &Started, secret: Option<&str>) {
     let app = app(started);

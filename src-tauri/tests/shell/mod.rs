@@ -20,6 +20,7 @@ mod spans;
 mod stream;
 mod telemetry_bound;
 mod telemetry_held;
+mod telemetry_second_take;
 mod telemetry_sending;
 mod time_left;
 mod told;
