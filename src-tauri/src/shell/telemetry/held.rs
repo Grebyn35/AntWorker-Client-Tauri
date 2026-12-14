@@ -80,7 +80,7 @@ pub struct Link {
     pub span_id: String,
 }
 
-/// How a request ended, as its span and its measure say it.
+/// How a try of a request ended, as its span and its measure say it.
 #[derive(Clone, Copy)]
 pub enum Ended {
     /// An answer that the copy documents as the operation's success, of the status.
@@ -94,7 +94,7 @@ pub enum Ended {
 }
 
 impl Ended {
-    /// The status of the answer to the last try, where one came.
+    /// The status of the answer to the try, where one came.
     pub const fn status(self) -> Option<u16> {
         match self {
             Self::Succeeded(status) | Self::Refused { status, .. } | Self::Undocumented(status) => {
@@ -104,7 +104,7 @@ impl Ended {
         }
     }
 
-    /// How the request failed, where it did, as [`super::names::ERROR_TYPE`] says.
+    /// How the try failed, where it did, as [`super::names::ERROR_TYPE`] says.
     pub const fn error(self) -> Option<&'static str> {
         match self {
             Self::Succeeded(_) => None,

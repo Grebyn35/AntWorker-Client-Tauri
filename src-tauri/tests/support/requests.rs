@@ -1,6 +1,7 @@
 //! What several tests of the requests to the API share: operations of the copy by their names,
 //! IDs, requests that the window sends, answers that the stand-in API gives and the window gets,
-//! as the copy documents them, the app's identifier, for which the store of secrets keeps the
+//! as the copy documents them but for those whose docs name TEST-04's exceptions, the app's
+//! identifier, for which the store of secrets keeps the
 //! secrets, and the keys that the requests carried.
 
 use std::time::Duration;

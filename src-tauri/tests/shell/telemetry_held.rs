@@ -5,8 +5,9 @@ use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events, hold_lines,
-    hold_refusal_of_batch, integer, names, path, points, read_capabilities, records, sending, sent,
-    sets_of_their_own, spans, taking, text, wait_for_the_open, wait_until_sending_ends,
+    hold_refusal_of_batch, integer, names, offered_with_consent, path, points, read_capabilities,
+    records, sending, sent, sets_of_their_own, spans, taking, text, wait_for_the_open,
+    wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, current, kept, quiet, refused, renew,
@@ -86,9 +87,7 @@ fn shell_046_a_line_that_the_log_writes_of_itself_is_held() {
     started
         .device
         .keep_secret(&app(&started), SESSION, &kept("A0", "R0"));
-    started.api.reply(CONSENT, consent(true));
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, vec![consent(true)], Some(true));
     started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
@@ -107,9 +106,7 @@ fn shell_046_a_line_that_the_log_writes_of_itself_is_held() {
 #[test]
 fn shell_046_nothing_is_held_while_no_session_is_kept() {
     let started = started();
-    started.api.reply(CONSENT, consent(true));
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, vec![consent(true)], Some(true));
     send_line(&started, "before.signing_in");
     signed_in(&started, "A1", "R1");
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -152,9 +149,7 @@ fn shell_046_what_is_held_goes_where_the_session_ends() {
 fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
     for offered in [Some(false), None] {
         let started = started_with_a_session();
-        started.api.reply(CONSENT, consent(true));
-        taking(&started);
-        read_capabilities(&started, offered);
+        offered_with_consent(&started, vec![consent(true)], offered);
         // The stream's open, which the read of the capabilities began, has ended before the
         // capabilities offer the telemetry.
         wait_for_the_open(&started);
@@ -181,11 +176,7 @@ fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
 #[test]
 fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
     let started = started_with_a_session();
-    started
-        .api
-        .replies(CONSENT, vec![consent(false), consent(true)]);
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, vec![consent(false), consent(true)], Some(true));
     let line = started.wait_for_line("telemetry.consent");
     assert_eq!(line["consent"], "withheld");
     renew(&started);

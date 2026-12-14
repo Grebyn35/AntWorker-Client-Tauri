@@ -5,7 +5,7 @@ use serde_json::Value;
 use test_support::Reply;
 
 use crate::support::telemetry::{
-    LOGS, METRICS, TRACES, hold_lines, points, sending, sent, wait_for_tries, wait_for_try,
+    LOGS, METRICS, TRACES, points, sending, sent, sent_holding_lines, wait_for_tries,
 };
 use crate::support::{CURRENT, current, nanos_at, send_line, session};
 
@@ -15,9 +15,7 @@ const LINES: usize = 512;
 #[test]
 fn shell_050_the_count_at_a_second_take_is_of_what_went_since_the_first() {
     let started = sending();
-    hold_lines(&started, LINES + 1);
-    sent(&started, 3);
-    wait_for_try(&started, LOGS);
+    sent_holding_lines(&started, LINES + 1);
     for _ in 0..=LINES {
         send_line(&started, "after.taking");
     }

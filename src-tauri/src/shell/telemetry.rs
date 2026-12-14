@@ -15,6 +15,7 @@ use std::time::SystemTime;
 use tokio::sync::watch;
 
 use super::answers::Stamp;
+use super::device::Device;
 use super::lock::Held as _;
 use super::log::Level;
 
@@ -130,8 +131,9 @@ pub struct Telemetry {
     /// Whole after each change made under its lock, since none of them panics: each sets a value,
     /// or adds to a list or a count, or takes what the lists hold.
     state: Mutex<State>,
-    /// Told of each change of what the shell knows of the session, of the offer and of the
-    /// consent, which the loop that sends waits on.
+    /// Told of each change of the session's tokens, of each answer of the capabilities, and of
+    /// each other change that changes whom the shell asks for the consent or sends what it holds
+    /// for ([`Telemetry::change`]), which the loop that sends waits on (SHELL-048).
     changed: watch::Sender<()>,
     /// The answer that the shell asks for whether the person consents, which the shell's
     /// composition file gives it as the app starts, before the window opens.
@@ -167,13 +169,31 @@ impl Telemetry {
     }
 
     /// Changes the state by `change`, drops what the shell holds where it holds nothing from then
-    /// on, and tells the loop that sends.
+    /// on, and tells the loop that sends where the change changed the tokens for which the shell
+    /// is to ask whether the person consents, or those for which it may send what it holds.
     fn change(&self, change: impl FnOnce(&mut State)) {
+        self.changed_by(change, false);
+    }
+
+    /// Changes the state as [`Telemetry::change`] does, and tells the loop that sends whatever the
+    /// change changed, so that it ends its wait (SHELL-048).
+    fn change_and_end_the_wait(&self, change: impl FnOnce(&mut State)) {
+        self.changed_by(change, true);
+    }
+
+    /// Changes the state by `change`, drops what the shell holds where it holds nothing from then
+    /// on, and tells the loop that sends where `always` is true, or where the change changed what
+    /// [`State::to_ask`] or [`State::sending`] gives.
+    fn changed_by(&self, change: impl FnOnce(&mut State), always: bool) {
         let mut state = self.state();
+        let before = (state.to_ask(), state.sending());
         change(&mut state);
         state.settle();
+        let after = (state.to_ask(), state.sending());
         drop(state);
-        self.changed.send_replace(());
+        if always || before != after {
+            self.changed.send_replace(());
+        }
     }
 
     /// Holds the line of the log of `half`, at `time` and `level`, which says that `event`
@@ -214,15 +234,16 @@ impl Telemetry {
     }
 
     /// The IDs of the span of a try that begins now, from the system's generator of random
-    /// numbers, and whether the shell may send what it holds now (SHELL-048), so that the try
-    /// carries the span's `traceparent` (SHELL-056). `None` where the generator gives none, and
-    /// the try is then no span.
-    pub fn begin(&self) -> Option<(Ids, bool)> {
+    /// numbers, which it reads through `device`, and whether the shell may send what it holds now
+    /// (SHELL-048), so that the try carries the span's `traceparent` (SHELL-056). `None`
+    /// where the generator gives none, and the try is then no span.
+    pub fn begin(&self, device: &dyn Device) -> Option<(Ids, bool)> {
         let mut ids = Ids {
             trace_id: [0; 16],
             span_id: [0; 8],
         };
-        if getrandom::fill(&mut ids.trace_id).is_err() || getrandom::fill(&mut ids.span_id).is_err()
+        if device.random_bytes(&mut ids.trace_id).is_err()
+            || device.random_bytes(&mut ids.span_id).is_err()
         {
             return None;
         }
@@ -249,13 +270,15 @@ impl Telemetry {
 
     /// Tells the telemetry that the sender keeps the tokens of `stamp`, or none.
     pub fn session(&self, stamp: Option<Stamp>) {
-        self.change(|state| state.session = stamp.map_or(Session::None, Session::Kept));
+        self.change_and_end_the_wait(|state| {
+            state.session = stamp.map_or(Session::None, Session::Kept);
+        });
     }
 
     /// Tells the telemetry whether the deployment offers the clients' telemetry, as an answer of
     /// the capabilities says, after which it asks again for a consent that it couldn't read.
     pub fn offered(&self, offered: bool) {
-        self.change(|state| {
+        self.change_and_end_the_wait(|state| {
             state.offered = Some(offered);
             if state.known() == Some(Known::Unread) {
                 state.consent = None;

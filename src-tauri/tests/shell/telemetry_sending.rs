@@ -10,11 +10,12 @@ use crate::support::telemetry::{
     CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
     consent_reads, hold_lines, hold_refusal_of_batch, integer, metric, path, points_of,
     read_capabilities, records, refuse_batch, resource, send_long_line, sending,
-    sending_with_stream, sent, sets_of_their_own, spans, text, wait_for_try,
+    sending_with_stream, sent, sent_and_logged, sent_holding_lines, session_read_in_timed_tries,
+    sets_of_their_own, spans, text,
 };
 use crate::support::{
-    CURRENT, FIRST, Started, app, current, joined, nanos_at, next_message, refused, renew,
-    send_aside, send_line, session, signed_in, signed_out, wait_for,
+    CURRENT, FIRST, Started, app, current, nanos_at, next_message, refused, renew, send_line,
+    session, signed_in, signed_out, wait_for,
 };
 
 /// Waits until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all.
@@ -231,25 +232,9 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
 #[test]
 fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() {
     let started = sending();
-    let lengths = [250, 251, 10_000, 10_001];
-    started.api.replies(
-        CURRENT,
-        vec![Reply::json(200, &session()).held(); lengths.len()],
-    );
-    for (read, milliseconds) in (1..).zip(lengths) {
-        let request = send_aside(&started, current());
-        crate::support::wait_for("the stand-in holds the read", || {
-            let reads = started
-                .api
-                .requests()
-                .iter()
-                .filter(|request| request.path == "/v1/users/me/sessions/current")
-                .count();
-            (reads == read).then_some(())
-        });
-        started.device.move_clock(milliseconds);
-        started.api.release();
-        joined("the request ends", request).expect("the session is read");
+    for milliseconds in [250, 251, 10_000, 10_001] {
+        let read = [(Reply::json(200, &session()), milliseconds)];
+        session_read_in_timed_tries(&started, &read, 0).expect("the session is read");
     }
 
     let batch = &sent(&started, 3)[1];
@@ -395,24 +380,15 @@ fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_until_the_next_capab
     wait_for_waits(&started, 2);
 
     assert_eq!(batches(&started).len(), 1);
-    let consents = started
-        .api
-        .requests()
-        .iter()
-        .filter(|request| request.path == path(CONSENT))
-        .count();
-    assert_eq!(consents, 1);
+    assert_eq!(consent_reads(&started).len(), 1);
 }
 
 #[test]
 fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_holds() {
     for (more, dropped) in [(0, None), (1, Some("1"))] {
         let started = sending();
-        hold_lines(&started, 512 + more);
 
-        sent(&started, 3);
-        // The line comes before the batches, whose tries' lines the log writes in order after it.
-        wait_for_try(&started, LOGS);
+        sent_holding_lines(&started, 512 + more);
 
         let line = started
             .log_lines()
@@ -435,8 +411,7 @@ fn shell_050_lines_that_went_before_the_shell_last_began_to_hold_them_are_not_co
     // The shell holds again, asks for the second session's consent, and then waits to send.
     started.wait_for_lines("telemetry.consent", 2);
 
-    sent(&started, 3);
-    wait_for_try(&started, LOGS);
+    sent_and_logged(&started);
 
     let dropped: Vec<Value> = started
         .log_lines()
@@ -454,8 +429,7 @@ fn shell_050_the_spans_and_the_measures_that_went_are_counted_with_the_lines() {
     // doesn't document.
     sets_of_their_own(&started, 1022);
 
-    sent(&started, 3);
-    wait_for_try(&started, LOGS);
+    sent_and_logged(&started);
 
     let lines = started.log_lines();
     let at = lines

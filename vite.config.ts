@@ -243,7 +243,8 @@ const SLOT_SELECTOR =
 
 /**
  * The names that the stylesheet `text` styles HeroUI's parts by, outside its comments and the
- * addresses of `url()`: each class, outside its strings of either quote, and each value of
+ * addresses of `url()`: each class, outside its strings of either quote and the names that its
+ * `@layer` rules give, from `@layer` to the first `{` or `;` after it, and each value of
  * `data-slot` that a selector of `SLOT_SELECTOR` compares, with how it compares it. `unread` holds
  * each `data-slot` that the text names otherwise, but in `[data-slot]`, which compares no value.
  */
@@ -263,7 +264,9 @@ function partNames(text: string): {
       .replaceAll(/\[\s*data-slot\s*\]/g, '')
       .matchAll(/.{0,20}data-slot.{0,20}/g),
   ].map((found) => found[0].trim());
-  const unquoted = bare.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
+  const unquoted = bare
+    .replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')
+    .replaceAll(/@layer[^;{]*/g, '');
   const classes = [...unquoted.matchAll(/\.([A-Za-z][\w-]*)/g)].map((found) => found[1] ?? '');
   return { classes, slots, unread };
 }

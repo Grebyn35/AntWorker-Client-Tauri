@@ -50,8 +50,7 @@ export type Reply =
       readonly code: string;
       /**
        * `false` where the copy need not document a refusal of `code` for the operation: only a
-       * test of what the window does with a failure that the contract doesn't document gives one,
-       * and its name says so (TEST-04).
+       * test of one of TEST-04's exceptions gives one, and says so.
        */
       readonly checked?: false;
     }

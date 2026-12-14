@@ -352,7 +352,7 @@ impl Sender {
             let token = carried.as_ref().map(|(token, _)| token);
             let stamp = carried.as_ref().map(|(_, stamp)| *stamp);
             let begun = (!matches!(sent.body, Body::Batch(_)))
-                .then(|| self.telemetry.begin())
+                .then(|| self.telemetry.begin(device.as_ref()))
                 .flatten();
             let span = begun.map(|(ids, _)| ids);
             let traceparent = begun.and_then(|(ids, sending)| sending.then(|| ids.traceparent()));

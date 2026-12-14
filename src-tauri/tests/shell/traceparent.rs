@@ -87,3 +87,14 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
     withheld.send(current()).expect("the session is read");
     assert_eq!(carried(&withheld, CURRENT), [None]);
 }
+
+#[test]
+fn shell_056_a_try_for_which_the_generator_gives_no_number_carries_none() {
+    let started = sending();
+    started.device.fail_random_bytes();
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+
+    started.send(current()).expect("the session is read");
+
+    assert_eq!(carried(&started, CURRENT), [None]);
+}

@@ -69,8 +69,8 @@ pub fn read_capabilities(started: &Started, offered: Option<bool>) {
 /// tokens, the capabilities that it read offer the telemetry, and the person consents. It is in
 /// the wait of [`SEND_EVERY`]. The stream opens as the shell takes up the store's tokens, at the
 /// read of the capabilities, whose answer the stand-in holds until the stream's open has ended
-/// ([`wait_for_the_open`]), so that the open's line and span are the oldest that the shell holds
-/// (STARTUP-013).
+/// ([`wait_for_the_open`]), so that the open's span is the oldest span that the shell holds, and
+/// its line the oldest line of a try (STARTUP-013).
 pub fn sending() -> Started {
     sending_from(started_with_a_session())
 }
@@ -108,6 +108,32 @@ pub fn wait_for_the_open(started: &Started) {
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 }
 
+/// Has the stand-in of `started` answer the reads of the consent with `replies`, as the stand-in's
+/// `replies` answers, and take each batch ([`taking`]), and reads the capabilities, which offer the
+/// telemetry where `offered` says ([`read_capabilities`]).
+pub fn offered_with_consent(started: &Started, replies: Vec<Reply>, offered: Option<bool>) {
+    started.api.replies(CONSENT, replies);
+    taking(started);
+    read_capabilities(started, offered);
+}
+
+/// Ends the shell's wait to send, and gives the 3 requests of the telemetry that the stand-in takes
+/// after it ([`sent`]), once the log holds the line of the try of the batch of the lines, which
+/// comes after the line `telemetry.dropped` where the shell writes one as it takes what it holds
+/// (SHELL-050).
+pub fn sent_and_logged(started: &Started) -> Vec<Received> {
+    let batches = sent(started, 3);
+    wait_for_try(started, LOGS);
+    batches
+}
+
+/// Has the shell of `started`, an app that [`sending`] started, hold `lines` lines, and send them
+/// as [`sent_and_logged`] says.
+pub fn sent_holding_lines(started: &Started, lines: usize) -> Vec<Received> {
+    hold_lines(started, lines);
+    sent_and_logged(started)
+}
+
 /// Has the shell of `started`, an app that [`sending`] started, hold `lines` lines in all, the
 /// last of them the window's.
 pub fn hold_lines(started: &Started, lines: usize) {
@@ -123,12 +149,54 @@ pub fn hold_lines(started: &Started, lines: usize) {
 /// Reads the session of `started`, an app that [`sending`] started, in two tries: the stand-in
 /// turns the first away with `request.overloaded`, and answers the second with the session.
 pub fn session_read_in_two_tries(started: &Started) {
+    let tries = [(overloaded(), 0), (Reply::json(200, &session()), 0)];
+    session_read_in_timed_tries(started, &tries, 0).expect("the second try succeeds");
+}
+
+/// Reads the session of `started`, an app that [`sending`] started, in a try for each of `tries`,
+/// whose answer, the reply beside it, the stand-in holds while the device's clock moves the
+/// milliseconds beside it, and gives what the read ended with. Before the second try, the clock
+/// moves `between` milliseconds during the shell's wait
+/// ([`pass_the_wait_before_the_second_try`]).
+///
+/// # Panics
+///
+/// Panics where `tries` holds more than 2, and where the shell doesn't make each try within the
+/// bound.
+pub fn session_read_in_timed_tries(
+    started: &Started,
+    tries: &[(Reply, u64)],
+    between: u64,
+) -> Result<Value, Value> {
+    assert!(tries.len() <= 2, "a read in 2 tries at most");
+    let before = session_reads(started);
+    let replies = tries
+        .iter()
+        .map(|(reply, _)| reply.clone().held())
+        .collect();
+    started.api.replies(CURRENT, replies);
+    let request = send_aside(started, current());
+    for (at, (_, milliseconds)) in tries.iter().enumerate() {
+        if at > 0 {
+            pass_the_wait_before_the_second_try(started, between);
+        }
+        wait_for("the stand-in holds the try", || {
+            (session_reads(started) > before + at).then_some(())
+        });
+        started.device.move_clock(*milliseconds);
+        started.api.release();
+    }
+    joined("the request ends", request)
+}
+
+/// How many reads of the session the stand-in of `started` took.
+fn session_reads(started: &Started) -> usize {
     started
         .api
-        .replies(CURRENT, vec![overloaded(), Reply::json(200, &session())]);
-    let request = send_aside(started, current());
-    pass_the_wait_before_the_second_try(started, 0);
-    joined("the request ends", request).expect("the second try succeeds");
+        .requests()
+        .iter()
+        .filter(|request| request.path == path(CURRENT))
+        .count()
 }
 
 /// Waits until the shell of `started`, an app that [`sending`] started, waits before the second

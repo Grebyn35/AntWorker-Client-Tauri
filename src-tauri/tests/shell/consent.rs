@@ -8,7 +8,7 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
     CAPABILITIES, CONSENT, SEND_EVERY, TRACES, consent, consent_levels, consent_lines,
-    consent_reads, path, read_capabilities, refuse_batch, sending, taking,
+    consent_reads, offered_with_consent, path, read_capabilities, refuse_batch, sending,
 };
 use crate::support::{
     CURRENT, FIRST, OPEN, SECOND, Started, current, next_message, opened, refused, renew, session,
@@ -21,10 +21,8 @@ use crate::support::{
 fn asking_with_a_stream(events: &Events, replies: Vec<Reply>) -> (Started, Receiver<Value>) {
     let started = started_with_a_session();
     started.api.reply(OPEN, Reply::events(events));
-    started.api.replies(CONSENT, replies);
-    taking(&started);
     let frames = started.messages("frame");
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, replies, Some(true));
     wait_for("the shell asks for the consent", || {
         (!consent_reads(&started).is_empty()).then_some(())
     });
@@ -35,9 +33,7 @@ fn asking_with_a_stream(events: &Events, replies: Vec<Reply>) -> (Started, Recei
 #[test]
 fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
     let started = started_with_a_session();
-    started.api.reply(CONSENT, consent(true));
-    taking(&started);
-    read_capabilities(&started, Some(false));
+    offered_with_consent(&started, vec![consent(true)], Some(false));
     read_capabilities(&started, None);
     read_capabilities(&started, Some(true));
 
@@ -60,9 +56,7 @@ fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_se
 #[test]
 fn shell_049_the_shell_asks_nothing_while_no_session_is_kept() {
     let started = started();
-    started.api.reply(CONSENT, consent(true));
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, vec![consent(true)], Some(true));
     signed_in(&started, "A1", "R1");
 
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -74,9 +68,7 @@ fn shell_049_the_shell_asks_nothing_while_no_session_is_kept() {
 #[test]
 fn shell_049_the_shell_asks_nothing_more_while_an_answer_is_under_way() {
     let started = started_with_a_session();
-    started.api.reply(CONSENT, consent(true).held());
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(&started, vec![consent(true).held()], Some(true));
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
     read_capabilities(&started, Some(true));
     started.api.release();
@@ -88,12 +80,11 @@ fn shell_049_the_shell_asks_nothing_more_while_an_answer_is_under_way() {
 #[test]
 fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilities() {
     let started = started_with_a_session();
-    started.api.replies(
-        CONSENT,
+    offered_with_consent(
+        &started,
         vec![refused(500, "request.internal_error"), consent(true)],
+        Some(true),
     );
-    taking(&started);
-    read_capabilities(&started, Some(true));
     assert_eq!(consent_lines(&started, 1), [json!("unread")]);
     started.api.reply(CURRENT, Reply::json(200, &session()));
     started.send(current()).expect("the session is read");
@@ -113,12 +104,11 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
 #[test]
 fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_tokens() {
     let started = started_with_a_session();
-    started.api.replies(
-        CONSENT,
+    offered_with_consent(
+        &started,
         vec![refused(500, "request.internal_error"), consent(true)],
+        Some(true),
     );
-    taking(&started);
-    read_capabilities(&started, Some(true));
     assert_eq!(consent_lines(&started, 1), [json!("unread")]);
 
     renew(&started);
@@ -154,11 +144,11 @@ fn shell_049_new_tokens_ask_nothing_after_a_batch_is_refused_with_feature_disabl
 #[test]
 fn shell_049_an_answer_for_tokens_that_the_shell_no_longer_keeps_tells_it_nothing() {
     let started = started_with_a_session();
-    started
-        .api
-        .replies(CONSENT, vec![consent(true).held(), consent(false)]);
-    taking(&started);
-    read_capabilities(&started, Some(true));
+    offered_with_consent(
+        &started,
+        vec![consent(true).held(), consent(false)],
+        Some(true),
+    );
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
     renew(&started);
     started.api.release();

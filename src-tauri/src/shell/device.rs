@@ -46,6 +46,13 @@ pub trait Device: Send + Sync + 'static {
     /// Fails, with the kind of the failure, where the generator gives none.
     fn random(&self) -> Result<u32, FailureKind>;
 
+    /// Fills `bytes` from the system's generator of random numbers.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the generator gives none.
+    fn random_bytes(&self, bytes: &mut [u8]) -> Result<(), FailureKind>;
+
     /// Whether an installer put this app on the device, as the system's device reads it from the
     /// running program. An app that none did has no installed app to update.
     ///
@@ -147,6 +154,10 @@ impl Device for SystemDevice {
 
     fn random(&self) -> Result<u32, FailureKind> {
         getrandom::u32().map_err(|error| FailureKind::of(&error))
+    }
+
+    fn random_bytes(&self, bytes: &mut [u8]) -> Result<(), FailureKind> {
+        getrandom::fill(bytes).map_err(|error| FailureKind::of(&error))
     }
 
     fn installed(&self) -> Result<bool, FailureKind> {

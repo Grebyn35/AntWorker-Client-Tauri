@@ -24,7 +24,7 @@ pub const SEND_EVERY: Duration = Duration::from_secs(60);
 enum Ended {
     /// The wait passed.
     Waited,
-    /// What the shell knows changed.
+    /// The telemetry told the loop of a change that ends the wait (SHELL-048).
     Changed,
     /// The telemetry is gone, as the app ends.
     Gone,

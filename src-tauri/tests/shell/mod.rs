@@ -22,6 +22,7 @@ mod telemetry_bound;
 mod telemetry_held;
 mod telemetry_second_take;
 mod telemetry_sending;
+mod telemetry_wait;
 mod time_left;
 mod told;
 mod traceparent;

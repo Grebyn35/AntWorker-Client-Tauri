@@ -18,7 +18,13 @@ pub fn opened(truncated: bool, heartbeat_seconds: u64) -> Value {
     json!({ "truncated": truncated, "heartbeat_seconds": heartbeat_seconds })
 }
 
-/// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took.
+/// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took,
+/// once it has taken `count` of them, or more.
+///
+/// # Panics
+///
+/// Panics where the stand-in hasn't taken `count` opens within 20 seconds, as
+/// `StandInApi::wait_for_opens` does.
 pub fn opens(started: &Started, count: usize) -> Vec<(Option<String>, Option<String>)> {
     started
         .api

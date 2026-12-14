@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
-    CAPABILITIES, attributes, integer, names, pass_the_wait_before_the_second_try, points,
-    points_of, sending, sent, session_read_in_two_tries, spans, text,
+    CAPABILITIES, attributes, integer, names, points, points_of, sending, sent,
+    session_read_in_timed_tries, session_read_in_two_tries, spans, text,
 };
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, Started, WORKSPACE,
@@ -311,23 +311,10 @@ fn shell_047_a_try_after_the_first_holds_its_resend_count() {
 #[test]
 fn shell_047_each_tries_span_runs_from_its_start_to_its_end_by_the_devices_time() {
     let started = sending();
-    started.api.replies(
-        CURRENT,
-        vec![overloaded().held(), Reply::json(200, &session()).held()],
-    );
-    let request = send_aside(&started, current());
-    // The stand-in holds the answer to each try while the clock moves: the first try runs from 0
-    // to 100 ms, the wait before the second from 100 to 300 ms, and the second try from 300 to
-    // 700 ms. The reads of the capabilities and of the consent are the first 2 requests other than
-    // the stream's open.
-    assert_eq!(started.api.wait_for_requests(3).len(), 3);
-    started.device.move_clock(100);
-    started.api.release();
-    pass_the_wait_before_the_second_try(&started, 200);
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
-    started.device.move_clock(400);
-    started.api.release();
-    joined("the request ends", request).expect("the second try succeeds");
+    // The first try runs from 0 to 100 ms, the wait before the second from 100 to 300 ms, and the
+    // second try from 300 to 700 ms.
+    let tries = [(overloaded(), 100), (Reply::json(200, &session()), 400)];
+    session_read_in_timed_tries(&started, &tries, 200).expect("the second try succeeds");
 
     let spans = spans_sent(&started);
 
@@ -389,14 +376,8 @@ fn shell_047_a_span_links_to_no_trace_context_that_is_no_id() {
 #[test]
 fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
     let started = sending();
-    started
-        .api
-        .reply(CURRENT, Reply::json(200, &session()).held());
-    let request = send_aside(&started, current());
-    assert_eq!(started.api.wait_for_requests(3).len(), 3);
-    started.device.move_clock(250);
-    started.api.release();
-    joined("the request ends", request).expect("the session is read");
+    let read = [(Reply::json(200, &session()), 250)];
+    session_read_in_timed_tries(&started, &read, 0).expect("the session is read");
 
     let batches = sent(&started, 3);
 
@@ -427,4 +408,19 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
         .parse()
         .expect("a number");
     assert_eq!(end - start, 250_000_000);
+}
+
+#[test]
+fn shell_047_a_try_for_which_the_generator_gives_no_number_is_no_span() {
+    let started = sending();
+    started.device.fail_random_bytes();
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+
+    started.send(current()).expect("the session is read");
+
+    let spans = spans_sent(&started);
+    assert!(
+        !names(&spans).iter().any(|name| name == CURRENT),
+        "{spans:?}"
+    );
 }
