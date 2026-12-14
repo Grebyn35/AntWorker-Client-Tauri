@@ -68,8 +68,8 @@ The other general refusals come back to the code that sent the request, and so d
 
 | Refusal | What the screen shows |
 |---|---|
-| `request.invalid_fields` | Something to fix (UI-05): each field error is said beside the field that it names |
-| `request.rate_limited`, once the shell's tries end | A line under the button that sent the request says when the person can try again, and the button waits until then |
+| `request.invalid_fields` | Something to fix (UI-05): each field error is said beside the field that it names. A refusal whose field errors name no field of the screen is a failure with nothing to fix (UI-05) |
+| `request.rate_limited`, once the shell's tries end | Where the refusal holds a `Retry-After`, a line under the button that sent the request says when the person can try again, and the button waits until then. A refusal that holds none is a failure with nothing to fix (UI-05) |
 | `request.precondition_failed` | The thing that the request would have changed is read again, and shows what it holds now |
 | `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large`, `request.timed_out`, `request.overloaded`, `request.unavailable` and `request.idempotency_key_in_flight` once the shell's tries end, and `request.access_token_expired` and `request.unauthenticated` where SHELL-044 or SHELL-045 gives them back | A failure with nothing to fix (UI-05) |
 
