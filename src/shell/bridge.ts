@@ -3,7 +3,14 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AnswerTo, Frame, OperationRequest, Session } from '../contract';
+import {
+  type AnswerTo,
+  type Frame,
+  type Operation,
+  type OperationRequest,
+  operations,
+  type Session,
+} from '../contract';
 
 /** An update that is downloaded and ready to install. */
 export interface ReadyUpdate {
@@ -82,15 +89,74 @@ export type SessionRead =
   | { readonly kind: 'ended' }
   | { readonly kind: 'signed_in'; readonly session: Session };
 
+/** The code of the refusal that asks for a proof of who the person is, which `sign_in` answers (UI-06). */
+const PROOF = 'request.reauthentication_required';
+
+/**
+ * What the window's areas answer of the general refusals that UI-06 gives them, which the window's
+ * composition file gives the bridge (ADR-0041).
+ */
+export interface Answers {
+  /**
+   * Asks the person to prove who they are, where a request was refused with
+   * `request.reauthentication_required`: resolves `true` once the proof passed, and `false` where
+   * it was given up (SHELL-067).
+   */
+  readonly reauthentication: () => Promise<boolean>;
+}
+
+/** The answers that the window's composition file gave the bridge, or `null` before it gives them. */
+let answers: Answers | null = null;
+
+/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067). */
+export function answerWith(given: Answers): void {
+  answers = given;
+}
+
 /**
  * Asks the shell to send `request`, a request of an operation of the copy of the contract
  * (ARCH-04). Resolves with the answer that the copy documents. Rejects with a
  * {@link SendFailure} where the request ends otherwise (ARCH-05), and with a text of Tauri's own
  * where `request` doesn't parse into the shell's type of the operation's request, of which the
- * shell then sends nothing (SHELL-021, ARCH-15).
+ * shell then sends nothing (SHELL-021, ARCH-15). Where the shell gives back a refusal of
+ * `request.reauthentication_required` that the copy documents for the operation, and
+ * {@link answerWith} has given an answer to it, the request waits for that answer, and is sent
+ * again, once, where the proof passed, or ends as `answered` where it was given up (SHELL-067).
  */
-export function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
+export async function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
+  try {
+    return await sent(request);
+  } catch (failure) {
+    if (answers === null || !asksForProof(operations[request.operation], failure)) {
+      throw failure;
+    }
+    if (!(await answers.reauthentication())) {
+      throw { kind: 'answered', code: PROOF } satisfies SendFailure;
+    }
+    return sent(request);
+  }
+}
+
+/** Asks the shell to send `request`, as SHELL-020 says. */
+function sent<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
   return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });
+}
+
+/**
+ * Whether `failure`, which a request of `operation` was rejected with, is a refusal of
+ * `request.reauthentication_required` whose status the copy documents for that code of the
+ * operation.
+ */
+function asksForProof(operation: Operation, failure: unknown): boolean {
+  if (typeof failure !== 'object' || failure === null) {
+    return false;
+  }
+  const { kind, status, code } = failure as { kind?: unknown; status?: unknown; code?: unknown };
+  return (
+    kind === 'refusal' &&
+    code === PROOF &&
+    operation.refusals.some(([documented, of]) => documented === status && of === PROOF)
+  );
 }
 
 /**

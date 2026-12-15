@@ -9,7 +9,7 @@ import { copy, type SendFailure } from './bridge';
 import { say } from './words';
 
 /** How many characters of a trace ID its trace reference shows, as `Dlg-12-Failures-and-answers.dc.html` draws one. */
-const REFERENCE_LENGTH = 6;
+export const REFERENCE_LENGTH = 6;
 
 /** How long the button that copied a trace ID says so (UI-05). */
 const COPIED_FOR = 2_000;
@@ -100,10 +100,11 @@ function failed(title: string, line: string, traceId: string | null): void {
 }
 
 /**
- * Whether the button of one toast says that it copied the trace ID, which it says for
- * {@link COPIED_FOR} after each copy, and the press that copies it (SHELL-061).
+ * Whether the button of one toast, or of one line of a failure in a dialog, says that it copied the
+ * trace ID, which it says for {@link COPIED_FOR} after each copy, and the press that copies it
+ * (SHELL-061, SHELL-066).
  */
-class Copied {
+export class Copied {
   private copied = false;
   private readonly listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -131,7 +132,7 @@ class Copied {
   /** Whether the button says that it copied. */
   readonly snapshot = (): boolean => this.copied;
 
-  /** Ends the wait after a copy, as the toast closes. */
+  /** Ends the wait after a copy, as the toast or the line goes. */
   readonly end = (): void => clearTimeout(this.timer);
 
   private set(copied: boolean): void {
@@ -143,7 +144,7 @@ class Copied {
 }
 
 /** The words of the button that copies the trace ID, with their icon: `Copied` while it says that it copied. */
-function CopyWords({ copied }: { readonly copied: Copied }) {
+export function CopyWords({ copied }: { readonly copied: Copied }) {
   const done = useSyncExternalStore(copied.subscribe, copied.snapshot);
   return done ? (
     <>

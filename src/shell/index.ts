@@ -1,16 +1,28 @@
 // The `shell` area's part of the window: the bridge, through which the other areas send the
 // operations of the contract, ask for the session and take the shell's messages, and through
-// which the window's composition file asks for the device's region; the window's logger, through
-// which they write the log; the toasts, through which they show a failure, and an action that is
-// done, that UI-05 gives a toast; the plain line that says an update is ready; and where a right-click shows a menu.
+// which the window's composition file asks for the device's region and gives the areas' answers
+// to the general refusals that UI-06 gives them; the window's logger, through which they write the
+// log; the toasts, through which they show a failure, and an action that is done, that UI-05 gives
+// a toast, and the line of a failure in a dialog; the plain line that says an update is ready; and
+// where a right-click shows a menu.
 //
 // This is the area's index file (ARCH-10).
 
 import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
 
-export type { SendFailure, SessionRead } from './bridge';
-export { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, region, send, session } from './bridge';
+export type { Answers, SendFailure, SessionRead } from './bridge';
+export {
+  answerWith,
+  onFeatureDisabled,
+  onFrame,
+  onSessionEnded,
+  onStepOwed,
+  region,
+  send,
+  session,
+} from './bridge';
+export { FailureLine, type LineFailure } from './failure_line';
 export { write } from './logger';
 export { Toasts, toastDone, toastFailure } from './toasts';
 export { showUpdateLine } from './update_line';

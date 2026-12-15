@@ -90,7 +90,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the line of a failure in a dialog, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
 | `startup` | The session and its refresh, the stream, and its answer to the shell of whether the person consents to telemetry | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
@@ -109,7 +109,7 @@ An area is used from outside its directory through its index file alone, but by 
 
 The screens of `members`, `invitations` and `workspace_files` are of a workspace, and `workspaces` holds the open workspace. The composition file of a half may use each area of that half.
 
-An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is (UI-06) reaches the area whose request was refused in the same way. ARCH-12 says what goes that way.
+An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is (UI-06) reaches the bridge, through which the window sends each operation that it names, in the same way (ADR-0041). ARCH-12 says what goes that way.
 
 The area `shell` is not the half of that name: it is one of the areas that [the plan](plan.md#the-areas) lists, with a part in each half.
 
@@ -181,7 +181,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | What a shell test stands in for of the system, and the shell's reads of the clock and its waits | `Device`, in `src-tauri/src/shell/` | None: CODE-20 and TEST-03 hold it |
 | The value of a lock that a thread held when it panicked | `Held`, in `src-tauri/src/shell/` | None: CODE-14 holds it |
 | The pictures that the screens show, such as an avatar | `src/shell/`, which holds each picture that a screen shows, from the bytes that the shell fetched by the picture's operation, for as long as ARCH-13 says | `shell` |
-| The toasts | `src/shell/`, through which an area shows one, in the place that `components` gives the toasts | `shell` for how a toast is shown and for the toast that says there is no connection, and the area whose action or news a toast is for its words (UI-05) |
+| The toasts, and the line of a failure in a dialog | `src/shell/`, through which an area shows a toast, in the place that `components` gives the toasts, and draws the line in its dialog | `shell` for how a toast and the line are shown and for the toast that says there is no connection, and the area whose action or news a toast or a line is for its words (UI-05) |
 | The types that are made from the copy of the contract | `src/contract/` and `src-tauri/src/contract/` | None: ARCH-04 holds them |
 | What the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas | `src/startup/` | `startup` |
 | Which shows, a screen before the app, the start-up screen among them, or the window's frame | The window's composition file, by what `startup` holds ([The session](#the-session)) | `startup` |

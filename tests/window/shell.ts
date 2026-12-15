@@ -31,7 +31,7 @@ export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
  * What the stand-in gives the window for a request of an operation, in an API's place: a success,
  * with the status and the body that the copy of the contract documents for the operation, a
  * refusal of a status and a code that the copy documents for it, with the wait that the test
- * gives it, no answer, an answer that the copy doesn't document, a general refusal that an area
+ * gives it, or one that it doesn't document, where a test of TEST-04's exception says so, no answer, an answer that the copy doesn't document, a general refusal that an area
  * answered, by a code of a refusal that the copy documents for the operation (ARCH-05), or nothing
  * until the test gives the request its reply ({@link StandInShell.answerWaiting}).
  */
@@ -44,6 +44,12 @@ export type Reply =
       readonly retry_after?: number;
       /** The field errors of a refusal of `request.invalid_fields`: each field's JSON Pointer and its code. */
       readonly errors?: readonly { readonly field: string; readonly code: string }[];
+      /**
+       * `false` where the copy need not document the refusal's status and code for the operation:
+       * only a test of what the client does with an answer that the contract doesn't document,
+       * TEST-04's exception, gives one, and says so.
+       */
+      readonly checked?: false;
     }
   | { readonly kind: 'no_answer' }
   | { readonly kind: 'undocumented' }
@@ -335,7 +341,7 @@ export class StandInShell {
 function check(operation: string, reply: Reply): void {
   if (reply.kind === 'success') {
     checkSuccess(operation, reply.status, reply.body as Parameters<typeof checkSuccess>[2]);
-  } else if (reply.kind === 'refusal') {
+  } else if (reply.kind === 'refusal' && reply.checked !== false) {
     checkRefusal(operation, reply.status, reply.code);
   } else if (reply.kind === 'answered' && reply.checked !== false) {
     checkAnswered(operation, reply.code);
