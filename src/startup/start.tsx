@@ -17,8 +17,11 @@ const HeldCapabilities = createContext<Capabilities | null>(null);
  */
 const Held = createContext<SessionRead | null>(null);
 
-/** What holds a session that an answer of the API gave (STARTUP-024). */
-const Holder = createContext<((session: Session) => void) | null>(null);
+/** What holds a session that an answer of the API gave, or none (STARTUP-024). */
+const Holder = createContext<((session: Session | null) => void) | null>(null);
+
+/** What reads the session again where an area asks for it (STARTUP-027). */
+const Reader = createContext<(() => void) | null>(null);
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -46,15 +49,30 @@ export function useSession(): SessionRead {
 
 /**
  * What holds a session that an answer of the API gave, such as a sign-in's, as the session that
- * the window holds, in place of the one that it held (STARTUP-024), in what `Start` draws once it
- * has read the session. Throws in what `Start` doesn't draw.
+ * the window holds, or no session, given `null`, as after a sign-out, in place of the one that it
+ * held (STARTUP-024), and reads the session again where the session held owed a step that the one
+ * given owes no more (STARTUP-026), in what `Start` draws once it has read the session. Throws in
+ * what `Start` doesn't draw.
  */
-export function useHoldSession(): (session: Session) => void {
+export function useHoldSession(): (session: Session | null) => void {
   const hold = use(Holder);
   if (hold === null) {
     throw new Error('a session is held by what the start draws once it has read the session');
   }
   return hold;
+}
+
+/**
+ * What reads the session again, as where the API says that the session that the window holds is
+ * old (STARTUP-027), in what `Start` draws once it has read the session. Throws in what `Start`
+ * doesn't draw.
+ */
+export function useReadSessionAgain(): () => void {
+  const readAgain = use(Reader);
+  if (readAgain === null) {
+    throw new Error('the session is read again by what the start draws once it has read the session');
+  }
+  return readAgain;
 }
 
 /**
@@ -151,7 +169,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
       return (
         <HeldCapabilities value={read.capabilities}>
           <Held value={read.session}>
-            <Holder value={reads.holdAnswered}>{children}</Holder>
+            <Holder value={reads.holdGiven}>
+              <Reader value={reads.readAgain}>{children}</Reader>
+            </Holder>
           </Held>
         </HeldCapabilities>
       );

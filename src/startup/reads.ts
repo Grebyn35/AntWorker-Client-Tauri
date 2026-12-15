@@ -1,8 +1,9 @@
 // What the window reads of the API at its start and after it: the deployment's capabilities and
 // the session, which the start reads (STARTUP-001 to STARTUP-004), the session again, which a
-// frame of the stream and a step that the account owes ask for (STARTUP-018, STARTUP-019,
-// STARTUP-021), and the capabilities again, which a feature that is off asks for (STARTUP-022),
-// and the session that a sign-in's answer gave (STARTUP-024).
+// frame of the stream, a step that the account owes and an area ask for (STARTUP-018,
+// STARTUP-019, STARTUP-021, STARTUP-026, STARTUP-027), and the capabilities again, which a feature
+// that is off, and a session that owes the proof of an address that no email goes to, ask for
+// (STARTUP-022, STARTUP-028), and the session, or none, that an area's answer gave (STARTUP-024).
 
 import type { Capabilities, Frame, Session } from '../contract';
 import { type SessionRead, send, session } from '../shell';
@@ -15,6 +16,13 @@ export type Read =
 
 /** A session that ended (STARTUP-009). */
 const ended: SessionRead = { kind: 'ended' };
+
+/** No session, as after a sign-out (STARTUP-024). */
+const none: SessionRead = { kind: 'none' };
+
+/** Whether `session`'s account owes a step that the API refuses its other requests for (STARTUP-016). */
+const owesStep = (session: Session): boolean =>
+  session.email_verification_required || session.second_factor_setup_required;
 
 /**
  * The window's reads of the capabilities and of the session, and what they gave, of which it
@@ -40,6 +48,11 @@ export class Reads {
    * way, or before the window held what the start read.
    */
   private capabilitiesAgain = false;
+  /**
+   * How many sessions, or none, the areas have given the window (STARTUP-024): a read of the
+   * session again that began before the last of them holds nothing once it ends.
+   */
+  private given = 0;
 
   constructor(private readonly show: (read: Read) => void) {}
 
@@ -61,26 +74,49 @@ export class Reads {
   }
 
   /**
-   * Holds a session that ended, as the shell says, in place of the one held, and as the answer
-   * of the read of the session that is under way (STARTUP-009).
+   * Holds a session that ended, as the shell says, in place of the session that the API answered,
+   * where the window holds one, and as the answer of the read of the session that is under way
+   * (STARTUP-009).
    */
   sessionEnded(): void {
     if (this.reading) {
       this.endedWhileRead = true;
     }
-    if (this.read.kind === 'read') {
+    if (this.read.kind === 'read' && this.read.session.kind === 'signed_in') {
       this.hold({ ...this.read, session: ended });
     }
   }
 
   /**
-   * Holds `session`, which an answer of the API gave, as the session that the API answered, in
-   * place of the session held, once the window holds what the start read (STARTUP-024).
+   * Holds `session`, which an answer of the API gave, as the session that the API answered, or no
+   * session where `session` is `null`, in place of the session held, once the window holds what the
+   * start read (STARTUP-024). Reads the session again where the session held owed a step that
+   * `session` owes no more (STARTUP-026), and the capabilities again where `session` owes the proof
+   * of an address while they say that no email is sent (STARTUP-028).
    */
-  readonly holdAnswered = (session: Session): void => {
-    if (this.read.kind === 'read') {
-      this.hold({ ...this.read, session: { kind: 'signed_in', session } });
+  readonly holdGiven = (session: Session | null): void => {
+    if (this.read.kind !== 'read') {
+      return;
     }
+    const held = this.read.session;
+    this.given += 1;
+    if (session === null) {
+      this.hold({ ...this.read, session: none });
+      return;
+    }
+    this.hold({ ...this.read, session: { kind: 'signed_in', session } });
+    if (held.kind === 'signed_in' && owesStep(held.session) && !owesStep(session)) {
+      this.readSessionAgain();
+    }
+    this.checkProofOfAddress();
+  };
+
+  /**
+   * Reads the session again, as a frame that says that the replay was cut short does, where an
+   * area asks for it (STARTUP-027).
+   */
+  readonly readAgain = (): void => {
+    this.readSessionAgain();
   };
 
   /**
@@ -99,6 +135,22 @@ export class Reads {
    */
   stepOwed(): void {
     this.readSessionAgain();
+  }
+
+  /**
+   * Reads the capabilities again where the window holds the session that the API answered, whose
+   * account owes the proof of its email address, while the capabilities that it holds have the
+   * feature `email` off, which no session of a deployment that sends no email owes (STARTUP-028).
+   */
+  private checkProofOfAddress(): void {
+    if (
+      this.read.kind === 'read' &&
+      this.read.session.kind === 'signed_in' &&
+      this.read.session.session.email_verification_required &&
+      !this.read.capabilities.features.email
+    ) {
+      this.readCapabilitiesAgain();
+    }
   }
 
   /**
@@ -131,6 +183,8 @@ export class Reads {
         this.hold({ kind: 'read', capabilities, session: answer });
         if (this.capabilitiesAgain) {
           this.readCapabilitiesAgain();
+        } else {
+          this.checkProofOfAddress();
         }
       },
       () => this.hold({ kind: 'failed', capabilities }),
@@ -167,7 +221,8 @@ export class Reads {
   /**
    * Reads the session again, where the window holds a session that the API answered: at once
    * where no read of the session is under way, and otherwise once that read has ended. The
-   * session that the window holds stays where the read fails (STARTUP-018, STARTUP-019).
+   * session that the window holds stays where the read fails (STARTUP-018, STARTUP-019), and where
+   * an area gave the window a session, or none, while the read was under way (STARTUP-024).
    */
   private readSessionAgain(): void {
     if (this.reading) {
@@ -177,10 +232,12 @@ export class Reads {
     if (this.read.kind !== 'read' || this.read.session.kind !== 'signed_in') {
       return;
     }
+    const given = this.given;
     this.askForSession(
       (answer) => {
-        if (this.read.kind === 'read') {
+        if (this.read.kind === 'read' && this.given === given) {
           this.hold({ ...this.read, session: answer });
+          this.checkProofOfAddress();
         }
       },
       () => undefined,
