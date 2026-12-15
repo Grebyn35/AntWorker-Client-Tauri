@@ -78,6 +78,15 @@ test('sign_in_037_the_codes_stay_while_the_window_comes_to_hold_a_session_that_o
   expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(CODES.length);
 });
 
+test('sign_in_037_the_codes_go_where_the_session_ends_while_they_show_and_sign_in_shows', async () => {
+  const { shell } = await codesShown();
+
+  await act(async () => shell.send('session_ended', null));
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+  expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+});
+
 test('sign_in_038_copy_all_codes_copies_the_codes_one_to_a_line_in_the_answer_s_order', async () => {
   const { shell } = await codesShown();
   shell.answer('copy', () => null);

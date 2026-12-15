@@ -63,7 +63,9 @@ async function scanShown(starts = [setupStarted]) {
 test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const { shell, root } = await setupShown([{ kind: 'waits' }]);
 
-  expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]);
+  // The screen's effect sends the start once the heading has drawn: 1 of 150 probes read no
+  // request when the heading showed, and all 150 a turn later.
+  await waitFor(() => expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]));
   const bars = root.querySelectorAll('.skeleton');
   expect(bars.length).toBeGreaterThan(0);
   for (const bar of bars) {

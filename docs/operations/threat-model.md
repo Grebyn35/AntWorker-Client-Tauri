@@ -17,7 +17,7 @@ One desktop app, in two halves ([the architecture](../architecture.md#the-two-ha
 | The session's tokens, by which a request is the person's | The shell's memory, and the system's store of secrets (SHELL-027) |
 | The device tokens, by which a sign-in comes from a device that the account knows | The shell's memory, and the system's store of secrets (SHELL-039) |
 | The installation's ID, which each sign-in sends | The device store, a file on the device (SHELL-033) |
-| The key of an authenticator app's setup, and the recovery codes that its confirmation answers, either of which proves who the person is in the place of the app | The API's answer, the shell's memory while the sender reads it, Set up authenticator's memory while it shows them (SIGN_IN-034, SIGN_IN-037), and the system's clipboard where the person copies them |
+| The key of an authenticator app's setup, from which any authenticator app makes the account's codes, and the recovery codes that its confirmation answers, each of which works once in the place of such a code | The API's answer, the shell's memory while the sender reads it, Set up authenticator's memory while it shows them (SIGN_IN-034, SIGN_IN-037), and the system's clipboard where the person copies them |
 | What a person types to prove who they are, such as a password or a code of the second factor | The form of Sign in or of the two-step code while it shows, the window's request, and the shell's memory while the sender sends it to the API in the request's body (SHELL-020) |
 
 ## Where trust changes
