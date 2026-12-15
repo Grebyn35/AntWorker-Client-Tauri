@@ -54,7 +54,7 @@ export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
         ))}
       </ul>
       <div ref={buttons} className="flex flex-col gap-2">
-        <CopyButton value={codes.join('\n')} failedTitle={say.couldntCopyCodes}>
+        <CopyButton value={codes.join('\n')} secret failedTitle={say.couldntCopyCodes}>
           {say.copyAllCodes}
         </CopyButton>
         <Button variant="primary" isPending={moving} onPress={movedOn}>

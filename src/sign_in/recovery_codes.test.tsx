@@ -89,17 +89,17 @@ test('sign_in_037_the_codes_go_where_the_session_ends_while_they_show_and_sign_i
 
 test('sign_in_038_copy_all_codes_copies_the_codes_one_to_a_line_in_the_answer_s_order', async () => {
   const { shell } = await codesShown();
-  shell.answer('copy', () => null);
+  shell.answer('copy_secret', () => null);
 
   await userEvent.click(copyAllButton());
 
-  expect(shell.inputsOf('copy')).toEqual([{ text: CODES.join('\n') }]);
+  expect(shell.inputsOf('copy_secret')).toEqual([{ text: CODES.join('\n') }]);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
 });
 
 test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it', async () => {
   const { shell } = await codesShown();
-  shell.refuse('plugin:shell|copy');
+  shell.refuse('plugin:shell|copy_secret');
 
   await userEvent.click(copyAllButton());
 

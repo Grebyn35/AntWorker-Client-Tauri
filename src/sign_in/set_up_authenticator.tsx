@@ -307,7 +307,7 @@ function Scanning({ setup, answered }: { readonly setup: SetupState; readonly an
           <p className="type-meta text-ink-2">{say.cantScan}</p>
           <span className="type-code wrap-anywhere text-ink">{grouped(answered.secret)}</span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <CopyButton value={answered.secret} failedTitle={say.couldntCopyKey} size="sm">
+            <CopyButton value={answered.secret} secret failedTitle={say.couldntCopyKey} size="sm">
               {say.copyKey}
             </CopyButton>
           </div>

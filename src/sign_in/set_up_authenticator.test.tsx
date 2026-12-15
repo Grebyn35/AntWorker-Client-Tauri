@@ -108,17 +108,17 @@ test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_gro
 
 test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
   const { shell } = await scanShown();
-  shell.answer('copy', () => null);
+  shell.answer('copy_secret', () => null);
 
   await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
 
-  expect(shell.inputsOf('copy')).toEqual([{ text: SECRET }]);
+  expect(shell.inputsOf('copy_secret')).toEqual([{ text: SECRET }]);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
 });
 
 test('sign_in_035_a_copy_of_the_key_that_fails_shows_the_toast_that_names_it', async () => {
   const { shell } = await scanShown();
-  shell.refuse('plugin:shell|copy');
+  shell.refuse('plugin:shell|copy_secret');
 
   await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
 
