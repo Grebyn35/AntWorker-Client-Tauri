@@ -292,6 +292,7 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
     refusal(500, 'request.internal_error'),
     refusal(400, 'request.invalid_fields', { errors: [{ field: '/other', code: 'unknown' }] }),
     refusal(429, 'request.rate_limited'),
+    { kind: 'answered', code: 'request.feature_disabled' },
     { kind: 'no_answer' },
   );
 
@@ -300,10 +301,11 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
   expect(
     within(region).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
   ).toBeDefined();
-  for (const count of [2, 3]) {
+  for (const count of [2, 3, 4]) {
     await userEvent.click(verifyButton());
     expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
   }
+  expect(within(region).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   expect(screen.queryByText(WRONG)).toBeNull();
   await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
@@ -346,6 +348,31 @@ test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', asy
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
     expect(screen.queryByText(SIGNED_OUT)).toBeNull();
     expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
+    undraw();
+    removeStandInShell();
+  }
+});
+
+test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_with_no_line_whichever_comes_first_of_the_message_and_the_answer', async () => {
+  for (const messageFirst of [true, false]) {
+    const { shell } = await verifyShown();
+    shell.replies(SIGN_OUT, { kind: 'waits' });
+    await userEvent.click(signOutLink());
+    const message = async () => {
+      await act(async () => shell.send('session_ended', null));
+    };
+    const answer = async () => {
+      await act(async () =>
+        shell.answerWaiting(SIGN_OUT, { kind: 'answered', code: 'request.unauthenticated' }),
+      );
+    };
+
+    for (const step of messageFirst ? [message, answer] : [answer, message]) {
+      await step();
+    }
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+    expect(screen.queryByText(SIGNED_OUT)).toBeNull();
     undraw();
     removeStandInShell();
   }

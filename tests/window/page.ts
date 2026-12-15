@@ -1,6 +1,11 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test walks the page by its keys and reads the
 // tooltip that shows, and the person whose clock the test moves (TEST-05).
+//
+// In this page, a press of a button that is disabled leaves React Aria holding the press, and the
+// button's next press, once it takes presses again, sends nothing. So a test that presses a button
+// once it waits no more presses it not while it waits: it reads the button's `disabled`, and sends
+// the form by Enter in a field.
 
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';

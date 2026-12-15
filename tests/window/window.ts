@@ -16,7 +16,9 @@ export const IMPORT_BOUND = { timeout: 30_000 };
 /**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
  * app in, on the stand-in for the shell that the test made, and gives the `formatDate` that it
- * draws the window with.
+ * draws the window with. The composition file draws the window outside `act`, so the effects of
+ * what it drew can run after a test's next step: a test waits for what that step shows, with
+ * `findBy` or `waitFor`, rather than reading the page at once.
  */
 export async function startTheWindow(): Promise<typeof formatDate> {
   const app = document.createElement('div');
