@@ -1,9 +1,9 @@
 // What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator
 // and Confirm it's you drawn as the window's composition file shows them, beside the region of the
-// toasts, on a stand-in for the shell, the answers of the API that they take, and how a person
-// fills the sign-in's form in.
+// toasts, on a stand-in for the shell, the answers of the API that they take, how a person fills
+// the sign-in's form in, and a copy and a cut of a selection of the page.
 
-import { screen } from '@testing-library/dom';
+import { createEvent, fireEvent, screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
 import { answerWith, Toasts } from '../../src/shell';
 import { ConfirmItsYou, proveWhoYouAre, SetUpAuthenticator, SignIn, VerifyEmail } from '../../src/sign_in';
@@ -150,6 +150,47 @@ export async function signedInShown() {
   const drawn = screensShown([signedIn]);
   await screen.findByText(`Signed in as ${aSession.user_id}`);
   return drawn;
+}
+
+/** Whether the page canceled a copy and a cut of a selection, as {@link copyAndCut} gives them. */
+export interface Canceled {
+  readonly copy: boolean;
+  readonly cut: boolean;
+}
+
+/**
+ * Has the document's selection hold `selected` alone, fires a copy and then a cut at the element
+ * where `selected` starts, and empties the selection. Gives whether each was canceled.
+ */
+export function copyAndCut(selected: Range): Canceled {
+  const selection = document.getSelection();
+  if (selection === null) {
+    throw new Error('the document has a selection');
+  }
+  selection.removeAllRanges();
+  selection.addRange(selected);
+  const start = selected.startContainer;
+  const at = start instanceof Element ? start : start.parentElement;
+  if (at === null) {
+    throw new Error('a selection of the page starts in an element');
+  }
+  const copy = createEvent.copy(at);
+  fireEvent(at, copy);
+  const cut = createEvent.cut(at);
+  fireEvent(at, cut);
+  selection.removeAllRanges();
+  return { copy: copy.defaultPrevented, cut: cut.defaultPrevented };
+}
+
+/** A range of the page that holds what `node` holds, or `node` itself where `whole` is given. */
+export function rangeOf(node: Node, whole?: 'whole'): Range {
+  const range = document.createRange();
+  if (whole === undefined) {
+    range.selectNodeContents(node);
+  } else {
+    range.selectNode(node);
+  }
+  return range;
 }
 
 /** The field of the email address. */

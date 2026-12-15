@@ -5,7 +5,15 @@ import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { removeStandInShell, type SessionReply } from '../../tests/window/shell';
-import { SCAN_LINE, START_SETUP, setupShown, setupStarted, TURN_ON } from '../../tests/window/sign_in';
+import {
+  copyAndCut,
+  rangeOf,
+  SCAN_LINE,
+  START_SETUP,
+  setupShown,
+  setupStarted,
+  TURN_ON,
+} from '../../tests/window/sign_in';
 import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, signedIn } from '../../tests/window/start';
 
 afterEach(() => {
@@ -149,4 +157,35 @@ test('sign_in_039_where_the_session_read_still_owes_the_setup_the_codes_go_and_a
   expect(await screen.findByText(SCAN_LINE)).toBeDefined();
   expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
+});
+
+/** The line of the recovery codes. */
+const ONCE =
+  'Each code signs you in once if you lose your app. They are shown only now, so keep them somewhere safe.';
+
+test('sign_in_046_a_selection_that_holds_a_part_of_the_list_of_the_codes_gives_no_copy_and_no_cut', async () => {
+  await codesShown();
+  const across = document.createRange();
+  across.setStart(screen.getByRole('heading', { name: SAVE }), 0);
+  const first = screen.getByText(CODES[0] ?? '');
+  across.setEnd(first.firstChild ?? first, 4);
+
+  for (const [what, selected] of [
+    ['from the heading into the first code', across],
+    ['the last code', rangeOf(screen.getByText(CODES[9] ?? ''))],
+    ['the list', rangeOf(screen.getByRole('list'), 'whole')],
+  ] as const) {
+    expect(copyAndCut(selected), what).toEqual({ copy: true, cut: true });
+  }
+});
+
+test('sign_in_046_a_selection_of_the_heading_alone_or_of_the_line_alone_is_not_canceled', async () => {
+  await codesShown();
+
+  for (const [what, selected] of [
+    ['the heading', rangeOf(screen.getByRole('heading', { name: SAVE }))],
+    ['the line', rangeOf(screen.getByText(ONCE))],
+  ] as const) {
+    expect(copyAndCut(selected), what).toEqual({ copy: false, cut: false });
+  }
 });

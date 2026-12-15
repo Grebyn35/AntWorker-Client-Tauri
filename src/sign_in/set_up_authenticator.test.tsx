@@ -7,7 +7,9 @@ import { undraw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
+  copyAndCut,
   REFERENCE,
+  rangeOf,
   refusal,
   SCAN_LINE,
   SECRET,
@@ -269,4 +271,36 @@ test('sign_in_045_no_answer_of_turn_on_shows_the_toast_of_no_connection_and_an_a
   await waitFor(() => expect(turnOnButton().getAttribute('aria-disabled')).not.toBe('true'));
   expect(within(screen.getByRole('region')).queryByText("Couldn't turn on two-step verification")).toBeNull();
   expect(codeBoxes().value).toBe(CODE);
+});
+
+/** The key of {@link SECRET} as the screen shows it, in groups of 4 characters. */
+const KEY = 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP';
+
+test('sign_in_046_a_selection_that_holds_a_part_of_the_qr_code_its_line_the_key_or_copy_key_gives_no_copy_and_no_cut', async () => {
+  await scanShown();
+  const key = screen.getByText(KEY);
+  const across = document.createRange();
+  across.setStart(screen.getByText(SCAN_LINE), 0);
+  across.setEnd(key.firstChild ?? key, 4);
+
+  for (const [what, selected] of [
+    ['from the line above into the key', across],
+    ['the QR code', rangeOf(qrCode(), 'whole')],
+    ['the line that names the key', rangeOf(screen.getByText("Can't scan? Enter this key in the app."))],
+    ['the key', rangeOf(key)],
+    ['Copy key', rangeOf(screen.getByRole('button', { name: 'Copy key' }))],
+  ] as const) {
+    expect(copyAndCut(selected), what).toEqual({ copy: true, cut: true });
+  }
+});
+
+test('sign_in_046_a_selection_of_the_heading_alone_or_of_the_line_above_alone_is_not_canceled', async () => {
+  await scanShown();
+
+  for (const [what, selected] of [
+    ['the heading', rangeOf(screen.getByRole('heading', { name: 'Set up two-step verification' }))],
+    ['the line above', rangeOf(screen.getByText(SCAN_LINE))],
+  ] as const) {
+    expect(copyAndCut(selected), what).toEqual({ copy: false, cut: false });
+  }
 });

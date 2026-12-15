@@ -11,6 +11,7 @@ import type { SetupResponse } from '../contract';
 import { CopyButton, FailureNote, type SendFailure, send, toastFailure } from '../shell';
 import { useHoldSession } from '../startup';
 import { CodeBoxes } from './code_boxes';
+import { useNoCopy } from './no_copy';
 import { Panel, useWait, WaitLine } from './panel';
 import { RecoveryCodes } from './recovery_codes';
 import { signOut } from './sign_out';
@@ -293,15 +294,18 @@ function StartAgain({ line, setup }: { readonly line: string; readonly setup: Se
 /**
  * The setup to scan, `answered`: the line, the QR code of its `uri`, its key, `Copy key`, the code
  * boxes, which take focus, and `Turn on` (SIGN_IN-034 to SIGN_IN-036, SIGN_IN-040, SIGN_IN-045).
+ * The QR code and the key give no copy (SIGN_IN-046).
  */
 function Scanning({ setup, answered }: { readonly setup: SetupState; readonly answered: SetupResponse }) {
   const labelId = useId();
   const field = useRef<HTMLInputElement>(null);
   useFocusTo(setup.focusTo, 'boxes', field);
+  const key = useRef<HTMLDivElement>(null);
+  useNoCopy(key);
   return (
     <>
       <p className="type-body text-ink-2">{say.needsApp}</p>
-      <div className="flex items-center gap-4">
+      <div ref={key} className="flex items-center gap-4">
         <QrCode value={answered.uri} size={132} aria-label={say.qrToScan} />
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className="type-meta text-ink-2">{say.cantScan}</p>

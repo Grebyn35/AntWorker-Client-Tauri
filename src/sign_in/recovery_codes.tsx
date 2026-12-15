@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components';
 import { CopyButton, toastFailed } from '../shell';
 import { type ReadAgainEnd, useReadSessionAgain } from '../startup';
+import { useNoCopy } from './no_copy';
 import { Panel } from './panel';
 import { say } from './words';
 
@@ -18,12 +19,14 @@ interface RecoveryCodesProps {
 /**
  * The heading, the line, each of `codes` in the answer's order, `Copy all codes`, which takes focus,
  * and `I have saved them`, whose press reads the session again and calls `onMovedOn` once the read
- * has ended, but where it failed (SIGN_IN-037 to SIGN_IN-039).
+ * has ended, but where it failed (SIGN_IN-037 to SIGN_IN-039). The list gives no copy (SIGN_IN-046).
  */
 export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
   const readAgain = useReadSessionAgain();
   const [moving, setMoving] = useState(false);
   const buttons = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  useNoCopy(list);
   useEffect(() => {
     buttons.current?.querySelector('button')?.focus();
   }, []);
@@ -47,7 +50,10 @@ export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
         <h1 className="type-title">{say.saveRecoveryCodes}</h1>
         <p className="type-body text-ink-2">{say.recoveryCodesOnce}</p>
       </div>
-      <ul className="type-code grid gap-1.5 rounded-card bg-inset px-4 py-3.5 text-ink shadow-hairline">
+      <ul
+        ref={list}
+        className="type-code grid gap-1.5 rounded-card bg-inset px-4 py-3.5 text-ink shadow-hairline"
+      >
         {codes.map((code, at) => (
           // The codes keep the answer's order, and two of them may be the same.
           <li key={String(at)}>{code}</li>
