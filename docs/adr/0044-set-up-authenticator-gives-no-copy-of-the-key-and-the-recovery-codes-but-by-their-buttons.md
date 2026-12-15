@@ -22,7 +22,7 @@ The owner chose the first. How the page gives no copy of a text that no field ho
 ## Consequences
 
 - The page cancels a copy of a selection that holds a guarded element and other text whole, the other text with it.
-- A selection whose range ends inside a guarded element, before any of its text, holds a part of it, as `Range.intersectsNode` reads it, and gives no copy.
+- A selection whose range ends inside a guarded element, before any of its text, holds a part of it, as `Range.intersectsNode` reads it, and the page cancels its copy.
 - A drag of a selection into another program is no copy, and the listener reads no drag.
 - What the webview's copy does once the page cancels it, such as whether the clipboard keeps what it held, is each webview's.
 

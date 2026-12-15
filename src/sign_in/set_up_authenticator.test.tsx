@@ -282,9 +282,13 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_qr_code_its_line_the_key_
   const across = document.createRange();
   across.setStart(screen.getByText(SCAN_LINE), 0);
   across.setEnd(key.firstChild ?? key, 4);
+  const toTheKey = document.createRange();
+  toTheKey.setStart(screen.getByText(SCAN_LINE), 0);
+  toTheKey.setEnd(key, 0);
 
   for (const [what, selected] of [
     ['from the line above into the key', across],
+    ['from the line above to the key, before its first character', toTheKey],
     ['the QR code', rangeOf(qrCode(), 'whole')],
     ['the line that names the key', rangeOf(screen.getByText("Can't scan? Enter this key in the app."))],
     ['the key', rangeOf(key)],
