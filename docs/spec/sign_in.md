@@ -115,7 +115,7 @@ Signing up and in ([the plan](../plan.md#the-areas)). This spec covers what is b
 
 **The dialog's look.** It is the components' `Modal`, with the kit's icon `Lock` beside the heading, as the board draws it, and no button that closes it, which the board doesn't draw: `Cancel` and Esc close it (COMPONENTS-013), and a press outside it doesn't, since the dialog asks for what the person typed. The password keeps what was typed after `auth.wrong_password`, as the state "Wrong password" draws the field filled, and is emptied after `request.rate_limited`, as the state "Too many tries" draws it empty. The wait's line stands above the buttons, where the board draws it, and says the board's words, which are the owner's line of SHELL-064 too. The code boxes are named by the label above them, as the board draws it, and marked invalid as Design's The code boxes says of the two-step code.
 
-**The dialog's request.** While it is under way, `Cancel` and Esc wait with the dialog's fields, as Verify your email's controls wait for its request, so that the dialog ends by the answer of the proof that the person sent, which the shell's tries and their 30 seconds bound (SHELL-024, SHELL-036).
+**The dialog's request.** While it is under way, `Cancel` and Esc wait with the dialog's fields, the dialog holding back the close that Esc gives an open dialog (COMPONENTS-013) by React Aria's `isKeyboardDismissDisabled`, as Verify your email's controls wait for its request, so that the dialog ends by the answer of the proof that the person sent, which the shell's tries and their 30 seconds bound (SHELL-024, SHELL-036).
 
 ## Open design questions
 
