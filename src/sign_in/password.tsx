@@ -2,10 +2,11 @@
 // `POST /v1/sessions`, and what it shows of each answer.
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Button, FieldError, Icons, InputGroup, Label, TextField, Tooltip } from '../components';
+import { Button, FieldError, InputGroup, Label, TextField } from '../components';
 import type { Session } from '../contract';
 import { type SendFailure, send, toastFailure } from '../shell';
 import { Panel, useWait, WaitLine } from './panel';
+import { PasswordField } from './password_field';
 import { say } from './words';
 
 /** The line under the title that says why the person is here, where one does. */
@@ -60,7 +61,6 @@ export interface PasswordFormProps {
  */
 export function PasswordForm({ email, onEmail, why, signedIn, challenged }: PasswordFormProps) {
   const [password, setPassword] = useState('');
-  const [shown, setShown] = useState(false);
   const [working, setWorking] = useState(false);
   const [refused, setRefused] = useState(NONE);
   const [until, waitOn] = useWait();
@@ -138,42 +138,14 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
             </InputGroup>
             {refused.email === null ? null : <FieldError>{refused.email}</FieldError>}
           </TextField>
-          <TextField
-            name="password"
-            type={shown ? 'text' : 'password'}
+          <PasswordField
             value={password}
             onChange={setPassword}
             isDisabled={working}
-            isInvalid={refused.password !== null}
-            validationBehavior="aria"
+            error={refused.password}
             autoFocus={email !== ''}
-          >
-            <Label>{say.password}</Label>
-            <InputGroup>
-              <InputGroup.Input
-                ref={passwordField}
-                // The password goes on no clipboard, also while it shows (V3.4.3).
-                onCopy={(copied) => copied.preventDefault()}
-                onCut={(cut) => cut.preventDefault()}
-              />
-              <InputGroup.Suffix>
-                <Tooltip>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    aria-label={say.showPassword}
-                    aria-pressed={shown}
-                    isDisabled={working}
-                    onPress={() => setShown(!shown)}
-                  >
-                    <Icons.Eye />
-                  </Button>
-                  <Tooltip.Content>{say.showPassword}</Tooltip.Content>
-                </Tooltip>
-              </InputGroup.Suffix>
-            </InputGroup>
-            {refused.password === null ? null : <FieldError>{refused.password}</FieldError>}
-          </TextField>
+            inputRef={passwordField}
+          />
         </div>
         <div className="flex flex-col gap-2">
           <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>

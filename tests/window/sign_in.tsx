@@ -1,14 +1,19 @@
-// What the window tests of the sign-in share: the sign-in and Verify your email drawn as the
-// window's composition file shows them, beside the region of the toasts, on a stand-in for the
-// shell, the answers of the API that they take, and how a person fills the sign-in's form in.
+// What the window tests of the sign-in share: the sign-in, Verify your email and Confirm it's you
+// drawn as the window's composition file shows them, beside the region of the toasts, on a
+// stand-in for the shell, the answers of the API that they take, and how a person fills the
+// sign-in's form in.
 
 import { screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
-import { Toasts } from '../../src/shell';
-import { SignIn, VerifyEmail } from '../../src/sign_in';
+import { answerWith, Toasts } from '../../src/shell';
+import { ConfirmItsYou, proveWhoYouAre, SignIn, VerifyEmail } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
-import { aSession, Next, owingTheProof, read, startedOn } from './start';
+import { aSession, Next, owingTheProof, read, signedIn, startedOn } from './start';
+
+// A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
+// composition file has it (SIGN_IN-032).
+answerWith({ reauthentication: proveWhoYouAre });
 
 /** A person at the page, as `userEvent` or `personWithClock` gives one. */
 type Person = ReturnType<typeof userEvent.setup> | typeof userEvent;
@@ -61,9 +66,9 @@ function Screens() {
 }
 
 /**
- * Draws the start, with the screens once it has read, and the region of the toasts, on a stand-in
- * for the shell that reads the capabilities and answers each ask for the session with the next of
- * `sessions`.
+ * Draws the start, with the screens and Confirm it's you once it has read, and the region of the
+ * toasts, on a stand-in for the shell that reads the capabilities and answers each ask for the
+ * session with the next of `sessions`.
  */
 function screensShown(sessions: SessionReply[]) {
   return startedOn(
@@ -72,6 +77,7 @@ function screensShown(sessions: SessionReply[]) {
     sessions,
     <>
       <Screens />
+      <ConfirmItsYou />
       <Toasts />
     </>,
   );
@@ -94,6 +100,16 @@ export async function signInShown(session: SessionReply = { kind: 'none' }) {
 export async function verifyShown(sessions: SessionReply[] = [owingTheProof]) {
   const drawn = screensShown(sessions);
   await screen.findByRole('heading', { name: 'Verify your email' });
+  return drawn;
+}
+
+/**
+ * Draws the start as `screensShown` does, where the ask for the session answers {@link signedIn},
+ * and waits until what shows of a session whose account owes nothing shows.
+ */
+export async function signedInShown() {
+  const drawn = screensShown([signedIn]);
+  await screen.findByText(`Signed in as ${aSession.user_id}`);
   return drawn;
 }
 

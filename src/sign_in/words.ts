@@ -1,7 +1,7 @@
 // The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html`,
-// `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html` and
-// `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
-// (ADR-0007), as the spec's Boards and Design say.
+// `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html`,
+// `Dlg-02-Confirm-its-you.dc.html` and `Dlg-12-Failures-and-answers.dc.html`, and the owner's for
+// what no board gives words for (ADR-0007), as the spec's Boards and Design say.
 
 import { words } from '../components';
 
@@ -47,5 +47,15 @@ export const say = words({
     tooManyCodes: (until: string) => `Too many codes sent. Try again ${until}.`,
     couldntSendCode: "Couldn't send the code",
     couldntSignOut: "Couldn't sign out",
+    confirmItsYou: "Confirm it's you",
+    enterPassword: 'Enter your password to continue.',
+    enterPasswordAndAppCode: 'Enter your password and the 6-digit code from your authenticator app.',
+    enterPasswordAndRecoveryCode: 'Enter your password and one of your recovery codes.',
+    appCode: 'Code from your authenticator app',
+    cancel: 'Cancel',
+    continue: 'Continue',
+    wrongPassword: 'That password is not right.',
+    tooManyTriesYouCan: (until: string) => `Too many tries. You can try again ${until}.`,
+    couldntConfirm: "Couldn't confirm it's you",
   },
 });

@@ -6,12 +6,15 @@
 import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
-import { region, showUpdateLine, start, Toasts, write } from './shell';
-import { SignIn, VerifyEmail } from './sign_in';
+import { answerWith, region, showUpdateLine, start, Toasts, write } from './shell';
+import { ConfirmItsYou, proveWhoYouAre, SignIn, VerifyEmail } from './sign_in';
 import { Start, useCapabilities, useSession } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
+// A request that the API refuses for a fresh proof of who the person is waits for `sign_in`'s
+// Confirm it's you (SHELL-067, SIGN_IN-032).
+answerWith({ reauthentication: proveWhoYouAre });
 const root = document.getElementById('app');
 if (root === null) {
   throw new Error('the page has no element for the app');
@@ -45,7 +48,7 @@ const drawn = (answer: string | null): void => {
     createElement(
       WindowLocale,
       null,
-      createElement(Start, null, createElement(Screens, null)),
+      createElement(Start, null, createElement(Screens, null), createElement(ConfirmItsYou, null)),
       createElement(Toasts, null),
     ),
   );

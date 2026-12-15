@@ -1,0 +1,112 @@
+// What the window tests of Confirm it's you share: the request of an area's control that the API
+// refuses for a fresh proof, the answers of the proof that they give, the dialog's fields and
+// buttons, and the dialog shown on a signed-in window, with or without the field of a code.
+
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
+import { send } from '../../src/shell';
+import type { Reply } from './shell';
+import { PASSWORD, refusal, signedInShown } from './sign_in';
+import { aSession } from './start';
+
+/** The operation of an area's control, for which the copy documents `request.reauthentication_required`. */
+export const OTHERS = 'DELETE /v1/users/me/sessions/others';
+
+/** The operation of the proof. */
+export const PROVE = 'POST /v1/users/me/sessions/current/reauthenticate';
+
+/** The refusal that asks for a fresh proof. */
+export const PROOF = refusal(403, 'request.reauthentication_required');
+
+/** The answer of 204 to {@link OTHERS}. */
+export const ENDED = { kind: 'success', status: 204, body: null } as const;
+
+/** The user whom the session that the proof answers signs in, which no other answer names. */
+export const PROVED_USER = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
+
+/** The answer of 200 to the proof, the session with its new tokens, which the window holds then. */
+export const PROVED = { kind: 'success', status: 200, body: { ...aSession, user_id: PROVED_USER } } as const;
+
+/** The refusal that asks for the code of the account's authenticator app beside the password. */
+export const SECOND_FACTOR = refusal(403, 'auth.second_factor_required');
+
+/** A code of the app, and a recovery code, of the forms that the copy gives them. */
+export const CODE = '421337';
+export const RECOVERY = 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX';
+
+/** The dialog's lines. */
+export const LINE = 'Enter your password to continue.';
+export const APP_LINE = 'Enter your password and the 6-digit code from your authenticator app.';
+export const RECOVERY_LINE = 'Enter your password and one of your recovery codes.';
+
+/** The lines of a field that the API refused. */
+export const WRONG_PASSWORD = 'That password is not right.';
+export const WRONG_CODE = 'That code is not right. Enter the one your app shows now.';
+export const WRONG_RECOVERY =
+  'That code is not right, or it was used before. Enter another of your recovery codes.';
+
+/** How a request that an area sent ended, once it has. */
+export interface Outcome {
+  ended: boolean;
+  answer?: unknown;
+  failure?: unknown;
+}
+
+/** Sends the request of {@link OTHERS}, as an area's control does, and gives how it ends. */
+export function sendOthers(): Outcome {
+  const outcome: Outcome = { ended: false };
+  send({ operation: OTHERS }).then(
+    (answer) => Object.assign(outcome, { ended: true, answer }),
+    (failure: unknown) => Object.assign(outcome, { ended: true, failure }),
+  );
+  return outcome;
+}
+
+/** The dialog Confirm it's you, once it shows. */
+export const dialogShown = () => screen.findByRole('dialog', { name: "Confirm it's you" });
+
+/** The dialog Confirm it's you. */
+export const dialog = () => screen.getByRole('dialog', { name: "Confirm it's you" });
+
+/** The input that `name` labels in the dialog. */
+export function fieldOf(name: string): HTMLInputElement {
+  const input = within(dialog()).getByLabelText(name, { selector: 'input' });
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error(`${name} names no input`);
+  }
+  return input;
+}
+
+export const passwordOf = () => fieldOf('Password');
+export const codeBoxes = () => fieldOf('Code from your authenticator app');
+export const recoveryField = () => fieldOf('Recovery code');
+export const continueButton = () => within(dialog()).getByRole('button', { name: 'Continue' });
+export const cancelButton = () => within(dialog()).getByRole('button', { name: 'Cancel' });
+
+/**
+ * Shows the dialog on a signed-in window: a request of {@link OTHERS} is refused for a fresh proof,
+ * and then answered by `after`, and the proof is answered by `proofs`.
+ */
+export async function proofAsked(proofs: Reply[], after = ENDED) {
+  const drawn = await signedInShown();
+  drawn.shell.replies(OTHERS, PROOF, after);
+  drawn.shell.replies(PROVE, ...proofs);
+  const outcome = sendOthers();
+  await dialogShown();
+  return { ...drawn, outcome };
+}
+
+/** Types `password` and presses Enter in the password, which sends the proof. */
+export async function proveWith(password = PASSWORD): Promise<void> {
+  await userEvent.type(passwordOf(), `${password}{Enter}`);
+}
+
+/** Shows the code boxes: the first proof is refused for the second factor, and the rest answer `proofs`. */
+export async function codeAsked(proofs: Reply[]) {
+  const drawn = await proofAsked([SECOND_FACTOR, ...proofs]);
+  await proveWith();
+  await waitFor(() => expect(within(dialog()).getByText(APP_LINE)).toBeDefined());
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  return drawn;
+}

@@ -1,0 +1,329 @@
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { undraw } from '../../tests/window/draw';
+import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import {
+  APP_LINE,
+  CODE,
+  cancelButton,
+  codeAsked,
+  codeBoxes,
+  continueButton,
+  dialog,
+  dialogShown,
+  ENDED,
+  LINE,
+  OTHERS,
+  PROOF,
+  PROVE,
+  PROVED,
+  PROVED_USER,
+  passwordOf,
+  proofAsked,
+  proveWith,
+  RECOVERY,
+  RECOVERY_LINE,
+  recoveryField,
+  SECOND_FACTOR,
+  sendOthers,
+  WRONG_CODE,
+} from '../../tests/window/proof';
+import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { PASSWORD, refusal, signedInShown, signInShown } from '../../tests/window/sign_in';
+import { read, signedIn } from '../../tests/window/start';
+import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
+
+afterEach(() => {
+  undraw();
+  removeStandInShell();
+});
+
+test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with_its_line_its_field_and_its_buttons_and_focus_on_the_password', async () => {
+  const { outcome } = await proofAsked([{ kind: 'waits' }]);
+
+  const shown = dialog();
+  expect(within(shown).getByRole('heading', { name: "Confirm it's you" })).toBeDefined();
+  expect(within(shown).getByText(LINE)).toBeDefined();
+  expect(passwordOf().type).toBe('password');
+  expect(within(shown).getByRole('button', { name: 'Show password' })).toBeDefined();
+  expect(cancelButton()).toBeDefined();
+  expect(continueButton()).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+  expect(outcome.ended).toBe(false);
+  await expectAccessible(shown);
+});
+
+test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_same_dialog', async () => {
+  const { shell, outcome } = await proofAsked([PROVED]);
+  // The second request is refused so, and the two sent again end the other sessions.
+  shell.replies(OTHERS, PROOF, ENDED);
+
+  const second = sendOthers();
+  await waitFor(() => expect(shell.requestsOf(OTHERS)).toHaveLength(2));
+  await new Promise((turned) => setTimeout(turned));
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  await proveWith();
+
+  await waitFor(() => expect(outcome.ended && second.ended).toBe(true));
+  expect([outcome.answer, second.answer]).toEqual([
+    { operation: OTHERS, status: 204, body: null },
+    { operation: OTHERS, status: 204, body: null },
+  ]);
+  expect(shell.requestsOf(PROVE)).toHaveLength(1);
+  expect(shell.requestsOf(OTHERS)).toHaveLength(4);
+});
+
+test('sign_in_024_continue_sends_the_password_as_it_was_typed', async () => {
+  const { shell } = await proofAsked([{ kind: 'waits' }]);
+
+  await userEvent.type(passwordOf(), ' a ');
+  await userEvent.click(continueButton());
+
+  expect(shell.requestsOf(PROVE)).toEqual([{ operation: PROVE, body: { password: ' a ' } }]);
+});
+
+test('sign_in_024_enter_sends_the_password_with_the_code_or_the_recovery_code_where_its_field_shows', async () => {
+  const { shell } = await codeAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]);
+
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await waitFor(() => expect(within(dialog()).getByText(WRONG_CODE)).toBeDefined());
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
+
+  expect(shell.requestsOf(PROVE)).toEqual([
+    { operation: PROVE, body: { password: PASSWORD } },
+    { operation: PROVE, body: { password: PASSWORD, code: CODE } },
+    { operation: PROVE, body: { password: PASSWORD, recovery_code: RECOVERY } },
+  ]);
+});
+
+test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_and_cancel_wait_and_esc_closes_nothing', async () => {
+  const { shell, root } = await codeAsked([{ kind: 'waits' }]);
+
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  await userEvent.keyboard('{Enter}');
+  await userEvent.click(continueButton());
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog()).toBeDefined();
+  expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+  expect(passwordOf().disabled).toBe(true);
+  expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
+  expect(codeBoxes().disabled).toBe(true);
+  expect(
+    within(dialog()).getByRole('link', { name: 'Use a recovery code' }).getAttribute('aria-disabled'),
+  ).toBe('true');
+  expect(cancelButton().hasAttribute('disabled')).toBe(true);
+  expect(shell.requestsOf(PROVE)).toHaveLength(2);
+  await expectAccessible(root);
+});
+
+test('sign_in_025_a_proof_that_passed_holds_its_session_closes_the_dialog_and_sends_the_request_again', async () => {
+  const { shell, outcome } = await proofAsked([PROVED]);
+
+  await proveWith();
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.answer).toEqual({ operation: OTHERS, status: 204, body: null });
+  expect(shell.requestsOf(OTHERS)).toHaveLength(2);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText(`Signed in as ${PROVED_USER}`)).toBeDefined();
+});
+
+test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async () => {
+  const { shell } = await signedInShown();
+  shell.replies(OTHERS, PROOF, ENDED);
+  shell.replies(PROVE, PROVED);
+  const control = document.createElement('button');
+  control.textContent = 'Sign out everywhere else';
+  document.body.append(control);
+  control.focus();
+
+  const outcome = sendOthers();
+  await dialogShown();
+  await proveWith();
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  await waitFor(() => expect(document.activeElement).toBe(control));
+  control.remove();
+});
+
+test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the_password_which_keeps_what_was_typed', async () => {
+  const { root } = await codeAsked([{ kind: 'waits' }]);
+
+  expect(within(dialog()).queryByText(LINE)).toBeNull();
+  expect(passwordOf().value).toBe(PASSWORD);
+  expect(within(dialog()).getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  await expectAccessible(root);
+});
+
+test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {
+  const { root } = await codeAsked([{ kind: 'waits' }]);
+
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
+  expect(recoveryField().placeholder).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
+  expect(within(dialog()).queryByLabelText('Code from your authenticator app')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
+  await expectAccessible(root);
+
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
+  expect(within(dialog()).getByText(APP_LINE)).toBeDefined();
+  expect(within(dialog()).queryByLabelText('Recovery code')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+});
+
+test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
+  await codeAsked([SECOND_FACTOR, { kind: 'waits' }]);
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await userEvent.type(recoveryField(), '{Enter}');
+
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
+  expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
+});
+
+test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answered_and_focus_goes_back', async () => {
+  const { shell } = await signedInShown();
+  shell.replies(OTHERS, PROOF, PROOF, ENDED);
+  shell.replies(PROVE, PROVED);
+  const control = document.createElement('button');
+  control.textContent = 'Sign out everywhere else';
+  document.body.append(control);
+  control.focus();
+  const outcome = sendOthers();
+  await dialogShown();
+  const second = sendOthers();
+  await waitFor(() => expect(shell.requestsOf(OTHERS)).toHaveLength(2));
+
+  await userEvent.click(cancelButton());
+
+  await waitFor(() => expect(outcome.ended && second.ended).toBe(true));
+  const given = { kind: 'answered', code: 'request.reauthentication_required' };
+  expect([outcome.failure, second.failure]).toEqual([given, given]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(shell.requestsOf(PROVE)).toEqual([]);
+  expect(shell.requestsOf(OTHERS)).toHaveLength(2);
+  await waitFor(() => expect(document.activeElement).toBe(control));
+  control.remove();
+});
+
+test('sign_in_030_a_press_outside_the_dialog_closes_nothing', async () => {
+  const { outcome } = await proofAsked([{ kind: 'waits' }]);
+
+  await userEvent.click(document.body);
+
+  expect(dialog()).toBeDefined();
+  await new Promise((turned) => setTimeout(turned));
+  expect(outcome.ended).toBe(false);
+  // The test leaves no dialog open, which React Aria's scopes of focus would hold for the next.
+  await userEvent.click(cancelButton());
+  await waitFor(() => expect(outcome.ended).toBe(true));
+});
+
+test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', async () => {
+  const { shell } = await signedInShown();
+  shell.replies(OTHERS, PROOF, ENDED);
+  const control = document.createElement('button');
+  control.textContent = 'Sign out everywhere else';
+  document.body.append(control);
+  control.focus();
+
+  const outcome = sendOthers();
+  await dialogShown();
+  await userEvent.keyboard('{Escape}');
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(control));
+  control.remove();
+});
+
+test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_the_request_ends_as_answered', async () => {
+  const { shell, outcome } = await proofAsked([{ kind: 'waits' }]);
+
+  await act(async () => shell.send('session_ended', null));
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+});
+
+test('sign_in_031_a_proof_whose_session_ended_on_its_way_closes_the_dialog_and_holds_nothing', async () => {
+  const { shell, outcome } = await proofAsked([{ kind: 'waits' }]);
+  await proveWith();
+
+  await act(async () => shell.send('session_ended', null));
+  await act(async () => shell.answerWaiting(PROVE, PROVED));
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByText(`Signed in as ${PROVED_USER}`)).toBeNull();
+  expect(shell.requestsOf(OTHERS)).toHaveLength(1);
+});
+
+test('sign_in_031_where_the_window_holds_no_session_the_request_ends_as_answered_and_no_dialog_opens', async () => {
+  const { shell } = await signInShown();
+  shell.replies(OTHERS, PROOF, ENDED);
+
+  const outcome = sendOthers();
+
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(shell.requestsOf(OTHERS)).toHaveLength(1);
+});
+
+test('sign_in_002_confirm_its_you_shows_and_hides_its_password_with_show_password_which_has_its_tooltip', async () => {
+  await proofAsked([{ kind: 'waits' }]);
+  await userEvent.type(passwordOf(), PASSWORD);
+  const show = within(dialog()).getByRole('button', { name: 'Show password' });
+  expect(tooltip()).toBeNull();
+  await tabTo(show);
+  expect(tooltip()).toBe('Show password');
+  expect(show.getAttribute('aria-pressed')).toBe('false');
+
+  await userEvent.click(show);
+  expect(passwordOf().type).toBe('text');
+  expect(show.getAttribute('aria-pressed')).toBe('true');
+  await userEvent.click(show);
+  expect(passwordOf().type).toBe('password');
+  expect(show.getAttribute('aria-pressed')).toBe('false');
+  expect(passwordOf().value).toBe(PASSWORD);
+});
+
+test('sign_in_002_the_password_of_confirm_its_you_gives_no_copy_and_no_cut_whether_it_shows_or_not', async () => {
+  await proofAsked([{ kind: 'waits' }]);
+  await userEvent.type(passwordOf(), PASSWORD);
+
+  for (const shows of [false, true]) {
+    const copy = createEvent.copy(passwordOf());
+    const cut = createEvent.cut(passwordOf());
+    fireEvent(passwordOf(), copy);
+    fireEvent(passwordOf(), cut);
+    expect([copy.defaultPrevented, cut.defaultPrevented], `shows ${shows}`).toEqual([true, true]);
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Show password' }));
+  }
+});
+
+test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once', IMPORT_BOUND, async () => {
+  const shell = shellTakingLines();
+  shell.answer('update_status', () => null);
+  shell.answer('region', () => null);
+  shell.replies('GET /v1/capabilities', read());
+  shell.sessions(signedIn);
+  shell.replies(OTHERS, PROOF, ENDED);
+
+  await startTheWindow();
+  await startListens(shell);
+  const shellOfTheWindow = await import('../shell');
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+  shellOfTheWindow.send({ operation: OTHERS }).catch(() => undefined);
+
+  expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
+});
