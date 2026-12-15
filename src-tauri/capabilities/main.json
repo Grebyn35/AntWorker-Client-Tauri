@@ -7,6 +7,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "shell:allow-copy",
+    "shell:allow-copy-secret",
     "shell:allow-log",
     "shell:allow-region",
     "shell:allow-send",

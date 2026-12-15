@@ -10,11 +10,11 @@ use tauri::Env;
 use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
 
-use super::clipboard;
 use super::failure::FailureKind;
 #[cfg(target_os = "linux")]
 use super::machine_info;
 use super::secrets;
+use super::system_clipboard::{self, Cleared};
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
@@ -130,6 +130,25 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails, with the kind of the failure, where the clipboard doesn't take it.
     fn copy(&self, text: &str) -> Result<(), FailureKind>;
+
+    /// Puts the secret `text` on the system's clipboard, in the place of what it held, with the
+    /// system's mark for a history of the clipboard, and keeps what tells whether something was
+    /// copied since, for [`Device::clear_secret`].
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the clipboard doesn't take it, or what tells
+    /// whether something was copied since can't be read, in which case the clipboard is emptied.
+    fn copy_secret(&self, text: &str) -> Result<(), FailureKind>;
+
+    /// Empties the system's clipboard where it holds the secret of the last
+    /// [`Device::copy_secret`], with nothing copied since, and says what it did. A secret is
+    /// cleared once: a second call finds none.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the clipboard can't be read or emptied.
+    fn clear_secret(&self) -> Result<Cleared, FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -207,7 +226,15 @@ impl Device for SystemDevice {
     }
 
     fn copy(&self, text: &str) -> Result<(), FailureKind> {
-        clipboard::write(text)
+        system_clipboard::write(text)
+    }
+
+    fn copy_secret(&self, text: &str) -> Result<(), FailureKind> {
+        system_clipboard::write_secret(text)
+    }
+
+    fn clear_secret(&self) -> Result<Cleared, FailureKind> {
+        system_clipboard::clear_secret()
     }
 }
 

@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use client::{Device, FailureKind};
+use client::{Cleared, Device, FailureKind};
 use serde_json::Value;
 use tauri::Env;
 use tauri_plugin_updater::Update;
@@ -71,7 +71,7 @@ pub const DEVICE_FILE: &str = file!();
 /// The failure that a test makes of an install, of a print, of the read of whether an installer
 /// put the app on the device, of the read of the setting of how dates and numbers are written,
 /// of a call of the store of secrets, of the read of the device's name, of the generator of
-/// random numbers, or of a copy to the clipboard.
+/// random numbers, of a copy to the clipboard, or of a clearing of it.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -130,6 +130,18 @@ struct State {
     copied: Vec<String>,
     /// Whether a copy to the clipboard fails.
     copies_fail: bool,
+    /// The secret of the shell's last copy of one, until a clearing reads it.
+    secret: Option<String>,
+    /// Whether something else was copied since the shell's last copy of a secret.
+    copied_since: bool,
+    /// Each secret that a clearing emptied the clipboard of, in the order of the clearings.
+    cleared: Vec<String>,
+    /// How many clearings of the clipboard the shell asked for.
+    clearings: usize,
+    /// How many secrets a clearing had emptied the clipboard of as the shell began each install.
+    cleared_at_installs: Vec<usize>,
+    /// Whether a clearing of the clipboard fails.
+    clears_fail: bool,
 }
 
 impl TestDevice {
@@ -274,6 +286,32 @@ impl TestDevice {
     pub fn fail_copies(&self) {
         self.state().copies_fail = true;
     }
+
+    /// Copies something to the clipboard, as another program of the person's would.
+    pub fn copy_elsewhere(&self) {
+        self.state().copied_since = true;
+    }
+
+    /// Each secret that a clearing emptied the clipboard of, in the order of the clearings.
+    pub fn cleared(&self) -> Vec<String> {
+        self.state().cleared.clone()
+    }
+
+    /// How many clearings of the clipboard the shell asked for.
+    pub fn clearings(&self) -> usize {
+        self.state().clearings
+    }
+
+    /// How many secrets a clearing had emptied the clipboard of as the shell began each install,
+    /// in the order of the installs.
+    pub fn cleared_at_installs(&self) -> Vec<usize> {
+        self.state().cleared_at_installs.clone()
+    }
+
+    /// Makes each clearing of the clipboard fail from here on.
+    pub fn fail_clears(&self) {
+        self.state().clears_fail = true;
+    }
 }
 
 impl Device for TestDevice {
@@ -340,6 +378,8 @@ impl Device for TestDevice {
 
     fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind> {
         let mut state = self.state();
+        let cleared = state.cleared.len();
+        state.cleared_at_installs.push(cleared);
         state
             .installs
             .push((update.version.clone(), package.to_vec()));
@@ -398,6 +438,34 @@ impl Device for TestDevice {
             return Err(FailureKind::of(&TestFailure));
         }
         state.copied.push(text.to_owned());
+        state.copied_since = true;
         Ok(())
+    }
+
+    fn copy_secret(&self, text: &str) -> Result<(), FailureKind> {
+        let mut state = self.state();
+        if state.copies_fail {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        state.copied.push(text.to_owned());
+        state.secret = Some(text.to_owned());
+        state.copied_since = false;
+        Ok(())
+    }
+
+    fn clear_secret(&self) -> Result<Cleared, FailureKind> {
+        let mut state = self.state();
+        state.clearings += 1;
+        let Some(secret) = state.secret.take() else {
+            return Ok(Cleared::NoSecret);
+        };
+        if state.clears_fail {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        if state.copied_since {
+            return Ok(Cleared::CopiedSince);
+        }
+        state.cleared.push(secret);
+        Ok(Cleared::Emptied)
     }
 }

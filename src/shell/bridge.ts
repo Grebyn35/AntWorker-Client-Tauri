@@ -175,6 +175,14 @@ export function copy(text: string): Promise<void> {
   return invoke<void>('plugin:shell|copy', { text });
 }
 
+/**
+ * Asks the shell to put the secret `text` on the system's clipboard, which it empties of it 60
+ * seconds later where nothing else was copied since (SHELL-071). Rejects as {@link copy} does.
+ */
+export function copySecret(text: string): Promise<void> {
+  return invoke<void>('plugin:shell|copy_secret', { text });
+}
+
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
 export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });

@@ -114,6 +114,21 @@ impl TestDevice {
         ends.send(()).expect("the shell still waits");
     }
 
+    /// Ends the last wait of `length` that the shell began, of those that it is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Self::pass_the_wait`] does, where the shell is in no wait of `length`.
+    pub fn pass_the_last_wait_of(&self, length: Duration) {
+        let last = {
+            let mut state = self.live_waits();
+            let at = state.waits.iter().rposition(|(time, _)| *time == length);
+            at.map(|at| state.waits.remove(at))
+        };
+        let (_, ends) = last.expect("the shell is in a wait of the length");
+        ends.send(()).expect("the shell still waits");
+    }
+
     /// How many waits of `length` the shell began.
     pub fn waits_begun(&self, length: Duration) -> usize {
         self.state()

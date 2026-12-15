@@ -334,6 +334,21 @@ fn shell_014_a_restart_installs_the_ready_update_and_opens_the_app_again() {
 }
 
 #[test]
+fn shell_071_a_restart_to_an_update_empties_the_clipboard_of_a_secret_before_the_install() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started
+        .command("copy_secret", json!({ "text": "JBSWY3DPEHPK3PXP" }))
+        .expect("the secret is copied");
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Ok(Value::Null));
+    assert_eq!(started.device.cleared(), ["JBSWY3DPEHPK3PXP"]);
+    assert_eq!(started.device.cleared_at_installs(), [1]);
+}
+
+#[test]
 fn shell_014_nothing_is_installed_until_the_person_restarts() {
     let started = start(with_newer());
 

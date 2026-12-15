@@ -389,10 +389,12 @@ version = "0.1.0-rc.2"
 dependencies = [
  "apple-native-keyring-store",
  "arboard",
+ "clipboard-win",
  "dbus-secret-service",
  "getrandom 0.4.3",
  "httpdate",
  "keyring-core",
+ "objc2-app-kit",
  "objc2-foundation",
  "reqwest",
  "ring",

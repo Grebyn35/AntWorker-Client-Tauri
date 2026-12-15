@@ -6,7 +6,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { formatDate, Icons, Toast, toast } from '../components';
-import { copy, type SendFailure } from './bridge';
+import { copy, copySecret, type SendFailure } from './bridge';
 import { say } from './words';
 
 /** How many characters of a trace ID its trace reference shows, as `Dlg-12-Failures-and-answers.dc.html` draws one. */
@@ -111,10 +111,10 @@ function failed(title: string, line: string, traceId: string | null): void {
 
 /**
  * Whether one button that copies a value says that it copied it, which it says for
- * {@link COPIED_FOR} after each copy, and the press that copies it, which shows the toast of
- * `failedTitle` where the copy fails: the button of a toast, of a line of a failure in a dialog,
- * of a note of what couldn't be read, and `CopyButton` (SHELL-061, SHELL-066, SHELL-068,
- * SHELL-069).
+ * {@link COPIED_FOR} after each copy, and the press that copies it, as a secret where `secret` is
+ * true (SHELL-071), which shows the toast of `failedTitle` where the copy fails: the button of a
+ * toast, of a line of a failure in a dialog, of a note of what couldn't be read, and `CopyButton`
+ * (SHELL-061, SHELL-066, SHELL-068, SHELL-069).
  */
 export class Copied {
   private copied = false;
@@ -124,11 +124,12 @@ export class Copied {
   constructor(
     private readonly value: string,
     private readonly failedTitle: string,
+    private readonly secret = false,
   ) {}
 
   /** Asks the shell to copy the value, and says so for {@link COPIED_FOR} once it has. */
   readonly press = (): void => {
-    copy(this.value).then(
+    (this.secret ? copySecret : copy)(this.value).then(
       () => {
         clearTimeout(this.timer);
         this.set(true);

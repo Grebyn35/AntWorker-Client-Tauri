@@ -20,6 +20,10 @@ apple-native-keyring-store = { version = "1.0.3", default-features = false, feat
 # No `image-data`, since the shell copies text alone.
 arboard = { version = "3.7.0", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+# Windows' clipboard, which arboard already takes: its sequence number, which tells whether
+# something was copied since a copy of a secret, and the emptying of the clipboard while the shell
+# holds it open (SHELL-071, ADR-0043).
+clipboard-win = { version = "5.5.0", default-features = false }
 # The Secret Service on Linux, over libdbus, which Tauri's `dbus` already links, the store of
 # secrets that the shell keeps the session's tokens and the device tokens in (SEC-01). No feature
 # of its cryptography, since the shell's session is `plain`, as the `shell` spec's Design says.
@@ -40,6 +44,9 @@ httpdate = { version = "1.0.3", default-features = false }
 minisign = { version = "0.10.0", default-features = false }
 # Checks a package's signature as the updater does, before a release is published (OPS-03).
 minisign-verify = { version = "0.3.0", default-features = false }
+# The pasteboard's change count on macOS, which tells whether something was copied since a copy of
+# a secret (SHELL-071, ADR-0043). arboard already takes it.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
 # Reads the region that the person chose on macOS, for the device's region (SHELL-019), and the
 # computer's name, for the device's name (SHELL-034).
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSHost", "NSLocale", "NSString"] }

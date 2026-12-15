@@ -1,8 +1,13 @@
-//! The clipboard: what the `copy` command puts on the system's clipboard.
+//! The clipboard: what the `copy` command puts on the system's clipboard, and what the
+//! `copy_secret` command puts there until its clearing.
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::json;
+use tauri::{Manager, RunEvent};
 
-use crate::support::{quiet, start, wait_for_start};
+use crate::support::{Started, lines_so_far, quiet, start, wait_for, wait_for_start};
 
 /// A trace ID, as a refusal gives one, which a screen copies.
 const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -54,4 +59,201 @@ fn shell_058_a_copy_whose_text_is_no_text_copies_nothing() {
 
     assert!(answers.iter().all(Result::is_err), "{answers:?}");
     assert!(started.device.copied().is_empty());
+}
+
+/// The key of an authenticator app's setup, as an area copies it.
+const KEY: &str = "JBSWY3DPEHPK3PXP";
+
+/// How long the clipboard keeps a secret that the app copied, where nothing else is copied since
+/// (SHELL-071).
+const SECRET_KEPT: Duration = Duration::from_secs(60);
+
+#[test]
+fn shell_071_a_secret_is_on_the_clipboard_until_its_minute_ends_and_is_emptied_then() {
+    let started = start(quiet());
+
+    let answer = started.command("copy_secret", json!({ "text": KEY }));
+
+    assert_eq!(answer, Ok(json!(null)));
+    assert_eq!(started.device.copied(), [KEY]);
+    assert_eq!(started.device.waits_of(SECRET_KEPT), 1);
+    assert!(started.device.cleared().is_empty());
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    let line = started.wait_for_line("clipboard.cleared");
+    assert_eq!(line["level"], "info");
+    assert_eq!(line["half"], "shell");
+    assert!(!line.to_string().contains(KEY), "{line}");
+    assert_eq!(started.device.cleared(), [KEY]);
+}
+
+#[test]
+fn shell_071_what_another_program_copied_since_stays_on_the_clipboard() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+
+    started.device.copy_elsewhere();
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+
+    wait_for("the shell's clearing", || {
+        (started.device.clearings() == 1).then_some(())
+    });
+    assert!(started.device.cleared().is_empty());
+    assert!(lines_so_far(&started, "clipboard.cleared").is_empty());
+}
+
+#[test]
+fn shell_071_what_the_app_copied_since_stays_on_the_clipboard() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+
+    started
+        .command("copy", json!({ "text": TRACE_ID }))
+        .expect("the trace ID is copied");
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+
+    wait_for("the shell's clearing", || {
+        (started.device.clearings() == 1).then_some(())
+    });
+    assert!(started.device.cleared().is_empty());
+}
+
+#[test]
+fn shell_071_a_second_secret_ends_the_firsts_wait_and_is_emptied_at_the_end_of_its_own() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the key is copied");
+
+    started
+        .command("copy_secret", json!({ "text": "ABCD-EFGH" }))
+        .expect("the codes are copied");
+
+    assert_eq!(started.device.waits_begun(SECRET_KEPT), 2);
+    wait_for("the first wait's end", || {
+        (started.device.waits_of(SECRET_KEPT) == 1).then_some(())
+    });
+    assert!(started.device.cleared().is_empty());
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    started.wait_for_line("clipboard.cleared");
+    assert_eq!(started.device.cleared(), ["ABCD-EFGH"]);
+    assert_eq!(started.device.clearings(), 1);
+}
+
+#[test]
+fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlier_ones_wait() {
+    let started = start(quiet());
+    wait_for_start(&started);
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the key is copied");
+    started.device.fail_copies();
+
+    let answer = started.command("copy_secret", json!({ "text": "ABCD-EFGH" }));
+
+    assert_eq!(answer, Err(json!("not_copied")));
+    let line = started.wait_for_line("clipboard.failed");
+    assert_eq!(line["level"], "error");
+    assert_eq!(line["kind"], "TestFailure");
+    assert!(!line.to_string().contains("ABCD-EFGH"), "{line}");
+    assert_eq!(started.device.waits_begun(SECRET_KEPT), 1);
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    started.wait_for_line("clipboard.cleared");
+    assert_eq!(started.device.cleared(), [KEY]);
+}
+
+#[test]
+fn shell_071_a_clearing_that_fails_is_a_line_of_the_log() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+    started.device.fail_clears();
+
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+
+    let line = started.wait_for_line("clipboard.uncleared");
+    assert_eq!(line["level"], "error");
+    assert_eq!(line["half"], "shell");
+    assert_eq!(line["kind"], "TestFailure");
+    assert!(!line.to_string().contains(KEY), "{line}");
+}
+
+#[test]
+fn shell_071_the_apps_end_empties_the_clipboard_of_a_secret_whose_minute_runs() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+    let device = Arc::clone(&started.device);
+
+    end_the_app(started);
+
+    assert_eq!(device.cleared(), [KEY]);
+}
+
+#[test]
+fn shell_071_the_apps_end_after_the_minute_empties_nothing_more() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    started.wait_for_line("clipboard.cleared");
+    let device = Arc::clone(&started.device);
+
+    end_the_app(started);
+
+    assert_eq!(device.clearings(), 2);
+    assert_eq!(device.cleared(), [KEY]);
+}
+
+#[test]
+fn shell_071_the_apps_end_leaves_what_was_copied_since() {
+    let started = start(quiet());
+    started
+        .command("copy_secret", json!({ "text": KEY }))
+        .expect("the secret is copied");
+    started.device.copy_elsewhere();
+    let device = Arc::clone(&started.device);
+
+    end_the_app(started);
+
+    assert_eq!(device.clearings(), 1);
+    assert!(device.cleared().is_empty());
+}
+
+#[test]
+fn shell_071_a_secret_whose_text_is_no_text_copies_nothing() {
+    let started = start(quiet());
+
+    let answers = [
+        started.command("copy_secret", json!({ "text": 5 })),
+        started.command("copy_secret", json!({ "text": null })),
+        started.command("copy_secret", json!({})),
+        started.command("copy_secret", json!({ "text": [KEY] })),
+        started.command("copy_secret", json!({ "text": { "text": KEY } })),
+    ];
+
+    assert!(answers.iter().all(Result::is_err), "{answers:?}");
+    assert!(started.device.copied().is_empty());
+    assert_eq!(started.device.waits_begun(SECRET_KEPT), 0);
+}
+
+/// Closes the app's window, which ends the app's loop, as a person's close of it does, and waits
+/// for the loop's end.
+fn end_the_app(started: Started) {
+    let app = started.app;
+    app.run(|handle, event| {
+        if matches!(event, RunEvent::Ready) {
+            handle
+                .get_webview_window("main")
+                .expect("the app's window is open")
+                .destroy()
+                .expect("the window is closed");
+        }
+    });
 }

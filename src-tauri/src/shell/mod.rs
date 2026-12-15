@@ -19,6 +19,7 @@ mod machine_info;
 mod region;
 mod secrets;
 mod sender;
+mod system_clipboard;
 mod telemetry;
 mod update;
 mod window;
@@ -30,7 +31,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use tauri::plugin::TauriPlugin;
-use tauri::{AppHandle, Builder, Manager, Runtime};
+use tauri::{AppHandle, Builder, Manager, RunEvent, Runtime};
 use tokio::sync::watch;
 
 use crate::contract::requests::OperationRequest;
@@ -40,6 +41,7 @@ pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
 pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Stream, TimeLeft};
+pub use system_clipboard::Cleared;
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
 
@@ -189,6 +191,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
     tauri::plugin::Builder::<R, Settings>::new("shell")
         .invoke_handler(tauri::generate_handler![
             clipboard::copy,
+            clipboard::copy_secret,
             window_line::log,
             region::region,
             sender::send,
@@ -216,8 +219,18 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             app.manage(log);
             app.manage(telemetry);
             app.manage(update::Updates::default());
+            app.manage(clipboard::Secrets::default());
             app.manage(device);
             Ok(())
+        })
+        .on_event(|app, event| {
+            // A secret that the app copied leaves the clipboard with the app (SHELL-071).
+            if matches!(event, RunEvent::Exit) {
+                clipboard::clear(
+                    app.state::<Arc<dyn Device>>().inner().as_ref(),
+                    app.state::<Arc<Log>>().inner(),
+                );
+            }
         })
         .build()
 }

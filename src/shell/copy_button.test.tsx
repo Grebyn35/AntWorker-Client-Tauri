@@ -34,12 +34,31 @@ test('shell_068_a_press_copies_the_value_and_the_button_says_copied_for_2_second
   await person.click(screen.getByRole('button', { name: 'Copy key' }));
 
   expect(shell.inputsOf('copy')).toEqual([{ text: VALUE }]);
+  expect(shell.inputsOf('copy_secret')).toEqual([]);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
   await expectAccessible(root);
   moveClock(1_999);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
   moveClock(1);
   expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
+});
+
+test('shell_068_a_button_of_a_secret_asks_the_shell_to_copy_it_as_a_secret', async () => {
+  const shell = shellTakingLines();
+  shell.answer('copy', () => null);
+  shell.answer('copy_secret', () => null);
+  const person = personWithClock();
+  draw(
+    <CopyButton value={VALUE} secret failedTitle={FAILED} size="sm">
+      Copy key
+    </CopyButton>,
+  );
+
+  await person.click(screen.getByRole('button', { name: 'Copy key' }));
+
+  expect(shell.inputsOf('copy_secret')).toEqual([{ text: VALUE }]);
+  expect(shell.inputsOf('copy')).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
 });
 
 test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toast_of_its_title', async () => {

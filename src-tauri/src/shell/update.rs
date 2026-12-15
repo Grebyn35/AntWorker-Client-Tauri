@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::Device;
+use super::clipboard;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
@@ -168,7 +169,9 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
         let log = Arc::clone(&log);
         let app = app.clone();
         move || {
-            // The lines above are in the file before the installer may end this process.
+            // A secret that the app copied leaves the clipboard before the installer may end
+            // this process (SHELL-071), and the lines above are in the file.
+            clipboard::clear(device.as_ref(), &log);
             log.flush();
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
