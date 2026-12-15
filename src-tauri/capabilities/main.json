@@ -9,6 +9,7 @@
     "shell:allow-copy",
     "shell:allow-copy-secret",
     "shell:allow-log",
+    "shell:allow-open-terms",
     "shell:allow-region",
     "shell:allow-send",
     "shell:allow-restart-to-update",

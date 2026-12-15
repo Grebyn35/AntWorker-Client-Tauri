@@ -88,7 +88,7 @@ What the app does on the device around its screens: where it keeps a session's s
 | What the person chose on this device | Keeps the theme, whether the sidebar is folded, the workspace that was open last, and the zoom of the window, on the device alone |
 | Files | Lets the person pick a file or a picture to upload in the system's file picker, and saves a download where the person chooses in the system's save panel, taking a download that broke up again where it stopped. An upload or a download that is under way when the app closes stops with it, and the person starts it again, as `Desk-04-Update.dc.html` says of an upload at a restart. No part of such a download stays where the person chose to save it. It shows a saved file in its folder, where the board `Dlg-12-Failures-and-answers.dc.html` offers that |
 | The clipboard | Copies a value where a screen offers it, and empties the clipboard of a secret that it copied 60 seconds later, where nothing else was copied since |
-| Pages elsewhere | Opens a provider's page, and the deployment's terms of service, in the system's browser |
+| Pages elsewhere | Opens a provider's page in the system's browser |
 | Updates | Asks the repository's releases for a newer version, downloads it, checks its signature, and installs it when the person restarts, as the board `Desk-04-Update.dc.html` draws (ADR-0004, ADR-0009) |
 
 ## With the repository

@@ -183,6 +183,17 @@ export function copySecret(text: string): Promise<void> {
   return invoke<void>('plugin:shell|copy_secret', { text });
 }
 
+/**
+ * Asks the shell to open the deployment's terms of service in the system's browser, at the
+ * address of the last capabilities that it read, which the window doesn't give (SHELL-072).
+ * Rejects with `no_page` where those capabilities name no address that the shell may open, and
+ * with `not_opened` where the system's opener doesn't take it, of each of which the shell's log has
+ * a line.
+ */
+export function openTerms(): Promise<void> {
+  return invoke<void>('plugin:shell|open_terms');
+}
+
 /** Gives the shell's log a line. Rejects where the shell refuses the line. */
 export function log(line: WindowLine): Promise<void> {
   return invoke<void>('plugin:shell|log', { line });

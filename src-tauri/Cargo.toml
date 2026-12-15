@@ -20,6 +20,7 @@ url = { workspace = true }
 arboard = { workspace = true }
 getrandom = { workspace = true }
 httpdate = { workspace = true }
+open = { workspace = true }
 reqwest = { workspace = true }
 ring = { workspace = true }
 rustls = { workspace = true }

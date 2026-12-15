@@ -5,8 +5,11 @@
 //! fail, an installer that installs nothing and records what
 //! it was given, a setting of how dates and numbers are written that the test gives, a store of
 //! secrets in memory, whose calls the test can make fail, a directory of the device store of the
-//! test's own, and a device's name that the test gives.
+//! test's own, a device's name that the test gives, a clipboard that records what the shell copied
+//! and cleared, and an opener of addresses that records each address that the shell gave it, each
+//! of which the test can make fail.
 
+mod pages;
 mod secrets;
 mod waits;
 
@@ -21,7 +24,7 @@ use std::time::{Duration, SystemTime};
 
 use client::{Cleared, Device, FailureKind};
 use serde_json::Value;
-use tauri::Env;
+use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
@@ -142,6 +145,10 @@ struct State {
     cleared_at_installs: Vec<usize>,
     /// Whether a clearing of the clipboard fails.
     clears_fail: bool,
+    /// Each address that the shell gave the system's opener, in the order in which it gave them.
+    opened: Vec<String>,
+    /// Whether the system's opener takes no address.
+    opens_fail: bool,
 }
 
 impl TestDevice {
@@ -467,5 +474,14 @@ impl Device for TestDevice {
         }
         state.cleared.push(secret);
         Ok(Cleared::Emptied)
+    }
+
+    fn open_page(&self, address: &Url) -> Result<(), FailureKind> {
+        let mut state = self.state();
+        if state.opens_fail {
+            return Err(FailureKind::of(&TestFailure));
+        }
+        state.opened.push(address.to_string());
+        Ok(())
     }
 }

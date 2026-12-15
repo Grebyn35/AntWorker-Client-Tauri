@@ -50,6 +50,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 # Reads the region that the person chose on macOS, for the device's region (SHELL-019), and the
 # computer's name, for the device's name (SHELL-034).
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSHost", "NSLocale", "NSString"] }
+# Gives the system's opener the address of a page that opens in the system's browser, such as the
+# terms of service (SHELL-072): with `shellexecute-on-windows`, through `ShellExecuteExW` on Windows,
+# which starts no PowerShell.
+open = { version = "5.4.5", default-features = false, features = ["shellexecute-on-windows"] }
 # Reads a `pattern` of the copy of the contract, a regular expression, for the stand-in API's check
 # of what passes through it (TEST-04). Tauri's crates already take it.
 regex = { version = "1.13.2", default-features = false, features = ["std"] }

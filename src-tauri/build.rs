@@ -11,6 +11,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "copy",
     "copy_secret",
     "log",
+    "open_terms",
     "region",
     "send",
     "restart_to_update",

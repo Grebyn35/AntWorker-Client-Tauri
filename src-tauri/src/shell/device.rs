@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::time::{Duration, SystemTime};
 
-use tauri::Env;
+use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
 
@@ -20,7 +20,8 @@ use super::system_clipboard::{self, Cleared};
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
 /// put the app on the device, the install of an update with the opening of the app again, the
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
-/// the device store, the device's name, and the system's clipboard.
+/// the device store, the device's name, the system's clipboard, and the system's opener of
+/// addresses.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -149,6 +150,14 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails, with the kind of the failure, where the clipboard can't be read or emptied.
     fn clear_secret(&self) -> Result<Cleared, FailureKind>;
+
+    /// Gives the system's opener `address`, which opens it in the program that the system names
+    /// for it (SHELL-072).
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the opener doesn't take it.
+    fn open_page(&self, address: &Url) -> Result<(), FailureKind>;
 }
 
 /// The system that the app runs on.
@@ -235,6 +244,10 @@ impl Device for SystemDevice {
 
     fn clear_secret(&self) -> Result<Cleared, FailureKind> {
         system_clipboard::clear_secret()
+    }
+
+    fn open_page(&self, address: &Url) -> Result<(), FailureKind> {
+        open::that_detached(address.as_str()).map_err(|error| FailureKind::of(&error))
     }
 }
 

@@ -38,6 +38,7 @@ use super::answers::{Answers, Stamp};
 use super::device::Device;
 use super::failure::FailureKind;
 use super::log::Log;
+use super::pages::Pages;
 use super::telemetry::Telemetry;
 use crate::contract::FromObject;
 use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
@@ -47,7 +48,7 @@ pub use answer::Refusal;
 pub use session::{Ending, TimeLeft};
 pub use stream::{Next, Stream};
 
-use address::is_loopback;
+pub(super) use address::is_loopback;
 use answer::{Success, Unread};
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
@@ -190,6 +191,9 @@ pub struct Sender {
     /// The shell's telemetry, which holds the span and the measure of each try of a request but
     /// a try of a batch of the telemetry, the open of the stream among them (SHELL-047).
     telemetry: Arc<Telemetry>,
+    /// The address of the terms of service of the last capabilities that the sender read
+    /// (SHELL-072).
+    pages: Pages,
 }
 
 impl Sender {
@@ -242,7 +246,14 @@ impl Sender {
             keys: Keys::default(),
             answers: OnceLock::new(),
             telemetry,
+            pages: Pages::default(),
         })
+    }
+
+    /// The address of the terms of service of the last capabilities that the sender read
+    /// (SHELL-072).
+    pub const fn pages(&self) -> &Pages {
+        &self.pages
     }
 
     /// Gives the sender `answers`, which it asks for from then on. Where it was given answers

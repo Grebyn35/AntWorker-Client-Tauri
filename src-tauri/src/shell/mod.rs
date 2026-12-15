@@ -16,6 +16,7 @@ mod lock;
 mod log;
 #[cfg(target_os = "linux")]
 mod machine_info;
+mod pages;
 mod region;
 mod secrets;
 mod sender;
@@ -40,6 +41,7 @@ pub use answers::{Answer, Answers, Asked, Stamp, Told};
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;
+pub use pages::openable;
 pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Stream, TimeLeft};
 pub use system_clipboard::Cleared;
 pub use telemetry::{Consent, Consents};
@@ -193,6 +195,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             clipboard::copy,
             clipboard::copy_secret,
             window_line::log,
+            pages::open_terms,
             region::region,
             sender::send,
             update::restart_to_update,

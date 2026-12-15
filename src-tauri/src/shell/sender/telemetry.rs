@@ -128,11 +128,18 @@ impl Sender {
 
     /// Tells the telemetry whether the deployment offers the clients' telemetry, where `answered`
     /// is an answer of `GET /v1/capabilities`: where its `features` hold `client_telemetry` as
-    /// true, and that it doesn't otherwise, as where they lack it (ADR-0010).
+    /// true, and that it doesn't otherwise, as where they lack it (ADR-0010). Keeps the address of
+    /// its terms of service, or none, for the pages that open elsewhere (SHELL-072).
     pub(super) fn noted(&self, answered: &OperationAnswer) {
         if let AnswerBody::Capabilities(capabilities) = &answered.body {
             self.telemetry
                 .offered(capabilities.features.client_telemetry == Some(true));
+            self.pages.noted(
+                capabilities
+                    .terms_of_service
+                    .as_ref()
+                    .map(|terms| terms.url.as_str()),
+            );
         }
     }
 }
