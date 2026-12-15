@@ -20,6 +20,12 @@ const ended: SessionRead = { kind: 'ended' };
 /** No session, as after a sign-out (STARTUP-024). */
 const none: SessionRead = { kind: 'none' };
 
+/**
+ * How the read of the session again that an area asked for ended: `unread` where it failed
+ * (STARTUP-008), and `read` where it ended otherwise (STARTUP-027).
+ */
+export type ReadAgainEnd = 'read' | 'unread';
+
 /** Whether `session`'s account owes a step that the API refuses its other requests for (STARTUP-016). */
 const owesStep = (session: Session): boolean =>
   session.email_verification_required || session.second_factor_setup_required;
@@ -53,6 +59,11 @@ export class Reads {
    * session again that began before the last of them holds nothing once it ends.
    */
   private given = 0;
+  /**
+   * What the areas that asked for a read of the session again wait with for its end, which the
+   * next read of the session that begins takes (STARTUP-027).
+   */
+  private asks: ((end: ReadAgainEnd) => void)[] = [];
 
   constructor(private readonly show: (read: Read) => void) {}
 
@@ -113,9 +124,13 @@ export class Reads {
 
   /**
    * Reads the session again, as a frame that says that the replay was cut short does, where an
-   * area asks for it (STARTUP-027).
+   * area asks for it, and calls `ended`, where it is given, once the first read of the session that
+   * begins after the ask has ended (STARTUP-027).
    */
-  readonly readAgain = (): void => {
+  readonly readAgain = (ended?: (end: ReadAgainEnd) => void): void => {
+    if (ended !== undefined) {
+      this.asks.push(ended);
+    }
     this.readSessionAgain();
   };
 
@@ -222,14 +237,25 @@ export class Reads {
    * Reads the session again, where the window holds a session that the API answered: at once
    * where no read of the session is under way, and otherwise once that read has ended. The
    * session that the window holds stays where the read fails (STARTUP-018, STARTUP-019), and where
-   * an area gave the window a session, or none, while the read was under way (STARTUP-024).
+   * an area gave the window a session, or none, while the read was under way (STARTUP-024). The
+   * read takes the asks of the areas that wait for it, which it tells of its end, and where the
+   * window holds no session that the API answered, it reads nothing, and tells them so at once
+   * (STARTUP-027).
    */
   private readSessionAgain(): void {
     if (this.reading) {
       this.again = true;
       return;
     }
+    const asks = this.asks;
+    this.asks = [];
+    const tell = (end: ReadAgainEnd) => {
+      for (const ask of asks) {
+        ask(end);
+      }
+    };
     if (this.read.kind !== 'read' || this.read.session.kind !== 'signed_in') {
+      tell('read');
       return;
     }
     const given = this.given;
@@ -239,8 +265,9 @@ export class Reads {
           this.hold({ ...this.read, session: answer });
           this.checkProofOfAddress();
         }
+        tell('read');
       },
-      () => undefined,
+      () => tell('unread'),
     );
   }
 

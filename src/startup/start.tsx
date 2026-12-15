@@ -6,7 +6,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
 import type { Capabilities, Session } from '../contract';
 import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
-import { type Read, Reads } from './reads';
+import { type Read, type ReadAgainEnd, Reads } from './reads';
 import { say } from './words';
 
 /** The capabilities that the start read, which a read again changes (ARCH-13). */
@@ -21,7 +21,7 @@ const Held = createContext<SessionRead | null>(null);
 const Holder = createContext<((session: Session | null) => void) | null>(null);
 
 /** What reads the session again where an area asks for it (STARTUP-027). */
-const Reader = createContext<(() => void) | null>(null);
+const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | null>(null);
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -64,10 +64,11 @@ export function useHoldSession(): (session: Session | null) => void {
 
 /**
  * What reads the session again, as where the API says that the session that the window holds is
- * old (STARTUP-027), in what `Start` draws once it has read the session. Throws in what `Start`
+ * old, and calls the function that it is given, where it is, once that read has ended, with how it
+ * ended (STARTUP-027), in what `Start` draws once it has read the session. Throws in what `Start`
  * doesn't draw.
  */
-export function useReadSessionAgain(): () => void {
+export function useReadSessionAgain(): (ended?: (end: ReadAgainEnd) => void) => void {
   const readAgain = use(Reader);
   if (readAgain === null) {
     throw new Error('the session is read again by what the start draws once it has read the session');

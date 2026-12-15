@@ -4,4 +4,5 @@
 //
 // This is the area's index file (ARCH-10).
 
+export type { ReadAgainEnd } from './reads';
 export { Start, useCapabilities, useHoldSession, useReadSessionAgain, useSession } from './start';

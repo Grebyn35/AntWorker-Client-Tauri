@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import {
@@ -22,7 +22,7 @@ import {
   USER,
 } from '../../tests/window/start';
 import type { Session } from '../contract';
-import { useHoldSession, useReadSessionAgain } from './index';
+import { type ReadAgainEnd, useHoldSession, useReadSessionAgain } from './index';
 
 afterEach(() => {
   // The start stops listening for the shell's messages as it goes, which needs the stand-in.
@@ -38,12 +38,14 @@ const emailOff = () => read({ ...capabilities, features: { email: false } });
 
 /**
  * What the start draws once it has read, as `Next` shows it, with a button that gives the window
- * each of `sessions`, a session or none, by `useHoldSession`, and one that asks it to read the
- * session again, by `useReadSessionAgain`.
+ * each of `sessions`, a session or none, by `useHoldSession`, one that asks it to read the session
+ * again, by `useReadSessionAgain`, and one that asks it so with a function, which shows each end
+ * that it is called with, in the order of the calls, or `none`.
  */
 function Giving({ sessions }: { readonly sessions: readonly (Session | null)[] }) {
   const hold = useHoldSession();
   const readAgain = useReadSessionAgain();
+  const [ends, setEnds] = useState<readonly ReadAgainEnd[]>([]);
   return (
     <>
       <Next />
@@ -52,11 +54,20 @@ function Giving({ sessions }: { readonly sessions: readonly (Session | null)[] }
           {`Give ${at}`}
         </button>
       ))}
-      <button type="button" onClick={readAgain}>
+      <button type="button" onClick={() => readAgain()}>
         Read the session again
       </button>
+      <button type="button" onClick={() => readAgain((end) => setEnds((before) => [...before, end]))}>
+        Read the session again and wait
+      </button>
+      <p>{`Ends: ${ends.length === 0 ? 'none' : ends.join(', ')}`}</p>
     </>
   );
+}
+
+/** Presses the button that asks the window to read the session again with a function. */
+async function readAndWait(): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Read the session again and wait' }));
 }
 
 /**
@@ -162,6 +173,56 @@ test('startup_027_an_area_s_ask_has_the_window_read_the_session_again_and_hold_w
   await settled();
   expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
   expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
+});
+
+test('startup_027_an_ask_s_function_is_called_with_read_once_the_read_has_ended', async () => {
+  const { shell } = await givingOn([read()], [owingTheProof, { kind: 'waits' }], []);
+
+  await readAndWait();
+  await shell.sentTimes('session', 2);
+  await settled();
+  expect(screen.getByText('Ends: none')).toBeDefined();
+  await act(async () => shell.answerSessionWaiting(signedIn));
+
+  expect(screen.getByText('Ends: read')).toBeDefined();
+  expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
+});
+
+test('startup_027_an_ask_s_function_is_called_with_unread_where_the_read_fails', async () => {
+  const { shell } = await givingOn([read()], [owingTheProof, { kind: 'unread' }], []);
+
+  await readAndWait();
+  await shell.sentTimes('session', 2);
+  await settled();
+
+  expect(screen.getByText('Ends: unread')).toBeDefined();
+  expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
+});
+
+test('startup_027_an_ask_while_a_read_is_under_way_is_called_once_the_read_after_it_has_ended', async () => {
+  const { shell } = await givingOn([read()], [owingTheProof, { kind: 'waits' }, { kind: 'waits' }], []);
+  await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
+  await shell.sentTimes('session', 2);
+
+  await readAndWait();
+  await act(async () => shell.answerSessionWaiting({ kind: 'unread' }));
+  await shell.sentTimes('session', 3);
+  await settled();
+  expect(screen.getByText('Ends: none')).toBeDefined();
+  await act(async () => shell.answerSessionWaiting(signedIn));
+
+  expect(screen.getByText('Ends: read')).toBeDefined();
+});
+
+test('startup_027_an_ask_where_the_window_holds_no_session_that_the_api_answered_reads_nothing_and_is_called_with_read', async () => {
+  const { shell } = await givingOn([read()], [owingTheProof], [null]);
+  await give(0);
+
+  await readAndWait();
+  await settled();
+
+  expect(screen.getByText('Ends: read')).toBeDefined();
+  expect(shell.inputsOf('session')).toHaveLength(1);
 });
 
 test('startup_028_a_session_read_that_owes_the_proof_while_email_is_off_has_the_window_read_the_capabilities_again', async () => {
