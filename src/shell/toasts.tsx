@@ -1,9 +1,10 @@
 // The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
 // an action that failed, of which the person can fix nothing, with the trace reference and the
-// button that copies the whole trace ID, and the one toast that says there is no connection.
+// button that copies the whole trace ID, the one toast that says there is no connection, and the
+// toast of an action that is done, which leaves by itself.
 
 import { useSyncExternalStore } from 'react';
-import { Icons, Toast, toast } from '../components';
+import { formatDate, Icons, Toast, toast } from '../components';
 import { copy, type SendFailure } from './bridge';
 import { say } from './words';
 
@@ -12,6 +13,9 @@ const REFERENCE_LENGTH = 6;
 
 /** How long the button that copied a trace ID says so (UI-05). */
 const COPIED_FOR = 2_000;
+
+/** How long the toast of an action that is done shows, while nothing holds it (UI-05). */
+const DONE_FOR = 4_000;
 
 /** The key of the toast that says there is no connection, while it shows. */
 let noConnection: string | null = null;
@@ -24,12 +28,19 @@ export function Toasts() {
 /**
  * Shows what UI-05 gives `failure` of a request that a control sent, which the area that sent it
  * shows no other way: a toast that stays, whose title is `title`, which names what was tried in
- * the words of the control (SHELL-059), or the one toast that says there is no connection
- * (SHELL-060). A failure of the kind `answered` shows nothing, but one of `request.feature_disabled`.
+ * the words of the control (SHELL-059), and which says when the person can try again after a
+ * refusal of `request.rate_limited` that holds a `Retry-After` (SHELL-064), or the one toast that
+ * says there is no connection (SHELL-060). A failure of the kind `answered` shows nothing, but one
+ * of `request.feature_disabled`.
  */
 export function toastFailure(title: string, failure: SendFailure): void {
   switch (failure.kind) {
     case 'refusal':
+      if (failure.code === 'request.rate_limited' && failure.retry_after !== undefined) {
+        const until = new Date(Date.now() + failure.retry_after * 1_000);
+        failed(title, say.tooManyTries(formatDate(until, 'until')), null);
+        return;
+      }
       failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
       return;
     case 'undocumented':
@@ -53,6 +64,16 @@ export function toastFailure(title: string, failure: SendFailure): void {
       }
       return;
   }
+}
+
+/**
+ * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
+ * names what was done, with `line` under it, which leaves by itself once {@link DONE_FOR} has
+ * passed, counted as the region of the toasts counts it (COMPONENTS-033), or once it is closed
+ * (SHELL-065).
+ */
+export function toastDone(title: string, line: string): void {
+  toast.success(title, { description: line, timeout: DONE_FOR });
 }
 
 /**

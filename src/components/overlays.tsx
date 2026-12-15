@@ -12,7 +12,9 @@ import {
   type ModalCloseTriggerProps,
   type ToastProviderProps,
   Tooltip,
+  toast,
 } from '@heroui/react';
+import { useEffect } from 'react';
 import { Spinner } from './spinner';
 import { say } from './words';
 
@@ -50,9 +52,22 @@ function queuedToast({ toast }: QueuedToast) {
  * The region that holds the toasts, mounted once: at the bottom right of the window, over
  * everything else, and with no key that moves focus to it, where HeroUI's has Alt and T
  * (COMPONENTS-018). It draws each toast as `queuedToast` does, where a screen gives it no
- * `children`.
+ * `children`. Once HeroUI's queue, the one that `toast` adds to, holds no toast that shows, it lets
+ * the time of the toasts run again (COMPONENTS-033).
  */
 function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps) {
+  // React Aria's region holds the time of the queue's toasts while the pointer or focus is in it,
+  // and lets it go when they leave it. A region that goes while one is in it, as once a press of
+  // the close button took its last toast, lets go of nothing, and the time of the next toast would
+  // wait until the pointer passed through the region that shows it: so the region's going lets it go.
+  useEffect(() => {
+    const queue = toast.getQueue();
+    return queue.subscribe(() => {
+      if (queue.visibleToasts.length === 0) {
+        toast.resumeAll();
+      }
+    });
+  }, []);
   return (
     <HeroToast.Provider placement="bottom end" hotkey={[]} {...props}>
       {children}

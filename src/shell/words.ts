@@ -1,6 +1,7 @@
 // The `shell` area's words (UI-03): those of the toasts that the shell shows for every area, which
-// are those of `Dlg-12-Failures-and-answers.dc.html` and UI-05's. The plain line that says an update
-// is ready has its words in its own code (UI-02).
+// are those of `Dlg-12-Failures-and-answers.dc.html` and UI-05's, and the owner's line of a control
+// that is no button and that has to wait (UI-06). The plain line that says an update is ready has
+// its words in its own code (UI-02).
 
 import { words } from '../components';
 
@@ -10,6 +11,7 @@ export const say = words({
     quoteReference: (reference: string) => `Nothing was changed. Try again, or quote reference ${reference}.`,
     tryAgain: 'Nothing was changed. Try again.',
     noLongerAvailable: 'Nothing was changed. This is no longer available.',
+    tooManyTries: (until: string) => `Too many tries. You can try again ${until}.`,
     copyReference: 'Copy reference',
     copied: 'Copied',
     couldntCopyReference: "Couldn't copy the reference",

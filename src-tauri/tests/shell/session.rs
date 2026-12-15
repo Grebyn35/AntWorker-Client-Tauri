@@ -8,7 +8,7 @@ use crate::support::{
     REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER, WORKSPACE,
     answer, app, authorization, authorization_of_a_users_request, kept, plain, refreshed_by,
     refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
-    signed_out, started, started_with_a_session, wait_until_kept,
+    signed_out, started, started_with_a_session, wait_for, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
@@ -205,6 +205,36 @@ fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
             "{operation}"
         );
     }
+}
+
+#[test]
+fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
+    let started = started();
+    let app = app(&started);
+    signed_in(&started, "A1", "R1");
+    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    let stored = wait_for("the store holds the device token of the sign-in", || {
+        started.device.secret(&app, "device_tokens")
+    });
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+
+    started
+        .send(plain(SIGN_OUT))
+        .expect("the sign-out succeeds");
+
+    wait_until_kept(&started, None);
+    assert_eq!(started.device.secret(&app, "device_tokens"), Some(stored));
+    started.api.reply(SIGN_IN, Reply::json(201, &session()));
+    started
+        .send(sign_in("ada@example.com"))
+        .expect("the next sign-in succeeds");
+    let next = started
+        .api
+        .requests()
+        .last()
+        .expect("the API took the next sign-in")
+        .json();
+    assert_eq!(next["device_token"], "D1");
 }
 
 #[test]

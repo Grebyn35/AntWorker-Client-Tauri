@@ -5,7 +5,7 @@ import { draw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { IMPORT_BOUND, startTheWindow } from '../../tests/window/window';
-import { type SendFailure, Toasts, toastFailure } from './index';
+import { type SendFailure, Toasts, toastDone, toastFailure } from './index';
 
 afterEach(removeStandInShell);
 
@@ -107,6 +107,63 @@ test('shell_060_once_the_toast_that_says_there_is_no_connection_is_closed_the_ne
   act(() => toastFailure(TITLE, { kind: 'no_answer' }));
 
   expect(within(screen.getByRole('region')).getAllByText('No connection')).toHaveLength(1);
+});
+
+test('shell_064_a_refusal_of_too_many_requests_that_says_when_shows_a_toast_that_stays_and_says_when_with_no_reference', async () => {
+  personWithClock();
+  shown({ ...REFUSAL, status: 429, code: 'request.rate_limited', retry_after: 720 });
+
+  moveClock(60_000);
+
+  const failed = toastOf(TITLE);
+  expect(within(failed).getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
+  expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
+  await expectAccessible(screen.getByRole('region'));
+});
+
+test('shell_064_a_refusal_of_too_many_requests_that_doesnt_say_when_quotes_the_reference', () => {
+  personWithClock();
+  shown({ ...REFUSAL, status: 429, code: 'request.rate_limited' });
+
+  const failed = toastOf(TITLE);
+  expect(
+    within(failed).getByText('Nothing was changed. Try again, or quote reference 4bf92f.'),
+  ).toBeDefined();
+});
+
+/** What a control did, in its words, as the area gives the title of its toast. */
+const DONE = 'A new code is on its way';
+
+/** The line under {@link DONE}. */
+const DONE_LINE = 'Use the newest email. Earlier codes no longer work.';
+
+/** Draws the region of the toasts, and shows the toast of {@link DONE}. */
+function shownDone(): void {
+  draw(<Toasts />);
+  act(() => toastDone(DONE, DONE_LINE));
+}
+
+test('shell_065_an_action_that_is_done_shows_a_toast_that_leaves_by_itself_after_4_seconds', async () => {
+  personWithClock();
+  shownDone();
+
+  expect(within(toastOf(DONE)).getByText(DONE_LINE)).toBeDefined();
+  await expectAccessible(screen.getByRole('region'));
+  moveClock(3_999);
+  expect(screen.queryByText(DONE)).not.toBeNull();
+  moveClock(1);
+  moveClock(1_000);
+  expect(screen.queryByText(DONE)).toBeNull();
+});
+
+test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', async () => {
+  const person = personWithClock();
+  shownDone();
+
+  await person.click(within(toastOf(DONE)).getByRole('button', { name: 'Close' }));
+  moveClock(1_000);
+
+  expect(screen.queryByText(DONE)).toBeNull();
 });
 
 test('shell_061_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
