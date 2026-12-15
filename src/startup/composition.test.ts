@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import {
@@ -7,20 +7,21 @@ import {
   type StandInShell,
   shellTakingLines,
 } from '../../tests/window/shell';
-import { read, signedIn } from '../../tests/window/start';
+import { capabilities, owingTheProof, read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
+import type { Capabilities } from '../contract';
 
 afterEach(removeStandInShell);
 
 /**
  * A stand-in for the shell that takes each line of the log, answers that no update is ready and no
- * region, reads the capabilities, and answers the ask for the session with `session`.
+ * region, reads the capabilities `given`, and answers the ask for the session with `session`.
  */
-function shellOfTheWindow(session: SessionReply): StandInShell {
+function shellOfTheWindow(session: SessionReply, given: Capabilities = capabilities): StandInShell {
   const shell = shellTakingLines();
   shell.answer('update_status', () => null);
   shell.answer('region', () => null);
-  shell.replies('GET /v1/capabilities', read());
+  shell.replies('GET /v1/capabilities', read(given));
   shell.sessions(session);
   return shell;
 }
@@ -54,5 +55,48 @@ test(
 
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(screen.queryByRole('heading')).toBeNull();
+  },
+);
+
+test(
+  'startup_025_the_window_shows_verify_your_email_where_the_session_owes_the_proof_of_the_address_that_it_names_and_email_is_on',
+  IMPORT_BOUND,
+  async () => {
+    const owingAll = {
+      ...owingTheProof.session,
+      second_factor_setup_required: true,
+      terms_acceptance_due: true,
+    };
+    for (const session of [owingTheProof.session, owingAll]) {
+      const shell = shellOfTheWindow({ kind: 'signed_in', session });
+
+      await startTheWindow();
+
+      expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
+      expect(screen.getByText(/owner@example\.com/)).toBeDefined();
+      await startListens(shell);
+      removeStandInShell();
+    }
+  },
+);
+
+test(
+  'startup_025_the_window_shows_no_verify_your_email_where_email_is_off_or_the_session_names_no_address',
+  IMPORT_BOUND,
+  async () => {
+    const emailOff = { ...capabilities, features: { email: false } };
+    for (const [session, given, reads] of [
+      [owingTheProof.session, emailOff, 2],
+      [{ ...owingTheProof.session, email_to_verify: null }, capabilities, 1],
+    ] as const) {
+      const shell = shellOfTheWindow({ kind: 'signed_in', session }, given);
+
+      await startTheWindow();
+      await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(reads));
+      await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+
+      expect(screen.queryByRole('heading')).toBeNull();
+      removeStandInShell();
+    }
   },
 );

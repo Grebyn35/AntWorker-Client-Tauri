@@ -1,6 +1,7 @@
-// The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html` and
-// `Screen-05-Two-step-code.dc.html`, and the owner's for what no board gives words for (ADR-0007),
-// as the spec's Boards says.
+// The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html`,
+// `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html` and
+// `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
+// (ADR-0007), as the spec's Boards and Design say.
 
 import { words } from '../components';
 
@@ -33,5 +34,18 @@ export const say = words({
     wrongAppCode: 'That code is not right. Enter the one your app shows now.',
     wrongRecoveryCode: 'That code is not right, or it was used before. Enter another of your recovery codes.',
     couldntVerify: "Couldn't verify the code",
+    verifyEmail: 'Verify your email',
+    sendCodeTo: (email: string) =>
+      `Send a 6-digit code to ${email}, then enter it here. A code lasts 10 minutes.`,
+    codeSentTo: (email: string) => `A 6-digit code was sent to ${email}. It lasts 10 minutes.`,
+    sendNewCode: 'Send a new code',
+    signOut: 'Sign out',
+    wrongEmailCode: 'That code is not right. Check the email and try again.',
+    codeExpired: 'This code has expired. Send a new one.',
+    newCodeSent: 'A new code is on its way',
+    useNewestEmail: 'Use the newest email. Earlier codes no longer work.',
+    tooManyCodes: (until: string) => `Too many codes sent. Try again ${until}.`,
+    couldntSendCode: "Couldn't send the code",
+    couldntSignOut: "Couldn't sign out",
   },
 });

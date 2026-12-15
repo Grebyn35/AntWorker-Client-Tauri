@@ -1,5 +1,5 @@
-// The panel of a screen before the app, in which the sign-in's screens stand (UI-02), and what each
-// of them does with a refusal of `request.rate_limited` that the shell gives back (UI-06).
+// The panel of a screen before the app, in which the area's screens stand (UI-02), and what each of
+// their buttons does with a refusal of `request.rate_limited` that the shell gives back (UI-06).
 
 import { type ReactNode, useEffect, useState } from 'react';
 import { formatDate } from '../components';
@@ -53,11 +53,20 @@ export function useWait(): readonly [Date | null, (failure: SendFailure) => bool
   return [until, waitOn];
 }
 
-/** The line under the button that waits until `until`, which says when the person can try again (UI-06). */
-export function WaitLine({ until }: { readonly until: Date }) {
+/**
+ * The line under the button that waits until `until`, which says when the person can try again
+ * (UI-06), in `words`, which take how far off the time is: Sign in's, where none are given.
+ */
+export function WaitLine({
+  until,
+  words = say.tooManyTries,
+}: {
+  readonly until: Date;
+  readonly words?: (until: string) => string;
+}) {
   return (
     <p role="status" className="type-meta text-ink-2">
-      {say.tooManyTries(formatDate(until, 'until'))}
+      {words(formatDate(until, 'until'))}
     </p>
   );
 }

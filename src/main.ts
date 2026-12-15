@@ -7,8 +7,8 @@ import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import { region, showUpdateLine, start, Toasts, write } from './shell';
-import { SignIn } from './sign_in';
-import { Start, useSession } from './startup';
+import { SignIn, VerifyEmail } from './sign_in';
+import { Start, useCapabilities, useSession } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
@@ -23,11 +23,19 @@ const line = document.createElement('div');
 root.className = 'flex min-h-screen flex-col';
 root.replaceChildren(screens, line);
 /**
- * What the window shows once the start has read the capabilities and the session: Sign in, while it
- * holds no session or one that ended (STARTUP-025).
+ * What the window shows once the start has read the capabilities and the session (STARTUP-025):
+ * Sign in, while it holds no session or one that ended, and Verify your email, while it holds the
+ * session that the API answered, whose account owes the proof of the address that it names, and
+ * the capabilities have the feature `email` on.
  */
 function Screens(): ReactNode {
-  return useSession().kind === 'signed_in' ? null : createElement(SignIn, null);
+  const held = useSession();
+  const { features } = useCapabilities();
+  if (held.kind !== 'signed_in') {
+    return createElement(SignIn, null);
+  }
+  const { email_to_verify: email, email_verification_required: owed } = held.session;
+  return owed && email !== null && features.email ? createElement(VerifyEmail, { email }) : null;
 }
 
 /** Draws the window, whose dates and times follow `answer`, the device's region. */

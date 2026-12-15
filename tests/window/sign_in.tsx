@@ -1,14 +1,14 @@
-// What the window tests of the sign-in share: the sign-in drawn as the window's composition file
-// shows it, beside the region of the toasts, on a stand-in for the shell, the answers of the API
-// that it takes, and how a person fills its form in.
+// What the window tests of the sign-in share: the sign-in and Verify your email drawn as the
+// window's composition file shows them, beside the region of the toasts, on a stand-in for the
+// shell, the answers of the API that they take, and how a person fills the sign-in's form in.
 
 import { screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
 import { Toasts } from '../../src/shell';
-import { SignIn } from '../../src/sign_in';
-import { useSession } from '../../src/startup';
+import { SignIn, VerifyEmail } from '../../src/sign_in';
+import { useCapabilities, useSession } from '../../src/startup';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
-import { aSession, Next, read, startedOn } from './start';
+import { aSession, Next, owingTheProof, read, startedOn } from './start';
 
 /** A person at the page, as `userEvent` or `personWithClock` gives one. */
 type Person = ReturnType<typeof userEvent.setup> | typeof userEvent;
@@ -46,29 +46,54 @@ export const REFERENCE = TRACE_ID.slice(0, 6);
 
 /**
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
- * the window holds no session or one that ended, and otherwise what `Next` shows of the session.
+ * the window holds no session or one that ended, Verify your email, while it holds one whose
+ * account owes the proof of the address that it names and the capabilities have `email` on, and
+ * otherwise what `Next` shows of the session.
  */
-function SignInOrNext() {
-  return useSession().kind === 'signed_in' ? <Next /> : <SignIn />;
+function Screens() {
+  const held = useSession();
+  const { features } = useCapabilities();
+  if (held.kind !== 'signed_in') {
+    return <SignIn />;
+  }
+  const { email_to_verify: email, email_verification_required: owed } = held.session;
+  return owed && email !== null && features.email ? <VerifyEmail email={email} /> : <Next />;
 }
 
 /**
- * Draws the start, with the sign-in once it has read, and the region of the toasts, on a stand-in
- * for the shell that reads the capabilities and answers the ask for the session with `session`,
- * and waits until the sign-in shows.
+ * Draws the start, with the screens once it has read, and the region of the toasts, on a stand-in
+ * for the shell that reads the capabilities and answers each ask for the session with the next of
+ * `sessions`.
  */
-export async function signInShown(session: SessionReply = { kind: 'none' }) {
-  const shell = shellTakingLines();
-  const drawn = startedOn(
-    shell,
+function screensShown(sessions: SessionReply[]) {
+  return startedOn(
+    shellTakingLines(),
     [read()],
-    [session],
+    sessions,
     <>
-      <SignInOrNext />
+      <Screens />
       <Toasts />
     </>,
   );
+}
+
+/**
+ * Draws the start as `screensShown` does, where the ask for the session answers `session`, and
+ * waits until the sign-in shows.
+ */
+export async function signInShown(session: SessionReply = { kind: 'none' }) {
+  const drawn = screensShown([session]);
   await screen.findByRole('heading', { name: 'Sign in' });
+  return drawn;
+}
+
+/**
+ * Draws the start as `screensShown` does, whose asks for the session answer `sessions`, the first
+ * of whose accounts owes the proof of `owner@example.com`, and waits until Verify your email shows.
+ */
+export async function verifyShown(sessions: SessionReply[] = [owingTheProof]) {
+  const drawn = screensShown(sessions);
+  await screen.findByRole('heading', { name: 'Verify your email' });
   return drawn;
 }
 
