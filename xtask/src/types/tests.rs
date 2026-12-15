@@ -480,8 +480,10 @@ fn arch_04_the_windows_types_read_each_form() {
     let operations = made_of(&forms(), &format!("{TYPESCRIPT_DIR}operations.ts"));
     for expected in [
         "export type Permission = 'members.read' | 'members.remove';",
-        "  'GET /v1/members': {\n    access: 'workspace',\n    permission: 'members.read',\n  },",
-        "  'POST /v1/workspaces': {\n    access: 'user',\n    permission: null,\n  },",
+        "  'GET /v1/members': {\n    access: 'workspace',\n    permission: 'members.read',\n    refusals: [[404, 'request.not_found']],\n  },",
+        "  'DELETE /v1/members/{id}': {\n    access: 'workspace',\n    permission: 'members.remove',\n    refusals: [\n      [403, 'request.forbidden'],\n      [403, 'members.rank'],\n    ],\n  },",
+        "  'GET /v1/workspaces': {\n    access: 'user',\n    permission: null,\n    refusals: [],\n  },",
+        "  'POST /v1/workspaces': {\n    access: 'user',\n    permission: null,\n    refusals: [[500, 'request.internal_error']],\n  },",
     ] {
         assert!(operations.contains(expected), "{expected}\n\n{operations}");
     }

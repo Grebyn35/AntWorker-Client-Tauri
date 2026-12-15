@@ -256,7 +256,7 @@ fn operations(operations: &[Operation]) -> String {
     permissions.dedup();
     let mut text = String::from(
         "// The operations of the copy of the contract, as `just contract` makes them (ARCH-04): what each
-// says of who may send it.
+// says of who may send it, and the refusals that it documents.
 
 ",
     );
@@ -275,10 +275,14 @@ fn operations(operations: &[Operation]) -> String {
     );
     text.push_str(
         "
-/** What the copy says of who may send an operation: its `x-access`, and its `x-permission` or `null`. */
+/**
+ * What the copy says of an operation: who may send it, by its `x-access`, and its `x-permission` or
+ * `null`, and each refusal that it documents, by its status and its problem's code.
+ */
 export interface Operation {
   readonly access: OperationAccess;
   readonly permission: Permission | null;
+  readonly refusals: readonly (readonly [number, string])[];
 }
 
 /** Each operation of the copy, by its method and its path. */
@@ -291,8 +295,10 @@ export const operations = {
             .as_ref()
             .map_or_else(|| "null".to_owned(), |permission| format!("'{permission}'"));
         text.push_str(&format!(
-            "  '{}': {{\n    access: '{}',\n    permission: {permission},\n  }},\n",
-            operation.name, operation.access
+            "  '{}': {{\n    access: '{}',\n    permission: {permission},\n    refusals: {},\n  }},\n",
+            operation.name,
+            operation.access,
+            refusals(&operation.refusals)
         ));
     }
     text.push_str(
@@ -303,4 +309,20 @@ export type OperationName = keyof typeof operations;
 ",
     );
     text
+}
+
+/// The list of `refusals`, each a pair of its status and its code, as the window's formatter
+/// writes it at the indent of an operation's field: on one line where it holds one pair at most,
+/// and otherwise a pair on each line, as it writes a list of more than one list of more than one
+/// member.
+fn refusals(refusals: &[(u16, String)]) -> String {
+    let pairs: Vec<String> = refusals
+        .iter()
+        .map(|(status, code)| format!("[{status}, '{code}']"))
+        .collect();
+    match pairs.as_slice() {
+        [] => "[]".to_owned(),
+        [pair] => format!("[{pair}]"),
+        _ => format!("[\n      {},\n    ]", pairs.join(",\n      ")),
+    }
 }
