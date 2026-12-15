@@ -1,0 +1,98 @@
+// The note of what a screen couldn't read, of which the person can fix nothing but by trying
+// again (UI-08): what couldn't be read, why, as far as the failure says, with the trace reference
+// of a refusal and the button that copies the whole trace ID, and the button that tries again,
+// which an area draws in the place of what it couldn't read.
+
+import { useEffect, useMemo, useState } from 'react';
+import { Button, EmptyState, formatDate, Icons } from '../components';
+import type { SendFailure } from './bridge';
+import { Copied, CopyWords, REFERENCE_LENGTH } from './toasts';
+import { say } from './words';
+
+/** What the note takes: `title`, which names what couldn't be read, the failure, and what a press of `Try again` does. */
+export interface FailureNoteProps {
+  readonly title: string;
+  readonly failure: SendFailure;
+  readonly onTryAgain: () => void;
+}
+
+/**
+ * The time until which `Try again` waits after `failure`, a refusal of `request.rate_limited` that
+ * gave a `Retry-After`, or `null` where it waits for none: the note draws itself again each second
+ * while it waits, so that its line says how far off the time is, and once the time has come, it
+ * waits no more (SHELL-069).
+ */
+function useWaitAfter(failure: SendFailure): Date | null {
+  const until = useMemo(
+    () =>
+      failure.kind === 'refusal' &&
+      failure.code === 'request.rate_limited' &&
+      failure.retry_after !== undefined
+        ? new Date(Date.now() + failure.retry_after * 1_000)
+        : null,
+    [failure],
+  );
+  const [, tick] = useState(0);
+  const left = until === null ? 0 : until.getTime() - Date.now();
+  useEffect(() => {
+    if (left <= 0) {
+      return;
+    }
+    const next = setTimeout(() => tick((ticks) => ticks + 1), Math.min(left, 1_000));
+    return () => clearTimeout(next);
+  });
+  return left > 0 ? until : null;
+}
+
+/** The line of the note of `failure`, which waits until `until` where it is not `null` (SHELL-069). */
+function lineOf(failure: SendFailure, until: Date | null): string {
+  if (until !== null) {
+    return say.tooManyTries(formatDate(until, 'until'));
+  }
+  switch (failure.kind) {
+    case 'refusal':
+      return say.keepsFailing(failure.trace_id.slice(0, REFERENCE_LENGTH));
+    case 'no_answer':
+      return say.checkConnectionToLoad;
+    default:
+      return say.tryAgainAlone;
+  }
+}
+
+/**
+ * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
+ * `Copy reference` beside it, where a refusal gave a trace ID (SHELL-069).
+ */
+export function FailureNote({ title, failure, onTryAgain }: FailureNoteProps) {
+  const until = useWaitAfter(failure);
+  const traceId = failure.kind === 'refusal' ? failure.trace_id : null;
+  const copied = useMemo(
+    () => (traceId === null ? null : new Copied(traceId, say.couldntCopyReference)),
+    [traceId],
+  );
+  useEffect(() => () => copied?.end(), [copied]);
+  return (
+    <EmptyState>
+      <span
+        aria-hidden="true"
+        className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline"
+      >
+        <Icons.WarningTriangle />
+      </span>
+      <span role="alert" className="flex flex-col items-center">
+        <span className="font-semibold text-ink">{title}</span>
+        <span>{lineOf(failure, until)}</span>
+      </span>
+      <span className="mt-3 flex gap-2">
+        <Button variant="secondary" size="sm" isDisabled={until !== null} onPress={onTryAgain}>
+          {say.tryAgainButton}
+        </Button>
+        {copied === null || until !== null ? null : (
+          <Button variant="secondary" size="sm" onPress={copied.press}>
+            <CopyWords copied={copied} words={say.copyReference} />
+          </Button>
+        )}
+      </span>
+    </EmptyState>
+  );
+}

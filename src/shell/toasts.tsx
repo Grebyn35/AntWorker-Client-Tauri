@@ -1,7 +1,8 @@
 // The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
 // an action that failed, of which the person can fix nothing, with the trace reference and the
 // button that copies the whole trace ID, the one toast that says there is no connection, and the
-// toast of an action that is done, which leaves by itself.
+// toast of an action that is done, which leaves by itself. With them, what every button that
+// copies a value does, which says so in place for a while, and shows a toast where the copy fails.
 
 import { useSyncExternalStore } from 'react';
 import { formatDate, Icons, Toast, toast } from '../components';
@@ -11,7 +12,7 @@ import { say } from './words';
 /** How many characters of a trace ID its trace reference shows, as `Dlg-12-Failures-and-answers.dc.html` draws one. */
 export const REFERENCE_LENGTH = 6;
 
-/** How long the button that copied a trace ID says so (UI-05). */
+/** How long a button that copied a value says so (UI-05). */
 const COPIED_FOR = 2_000;
 
 /** How long the toast of an action that is done shows, while nothing holds it (UI-05). */
@@ -67,6 +68,15 @@ export function toastFailure(title: string, failure: SendFailure): void {
 }
 
 /**
+ * Shows a toast that stays until it is closed, of `title`, which names what was tried, and `line`,
+ * of a failure that is no failure of a request that the area sent, such as a read of the session
+ * again that failed (SHELL-070).
+ */
+export function toastFailed(title: string, line: string): void {
+  failed(title, line, null);
+}
+
+/**
  * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
  * names what was done, with `line` under it, which leaves by itself once {@link DONE_FOR} has
  * passed, counted as the region of the toasts counts it (COMPONENTS-033), or once it is closed
@@ -85,12 +95,12 @@ function failed(title: string, line: string, traceId: string | null): void {
     toast.danger(title, { description: line, timeout: 0 });
     return;
   }
-  const copied = new Copied(traceId);
+  const copied = new Copied(traceId, say.couldntCopyReference);
   toast.danger(title, {
     description: line,
     timeout: 0,
     actionProps: {
-      children: <CopyWords copied={copied} />,
+      children: <CopyWords copied={copied} words={say.copyReference} />,
       onPress: copied.press,
       variant: 'secondary',
       size: 'sm',
@@ -100,26 +110,31 @@ function failed(title: string, line: string, traceId: string | null): void {
 }
 
 /**
- * Whether the button of one toast, or of one line of a failure in a dialog, says that it copied the
- * trace ID, which it says for {@link COPIED_FOR} after each copy, and the press that copies it
- * (SHELL-061, SHELL-066).
+ * Whether one button that copies a value says that it copied it, which it says for
+ * {@link COPIED_FOR} after each copy, and the press that copies it, which shows the toast of
+ * `failedTitle` where the copy fails: the button of a toast, of a line of a failure in a dialog,
+ * of a note of what couldn't be read, and `CopyButton` (SHELL-061, SHELL-066, SHELL-068,
+ * SHELL-069).
  */
 export class Copied {
   private copied = false;
   private readonly listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly traceId: string) {}
+  constructor(
+    private readonly value: string,
+    private readonly failedTitle: string,
+  ) {}
 
-  /** Asks the shell to copy the trace ID, and says so for {@link COPIED_FOR} once it has. */
+  /** Asks the shell to copy the value, and says so for {@link COPIED_FOR} once it has. */
   readonly press = (): void => {
-    copy(this.traceId).then(
+    copy(this.value).then(
       () => {
         clearTimeout(this.timer);
         this.set(true);
         this.timer = setTimeout(() => this.set(false), COPIED_FOR);
       },
-      () => failed(say.couldntCopyReference, say.tryAgain, null),
+      () => failed(this.failedTitle, say.tryAgain, null),
     );
   };
 
@@ -143,8 +158,8 @@ export class Copied {
   }
 }
 
-/** The words of the button that copies the trace ID, with their icon: `Copied` while it says that it copied. */
-export function CopyWords({ copied }: { readonly copied: Copied }) {
+/** The words of a button that copies a value, `words`, with their icon: `Copied` while it says that it copied. */
+export function CopyWords({ copied, words }: { readonly copied: Copied; readonly words: string }) {
   const done = useSyncExternalStore(copied.subscribe, copied.snapshot);
   return done ? (
     <>
@@ -154,7 +169,7 @@ export function CopyWords({ copied }: { readonly copied: Copied }) {
   ) : (
     <>
       <Icons.Copy />
-      {say.copyReference}
+      {words}
     </>
   );
 }

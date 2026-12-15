@@ -5,7 +5,7 @@ import { draw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { IMPORT_BOUND, startTheWindow } from '../../tests/window/window';
-import { type SendFailure, Toasts, toastDone, toastFailure } from './index';
+import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure } from './index';
 
 afterEach(removeStandInShell);
 
@@ -194,6 +194,19 @@ test('shell_061_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_a_toast_
   expect(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' })).toBeDefined();
   const failed = toastOf("Couldn't copy the reference");
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+});
+
+test('shell_070_a_failure_that_an_area_gives_with_its_line_shows_a_toast_that_stays_with_no_reference', async () => {
+  personWithClock();
+  draw(<Toasts />);
+  act(() => toastFailed("Can't reach the server", 'Check your connection, then try again.'));
+
+  moveClock(60_000);
+
+  const failed = toastOf("Can't reach the server");
+  expect(within(failed).getByText('Check your connection, then try again.')).toBeDefined();
+  expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
+  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {

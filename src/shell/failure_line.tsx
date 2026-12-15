@@ -23,7 +23,10 @@ export interface FailureLineProps {
  */
 export function FailureLine({ title, failure }: FailureLineProps) {
   const traceId = failure.kind === 'refusal' ? failure.trace_id : null;
-  const copied = useMemo(() => (traceId === null ? null : new Copied(traceId)), [traceId]);
+  const copied = useMemo(
+    () => (traceId === null ? null : new Copied(traceId, say.couldntCopyReference)),
+    [traceId],
+  );
   useEffect(() => () => copied?.end(), [copied]);
   return (
     <div className="flex flex-col items-start gap-2">
@@ -34,7 +37,7 @@ export function FailureLine({ title, failure }: FailureLineProps) {
       </p>
       {copied === null ? null : (
         <Button variant="secondary" size="sm" onPress={copied.press}>
-          <CopyWords copied={copied} />
+          <CopyWords copied={copied} words={say.copyReference} />
         </Button>
       )}
     </div>

@@ -1,7 +1,10 @@
-// The `shell` area's words (UI-03): those of the toasts that the shell shows for every area, and of
-// the line of a failure in a dialog, which are those of `Dlg-12-Failures-and-answers.dc.html` and
-// UI-05's, and the owner's line of a control that is no button and that has to wait (UI-06). The plain line that says an update is ready has
-// its words in its own code (UI-02).
+// The `shell` area's words (UI-03): those of the toasts that the shell shows for every area, of
+// the line of a failure in a dialog and of the buttons that copy, which are those of
+// `Dlg-12-Failures-and-answers.dc.html` and UI-05's, of the note of what a screen couldn't read,
+// which are those of `Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html` and
+// `Screen-02-Start-up.dc.html`, and the owner's line of a control that is no button and that has
+// to wait (UI-06). The plain line that says an update is ready has its words in its own code
+// (UI-02).
 
 import { words } from '../components';
 
@@ -20,5 +23,9 @@ export const say = words({
     quoteReferenceIn: (title: string, reference: string) =>
       `${title}. Try again, or quote reference ${reference}.`,
     tryAgainIn: (title: string) => `${title}. Try again.`,
+    keepsFailing: (reference: string) => `Try again. If it keeps failing, quote reference ${reference}.`,
+    checkConnectionToLoad: 'Check your connection, then try again.',
+    tryAgainAlone: 'Try again.',
+    tryAgainButton: 'Try again',
   },
 });
