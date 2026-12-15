@@ -6,6 +6,10 @@
 // button's next press, once it takes presses again, sends nothing. So a test that presses a button
 // once it waits no more presses it not while it waits: it reads the button's `disabled`, and sends
 // the form by Enter in a field.
+//
+// A test that moved the clock itself and ended with a dialog open was followed by a test whose
+// dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
+// a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does.
 
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
