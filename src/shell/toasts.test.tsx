@@ -207,6 +207,8 @@ test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, a
   const shellOfTheWindow = await import('./index');
   act(() => shellOfTheWindow.toastFailure(TITLE, { kind: 'no_answer' }));
 
-  expect(screen.getAllByRole('region')).toHaveLength(1);
+  // The composition file draws the window outside `act`, so the region may take up the queue's
+  // toast after the toast was added, once its own effects have run.
+  expect(await screen.findAllByRole('region')).toHaveLength(1);
   expect(within(screen.getByRole('region')).getByText('No connection')).toBeDefined();
 });
