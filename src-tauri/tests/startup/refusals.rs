@@ -76,15 +76,20 @@ fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_a_read_of_the_se
 
 #[test]
 fn startup_016_a_read_of_the_session_that_owes_a_step_opens_nothing() {
-    for owed in [
-        "email_verification_required",
-        "second_factor_setup_required",
+    for (owed, fields) in [
+        (
+            "email_verification_required",
+            json!({ "email_verification_required": true, "email_to_verify": "owner@example.com" }),
+        ),
+        (
+            "second_factor_setup_required",
+            json!({ "second_factor_setup_required": true }),
+        ),
     ] {
         let started = owing_a_step();
-        started.api.reply(
-            CURRENT,
-            Reply::json(200, &session_with(&json!({ owed: true }))),
-        );
+        started
+            .api
+            .reply(CURRENT, Reply::json(200, &session_with(&fields)));
 
         ask_for_session(&started).expect("the session is read");
 

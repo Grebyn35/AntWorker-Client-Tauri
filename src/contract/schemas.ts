@@ -1186,6 +1186,7 @@ export interface Session {
   created_at: Timestamp;
   device_id: DeviceId | null;
   device_name: DeviceName | null;
+  email_to_verify: EmailAddress | null;
   email_verification_required: boolean;
   expires_at: Timestamp;
   id: SessionId;
@@ -1285,6 +1286,7 @@ export interface SessionResponse {
   created_at: Timestamp;
   device_id: DeviceId | null;
   device_name: DeviceName | null;
+  email_to_verify: EmailAddress | null;
   email_verification_required: boolean;
   expires_at: Timestamp;
   id: SessionId;

@@ -2852,6 +2852,9 @@ pub struct Session {
     /// `device_name`.
     #[serde(deserialize_with = "Option::deserialize")]
     pub device_name: Option<DeviceName>,
+    /// `email_to_verify`.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub email_to_verify: Option<EmailAddress>,
     /// `email_verification_required`.
     pub email_verification_required: bool,
     /// `expires_at`.
@@ -3090,6 +3093,9 @@ pub struct SessionResponse {
     #[serde(default, deserialize_with = "super::some")]
     #[serde(skip_serializing)]
     pub device_token: Option<Secret>,
+    /// `email_to_verify`.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub email_to_verify: Option<EmailAddress>,
     /// `email_verification_required`.
     pub email_verification_required: bool,
     /// `expires_at`.

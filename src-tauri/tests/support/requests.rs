@@ -54,6 +54,7 @@ pub fn session() -> Value {
         "refresh_token_expires_at": time,
         "expires_at": time,
         "authenticated_at": time,
+        "email_to_verify": null,
         "email_verification_required": false,
         "second_factor_setup_required": false,
         "terms_acceptance_due": false,

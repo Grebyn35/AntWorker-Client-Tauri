@@ -26,6 +26,7 @@ export const aSession: Session = {
   refresh_token_expires_at: '2026-12-11T10:00:00Z',
   expires_at: '2026-12-11T10:00:00Z',
   authenticated_at: '2026-12-11T10:00:00Z',
+  email_to_verify: null,
   email_verification_required: false,
   second_factor_setup_required: false,
   terms_acceptance_due: false,
@@ -43,7 +44,7 @@ export const signedIn: SignedIn = { kind: 'signed_in', session: aSession };
 /** The session of {@link aSession} whose account owes the proof of its email address, as the shell answers it. */
 export const owingTheProof: SignedIn = {
   kind: 'signed_in',
-  session: { ...aSession, email_verification_required: true },
+  session: { ...aSession, email_to_verify: 'owner@example.com', email_verification_required: true },
 };
 
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */

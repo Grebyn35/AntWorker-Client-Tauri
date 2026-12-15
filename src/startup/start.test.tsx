@@ -212,7 +212,12 @@ test('startup_004_what_the_start_draws_reads_the_session_that_the_api_answered',
 });
 
 test('startup_004_what_the_start_draws_reads_the_steps_that_the_session_s_account_owes', async () => {
-  const owingBoth = { ...aSession, email_verification_required: true, second_factor_setup_required: true };
+  const owingBoth = {
+    ...aSession,
+    email_to_verify: 'owner@example.com',
+    email_verification_required: true,
+    second_factor_setup_required: true,
+  };
 
   started([read()], { kind: 'signed_in', session: owingBoth });
 
@@ -268,7 +273,12 @@ function HoldOnPress() {
   return (
     <>
       <Next />
-      <button type="button" onClick={() => hold({ ...aSession, email_verification_required: true })}>
+      <button
+        type="button"
+        onClick={() =>
+          hold({ ...aSession, email_to_verify: 'owner@example.com', email_verification_required: true })
+        }
+      >
         Hold the answered session
       </button>
     </>

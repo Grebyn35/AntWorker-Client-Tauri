@@ -19,8 +19,8 @@ pub enum SessionRead {
     Ended,
     /// The session that the API answered.
     SignedIn {
-        /// The session.
-        session: Session,
+        /// The session, boxed, since it is far larger than the other kinds.
+        session: Box<Session>,
     },
 }
 
@@ -54,7 +54,9 @@ pub async fn session<R: Runtime>(app: AppHandle<R>) -> Result<SessionRead, Sessi
         Ok(AnswerBody::Session(session)) => {
             let owes = session.email_verification_required || session.second_factor_setup_required;
             app.state::<Owing>().set(owes);
-            Ok(SessionRead::SignedIn { session })
+            Ok(SessionRead::SignedIn {
+                session: Box::new(session),
+            })
         }
         Err(SendFailure::Answered { .. }) => Ok(SessionRead::Ended),
         Ok(_) | Err(_) => Err(SessionFailure::Unread),
