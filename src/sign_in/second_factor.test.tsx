@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
@@ -51,7 +51,7 @@ test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and
   const { root } = await twoStepShown(userEvent);
 
   expect(screen.getByText(APP_LINE)).toBeDefined();
-  expect(document.activeElement).toBe(codeBoxes());
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(screen.getByRole('button', { name: 'Verify' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeDefined();
@@ -68,12 +68,12 @@ test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_a
     ),
   ).toBeDefined();
   expect(recoveryField().getAttribute('placeholder')).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
-  expect(document.activeElement).toBe(recoveryField());
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(screen.queryByText(APP_LINE)).toBeNull();
   await expectAccessible(root);
 
   await userEvent.click(screen.getByRole('link', { name: 'Use the authenticator app' }));
-  expect(document.activeElement).toBe(codeBoxes());
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(screen.queryByRole('textbox', { name: 'Recovery code' })).toBeNull();
 });
 
@@ -135,7 +135,7 @@ test('sign_in_011_a_challenge_that_ran_out_goes_back_to_sign_in_which_says_so_an
   expect(screen.getByText('The code took too long. Sign in again to carry on.')).toBeDefined();
   expect(emailField().value).toBe(EMAIL);
   expect(passwordField().value).toBe('');
-  expect(document.activeElement).toBe(passwordField());
+  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
   await expectAccessible(root);
 });
 
@@ -147,7 +147,7 @@ test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByText('The code took too long. Sign in again to carry on.')).toBeNull();
   expect(emailField().value).toBe(EMAIL);
-  expect(document.activeElement).toBe(passwordField());
+  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
 });
 
 test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_takes_the_next', async () => {
@@ -167,7 +167,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
-    expect(document.activeElement).toBe(codeBoxes());
+    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   }
   await expectAccessible(root);
 
@@ -202,7 +202,7 @@ test('sign_in_012_a_wrong_recovery_code_says_so_beside_its_field', async () => {
     );
     expect(recoveryField().value).toBe('');
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
-    expect(document.activeElement).toBe(recoveryField());
+    await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   }
 });
 

@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, screen, within } from '@testing-library/dom';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
@@ -55,7 +55,7 @@ test('sign_in_001_sign_in_shows_its_form_and_focus_starts_on_the_empty_email_fie
   expect(screen.getByRole('button', { name: 'Show password' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
-  expect(document.activeElement).toBe(emailField());
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
   await expectAccessible(root);
 });
 
@@ -65,7 +65,7 @@ test('sign_in_001_where_the_email_address_is_filled_in_focus_starts_on_the_passw
   await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }));
 
   expect(emailField().value).toBe(EMAIL);
-  expect(document.activeElement).toBe(passwordField());
+  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
 });
 
 test('sign_in_002_show_password_shows_the_password_and_the_next_press_hides_it', async () => {
@@ -182,7 +182,7 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
   expect(passwordField().getAttribute('aria-invalid')).toBe('true');
   expect(emailField().value).toBe(EMAIL);
   expect(passwordField().value).toBe('');
-  expect(document.activeElement).toBe(emailField());
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
   await expectAccessible(root);
 });
 
@@ -203,7 +203,7 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_go
   expect((await screen.findByRole('alert')).textContent).toBe('Enter your password.');
   expect(emailField().getAttribute('aria-invalid')).toBeNull();
   expect(passwordField().getAttribute('aria-invalid')).toBe('true');
-  expect(document.activeElement).toBe(passwordField());
+  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
 
   expect(passwordField().value).toBe('');
   await userEvent.type(passwordField(), PASSWORD);
@@ -211,7 +211,7 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_go
   const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
   expect(alerts).toEqual(['Enter a valid email address.', 'Enter your password.']);
   expect(emailField().getAttribute('aria-invalid')).toBe('true');
-  expect(document.activeElement).toBe(emailField());
+  await waitFor(() => expect(document.activeElement).toBe(emailField()));
 });
 
 test('sign_in_005_the_next_sign_in_clears_what_the_api_refused', async () => {

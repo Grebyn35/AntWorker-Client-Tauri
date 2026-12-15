@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
@@ -68,7 +68,7 @@ test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sig
   const { root, shell } = await verifyShown();
 
   expect(screen.getByText(SEND_LINE)).toBeDefined();
-  expect(document.activeElement).toBe(codeBoxes());
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(verifyButton()).toBeDefined();
   expect(sendButton()).toBeDefined();
   expect(signOutLink()).toBeDefined();
@@ -137,7 +137,7 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
-    expect(document.activeElement).toBe(codeBoxes());
+    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   }
   await expectAccessible(root);
 });
@@ -151,7 +151,7 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
   expect((await screen.findByRole('alert')).textContent).toBe(EXPIRED);
   expect(codeBoxes().value).toBe('');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-  expect(document.activeElement).toBe(codeBoxes());
+  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
 });
 
 test('sign_in_017_the_next_verify_and_a_code_sent_take_the_mark_and_the_line_away', async () => {
