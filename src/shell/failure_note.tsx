@@ -9,11 +9,16 @@ import type { SendFailure } from './bridge';
 import { Copied, CopyWords, REFERENCE_LENGTH } from './toasts';
 import { say } from './words';
 
-/** What the note takes: `title`, which names what couldn't be read, the failure, and what a press of `Try again` does. */
+/**
+ * What the note takes: `title`, which names what couldn't be read, the failure, what a press of
+ * `Try again` does, and whether `Try again` waits, as while another request of the area's screen
+ * is under way.
+ */
 export interface FailureNoteProps {
   readonly title: string;
   readonly failure: SendFailure;
   readonly onTryAgain: () => void;
+  readonly isDisabled?: boolean;
 }
 
 /**
@@ -63,7 +68,7 @@ function lineOf(failure: SendFailure, until: Date | null): string {
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
  * `Copy reference` beside it, where a refusal gave a trace ID (SHELL-069).
  */
-export function FailureNote({ title, failure, onTryAgain }: FailureNoteProps) {
+export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: FailureNoteProps) {
   const until = useWaitAfter(failure);
   const traceId = failure.kind === 'refusal' ? failure.trace_id : null;
   const copied = useMemo(
@@ -84,7 +89,7 @@ export function FailureNote({ title, failure, onTryAgain }: FailureNoteProps) {
         <span>{lineOf(failure, until)}</span>
       </span>
       <span className="mt-3 flex gap-2">
-        <Button variant="secondary" size="sm" isDisabled={until !== null} onPress={onTryAgain}>
+        <Button variant="secondary" size="sm" isDisabled={isDisabled || until !== null} onPress={onTryAgain}>
           {say.tryAgainButton}
         </Button>
         {copied === null || until !== null ? null : (

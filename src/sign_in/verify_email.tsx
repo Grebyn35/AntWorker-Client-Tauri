@@ -2,11 +2,13 @@
 // of an email to it, `POST /v1/users/me/email/verification/confirm`, a new code, which
 // `POST /v1/users/me/email/verification` sends, and the sign-out, `DELETE /v1/users/me/sessions/current`.
 
-import { type FormEvent, type Ref, useEffect, useId, useRef, useState } from 'react';
-import { Button, InputOTP, Link } from '../components';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { Button, Link } from '../components';
 import { type SendFailure, send, toastDone, toastFailure } from '../shell';
 import { useHoldSession, useReadSessionAgain } from '../startup';
+import { CodeBoxes } from './code_boxes';
 import { Panel, useWait, WaitLine } from './panel';
+import { signOut } from './sign_out';
 import { say } from './words';
 
 /** The request of the screen that is under way, by the control that sent it, or `null` while none is. */
@@ -32,78 +34,6 @@ function refusedCode(failure: SendFailure): Refused {
 /** Whether `failure` says that the address is proven already, as where the session that the window holds is old. */
 const provenAlready = (failure: SendFailure): boolean =>
   failure.kind === 'refusal' && failure.code === 'auth.email_already_verified';
-
-/**
- * Sends the sign-out, and has `hold` hold no session once it has ended the session, by its 204 or
- * on its way, where it ends as `answered` (STARTUP-007), and otherwise calls `failed`, and shows
- * the toast of its failure (SIGN_IN-022).
- */
-function signOut(hold: (session: null) => void, failed: () => void): void {
-  send({ operation: 'DELETE /v1/users/me/sessions/current' }).then(
-    () => hold(null),
-    (failure: SendFailure) => {
-      if (failure.kind === 'answered') {
-        hold(null);
-        return;
-      }
-      failed();
-      toastFailure(say.couldntSignOut, failure);
-    },
-  );
-}
-
-/** What the code boxes take: the code, the line that names them, and why the API refused the last code. */
-interface CodeBoxesProps {
-  readonly code: string;
-  readonly onCode: (code: string) => void;
-  readonly isDisabled: boolean;
-  readonly refused: Refused;
-  /** The ID of the line that names the boxes. */
-  readonly labelledBy: string;
-  readonly field: Ref<HTMLInputElement>;
-}
-
-/**
- * The six code boxes, and the line under them, as an alert, that says why the API refused the
- * last code, which the boxes point to (SIGN_IN-017).
- */
-function CodeBoxes({ code, onCode, isDisabled, refused, labelledBy, field }: CodeBoxesProps) {
-  const errorId = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <InputOTP
-        ref={field}
-        maxLength={6}
-        value={code}
-        onChange={onCode}
-        isDisabled={isDisabled}
-        isInvalid={refused !== null}
-        aria-labelledby={labelledBy}
-        // HeroUI marks the boxes invalid for the eye alone: a screen reader hears the field so,
-        // with the line that says why.
-        aria-invalid={refused !== null}
-        aria-describedby={refused === null ? undefined : errorId}
-      >
-        <InputOTP.Group>
-          <InputOTP.Slot index={0} />
-          <InputOTP.Slot index={1} />
-          <InputOTP.Slot index={2} />
-        </InputOTP.Group>
-        <InputOTP.Separator />
-        <InputOTP.Group>
-          <InputOTP.Slot index={3} />
-          <InputOTP.Slot index={4} />
-          <InputOTP.Slot index={5} />
-        </InputOTP.Group>
-      </InputOTP>
-      {refused === null ? null : (
-        <p id={errorId} role="alert" className="type-meta text-red">
-          {refused === 'wrong' ? say.wrongEmailCode : say.codeExpired}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** What the screen's two buttons take: the request under way, the wait of each, and the press of `Send a new code`. */
 interface ButtonsProps {
@@ -243,7 +173,7 @@ export function VerifyEmail({ email }: { readonly email: string }) {
           code={code}
           onCode={setCode}
           isDisabled={working !== null}
-          refused={refused}
+          error={refused === null ? null : refused === 'wrong' ? say.wrongEmailCode : say.codeExpired}
           labelledBy={lineId}
           field={field}
         />

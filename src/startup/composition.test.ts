@@ -7,7 +7,7 @@ import {
   type StandInShell,
   shellTakingLines,
 } from '../../tests/window/shell';
-import { capabilities, owingTheProof, read, signedIn } from '../../tests/window/start';
+import { capabilities, owingTheProof, owingTheSetup, read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
 import type { Capabilities } from '../contract';
 
@@ -98,5 +98,40 @@ test(
       expect(screen.queryByRole('heading')).toBeNull();
       removeStandInShell();
     }
+  },
+);
+
+test(
+  'startup_025_the_window_shows_set_up_authenticator_where_the_session_owes_the_setup_and_not_the_proof',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(owingTheSetup);
+    shell.replies('POST /v1/users/me/second-factors/totp/setup', { kind: 'waits' });
+
+    await startTheWindow();
+
+    expect(await screen.findByRole('heading', { name: 'Set up two-step verification' })).toBeDefined();
+    await waitFor(() =>
+      expect(shell.requestsOf('POST /v1/users/me/second-factors/totp/setup')).toHaveLength(1),
+    );
+  },
+);
+
+test(
+  'startup_025_the_window_shows_no_set_up_authenticator_where_the_session_owes_the_proof_too',
+  IMPORT_BOUND,
+  async () => {
+    const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
+    const shell = shellOfTheWindow(
+      { kind: 'signed_in', session: owingBoth },
+      { ...capabilities, features: { email: false } },
+    );
+
+    await startTheWindow();
+    await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(shell.requestsOf('POST /v1/users/me/second-factors/totp/setup')).toEqual([]);
   },
 );

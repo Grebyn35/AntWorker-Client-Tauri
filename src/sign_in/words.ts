@@ -1,7 +1,8 @@
 // The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html`,
 // `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html`,
-// `Dlg-02-Confirm-its-you.dc.html` and `Dlg-12-Failures-and-answers.dc.html`, and the owner's for
-// what no board gives words for (ADR-0007), as the spec's Boards and Design say.
+// `Screen-09-Set-up-authenticator.dc.html`, `Dlg-02-Confirm-its-you.dc.html` and
+// `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
+// (ADR-0007), as the spec's Boards and Design say.
 
 import { words } from '../components';
 
@@ -57,5 +58,27 @@ export const say = words({
     wrongPassword: 'That password is not right.',
     tooManyTriesYouCan: (until: string) => `Too many tries. You can try again ${until}.`,
     couldntConfirm: "Couldn't confirm it's you",
+    setUpTwoStep: 'Set up two-step verification',
+    needsApp:
+      'Sign-in here needs an authenticator app. Scan the code with your app, then enter the 6-digit code it shows.',
+    qrToScan: 'QR code to scan with your authenticator app',
+    cantScan: "Can't scan? Enter this key in the app.",
+    copyKey: 'Copy key',
+    codeFromApp: 'Code from the app',
+    turnOn: 'Turn on',
+    setupRanOut: 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.',
+    startAgain: 'Start again',
+    confirmToGetCode: "Confirm it's you to get a code to scan.",
+    saveRecoveryCodes: 'Save your recovery codes',
+    recoveryCodesOnce:
+      'Each code signs you in once if you lose your app. They are shown only now, so keep them somewhere safe.',
+    copyAllCodes: 'Copy all codes',
+    savedThem: 'I have saved them',
+    couldntStartSetup: "Couldn't start the setup",
+    couldntTurnOn: "Couldn't turn on two-step verification",
+    couldntCopyKey: "Couldn't copy the key",
+    couldntCopyCodes: "Couldn't copy the codes",
+    cantReachServer: "Can't reach the server",
+    checkConnection: 'Check your connection, then try again.',
   },
 });

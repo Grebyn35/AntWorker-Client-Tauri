@@ -19,11 +19,14 @@ const REFUSAL: SendFailure = {
   trace_id: TRACE_ID,
 };
 
-/** Draws the note of `failure`, whose `Try again` calls `tryAgain`, beside the region of the toasts. */
-function shown(failure: SendFailure, tryAgain = () => undefined) {
+/**
+ * Draws the note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so,
+ * beside the region of the toasts.
+ */
+function shown(failure: SendFailure, tryAgain = () => undefined, waits = false) {
   return draw(
     <>
-      <FailureNote title={TITLE} failure={failure} onTryAgain={tryAgain} />
+      <FailureNote title={TITLE} failure={failure} onTryAgain={tryAgain} isDisabled={waits} />
       <Toasts />
     </>,
   );
@@ -94,4 +97,11 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
   expect(tryAgain().hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
+});
+
+test('shell_069_try_again_waits_while_the_area_says_so', () => {
+  shown(REFUSAL, () => undefined, true);
+
+  expect(tryAgain().hasAttribute('disabled')).toBe(true);
+  expect(screen.getByRole('button', { name: 'Copy reference' }).hasAttribute('disabled')).toBe(false);
 });

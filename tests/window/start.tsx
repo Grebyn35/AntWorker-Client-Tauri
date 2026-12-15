@@ -47,6 +47,12 @@ export const owingTheProof: SignedIn = {
   session: { ...aSession, email_to_verify: 'owner@example.com', email_verification_required: true },
 };
 
+/** The session of {@link aSession} whose account owes the setup of a second factor, as the shell answers it. */
+export const owingTheSetup: SignedIn = {
+  kind: 'signed_in',
+  session: { ...aSession, second_factor_setup_required: true },
+};
+
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */
 export const OWES_THE_PROOF = 'Owes the proof of the email address';
 

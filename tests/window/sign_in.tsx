@@ -1,15 +1,15 @@
-// What the window tests of the sign-in share: the sign-in, Verify your email and Confirm it's you
-// drawn as the window's composition file shows them, beside the region of the toasts, on a
-// stand-in for the shell, the answers of the API that they take, and how a person fills the
-// sign-in's form in.
+// What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator
+// and Confirm it's you drawn as the window's composition file shows them, beside the region of the
+// toasts, on a stand-in for the shell, the answers of the API that they take, and how a person
+// fills the sign-in's form in.
 
 import { screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
 import { answerWith, Toasts } from '../../src/shell';
-import { ConfirmItsYou, proveWhoYouAre, SignIn, VerifyEmail } from '../../src/sign_in';
+import { ConfirmItsYou, proveWhoYouAre, SetUpAuthenticator, SignIn, VerifyEmail } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
-import { aSession, Next, owingTheProof, read, signedIn, startedOn } from './start';
+import { aSession, Next, owingTheProof, owingTheSetup, read, signedIn, startedOn } from './start';
 
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
 // composition file has it (SIGN_IN-032).
@@ -53,7 +53,7 @@ export const REFERENCE = TRACE_ID.slice(0, 6);
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
  * the window holds no session or one that ended, Verify your email, while it holds one whose
  * account owes the proof of the address that it names and the capabilities have `email` on, and
- * otherwise what `Next` shows of the session.
+ * otherwise Set up authenticator, beside what `Next` shows of the session.
  */
 function Screens() {
   const held = useSession();
@@ -62,7 +62,15 @@ function Screens() {
     return <SignIn />;
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
-  return owed && email !== null && features.email ? <VerifyEmail email={email} /> : <Next />;
+  if (owed && email !== null && features.email) {
+    return <VerifyEmail email={email} />;
+  }
+  return (
+    <>
+      <SetUpAuthenticator owed={held.session.second_factor_setup_required && !owed} />
+      <Next />
+    </>
+  );
 }
 
 /**
@@ -100,6 +108,37 @@ export async function signInShown(session: SessionReply = { kind: 'none' }) {
 export async function verifyShown(sessions: SessionReply[] = [owingTheProof]) {
   const drawn = screensShown(sessions);
   await screen.findByRole('heading', { name: 'Verify your email' });
+  return drawn;
+}
+
+/** The operation that starts a setup of an authenticator app, and the one that turns the app on. */
+export const START_SETUP = 'POST /v1/users/me/second-factors/totp/setup';
+export const TURN_ON = 'POST /v1/users/me/second-factors/totp/setup/confirm';
+
+/** The secret of the setup that {@link setupStarted} gives, and the `otpauth://` URI that holds it. */
+export const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+export const SETUP_URI = `otpauth://totp/Workspace:owner%40example.com?secret=${SECRET}&issuer=Workspace`;
+
+/** The answer of 200 to the start of a setup, of {@link SECRET}. */
+export const setupStarted: Extract<Reply, { kind: 'success' }> = {
+  kind: 'success',
+  status: 200,
+  body: { secret: SECRET, uri: SETUP_URI, expires_at: '2026-12-11T10:15:00Z' },
+};
+
+/** The line of the setup to scan, which shows once the start has answered. */
+export const SCAN_LINE =
+  'Sign-in here needs an authenticator app. Scan the code with your app, then enter the 6-digit code it shows.';
+
+/**
+ * Draws the start as `screensShown` does, whose asks for the session answer `sessions`, the first
+ * of whose accounts owes the setup of an authenticator app, and whose starts of a setup answer
+ * `starts`, and waits until Set up authenticator shows.
+ */
+export async function setupShown(starts: Reply[], sessions: SessionReply[] = [owingTheSetup]) {
+  const drawn = screensShown(sessions);
+  drawn.shell.replies(START_SETUP, ...starts);
+  await screen.findByRole('heading', { name: 'Set up two-step verification' });
   return drawn;
 }
 
