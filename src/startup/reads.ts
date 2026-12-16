@@ -134,15 +134,35 @@ export class Reads {
     this.readSessionAgain();
   };
 
+  /** The handlers of the areas that asked for frames, by the name of the frames (STARTUP-030). */
+  private readonly asked = new Map<Frame['event'], Set<(frame: Frame) => void>>();
+
   /**
    * Takes a frame of the stream: one `stream.opened` that says that the stream's replay was cut
-   * short has the window read the session again (STARTUP-018).
+   * short has the window read the session again (STARTUP-018), and each handler that asked for
+   * frames of its name gets it (STARTUP-030).
    */
   frame(frame: Frame): void {
     if (frame.event === 'stream.opened' && frame.data.truncated) {
       this.readSessionAgain();
     }
+    for (const handler of [...(this.asked.get(frame.event) ?? [])]) {
+      handler(frame);
+    }
   }
+
+  /**
+   * Gives `handler` each frame named `event` that the window takes from now on, until the function
+   * that this returns is called (STARTUP-030).
+   */
+  readonly askForFrames = (event: Frame['event'], handler: (frame: Frame) => void): (() => void) => {
+    const handlers = this.asked.get(event) ?? new Set();
+    handlers.add(handler);
+    this.asked.set(event, handlers);
+    return () => {
+      handlers.delete(handler);
+    };
+  };
 
   /**
    * Reads the session again, as a frame that says that the replay was cut short does, where the

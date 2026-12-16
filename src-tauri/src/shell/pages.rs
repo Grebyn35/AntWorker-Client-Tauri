@@ -78,7 +78,7 @@ pub async fn open_terms(
 }
 
 /// The address that `text` names, where SEC-07 lets the shell open it: one of `https`, and where
-/// `debug`, as in a build of Cargo's profile `debug`, one of `http` on a loopback address.
+/// `debug`, as in a build with `debug_assertions` on, one of `http` on a loopback address.
 #[must_use]
 pub fn openable(text: &str, debug: bool) -> Option<Url> {
     let address = Url::parse(text).ok()?;

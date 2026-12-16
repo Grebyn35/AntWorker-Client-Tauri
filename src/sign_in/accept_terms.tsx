@@ -5,20 +5,17 @@
 // the terms in the system's browser, which the shell makes at the capabilities' address
 // (ADR-0045), and the sign-out, `DELETE /v1/users/me/sessions/current`.
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Link, Skeleton } from '../components';
 import type { UserTerms } from '../contract';
+import { FailureNote, openTerms, type SendFailure, send, toastFailed, toastFailure } from '../shell';
 import {
-  FailureNote,
-  onFrame,
-  openTerms,
-  type SendFailure,
-  send,
-  toastFailed,
-  toastFailure,
-  write,
-} from '../shell';
-import { useCapabilities, useHoldSession, useReadCapabilitiesAgain, useReadSessionAgain } from '../startup';
+  useCapabilities,
+  useFrames,
+  useHoldSession,
+  useReadCapabilitiesAgain,
+  useReadSessionAgain,
+} from '../startup';
 import { Panel, useOnceShown, useWait, WaitLine } from './panel';
 import { signOut } from './sign_out';
 import { say } from './words';
@@ -165,42 +162,12 @@ function useTerms() {
     }
   };
   useOnceShown(() => read(false));
-  useAcceptedElsewhere(readSessionAgain);
+  // A frame `terms.accepted` while the screen shows has the window read the session again (SIGN_IN-055).
+  useFrames(
+    'terms.accepted',
+    useCallback(() => readSessionAgain(), [readSessionAgain]),
+  );
   return { shown, working, acceptUntil, read, accept, open, pressSignOut };
-}
-
-/**
- * Has the window read the session again at each frame `terms.accepted` that the shell gives it
- * while the screen shows (SIGN_IN-055).
- */
-function useAcceptedElsewhere(readSessionAgain: () => void): void {
-  useEffect(() => {
-    let gone = false;
-    let stop: (() => void) | null = null;
-    // A frame that the screen can't listen for, or stop listening for, is a line of the log, as
-    // the start's are, and the screen goes on.
-    onFrame((frame) => {
-      if (frame.event === 'terms.accepted') {
-        readSessionAgain();
-      }
-    }).then(
-      (stopping) => {
-        const stopped = () => {
-          stopping().catch(() => write('error', 'message.unstopped', { message: 'frame' }));
-        };
-        if (gone) {
-          stopped();
-        } else {
-          stop = stopped;
-        }
-      },
-      () => write('error', 'message.unheard', { message: 'frame' }),
-    );
-    return () => {
-      gone = true;
-      stop?.();
-    };
-  }, [readSessionAgain]);
 }
 
 /** Still bars in the shape of the line, the link and the button that the read gives (SIGN_IN-047). */

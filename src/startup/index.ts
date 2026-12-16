@@ -8,6 +8,7 @@ export type { ReadAgainEnd } from './reads';
 export {
   Start,
   useCapabilities,
+  useFrames,
   useHoldSession,
   useReadCapabilitiesAgain,
   useReadSessionAgain,

@@ -4,7 +4,7 @@
 
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
-import type { Capabilities, Session } from '../contract';
+import type { Capabilities, Frame, Session } from '../contract';
 import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
 import { type Read, type ReadAgainEnd, Reads } from './reads';
 import { say } from './words';
@@ -25,6 +25,11 @@ const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | n
 
 /** What reads the capabilities again where an area asks for it (STARTUP-029). */
 const CapabilitiesReader = createContext<(() => void) | null>(null);
+
+/** What gives an area the frames of a name that it asks for (STARTUP-030). */
+const Frames = createContext<((event: Frame['event'], handler: (frame: Frame) => void) => () => void) | null>(
+  null,
+);
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -90,6 +95,19 @@ export function useReadCapabilitiesAgain(): () => void {
     throw new Error('the capabilities are read again by what the start draws once it has read the session');
   }
   return readAgain;
+}
+
+/**
+ * Calls `handler` with each frame named `event` that the window takes while the component that
+ * calls this is drawn (STARTUP-030), in what `Start` draws once it has read the session. Throws in
+ * what `Start` doesn't draw.
+ */
+export function useFrames(event: Frame['event'], handler: (frame: Frame) => void): void {
+  const ask = use(Frames);
+  if (ask === null) {
+    throw new Error('the frames are asked for by what the start draws once it has read the session');
+  }
+  useEffect(() => ask(event, handler), [ask, event, handler]);
 }
 
 /**
@@ -188,7 +206,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
           <Held value={read.session}>
             <Holder value={reads.holdGiven}>
               <Reader value={reads.readAgain}>
-                <CapabilitiesReader value={reads.askedForCapabilities}>{children}</CapabilitiesReader>
+                <CapabilitiesReader value={reads.askedForCapabilities}>
+                  <Frames value={reads.askForFrames}>{children}</Frames>
+                </CapabilitiesReader>
               </Reader>
             </Holder>
           </Held>

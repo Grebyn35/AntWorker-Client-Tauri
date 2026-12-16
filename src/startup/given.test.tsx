@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act, useState } from 'react';
+import { act, useCallback, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import {
@@ -21,8 +21,14 @@ import {
   startedOn,
   USER,
 } from '../../tests/window/start';
-import type { Session } from '../contract';
-import { type ReadAgainEnd, useHoldSession, useReadCapabilitiesAgain, useReadSessionAgain } from './index';
+import type { Frame, Session } from '../contract';
+import {
+  type ReadAgainEnd,
+  useFrames,
+  useHoldSession,
+  useReadCapabilitiesAgain,
+  useReadSessionAgain,
+} from './index';
 
 afterEach(() => {
   // The start stops listening for the shell's messages as it goes, which needs the stand-in.
@@ -280,4 +286,65 @@ test('startup_029_an_area_s_ask_has_the_window_read_the_capabilities_again_and_h
   expect(await screen.findByText('Email is off')).toBeDefined();
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
   expect(shell.inputsOf('session')).toHaveLength(1);
+});
+
+/** What asks for the frames `terms.accepted`, and gives `took` the version of each that it takes. */
+function AskingForFrames({ took }: { readonly took: (version: string) => void }) {
+  useFrames(
+    'terms.accepted',
+    useCallback(
+      (frame: Frame) => {
+        if (frame.event === 'terms.accepted') {
+          took(frame.data.version);
+        }
+      },
+      [took],
+    ),
+  );
+  return <p>Asking</p>;
+}
+
+/** What the start draws once it has read: {@link AskingForFrames} until `Stop asking` is pressed. */
+function Asking({ took }: { readonly took: (version: string) => void }) {
+  const [asking, setAsking] = useState(true);
+  return (
+    <>
+      {asking ? <AskingForFrames took={took} /> : <p>Not asking</p>}
+      <button type="button" onClick={() => setAsking(false)}>
+        Stop asking
+      </button>
+    </>
+  );
+}
+
+/** A frame `terms.accepted` of `version`. */
+const accepted = (version: string) =>
+  ({
+    event: 'terms.accepted',
+    data: { version },
+    trace_id: null,
+    id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  }) as const;
+
+test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
+  const taken: string[] = [];
+  const took = (version: string) => taken.push(version);
+  const { shell } = startedOn(shellTakingLines(), [read()], [signedIn], <Asking took={took} />);
+  await screen.findByText('Asking');
+
+  await act(() => shell.frame(accepted('2026-11-01')));
+  await act(() =>
+    shell.frame({
+      event: 'stream.opened',
+      data: { truncated: false, heartbeat_seconds: 25 },
+      trace_id: TRACE_ID,
+    }),
+  );
+  await act(() => shell.frame(accepted('2026-12-01')));
+
+  expect(taken).toEqual(['2026-11-01', '2026-12-01']);
+  await userEvent.click(screen.getByRole('button', { name: 'Stop asking' }));
+  await screen.findByText('Not asking');
+  await act(() => shell.frame(accepted('2027-01-01')));
+  expect(taken).toEqual(['2026-11-01', '2026-12-01']);
 });
