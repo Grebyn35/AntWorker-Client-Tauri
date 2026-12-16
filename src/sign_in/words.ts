@@ -1,6 +1,7 @@
 // The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html`,
 // `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html`,
-// `Screen-09-Set-up-authenticator.dc.html`, `Dlg-02-Confirm-its-you.dc.html` and
+// `Screen-09-Set-up-authenticator.dc.html`, `Screen-10-Accept-terms.dc.html`,
+// `Dlg-02-Confirm-its-you.dc.html` and
 // `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for
 // (ADR-0007), as the spec's Boards and Design say.
 
@@ -78,6 +79,17 @@ export const say = words({
     couldntTurnOn: "Couldn't turn on two-step verification",
     couldntCopyKey: "Couldn't copy the key",
     couldntCopyCodes: "Couldn't copy the codes",
+    updatedTerms: 'Updated terms',
+    termsChanged: (version: string) =>
+      `The Terms of Service have changed. Version ${version} is now in force. Read them, then accept to carry on.`,
+    termsChangedAgain: (version: string) =>
+      `The Terms of Service changed again while this was open. Version ${version} is now in force. Read them, then accept to carry on.`,
+    readTerms: 'Read the Terms of Service',
+    acceptAndContinue: 'Accept and continue',
+    couldntReadTerms: "Couldn't read the terms",
+    couldntOpenTerms: "Couldn't open the Terms of Service",
+    couldntAcceptTerms: "Couldn't accept the terms",
+    nothingChanged: 'Nothing was changed. Try again.',
     cantReachServer: "Can't reach the server",
     checkConnection: 'Check your connection, then try again.',
   },

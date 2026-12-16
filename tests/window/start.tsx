@@ -53,6 +53,12 @@ export const owingTheSetup: SignedIn = {
   session: { ...aSession, second_factor_setup_required: true },
 };
 
+/** The session of {@link aSession} whose account owes the acceptance of the terms of service in force, as the shell answers it. */
+export const owingTheTerms: SignedIn = {
+  kind: 'signed_in',
+  session: { ...aSession, terms_acceptance_due: true },
+};
+
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */
 export const OWES_THE_PROOF = 'Owes the proof of the email address';
 

@@ -22,7 +22,7 @@ import {
   USER,
 } from '../../tests/window/start';
 import type { Session } from '../contract';
-import { type ReadAgainEnd, useHoldSession, useReadSessionAgain } from './index';
+import { type ReadAgainEnd, useHoldSession, useReadCapabilitiesAgain, useReadSessionAgain } from './index';
 
 afterEach(() => {
   // The start stops listening for the shell's messages as it goes, which needs the stand-in.
@@ -39,12 +39,14 @@ const emailOff = () => read({ ...capabilities, features: { email: false } });
 /**
  * What the start draws once it has read, as `Next` shows it, with a button that gives the window
  * each of `sessions`, a session or none, by `useHoldSession`, one that asks it to read the session
- * again, by `useReadSessionAgain`, and one that asks it so with a function, which shows each end
- * that it is called with, in the order of the calls, or `none`.
+ * again, by `useReadSessionAgain`, one that asks it so with a function, which shows each end that
+ * it is called with, in the order of the calls, or `none`, and one that asks it to read the
+ * capabilities again, by `useReadCapabilitiesAgain`.
  */
 function Giving({ sessions }: { readonly sessions: readonly (Session | null)[] }) {
   const hold = useHoldSession();
   const readAgain = useReadSessionAgain();
+  const readCapabilitiesAgain = useReadCapabilitiesAgain();
   const [ends, setEnds] = useState<readonly ReadAgainEnd[]>([]);
   return (
     <>
@@ -56,6 +58,9 @@ function Giving({ sessions }: { readonly sessions: readonly (Session | null)[] }
       ))}
       <button type="button" onClick={() => readAgain()}>
         Read the session again
+      </button>
+      <button type="button" onClick={() => readCapabilitiesAgain()}>
+        Read the capabilities again
       </button>
       <button type="button" onClick={() => readAgain((end) => setEnds((before) => [...before, end]))}>
         Read the session again and wait
@@ -264,4 +269,15 @@ test('startup_028_a_session_that_owes_no_proof_or_one_while_email_is_on_reads_no
     undraw();
     removeStandInShell();
   }
+});
+
+test('startup_029_an_area_s_ask_has_the_window_read_the_capabilities_again_and_hold_them', async () => {
+  const { shell } = await givingOn([read(), emailOff()], [signedIn], []);
+  expect(screen.getByText('Email is on')).toBeDefined();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Read the capabilities again' }));
+
+  expect(await screen.findByText('Email is off')).toBeDefined();
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2);
+  expect(shell.inputsOf('session')).toHaveLength(1);
 });

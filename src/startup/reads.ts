@@ -177,6 +177,14 @@ export class Reads {
     this.readCapabilitiesAgain();
   }
 
+  /**
+   * Reads the capabilities again where an area asks for it, as {@link Reads.featureDisabled} does
+   * (STARTUP-029).
+   */
+  readonly askedForCapabilities = (): void => {
+    this.readCapabilitiesAgain();
+  };
+
   private hold(read: Read): void {
     this.read = read;
     this.show(read);

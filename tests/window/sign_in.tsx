@@ -1,15 +1,33 @@
-// What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator
-// and Confirm it's you drawn as the window's composition file shows them, beside the region of the
+// What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator,
+// Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the region of the
 // toasts, on a stand-in for the shell, the answers of the API that they take, how a person fills
 // the sign-in's form in, and a copy and a cut of a selection of the page.
 
 import { createEvent, fireEvent, screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
+import type { Capabilities } from '../../src/contract';
 import { answerWith, Toasts } from '../../src/shell';
-import { ConfirmItsYou, proveWhoYouAre, SetUpAuthenticator, SignIn, VerifyEmail } from '../../src/sign_in';
+import {
+  AcceptTerms,
+  ConfirmItsYou,
+  proveWhoYouAre,
+  SetUpAuthenticator,
+  SignIn,
+  VerifyEmail,
+} from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
-import { aSession, Next, owingTheProof, owingTheSetup, read, signedIn, startedOn } from './start';
+import {
+  aSession,
+  capabilities,
+  Next,
+  owingTheProof,
+  owingTheSetup,
+  owingTheTerms,
+  read,
+  signedIn,
+  startedOn,
+} from './start';
 
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
 // composition file has it (SIGN_IN-032).
@@ -53,11 +71,13 @@ export const REFERENCE = TRACE_ID.slice(0, 6);
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
  * the window holds no session or one that ended, Verify your email, while it holds one whose
  * account owes the proof of the address that it names and the capabilities have `email` on, and
- * otherwise Set up authenticator, beside what `Next` shows of the session.
+ * otherwise Set up authenticator, with Accept terms where the account owes their acceptance and
+ * neither the proof nor the setup while the capabilities name terms, beside what `Next` shows of
+ * the session.
  */
 function Screens() {
   const held = useSession();
-  const { features } = useCapabilities();
+  const { features, terms_of_service: terms } = useCapabilities();
   if (held.kind !== 'signed_in') {
     return <SignIn />;
   }
@@ -65,9 +85,11 @@ function Screens() {
   if (owed && email !== null && features.email) {
     return <VerifyEmail email={email} />;
   }
+  const setup = held.session.second_factor_setup_required;
+  const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
   return (
     <>
-      <SetUpAuthenticator owed={held.session.second_factor_setup_required && !owed} />
+      <SetUpAuthenticator owed={setup && !owed} next={acceptance ? <AcceptTerms /> : null} />
       <Next />
     </>
   );
@@ -75,13 +97,13 @@ function Screens() {
 
 /**
  * Draws the start, with the screens and Confirm it's you once it has read, and the region of the
- * toasts, on a stand-in for the shell that reads the capabilities and answers each ask for the
- * session with the next of `sessions`.
+ * toasts, on a stand-in for the shell that answers each read of the capabilities with the next of
+ * `reads`, and each ask for the session with the next of `sessions`.
  */
-function screensShown(sessions: SessionReply[]) {
+function screensShown(sessions: SessionReply[], reads: Reply[] = [read()]) {
   return startedOn(
     shellTakingLines(),
-    [read()],
+    reads,
     sessions,
     <>
       <Screens />
@@ -139,6 +161,38 @@ export async function setupShown(starts: Reply[], sessions: SessionReply[] = [ow
   const drawn = screensShown(sessions);
   drawn.shell.replies(START_SETUP, ...starts);
   await screen.findByRole('heading', { name: 'Set up two-step verification' });
+  return drawn;
+}
+
+export const READ_TERMS = 'GET /v1/users/me/terms';
+export const ACCEPT_TERMS = 'POST /v1/users/me/terms/accept';
+
+/** The version of the terms of service in force, and the address where they are read. */
+export const TERMS_VERSION = '2026-11-01';
+export const TERMS_URL = 'https://example.com/terms';
+
+/** Capabilities that name the terms of service of {@link TERMS_VERSION}, with the feature `email` on. */
+export const withTerms: Capabilities = {
+  ...capabilities,
+  terms_of_service: { version: TERMS_VERSION, url: TERMS_URL },
+};
+
+/** The answer of 200 to the read of the terms, of `version`, which the account accepted at `accepted`. */
+export const termsRead = (version = TERMS_VERSION, accepted: string | null = null): Reply => ({
+  kind: 'success',
+  status: 200,
+  body: { version, url: TERMS_URL, accepted_at: accepted },
+});
+
+/**
+ * Draws the start as `screensShown` does, whose reads of the capabilities answer {@link withTerms},
+ * whose asks for the session answer `sessions`, the first of whose accounts owes the acceptance of
+ * the terms, and whose reads of the terms answer `reads`, and waits until Accept terms shows.
+ */
+export async function termsShown(reads: Reply[] = [termsRead()], sessions: SessionReply[] = [owingTheTerms]) {
+  const drawn = screensShown(sessions, [read(withTerms)]);
+  drawn.shell.replies(READ_TERMS, ...reads);
+  await screen.findByRole('heading', { name: 'Updated terms' });
   return drawn;
 }
 

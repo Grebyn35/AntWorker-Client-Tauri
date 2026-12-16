@@ -5,14 +5,14 @@
 // `DELETE /v1/users/me/sessions/current`. The recovery codes that the confirmation answers are
 // `recovery_codes.tsx`'s.
 
-import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Button, Label, Link, QrCode, Skeleton } from '../components';
 import type { SetupResponse } from '../contract';
 import { CopyButton, FailureNote, type SendFailure, send, toastFailure } from '../shell';
 import { useHoldSession } from '../startup';
 import { CodeBoxes } from './code_boxes';
 import { useNoCopy } from './no_copy';
-import { Panel, useWait, WaitLine } from './panel';
+import { Panel, useOnceShown, useWait, WaitLine } from './panel';
 import { RecoveryCodes } from './recovery_codes';
 import { signOut } from './sign_out';
 import { say } from './words';
@@ -53,17 +53,26 @@ const givenUp = (failure: SendFailure): boolean =>
 /** The key, in groups of 4 characters, as the board writes it. */
 const grouped = (secret: string): string => secret.match(/.{1,4}/gu)?.join(' ') ?? '';
 
+/** What Set up authenticator takes. */
+interface SetUpAuthenticatorProps {
+  /** Whether the account of the session that the window holds owes the setup. */
+  readonly owed: boolean;
+  /** What shows where the account owes no setup and no codes show, such as Accept terms. */
+  readonly next?: ReactNode;
+}
+
 /**
  * Set up authenticator, while the window holds a session whose account owes the setup, as `owed`
  * says, and while it shows the recovery codes that a confirmation answered, whatever `owed` says,
- * until their button has moved on (SIGN_IN-033 to SIGN_IN-045, ADR-0042).
+ * until their button has moved on (SIGN_IN-033 to SIGN_IN-045, ADR-0042), and otherwise `next`
+ * (STARTUP-025).
  */
-export function SetUpAuthenticator({ owed }: { readonly owed: boolean }) {
+export function SetUpAuthenticator({ owed, next = null }: SetUpAuthenticatorProps) {
   const [codes, setCodes] = useState<readonly string[] | null>(null);
   if (codes !== null) {
     return <RecoveryCodes codes={codes} onMovedOn={() => setCodes(null)} />;
   }
-  return owed ? <Setup onTurnedOn={setCodes} /> : null;
+  return owed ? <Setup onTurnedOn={setCodes} /> : next;
 }
 
 /**
@@ -169,7 +178,7 @@ function useSetup(onTurnedOn: (codes: readonly string[]) => void) {
       signOut(hold, () => setWorking(null));
     }
   };
-  useStartOnce(start);
+  useOnceShown(start);
   return {
     shown,
     working,
@@ -184,17 +193,6 @@ function useSetup(onTurnedOn: (codes: readonly string[]) => void) {
     turnOn,
     pressSignOut,
   };
-}
-
-/** Calls `start` once, as the screen shows (SIGN_IN-033). */
-function useStartOnce(start: () => void): void {
-  const started = useRef(false);
-  useEffect(() => {
-    if (!started.current) {
-      started.current = true;
-      start();
-    }
-  });
 }
 
 /** What `Turn on` takes of the setup's state. */

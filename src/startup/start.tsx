@@ -23,6 +23,9 @@ const Holder = createContext<((session: Session | null) => void) | null>(null);
 /** What reads the session again where an area asks for it (STARTUP-027). */
 const Reader = createContext<((ended?: (end: ReadAgainEnd) => void) => void) | null>(null);
 
+/** What reads the capabilities again where an area asks for it (STARTUP-029). */
+const CapabilitiesReader = createContext<(() => void) | null>(null);
+
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
  * draws once it has read them. Throws in what `Start` doesn't draw.
@@ -72,6 +75,19 @@ export function useReadSessionAgain(): (ended?: (end: ReadAgainEnd) => void) => 
   const readAgain = use(Reader);
   if (readAgain === null) {
     throw new Error('the session is read again by what the start draws once it has read the session');
+  }
+  return readAgain;
+}
+
+/**
+ * What reads the capabilities again, as where an area reads a version of the terms of service
+ * that the capabilities that the window holds don't name (STARTUP-029), in what `Start` draws once
+ * it has read the session. Throws in what `Start` doesn't draw.
+ */
+export function useReadCapabilitiesAgain(): () => void {
+  const readAgain = use(CapabilitiesReader);
+  if (readAgain === null) {
+    throw new Error('the capabilities are read again by what the start draws once it has read the session');
   }
   return readAgain;
 }
@@ -171,7 +187,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
         <HeldCapabilities value={read.capabilities}>
           <Held value={read.session}>
             <Holder value={reads.holdGiven}>
-              <Reader value={reads.readAgain}>{children}</Reader>
+              <Reader value={reads.readAgain}>
+                <CapabilitiesReader value={reads.askedForCapabilities}>{children}</CapabilitiesReader>
+              </Reader>
             </Holder>
           </Held>
         </HeldCapabilities>

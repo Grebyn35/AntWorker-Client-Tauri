@@ -19,6 +19,7 @@ export {
   onFrame,
   onSessionEnded,
   onStepOwed,
+  openTerms,
   region,
   send,
   session,

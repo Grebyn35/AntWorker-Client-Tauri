@@ -1,7 +1,8 @@
-// The panel of a screen before the app, in which the area's screens stand (UI-02), and what each of
-// their buttons does with a refusal of `request.rate_limited` that the shell gives back (UI-06).
+// The panel of a screen before the app, in which the area's screens stand (UI-02), what each of
+// their buttons does with a refusal of `request.rate_limited` that the shell gives back (UI-06), and
+// the request that a screen sends as it shows.
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { formatDate } from '../components';
 import type { SendFailure } from '../shell';
 import { say } from './words';
@@ -69,4 +70,18 @@ export function WaitLine({
       {words(formatDate(until, 'until'))}
     </p>
   );
+}
+
+/**
+ * Calls `send` once, as the screen shows, as Set up authenticator sends its start (SIGN_IN-033)
+ * and Accept terms its read of the terms (SIGN_IN-047).
+ */
+export function useOnceShown(send: () => void): void {
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!sent.current) {
+      sent.current = true;
+      send();
+    }
+  });
 }

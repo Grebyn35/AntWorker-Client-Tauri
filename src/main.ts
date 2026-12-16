@@ -7,7 +7,14 @@ import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import { answerWith, region, showUpdateLine, start, Toasts, write } from './shell';
-import { ConfirmItsYou, proveWhoYouAre, SetUpAuthenticator, SignIn, VerifyEmail } from './sign_in';
+import {
+  AcceptTerms,
+  ConfirmItsYou,
+  proveWhoYouAre,
+  SetUpAuthenticator,
+  SignIn,
+  VerifyEmail,
+} from './sign_in';
 import { Start, useCapabilities, useSession } from './startup';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
@@ -30,11 +37,13 @@ root.replaceChildren(screens, line);
  * Sign in, while it holds no session or one that ended, Verify your email, while it holds the
  * session that the API answered, whose account owes the proof of the address that it names, and
  * the capabilities have the feature `email` on, and otherwise Set up authenticator, which shows
- * while the account owes the setup and not the proof, and its recovery codes once they show.
+ * while the account owes the setup and not the proof, its recovery codes once they show, and Accept
+ * terms where the account owes their acceptance and neither the proof nor the setup, while the
+ * capabilities name terms of service.
  */
 function Screens(): ReactNode {
   const held = useSession();
-  const { features } = useCapabilities();
+  const { features, terms_of_service: terms } = useCapabilities();
   if (held.kind !== 'signed_in') {
     return createElement(SignIn, null);
   }
@@ -42,7 +51,12 @@ function Screens(): ReactNode {
   if (owed && email !== null && features.email) {
     return createElement(VerifyEmail, { email });
   }
-  return createElement(SetUpAuthenticator, { owed: held.session.second_factor_setup_required && !owed });
+  const setup = held.session.second_factor_setup_required;
+  const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
+  return createElement(SetUpAuthenticator, {
+    owed: setup && !owed,
+    next: acceptance ? createElement(AcceptTerms, null) : null,
+  });
 }
 
 /** Draws the window, whose dates and times follow `answer`, the device's region. */

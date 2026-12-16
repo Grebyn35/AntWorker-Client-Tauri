@@ -1,0 +1,184 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { undraw } from '../../tests/window/draw';
+import { expectAccessible } from '../../tests/window/page';
+import { removeStandInShell } from '../../tests/window/shell';
+import {
+  READ_TERMS,
+  refusal,
+  signedInShown,
+  TERMS_VERSION,
+  termsRead,
+  termsShown,
+} from '../../tests/window/sign_in';
+import { owingTheTerms, signedIn } from '../../tests/window/start';
+
+afterEach(() => {
+  undraw();
+  removeStandInShell();
+});
+
+/** The line of the terms of {@link TERMS_VERSION}, of the board's state "New version to accept". */
+const LINE = `The Terms of Service have changed. Version ${TERMS_VERSION} is now in force. Read them, then accept to carry on.`;
+
+const acceptButton = () => screen.getByRole('button', { name: 'Accept and continue' });
+const readLink = () => screen.getByRole('link', { name: 'Read the Terms of Service' });
+const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
+
+/** The toast whose title is `title`. */
+function toastOf(title: string): HTMLElement {
+  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
+  if (!(shown instanceof HTMLElement)) {
+    throw new Error(`no toast holds ${title}`);
+  }
+  return shown;
+}
+
+/** A frame `terms.accepted` of {@link TERMS_VERSION}. */
+const accepted = {
+  event: 'terms.accepted',
+  data: { version: TERMS_VERSION },
+  trace_id: null,
+  id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+} as const;
+
+test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
+  const { shell, root } = await termsShown([{ kind: 'waits' }]);
+
+  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toEqual([{ operation: READ_TERMS }]));
+  const bars = root.querySelectorAll('.skeleton');
+  expect(bars.length).toBeGreaterThan(0);
+  for (const bar of bars) {
+    expect(bar.classList.contains('skeleton--none')).toBe(true);
+  }
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  await userEvent.click(signOutLink());
+  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toEqual([]);
+  await expectAccessible(root);
+});
+
+test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out', async () => {
+  const { root } = await termsShown();
+
+  expect(await screen.findByText(LINE)).toBeDefined();
+  expect(readLink()).toBeDefined();
+  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  await waitFor(() => expect(document.activeElement).toBe(acceptButton()));
+  await expectAccessible(root);
+});
+
+test('sign_in_048_the_line_names_the_version_that_the_read_answers', async () => {
+  await termsShown([termsRead('2027-01-15')]);
+
+  expect(
+    await screen.findByText(
+      'The Terms of Service have changed. Version 2027-01-15 is now in force. Read them, then accept to carry on.',
+    ),
+  ).toBeDefined();
+});
+
+test('sign_in_048_terms_that_the_account_accepted_have_the_window_read_the_session_again_and_others_dont', async () => {
+  const unaccepted = await termsShown([termsRead()], [owingTheTerms, signedIn]);
+  await screen.findByText(LINE);
+  await act(async () => undefined);
+  expect(unaccepted.shell.inputsOf('session')).toHaveLength(1);
+  undraw();
+  removeStandInShell();
+
+  const { shell } = await termsShown(
+    [termsRead(TERMS_VERSION, '2026-12-11T10:00:00Z')],
+    [owingTheTerms, signedIn],
+  );
+
+  await shell.sentTimes('session', 2);
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
+});
+
+test('sign_in_049_read_the_terms_of_service_asks_the_shell_to_open_them_with_no_address', async () => {
+  const { shell } = await termsShown();
+  shell.answer('open_terms', () => null);
+
+  await userEvent.click(await waitFor(readLink));
+
+  expect(shell.inputsOf('open_terms')).toHaveLength(1);
+  expect(JSON.stringify(shell.inputsOf('open_terms'))).not.toContain('example.com');
+});
+
+test('sign_in_049_terms_that_the_shell_can_t_open_show_the_toast_that_names_it', async () => {
+  const { shell } = await termsShown();
+  shell.refuse('plugin:shell|open_terms');
+
+  await userEvent.click(await waitFor(readLink));
+
+  expect(
+    within(await waitFor(() => toastOf("Couldn't open the Terms of Service"))).getByText(
+      'Nothing was changed. Try again.',
+    ),
+  ).toBeDefined();
+});
+
+test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_again_reads_again', async () => {
+  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
+
+  expect(await screen.findByText("Couldn't read the terms")).toBeDefined();
+  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  await expectAccessible(root);
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(await screen.findByText(LINE)).toBeDefined();
+  expect(shell.requestsOf(READ_TERMS)).toHaveLength(2);
+});
+
+test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_again_and_the_same_doesnt', async () => {
+  const same = await termsShown();
+  await screen.findByText(LINE);
+  await act(async () => undefined);
+  expect(same.shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
+  undraw();
+  removeStandInShell();
+
+  const { shell } = await termsShown([termsRead('2027-01-15')]);
+
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
+});
+
+test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_read_the_session_again', async () => {
+  const { shell } = await termsShown([termsRead()], [owingTheTerms, signedIn]);
+  await screen.findByText(LINE);
+
+  await act(() => shell.frame(accepted));
+
+  await shell.sentTimes('session', 2);
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
+});
+
+test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_nothing', async () => {
+  const { shell } = await signedInShown();
+
+  await act(() => shell.frame(accepted));
+  await act(async () => undefined);
+
+  expect(shell.inputsOf('session')).toHaveLength(1);
+});
+
+test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async () => {
+  const { shell } = await termsShown();
+  shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
+  await screen.findByText(LINE);
+
+  await userEvent.click(signOutLink());
+  await userEvent.click(acceptButton());
+  await userEvent.click(readLink());
+
+  expect(acceptButton().hasAttribute('disabled')).toBe(true);
+  expect(readLink().getAttribute('aria-disabled')).toBe('true');
+  expect(shell.requestsOf('POST /v1/users/me/terms/accept')).toEqual([]);
+  expect(shell.inputsOf('open_terms')).toEqual([]);
+  await act(async () =>
+    shell.answerWaiting('DELETE /v1/users/me/sessions/current', { kind: 'success', status: 204, body: null }),
+  );
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+});
