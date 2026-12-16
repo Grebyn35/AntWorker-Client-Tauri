@@ -2,7 +2,7 @@
 // shell takes up, and shows the start-up screen of `Screen-02-Start-up.dc.html` until it has read
 // both.
 
-import { createContext, type ReactNode, use, useEffect, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
 import { Button, Spinner } from '../components';
 import type { Capabilities, Frame, Session } from '../contract';
 import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
@@ -107,7 +107,8 @@ export function useFrames(event: Frame['event'], handler: (frame: Frame) => void
   if (ask === null) {
     throw new Error('the frames are asked for by what the start draws once it has read the session');
   }
-  useEffect(() => ask(event, handler), [ask, event, handler]);
+  // Asked in the commit that draws the component, so that a frame that comes once it shows finds it.
+  useLayoutEffect(() => ask(event, handler), [ask, event, handler]);
 }
 
 /**
