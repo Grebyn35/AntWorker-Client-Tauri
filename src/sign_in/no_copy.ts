@@ -1,5 +1,5 @@
-// The guard of a secret that a screen shows, whose copy the screen gives by its button alone
-// (SIGN_IN-046, ADR-0044).
+// The guard of a secret that a screen shows, which cancels the page's copy of it, so that the
+// button that offers it copies it (SIGN_IN-046, ADR-0044).
 
 import { type RefObject, useEffect } from 'react';
 
@@ -29,7 +29,12 @@ export function useNoCopy(guarded: RefObject<Element | null>): void {
   }, [guarded]);
 }
 
-/** Whether a range of `selection` intersects `element`, as `Range.intersectsNode` reads it. */
+/**
+ * Whether a range of `selection` intersects `element`, as `Range.intersectsNode` reads it. Not
+ * `Selection.containsNode` with partial containment: jsdom 31, which the window tests run in, reads
+ * by it a selection that starts before the element, or ends after it, as holding it, also one that
+ * ends before it starts.
+ */
 function holds(selection: Selection | null, element: Element): boolean {
   if (selection === null) {
     return false;

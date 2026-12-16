@@ -292,7 +292,7 @@ function StartAgain({ line, setup }: { readonly line: string; readonly setup: Se
 /**
  * The setup to scan, `answered`: the line, the QR code of its `uri`, its key, `Copy key`, the code
  * boxes, which take focus, and `Turn on` (SIGN_IN-034 to SIGN_IN-036, SIGN_IN-040, SIGN_IN-045).
- * The QR code and the key give no copy (SIGN_IN-046).
+ * The page cancels a copy of the QR code and the key (SIGN_IN-046).
  */
 function Scanning({ setup, answered }: { readonly setup: SetupState; readonly answered: SetupResponse }) {
   const labelId = useId();

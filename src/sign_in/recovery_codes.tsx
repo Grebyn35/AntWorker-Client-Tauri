@@ -19,7 +19,8 @@ interface RecoveryCodesProps {
 /**
  * The heading, the line, each of `codes` in the answer's order, `Copy all codes`, which takes focus,
  * and `I have saved them`, whose press reads the session again and calls `onMovedOn` once the read
- * has ended, but where it failed (SIGN_IN-037 to SIGN_IN-039). The list gives no copy (SIGN_IN-046).
+ * has ended, but where it failed (SIGN_IN-037 to SIGN_IN-039). The page cancels a copy of the list
+ * (SIGN_IN-046).
  */
 export function RecoveryCodes({ codes, onMovedOn }: RecoveryCodesProps) {
   const readAgain = useReadSessionAgain();
