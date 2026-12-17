@@ -2,7 +2,13 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectToastToGoOnceClosed,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -35,6 +41,13 @@ test('shell_059_a_refusal_shows_a_toast_that_stays_with_the_trace_reference_and_
   ).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Copy reference' })).toBeDefined();
   await expectAccessible(screen.getByRole('region'));
+});
+
+test('shell_059_the_toast_of_a_refusal_goes_once_it_is_closed', async () => {
+  const person = personWithClock();
+  shown(REFUSED);
+
+  await expectToastToGoOnceClosed(person, TITLE);
 });
 
 test('shell_059_an_answer_that_the_copy_doesnt_document_shows_the_toast_with_no_trace_reference', async () => {
@@ -85,9 +98,7 @@ test('shell_060_once_the_toast_that_says_there_is_no_connection_is_closed_the_ne
   const person = personWithClock();
   shown({ kind: 'no_answer' });
 
-  await person.click(within(toastOf('No connection')).getByRole('button', { name: 'Close' }));
-  moveClock(1_000);
-  expect(screen.queryByText('No connection')).toBeNull();
+  await expectToastToGoOnceClosed(person, 'No connection');
   act(() => toastFailure(TITLE, { kind: 'no_answer' }));
 
   expect(within(screen.getByRole('region')).getAllByText('No connection')).toHaveLength(1);
@@ -155,10 +166,7 @@ test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', asy
   const person = personWithClock();
   shownDone();
 
-  await person.click(within(toastOf(DONE)).getByRole('button', { name: 'Close' }));
-  moveClock(1_000);
-
-  expect(screen.queryByText(DONE)).toBeNull();
+  await expectToastToGoOnceClosed(person, DONE);
 });
 
 test('shell_061_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
@@ -175,17 +183,38 @@ test('shell_061_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_a_toast_
   );
 });
 
+/**
+ * The title that an area gives its toast: the heading that UI-05 gives a read of the session again
+ * that failed.
+ */
+const FAILED = "Can't reach the server";
+
+/** The line under {@link FAILED}. */
+const FAILED_LINE = 'Check your connection, then try again.';
+
+/** Draws the region of the toasts, and shows the toast of {@link FAILED}. */
+function shownFailed(): void {
+  draw(<Toasts />);
+  act(() => toastFailed(FAILED, FAILED_LINE));
+}
+
 test('shell_070_a_failure_that_an_area_gives_with_its_line_shows_a_toast_that_stays_with_no_reference', async () => {
   personWithClock();
-  draw(<Toasts />);
-  act(() => toastFailed("Can't reach the server", 'Check your connection, then try again.'));
+  shownFailed();
 
   moveClock(60_000);
 
-  const failed = toastOf("Can't reach the server");
-  expect(within(failed).getByText('Check your connection, then try again.')).toBeDefined();
+  const failed = toastOf(FAILED);
+  expect(within(failed).getByText(FAILED_LINE)).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
   await expectAccessible(screen.getByRole('region'));
+});
+
+test('shell_070_the_toast_of_a_failure_that_an_area_gives_with_its_line_goes_once_it_is_closed', async () => {
+  const person = personWithClock();
+  shownFailed();
+
+  await expectToastToGoOnceClosed(person, FAILED);
 });
 
 test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {

@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { undrawAndRemoveStandInShell } from './draw';
 import type { Reply, StandInShell } from './shell';
-import { REFERENCE, refusal, SIGN_OUT, SIGNED_OUT, signOutAnswered, signOutLink } from './sign_in';
+import { REFERENCE, refusal, SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
 
 /** The sign-out's failure of the kind `answered`, as where the session ended on its way (STARTUP-007). */
 export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
@@ -16,9 +16,18 @@ export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
 };
 
 /**
+ * Fails unless the heading `Sign in` shows, and the page's body holds no element whose role is
+ * `alert`, hidden or not, as each line that SIGN_IN-014 puts under that heading is (SIGN_IN-022).
+ */
+export async function expectSignInWithNoLine(): Promise<void> {
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+  expect(screen.queryByRole('alert', { hidden: true })).toBeNull();
+}
+
+/**
  * For the sign-out's 204, and then for {@link signOutEndedOnItsWay}, draws a screen as `shown` does,
- * presses its `Sign out`, which the stand-in answers so, and fails unless Sign in shows with no line
- * under its heading, and the screen sent one sign-out (SIGN_IN-022).
+ * presses its `Sign out`, which the stand-in answers so, and fails unless Sign in shows with no line,
+ * as {@link expectSignInWithNoLine} reads it, and the screen sent one sign-out (SIGN_IN-022).
  */
 export async function expectSignOutShowsSignInWithNoLine(
   shown: () => Promise<{ readonly shell: StandInShell }>,
@@ -29,8 +38,7 @@ export async function expectSignOutShowsSignInWithNoLine(
 
     await userEvent.click(signOutLink());
 
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
-    expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+    await expectSignInWithNoLine();
     expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
     undrawAndRemoveStandInShell();
   }

@@ -1,5 +1,5 @@
-// The `sign_in` area's words (UI-03): those of `Screen-03-Sign-in.dc.html`,
-// `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html`,
+// The `sign_in` area's words (UI-03): those of `Screen-02-Start-up.dc.html`,
+// `Screen-03-Sign-in.dc.html`, `Screen-05-Two-step-code.dc.html`, `Screen-08-Verify-email.dc.html`,
 // `Screen-09-Set-up-authenticator.dc.html`, `Screen-10-Accept-terms.dc.html`,
 // `Dlg-02-Confirm-its-you.dc.html` and
 // `Dlg-12-Failures-and-answers.dc.html`, and the owner's for what no board gives words for

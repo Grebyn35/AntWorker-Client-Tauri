@@ -1,7 +1,8 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
-// reads that an element stands right under another, walks the page by its keys and finds the
-// tooltip and the toast that show, and the person whose clock the test moves (TEST-05).
+// reads that an element stands right under another, walks the page by its keys, finds the tooltip
+// and the toast that show, closes a toast and reads it gone, and the person whose clock the test
+// moves (TEST-05).
 //
 // In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
 // Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
@@ -17,7 +18,7 @@
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
 // a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does.
 
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { act } from 'react';
@@ -221,6 +222,21 @@ export async function tabTo(control: HTMLElement): Promise<void> {
  */
 export function toastOf(title: string): HTMLElement {
   return screen.getByRole('alertdialog', { name: title });
+}
+
+/**
+ * Presses `Close` in the toast whose title is `title` ({@link toastOf}), as `person`, whose clock
+ * the test moves, and moves the clock by 1 second, longer than HeroUI's queue of the toasts keeps a
+ * toast that was closed while it leaves. Fails where an element in the page's body, other than a
+ * script or a style, then has `title` as its own text.
+ */
+export async function expectToastToGoOnceClosed(
+  person: ReturnType<typeof userEvent.setup>,
+  title: string,
+): Promise<void> {
+  await person.click(within(toastOf(title)).getByRole('button', { name: 'Close' }));
+  moveClock(1_000);
+  expect(screen.queryByText(title)).toBeNull();
 }
 
 /**

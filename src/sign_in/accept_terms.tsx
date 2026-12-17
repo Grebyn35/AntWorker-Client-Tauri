@@ -162,7 +162,6 @@ function useTerms() {
     }
   };
   useOnceShown(() => read(false));
-  // A frame `terms.accepted` while the screen shows has the window read the session again (SIGN_IN-055).
   useFrames(
     'terms.accepted',
     useCallback(() => readSessionAgain(), [readSessionAgain]),

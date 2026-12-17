@@ -67,8 +67,9 @@ function lineOf(failure: SendFailure, until: Date | null): string {
 
 /**
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
- * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but while the
- * `Retry-After` of a refusal of `request.rate_limited` runs, as `useWaitAfter` gives it (SHELL-069).
+ * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
+ * refusal of `request.rate_limited` that holds a `Retry-After`, until the end of the `Retry-After`
+ * (SHELL-069).
  */
 export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: FailureNoteProps) {
   const until = useWaitAfter(failure);

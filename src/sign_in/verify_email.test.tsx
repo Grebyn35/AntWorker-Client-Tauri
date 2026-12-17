@@ -17,7 +17,6 @@ import {
   REFERENCE,
   refusal,
   SIGN_OUT,
-  SIGNED_OUT,
   signOutLink,
   typeAndPress,
   UNAVAILABLE,
@@ -25,6 +24,7 @@ import {
   verifyShown,
 } from '../../tests/window/sign_in';
 import {
+  expectSignInWithNoLine,
   expectSignOutFails,
   expectSignOutShowsSignInWithNoLine,
   signOutEndedOnItsWay,
@@ -381,8 +381,7 @@ test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_wit
       await step();
     }
 
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
-    expect(screen.queryByText(SIGNED_OUT)).toBeNull();
+    await expectSignInWithNoLine();
     undrawAndRemoveStandInShell();
   }
 });

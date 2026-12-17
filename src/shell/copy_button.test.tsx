@@ -1,7 +1,13 @@
 import { screen, within } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectToastToGoOnceClosed,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { CopyButton, Toasts } from './index';
 
@@ -74,4 +80,5 @@ test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toas
   expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
   expect(within(toastOf(FAILED)).getByText('Nothing was changed. Try again.')).toBeDefined();
   await expectAccessible(screen.getByRole('region'));
+  await expectToastToGoOnceClosed(person, FAILED);
 });

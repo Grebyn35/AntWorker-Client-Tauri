@@ -1,7 +1,8 @@
 // The `sign_in` area's part of the window: signing in with an email address and a password, and
 // with the second factor of an account that has an authenticator app, Verify your email, Set up
-// authenticator and Accept terms, each with its sign-out, and Confirm it's you, the proof of who the person is that
-// the API asks for before an action, which the window's composition file gives the bridge.
+// authenticator and Accept terms, each with its sign-out, but for Set up authenticator's recovery
+// codes, and Confirm it's you, the proof of who the person is that the API asks for before an
+// action, which the window's composition file gives the bridge.
 //
 // This is the area's index file (ARCH-10).
 
