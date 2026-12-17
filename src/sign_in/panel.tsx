@@ -22,8 +22,9 @@ export function Panel({ children }: { readonly children: ReactNode }) {
  * The time until which the button that sent a request waits, after a refusal of
  * `request.rate_limited` that gave a `Retry-After`, or `null` while it waits for none, and what
  * takes such a refusal: it answers whether `failure` is one. The screen draws itself again each
- * second while the button waits, so that the line under the button says how far off the time is,
- * and once the time has come, the button waits no more (SIGN_IN-006, SIGN_IN-013).
+ * second while the button waits, so that the line of the wait, `WaitLine`, says how far off the
+ * time is where the screen draws it, and once the time has come, the button waits no more
+ * (SIGN_IN-006, SIGN_IN-028).
  */
 export function useWait(): readonly [Date | null, (failure: SendFailure) => boolean] {
   const [until, setUntil] = useState<Date | null>(null);

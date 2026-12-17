@@ -59,9 +59,10 @@ export function useSession(): SessionRead {
 /**
  * What holds a session that an answer of the API gave, such as a sign-in's, as the session that
  * the window holds, or no session, given `null`, as after a sign-out, in place of the one that it
- * held (STARTUP-024), and reads the session again where the session held owed a step that the one
- * given owes no more (STARTUP-026), in what `Start` draws once it has read the session. Throws in
- * what `Start` doesn't draw.
+ * held (STARTUP-024), and reads the session again where the session given owes neither the proof
+ * of its email address nor the setup of a second factor, while the session held owed one of them
+ * (STARTUP-026), in what `Start` draws once it has read the session. Throws in what `Start`
+ * doesn't draw.
  */
 export function useHoldSession(): (session: Session | null) => void {
   const hold = use(Holder);

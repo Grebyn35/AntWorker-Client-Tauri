@@ -2,7 +2,7 @@
 
 ## Context
 
-Set up authenticator shows the key of an authenticator app's setup as text, beside the quick-response (QR) code of the same setup, and once the app is on, the recovery codes as a list (SIGN_IN-034, SIGN_IN-037). `Copy key` and `Copy all codes` copy them as secrets, which the shell empties from the clipboard (SIGN_IN-035, SIGN_IN-038, ADR-0043). V3.4.3 of [the map of the security bar](../operations/security-bar.md) asks that sensitive data be kept off the clipboard, by clearing it after a while or by allowing no copy of a sensitive field. A copy that the person makes of the screen's text, with the system's keys or a menu, is no copy of the shell's, so no clearing reads it.
+Set up authenticator shows the key of an authenticator app's setup as text, beside the quick-response (QR) code of the same setup, and once the app is on, the recovery codes as a list (SIGN_IN-034, SIGN_IN-037). `Copy key` and `Copy all codes` copy them as secrets, which the shell empties from the clipboard (SIGN_IN-035, SIGN_IN-038, ADR-0043). V3.4.3 of [the map of the security bar](../operations/security-bar.md) asks that sensitive data be kept off the clipboard, by clearing it after a while or by allowing no copy of a sensitive field. A copy that the person makes of the screen's text, with the system's keys or a menu, is no copy of the shell's, so no clearing waits for it: a clearing of a copy of the shell's before it keeps it on Windows and macOS, and on Linux reads it, and empties it only where it is that copy's own text (ADR-0043).
 
 The owner chose between two designs (#24, and #5, issuecomment-7751935703):
 

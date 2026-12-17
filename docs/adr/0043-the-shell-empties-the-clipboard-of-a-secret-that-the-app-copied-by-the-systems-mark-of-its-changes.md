@@ -26,14 +26,17 @@ The designs for "nothing else was copied since" were:
 - at the app's end, as Tauri's event `Exit` tells the shell of it;
 - as the person restarts to an update, before the installer may end the app.
 
+Where the clipboard took the secret and the mark can't be read just after the copy, which of the three marks only Windows' can fail, where the system gives no sequence number, the shell empties the clipboard where it can, and the copy fails (SHELL-071). A clearing with no mark would either leave the secret on the clipboard or empty a text that something else copied since. The mark of the copy before it goes then, so the wait of that copy finds no secret.
+
 ## Consequences
 
 - A copy of the same text by another program is a change on Windows and macOS, whose clipboard then keeps the text, and none on Linux, whose clipboard is emptied.
-- On Linux, the clearing reads the text that another program copied since, for the comparison alone, and holds it in no place that outlives the comparison.
+- On Linux, the clearing reads the text that the clipboard holds, which another program, or the person with the system's keys, may have copied since, for the comparison alone, and holds it in no place that outlives the comparison.
 - On macOS and Linux, a copy by another program between the shell's read of the mark and its emptying is emptied with it. On Windows, the shell holds the clipboard open across both.
 - On Windows and macOS, a copy by another program between the shell's copy and its read of the mark, which arboard's copy doesn't hold the clipboard across, gives the mark, and is emptied in the secret's place.
 - An end of the app that Tauri tells of by no event `Exit`, such as a crash or a kill, leaves the secret on the clipboard of Windows and of macOS.
-- A text that the person copies with the system's keys, from a field or a selection, is no copy of the app's, and no clearing reads it.
+- A text that the person copies with the system's keys, from a field or a selection, is no copy of the app's, and no clearing waits for it. A clearing of a copy of the app's before it keeps it on Windows and macOS, where the mark changed, and on Linux reads it, and empties it where it is the secret's own text.
+- On Windows, a copy of a secret whose mark can't be read fails, as SHELL-068 shows a copy that failed, and leaves the clipboard empty where the shell could empty it.
 
 ## Status
 

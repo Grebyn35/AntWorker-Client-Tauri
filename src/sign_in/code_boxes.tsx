@@ -4,7 +4,10 @@
 import { type Ref, useId } from 'react';
 import { InputOTP } from '../components';
 
-/** What the code boxes take: the code, what names them, and the line of the code that the API refused. */
+/**
+ * What the code boxes take: the code, what is given each change of it, whether they wait, the line
+ * of the code that the API refused, what names them, and the reference that takes their input.
+ */
 export interface CodeBoxesProps {
   readonly code: string;
   readonly onCode: (code: string) => void;
@@ -13,6 +16,7 @@ export interface CodeBoxesProps {
   readonly error: string | null;
   /** The ID of what names the boxes. */
   readonly labelledBy: string;
+  /** The reference that takes the boxes' input, through which the screen gives it focus. */
   readonly field: Ref<HTMLInputElement>;
 }
 
