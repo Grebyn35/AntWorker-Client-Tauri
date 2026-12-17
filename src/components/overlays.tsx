@@ -11,6 +11,7 @@ import {
   Modal as HeroModal,
   Toast as HeroToast,
   type ModalCloseTriggerProps,
+  type ToastCloseButtonProps,
   type ToastContentProps,
   type ToastProviderProps,
   Tooltip,
@@ -32,10 +33,24 @@ function ToastContent(props: ToastContentProps) {
 }
 
 /**
+ * The button that closes a toast, named `Close` in the area's words, with HeroUI's tooltip of that
+ * name (COMPONENTS-025, COMPONENTS-031). Its properties are HeroUI's less `aria-label` and
+ * `aria-labelledby`, and it gives HeroUI's button its own `aria-label` after them.
+ */
+function ToastCloseButton(props: Omit<ToastCloseButtonProps, 'aria-label' | 'aria-labelledby'>) {
+  return (
+    <Tooltip>
+      <HeroToast.CloseButton {...props} aria-label={say.close} />
+      <Tooltip.Content>{say.close}</Tooltip.Content>
+    </Tooltip>
+  );
+}
+
+/**
  * A toast of the region's queue, as HeroUI's region draws one where it is given nothing to draw,
  * but with the area's spinner in the place of HeroUI's while the toast waits, its words in
- * `ToastContent`, and the close button named in the area's words, with a tooltip of its name
- * (COMPONENTS-018, COMPONENTS-025, COMPONENTS-031).
+ * `ToastContent`, and its close button in `ToastCloseButton` (COMPONENTS-018, COMPONENTS-025,
+ * COMPONENTS-031).
  */
 function queuedToast({ toast }: QueuedToast) {
   const { actionProps, description, indicator, isLoading, title, variant } = toast.content;
@@ -51,10 +66,7 @@ function queuedToast({ toast }: QueuedToast) {
         {description ? <HeroToast.Description>{description}</HeroToast.Description> : null}
       </ToastContent>
       {actionProps?.children ? <HeroToast.ActionButton {...actionProps} /> : null}
-      <Tooltip>
-        <HeroToast.CloseButton aria-label={say.close} />
-        <Tooltip.Content>{say.close}</Tooltip.Content>
-      </Tooltip>
+      <ToastCloseButton />
     </HeroToast>
   );
 }
@@ -87,8 +99,8 @@ function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps)
 }
 
 /**
- * A toast, with the parts of HeroUI's, but for the region, which is `ToastProvider`, and the part
- * that holds its words, which is `ToastContent`.
+ * A toast, with the parts of HeroUI's, but for the region, which is `ToastProvider`, the part that
+ * holds its words, which is `ToastContent`, and its close button, which is `ToastCloseButton`.
  */
 export function Toast(props: Parameters<typeof HeroToast>[0]) {
   return <HeroToast {...props} />;
@@ -99,7 +111,7 @@ Toast.Indicator = HeroToast.Indicator;
 Toast.Title = HeroToast.Title;
 Toast.Description = HeroToast.Description;
 Toast.ActionButton = HeroToast.ActionButton;
-Toast.CloseButton = HeroToast.CloseButton;
+Toast.CloseButton = ToastCloseButton;
 Toast.Queue = HeroToast.Queue;
 Toast.toast = HeroToast.toast;
 

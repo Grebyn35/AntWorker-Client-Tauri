@@ -99,6 +99,23 @@ test('components_032_a_button_that_starts_working_while_it_has_focus_keeps_it_an
   expect(pressed).not.toHaveBeenCalled();
 });
 
+test('components_032_a_working_button_that_tab_gives_focus_to_takes_no_enter_and_no_space', async () => {
+  const pressed = vi.fn();
+  draw(
+    <Button onPress={pressed} isPending>
+      Signing in
+    </Button>,
+  );
+  await userEvent.tab();
+  expect(document.activeElement).toBe(expectWorking('Signing in'));
+
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+
+  expect(document.activeElement).toBe(expectWorking('Signing in'));
+  expect(pressed).not.toHaveBeenCalled();
+});
+
 test('components_032_a_button_whose_work_ended_shows_no_spinner_and_takes_a_press_again', async () => {
   const pressed = vi.fn();
   const { redraw } = draw(

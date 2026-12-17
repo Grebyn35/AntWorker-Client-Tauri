@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, pointerWithClock, tabTo, tooltip } from '../../tests/window/page';
+import { screenDrawnToasts } from '../../tests/window/toasts';
 import {
   AlertDialog,
   buttonVariants,
@@ -132,6 +133,18 @@ test('components_025_a_toast_s_close_button_is_named_close', async () => {
 
 test('components_031_the_close_button_of_a_toast_carries_a_tooltip_of_its_name_when_keyboard_focus_reaches_it', async () => {
   aToast();
+  expect(tooltip()).toBeNull();
+
+  await tabTo(screen.getByRole('button', { name: 'Close' }));
+
+  expect(tooltip()).toBe('Close');
+});
+
+test('components_031_the_close_button_of_a_toast_that_a_screen_draws_carries_a_tooltip_of_its_name_when_keyboard_focus_reaches_it', async () => {
+  draw(screenDrawnToasts());
+  act(() => {
+    toast('Workspace renamed');
+  });
   expect(tooltip()).toBeNull();
 
   await tabTo(screen.getByRole('button', { name: 'Close' }));

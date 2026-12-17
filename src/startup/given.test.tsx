@@ -237,6 +237,33 @@ test('startup_027_an_ask_where_the_window_holds_no_session_that_the_api_answered
   expect(shell.inputsOf('session')).toHaveLength(1);
 });
 
+test('startup_027_an_ask_while_the_window_holds_a_session_that_the_api_answered_and_none_when_the_read_would_begin_reads_nothing_and_is_called_with_read', async () => {
+  for (const { givesNone, answer, shows } of [
+    { givesNone: false, answer: { kind: 'none' }, shows: 'Session: none' },
+    { givesNone: false, answer: { kind: 'ended' }, shows: 'Session: ended' },
+    { givesNone: true, answer: signedIn, shows: 'Session: none' },
+  ] as const) {
+    const { shell } = await givingOn([read()], [signedIn, { kind: 'waits' }], [null]);
+    await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
+    await shell.sentTimes('session', 2);
+    await readAndWait();
+    await settled();
+    expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
+    expect(screen.getByText('Ends: none')).toBeDefined();
+
+    if (givesNone) {
+      await give(0);
+    }
+    await act(async () => shell.answerSessionWaiting(answer));
+    await settled();
+
+    expect(screen.getByText(shows)).toBeDefined();
+    expect(screen.getByText('Ends: read')).toBeDefined();
+    expect(shell.inputsOf('session')).toHaveLength(2);
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('startup_028_a_session_read_that_owes_the_proof_while_email_is_off_has_the_window_read_the_capabilities_again', async () => {
   const { shell } = await givingOn([read(emailOff), read()], [owingTheProof], []);
 

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { screenDrawnToasts } from '../../tests/window/toasts';
 import { Toast, toast } from './index';
 
 /** Whether the test made the page hidden, which `afterEach` undoes. */
@@ -151,12 +152,13 @@ const FAILED_LINE = 'Nothing was changed. Try again.';
 
 /**
  * Fails unless the toast of `title` shows its words, `title` and `line`, where it is given, in an
- * element whose role is `status`, and holds nothing whose role is `alert`.
+ * element whose role is `status`, and holds no element, hidden or not, whose `role` holds the word
+ * `alert`, in small letters, as the selector `[role~="alert"]` matches it.
  */
 function expectWordsAsStatus(title: string, line?: string): void {
   const words = within(toastOf(title)).getByRole('status');
   expect(words.textContent).toBe(`${title}${line ?? ''}`);
-  expect(within(toastOf(title)).queryByRole('alert')).toBeNull();
+  expect(toastOf(title).querySelectorAll('[role~="alert"]')).toHaveLength(0);
 }
 
 test('components_018_a_toast_shows_its_title_and_its_line_where_it_has_one_as_a_status', async () => {
@@ -172,18 +174,7 @@ test('components_018_a_toast_shows_its_title_and_its_line_where_it_has_one_as_a_
 });
 
 test('components_018_a_toast_that_a_screen_draws_with_its_content_shows_its_words_as_a_status', async () => {
-  draw(
-    <Toast.Provider>
-      {({ toast: queued }) => (
-        <Toast toast={queued}>
-          <Toast.Content>
-            <Toast.Title>{queued.content.title}</Toast.Title>
-            <Toast.Description>{queued.content.description}</Toast.Description>
-          </Toast.Content>
-        </Toast>
-      )}
-    </Toast.Provider>,
-  );
+  draw(screenDrawnToasts());
   act(() => {
     toast.danger(FAILED, { description: FAILED_LINE, timeout: 0 });
   });
