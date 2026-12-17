@@ -6,6 +6,7 @@ import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectRightUnder,
   moveClock,
   personWithClock,
   tabTo,
@@ -20,6 +21,7 @@ import {
   emailField,
   PASSWORD,
   passwordField,
+  passwordRow,
   REFERENCE,
   refusal,
   SIGNED_OUT,
@@ -108,8 +110,8 @@ test('sign_in_003_sign_in_sends_the_email_as_its_field_holds_it_and_the_password
 
   const second = await signInShown();
   second.shell.replies('POST /v1/sessions', { kind: 'waits' });
-  await userEvent.type(emailField(), EMAIL);
-  await userEvent.type(passwordField(), `${PASSWORD}{Enter}`);
+  await userEvent.type(passwordField(), PASSWORD);
+  await userEvent.type(emailField(), `${EMAIL}{Enter}`);
   expect(second.shell.requestsOf('POST /v1/sessions')).toEqual([
     { operation: 'POST /v1/sessions', body: { email: EMAIL, password: PASSWORD } },
   ]);
@@ -195,6 +197,7 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
   expect((await screen.findByRole('alert')).textContent).toBe(
     'Wrong email or password. Check both and try again.',
   );
+  expectRightUnder(screen.getByRole('alert'), passwordRow());
   expect(emailField().getAttribute('aria-invalid')).toBe('true');
   expect(passwordField().getAttribute('aria-invalid')).toBe('true');
   expect(emailField().value).toBe(EMAIL);
@@ -202,6 +205,15 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
   await expectAccessible(root);
 });
+
+/** The line of a field that the API refused, by the field's pointer, and the row of the field, which it stands under. */
+const UNDER = {
+  '/email': ['Enter a valid email address.', emailField],
+  '/password': ['Enter your password.', () => passwordRow()],
+} as const;
+
+/** A field of the form, by its pointer. */
+type Field = keyof typeof UNDER;
 
 /** A refusal of `request.invalid_fields` whose field errors name `fields`, with codes that the screen doesn't read. */
 const fieldErrors = (...fields: string[]) =>
@@ -211,7 +223,7 @@ const fieldErrors = (...fields: string[]) =>
 
 test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_the_password_is_emptied_and_focus_goes_to_the_first', async () => {
   const { shell, root } = await signInShown();
-  const refused = [
+  const refused: { fields: Field[]; lines: string[]; first: () => HTMLInputElement }[] = [
     { fields: ['/password'], lines: ['Enter your password.'], first: passwordField },
     { fields: ['/email'], lines: ['Enter a valid email address.'], first: emailField },
     {
@@ -228,7 +240,11 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_the_password
   for (const { fields, lines, first } of refused) {
     const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
     expect(alerts, fields.join()).toEqual(lines);
-    const marked = (name: string) => (fields.includes(name) ? 'true' : null);
+    for (const field of fields) {
+      const [line, row] = UNDER[field];
+      expectRightUnder(screen.getByText(line), row());
+    }
+    const marked = (name: Field) => (fields.includes(name) ? 'true' : null);
     expect(emailField().getAttribute('aria-invalid')).toBe(marked('/email'));
     expect(passwordField().getAttribute('aria-invalid')).toBe(marked('/password'));
     expect(emailField().value).toBe(EMAIL);
@@ -269,7 +285,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   );
   const button = screen.getByRole('button', { name: 'Sign in' });
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expect(button.nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), button);
   expect(button.hasAttribute('disabled')).toBe(true);
   expect(passwordField().value).toBe('');
   await expectAccessible(root);
@@ -287,7 +303,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(2);
 
   await act(async () => shell.answerWaiting('POST /v1/sessions', UNAVAILABLE));
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(button.hasAttribute('disabled')).toBe(false);
   expect(passwordField().value).toBe(PASSWORD);
 });
@@ -307,7 +323,7 @@ test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_it
 });
 
 test('sign_in_007_too_many_tries_with_no_time_and_fields_that_the_form_doesnt_hold_show_the_toast', async () => {
-  const { shell } = await signInShown();
+  const { shell, root } = await signInShown();
   shell.replies(
     'POST /v1/sessions',
     refusal(429, 'request.rate_limited'),
@@ -316,7 +332,7 @@ test('sign_in_007_too_many_tries_with_no_time_and_fields_that_the_form_doesnt_ho
 
   await signInAs(userEvent);
   expect(within(screen.getByRole('region')).getAllByText("Couldn't sign in")).toHaveLength(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expectPressedAgain(PASSWORD);
 
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -338,6 +354,7 @@ test('sign_in_007_a_sign_in_that_got_no_answer_shows_the_toast_that_says_there_i
 test('sign_in_014_a_session_that_ended_has_sign_in_say_so_under_its_title_until_the_person_signs_in', async () => {
   const { shell, root } = await signInShown({ kind: 'ended' });
   expect(screen.getByRole('alert').textContent).toBe(SIGNED_OUT);
+  expectRightUnder(screen.getByRole('alert'), screen.getByRole('heading', { name: 'Sign in' }));
   await expectAccessible(root);
   shell.replies('POST /v1/sessions', refusal(401, 'auth.invalid_credentials'), created);
 
@@ -363,5 +380,6 @@ test('sign_in_014_the_line_of_a_challenge_that_ran_out_takes_the_place_of_the_on
   expect((await screen.findByRole('alert')).textContent).toBe(
     'The code took too long. Sign in again to carry on.',
   );
+  expectRightUnder(screen.getByRole('alert'), screen.getByRole('heading', { name: 'Sign in' }));
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
 });

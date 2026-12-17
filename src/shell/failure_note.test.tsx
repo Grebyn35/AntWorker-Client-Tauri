@@ -44,9 +44,13 @@ test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_
 });
 
 test('shell_069_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
+  // The element that the note is drawn in, once the helper has drawn it, before it reads the note.
+  let note = document.body;
   await expectCopyReferenceToCopy(
-    () => shown(REFUSED),
-    () => document.body,
+    () => {
+      note = shown(REFUSED).root;
+    },
+    () => note,
   );
 });
 

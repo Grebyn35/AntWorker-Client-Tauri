@@ -22,7 +22,7 @@ const START = 'POST /v1/users/me/second-factors/totp/setup';
 
 /** What the screen shows under its heading. */
 type Shown =
-  /** The bars, while the start that no control sent is under way (SIGN_IN-033). */
+  /** The bars, while the start that the screen sent as it showed, or at the note's `Try again`, is under way (SIGN_IN-033, SIGN_IN-043). */
   | { readonly kind: 'starting' }
   /** The note of a start that failed (SIGN_IN-043). */
   | { readonly kind: 'failed'; readonly failure: SendFailure }

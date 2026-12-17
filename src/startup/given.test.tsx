@@ -84,6 +84,19 @@ async function give(at: number): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: `Give ${at}` }));
 }
 
+test('startup_024_a_session_that_an_answer_gave_is_the_one_that_the_window_holds_in_place_of_none_or_one_that_ended', async () => {
+  for (const held of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
+    await givingOn([read()], [held], [owingTheProof.session]);
+    await screen.findByText(`Session: ${held.kind}`);
+
+    await give(0);
+
+    expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
+    expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('startup_024_no_session_given_is_held_in_place_of_the_session_that_the_api_answered', async () => {
   await givingOn([read()], [signedIn], [null]);
 

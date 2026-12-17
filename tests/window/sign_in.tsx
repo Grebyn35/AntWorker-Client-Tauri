@@ -2,11 +2,11 @@
 // Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
 // region of the toasts, on a stand-in for the shell, the operations that they send and the answers
 // of the API that they take, the codes that a person types, the lines and the controls of the
-// screens that tests of more than one file read, where the note of a read of the terms that failed
-// stands, how a person fills the sign-in's form in, types into six code boxes, types into a field
-// and then presses a button, and turns an authenticator app on.
+// screens that tests of more than one file read, where the note of a failure stands under a
+// screen's heading, how a person fills the sign-in's form in, types into six code boxes, types into
+// a field and then presses a button, and turns an authenticator app on.
 
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { answerWith, Toasts } from '../../src/shell';
@@ -19,6 +19,7 @@ import {
   VerifyEmail,
 } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
+import { expectRightUnder, holderOf } from './page';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
 import {
   aSession,
@@ -202,6 +203,17 @@ export const SAVE = 'Save your recovery codes';
 export const RAN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
 
 /**
+ * Fails unless `line` stands right under Set up authenticator's heading, `Start again` right under
+ * `line`, and `Sign out` right under `Start again`, as `expectRightUnder` reads each (SIGN_IN-041,
+ * SIGN_IN-044).
+ */
+export function expectStartAgainInPlace(line: Element): void {
+  expectRightUnder(line, screen.getByRole('heading', { name: 'Set up two-step verification' }));
+  expectRightUnder(startAgainButton(), line);
+  expectRightUnder(signOutLink(), startAgainButton());
+}
+
+/**
  * Draws the start as `screensShown` does, whose asks for the session answer `sessions`, the first
  * of whose accounts owes the setup of an authenticator app, and whose starts of a setup answer
  * `starts`, and waits until Set up authenticator shows.
@@ -310,14 +322,23 @@ export async function termsShown(reads: Reply[] = [termsRead()], sessions: Sessi
 }
 
 /**
- * Fails unless the note of a read of the terms that failed stands right under Accept terms' heading,
- * with the row of `Sign out` right under it, so that nothing stands between them, and `Accept and
- * continue` doesn't show (SIGN_IN-053).
+ * Fails unless the note of a failure, what holds its alert and its `Try again`, stands right under
+ * the heading `heading`, with `Sign out` right under the note, as `expectRightUnder` reads each
+ * (SIGN_IN-043, SIGN_IN-053).
+ */
+export function expectNoteInPlace(heading: string): void {
+  const note = holderOf(screen.getByRole('alert'), screen.getByRole('button', { name: 'Try again' }));
+  expectRightUnder(note, screen.getByRole('heading', { name: heading }));
+  expectRightUnder(signOutLink(), note);
+}
+
+/**
+ * Fails unless the note of a read of the terms that failed stands in its place under Accept terms'
+ * heading, as {@link expectNoteInPlace} reads it, and `Accept and continue` doesn't show
+ * (SIGN_IN-053).
  */
 export function expectTermsNoteInPlace(): void {
-  const note = screen.getByRole('heading', { name: 'Updated terms' }).nextElementSibling;
-  expect(note?.contains(screen.getByRole('alert'))).toBe(true);
-  expect(note?.nextElementSibling?.contains(signOutLink())).toBe(true);
+  expectNoteInPlace('Updated terms');
   expect(screen.queryByRole('button', { name: 'Accept and continue' })).toBeNull();
 }
 
@@ -378,6 +399,17 @@ export function emailField(): HTMLInputElement {
 /** The field of the password, which is no textbox while it hides the password. */
 export function passwordField(): HTMLInputElement {
   return field('Password');
+}
+
+/**
+ * The row of the field `Password` in `scope`: what holds its input and the `Show password` beside
+ * it, under which the field's line stands.
+ */
+export function passwordRow(scope: HTMLElement = document.body): Element {
+  return holderOf(
+    within(scope).getByLabelText('Password', { selector: 'input' }),
+    within(scope).getByRole('button', { name: 'Show password' }),
+  );
 }
 
 /** The input that the label `name` names. */

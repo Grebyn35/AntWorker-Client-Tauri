@@ -16,7 +16,7 @@ import {
   turnedOn,
   turnOnSent,
 } from '../../tests/window/sign_in';
-import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, signedIn } from '../../tests/window/start';
+import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, settled, signedIn } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -67,6 +67,18 @@ test('sign_in_037_the_codes_stay_while_the_window_comes_to_hold_a_session_that_o
   expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(CODES.length);
 });
 
+test('sign_in_037_esc_does_nothing_to_the_codes', async () => {
+  const { shell } = await codesShown();
+  await waitFor(() => expect(document.activeElement).toBe(copyAllButton()));
+
+  await userEvent.keyboard('{Escape}');
+  await settled();
+
+  expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(CODES.length);
+  expect(shell.inputsOf('session')).toHaveLength(1);
+});
+
 test('sign_in_037_the_codes_go_where_the_session_ends_while_they_show_and_sign_in_shows', async () => {
   const { shell } = await codesShown();
 
@@ -77,13 +89,14 @@ test('sign_in_037_the_codes_go_where_the_session_ends_while_they_show_and_sign_i
 });
 
 test('sign_in_038_copy_all_codes_copies_the_codes_one_to_a_line_in_the_answer_s_order', async () => {
-  const { shell } = await codesShown();
+  const { shell, root } = await codesShown();
   shell.answer('copy_secret', () => null);
 
   await userEvent.click(copyAllButton());
 
   expect(shell.inputsOf('copy_secret')).toEqual([{ text: CODES.join('\n') }]);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
+  await expectAccessible(root);
 });
 
 test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it', async () => {
@@ -94,6 +107,7 @@ test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it',
 
   const failed = await waitFor(() => toastOf("Couldn't copy the codes"));
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+  await expectAccessible(screen.getByRole('region'));
 });
 
 test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_moves_on_once_the_read_ends', async () => {

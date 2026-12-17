@@ -1,18 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { ENDED, OTHERS, PROOF } from '../../tests/window/proof';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { SIGN_OUT } from '../../tests/window/sign_in';
 import { answerWith, send } from './index';
 
 afterEach(removeStandInShell);
-
-/** An operation for which the copy of the contract documents `request.reauthentication_required` with the status 403. */
-const OTHERS = 'DELETE /v1/users/me/sessions/others';
-
-/** The refusal that asks for a proof of who the person is, of the status that the copy documents it with. */
-const PROOF = { kind: 'refusal', status: 403, code: 'request.reauthentication_required' } as const;
-
-/** The answer of 204 that ends the other sessions. */
-const ENDED = { kind: 'success', status: 204, body: null } as const;
 
 /** What `answer` asks for each proof, by how many proofs were asked for, and what each gave. */
 function answering(proved: boolean) {

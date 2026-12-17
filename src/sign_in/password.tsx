@@ -24,8 +24,9 @@ interface Refused {
 const NONE: Refused = { email: null, password: null, together: false };
 
 /**
- * What the form shows of `failure`, a refusal of the fields that the API names in its field
- * errors, where it names a field of the form, and `null` otherwise.
+ * What the form shows of `failure` (SIGN_IN-005): of `auth.invalid_credentials`, the two fields
+ * refused together, and of `request.invalid_fields`, each field of the form that its field errors
+ * name. `null` for any other failure, and for field errors that name no field of the form.
  */
 function refusedFields(failure: SendFailure): Refused | null {
   if (failure.kind !== 'refusal') {

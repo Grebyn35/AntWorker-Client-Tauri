@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, expectRightUnder, moveClock, personWithClock } from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
 import {
   CHALLENGE,
@@ -191,6 +191,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   for (const _ of [1, 2]) {
     await typeAndPress(codeBoxes(), CODE, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG_CODE);
+    expectRightUnder(screen.getByRole('alert'), codeBoxes());
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
@@ -213,7 +214,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   );
 });
 
-test('sign_in_012_a_wrong_recovery_code_says_so_beside_its_field', async () => {
+test('sign_in_012_a_wrong_recovery_code_says_so_under_its_field', async () => {
   const { shell, root } = await twoStepShown(userEvent);
   shell.replies(
     'POST /v1/sessions/second-factor',
@@ -225,6 +226,7 @@ test('sign_in_012_a_wrong_recovery_code_says_so_beside_its_field', async () => {
   for (const _ of [1, 2]) {
     await typeAndPress(recoveryField(), RECOVERY, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG_RECOVERY);
+    expectRightUnder(screen.getByRole('alert'), recoveryField());
     expect(recoveryField().value).toBe('');
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
@@ -246,7 +248,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   );
   const verify = verifyButton();
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 2 minutes.');
-  expect(verify.nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), verify);
   expect(verify.hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
 
@@ -261,7 +263,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   await person.click(verify);
   await act(async () => shell.answerWaiting('POST /v1/sessions/second-factor', UNAVAILABLE));
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(verify.hasAttribute('disabled')).toBe(false);
 });
 

@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectRightUnder,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import {
   CODE,
   codeBoxesNamed,
@@ -132,6 +138,7 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
   for (const _ of [1, 2]) {
     await typeAndPress(codeBoxes(), CODE, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG);
+    expectRightUnder(screen.getByRole('alert'), codeBoxes());
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
@@ -147,6 +154,7 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
   await typeAndPress(codeBoxes(), CODE, verifyButton);
 
   expect((await screen.findByRole('alert')).textContent).toBe(EXPIRED);
+  expectRightUnder(screen.getByRole('alert'), codeBoxes());
   expect(codeBoxes().value).toBe('');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
@@ -188,9 +196,10 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(codeBoxes().disabled).toBe(true);
   expect(shell.requestsOf(SEND)).toEqual([{ operation: SEND }]);
+  await expectAccessible(root);
   await act(async () => shell.answerWaiting(SEND, sent));
 
-  expect(screen.getByText(SENT_LINE)).toBeDefined();
+  expectRightUnder(screen.getByText(SENT_LINE), screen.getByRole('heading', { name: 'Verify your email' }));
   expect(screen.queryByText(SEND_LINE)).toBeNull();
   expect(codeBoxes(SENT_LINE).value).toBe('');
   expect(
@@ -215,7 +224,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   );
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expect(verifyButton().hasAttribute('disabled')).toBe(true);
-  expect(verifyButton().nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), verifyButton());
   expect(sendButton().hasAttribute('disabled')).toBe(false);
   await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
@@ -229,7 +238,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   expect(shell.requestsOf(CONFIRM)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(CONFIRM, UNAVAILABLE));
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(verifyButton().hasAttribute('disabled')).toBe(false);
 });
 
@@ -244,7 +253,7 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
     shell.answerWaiting(SEND, refusal(429, 'request.rate_limited', { retry_after: 540 })),
   );
   expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 9 minutes.');
-  expect(sendButton().nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), sendButton());
   expect(sendButton().hasAttribute('disabled')).toBe(true);
   expect(verifyButton().hasAttribute('disabled')).toBe(false);
   await expectAccessible(root);
@@ -260,7 +269,7 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   expect(shell.requestsOf(SEND)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(SEND, UNAVAILABLE));
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(sendButton().hasAttribute('disabled')).toBe(false);
 });
 
@@ -333,6 +342,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
     refusal(500, 'request.internal_error'),
     { kind: 'answered', code: 'request.feature_disabled' },
     refusal(429, 'request.rate_limited'),
+    { kind: 'no_answer' },
   );
 
   await userEvent.keyboard('42');
@@ -345,6 +355,8 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
   expect(within(region).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   await userEvent.click(sendButton());
   expect(within(region).getAllByText("Couldn't send the code")).toHaveLength(3);
+  await userEvent.click(sendButton());
+  expect(within(region).getByText('No connection')).toBeDefined();
   expect(screen.getByText(SEND_LINE)).toBeDefined();
   expect(codeBoxes().value).toBe('42');
 });

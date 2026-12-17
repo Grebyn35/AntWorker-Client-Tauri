@@ -1,7 +1,7 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
-// walks the page by its keys and finds the tooltip and the toast that show, and the person whose
-// clock the test moves (TEST-05).
+// reads that an element stands right under another, walks the page by its keys and finds the
+// tooltip and the toast that show, and the person whose clock the test moves (TEST-05).
 //
 // In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
 // Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
@@ -120,6 +120,62 @@ export function expectStillBars(root: Element): void {
 /** Fails where `root` shows a bar, which a test finds as {@link expectStillBars} does. */
 export function expectNoBars(root: Element): void {
   expect(root.querySelectorAll(BAR)).toHaveLength(0);
+}
+
+/**
+ * Fails unless `lower` stands right under `upper`, by the order of the page's elements: `lower`
+ * comes after `upper`, neither holds the other, each element that starts between the end of
+ * `upper` and the start of `lower` holds `lower`, and each text between them is white space alone.
+ * The page of a window test lays nothing out, so this reads no element's box: a test gives as
+ * `upper` and `lower` the whole of what stands there, such as the row of a field that holds the
+ * button beside its input ({@link holderOf}).
+ */
+export function expectRightUnder(lower: Element, upper: Element): void {
+  const order = upper.compareDocumentPosition(lower);
+  expect(order & Node.DOCUMENT_POSITION_FOLLOWING, 'the lower element comes after the upper one').not.toBe(0);
+  expect(
+    order & (Node.DOCUMENT_POSITION_CONTAINS | Node.DOCUMENT_POSITION_CONTAINED_BY),
+    'neither element holds the other',
+  ).toBe(0);
+  const between: string[] = [];
+  let at = nextOutside(upper);
+  while (at !== null && at !== lower) {
+    if (at instanceof Element && at.contains(lower)) {
+      at = at.firstChild;
+      continue;
+    }
+    if (at instanceof Element) {
+      between.push(at.outerHTML.slice(0, 120));
+    } else if (at.nodeType === Node.TEXT_NODE && (at.textContent ?? '').trim() !== '') {
+      between.push(at.textContent ?? '');
+    }
+    at = nextOutside(at);
+  }
+  expect(between, 'what stands between the two elements').toEqual([]);
+}
+
+/** The node that comes after `node` and all that it holds, in the page's order, or `null` where none does. */
+function nextOutside(node: Node): Node | null {
+  for (let at: Node | null = node; at !== null; at = at.parentNode) {
+    if (at.nextSibling !== null) {
+      return at.nextSibling;
+    }
+  }
+  return null;
+}
+
+/**
+ * The nearest element that is `first` or holds it, and holds each of `others`, such as the row of a
+ * field that holds its input and the button beside it. Throws where none does.
+ */
+export function holderOf(first: Element, ...others: Element[]): Element {
+  for (let at: Element | null = first; at !== null; at = at.parentElement) {
+    const holder = at;
+    if (others.every((other) => holder.contains(other))) {
+      return holder;
+    }
+  }
+  throw new Error('no element holds each of the elements');
 }
 
 /** Presses Tab until `control` has focus, as a person walks the page, and fails where it hasn't after 10 presses. */

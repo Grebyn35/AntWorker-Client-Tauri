@@ -1,7 +1,8 @@
-// What the window tests of Confirm it's you share: the request of an area's control that the API
-// refuses for a fresh proof, the answers of the proof that they give, a control that holds focus
-// as the dialog opens, the dialog's fields, buttons and lines, and the dialog shown on a signed-in
-// window, with or without the field of a code.
+// What the window tests of Confirm it's you share, of which the shell's tests of the bridge's ask
+// for a proof take the request, its refusal and its answer: the request of an area's control that
+// the API refuses for a fresh proof, the answers of the proof that they give, a control that holds
+// focus as the dialog opens, the dialog's fields, buttons and lines, and the dialog shown on a
+// signed-in window, with or without the field of a code.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -75,7 +76,7 @@ export function sendOthers(sending: typeof send = send): Outcome {
  * Draws a button outside the window's root, as an area's control that sends {@link OTHERS}, and
  * gives it focus, where the dialog then finds it as it opens. The test's end removes it.
  */
-export function focusedControl(): HTMLButtonElement {
+function focusedControl(): HTMLButtonElement {
   const control = document.createElement('button');
   control.textContent = 'Sign out everywhere else';
   document.body.append(control);
@@ -106,16 +107,19 @@ export const continueButton = () => within(dialog()).getByRole('button', { name:
 export const cancelButton = () => within(dialog()).getByRole('button', { name: 'Cancel' });
 
 /**
- * Shows the dialog on a signed-in window: a request of {@link OTHERS} is refused for a fresh proof,
- * and then answered by `after`, and the proof is answered by `proofs`.
+ * Shows the dialog on a signed-in window: a request of {@link OTHERS}, which an area's control that
+ * holds focus sends, as {@link focusedControl} draws it, is refused for a fresh proof, and then
+ * answered by `after`, and the proof is answered by `proofs`. Gives how the request ends, and the
+ * control.
  */
-export async function proofAsked(proofs: Reply[], after = ENDED) {
+export async function proofAsked(proofs: Reply[], after: Reply = ENDED) {
   const drawn = await signedInShown();
   drawn.shell.replies(OTHERS, PROOF, after);
   drawn.shell.replies(PROVE, ...proofs);
+  const control = focusedControl();
   const outcome = sendOthers();
   await dialogShown();
-  return { ...drawn, outcome };
+  return { ...drawn, outcome, control };
 }
 
 /** Types `password` and presses Enter in the password, which sends the proof. */

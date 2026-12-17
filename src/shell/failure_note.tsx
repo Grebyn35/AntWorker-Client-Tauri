@@ -1,7 +1,8 @@
 // The note of what a screen couldn't read, of which the person can fix nothing but by trying
 // again (UI-08): what couldn't be read, why, as far as the failure says, with the trace reference
-// of a refusal and the button that copies the whole trace ID, and the button that tries again,
-// which an area draws in the place of what it couldn't read.
+// of a refusal and the button that copies the whole trace ID, or, while the `Retry-After` of a
+// refusal of `request.rate_limited` runs, when the person can try again, and the button that tries
+// again, which an area draws in the place of what it couldn't read.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, formatDate, Icons } from '../components';
@@ -66,7 +67,8 @@ function lineOf(failure: SendFailure, until: Date | null): string {
 
 /**
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
- * `Copy reference` beside it, where a refusal gave a trace ID (SHELL-069).
+ * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but while the
+ * `Retry-After` of a refusal of `request.rate_limited` runs, as `useWaitAfter` gives it (SHELL-069).
  */
 export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: FailureNoteProps) {
   const until = useWaitAfter(failure);

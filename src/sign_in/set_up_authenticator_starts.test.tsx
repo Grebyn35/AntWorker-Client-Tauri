@@ -6,6 +6,7 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoBars,
+  expectRightUnder,
   expectStillBars,
   moveClock,
   personWithClock,
@@ -13,6 +14,8 @@ import {
 } from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
 import {
+  expectNoteInPlace,
+  expectStartAgainInPlace,
   RAN_OUT,
   REFERENCE,
   ranOutShown,
@@ -75,7 +78,7 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   );
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expect(startAgainButton().nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), startAgainButton());
   expect(startAgainButton().hasAttribute('disabled')).toBe(true);
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   await expectAccessible(root);
@@ -87,7 +90,7 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   expect(shell.requestsOf(START_SETUP)).toHaveLength(3);
 
   await act(async () => shell.answerWaiting(START_SETUP, UNAVAILABLE));
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(startAgainButton().hasAttribute('disabled')).toBe(false);
 });
 
@@ -114,6 +117,18 @@ test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_a
   expect(screen.queryByText(COULDNT_START)).toBeNull();
 });
 
+test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_the_button_takes_a_press_again', async () => {
+  const { shell } = await ranOutShown();
+  shell.replies(START_SETUP, { kind: 'no_answer' });
+
+  await userEvent.click(startAgainButton());
+
+  expect(await within(screen.getByRole('region')).findByText('No connection')).toBeDefined();
+  expect(within(screen.getByRole('region')).queryByText(COULDNT_START)).toBeNull();
+  await waitFor(() => expect(startAgainButton().getAttribute('aria-disabled')).not.toBe('true'));
+  expect(screen.getByText(RAN_OUT)).toBeDefined();
+});
+
 test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {
   const { shell, root } = await setupShown([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
 
@@ -121,6 +136,7 @@ test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_
   expect(note.textContent).toBe(
     `${COULDNT_START}Try again. If it keeps failing, quote reference ${REFERENCE}.`,
   );
+  expectNoteInPlace('Set up two-step verification');
   expectNoBars(root);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
   expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
@@ -155,9 +171,9 @@ test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_
   await dialogShown();
   await userEvent.click(cancelButton());
 
-  expect(await screen.findByText(GAVE_UP)).toBeDefined();
+  const line = await screen.findByText(GAVE_UP);
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
-  expect(signOutLink()).toBeDefined();
+  expectStartAgainInPlace(line);
   expect(screen.queryByRole('alert')).toBeNull();
   await expectAccessible(root);
   await userEvent.click(startAgainButton());

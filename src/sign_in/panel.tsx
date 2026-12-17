@@ -1,6 +1,7 @@
-// The panel of a screen before the app, in which the area's screens stand (UI-02), what each of
-// their buttons does with a refusal of `request.rate_limited` that the shell gives back (UI-06), and
-// the request that a screen sends as it shows.
+// The panel in which the area's screens before the app stand (UI-02), as Confirm it's you, a
+// dialog, stands in the components' `Modal` instead; what a button of the area's screens does with
+// a refusal of `request.rate_limited` that the shell gives back (UI-06); and the request that a
+// screen sends as it shows.
 
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { formatDate } from '../components';

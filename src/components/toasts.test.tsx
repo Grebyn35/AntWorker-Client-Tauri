@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { Toast, toast } from './index';
 
 /** Whether the test made the page hidden, which `afterEach` undoes. */
@@ -143,4 +143,51 @@ test('components_033_once_a_press_took_the_last_toast_with_the_pointer_in_the_re
   moveClock(5_000);
 
   expect(screen.queryByText(DONE)).toBeNull();
+});
+
+/** The title and the line of a toast that stays until it is closed. */
+const FAILED = 'Couldn’t rename the workspace';
+const FAILED_LINE = 'Nothing was changed. Try again.';
+
+/**
+ * Fails unless the toast of `title` shows its words, `title` and `line`, where it is given, in an
+ * element whose role is `status`, and holds nothing whose role is `alert`.
+ */
+function expectWordsAsStatus(title: string, line?: string): void {
+  const words = within(toastOf(title)).getByRole('status');
+  expect(words.textContent).toBe(`${title}${line ?? ''}`);
+  expect(within(toastOf(title)).queryByRole('alert')).toBeNull();
+}
+
+test('components_018_a_toast_shows_its_title_and_its_line_where_it_has_one_as_a_status', async () => {
+  draw(<Toast.Provider />);
+  act(() => {
+    toast.danger(FAILED, { description: FAILED_LINE, timeout: 0 });
+    toast.success(DONE, { timeout: 0 });
+  });
+
+  expectWordsAsStatus(FAILED, FAILED_LINE);
+  expectWordsAsStatus(DONE);
+  await expectAccessible(screen.getByRole('region'));
+});
+
+test('components_018_a_toast_that_a_screen_draws_with_its_content_shows_its_words_as_a_status', async () => {
+  draw(
+    <Toast.Provider>
+      {({ toast: queued }) => (
+        <Toast toast={queued}>
+          <Toast.Content>
+            <Toast.Title>{queued.content.title}</Toast.Title>
+            <Toast.Description>{queued.content.description}</Toast.Description>
+          </Toast.Content>
+        </Toast>
+      )}
+    </Toast.Provider>,
+  );
+  act(() => {
+    toast.danger(FAILED, { description: FAILED_LINE, timeout: 0 });
+  });
+
+  expectWordsAsStatus(FAILED, FAILED_LINE);
+  await expectAccessible(screen.getByRole('region'));
 });

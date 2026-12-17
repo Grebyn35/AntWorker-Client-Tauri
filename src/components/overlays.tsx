@@ -1,8 +1,9 @@
 // The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
 // right of the window (`Desk-01-Window.dc.html`), takes no key of the app's own
-// (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and the toasts
-// and the two dialogs, whose close buttons are named in the area's words (UI-03, ADR-0029) and
-// carry a tooltip (UI-10). The other overlays are HeroUI's parts as they are, which the area's index file gives.
+// (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
+// are a status (UI-10), and the toasts and the two dialogs, whose close buttons are named in the
+// area's words (UI-03, ADR-0029) and carry a tooltip (UI-10). The other overlays are HeroUI's parts
+// as they are, which the area's index file gives.
 
 import {
   type AlertDialogCloseTriggerProps,
@@ -10,6 +11,7 @@ import {
   Modal as HeroModal,
   Toast as HeroToast,
   type ModalCloseTriggerProps,
+  type ToastContentProps,
   type ToastProviderProps,
   Tooltip,
   toast,
@@ -22,9 +24,18 @@ import { say } from './words';
 type QueuedToast = Parameters<Extract<ToastProviderProps['children'], (...args: never[]) => unknown>>[0];
 
 /**
+ * The words of a toast, its title and its line, as a status, where React Aria's toast gives them
+ * the role `alert` (COMPONENTS-018).
+ */
+function ToastContent(props: ToastContentProps) {
+  return <HeroToast.Content {...props} role="status" />;
+}
+
+/**
  * A toast of the region's queue, as HeroUI's region draws one where it is given nothing to draw,
- * but with the area's spinner in the place of HeroUI's while the toast waits, and the close button
- * named in the area's words, with a tooltip of its name (COMPONENTS-025, COMPONENTS-031).
+ * but with the area's spinner in the place of HeroUI's while the toast waits, its words in
+ * `ToastContent`, and the close button named in the area's words, with a tooltip of its name
+ * (COMPONENTS-018, COMPONENTS-025, COMPONENTS-031).
  */
 function queuedToast({ toast }: QueuedToast) {
   const { actionProps, description, indicator, isLoading, title, variant } = toast.content;
@@ -35,10 +46,10 @@ function queuedToast({ toast }: QueuedToast) {
           {isLoading ? <Spinner color="current" size="sm" /> : indicator}
         </HeroToast.Indicator>
       )}
-      <HeroToast.Content>
+      <ToastContent>
         {title ? <HeroToast.Title>{title}</HeroToast.Title> : null}
         {description ? <HeroToast.Description>{description}</HeroToast.Description> : null}
-      </HeroToast.Content>
+      </ToastContent>
       {actionProps?.children ? <HeroToast.ActionButton {...actionProps} /> : null}
       <Tooltip>
         <HeroToast.CloseButton aria-label={say.close} />
@@ -75,12 +86,15 @@ function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps)
   );
 }
 
-/** A toast, with the parts of HeroUI's, but for the region, which is `ToastProvider`. */
+/**
+ * A toast, with the parts of HeroUI's, but for the region, which is `ToastProvider`, and the part
+ * that holds its words, which is `ToastContent`.
+ */
 export function Toast(props: Parameters<typeof HeroToast>[0]) {
   return <HeroToast {...props} />;
 }
 Toast.Provider = ToastProvider;
-Toast.Content = HeroToast.Content;
+Toast.Content = ToastContent;
 Toast.Indicator = HeroToast.Indicator;
 Toast.Title = HeroToast.Title;
 Toast.Description = HeroToast.Description;

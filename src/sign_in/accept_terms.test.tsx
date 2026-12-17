@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectStillBars, toastOf } from '../../tests/window/page';
+import { expectAccessible, expectRightUnder, expectStillBars, toastOf } from '../../tests/window/page';
 import {
   ACCEPT_TERMS,
   acceptButton,
@@ -38,7 +38,10 @@ test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhi
 test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out', async () => {
   const { root } = await termsShown();
 
-  expect(await screen.findByText(TERMS_LINE)).toBeDefined();
+  expectRightUnder(
+    await screen.findByText(TERMS_LINE),
+    screen.getByRole('heading', { name: 'Updated terms' }),
+  );
   expect(readLink()).toBeDefined();
   expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(acceptButton()));

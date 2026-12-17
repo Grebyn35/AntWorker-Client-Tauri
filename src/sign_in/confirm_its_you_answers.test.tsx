@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectRightUnder,
+  holderOf,
+  moveClock,
+  personWithClock,
+} from '../../tests/window/page';
 import {
   APP_LINE,
   cancelButton,
@@ -24,6 +30,7 @@ import {
 import {
   CODE,
   PASSWORD,
+  passwordRow,
   RECOVERY,
   REFERENCE,
   refusal,
@@ -34,13 +41,11 @@ import {
 afterEach(undrawAndRemoveStandInShell);
 
 /**
- * Fails where `line` doesn't stand right above the dialog's buttons: the last element of what
- * stands above the element that holds `Cancel` and `Continue` holds the line.
+ * Fails where `line` doesn't stand right above the dialog's buttons: the element that holds
+ * `Cancel` and `Continue` stands right under it, as `expectRightUnder` reads it.
  */
-function expectAboveTheButtons(line: HTMLElement): void {
-  const buttons = cancelButton().parentElement;
-  expect(buttons?.contains(continueButton())).toBe(true);
-  expect(buttons?.previousElementSibling?.lastElementChild?.contains(line)).toBe(true);
+function expectAboveTheButtons(line: Element): void {
+  expectRightUnder(holderOf(cancelButton(), continueButton()), line);
 }
 
 test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_under_it_and_takes_focus', async () => {
@@ -50,6 +55,7 @@ test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_un
 
   const line = await within(dialog()).findByRole('alert');
   expect(line.textContent).toBe(WRONG_PASSWORD);
+  expectRightUnder(line, passwordRow(dialog()));
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(passwordOf().value).toBe(PASSWORD);
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
@@ -65,6 +71,7 @@ test('sign_in_027_a_field_error_of_the_password_says_enter_your_password_and_the
     await proveWith(typed);
 
     await waitFor(() => expect(within(dialog()).getByRole('alert').textContent).toBe('Enter your password.'));
+    expectRightUnder(within(dialog()).getByRole('alert'), passwordRow(dialog()));
     expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
     expect(passwordOf().value).toBe(typed);
   }
@@ -78,6 +85,7 @@ test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_t
     await typeAndPress(codeBoxes(), CODE, continueButton);
     await waitFor(() => expect(codeBoxes().value).toBe(''));
     expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_CODE);
+    expectRightUnder(within(dialog()).getByRole('alert'), codeBoxes());
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
     expect(passwordOf().value).toBe(PASSWORD);
     expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
@@ -97,6 +105,7 @@ test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its
     await typeAndPress(recoveryField(), RECOVERY, continueButton);
     await waitFor(() => expect(recoveryField().value).toBe(''));
     expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_RECOVERY);
+    expectRightUnder(within(dialog()).getByRole('alert'), recoveryField());
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   }
@@ -124,6 +133,8 @@ test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_foc
   await userEvent.keyboard(`${CODE}{Enter}`);
 
   await waitFor(() => expect(within(dialog()).getAllByRole('alert')).toHaveLength(2));
+  expectRightUnder(within(dialog()).getByText('Enter your password.'), passwordRow(dialog()));
+  expectRightUnder(within(dialog()).getByText(WRONG_CODE), codeBoxes());
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
@@ -204,8 +215,8 @@ test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_refe
 
   const line = await within(dialog()).findByRole('alert');
   expect(line.textContent).toBe(`Couldn't confirm it's you. Try again, or quote reference ${REFERENCE}.`);
-  expectAboveTheButtons(line);
-  expect(within(dialog()).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  const copy = within(dialog()).getByRole('button', { name: 'Copy reference' });
+  expectAboveTheButtons(holderOf(line, copy));
   expect(passwordOf().value).toBe(PASSWORD);
   await expectAccessible(dialog());
 

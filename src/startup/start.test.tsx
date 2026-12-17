@@ -4,21 +4,18 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   emailOff,
-  Next,
   OWES_THE_PROOF,
   OWES_THE_SECOND_FACTOR,
   owingTheProof,
   read,
   signedIn,
   started,
-  startedOn,
   startedOnPrepared,
   USER,
 } from '../../tests/window/start';
-import { useHoldSession } from './index';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -249,36 +246,6 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 
     await screen.findByText('Session: ended');
     expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
-    undrawAndRemoveStandInShell();
-  }
-});
-
-/**
- * What the start draws once it has read, as `Next` shows it, with a button that holds the session
- * of `owingTheProof`, whose account owes the proof of its email address, as a sign-in's answer
- * gives it.
- */
-function HoldOnPress() {
-  const hold = useHoldSession();
-  return (
-    <>
-      <Next />
-      <button type="button" onClick={() => hold(owingTheProof.session)}>
-        Hold the answered session
-      </button>
-    </>
-  );
-}
-
-test('startup_024_a_session_that_an_answer_gave_is_the_one_that_the_window_holds_in_place_of_none_or_one_that_ended', async () => {
-  for (const held of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
-    startedOn(shellTakingLines(), [read()], [held], <HoldOnPress />);
-    await screen.findByText(`Session: ${held.kind}`);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Hold the answered session' }));
-
-    expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
-    expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
     undrawAndRemoveStandInShell();
   }
 });

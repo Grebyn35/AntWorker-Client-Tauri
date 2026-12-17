@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectRightUnder,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
@@ -20,7 +26,15 @@ import {
   termsShown,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
-import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
+import {
+  owingTheTerms,
+  read,
+  settled,
+  signedIn,
+  TERMS_URL,
+  TERMS_VERSION,
+  withTerms,
+} from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -29,6 +43,13 @@ const acceptedNow = termsRead(TERMS_VERSION, '2026-12-11T10:05:00Z');
 
 /** The refusal of an acceptance of a version that is not the one in force. */
 const notCurrent = refusal(409, 'accounts.terms_version_not_current');
+
+/** A version of the terms that is not {@link TERMS_VERSION}, and the capabilities that name it. */
+const NEWER = '2026-12-01';
+const withNewer = read({ ...withTerms, terms_of_service: { version: NEWER, url: TERMS_URL } });
+
+/** The reads of the capabilities that the window sent. */
+const CAPABILITIES = 'GET /v1/capabilities';
 
 /**
  * Shows Accept terms as {@link termsShown} does, presses `Accept and continue`, which the API refuses
@@ -125,11 +146,12 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
   expect(acceptButton().getAttribute('aria-disabled')).toBe('true');
   await act(async () => shell.answerWaiting(READ_TERMS, termsRead('2026-12-01')));
 
-  expect(
+  expectRightUnder(
     await screen.findByText(
       'The Terms of Service changed again while this was open. Version 2026-12-01 is now in force. Read them, then accept to carry on.',
     ),
-  ).toBeDefined();
+    screen.getByRole('heading', { name: 'Updated terms' }),
+  );
   await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
   await expectAccessible(root);
   await userEvent.click(acceptButton());
@@ -157,6 +179,48 @@ test('sign_in_053_a_read_after_a_version_no_longer_in_force_that_fails_shows_the
   expectTermsNoteInPlace();
 });
 
+test('sign_in_054_a_read_compares_its_version_with_the_capabilities_that_the_window_holds_as_it_answers_and_not_as_the_screen_showed', async () => {
+  const { shell } = await termsShown([{ kind: 'waits' }]);
+  shell.replies(CAPABILITIES, withNewer);
+  shell.replies(ACCEPT_TERMS, notCurrent);
+  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(1));
+  await act(async () => shell.answerWaiting(READ_TERMS, termsRead(NEWER)));
+  await waitFor(() => expect(shell.requestsOf(CAPABILITIES)).toHaveLength(2));
+  await settled();
+
+  await userEvent.click(acceptButton());
+  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(READ_TERMS, termsRead(NEWER)));
+  await settled();
+
+  expect(shell.requestsOf(CAPABILITIES)).toHaveLength(2);
+});
+
+test('sign_in_054_a_read_that_a_refusal_or_the_note_s_try_again_sent_has_the_capabilities_read_again_where_its_version_differs', async () => {
+  const { shell } = await refusedReadFailed();
+  shell.replies(
+    READ_TERMS,
+    termsRead(TERMS_VERSION),
+    termsRead(NEWER),
+    refusal(500, 'request.internal_error'),
+    termsRead(NEWER),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText(TERMS_LINE);
+  await settled();
+  expect(shell.requestsOf(CAPABILITIES)).toHaveLength(1);
+
+  await userEvent.click(acceptButton());
+  await screen.findByText(/changed again while this was open. Version 2026-12-01/u);
+  await waitFor(() => expect(shell.requestsOf(CAPABILITIES)).toHaveLength(2));
+
+  await userEvent.click(acceptButton());
+  await screen.findByText("Couldn't read the terms");
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText(/have changed. Version 2026-12-01/u);
+  await waitFor(() => expect(shell.requestsOf(CAPABILITIES)).toHaveLength(3));
+});
+
 test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_then', async () => {
   const person = personWithClock();
   const { shell, root } = await termsShown();
@@ -169,7 +233,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   );
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expect(acceptButton().nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), acceptButton());
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
   moveClock(719_999);
@@ -181,7 +245,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   await person.click(acceptButton());
   await act(async () => shell.answerWaiting(ACCEPT_TERMS, UNAVAILABLE));
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(2);
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(acceptButton().hasAttribute('disabled')).toBe(false);
 });
 

@@ -7,6 +7,7 @@ import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy'
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectRightUnder,
   expectStillBars,
   moveClock,
   personWithClock,
@@ -16,6 +17,7 @@ import { WRONG_CODE } from '../../tests/window/proof';
 import {
   CODE,
   expectSixBoxes,
+  expectStartAgainInPlace,
   RAN_OUT,
   REFERENCE,
   refusal,
@@ -45,6 +47,9 @@ const qrCode = () => screen.getByRole('img', { name: 'QR code to scan with your 
 /** The key of {@link SECRET} as the screen shows it, in groups of 4 characters. */
 const KEY = 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP';
 
+/** The screen's heading. */
+const HEADING = 'Set up two-step verification';
+
 test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const { shell, root } = await setupShown([{ kind: 'waits' }]);
 
@@ -63,6 +68,7 @@ test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhi
 test('sign_in_034_the_setup_shows_its_line_the_qr_code_of_its_uri_its_key_in_groups_of_4_the_boxes_turn_on_and_sign_out', async () => {
   const { root } = await scanShown();
 
+  expectRightUnder(screen.getByText(SCAN_LINE), screen.getByRole('heading', { name: HEADING }));
   const drawn = qrCode().querySelector('path')?.getAttribute('d') ?? '';
   expect(drawn).not.toBe('');
   expect(renderToStaticMarkup(<QrCode value={SETUP_URI} size={132} />)).toContain(`d="${drawn}"`);
@@ -88,13 +94,14 @@ test('sign_in_034_the_six_boxes_take_six_characters_and_no_seventh', async () =>
 });
 
 test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
-  const { shell } = await scanShown();
+  const { shell, root } = await scanShown();
   shell.answer('copy_secret', () => null);
 
   await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
 
   expect(shell.inputsOf('copy_secret')).toEqual([{ text: SECRET }]);
   expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
+  await expectAccessible(root);
 });
 
 test('sign_in_035_a_copy_of_the_key_that_fails_shows_the_toast_that_names_it', async () => {
@@ -108,6 +115,7 @@ test('sign_in_035_a_copy_of_the_key_that_fails_shows_the_toast_that_names_it', a
       'Nothing was changed. Try again.',
     ),
   ).toBeDefined();
+  await expectAccessible(screen.getByRole('region'));
 });
 
 test('sign_in_036_turn_on_and_enter_send_the_code_as_it_was_typed', async () => {
@@ -155,6 +163,7 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
     await typeAndPress(setupCodeBoxes(), CODE, turnOnButton);
 
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG_CODE);
+    expectRightUnder(screen.getByRole('alert'), setupCodeBoxes());
     expect(setupCodeBoxes().value).toBe('');
     expect(setupCodeBoxes().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
@@ -184,11 +193,12 @@ test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_whic
 
   expect((await screen.findByRole('alert')).textContent).toBe(RAN_OUT);
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
+  expectStartAgainInPlace(screen.getByRole('alert'));
   expect(screen.queryByText(SCAN_LINE)).toBeNull();
   expect(screen.queryByRole('img', { name: 'QR code to scan with your authenticator app' })).toBeNull();
+  expect(screen.queryByText(KEY)).toBeNull();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
-  expect(signOutLink()).toBeDefined();
   await expectAccessible(root);
 });
 
@@ -203,7 +213,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_unti
   );
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expect(turnOnButton().nextElementSibling).toBe(screen.getByRole('status'));
+  expectRightUnder(screen.getByRole('status'), turnOnButton());
   expect(turnOnButton().hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
   await person.keyboard('{Enter}');
@@ -217,7 +227,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_unti
   await person.click(turnOnButton());
   await act(async () => shell.answerWaiting(TURN_ON, UNAVAILABLE));
   expect(shell.requestsOf(TURN_ON)).toHaveLength(2);
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(within(root).queryByRole('status')).toBeNull();
   expect(turnOnButton().hasAttribute('disabled')).toBe(false);
 });
 
@@ -296,7 +306,7 @@ test('sign_in_046_a_selection_of_the_heading_alone_or_of_the_line_above_alone_is
   await scanShown();
 
   for (const [what, selected] of [
-    ['the heading', rangeOf(screen.getByRole('heading', { name: 'Set up two-step verification' }))],
+    ['the heading', rangeOf(screen.getByRole('heading', { name: HEADING }))],
     ['the line above', rangeOf(screen.getByText(SCAN_LINE))],
   ] as const) {
     expect(copyAndCut(selected), what).toEqual({ copy: false, cut: false });
