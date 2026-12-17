@@ -96,7 +96,7 @@ function Setup({ onTurnedOn }: { readonly onTurnedOn: (codes: readonly string[])
         />
       ) : null}
       {shown.kind === 'given_up' || shown.kind === 'ran_out' ? (
-        <StartAgain line={shown.kind === 'ran_out' ? say.setupRanOut : say.confirmToGetCode} setup={setup} />
+        <StartAgain after={shown.kind} setup={setup} />
       ) : null}
       {shown.kind === 'scanning' ? <Scanning setup={setup} answered={shown.setup} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
@@ -250,30 +250,42 @@ function useFocusTo(focusTo: FocusTo, to: 'boxes' | 'start_again', target: RefOb
 function Bars() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-5">
-      <Skeleton animationType="none" className="h-5 w-full rounded-md" />
+      <Skeleton animationType="none" className="h-5 w-full rounded-pill" />
       <div className="flex items-center gap-4">
         <Skeleton animationType="none" className="size-[132px] shrink-0 rounded-card" />
         <div className="flex flex-1 flex-col gap-2">
-          <Skeleton animationType="none" className="h-4 w-full rounded-md" />
-          <Skeleton animationType="none" className="h-4 w-3/4 rounded-md" />
+          <Skeleton animationType="none" className="h-4 w-full rounded-pill" />
+          <Skeleton animationType="none" className="h-4 w-3/4 rounded-pill" />
         </div>
       </div>
-      <Skeleton animationType="none" className="h-11 w-full rounded-md" />
-      <Skeleton animationType="none" className="h-9 w-full rounded-md" />
+      <Skeleton animationType="none" className="h-11 w-full rounded-pill" />
+      <Skeleton animationType="none" className="h-9 w-full rounded-pill" />
     </div>
   );
 }
 
 /**
- * The line of a setup that ran out, or of a start that was given up, and `Start again`, which
- * takes focus (SIGN_IN-041, SIGN_IN-042, SIGN_IN-044).
+ * The line of what `after` names, a setup that ran out, as an alert, or a start that was given up,
+ * and `Start again`, which takes focus (SIGN_IN-041, SIGN_IN-042, SIGN_IN-044).
  */
-function StartAgain({ line, setup }: { readonly line: string; readonly setup: SetupState }) {
+function StartAgain({
+  after,
+  setup,
+}: {
+  readonly after: 'ran_out' | 'given_up';
+  readonly setup: SetupState;
+}) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTo(setup.focusTo, 'start_again', box);
   return (
     <>
-      <p className="type-body text-ink-2">{line}</p>
+      {after === 'ran_out' ? (
+        <p role="alert" className="type-body text-ink-2">
+          {say.setupRanOut}
+        </p>
+      ) : (
+        <p className="type-body text-ink-2">{say.confirmToGetCode}</p>
+      )}
       <div ref={box} className="flex flex-col gap-2">
         <Button
           variant="primary"

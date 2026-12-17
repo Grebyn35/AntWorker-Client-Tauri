@@ -16,6 +16,7 @@ import {
   ENDED,
   LINE,
   OTHERS,
+  type Outcome,
   PROOF,
   PROVE,
   PROVED,
@@ -30,7 +31,7 @@ import {
   sendOthers,
   WRONG_CODE,
 } from '../../tests/window/proof';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { type Reply, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { PASSWORD, refusal, signedInShown, signInShown } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
@@ -39,6 +40,22 @@ afterEach(() => {
   undraw();
   removeStandInShell();
 });
+
+/**
+ * Shows the dialog as `proofAsked` does, whose proof `proofs` answer, and has a second request of
+ * {@link OTHERS} refused for a fresh proof while it is open, which waits for the same dialog: gives
+ * how each of the two requests ends. Each that is sent again ends the other sessions.
+ */
+async function twoWaiting(proofs: Reply[]) {
+  const drawn = await proofAsked(proofs);
+  drawn.shell.replies(OTHERS, PROOF, ENDED);
+  const second = sendOthers();
+  await waitFor(() => expect(drawn.shell.requestsOf(OTHERS)).toHaveLength(2));
+  return { ...drawn, outcomes: [drawn.outcome, second] };
+}
+
+/** Whether each of `outcomes` has ended. */
+const allEnded = (outcomes: Outcome[]): boolean => outcomes.every((outcome) => outcome.ended);
 
 test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with_its_line_its_field_and_its_buttons_and_focus_on_the_password', async () => {
   const { outcome } = await proofAsked([{ kind: 'waits' }]);
@@ -56,18 +73,14 @@ test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with
 });
 
 test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_same_dialog', async () => {
-  const { shell, outcome } = await proofAsked([PROVED]);
-  // The second request is refused so, and the two sent again end the other sessions.
-  shell.replies(OTHERS, PROOF, ENDED);
+  const { shell, outcomes } = await twoWaiting([PROVED]);
 
-  const second = sendOthers();
-  await waitFor(() => expect(shell.requestsOf(OTHERS)).toHaveLength(2));
   await new Promise((turned) => setTimeout(turned));
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   await proveWith();
 
-  await waitFor(() => expect(outcome.ended && second.ended).toBe(true));
-  expect([outcome.answer, second.answer]).toEqual([
+  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
+  expect(outcomes.map((outcome) => outcome.answer)).toEqual([
     { operation: OTHERS, status: 204, body: null },
     { operation: OTHERS, status: 204, body: null },
   ]);
@@ -100,34 +113,48 @@ test('sign_in_024_enter_sends_the_password_with_the_code_or_the_recovery_code_wh
 });
 
 test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_and_cancel_wait_and_esc_closes_nothing', async () => {
-  const { shell, root } = await codeAsked([{ kind: 'waits' }]);
+  // Each field of a code, the link that shows it where the boxes show first, and the link beside it.
+  for (const [field, typed, shownBy, link] of [
+    [codeBoxes, CODE, null, 'Use a recovery code'],
+    [recoveryField, RECOVERY, 'Use a recovery code', 'Use the authenticator app'],
+  ] as const) {
+    const { shell, root } = await codeAsked([{ kind: 'waits' }]);
+    if (shownBy !== null) {
+      await userEvent.click(within(dialog()).getByRole('link', { name: shownBy }));
+    }
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
-  await userEvent.keyboard('{Enter}');
-  await userEvent.click(continueButton());
-  await userEvent.keyboard('{Escape}');
+    await userEvent.type(field(), `${typed}{Enter}`);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(continueButton());
+    await userEvent.keyboard('{Escape}');
 
-  expect(dialog()).toBeDefined();
-  expect(continueButton().getAttribute('aria-disabled')).toBe('true');
-  expect(passwordOf().disabled).toBe(true);
-  expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
-  expect(codeBoxes().disabled).toBe(true);
-  expect(
-    within(dialog()).getByRole('link', { name: 'Use a recovery code' }).getAttribute('aria-disabled'),
-  ).toBe('true');
-  expect(cancelButton().hasAttribute('disabled')).toBe(true);
-  expect(shell.requestsOf(PROVE)).toHaveLength(2);
-  await expectAccessible(root);
+    expect(dialog()).toBeDefined();
+    expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+    expect(passwordOf().disabled).toBe(true);
+    expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(field().disabled).toBe(true);
+    expect(within(dialog()).getByRole('link', { name: link }).getAttribute('aria-disabled')).toBe('true');
+    expect(cancelButton().hasAttribute('disabled')).toBe(true);
+    expect(shell.requestsOf(PROVE)).toHaveLength(2);
+    await expectAccessible(root);
+    undraw();
+    removeStandInShell();
+  }
 });
 
-test('sign_in_025_a_proof_that_passed_holds_its_session_closes_the_dialog_and_sends_the_request_again', async () => {
-  const { shell, outcome } = await proofAsked([PROVED]);
+test('sign_in_025_a_proof_that_passed_holds_its_session_closes_the_dialog_and_sends_each_request_that_waited_again', async () => {
+  const { shell, outcomes } = await twoWaiting([PROVED]);
 
   await proveWith();
 
-  await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.answer).toEqual({ operation: OTHERS, status: 204, body: null });
-  expect(shell.requestsOf(OTHERS)).toHaveLength(2);
+  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
+  expect(outcomes.map((outcome) => outcome.answer)).toEqual([
+    { operation: OTHERS, status: 204, body: null },
+    { operation: OTHERS, status: 204, body: null },
+  ]);
+  expect(shell.requestsOf(OTHERS)).toHaveLength(4);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText(`Signed in as ${PROVED_USER}`)).toBeDefined();
 });
@@ -160,6 +187,14 @@ test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the
   await expectAccessible(root);
 });
 
+test('sign_in_026_the_code_boxes_are_six_and_take_no_seventh_character', async () => {
+  await codeAsked([{ kind: 'waits' }]);
+
+  await userEvent.keyboard(`${CODE}7`);
+
+  expect(codeBoxes().value).toBe(CODE);
+});
+
 test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {
   const { root } = await codeAsked([{ kind: 'waits' }]);
 
@@ -179,7 +214,7 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
 test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
   await codeAsked([SECOND_FACTOR, { kind: 'waits' }]);
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
-  await userEvent.type(recoveryField(), '{Enter}');
+  await userEvent.click(continueButton());
 
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
@@ -242,13 +277,14 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   control.remove();
 });
 
-test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_the_request_ends_as_answered', async () => {
-  const { shell, outcome } = await proofAsked([{ kind: 'waits' }]);
+test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_each_request_that_waited_ends_as_answered', async () => {
+  const { shell, outcomes } = await twoWaiting([{ kind: 'waits' }]);
 
   await act(async () => shell.send('session_ended', null));
 
-  await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
+  const given = { kind: 'answered', code: 'request.reauthentication_required' };
+  expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
 });

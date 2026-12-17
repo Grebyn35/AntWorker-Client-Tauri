@@ -99,6 +99,14 @@ test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_gro
   expect(screen.getByText('ABCD EF')).toBeDefined();
 });
 
+test('sign_in_034_the_code_boxes_are_six_and_take_no_seventh_character', async () => {
+  await scanShown();
+
+  await userEvent.type(codeBoxes(), `${CODE}7`);
+
+  expect(codeBoxes().value).toBe(CODE);
+});
+
 test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
   const { shell } = await scanShown();
   shell.answer('copy_secret', () => null);
@@ -164,7 +172,9 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
   );
 
   for (let tried = 0; tried < 2; tried += 1) {
-    await userEvent.type(codeBoxes(), `${CODE}{Enter}`);
+    // The press of `Turn on` takes focus from the boxes: the read of focus then reads a move back.
+    await userEvent.type(codeBoxes(), CODE);
+    await userEvent.click(turnOnButton());
 
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG);
     expect(codeBoxes().value).toBe('');
@@ -188,13 +198,13 @@ test('sign_in_040_the_next_turn_on_takes_the_mark_and_the_line_away', async () =
   expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
 });
 
-test('sign_in_041_a_setup_that_ran_out_says_so_with_start_again_which_takes_focus_beside_sign_out', async () => {
+test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_which_takes_focus_beside_sign_out', async () => {
   const { shell, root } = await scanShown();
   shell.replies(TURN_ON, refusal(422, 'auth.setup_expired'));
 
   await userEvent.type(codeBoxes(), `${CODE}{Enter}`);
 
-  expect(await screen.findByText(RAN_OUT)).toBeDefined();
+  expect((await screen.findByRole('alert')).textContent).toBe(RAN_OUT);
   const startAgain = screen.getByRole('button', { name: 'Start again' });
   await waitFor(() => expect(document.activeElement).toBe(startAgain));
   expect(screen.queryByText(SCAN_LINE)).toBeNull();

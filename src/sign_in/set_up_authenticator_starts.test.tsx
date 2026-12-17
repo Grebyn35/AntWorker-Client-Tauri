@@ -197,15 +197,18 @@ test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_
   expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
 });
 
-test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_its_boxes_turn_on_start_again_and_try_again_wait', async () => {
+test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_and_the_boxes_turn_on_start_again_and_try_again_wait', async () => {
   const { shell } = await setupShown([setupStarted]);
   shell.replies(SIGN_OUT, { kind: 'waits' });
   shell.replies(TURN_ON, { kind: 'waits' });
   await screen.findByText(SCAN_LINE);
 
   await userEvent.click(signOutLink());
+  await userEvent.click(signOutLink());
   await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
 
+  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Turn on' }).hasAttribute('disabled')).toBe(true);
   expect((screen.getByRole('textbox', { name: 'Code from the app' }) as HTMLInputElement).disabled).toBe(
     true,
