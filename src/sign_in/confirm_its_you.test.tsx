@@ -24,6 +24,7 @@ import {
   proofAsked,
   proveWith,
   RECOVERY_LINE,
+  recoveryAsked,
   recoveryField,
   SECOND_FACTOR,
   sendOthers,
@@ -37,9 +38,10 @@ import {
   passwordRow,
   RECOVERY,
   refusal,
+  START_SETUP,
   signInShown,
 } from '../../tests/window/sign_in';
-import { read, signedIn } from '../../tests/window/start';
+import { owingTheSetup, read } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -227,8 +229,7 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
 });
 
 test('sign_in_026_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_it_holds', async () => {
-  await codeAsked([{ kind: 'waits' }]);
-  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await recoveryAsked([{ kind: 'waits' }]);
   await userEvent.type(recoveryField(), RECOVERY);
 
   expectNoCopyAndNoCut(recoveryField());
@@ -236,8 +237,7 @@ test('sign_in_026_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_
 });
 
 test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
-  await codeAsked([SECOND_FACTOR, { kind: 'waits' }]);
-  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await recoveryAsked([SECOND_FACTOR, { kind: 'waits' }]);
   await userEvent.click(continueButton());
 
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
@@ -349,15 +349,24 @@ test('sign_in_002_the_password_of_confirm_its_you_gives_no_copy_and_no_cut_wheth
   }
 });
 
-test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once', IMPORT_BOUND, async () => {
-  const shell = shellOfTheWindow(read(), signedIn);
-  shell.replies(OTHERS, PROOF, ENDED);
+test(
+  'sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once_over_the_screen_that_it_shows',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), owingTheSetup);
+    shell.replies(START_SETUP, { kind: 'waits' });
+    shell.replies(OTHERS, PROOF, ENDED);
 
-  await startTheWindow();
-  await startListens(shell);
-  const areaOfTheWindow = await import('../shell');
-  await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-  sendOthers(areaOfTheWindow.send);
+    await startTheWindow();
+    await startListens(shell);
+    const areaOfTheWindow = await import('../shell');
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+    sendOthers(areaOfTheWindow.send);
 
-  expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
-});
+    expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
+    // The screen stands outside the dialog, where React Aria hides it from a screen reader while the
+    // dialog is open.
+    expect(screen.getByRole('heading', { name: 'Set up two-step verification', hidden: true })).toBeDefined();
+    await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(1));
+  },
+);

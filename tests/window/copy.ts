@@ -50,12 +50,12 @@ export function copyAndCut(selected: Range): Canceled {
 /**
  * Calls `show`, which has the page draw what `drawn` finds, and copies and cuts a selection of what
  * `drawn` finds, as {@link copyAndCut} does, at the first change of the page after which it finds
- * an element, which an observer of the page's changes hears in the turn of the event loop in which
- * React drew it: before a passive effect of that drawing that React runs in a later turn. Gives
- * whether each was canceled.
+ * an element, in the turn of the event loop in which React drew it. Gives whether each was canceled.
  */
 export async function copyAndCutAsDrawn(drawn: () => Element | null, show: () => void): Promise<Canceled> {
   let canceled: Canceled | null = null;
+  // An observer of the page's changes hears a change in the turn of the event loop in which React
+  // drew it: before a passive effect of that drawing that React runs in a later turn.
   const changes = new MutationObserver(() => {
     const element = drawn();
     if (canceled === null && element !== null) {

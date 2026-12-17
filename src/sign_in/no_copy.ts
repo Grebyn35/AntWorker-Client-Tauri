@@ -16,14 +16,14 @@ export const NO_COPY = {
 } as const;
 
 /**
- * Cancels each `copy` and each `cut` event of the document of the element of `guarded`, while the
- * element is drawn, where a range of the document's selection intersects the element. The listener
- * is the document's, in its capture, so it hears the event whatever element of the page it goes to.
- * It listens from the commit that draws the element, in a layout effect, so that a copy that comes
- * once the element shows finds it: React can run a passive effect in a later turn of the event loop
- * than that commit.
+ * Cancels each `copy` and each `cut` event of the document of the element of `guarded`, whatever
+ * element of the page the event goes to, where a range of the document's selection intersects the
+ * element, while the element is drawn, from the commit that draws it: a copy that comes once the
+ * element shows is canceled.
  */
 export function useNoCopy(guarded: RefObject<Element | null>): void {
+  // A layout effect runs in the commit that draws the element: React can run a passive effect in a
+  // later turn of the event loop than that commit.
   useLayoutEffect(() => {
     const page = guarded.current?.ownerDocument;
     if (page === undefined) {
@@ -35,6 +35,8 @@ export function useNoCopy(guarded: RefObject<Element | null>): void {
         event.preventDefault();
       }
     };
+    // The listener is the document's, in its capture, so it hears the event whatever element of the
+    // page it goes to.
     page.addEventListener('copy', cancel, true);
     page.addEventListener('cut', cancel, true);
     return () => {

@@ -15,6 +15,7 @@ import {
 } from '../../tests/window/page';
 import { WRONG_CODE } from '../../tests/window/proof';
 import {
+  boxesOf,
   CODE,
   expectBarsInPlace,
   expectSixBoxes,
@@ -87,6 +88,12 @@ test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_gro
   await scanShown([setupOf('ABCDEF')]);
 
   expect(screen.getByText('ABCD EF')).toBeDefined();
+});
+
+test('sign_in_034_the_label_code_from_the_app_stands_above_the_six_boxes_and_names_them', async () => {
+  await scanShown();
+
+  expectRightUnder(boxesOf(setupCodeBoxes()), screen.getByText('Code from the app'));
 });
 
 test('sign_in_034_the_six_boxes_take_six_characters_and_no_seventh', async () => {

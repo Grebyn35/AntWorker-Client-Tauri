@@ -135,3 +135,14 @@ export async function codeAsked(proofs: Reply[]) {
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   return drawn;
 }
+
+/**
+ * Shows the field of a recovery code: shows the code boxes as {@link codeAsked} does, whose proofs
+ * after the first answer `proofs`, presses `Use a recovery code`, and waits until the field has focus.
+ */
+export async function recoveryAsked(proofs: Reply[]) {
+  const drawn = await codeAsked(proofs);
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
+  return drawn;
+}

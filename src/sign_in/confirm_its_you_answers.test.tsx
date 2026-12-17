@@ -22,6 +22,7 @@ import {
   passwordOf,
   proofAsked,
   proveWith,
+  recoveryAsked,
   recoveryField,
   WRONG_CODE,
   WRONG_PASSWORD,
@@ -98,8 +99,7 @@ test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its
   const invalid = refusal(400, 'request.invalid_fields', {
     errors: [{ field: '/recovery_code', code: 'format' }],
   });
-  await codeAsked([refusal(403, 'auth.wrong_second_factor'), invalid]);
-  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await recoveryAsked([refusal(403, 'auth.wrong_second_factor'), invalid]);
 
   for (let tried = 0; tried < 2; tried += 1) {
     await typeAndPress(recoveryField(), RECOVERY, continueButton);
@@ -144,6 +144,11 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
   for (const [shown, field, typed] of [
     [() => proofAsked([refusal(403, 'auth.wrong_password'), { kind: 'waits' }]), passwordOf, PASSWORD],
     [() => codeAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]), codeBoxes, CODE],
+    [
+      () => recoveryAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]),
+      recoveryField,
+      RECOVERY,
+    ],
   ] as const) {
     await shown();
     await userEvent.type(field(), `${typed}{Enter}`);
@@ -158,7 +163,7 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
   }
 });
 
-test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_the_fields_and_continue_wait_until_then', async () => {
+test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_the_fields_show_password_and_continue_wait_until_then', async () => {
   const { shell } = await codeAsked([{ kind: 'waits' }]);
   const person = personWithClock();
 
@@ -190,6 +195,10 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(passwordOf().disabled).toBe(false);
   expect(recoveryField().disabled).toBe(false);
   expect(continueButton().hasAttribute('disabled')).toBe(false);
+  const show = within(dialog()).getByRole('button', { name: 'Show password' });
+  expect(show.hasAttribute('disabled')).toBe(false);
+  await person.click(show);
+  expect(passwordOf().type).toBe('text');
   await person.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
   expect(codeBoxes().disabled).toBe(false);
   await person.type(passwordOf(), `${PASSWORD}{Enter}`);
@@ -224,20 +233,28 @@ test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_refe
   expect(within(dialog()).queryByRole('alert')).toBeNull();
 });
 
-test('sign_in_029_too_many_tries_with_no_wait_and_field_errors_of_no_field_that_shows_show_the_line_and_the_code_stays', async () => {
-  const errors = [
-    { field: '/email', code: 'format' },
-    { field: '/recovery_code', code: 'format' },
-  ];
-  await codeAsked([refusal(429, 'request.rate_limited'), refusal(400, 'request.invalid_fields', { errors })]);
-  await userEvent.keyboard(CODE);
+test('sign_in_029_too_many_tries_with_no_wait_and_field_errors_of_no_field_that_shows_show_the_line_and_the_code_or_the_recovery_code_stays', async () => {
+  // Each field of a code, what shows it, what is typed in it, and the field of the other code, which
+  // the field errors name beside `/email` while it doesn't show.
+  for (const [shown, field, typed, other] of [
+    [codeAsked, codeBoxes, CODE, '/recovery_code'],
+    [recoveryAsked, recoveryField, RECOVERY, '/code'],
+  ] as const) {
+    const errors = [
+      { field: '/email', code: 'format' },
+      { field: other, code: 'format' },
+    ];
+    await shown([refusal(429, 'request.rate_limited'), refusal(400, 'request.invalid_fields', { errors })]);
+    await userEvent.keyboard(typed);
 
-  for (let tried = 0; tried < 2; tried += 1) {
-    await userEvent.keyboard('{Enter}');
-    const line = await within(dialog()).findByRole('alert');
-    expect(line.textContent).toBe(`Couldn't confirm it's you. Try again, or quote reference ${REFERENCE}.`);
-    expect(codeBoxes().value).toBe(CODE);
-    expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+    for (let tried = 0; tried < 2; tried += 1) {
+      await userEvent.keyboard('{Enter}');
+      const line = await within(dialog()).findByRole('alert');
+      expect(line.textContent).toBe(`Couldn't confirm it's you. Try again, or quote reference ${REFERENCE}.`);
+      expect(field().value).toBe(typed);
+      expect(field().getAttribute('aria-invalid')).not.toBe('true');
+    }
+    undrawAndRemoveStandInShell();
   }
 });
 

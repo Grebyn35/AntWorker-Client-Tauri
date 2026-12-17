@@ -269,10 +269,10 @@ function useProof(working: boolean, onWorking: (working: boolean) => void) {
     }
   }, [focusOn]);
 
-  const answered = (refusal: SendFailure): void => {
+  const answered = (failure: SendFailure): void => {
     onWorking(false);
-    const fields = refusedFields(refusal, kind);
-    if (refusal.kind === 'refusal' && refusal.code === 'auth.second_factor_required') {
+    const fields = refusedFields(failure, kind);
+    if (failure.kind === 'refusal' && failure.code === 'auth.second_factor_required') {
       setKind(kind === 'none' ? 'app' : kind);
       setFocusOn({ field: 'code' });
     } else if (fields !== null) {
@@ -282,13 +282,13 @@ function useProof(working: boolean, onWorking: (working: boolean) => void) {
         setCode('');
       }
       setFocusOn({ field: fields.refused.password === null ? 'code' : 'password' });
-    } else if (waitOn(refusal)) {
+    } else if (waitOn(failure)) {
       setPassword('');
-    } else if (refusal.kind === 'refusal' || refusal.kind === 'undocumented') {
-      setFailure(refusal);
+    } else if (failure.kind === 'refusal' || failure.kind === 'undocumented') {
+      setFailure(failure);
     } else {
       // No answer shows the one toast of no connection, and `answered` shows nothing (UI-05).
-      toastFailure(say.couldntConfirm, refusal);
+      toastFailure(say.couldntConfirm, failure);
     }
   };
   const submit = (event: FormEvent<HTMLFormElement>): void => {
