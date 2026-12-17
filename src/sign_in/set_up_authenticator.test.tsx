@@ -4,10 +4,18 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectStillBars,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   copyAndCut,
+  copyAndCutAsDrawn,
+  expectSixBoxes,
   RAN_OUT,
   REFERENCE,
   rangeOf,
@@ -15,11 +23,14 @@ import {
   SCAN_LINE,
   SECRET,
   SETUP_URI,
+  SIGN_OUT,
   START_SETUP,
   setupShown,
   setupStarted,
   signOutLink,
   TURN_ON,
+  typeAndPress,
+  UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { QrCode } from '../components';
 
@@ -59,16 +70,12 @@ test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhi
   // The screen's effect sends the start once the heading has drawn: 1 of 150 probes read no
   // request when the heading showed, and all 150 a turn later.
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]));
-  const bars = root.querySelectorAll('.skeleton');
-  expect(bars.length).toBeGreaterThan(0);
-  for (const bar of bars) {
-    expect(bar.classList.contains('skeleton--none')).toBe(true);
-  }
+  expectStillBars(root);
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   await userEvent.click(signOutLink());
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toEqual([]);
+  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
 });
 
@@ -99,12 +106,10 @@ test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_gro
   expect(screen.getByText('ABCD EF')).toBeDefined();
 });
 
-test('sign_in_034_the_code_boxes_are_six_and_take_no_seventh_character', async () => {
+test('sign_in_034_the_six_boxes_take_six_characters_and_no_seventh', async () => {
   await scanShown();
 
-  await userEvent.type(codeBoxes(), `${CODE}7`);
-
-  expect(codeBoxes().value).toBe(CODE);
+  await expectSixBoxes(codeBoxes);
 });
 
 test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
@@ -159,7 +164,7 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
   expect(codeBoxes().disabled).toBe(true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toEqual([]);
+  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
 });
 
@@ -172,9 +177,7 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
   );
 
   for (let tried = 0; tried < 2; tried += 1) {
-    // The press of `Turn on` takes focus from the boxes: the read of focus then reads a move back.
-    await userEvent.type(codeBoxes(), CODE);
-    await userEvent.click(turnOnButton());
+    await typeAndPress(codeBoxes(), CODE, turnOnButton);
 
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG);
     expect(codeBoxes().value).toBe('');
@@ -233,6 +236,12 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_unti
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   moveClock(1);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(turnOnButton().hasAttribute('disabled')).toBe(false);
+
+  await person.click(turnOnButton());
+  await act(async () => shell.answerWaiting(TURN_ON, UNAVAILABLE));
+  expect(shell.requestsOf(TURN_ON)).toHaveLength(2);
   expect(screen.queryByRole('status')).toBeNull();
   expect(turnOnButton().hasAttribute('disabled')).toBe(false);
 });
@@ -297,6 +306,18 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_qr_code_its_line_the_key_
   ] as const) {
     expect(copyAndCut(selected), what).toEqual({ copy: true, cut: true });
   }
+});
+
+test('sign_in_046_a_selection_of_the_key_gives_no_copy_and_no_cut_from_the_drawing_that_shows_it', async () => {
+  const { shell } = await setupShown([{ kind: 'waits' }]);
+  await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(1));
+
+  const canceled = await copyAndCutAsDrawn(
+    () => screen.queryByText(KEY),
+    () => shell.answerWaiting(START_SETUP, setupStarted),
+  );
+
+  expect(canceled).toEqual({ copy: true, cut: true });
 });
 
 test('sign_in_046_a_selection_of_the_heading_alone_or_of_the_line_above_alone_is_not_canceled', async () => {

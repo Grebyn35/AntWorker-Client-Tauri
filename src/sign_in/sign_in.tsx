@@ -13,9 +13,9 @@ type Step =
 
 /**
  * `Screen-03-Sign-in.dc.html`'s form, and once the API answers it with a challenge,
- * `Screen-05-Two-step-code.dc.html`'s code, with the email address that the person typed kept from
- * one to the other. The session that either answers is the session that the window holds from then
- * on (STARTUP-024).
+ * `Screen-05-Two-step-code.dc.html`'s code, with the email address, as the form's field holds it,
+ * kept from one to the other. The session that either answers is the session that the window
+ * holds from then on (STARTUP-024).
  */
 export function SignIn() {
   const [email, setEmail] = useState('');

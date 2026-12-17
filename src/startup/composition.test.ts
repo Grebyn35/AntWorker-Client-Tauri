@@ -8,7 +8,7 @@ import {
   type StandInShell,
   shellTakingLines,
 } from '../../tests/window/shell';
-import { START_SETUP, setupStarted, TURN_ON } from '../../tests/window/sign_in';
+import { SAVE, START_SETUP, setupStarted, TURN_ON } from '../../tests/window/sign_in';
 import {
   capabilities,
   emailOff,
@@ -36,17 +36,6 @@ function shellOfTheWindow(session: SessionReply, given: Capabilities = capabilit
   shell.replies('GET /v1/capabilities', read(given));
   shell.sessions(session);
   return shell;
-}
-
-/**
- * Ends the session that the window on `shell` holds, as the shell says, and waits until Sign in
- * shows, which holds no code boxes. The window that a test started stays drawn once the test ends,
- * and code boxes read the page's layout each second while they are drawn, which would fail once the
- * page of the test's file is gone: a test whose window shows code boxes ends so.
- */
-async function codeBoxesGone(shell: StandInShell): Promise<void> {
-  await act(async () => shell.send('session_ended', null));
-  await screen.findByRole('heading', { name: 'Sign in' });
 }
 
 test(
@@ -91,13 +80,12 @@ test(
       terms_acceptance_due: true,
     };
     for (const session of [owingTheProof.session, owingAll]) {
-      const shell = shellOfTheWindow({ kind: 'signed_in', session });
+      shellOfTheWindow({ kind: 'signed_in', session });
 
       await startTheWindow();
 
       expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
       expect(screen.getByText(/owner@example\.com/)).toBeDefined();
-      await codeBoxesGone(shell);
       removeStandInShell();
     }
   },
@@ -195,9 +183,6 @@ test(
   },
 );
 
-/** The heading of the recovery codes. */
-const SAVE = 'Save your recovery codes';
-
 /**
  * Starts the window on `shell`, whose first session's account owes the setup of a second factor,
  * turns the app on with a code once the setup has started, and waits until the recovery codes show.
@@ -269,6 +254,5 @@ test(
 
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
     expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
-    await codeBoxesGone(shell);
   },
 );

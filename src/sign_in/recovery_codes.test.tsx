@@ -4,10 +4,12 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
-import { removeStandInShell, type SessionReply } from '../../tests/window/shell';
+import { type Reply, removeStandInShell, type SessionReply } from '../../tests/window/shell';
 import {
   copyAndCut,
+  copyAndCutAsDrawn,
   rangeOf,
+  SAVE,
   SCAN_LINE,
   START_SETUP,
   setupShown,
@@ -35,21 +37,34 @@ const CODES = [
   'R8HX-3TQM-4N7K-PD6V-9WZC-1YB2',
 ];
 
-/** The heading of the recovery codes. */
-const SAVE = 'Save your recovery codes';
-
 const copyAllButton = () => screen.getByRole('button', { name: 'Copy all codes' });
 const savedButton = () => screen.getByRole('button', { name: 'I have saved them' });
+
+/** The answer of 200 to `Turn on`, which gives {@link CODES}. */
+const turnedOn: Extract<Reply, { kind: 'success' }> = {
+  kind: 'success',
+  status: 200,
+  body: { recovery_codes: CODES },
+};
+
+/**
+ * Shows Set up authenticator, on a stand-in whose asks for the session answer `sessions`, and whose
+ * `Turn on` answers `turnOn`, and turns the app on with a code.
+ */
+async function turnOnSent(turnOn: Reply, sessions: SessionReply[] = [owingTheSetup, signedIn]) {
+  const drawn = await setupShown([setupStarted], sessions);
+  drawn.shell.replies(TURN_ON, turnOn);
+  await screen.findByText(SCAN_LINE);
+  await userEvent.type(screen.getByRole('textbox', { name: 'Code from the app' }), '421337{Enter}');
+  return drawn;
+}
 
 /**
  * Shows Set up authenticator, on a stand-in whose asks for the session answer `sessions`, turns
  * the app on with a code, and waits until the recovery codes show.
  */
-async function codesShown(sessions: SessionReply[] = [owingTheSetup, signedIn]) {
-  const drawn = await setupShown([setupStarted], sessions);
-  drawn.shell.replies(TURN_ON, { kind: 'success', status: 200, body: { recovery_codes: CODES } });
-  await screen.findByText(SCAN_LINE);
-  await userEvent.type(screen.getByRole('textbox', { name: 'Code from the app' }), '421337{Enter}');
+async function codesShown(sessions?: SessionReply[]) {
+  const drawn = await turnOnSent(turnedOn, sessions);
   await screen.findByRole('heading', { name: SAVE });
   return drawn;
 }
@@ -175,6 +190,17 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_list_of_the_codes_gives_n
   ] as const) {
     expect(copyAndCut(selected), what).toEqual({ copy: true, cut: true });
   }
+});
+
+test('sign_in_046_a_selection_of_the_list_of_the_codes_gives_no_copy_and_no_cut_from_the_drawing_that_shows_it', async () => {
+  const { shell } = await turnOnSent({ kind: 'waits' });
+
+  const canceled = await copyAndCutAsDrawn(
+    () => screen.queryByRole('list'),
+    () => shell.answerWaiting(TURN_ON, turnedOn),
+  );
+
+  expect(canceled).toEqual({ copy: true, cut: true });
 });
 
 test('sign_in_046_a_selection_of_the_heading_alone_or_of_the_line_alone_is_not_canceled', async () => {

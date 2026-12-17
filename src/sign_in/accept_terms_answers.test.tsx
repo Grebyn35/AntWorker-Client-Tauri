@@ -12,10 +12,12 @@ import {
   REFERENCE,
   readLink,
   refusal,
+  SIGN_OUT,
   signOutLink,
   TERMS_LINE,
   termsRead,
   termsShown,
+  UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
 
@@ -58,7 +60,7 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(1);
   expect(shell.inputsOf('open_terms')).toEqual([]);
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toEqual([]);
+  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
 });
 
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
@@ -160,6 +162,12 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   moveClock(1);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(acceptButton().hasAttribute('disabled')).toBe(false);
+
+  await person.click(acceptButton());
+  await act(async () => shell.answerWaiting(ACCEPT_TERMS, UNAVAILABLE));
+  expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(2);
   expect(screen.queryByRole('status')).toBeNull();
   expect(acceptButton().hasAttribute('disabled')).toBe(false);
 });

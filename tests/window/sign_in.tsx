@@ -1,11 +1,14 @@
 // What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator,
-// Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the region of the
-// toasts, on a stand-in for the shell, the answers of the API that they take, the lines and the
-// controls of the screens that tests of more than one file read, how a person fills the sign-in's
-// form in, and a copy and a cut of a selection of the page.
+// Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
+// region of the toasts, on a stand-in for the shell, the operations that they send and the answers
+// of the API that they take, the lines and the controls of the screens that tests of more than one
+// file read, how a person fills the sign-in's form in, types into six code boxes, and types into a
+// field and then presses a button, and a copy and a cut of a selection of the page, also in the
+// turn in which the page draws what the selection holds.
 
-import { createEvent, fireEvent, screen } from '@testing-library/dom';
-import type userEvent from '@testing-library/user-event';
+import { createEvent, fireEvent, screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
 import { answerWith, Toasts } from '../../src/shell';
 import {
   AcceptTerms,
@@ -66,14 +69,25 @@ export const refusal = (status: number, code: string, more: Partial<Refusal> = {
   ...more,
 });
 
+/**
+ * A refusal of 503 of `request.unavailable`, a code other than `request.rate_limited`, which holds
+ * a `Retry-After` of 720 seconds, as a test of a button's wait gives it: the stand-in checks that
+ * the copy documents it for the operation that it answers.
+ */
+export const UNAVAILABLE = refusal(503, 'request.unavailable', { retry_after: 720 });
+
 /** The first 6 characters of the stand-in's trace ID, as a toast quotes them. */
 export const REFERENCE = TRACE_ID.slice(0, 6);
 
 /** The line under the heading that Sign in shows after a session that ended. */
 export const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
 
-/** The link `Sign out` of Verify your email, Set up authenticator and Accept terms. */
+/**
+ * The link `Sign out` of Verify your email, Set up authenticator and Accept terms, and the
+ * operation that it sends.
+ */
 export const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
+export const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
 /**
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
@@ -160,6 +174,9 @@ export const setupStarted: Extract<Reply, { kind: 'success' }> = {
 export const SCAN_LINE =
   'Sign-in here needs an authenticator app. Scan the code with your app, then enter the 6-digit code it shows.';
 
+/** The heading of the recovery codes, which show once the app is turned on. */
+export const SAVE = 'Save your recovery codes';
+
 /** The line of a setup that ran out. */
 export const RAN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
 
@@ -244,6 +261,35 @@ export function copyAndCut(selected: Range): Canceled {
   return { copy: copy.defaultPrevented, cut: cut.defaultPrevented };
 }
 
+/**
+ * Calls `show`, which has the page draw what `drawn` finds, and copies and cuts a selection of what
+ * `drawn` finds, as {@link copyAndCut} does, at the first change of the page after which it finds
+ * an element, which an observer of the page's changes hears in the turn of the event loop in which
+ * React drew it: before a passive effect of that drawing that React runs in a later turn. Gives
+ * whether each was canceled.
+ */
+export async function copyAndCutAsDrawn(drawn: () => Element | null, show: () => void): Promise<Canceled> {
+  let canceled: Canceled | null = null;
+  const changes = new MutationObserver(() => {
+    const element = drawn();
+    if (canceled === null && element !== null) {
+      canceled = copyAndCut(rangeOf(element));
+    }
+  });
+  changes.observe(document.body, { childList: true, subtree: true });
+  try {
+    show();
+    return await waitFor(() => {
+      if (canceled === null) {
+        throw new Error('the page drew nothing that the test finds');
+      }
+      return canceled;
+    });
+  } finally {
+    changes.disconnect();
+  }
+}
+
 /** A range of the page that holds what `node` holds, or `node` itself where `whole` is given. */
 export function rangeOf(node: Node, whole?: 'whole'): Range {
   const range = document.createRange();
@@ -253,6 +299,33 @@ export function rangeOf(node: Node, whole?: 'whole'): Range {
     range.selectNode(node);
   }
   return range;
+}
+
+/**
+ * Types seven characters into the input of six code boxes that `boxes` gives, and fails unless the
+ * input holds the first six, each of which a box shows, and no box shows the seventh.
+ */
+export async function expectSixBoxes(boxes: () => HTMLInputElement): Promise<void> {
+  await userEvent.type(boxes(), '1234567');
+
+  expect(boxes().value).toBe('123456');
+  for (const typed of ['1', '2', '3', '4', '5', '6']) {
+    expect(screen.getByText(typed)).toBeDefined();
+  }
+  expect(screen.queryByText('7')).toBeNull();
+}
+
+/**
+ * Types `typed` into `field`, and presses the button that `button` gives, which takes focus from
+ * the field: a test that then reads where focus goes reads a move of it.
+ */
+export async function typeAndPress(
+  field: HTMLInputElement,
+  typed: string,
+  button: () => HTMLElement,
+): Promise<void> {
+  await userEvent.type(field, typed);
+  await userEvent.click(button());
 }
 
 /** The field of the email address. */

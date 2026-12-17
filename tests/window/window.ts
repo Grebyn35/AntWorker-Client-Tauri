@@ -1,10 +1,15 @@
 // The window's composition file, `src/main.ts`, started in a window test, as the app's page
-// starts it.
+// starts it, and the window that it drew, taken away.
 
 import { waitFor } from '@testing-library/dom';
+import { act } from 'react';
+import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
 import type { StandInShell } from './shell';
+
+/** The roots that the window's composition file drew the window in, since `undrawTheWindow` last took it away. */
+const roots: Root[] = [];
 
 /**
  * The bound of a test that imports the window's composition file within the test, which so reads
@@ -25,9 +30,42 @@ export async function startTheWindow(): Promise<typeof formatDate> {
   app.id = 'app';
   document.body.replaceChildren(app);
   vi.resetModules();
-  await import('../../src/main');
+  // The composition file keeps the root that it draws the window in to itself, so the test keeps
+  // each root that the file makes, which `undrawTheWindow` unmounts.
+  vi.doMock('react-dom/client', async (original) => {
+    const client = await original<typeof import('react-dom/client')>();
+    return {
+      ...client,
+      createRoot: (...made: Parameters<typeof client.createRoot>): Root => {
+        const root = client.createRoot(...made);
+        roots.push(root);
+        return root;
+      },
+    };
+  });
+  try {
+    await import('../../src/main');
+  } finally {
+    vi.doUnmock('react-dom/client');
+  }
   const components = await import('../../src/components');
   return components.formatDate;
+}
+
+/**
+ * Takes away, in `act`, each window that `startTheWindow` drew since this last ran, so that what
+ * it ends as it goes, such as a listener of a message of the shell, or a timer of the code boxes,
+ * which reads the page, ends while the test's page and its stand-in for the shell are there:
+ * `removeStandInShell` calls this before it takes the stand-in away.
+ */
+export function undrawTheWindow(): void {
+  if (roots.length > 0) {
+    act(() => {
+      for (const root of roots.splice(0)) {
+        root.unmount();
+      }
+    });
+  }
 }
 
 /**

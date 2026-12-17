@@ -24,7 +24,7 @@ import {
   WRONG_RECOVERY,
 } from '../../tests/window/proof';
 import { removeStandInShell } from '../../tests/window/shell';
-import { PASSWORD, REFERENCE, refusal } from '../../tests/window/sign_in';
+import { PASSWORD, REFERENCE, refusal, typeAndPress, UNAVAILABLE } from '../../tests/window/sign_in';
 
 afterEach(() => {
   undraw();
@@ -41,19 +41,10 @@ function expectAboveTheButtons(line: HTMLElement): void {
   expect(buttons?.previousElementSibling?.lastElementChild?.contains(line)).toBe(true);
 }
 
-/**
- * Types `typed` into `field`, and presses `Continue`, which takes focus from the field: a test of
- * where focus goes after the answer then reads a move.
- */
-async function typeAndContinue(field: HTMLInputElement, typed: string): Promise<void> {
-  await userEvent.type(field, typed);
-  await userEvent.click(continueButton());
-}
-
 test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_under_it_and_takes_focus', async () => {
   const { root } = await proofAsked([refusal(403, 'auth.wrong_password')]);
 
-  await typeAndContinue(passwordOf(), PASSWORD);
+  await typeAndPress(passwordOf(), PASSWORD, continueButton);
 
   const line = await within(dialog()).findByRole('alert');
   expect(line.textContent).toBe(WRONG_PASSWORD);
@@ -77,7 +68,7 @@ test('sign_in_027_a_field_error_of_the_password_says_enter_your_password', async
 test('sign_in_027_a_wrong_code_of_the_app_empties_and_marks_the_boxes_and_says_so_and_the_password_keeps_what_was_typed', async () => {
   const { root } = await codeAsked([refusal(403, 'auth.wrong_second_factor')]);
 
-  await typeAndContinue(codeBoxes(), CODE);
+  await typeAndPress(codeBoxes(), CODE, continueButton);
 
   expect((await within(dialog()).findByRole('alert')).textContent).toBe(WRONG_CODE);
   expect(codeBoxes().value).toBe('');
@@ -96,7 +87,7 @@ test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
 
   for (let tried = 0; tried < 2; tried += 1) {
-    await typeAndContinue(recoveryField(), RECOVERY);
+    await typeAndPress(recoveryField(), RECOVERY, continueButton);
     await waitFor(() => expect(recoveryField().value).toBe(''));
     expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_RECOVERY);
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
@@ -177,6 +168,13 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(codeBoxes().disabled).toBe(false);
   await person.type(passwordOf(), `${PASSWORD}{Enter}`);
   expect(shell.requestsOf(PROVE)).toHaveLength(3);
+
+  await act(async () => shell.answerWaiting(PROVE, UNAVAILABLE));
+  expect(within(dialog()).queryByRole('status')).toBeNull();
+  expect(passwordOf().value).toBe(PASSWORD);
+  expect(continueButton().hasAttribute('disabled')).toBe(false);
+  await person.click(continueButton());
+  expect(shell.requestsOf(PROVE)).toHaveLength(4);
   // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus
   // leaves for the next frame as the dialog goes, which the next test would meet otherwise.
   await act(async () => shell.answerWaiting(PROVE, PROVED));

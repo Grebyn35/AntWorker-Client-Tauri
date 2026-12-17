@@ -32,7 +32,7 @@ import {
   WRONG_CODE,
 } from '../../tests/window/proof';
 import { type Reply, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-import { PASSWORD, refusal, signedInShown, signInShown } from '../../tests/window/sign_in';
+import { expectSixBoxes, PASSWORD, refusal, signedInShown, signInShown } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
 
@@ -187,12 +187,10 @@ test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the
   await expectAccessible(root);
 });
 
-test('sign_in_026_the_code_boxes_are_six_and_take_no_seventh_character', async () => {
+test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () => {
   await codeAsked([{ kind: 'waits' }]);
 
-  await userEvent.keyboard(`${CODE}7`);
-
-  expect(codeBoxes().value).toBe(CODE);
+  await expectSixBoxes(codeBoxes);
 });
 
 test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {

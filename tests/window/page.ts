@@ -1,6 +1,7 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
-// check that each drawn state passes (UI-11), how a test walks the page by its keys and finds the
-// tooltip and the toast that show, and the person whose clock the test moves (TEST-05).
+// check that each drawn state passes (UI-11), how a test reads still bars, walks the page by its
+// keys and finds the tooltip and the toast that show, and the person whose clock the test moves
+// (TEST-05).
 //
 // In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
 // Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
@@ -79,6 +80,19 @@ export async function expectAccessible(element: Element): Promise<void> {
     expect(results.violations).toEqual([]);
   } finally {
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', acts);
+  }
+}
+
+/**
+ * Fails unless `root` shows still bars, which a test finds by the classes that the components'
+ * `Skeleton` gives them (TEST-06): `skeleton` on each bar, and `skeleton--none` on one that stands
+ * still.
+ */
+export function expectStillBars(root: Element): void {
+  const bars = root.querySelectorAll('.skeleton');
+  expect(bars.length).toBeGreaterThan(0);
+  for (const bar of bars) {
+    expect(bar.classList.contains('skeleton--none')).toBe(true);
   }
 }
 

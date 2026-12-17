@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, toastOf } from '../../tests/window/page';
+import { expectAccessible, expectStillBars, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   acceptButton,
   READ_TERMS,
   readLink,
   refusal,
+  SIGN_OUT,
   signedInShown,
   signOutLink,
   TERMS_LINE,
@@ -31,15 +32,6 @@ const accepted = {
   id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
 } as const;
 
-/** Fails unless `root` shows still bars, by the classes that the components' `Skeleton` gives them (TEST-06). */
-function expectStillBars(root: HTMLElement): void {
-  const bars = root.querySelectorAll('.skeleton');
-  expect(bars.length).toBeGreaterThan(0);
-  for (const bar of bars) {
-    expect(bar.classList.contains('skeleton--none')).toBe(true);
-  }
-}
-
 test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const { shell, root } = await termsShown([{ kind: 'waits' }]);
 
@@ -48,7 +40,7 @@ test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhi
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   await userEvent.click(signOutLink());
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toEqual([]);
+  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
 });
 
@@ -171,7 +163,7 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_noth
 
 test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async () => {
   const { shell } = await termsShown();
-  shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
+  shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText(TERMS_LINE);
 
   await userEvent.click(signOutLink());
@@ -180,20 +172,18 @@ test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async (
   await userEvent.click(readLink());
 
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toHaveLength(1);
+  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   expect(readLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf('POST /v1/users/me/terms/accept')).toEqual([]);
   expect(shell.inputsOf('open_terms')).toEqual([]);
-  await act(async () =>
-    shell.answerWaiting('DELETE /v1/users/me/sessions/current', { kind: 'success', status: 204, body: null }),
-  );
+  await act(async () => shell.answerWaiting(SIGN_OUT, { kind: 'success', status: 204, body: null }));
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_waits', async () => {
   const { shell } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
-  shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
+  shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText("Couldn't read the terms");
 
   await userEvent.click(signOutLink());
@@ -206,7 +196,7 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_aga
 
 test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {
   const { shell } = await termsShown();
-  shell.replies('DELETE /v1/users/me/sessions/current', refusal(500, 'request.internal_error'), {
+  shell.replies(SIGN_OUT, refusal(500, 'request.internal_error'), {
     kind: 'waits',
   });
   await screen.findByText(TERMS_LINE);
@@ -216,6 +206,6 @@ test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_nam
   expect(await waitFor(() => toastOf("Couldn't sign out"))).toBeDefined();
   await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).toBeNull());
   await userEvent.click(signOutLink());
-  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toHaveLength(2);
+  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(2);
   expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
 });

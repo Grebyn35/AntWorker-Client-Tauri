@@ -78,10 +78,15 @@ afterEach(async () => {
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05). A toast that closes stays in the
   // queue while it leaves, for the queue's `DEFAULT_EXIT_DURATION`, which the clock moves past.
+  // The region of the toasts calls the queue's `pauseAll` as the pointer or focus comes into it,
+  // which holds the time of each toast, and `resumeAll` as it leaves: a test that ended with either
+  // in the region took the region away above, and left the hold, which the queue's `resumeAll`
+  // ends here.
   vi.useFakeTimers();
   act(() => {
     toast.clear();
     vi.advanceTimersByTime(DEFAULT_EXIT_DURATION);
+    toast.resumeAll();
   });
   vi.useRealTimers();
   expect(toast.getQueue().visibleToasts).toEqual([]);

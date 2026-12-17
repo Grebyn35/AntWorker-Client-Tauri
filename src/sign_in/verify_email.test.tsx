@@ -5,7 +5,17 @@ import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
-import { REFERENCE, refusal, SIGNED_OUT, signOutLink, verifyShown } from '../../tests/window/sign_in';
+import {
+  expectSixBoxes,
+  REFERENCE,
+  refusal,
+  SIGN_OUT,
+  SIGNED_OUT,
+  signOutLink,
+  typeAndPress,
+  UNAVAILABLE,
+  verifyShown,
+} from '../../tests/window/sign_in';
 import { aSession, OWES_THE_PROOF, owingTheProof, signedIn, USER } from '../../tests/window/start';
 
 afterEach(() => {
@@ -15,8 +25,6 @@ afterEach(() => {
 
 const CONFIRM = 'POST /v1/users/me/email/verification/confirm';
 const SEND = 'POST /v1/users/me/email/verification';
-const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
-
 /** The line under the heading until the screen has sent a code, of the session's `email_to_verify`. */
 const SEND_LINE = 'Send a 6-digit code to owner@example.com, then enter it here. A code lasts 10 minutes.';
 
@@ -70,13 +78,7 @@ test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sig
 test('sign_in_015_the_six_boxes_take_six_characters_and_no_seventh', async () => {
   await verifyShown();
 
-  await userEvent.type(codeBoxes(), '1234567');
-
-  expect(codeBoxes().value).toBe('123456');
-  for (const typed of ['1', '2', '3', '4', '5', '6']) {
-    expect(screen.getByText(typed)).toBeDefined();
-  }
-  expect(screen.queryByText('7')).toBeNull();
+  await expectSixBoxes(() => codeBoxes());
 });
 
 test('sign_in_016_verify_and_enter_send_the_code_as_it_was_typed', async () => {
@@ -134,7 +136,7 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
   );
 
   for (const _ of [1, 2]) {
-    await userEvent.keyboard(`${CODE}{Enter}`);
+    await typeAndPress(codeBoxes(), CODE, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG);
     expect(codeBoxes().value).toBe('');
     expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
@@ -148,7 +150,7 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
   const { shell, root } = await verifyShown();
   shell.replies(CONFIRM, refusal(422, 'auth.code_expired'));
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await typeAndPress(codeBoxes(), CODE, verifyButton);
 
   expect((await screen.findByRole('alert')).textContent).toBe(EXPIRED);
   expect(codeBoxes().value).toBe('');
@@ -231,6 +233,10 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   expect(screen.queryByRole('status')).toBeNull();
   await person.click(verifyButton());
   expect(shell.requestsOf(CONFIRM)).toHaveLength(2);
+
+  await act(async () => shell.answerWaiting(CONFIRM, UNAVAILABLE));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(verifyButton().hasAttribute('disabled')).toBe(false);
 });
 
 test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alone_waits_until_then', async () => {
@@ -258,6 +264,10 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   expect(screen.queryByRole('status')).toBeNull();
   await person.click(sendButton());
   expect(shell.requestsOf(SEND)).toHaveLength(2);
+
+  await act(async () => shell.answerWaiting(SEND, UNAVAILABLE));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(sendButton().hasAttribute('disabled')).toBe(false);
 });
 
 test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_again_and_says_nothing', async () => {

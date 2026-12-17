@@ -10,6 +10,7 @@ import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
+import { undrawTheWindow } from './window';
 
 /** A command that the window sent. */
 export interface Sent {
@@ -445,10 +446,12 @@ export function startOnStandIn(
 }
 
 /**
- * Takes the stand-in away, after a test. Throws where the window sent a command that its grants
- * don't name, since the stand-in was made.
+ * Takes the stand-in away, after a test, once it has taken away the window that the test started
+ * on it (`undrawTheWindow`). Throws where the window sent a command that its grants don't name,
+ * since the stand-in was made.
  */
 export function removeStandInShell(): void {
+  undrawTheWindow();
   clearMocks();
   const sent = ungranted;
   ungranted = [];

@@ -25,6 +25,7 @@ import {
   signInAs,
   signInShown,
   twoStepShown,
+  UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
 
@@ -101,7 +102,7 @@ test('sign_in_002_the_password_field_gives_no_copy_and_no_cut_whether_it_shows_t
   }
 });
 
-test('sign_in_003_sign_in_sends_the_email_and_the_password_as_typed_by_a_press_and_by_enter', async () => {
+test('sign_in_003_sign_in_sends_the_email_as_its_field_holds_it_and_the_password_as_typed_by_a_press_and_by_enter', async () => {
   const { shell } = await signInShown();
   shell.replies('POST /v1/sessions', { kind: 'waits' });
 
@@ -115,6 +116,14 @@ test('sign_in_003_sign_in_sends_the_email_and_the_password_as_typed_by_a_press_a
   await userEvent.type(emailField(), EMAIL);
   await userEvent.type(passwordField(), `${PASSWORD}{Enter}`);
   expect(second.shell.requestsOf('POST /v1/sessions')).toEqual([
+    { operation: 'POST /v1/sessions', body: { email: EMAIL, password: PASSWORD } },
+  ]);
+
+  const third = await signInShown();
+  third.shell.replies('POST /v1/sessions', { kind: 'waits' });
+  await userEvent.type(emailField(), `  ${EMAIL} `);
+  await userEvent.type(passwordField(), `${PASSWORD}{Enter}`);
+  expect(third.shell.requestsOf('POST /v1/sessions')).toEqual([
     { operation: 'POST /v1/sessions', body: { email: EMAIL, password: PASSWORD } },
   ]);
 });
@@ -267,6 +276,11 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   expect(screen.queryByRole('status')).toBeNull();
   await person.click(button);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(2);
+
+  await act(async () => shell.answerWaiting('POST /v1/sessions', UNAVAILABLE));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(button.hasAttribute('disabled')).toBe(false);
+  expect(passwordField().value).toBe(PASSWORD);
 });
 
 test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_its_trace_reference', async () => {

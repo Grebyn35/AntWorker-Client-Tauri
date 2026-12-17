@@ -10,10 +10,13 @@ import {
   created,
   EMAIL,
   emailField,
+  expectSixBoxes,
   passwordField,
   REFERENCE,
   refusal,
   twoStepShown,
+  typeAndPress,
+  UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
 
@@ -38,6 +41,8 @@ function codeBoxes(): HTMLInputElement {
   return input;
 }
 
+const verifyButton = () => screen.getByRole('button', { name: 'Verify' });
+
 /** The field of a recovery code. */
 function recoveryField(): HTMLInputElement {
   const input = screen.getByRole('textbox', { name: 'Recovery code' });
@@ -52,7 +57,7 @@ test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and
 
   expect(screen.getByText(APP_LINE)).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
-  expect(screen.getByRole('button', { name: 'Verify' })).toBeDefined();
+  expect(verifyButton()).toBeDefined();
   expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeDefined();
   await expectAccessible(root);
@@ -61,13 +66,7 @@ test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and
 test('sign_in_008_the_six_boxes_take_six_characters_and_no_seventh', async () => {
   await twoStepShown(userEvent);
 
-  await userEvent.type(codeBoxes(), '1234567');
-
-  expect(codeBoxes().value).toBe('123456');
-  for (const typed of ['1', '2', '3', '4', '5', '6']) {
-    expect(screen.getByText(typed)).toBeDefined();
-  }
-  expect(screen.queryByText('7')).toBeNull();
+  await expectSixBoxes(codeBoxes);
 });
 
 test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_app_s_code_and_focus_follows', async () => {
@@ -98,7 +97,7 @@ test('sign_in_010_verify_sends_the_challenge_with_the_app_s_code_or_with_a_recov
   shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
 
   await userEvent.keyboard(APP_CODE);
-  await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  await userEvent.click(verifyButton());
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toEqual([
     { operation: 'POST /v1/sessions/second-factor', body: { challenge: CHALLENGE, code: APP_CODE } },
   ]);
@@ -120,7 +119,7 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
 
   await userEvent.keyboard(APP_CODE);
-  const verify = screen.getByRole('button', { name: 'Verify' });
+  const verify = verifyButton();
   await userEvent.click(verify);
   await userEvent.click(verify);
   await userEvent.keyboard('{Enter}');
@@ -139,7 +138,7 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   await userEvent.type(recoveryField(), `${RECOVERY_CODE}{Enter}`);
   await userEvent.keyboard('{Enter}');
 
-  expect(screen.getByRole('button', { name: 'Verify' }).getAttribute('aria-disabled')).toBe('true');
+  expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
   expect(recoveryField().disabled).toBe(true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
 });
@@ -190,7 +189,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   );
 
   for (const _ of [1, 2]) {
-    await userEvent.keyboard(`${APP_CODE}{Enter}`);
+    await typeAndPress(codeBoxes(), APP_CODE, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(
       'That code is not right. Enter the one your app shows now.',
     );
@@ -226,7 +225,7 @@ test('sign_in_012_a_wrong_recovery_code_says_so_beside_its_field', async () => {
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
 
   for (const _ of [1, 2]) {
-    await userEvent.type(recoveryField(), `${RECOVERY_CODE}{Enter}`);
+    await typeAndPress(recoveryField(), RECOVERY_CODE, verifyButton);
     expect((await screen.findByRole('alert')).textContent).toBe(
       'That code is not right, or it was used before. Enter another of your recovery codes.',
     );
@@ -248,7 +247,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
       refusal(429, 'request.rate_limited', { retry_after: 90 }),
     ),
   );
-  const verify = screen.getByRole('button', { name: 'Verify' });
+  const verify = verifyButton();
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 2 minutes.');
   expect(verify.hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
@@ -258,6 +257,12 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   await person.type(codeBoxes(), `${APP_CODE}{Enter}`);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   moveClock(1);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(verify.hasAttribute('disabled')).toBe(false);
+
+  await person.click(verify);
+  await act(async () => shell.answerWaiting('POST /v1/sessions/second-factor', UNAVAILABLE));
+  expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
   expect(screen.queryByRole('status')).toBeNull();
   expect(verify.hasAttribute('disabled')).toBe(false);
 });
@@ -278,12 +283,12 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
   ).toBeDefined();
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  await userEvent.click(verifyButton());
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(2);
   expect(screen.queryByText(/That code is not right/)).toBeNull();
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
 
-  await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
   expect(codeBoxes().value).toBe(APP_CODE);
 });

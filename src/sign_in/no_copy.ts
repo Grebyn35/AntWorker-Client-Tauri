@@ -1,15 +1,18 @@
 // The guard of a secret that a screen shows, which cancels the page's copy of it, so that the
 // button that offers it copies it (SIGN_IN-046, ADR-0044).
 
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useLayoutEffect } from 'react';
 
 /**
  * Cancels each `copy` and each `cut` event of the document of the element of `guarded`, while the
  * element is drawn, where a range of the document's selection intersects the element. The listener
  * is the document's, in its capture, so it hears the event whatever element of the page it goes to.
+ * It listens from the commit that draws the element, in a layout effect, so that a copy that comes
+ * once the element shows finds it: React can run a passive effect in a later turn of the event loop
+ * than that commit.
  */
 export function useNoCopy(guarded: RefObject<Element | null>): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const page = guarded.current?.ownerDocument;
     if (page === undefined) {
       return undefined;

@@ -1,14 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
+import { SIGN_OUT } from '../../tests/window/sign_in';
 import { answerWith, send } from './index';
 
 afterEach(removeStandInShell);
 
 /** An operation for which the copy of the contract documents `request.reauthentication_required` with the status 403. */
 const OTHERS = 'DELETE /v1/users/me/sessions/others';
-
-/** An operation for which the copy documents no refusal of `request.reauthentication_required`. */
-const CURRENT = 'DELETE /v1/users/me/sessions/current';
 
 /** The refusal that asks for a proof of who the person is, of the status that the copy documents it with. */
 const PROOF = { kind: 'refusal', status: 403, code: 'request.reauthentication_required' } as const;
@@ -93,14 +91,14 @@ test('shell_067_a_refusal_of_the_proof_that_the_copy_doesnt_document_for_the_ope
   // bridge asks for no proof of a refusal that the copy doesn't document.
   const shell = shellTakingLines();
   const undocumented = { ...PROOF, checked: false } as const;
-  shell.replies(CURRENT, undocumented, ENDED);
+  shell.replies(SIGN_OUT, undocumented, ENDED);
   shell.replies(OTHERS, { ...undocumented, status: 400 }, ENDED);
   const asked = answering(true);
 
-  await expect(send({ operation: CURRENT })).rejects.toMatchObject({ kind: 'refusal', status: 403 });
+  await expect(send({ operation: SIGN_OUT })).rejects.toMatchObject({ kind: 'refusal', status: 403 });
   await expect(send({ operation: OTHERS })).rejects.toMatchObject({ kind: 'refusal', status: 400 });
   expect(asked.count).toBe(0);
-  expect(shell.requestsOf(CURRENT)).toHaveLength(1);
+  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(shell.requestsOf(OTHERS)).toHaveLength(1);
 });
 

@@ -11,19 +11,19 @@ import {
   REFERENCE,
   refusal,
   SCAN_LINE,
+  SIGN_OUT,
   START_SETUP,
   setupShown,
   setupStarted,
   signOutLink,
   TURN_ON,
+  UNAVAILABLE,
 } from '../../tests/window/sign_in';
 
 afterEach(() => {
   undraw();
   removeStandInShell();
 });
-
-const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
 /** The line of a start that was given up in Confirm it's you. */
 const GAVE_UP = "Confirm it's you to get a code to scan.";
@@ -87,7 +87,6 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   await act(async () =>
     shell.answerWaiting(START_SETUP, refusal(429, 'request.rate_limited', { retry_after: 720 })),
   );
-  shell.replies(START_SETUP, anotherSetup);
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expect(startAgainButton().nextElementSibling).toBe(screen.getByRole('status'));
@@ -99,6 +98,10 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   expect(screen.queryByRole('status')).toBeNull();
   await person.click(startAgainButton());
   expect(shell.requestsOf(START_SETUP)).toHaveLength(3);
+
+  await act(async () => shell.answerWaiting(START_SETUP, UNAVAILABLE));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(startAgainButton().hasAttribute('disabled')).toBe(false);
 });
 
 test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_and_an_answered_one_says_nothing', async () => {
