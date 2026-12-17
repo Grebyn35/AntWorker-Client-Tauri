@@ -44,7 +44,7 @@ function expectAboveTheButtons(line: HTMLElement): void {
 }
 
 test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_under_it_and_takes_focus', async () => {
-  const { root } = await proofAsked([refusal(403, 'auth.wrong_password')]);
+  await proofAsked([refusal(403, 'auth.wrong_password')]);
 
   await typeAndPress(passwordOf(), PASSWORD, continueButton);
 
@@ -53,32 +53,37 @@ test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_un
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(passwordOf().value).toBe(PASSWORD);
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
-  await expectAccessible(root);
+  await expectAccessible(dialog());
 });
 
-test('sign_in_027_a_field_error_of_the_password_says_enter_your_password', async () => {
-  await proofAsked([
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/password', code: 'required' }] }),
-  ]);
+test('sign_in_027_a_field_error_of_the_password_says_enter_your_password_and_the_password_keeps_what_was_typed', async () => {
+  const invalid = (code: string) =>
+    refusal(400, 'request.invalid_fields', { errors: [{ field: '/password', code }] });
+  await proofAsked([invalid('required'), invalid('too_long')]);
 
-  await proveWith('');
+  for (const typed of ['', PASSWORD]) {
+    await proveWith(typed);
 
-  expect((await within(dialog()).findByRole('alert')).textContent).toBe('Enter your password.');
-  expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(within(dialog()).getByRole('alert').textContent).toBe('Enter your password.'));
+    expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
+    expect(passwordOf().value).toBe(typed);
+  }
 });
 
-test('sign_in_027_a_wrong_code_of_the_app_empties_and_marks_the_boxes_and_says_so_and_the_password_keeps_what_was_typed', async () => {
-  const { root } = await codeAsked([refusal(403, 'auth.wrong_second_factor')]);
+test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_the_boxes_and_says_so_and_the_password_keeps_what_was_typed', async () => {
+  const invalid = refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'format' }] });
+  await codeAsked([refusal(403, 'auth.wrong_second_factor'), invalid]);
 
-  await typeAndPress(codeBoxes(), CODE, continueButton);
-
-  expect((await within(dialog()).findByRole('alert')).textContent).toBe(WRONG_CODE);
-  expect(codeBoxes().value).toBe('');
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-  expect(passwordOf().value).toBe(PASSWORD);
-  expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
-  await expectAccessible(root);
+  for (let tried = 0; tried < 2; tried += 1) {
+    await typeAndPress(codeBoxes(), CODE, continueButton);
+    await waitFor(() => expect(codeBoxes().value).toBe(''));
+    expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_CODE);
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+    expect(passwordOf().value).toBe(PASSWORD);
+    expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  }
+  await expectAccessible(dialog());
 });
 
 test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its_field_and_says_so', async () => {
@@ -95,6 +100,7 @@ test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   }
+  await expectAccessible(dialog());
 });
 
 test('sign_in_027_a_wrong_code_where_no_field_of_a_code_showed_shows_the_boxes_marked', async () => {
@@ -124,18 +130,25 @@ test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_foc
 });
 
 test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away', async () => {
-  await proofAsked([refusal(403, 'auth.wrong_password'), { kind: 'waits' }]);
-  await proveWith();
-  await within(dialog()).findByRole('alert');
+  for (const [shown, field, typed] of [
+    [() => proofAsked([refusal(403, 'auth.wrong_password'), { kind: 'waits' }]), passwordOf, PASSWORD],
+    [() => codeAsked([refusal(403, 'auth.wrong_second_factor'), { kind: 'waits' }]), codeBoxes, CODE],
+  ] as const) {
+    await shown();
+    await userEvent.type(field(), `${typed}{Enter}`);
+    await within(dialog()).findByRole('alert');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
 
-  await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Enter}');
 
-  expect(within(dialog()).queryByRole('alert')).toBeNull();
-  expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    expect(field().getAttribute('aria-invalid')).not.toBe('true');
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_the_fields_and_continue_wait_until_then', async () => {
-  const { shell, root } = await codeAsked([{ kind: 'waits' }]);
+  const { shell } = await codeAsked([{ kind: 'waits' }]);
   const person = personWithClock();
 
   await person.keyboard(`${CODE}{Enter}`);
@@ -152,10 +165,10 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
   expect(continueButton().hasAttribute('disabled')).toBe(true);
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
-  await expectAccessible(root);
+  await expectAccessible(dialog());
   await person.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   expect(recoveryField().disabled).toBe(true);
-  await expectAccessible(root);
+  await expectAccessible(dialog());
 
   moveClock(719_000);
   expect(within(dialog()).getByRole('status').textContent).toBe(
@@ -185,7 +198,7 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
 });
 
 test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_reference_and_the_dialog_keeps_what_was_typed', async () => {
-  const { root } = await proofAsked([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
+  await proofAsked([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
 
   await proveWith();
 
@@ -194,7 +207,7 @@ test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_refe
   expectAboveTheButtons(line);
   expect(within(dialog()).getByRole('button', { name: 'Copy reference' })).toBeDefined();
   expect(passwordOf().value).toBe(PASSWORD);
-  await expectAccessible(root);
+  await expectAccessible(dialog());
 
   await userEvent.keyboard('{Enter}');
   expect(within(dialog()).queryByRole('alert')).toBeNull();

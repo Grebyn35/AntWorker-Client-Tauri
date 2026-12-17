@@ -121,7 +121,7 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     [codeBoxes, CODE, null, 'Use a recovery code'],
     [recoveryField, RECOVERY, 'Use a recovery code', 'Use the authenticator app'],
   ] as const) {
-    const { shell, root } = await codeAsked([{ kind: 'waits' }]);
+    const { shell } = await codeAsked([{ kind: 'waits' }]);
     if (shownBy !== null) {
       await userEvent.click(within(dialog()).getByRole('link', { name: shownBy }));
     }
@@ -141,7 +141,7 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     expect(within(dialog()).getByRole('link', { name: link }).getAttribute('aria-disabled')).toBe('true');
     expect(cancelButton().hasAttribute('disabled')).toBe(true);
     expect(shell.requestsOf(PROVE)).toHaveLength(2);
-    await expectAccessible(root);
+    await expectAccessible(dialog());
     undrawAndRemoveStandInShell();
   }
 });
@@ -180,13 +180,13 @@ test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async
 });
 
 test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the_password_which_keeps_what_was_typed', async () => {
-  const { root } = await codeAsked([{ kind: 'waits' }]);
+  await codeAsked([{ kind: 'waits' }]);
 
   expect(within(dialog()).queryByText(LINE)).toBeNull();
   expect(passwordOf().value).toBe(PASSWORD);
   expect(within(dialog()).getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
-  await expectAccessible(root);
+  await expectAccessible(dialog());
 });
 
 test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () => {
@@ -196,18 +196,24 @@ test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () =>
 });
 
 test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_again_and_focus_goes_to_the_field_that_shows', async () => {
-  const { root } = await codeAsked([{ kind: 'waits' }]);
+  await codeAsked([{ kind: 'waits' }]);
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
+  expect(within(dialog()).queryByText(APP_LINE)).toBeNull();
   expect(recoveryField().placeholder).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
   expect(within(dialog()).queryByLabelText('Code from your authenticator app')).toBeNull();
+  expect(within(dialog()).getByRole('link', { name: 'Use the authenticator app' })).toBeDefined();
+  expect(within(dialog()).queryByRole('link', { name: 'Use a recovery code' })).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
-  await expectAccessible(root);
+  await expectAccessible(dialog());
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
   expect(within(dialog()).getByText(APP_LINE)).toBeDefined();
+  expect(within(dialog()).queryByText(RECOVERY_LINE)).toBeNull();
   expect(within(dialog()).queryByLabelText('Recovery code')).toBeNull();
+  expect(within(dialog()).getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
+  expect(within(dialog()).queryByRole('link', { name: 'Use the authenticator app' })).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
 });
 

@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectNoBars,
+  expectStillBars,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
 import {
   RAN_OUT,
@@ -39,7 +46,7 @@ const COULDNT_START = "Couldn't start the setup";
 const anotherSetup = setupOf('KRSXG5CTMVRXEZLU');
 
 test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setup_that_it_answered', async () => {
-  const { shell } = await ranOutShown();
+  const { shell, root } = await ranOutShown();
   shell.replies(START_SETUP, { kind: 'waits' });
 
   await userEvent.click(startAgainButton());
@@ -50,6 +57,7 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
+  await expectAccessible(root);
   await act(async () => shell.answerWaiting(START_SETUP, anotherSetup));
 
   expect(await screen.findByText('KRSX G5CT MVRX EZLU')).toBeDefined();
@@ -59,7 +67,7 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
 
 test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await ranOutShown(person);
+  const { shell, root } = await ranOutShown(person);
   shell.replies(START_SETUP, { kind: 'waits' });
 
   await person.click(startAgainButton());
@@ -71,6 +79,7 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   expect(startAgainButton().nextElementSibling).toBe(screen.getByRole('status'));
   expect(startAgainButton().hasAttribute('disabled')).toBe(true);
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
+  await expectAccessible(root);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   moveClock(1);
@@ -106,19 +115,21 @@ test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_a
   expect(screen.queryByText(COULDNT_START)).toBeNull();
 });
 
-test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_beside_sign_out_and_try_again_sends_it_again', async () => {
+test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {
   const { shell, root } = await setupShown([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
 
   const note = await screen.findByRole('alert');
   expect(note.textContent).toBe(
     `${COULDNT_START}Try again. If it keeps failing, quote reference ${REFERENCE}.`,
   );
+  expectNoBars(root);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
   expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
   await expectAccessible(root);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
+  expectStillBars(root);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');

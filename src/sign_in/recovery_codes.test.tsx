@@ -99,7 +99,7 @@ test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it',
 });
 
 test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_moves_on_once_the_read_ends', async () => {
-  const { shell } = await codesShown([owingTheSetup, { kind: 'waits' }]);
+  const { shell, root } = await codesShown([owingTheSetup, { kind: 'waits' }]);
 
   await userEvent.click(savedButton());
   await userEvent.click(savedButton());
@@ -107,6 +107,7 @@ test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_
   await shell.sentTimes('session', 2);
   expect(savedButton().getAttribute('aria-disabled')).toBe('true');
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+  await expectAccessible(root);
   await act(async () => shell.answerSessionWaiting(signedIn));
 
   await waitFor(() => expect(screen.queryByRole('heading', { name: SAVE })).toBeNull());

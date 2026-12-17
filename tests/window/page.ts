@@ -1,7 +1,7 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
-// check that each drawn state passes (UI-11), how a test reads still bars, walks the page by its
-// keys and finds the tooltip and the toast that show, and the person whose clock the test moves
-// (TEST-05).
+// check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
+// walks the page by its keys and finds the tooltip and the toast that show, and the person whose
+// clock the test moves (TEST-05).
 //
 // In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
 // Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
@@ -49,12 +49,29 @@ export function testPage(): TestPage {
  */
 const CHECK_TURNS = 1000;
 
-/** Fails where what `element` holds breaks a rule of the automated accessibility check. */
+/**
+ * Fails where what `element` holds breaks a rule of the automated accessibility check, and where
+ * `element`, or an element that holds it, has `aria-hidden="true"`. Confirm it's you is drawn in
+ * the document's body, outside the element that the test draws in, which React Aria gives
+ * `aria-hidden="true"` while the dialog is open: a test checks a state of the dialog by giving the
+ * dialog, as `expectAccessible(dialog())` does.
+ */
 export async function expectAccessible(element: Element): Promise<void> {
+  if (element.closest('[aria-hidden="true"]') !== null) {
+    throw new Error(
+      'the accessibility check reads no element that aria-hidden hides: give it the open dialog',
+    );
+  }
   // While the check reads the page, a component's own timer may change what it draws, as the code
   // boxes' do after they appear: React asks for no `act` around such a change then.
   const acts: unknown = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+  // The page of a window test lays nothing out, so each element's box is empty: the `overflow:
+  // hidden` that React Aria gives the document's element while a dialog is open would have the
+  // check read each element as off the screen, the labels among them.
+  const root = element.ownerDocument.documentElement;
+  const overflow = root.style.overflow;
+  root.style.overflow = '';
   try {
     // The page of a window test draws no pixels, so the check of contrast has nothing to read.
     const check = axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
@@ -79,9 +96,13 @@ export async function expectAccessible(element: Element): Promise<void> {
     const results = await check;
     expect(results.violations).toEqual([]);
   } finally {
+    root.style.overflow = overflow;
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', acts);
   }
 }
+
+/** What finds a bar of the components' `Skeleton`, as {@link expectStillBars} says. */
+const BAR = '.skeleton';
 
 /**
  * Fails unless `root` shows still bars, which a test finds by the classes that the components'
@@ -89,11 +110,16 @@ export async function expectAccessible(element: Element): Promise<void> {
  * still.
  */
 export function expectStillBars(root: Element): void {
-  const bars = root.querySelectorAll('.skeleton');
+  const bars = root.querySelectorAll(BAR);
   expect(bars.length).toBeGreaterThan(0);
   for (const bar of bars) {
     expect(bar.classList.contains('skeleton--none')).toBe(true);
   }
+}
+
+/** Fails where `root` shows a bar, which a test finds as {@link expectStillBars} does. */
+export function expectNoBars(root: Element): void {
+  expect(root.querySelectorAll(BAR)).toHaveLength(0);
 }
 
 /** Presses Tab until `control` has focus, as a person walks the page, and fails where it hasn't after 10 presses. */
@@ -115,8 +141,8 @@ export function toastOf(title: string): HTMLElement {
 
 /**
  * The words of the tooltip that shows, or `null` where none does. A tooltip of a control in an open
- * dialog stands outside the dialog, where React Aria hides it from a screen reader, as it hides
- * everything outside the dialog, so the tooltip is read whether or not it is hidden so.
+ * dialog stands outside the dialog, where React Aria hides it from a screen reader, so the tooltip
+ * is read whether or not it is hidden so.
  */
 export function tooltip(): string | null {
   return screen.queryByRole('tooltip', { hidden: true })?.textContent ?? null;

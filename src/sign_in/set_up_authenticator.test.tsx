@@ -50,8 +50,8 @@ const KEY = 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP';
 test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const { shell, root } = await setupShown([{ kind: 'waits' }]);
 
-  // The screen's effect sends the start once the heading has drawn: 1 of 150 probes read no
-  // request when the heading showed, and all 150 a turn later.
+  // The screen's effect sends the start once the heading has drawn, which can be in a later turn
+  // of the event loop than the one in which the heading shows.
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]));
   expectStillBars(root);
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -196,7 +196,7 @@ test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_whic
 
 test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await scanShown();
+  const { shell, root } = await scanShown();
   shell.replies(TURN_ON, { kind: 'waits' });
 
   await person.type(setupCodeBoxes(), `${CODE}{Enter}`);
@@ -207,6 +207,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_unti
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expect(turnOnButton().nextElementSibling).toBe(screen.getByRole('status'));
   expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  await expectAccessible(root);
   await person.keyboard('{Enter}');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
   moveClock(719_999);
