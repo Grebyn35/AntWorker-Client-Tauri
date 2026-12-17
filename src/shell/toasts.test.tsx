@@ -37,7 +37,7 @@ test('shell_059_a_refusal_shows_a_toast_that_stays_with_the_trace_reference_and_
   await expectAccessible(screen.getByRole('region'));
 });
 
-test('shell_059_an_answer_that_the_copy_doesnt_document_shows_the_toast_with_no_trace_reference', () => {
+test('shell_059_an_answer_that_the_copy_doesnt_document_shows_the_toast_with_no_trace_reference', async () => {
   personWithClock();
   shown({ kind: 'undocumented' });
 
@@ -46,9 +46,10 @@ test('shell_059_an_answer_that_the_copy_doesnt_document_shows_the_toast_with_no_
   const failed = toastOf(TITLE);
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
+  await expectAccessible(screen.getByRole('region'));
 });
 
-test('shell_059_a_request_answered_as_a_feature_turned_off_says_that_it_is_no_longer_available_and_another_answered_one_shows_nothing', () => {
+test('shell_059_a_request_answered_as_a_feature_turned_off_says_that_it_is_no_longer_available_and_another_answered_one_shows_nothing', async () => {
   personWithClock();
   shown({ kind: 'answered', code: 'request.unauthenticated' });
   // The region shows only while it holds a toast.
@@ -60,6 +61,7 @@ test('shell_059_a_request_answered_as_a_feature_turned_off_says_that_it_is_no_lo
   const failed = toastOf(TITLE);
   expect(within(failed).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
+  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_060_requests_that_got_no_answer_show_one_toast_that_stays_and_says_there_is_no_connection', async () => {

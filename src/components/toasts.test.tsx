@@ -96,6 +96,39 @@ test('components_033_each_toast_that_leaves_by_itself_stays_while_the_page_is_hi
   expectShown(false);
 });
 
+test('components_033_the_time_that_a_toast_counted_before_the_pointer_focus_or_the_hidden_page_held_it_is_kept_once_they_leave', async () => {
+  const person = personWithClock();
+  const close = () => within(toastOf(DONE)).getByRole('button', { name: 'Close' });
+  for (const [comes, leaves] of [
+    [() => person.hover(toastOf(DONE)), () => person.unhover(toastOf(DONE))],
+    [() => act(() => close().focus()), () => act(() => close().blur())],
+    [
+      () => {
+        hid = true;
+        shown(false);
+      },
+      () => {
+        shown(true);
+        hid = false;
+      },
+    ],
+  ] as const) {
+    draw(<Toast.Provider />);
+    showDone();
+    moveClock(3_000);
+
+    await comes();
+    moveClock(10_000);
+    await leaves();
+    moveClock(999);
+    expect(screen.queryByText(DONE)).not.toBeNull();
+    moveClock(1);
+    moveClock(1_000);
+
+    expect(screen.queryByText(DONE)).toBeNull();
+  }
+});
+
 test('components_033_once_a_press_took_the_last_toast_with_the_pointer_in_the_region_the_next_toast_leaves_by_itself', async () => {
   const person = personWithClock();
   draw(<Toast.Provider />);

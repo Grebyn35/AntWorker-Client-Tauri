@@ -68,12 +68,17 @@ HTMLCanvasElement.prototype.getContext = () => null;
 
 let drawn: Root | null = null;
 
-// What a test drew goes when the test ends, in `act`, once the clock is the real one again where
-// the test moved it itself. A commit that React made outside `act`, as for an event that no action
-// of the test sent, queues in React's own scheduler a flush of its effects, which reads the page's
-// `window` first: the turn of the event loop in which that scheduler runs comes before the test
-// ends, while the page is there.
-afterEach(async () => {
+afterEach(endTheTest);
+
+/**
+ * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it:
+ * what the test drew goes, in `act`, once the clock is the real one again where the test moved it
+ * itself, and then the toasts that it showed, and a hold of their time. A commit that React made
+ * outside `act`, as for an event that no action of the test sent, queues in React's own scheduler a
+ * flush of its effects, which reads the page's `window` first: the turn of the event loop in which
+ * that scheduler runs comes before the test ends, while the page is there.
+ */
+export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
   undraw();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
@@ -92,7 +97,7 @@ afterEach(async () => {
   vi.useRealTimers();
   expect(toast.getQueue().visibleToasts).toEqual([]);
   await new Promise((turned) => setImmediate(turned));
-});
+}
 
 /**
  * Takes away what the test drew, in `act`, so that what it ends as it goes, such as a listener of a

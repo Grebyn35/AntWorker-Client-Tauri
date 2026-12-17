@@ -148,12 +148,13 @@ test(
 );
 
 test(
-  'startup_025_the_window_shows_no_accept_terms_where_the_capabilities_name_no_terms_or_a_step_before_it_is_owed',
+  'startup_025_the_window_shows_no_accept_terms_where_the_session_owes_no_acceptance_the_capabilities_name_no_terms_or_a_step_before_it_is_owed',
   IMPORT_BOUND,
   async () => {
     const owingTheSetupToo = { ...owingTheSetup.session, terms_acceptance_due: true };
     const owingTheProofToo = { ...owingTheProof.session, terms_acceptance_due: true };
     for (const [session, given, heading] of [
+      [signedIn.session, withTerms, null],
       [owingTheTerms.session, capabilities, null],
       [owingTheSetupToo, withTerms, 'Set up two-step verification'],
       [owingTheProofToo, { ...withTerms, features: emailOff.features }, null],

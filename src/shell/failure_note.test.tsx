@@ -35,7 +35,9 @@ test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_
 
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
   expect(within(alert()).getByText(TITLE)).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  expect([tryAgain().previousElementSibling, tryAgain().nextElementSibling]).toContain(
+    screen.getByRole('button', { name: 'Copy reference' }),
+  );
   await expectAccessible(root);
   await userEvent.click(tryAgain());
   expect(pressed).toHaveBeenCalledTimes(1);
@@ -48,17 +50,18 @@ test('shell_069_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_s
   );
 });
 
-test('shell_069_no_answer_an_undocumented_answer_and_an_answered_failure_show_their_lines_with_no_reference', () => {
+test('shell_069_no_answer_an_undocumented_answer_and_an_answered_failure_show_their_lines_with_no_reference', async () => {
   for (const [failure, line] of [
     [{ kind: 'no_answer' }, 'Check your connection, then try again.'],
     [{ kind: 'undocumented' }, 'Try again.'],
     [{ kind: 'answered', code: 'request.email_unverified' }, 'Try again.'],
   ] as const) {
-    shown(failure);
+    const { root } = shown(failure);
 
     expect(alert().textContent).toBe(`${TITLE}${line}`);
     expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
     expect(tryAgain().hasAttribute('disabled')).toBe(false);
+    await expectAccessible(root);
     undraw();
   }
 });
@@ -99,9 +102,10 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
   }
 });
 
-test('shell_069_try_again_waits_while_the_area_says_so', () => {
-  shown(REFUSED, () => undefined, true);
+test('shell_069_try_again_waits_while_the_area_says_so', async () => {
+  const { root } = shown(REFUSED, () => undefined, true);
 
   expect(tryAgain().hasAttribute('disabled')).toBe(true);
   expect(screen.getByRole('button', { name: 'Copy reference' }).hasAttribute('disabled')).toBe(false);
+  await expectAccessible(root);
 });

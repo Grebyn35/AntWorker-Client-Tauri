@@ -44,7 +44,7 @@ test('shell_066_a_refusal_shows_its_line_as_an_alert_with_the_trace_reference_an
 
   const line = within(dialog()).getByRole('alert');
   expect(line.textContent).toBe("Couldn't send the invitation. Try again, or quote reference 4bf92f.");
-  expect(within(dialog()).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  expect(line.nextElementSibling).toBe(within(dialog()).getByRole('button', { name: 'Copy reference' }));
   await expectAccessible(dialog());
 });
 

@@ -173,6 +173,20 @@ test('startup_027_an_ask_s_function_is_called_with_read_once_the_read_has_ended'
   expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
 });
 
+test('startup_027_an_ask_s_function_is_called_once_and_a_later_read_of_the_session_calls_it_no_more', async () => {
+  const { shell } = await givingOn([read()], [owingTheProof, signedIn, signedIn], []);
+  await readAndWait();
+  await shell.sentTimes('session', 2);
+  await settled();
+  expect(screen.getByText('Ends: read')).toBeDefined();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
+  await shell.sentTimes('session', 3);
+  await settled();
+
+  expect(screen.getByText('Ends: read')).toBeDefined();
+});
+
 test('startup_027_an_ask_s_function_is_called_with_unread_where_the_read_fails', async () => {
   const { shell } = await givingOn([read()], [owingTheProof, { kind: 'unread' }], []);
 
