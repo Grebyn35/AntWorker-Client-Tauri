@@ -7,6 +7,7 @@ import { expectAccessible, expectRightUnder, expectStillBars, toastOf } from '..
 import {
   ACCEPT_TERMS,
   acceptButton,
+  expectBarsInPlace,
   expectTermsNoteInPlace,
   READ_TERMS,
   readLink,
@@ -28,6 +29,7 @@ test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhi
 
   await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toEqual([{ operation: READ_TERMS }]));
   expectStillBars(root);
+  expectBarsInPlace('Updated terms');
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   await userEvent.click(signOutLink());
@@ -118,6 +120,7 @@ test('sign_in_053_while_the_read_of_try_again_is_under_way_its_bars_show_in_the_
 
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(2);
   expectStillBars(root);
+  expectBarsInPlace('Updated terms');
   expect(screen.queryByText("Couldn't read the terms")).toBeNull();
 });
 

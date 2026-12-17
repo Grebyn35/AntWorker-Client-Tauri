@@ -14,6 +14,7 @@ import {
 } from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
 import {
+  expectBarsInPlace,
   expectNoteInPlace,
   expectStartAgainInPlace,
   RAN_OUT,
@@ -145,6 +146,7 @@ test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_
 
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   expectStillBars(root);
+  expectBarsInPlace('Set up two-step verification');
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');

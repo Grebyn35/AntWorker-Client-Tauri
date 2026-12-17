@@ -123,9 +123,22 @@ export function expectNoBars(root: Element): void {
 }
 
 /**
+ * What holds the bars that `root` shows, each of which a test finds as {@link expectStillBars}
+ * does: the nearest element that holds them all ({@link holderOf}). Throws where `root` shows none.
+ */
+export function barsOf(root: Element): Element {
+  const [first, ...others] = root.querySelectorAll(BAR);
+  if (first === undefined) {
+    throw new Error('no bar shows');
+  }
+  return holderOf(first, ...others);
+}
+
+/**
  * Fails unless `lower` stands right under `upper`, by the order of the page's elements: `lower`
  * comes after `upper`, neither holds the other, each element that starts between the end of
- * `upper` and the start of `lower` holds `lower`, and each text between them is white space alone.
+ * `upper` and the start of `lower` holds `lower` or is a `noscript`, which a page that runs scripts
+ * doesn't show, and each text between them is white space alone.
  * The page of a window test lays nothing out, so this reads no element's box: a test gives as
  * `upper` and `lower` the whole of what stands there, such as the row of a field that holds the
  * button beside its input ({@link holderOf}).
@@ -145,13 +158,28 @@ export function expectRightUnder(lower: Element, upper: Element): void {
       continue;
     }
     if (at instanceof Element) {
-      between.push(at.outerHTML.slice(0, 120));
+      if (at.tagName !== 'NOSCRIPT') {
+        between.push(at.outerHTML.slice(0, 120));
+      }
     } else if (at.nodeType === Node.TEXT_NODE && (at.textContent ?? '').trim() !== '') {
       between.push(at.textContent ?? '');
     }
     at = nextOutside(at);
   }
   expect(between, 'what stands between the two elements').toEqual([]);
+}
+
+/**
+ * Fails unless `one` and `other` stand right beside each other: whichever of the two comes first in
+ * the page's order, the other stands right under it, as {@link expectRightUnder} reads it, which a
+ * page that lays nothing out can't tell from beside.
+ */
+export function expectRightBeside(one: Element, other: Element): void {
+  if (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    expectRightUnder(other, one);
+  } else {
+    expectRightUnder(one, other);
+  }
 }
 
 /** The node that comes after `node` and all that it holds, in the page's order, or `null` where none does. */

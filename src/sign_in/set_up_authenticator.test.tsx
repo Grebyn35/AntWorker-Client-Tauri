@@ -16,6 +16,7 @@ import {
 import { WRONG_CODE } from '../../tests/window/proof';
 import {
   CODE,
+  expectBarsInPlace,
   expectSixBoxes,
   expectStartAgainInPlace,
   RAN_OUT,
@@ -57,6 +58,7 @@ test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhi
   // of the event loop than the one in which the heading shows.
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]));
   expectStillBars(root);
+  expectBarsInPlace(HEADING);
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');

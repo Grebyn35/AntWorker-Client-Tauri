@@ -171,10 +171,22 @@ test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async
   await waitFor(() => expect(document.activeElement).toBe(control));
 });
 
+/**
+ * Fails unless the line `line` stands right under the dialog's heading, as `expectRightUnder` reads
+ * it: the place of the dialog's line, which the line of a code's field takes (SIGN_IN-026).
+ */
+function expectLineInPlace(line: string): void {
+  expectRightUnder(
+    within(dialog()).getByText(line),
+    within(dialog()).getByRole('heading', { name: "Confirm it's you" }),
+  );
+}
+
 test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the_password_which_keeps_what_was_typed', async () => {
   await codeAsked([{ kind: 'waits' }]);
 
   expect(within(dialog()).queryByText(LINE)).toBeNull();
+  expectLineInPlace(APP_LINE);
   expect(passwordOf().value).toBe(PASSWORD);
   expectRightUnder(within(dialog()).getByText('Code from your authenticator app'), passwordRow(dialog()));
   expectRightUnder(within(dialog()).getByRole('link', { name: 'Use a recovery code' }), codeBoxes());
@@ -192,7 +204,7 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
   await codeAsked([{ kind: 'waits' }]);
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
-  expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
+  expectLineInPlace(RECOVERY_LINE);
   expect(within(dialog()).queryByText(APP_LINE)).toBeNull();
   expect(recoveryField().placeholder).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
   expect(within(dialog()).queryByLabelText('Code from your authenticator app')).toBeNull();
@@ -206,7 +218,7 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
   await expectAccessible(dialog());
 
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
-  expect(within(dialog()).getByText(APP_LINE)).toBeDefined();
+  expectLineInPlace(APP_LINE);
   expect(within(dialog()).queryByText(RECOVERY_LINE)).toBeNull();
   expect(within(dialog()).queryByLabelText('Recovery code')).toBeNull();
   expect(within(dialog()).getByRole('link', { name: 'Use a recovery code' })).toBeDefined();

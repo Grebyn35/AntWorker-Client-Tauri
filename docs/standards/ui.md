@@ -64,7 +64,7 @@ Each general refusal of the contract has the answer that this rule gives it, on 
 | `request.signed_url_expired` | `shell` | The shell asks for the download again, with a signed URL that has not expired, or with the session's access token |
 | `request.rate_limited`, `request.timed_out`, `request.overloaded`, `request.unavailable`, `request.idempotency_key_in_flight` | `shell` | The shell tries the request again as SHELL-036 to SHELL-038 of [the `shell` spec](../spec/shell.md#a-request-that-fails-on-its-way) say. Where its tries end, the refusal comes back to the code that sent the request |
 
-The other general refusals come back to the code that sent the request, and so do those that the first table's behaviors give back to it. Where a control of a screen sent it, the screen shows them so:
+The other general refusals come back to the code that sent the request, and so do those that the first table's behaviors give back to it. Of a request that read a page's content, whatever sent it, such as the page as it showed, or a press of its note's `Try again`, the page says so as UI-08 says. Where a control of a screen sent another request, the screen shows them so:
 
 | Refusal | What the screen shows |
 |---|---|
@@ -73,7 +73,7 @@ The other general refusals come back to the code that sent the request, and so d
 | `request.precondition_failed` | The thing that the request would have changed is read again, and shows what it holds now |
 | `request.internal_error`, `request.invalid_body`, `request.invalid_query`, `request.invalid_idempotency_key`, `request.idempotency_key_reused`, `request.origin_not_allowed`, `request.payload_too_large`, `request.timed_out`, `request.overloaded`, `request.unavailable` and `request.idempotency_key_in_flight` once the shell's tries end, `request.access_token_expired` and `request.unauthenticated` where SHELL-044 or SHELL-045 gives them back, and `request.reauthentication_required` where SHELL-067 gives it back | A failure with nothing to fix (UI-05) |
 
-Where no control sent the request, as when an area reads something by itself, and when the shell refreshes the tokens, holds the stream or sends telemetry, the spec of the area that sent it states what the app does with a refusal that comes back (DOC-14).
+Where no control sent another request, as when an area reads by itself something that is no page's content, and when the shell refreshes the tokens, holds the stream or sends telemetry, the spec of the area that sent it states what the app does with a refusal that comes back (DOC-14).
 
 A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). A behavior of the area that sent a request may say more of one of these refusals for one operation, or show it in another place, from a board of that area.
 - Why: a refusal that many operations can give is handled in one place, and a person meets it the same way on every screen (ADR-0013, `Flow-02-Sign-in.dc.html`, `Flow-03-Workspace.dc.html`, `Flow-04-Members.dc.html`, `Dlg-02-Confirm-its-you.dc.html`, `Dlg-12-Failures-and-answers.dc.html`). No board draws a wait after `request.rate_limited` for a control that is no button, and its words are the owner's (ADR-0007).

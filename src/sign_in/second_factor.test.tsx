@@ -7,6 +7,7 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectRightUnder, moveClock, personWithClock } from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
 import {
+  boxesOf,
   CHALLENGE,
   CODE,
   codeBoxesNamed,
@@ -29,6 +30,10 @@ afterEach(undrawAndRemoveStandInShell);
 
 /** The line of the code of the authenticator app, which names its boxes. */
 const APP_LINE = 'Enter the 6-digit code from your authenticator app.';
+
+/** The line of the field of a recovery code. */
+const RECOVERY_LINE =
+  'Enter one of the recovery codes you saved when you set up two-step verification. Each works once.';
 
 /** The boxes of the code of the authenticator app, which {@link APP_LINE} names. */
 const codeBoxes = () => codeBoxesNamed(APP_LINE);
@@ -59,15 +64,25 @@ test('sign_in_008_the_six_boxes_take_six_characters_and_no_seventh', async () =>
   await expectSixBoxes(codeBoxes);
 });
 
+/**
+ * Fails unless the line `line` stands right under the heading, `field` right under the line, and the
+ * link `link` right under `Verify`, as `expectRightUnder` reads each: the places of the line, the
+ * code boxes and the first link of the two-step code (SIGN_IN-008), which the field of a recovery
+ * code and its line and link take (SIGN_IN-009).
+ */
+function expectCodeInPlace(line: string, field: Element, link: string): void {
+  const above = screen.getByText(line);
+  expectRightUnder(above, screen.getByRole('heading', { name: 'Two-step verification' }));
+  expectRightUnder(field, above);
+  expectRightUnder(screen.getByRole('link', { name: link }), verifyButton());
+}
+
 test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_app_s_code_and_focus_follows', async () => {
   const { root } = await twoStepShown(userEvent);
+  expectCodeInPlace(APP_LINE, boxesOf(codeBoxes()), 'Use a recovery code');
 
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
-  expect(
-    screen.getByText(
-      'Enter one of the recovery codes you saved when you set up two-step verification. Each works once.',
-    ),
-  ).toBeDefined();
+  expectCodeInPlace(RECOVERY_LINE, screen.getByText('Recovery code'), 'Use the authenticator app');
   expect(recoveryField().getAttribute('placeholder')).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(screen.queryByText(APP_LINE)).toBeNull();
@@ -79,7 +94,8 @@ test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_a
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(screen.getAllByRole('textbox')).toEqual([codeBoxes()]);
   expect(screen.queryByRole('link', { name: 'Use the authenticator app' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
+  expectCodeInPlace(APP_LINE, boxesOf(codeBoxes()), 'Use a recovery code');
+  expect(screen.queryByText(RECOVERY_LINE)).toBeNull();
 });
 
 test('sign_in_009_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_it_holds', async () => {

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, expectRightBeside, moveClock, personWithClock } from '../../tests/window/page';
 import { expectCopyReferenceToCopy } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { FailureNote, type SendFailure, Toasts } from './index';
@@ -35,9 +35,7 @@ test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_
 
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
   expect(within(alert()).getByText(TITLE)).toBeDefined();
-  expect([tryAgain().previousElementSibling, tryAgain().nextElementSibling]).toContain(
-    screen.getByRole('button', { name: 'Copy reference' }),
-  );
+  expectRightBeside(screen.getByRole('button', { name: 'Copy reference' }), tryAgain());
   await expectAccessible(root);
   await userEvent.click(tryAgain());
   expect(pressed).toHaveBeenCalledTimes(1);

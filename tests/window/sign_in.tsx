@@ -19,7 +19,7 @@ import {
   VerifyEmail,
 } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
-import { expectRightUnder, holderOf } from './page';
+import { barsOf, expectRightUnder, holderOf } from './page';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
 import {
   aSession,
@@ -333,6 +333,17 @@ export function expectNoteInPlace(heading: string): void {
 }
 
 /**
+ * Fails unless the still bars, what holds each of them ({@link barsOf}), stand right under the
+ * heading `heading`, with `Sign out` right under them, as `expectRightUnder` reads each
+ * (SIGN_IN-033, SIGN_IN-043, SIGN_IN-047, SIGN_IN-053).
+ */
+export function expectBarsInPlace(heading: string): void {
+  const bars = barsOf(document.body);
+  expectRightUnder(bars, screen.getByRole('heading', { name: heading }));
+  expectRightUnder(signOutLink(), bars);
+}
+
+/**
  * Fails unless the note of a read of the terms that failed stands in its place under Accept terms'
  * heading, as {@link expectNoteInPlace} reads it, and `Accept and continue` doesn't show
  * (SIGN_IN-053).
@@ -386,6 +397,19 @@ export function codeBoxesNamed(name: string): HTMLInputElement {
     throw new Error('the code boxes take their characters in an input');
   }
   return input;
+}
+
+/**
+ * What draws the code boxes whose characters `input` takes: the boxes, which no screen reader hears,
+ * and the input after them. A test finds it by the class that the components' `InputOTP` gives it,
+ * `input-otp` (TEST-06).
+ */
+export function boxesOf(input: HTMLInputElement): Element {
+  const boxes = input.closest('.input-otp');
+  if (boxes === null) {
+    throw new Error('no code boxes hold the input');
+  }
+  return boxes;
 }
 
 /** The button `Verify` of the two-step code and of Verify your email. */
