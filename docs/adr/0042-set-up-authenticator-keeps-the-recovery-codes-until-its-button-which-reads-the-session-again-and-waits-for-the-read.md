@@ -10,7 +10,7 @@ The designs were:
 
 - **The button reads the session again and waits for the read:** the screen holds the codes until `I have saved them`, whose press asks `startup` to read the session again, and learns when that read ends. While it is under way the button works. Where it fails, the codes stay. The ask of STARTUP-027 tells the area that waits for it when its read ends.
 - **The confirmation's 200 reads the session again:** the screen asks for the read as the codes show, and the button only takes the codes away. A read that failed leaves the window holding a session that owes the setup once the codes go, so the screen would start a setup again for an account that has an app, unless the button waits for a read of its own then, which is the first design's mechanism with a second read.
-- **The area reads the session itself:** the screen sends `GET /v1/users/me/sessions/current` through the bridge and gives the window its answer by `useHoldSession` (STARTUP-024). `sign_in` would send `startup`'s operation, which the area's part of the shell reads through `plugin:startup|session` (STARTUP-008), and the session given would have the window read it again (STARTUP-026).
+- **The area reads the session itself:** the screen sends `GET /v1/users/me/sessions/current` through the bridge and gives the window its answer by `useHoldSession` (STARTUP-024). `sign_in` would send `startup`'s operation, which `startup`'s part of the shell reads through `plugin:startup|session` (STARTUP-008), and the session given would have the window read it again (STARTUP-026).
 
 ## Decision
 
@@ -18,7 +18,7 @@ The designs were:
 
 ## Consequences
 
-- The read that the button asks for, where it answers a session that owes neither the proof of its email address nor the setup, tells the area's part of the shell so (`Owing`, STARTUP-016), so the stream opens once the person has saved the codes, where it hasn't opened before: another read that answers such a session, such as one of STARTUP-021, or a change of the tokens, opens it sooner.
+- The read that the button asks for, where it answers a session that owes neither the proof of its email address nor the setup, tells `startup`'s part of the shell so (`Owing`, STARTUP-016), so the stream opens once the person has saved the codes, where it hasn't opened before: another read that answers such a session, such as one of STARTUP-021, or a change of the tokens, opens it sooner.
 - A read that fails keeps the codes and the button, which the person presses again.
 - `startup` holds every read of the session, the start's and those again, in one place (`Reads`), and `sign_in` sends no operation of `startup`'s.
 

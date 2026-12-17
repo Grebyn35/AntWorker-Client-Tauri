@@ -11,7 +11,7 @@ The owner chose between two designs (#24):
 
 ## Decision
 
-The owner chose the first. **Each field `Recovery code` gives no copy and no cut of what it holds,** with the same handlers as the field of the password, which cancel the `copy` and the `cut` events of the field's input (SIGN_IN-009, SIGN_IN-026). A person pastes a recovery code into the field from where they saved it, which the guard leaves as it was.
+The owner chose the first. **Each field `Recovery code` gives no copy and no cut of what it holds,** with the same handlers as the field of the password, which cancel the `copy` and the `cut` events of the field's input (SIGN_IN-009, SIGN_IN-026). A person pastes a recovery code into the field from where they saved it, which those handlers leave as it was.
 
 ## Consequences
 
