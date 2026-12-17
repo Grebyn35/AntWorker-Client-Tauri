@@ -1,10 +1,11 @@
 // What the window tests of Confirm it's you share: the request of an area's control that the API
-// refuses for a fresh proof, the answers of the proof that they give, the dialog's fields, buttons
-// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
+// refuses for a fresh proof, the answers of the proof that they give, a control that holds focus
+// as the dialog opens, the dialog's fields, buttons and lines, and the dialog shown on a signed-in
+// window, with or without the field of a code.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { expect } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { send } from '../../src/shell';
 import type { Reply } from './shell';
 import { PASSWORD, refusal, signedInShown } from './sign_in';
@@ -68,6 +69,19 @@ export function sendOthers(sending: typeof send = send): Outcome {
     (failure: unknown) => Object.assign(outcome, { ended: true, failure }),
   );
   return outcome;
+}
+
+/**
+ * Draws a button outside the window's root, as an area's control that sends {@link OTHERS}, and
+ * gives it focus, where the dialog then finds it as it opens. The test's end removes it.
+ */
+export function focusedControl(): HTMLButtonElement {
+  const control = document.createElement('button');
+  control.textContent = 'Sign out everywhere else';
+  document.body.append(control);
+  control.focus();
+  onTestFinished(() => control.remove());
+  return control;
 }
 
 /** The dialog Confirm it's you, once it shows. */

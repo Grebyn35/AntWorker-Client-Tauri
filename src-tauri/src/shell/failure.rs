@@ -22,9 +22,9 @@ impl FailureKind {
         )
     }
 
-    /// The kind of the system's error code `code`, as Windows' `GetLastError` gives one: the name
-    /// of the [`std::io::ErrorKind`] that the standard library reads from the code.
-    #[cfg(windows)]
+    /// The kind of the system's error code `code`, as Windows' `GetLastError`, or the `errno` of
+    /// Linux and macOS, gives one: the name of the [`std::io::ErrorKind`] that the standard library
+    /// reads from the code.
     pub fn of_system_code(code: i32) -> Self {
         Self::of(&std::io::Error::from_raw_os_error(code).kind())
     }

@@ -203,48 +203,59 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
   await expectAccessible(root);
 });
 
-test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_goes_to_the_first', async () => {
+/** A refusal of `request.invalid_fields` whose field errors name `fields`, with codes that the screen doesn't read. */
+const fieldErrors = (...fields: string[]) =>
+  refusal(400, 'request.invalid_fields', {
+    errors: fields.map((field) => ({ field, code: field === '/email' ? 'invalid_format' : 'too_short' })),
+  });
+
+test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_the_password_is_emptied_and_focus_goes_to_the_first', async () => {
   const { shell, root } = await signInShown();
-  shell.replies(
-    'POST /v1/sessions',
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/password', code: 'too_short' }] }),
-    refusal(400, 'request.invalid_fields', {
-      errors: [
-        { field: '/password', code: 'too_short' },
-        { field: '/email', code: 'invalid_format' },
-      ],
-    }),
-  );
+  const refused = [
+    { fields: ['/password'], lines: ['Enter your password.'], first: passwordField },
+    { fields: ['/email'], lines: ['Enter a valid email address.'], first: emailField },
+    {
+      fields: ['/password', '/email'],
+      lines: ['Enter a valid email address.', 'Enter your password.'],
+      first: emailField,
+    },
+  ];
+  shell.replies('POST /v1/sessions', ...refused.map(({ fields }) => fieldErrors(...fields)), {
+    kind: 'waits',
+  });
 
   await signInAs(userEvent);
-  expect((await screen.findByRole('alert')).textContent).toBe('Enter your password.');
-  expect(emailField().getAttribute('aria-invalid')).toBeNull();
-  expect(passwordField().getAttribute('aria-invalid')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(passwordField()));
-  await expectAccessible(root);
+  for (const { fields, lines, first } of refused) {
+    const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
+    expect(alerts, fields.join()).toEqual(lines);
+    const marked = (name: string) => (fields.includes(name) ? 'true' : null);
+    expect(emailField().getAttribute('aria-invalid')).toBe(marked('/email'));
+    expect(passwordField().getAttribute('aria-invalid')).toBe(marked('/password'));
+    expect(emailField().value).toBe(EMAIL);
+    expect(passwordField().value).toBe('');
+    await waitFor(() => expect(document.activeElement).toBe(first()));
+    await expectAccessible(root);
 
-  expect(passwordField().value).toBe('');
-  await userEvent.type(passwordField(), PASSWORD);
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
-  expect(alerts).toEqual(['Enter a valid email address.', 'Enter your password.']);
-  expect(emailField().getAttribute('aria-invalid')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(emailField()));
-  await expectAccessible(root);
+    await userEvent.type(passwordField(), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  }
 });
 
 test('sign_in_005_the_next_sign_in_clears_what_the_api_refused', async () => {
-  const { shell } = await signInShown();
-  shell.replies('POST /v1/sessions', refusal(401, 'auth.invalid_credentials'), { kind: 'waits' });
-  await signInAs(userEvent);
-  await screen.findByRole('alert');
+  for (const refused of [refusal(401, 'auth.invalid_credentials'), fieldErrors('/password', '/email')]) {
+    const { shell } = await signInShown();
+    shell.replies('POST /v1/sessions', refused, { kind: 'waits' });
+    await signInAs(userEvent);
+    await screen.findAllByRole('alert');
 
-  await userEvent.type(passwordField(), PASSWORD);
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.type(passwordField(), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-  expect(screen.queryByRole('alert')).toBeNull();
-  expect(emailField().getAttribute('aria-invalid')).toBeNull();
-  expect(passwordField().getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(emailField().getAttribute('aria-invalid')).toBeNull();
+    expect(passwordField().getAttribute('aria-invalid')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_then', async () => {

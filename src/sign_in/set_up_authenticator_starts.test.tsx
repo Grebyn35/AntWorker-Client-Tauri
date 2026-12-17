@@ -31,7 +31,7 @@ import {
   turnOnButton,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
-import { expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
+import { expectSignOutFails, expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -181,7 +181,7 @@ test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_
 });
 
 test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_and_the_boxes_turn_on_start_again_and_try_again_wait', async () => {
-  const { shell } = await scanShown();
+  const { shell, root } = await scanShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
   shell.replies(TURN_ON, { kind: 'waits' });
 
@@ -194,6 +194,7 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
   expect(turnOnButton().hasAttribute('disabled')).toBe(true);
   expect(setupCodeBoxes().disabled).toBe(true);
   expect(shell.requestsOf(TURN_ON)).toEqual([]);
+  await expectAccessible(root);
 
   for (const shown of [ranOutShown, () => setupShown([refusal(500, 'request.internal_error')])]) {
     undrawAndRemoveStandInShell();
@@ -210,12 +211,8 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
   }
 });
 
-test('sign_in_022_a_sign_out_of_set_up_authenticator_that_fails_shows_the_toast_and_takes_a_press_again', async () => {
+test('sign_in_022_a_sign_out_of_set_up_authenticator_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {
   const { shell } = await scanShown();
-  shell.replies(SIGN_OUT, refusal(500, 'request.internal_error'));
 
-  await userEvent.click(signOutLink());
-
-  expect(await waitFor(() => toastOf("Couldn't sign out"))).toBeDefined();
-  await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true'));
+  await expectSignOutFails(shell, 'Set up two-step verification');
 });

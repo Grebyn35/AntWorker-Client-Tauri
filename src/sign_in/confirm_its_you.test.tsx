@@ -14,6 +14,7 @@ import {
   dialog,
   dialogShown,
   ENDED,
+  focusedControl,
   LINE,
   OTHERS,
   type Outcome,
@@ -166,10 +167,7 @@ test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async
   const { shell } = await signedInShown();
   shell.replies(OTHERS, PROOF, ENDED);
   shell.replies(PROVE, PROVED);
-  const control = document.createElement('button');
-  control.textContent = 'Sign out everywhere else';
-  document.body.append(control);
-  control.focus();
+  const control = focusedControl();
 
   const outcome = sendOthers();
   await dialogShown();
@@ -177,7 +175,6 @@ test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async
 
   await waitFor(() => expect(outcome.ended).toBe(true));
   await waitFor(() => expect(document.activeElement).toBe(control));
-  control.remove();
 });
 
 test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the_password_which_keeps_what_was_typed', async () => {
@@ -240,10 +237,7 @@ test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answ
   const { shell } = await signedInShown();
   shell.replies(OTHERS, PROOF, PROOF, ENDED);
   shell.replies(PROVE, PROVED);
-  const control = document.createElement('button');
-  control.textContent = 'Sign out everywhere else';
-  document.body.append(control);
-  control.focus();
+  const control = focusedControl();
   const outcome = sendOthers();
   await dialogShown();
   const second = sendOthers();
@@ -258,7 +252,6 @@ test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answ
   expect(shell.requestsOf(PROVE)).toEqual([]);
   expect(shell.requestsOf(OTHERS)).toHaveLength(2);
   await waitFor(() => expect(document.activeElement).toBe(control));
-  control.remove();
 });
 
 test('sign_in_030_a_press_outside_the_dialog_closes_nothing', async () => {
@@ -277,10 +270,7 @@ test('sign_in_030_a_press_outside_the_dialog_closes_nothing', async () => {
 test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', async () => {
   const { shell } = await signedInShown();
   shell.replies(OTHERS, PROOF, ENDED);
-  const control = document.createElement('button');
-  control.textContent = 'Sign out everywhere else';
-  document.body.append(control);
-  control.focus();
+  const control = focusedControl();
 
   const outcome = sendOthers();
   await dialogShown();
@@ -290,7 +280,6 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
   expect(screen.queryByRole('dialog')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(control));
-  control.remove();
 });
 
 test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_each_request_that_waited_ends_as_answered', async () => {
@@ -343,6 +332,7 @@ test('sign_in_002_confirm_its_you_shows_and_hides_its_password_with_show_passwor
   await userEvent.click(show);
   expect(passwordOf().type).toBe('text');
   expect(show.getAttribute('aria-pressed')).toBe('true');
+  await expectAccessible(dialog());
   await userEvent.click(show);
   expect(passwordOf().type).toBe('password');
   expect(show.getAttribute('aria-pressed')).toBe('false');
