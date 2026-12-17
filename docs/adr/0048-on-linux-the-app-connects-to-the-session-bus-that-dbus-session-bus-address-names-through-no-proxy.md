@@ -12,14 +12,19 @@ A run of the app tests' build, in the image of the repository's tasks on Linux, 
 
 None of the connections goes through a proxy. Where `DBUS_SESSION_BUS_ADDRESS` names another host, the session's tokens and the device tokens, which the store's `plain` session sends as they are, and what the other connections ask, cross the network to that host.
 
-The owner chose between two designs (#24):
+For the store's connection, which a run of the store's call alone had shown, the owner chose between two designs (#24):
 
-- **SEC-18 names the connections,** as connections of the system's session bus, which the app makes no choice of, with no change of the code.
+- **SEC-18 names the connection,** as a connection of the system's session bus, which the app makes no choice of, with no change of the code.
 - **The app refuses a session bus on another host,** such as by a store of secrets that refuses an address of the session bus that is no socket of the device's own, so that on such a desktop the app keeps no session, and the person signs in at each start.
+
+The run above then found tao's and GTK's connections, and the owner chose for them too, between two designs (#24):
+
+- **SEC-18 names them as it names the store's,** with no change of the code.
+- **The app turns off Tauri's feature `dbus`,** which, by the manifests of `tauri` 2.13.0 and `tauri-runtime-wry` 2.13.0, turns on tao's feature of the same name and no other, and which alone turns it on in the workspace, as `cargo tree -e features -i tao` shows. By tao's source, tao's feature `dbus` brings tao's reads of the portal, and none of GTK's asks. No run showed what the window does without it of the desktop's colour scheme.
 
 ## Decision
 
-The owner chose the first. **SEC-18 names, beside the connections to the X server (ADR-0047), the connections that the app makes on Linux to the session bus that `DBUS_SESSION_BUS_ADDRESS` names:** the store's, with its `plain` session, tao's, for the desktop's colour scheme, and GTK's, for the accessibility bus's address, the session's manager and the portal's `Inhibit`, each through no proxy, as connections of the system's session bus, which the app makes no choice of. The code doesn't change. The owner decided it of the store's connection, which a run of the store's call alone had shown; the run above found tao's and GTK's, of the same kind, which SEC-18 names by the same decision.
+In both, the owner chose the first. **SEC-18 names, beside the connections to the X server (ADR-0047), the connections that the app makes on Linux to the session bus that `DBUS_SESSION_BUS_ADDRESS` names:** the store's, with its `plain` session, tao's, for the desktop's colour scheme, and GTK's, for the accessibility bus's address, the session's manager and the portal's `Inhibit`, each through no proxy, as connections of the system's session bus, which the app makes no choice of. The code doesn't change, and Tauri's feature `dbus` stays among the features that the workspace's `Cargo.toml` names for `tauri`.
 
 ## Consequences
 
