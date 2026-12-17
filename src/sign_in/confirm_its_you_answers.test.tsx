@@ -2,11 +2,10 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
 import {
   APP_LINE,
-  CODE,
   cancelButton,
   codeAsked,
   codeBoxes,
@@ -17,19 +16,22 @@ import {
   passwordOf,
   proofAsked,
   proveWith,
-  RECOVERY,
   recoveryField,
   WRONG_CODE,
   WRONG_PASSWORD,
   WRONG_RECOVERY,
 } from '../../tests/window/proof';
-import { removeStandInShell } from '../../tests/window/shell';
-import { PASSWORD, REFERENCE, refusal, typeAndPress, UNAVAILABLE } from '../../tests/window/sign_in';
+import {
+  CODE,
+  PASSWORD,
+  RECOVERY,
+  REFERENCE,
+  refusal,
+  typeAndPress,
+  UNAVAILABLE,
+} from '../../tests/window/sign_in';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /**
  * Fails where `line` doesn't stand right above the dialog's buttons: the last element of what

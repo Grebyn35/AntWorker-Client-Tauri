@@ -2,7 +2,7 @@ import { createEvent, fireEvent, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   moveClock,
@@ -11,8 +11,8 @@ import {
   toastOf,
   tooltip,
 } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
 import {
+  CODE,
   challenged,
   created,
   EMAIL,
@@ -29,10 +29,7 @@ import {
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /** Fails unless the form takes a press again, and holds what the person typed. */
 function expectPressedAgain(password: string): void {
@@ -349,7 +346,7 @@ test('sign_in_014_the_line_of_a_challenge_that_ran_out_takes_the_place_of_the_on
   const { shell } = await twoStepShown(userEvent, { kind: 'ended' });
   shell.replies('POST /v1/sessions/second-factor', refusal(401, 'auth.invalid_challenge'));
 
-  await userEvent.keyboard('421337{Enter}');
+  await userEvent.keyboard(`${CODE}{Enter}`);
 
   expect((await screen.findByRole('alert')).textContent).toBe(
     'The code took too long. Sign in again to carry on.',

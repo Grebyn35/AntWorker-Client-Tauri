@@ -1,10 +1,11 @@
 // What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator,
 // Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
 // region of the toasts, on a stand-in for the shell, the operations that they send and the answers
-// of the API that they take, the lines and the controls of the screens that tests of more than one
-// file read, how a person fills the sign-in's form in, types into six code boxes, and types into a
-// field and then presses a button, and a copy and a cut of a selection of the page, also in the
-// turn in which the page draws what the selection holds.
+// of the API that they take, the codes that a person types, the lines and the controls of the
+// screens that tests of more than one file read, how a person fills the sign-in's form in, types
+// into six code boxes, types into a field and then presses a button, and turns an authenticator
+// app on, and a copy and a cut of a selection of the page, also in the turn in which the page draws
+// what the selection holds.
 
 import { createEvent, fireEvent, screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -44,6 +45,13 @@ type Person = ReturnType<typeof userEvent.setup> | typeof userEvent;
 /** The email address and the password that a test types. */
 export const EMAIL = 'owner@example.com';
 export const PASSWORD = 'correct horse';
+
+/**
+ * A code of six digits, of the form that the copy's `AppCode` and `VerificationCode` describe, and
+ * a recovery code, of the form of its `RecoveryCode`.
+ */
+export const CODE = '421337';
+export const RECOVERY = 'K7QM-3XDT-9RHV-N2PC-6WZB-4YF8';
 
 /** The challenge of a sign-in that waits for its second factor. */
 export const CHALLENGE = 'k3cTmL9pQ2wX7vB1nR5sY8dF4hJ6gA0z';
@@ -88,6 +96,13 @@ export const SIGNED_OUT = 'You were signed out on this device. Sign in again to 
  */
 export const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
 export const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
+
+/** The answer of 204 to {@link SIGN_OUT}. */
+export const signOutAnswered: Extract<Reply, { kind: 'success' }> = {
+  kind: 'success',
+  status: 204,
+  body: null,
+};
 
 /**
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
@@ -159,16 +174,23 @@ export async function verifyShown(sessions: SessionReply[] = [owingTheProof]) {
 export const START_SETUP = 'POST /v1/users/me/second-factors/totp/setup';
 export const TURN_ON = 'POST /v1/users/me/second-factors/totp/setup/confirm';
 
+/** The `otpauth://` URI of a setup of `secret`. */
+const uriOf = (secret: string) =>
+  `otpauth://totp/Workspace:owner%40example.com?secret=${secret}&issuer=Workspace`;
+
 /** The secret of the setup that {@link setupStarted} gives, and the `otpauth://` URI that holds it. */
 export const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-export const SETUP_URI = `otpauth://totp/Workspace:owner%40example.com?secret=${SECRET}&issuer=Workspace`;
+export const SETUP_URI = uriOf(SECRET);
 
-/** The answer of 200 to the start of a setup, of {@link SECRET}. */
-export const setupStarted: Extract<Reply, { kind: 'success' }> = {
+/** The answer of 200 to the start of a setup, of `secret`. */
+export const setupOf = (secret: string): Extract<Reply, { kind: 'success' }> => ({
   kind: 'success',
   status: 200,
-  body: { secret: SECRET, uri: SETUP_URI, expires_at: '2026-12-11T10:15:00Z' },
-};
+  body: { secret, uri: uriOf(secret), expires_at: '2026-12-11T10:15:00Z' },
+});
+
+/** The answer of 200 to the start of a setup, of {@link SECRET}. */
+export const setupStarted = setupOf(SECRET);
 
 /** The line of the setup to scan, which shows once the start has answered. */
 export const SCAN_LINE =
@@ -192,6 +214,67 @@ export async function setupShown(starts: Reply[], sessions: SessionReply[] = [ow
   return drawn;
 }
 
+/** Set up authenticator's code boxes, which their label names, its `Turn on`, and its `Start again`. */
+export const setupCodeBoxes = () => codeBoxesNamed('Code from the app');
+export const turnOnButton = () => screen.getByRole('button', { name: 'Turn on' });
+export const startAgainButton = () => screen.getByRole('button', { name: 'Start again' });
+
+/**
+ * Draws the start as {@link setupShown} does, whose starts of a setup answer `starts`, and whose
+ * asks for the session answer `sessions`, and waits until the setup to scan shows.
+ */
+export async function scanShown(starts: Reply[] = [setupStarted], sessions?: SessionReply[]) {
+  const drawn = await setupShown(starts, sessions);
+  await screen.findByText(SCAN_LINE);
+  return drawn;
+}
+
+/**
+ * Shows the setup to scan of {@link setupStarted}, as {@link scanShown} does, whose asks for the
+ * session answer `sessions`, and whose `Turn on` answers `turnOn`, and types {@link CODE} into its
+ * code boxes as `person`, and presses Enter, which sends `Turn on`.
+ */
+export async function turnOnSent(turnOn: Reply, sessions?: SessionReply[], person: Person = userEvent) {
+  const drawn = await scanShown([setupStarted], sessions);
+  drawn.shell.replies(TURN_ON, turnOn);
+  await person.type(setupCodeBoxes(), `${CODE}{Enter}`);
+  return drawn;
+}
+
+/**
+ * Sends `Turn on` as {@link turnOnSent} does, as `person`, which the setup refuses as one that ran
+ * out, and waits until the panel of a setup that ran out shows.
+ */
+export async function ranOutShown(person: Person = userEvent) {
+  const drawn = await turnOnSent(refusal(422, 'auth.setup_expired'), undefined, person);
+  await screen.findByText(RAN_OUT);
+  return drawn;
+}
+
+/** The ten recovery codes of the board, which {@link turnedOn} gives. */
+export const CODES = [
+  '7K2M-9QXD-4T8R-HV3N-6WPC-1ZBY',
+  'Q4NH-2VXT-8M6K-PD7R-3WZC-9YB5',
+  'M8RT-5KXQ-1N4H-ZC6V-7PWD-2YB3',
+  'X3VH-6NQK-9T2M-4RDP-8WZC-5YB7',
+  'T9KQ-4MXH-7N2V-RD5P-1WZC-6YB8',
+  'H5NV-8TQK-2M9X-PD3R-4WZC-7YB1',
+  'K6XM-1HQT-5N8V-RD9P-2WZC-3YB4',
+  'V2TH-7KQN-3M6X-PD8R-5WZC-9YB6',
+  'N4QK-9XHT-6M1V-RD2P-7WZC-8YB5',
+  'R8HX-3TQM-4N7K-PD6V-9WZC-1YB2',
+];
+
+/** The answer of 200 to `Turn on`, which gives {@link CODES}. */
+export const turnedOn: Extract<Reply, { kind: 'success' }> = {
+  kind: 'success',
+  status: 200,
+  body: { recovery_codes: CODES },
+};
+
+/** The button of the recovery codes that moves on. */
+export const savedButton = () => screen.getByRole('button', { name: 'I have saved them' });
+
 export const READ_TERMS = 'GET /v1/users/me/terms';
 export const ACCEPT_TERMS = 'POST /v1/users/me/terms/accept';
 
@@ -202,8 +285,14 @@ export const TERMS_LINE = `The Terms of Service have changed. Version ${TERMS_VE
 export const acceptButton = () => screen.getByRole('button', { name: 'Accept and continue' });
 export const readLink = () => screen.getByRole('link', { name: 'Read the Terms of Service' });
 
-/** The answer of 200 to the read of the terms, of `version`, which the account accepted at `accepted`. */
-export const termsRead = (version = TERMS_VERSION, accepted: string | null = null): Reply => ({
+/**
+ * The answer of 200 that gives the terms of `version`, which the account accepted at `accepted`, as
+ * a read of the terms and an acceptance of them answer it.
+ */
+export const termsRead = (
+  version = TERMS_VERSION,
+  accepted: string | null = null,
+): Extract<Reply, { kind: 'success' }> => ({
   kind: 'success',
   status: 200,
   body: { version, url: TERMS_URL, accepted_at: accepted },
@@ -327,6 +416,18 @@ export async function typeAndPress(
   await userEvent.type(field, typed);
   await userEvent.click(button());
 }
+
+/** The input of the six code boxes that `name` names, which take the code in one input. */
+export function codeBoxesNamed(name: string): HTMLInputElement {
+  const input = screen.getByRole('textbox', { name });
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error('the code boxes take their characters in an input');
+  }
+  return input;
+}
+
+/** The button `Verify` of the two-step code and of Verify your email. */
+export const verifyButton = () => screen.getByRole('button', { name: 'Verify' });
 
 /** The field of the email address. */
 export function emailField(): HTMLInputElement {

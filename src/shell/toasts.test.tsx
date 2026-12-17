@@ -4,8 +4,8 @@ import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
-import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-import { IMPORT_BOUND, startTheWindow } from '../../tests/window/window';
+import { REFUSED, removeStandInShell } from '../../tests/window/shell';
+import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure } from './index';
 
 afterEach(removeStandInShell);
@@ -187,15 +187,12 @@ test('shell_070_a_failure_that_an_area_gives_with_its_line_shows_a_toast_that_st
 });
 
 test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
-  shell.answer('region', () => null);
-  shell.replies('GET /v1/capabilities', { kind: 'waits' });
+  shellOfTheWindow({ kind: 'waits' });
 
   await startTheWindow();
   await screen.findByRole('status', { name: 'Starting' });
-  const shellOfTheWindow = await import('./index');
-  act(() => shellOfTheWindow.toastFailure(TITLE, { kind: 'no_answer' }));
+  const areaOfTheWindow = await import('./index');
+  act(() => areaOfTheWindow.toastFailure(TITLE, { kind: 'no_answer' }));
 
   // The composition file draws the window outside `act`, so the region may take up the queue's
   // toast after the toast was added, once its own effects have run.

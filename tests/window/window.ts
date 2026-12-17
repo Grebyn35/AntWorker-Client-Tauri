@@ -1,12 +1,12 @@
 // The window's composition file, `src/main.ts`, started in a window test, as the app's page
-// starts it, and the window that it drew, taken away.
+// starts it, a stand-in for the shell for it to start on, and the window that it drew, taken away.
 
 import { waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
-import type { StandInShell } from './shell';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 
 /** The roots that the window's composition file drew the window in, since `undrawTheWindow` last took it away. */
 const roots: Root[] = [];
@@ -17,6 +17,20 @@ const roots: Root[] = [];
  * import took more than vitest's 5 seconds on CI's macOS on Intel's chips.
  */
 export const IMPORT_BOUND = { timeout: 30_000 };
+
+/**
+ * A stand-in for the shell that the window's composition file starts on: it takes each line of the
+ * log, answers that no update is ready and no region, gives each read of the capabilities `reads`,
+ * and each ask for the session the next of `sessions`, or no session.
+ */
+export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): StandInShell {
+  const shell = shellTakingLines();
+  shell.answer('update_status', () => null);
+  shell.answer('region', () => null);
+  shell.replies('GET /v1/capabilities', reads);
+  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
+  return shell;
+}
 
 /**
  * Starts the window's composition file anew, in a page that holds the element that it draws the

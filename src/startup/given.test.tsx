@@ -2,13 +2,8 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useCallback, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
-import {
-  type Reply,
-  removeStandInShell,
-  type SessionReply,
-  shellTakingLines,
-} from '../../tests/window/shell';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { type Reply, type SessionReply, shellTakingLines } from '../../tests/window/shell';
 import {
   aSession,
   emailOff,
@@ -21,6 +16,7 @@ import {
   settled,
   signedIn,
   startedOn,
+  termsAccepted,
   USER,
 } from '../../tests/window/start';
 import type { Frame, Session } from '../contract';
@@ -32,11 +28,7 @@ import {
   useReadSessionAgain,
 } from './index';
 
-afterEach(() => {
-  // The start stops listening for the shell's messages as it goes, which needs the stand-in.
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /**
  * What the start draws once it has read, as `Next` shows it, with a button that gives the window
@@ -116,8 +108,7 @@ test('startup_024_a_read_again_under_way_when_an_area_gives_a_session_or_none_ho
 
     expect(screen.getByText(shows)).toBeDefined();
     expect(screen.queryByText('Session: ended')).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -137,8 +128,7 @@ test('startup_026_a_session_given_that_owes_no_step_where_the_one_held_owed_one_
     await give(0);
 
     await shell.sentTimes('session', 2);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -154,8 +144,7 @@ test('startup_026_a_session_given_that_owes_a_step_or_after_one_that_owed_none_r
     await settled();
 
     expect(shell.inputsOf('session')).toHaveLength(1);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -257,8 +246,7 @@ test('startup_028_a_session_that_owes_no_proof_or_one_while_email_is_on_reads_no
     await settled();
 
     expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -302,28 +290,19 @@ function Asking({ took }: { readonly took: (frame: string) => void }) {
   );
 }
 
-/** A frame `terms.accepted` of `version`. */
-const accepted = (version: string) =>
-  ({
-    event: 'terms.accepted',
-    data: { version },
-    trace_id: null,
-    id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-  }) as const;
-
 test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
   const taken: string[] = [];
   const took = (frame: string) => taken.push(frame);
   const { shell } = startedOn(shellTakingLines(), [read()], [signedIn], <Asking took={took} />);
   await screen.findByText('Asking');
 
-  await act(() => shell.frame(accepted('2026-11-01')));
+  await act(() => shell.frame(termsAccepted('2026-11-01')));
   await act(() => shell.frame(opened(false)));
-  await act(() => shell.frame(accepted('2026-12-01')));
+  await act(() => shell.frame(termsAccepted('2026-12-01')));
 
   expect(taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
   await userEvent.click(screen.getByRole('button', { name: 'Stop asking' }));
   await screen.findByText('Not asking');
-  await act(() => shell.frame(accepted('2027-01-01')));
+  await act(() => shell.frame(termsAccepted('2027-01-01')));
   expect(taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
 });

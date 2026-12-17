@@ -2,13 +2,19 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
-  removeStandInShell,
-  type SessionReply,
-  type StandInShell,
-  shellTakingLines,
-} from '../../tests/window/shell';
-import { SAVE, START_SETUP, setupStarted, TURN_ON } from '../../tests/window/sign_in';
+  CODE,
+  READ_TERMS,
+  SAVE,
+  START_SETUP,
+  savedButton,
+  setupCodeBoxes,
+  setupStarted,
+  TURN_ON,
+  termsRead,
+  turnedOn,
+} from '../../tests/window/sign_in';
 import {
   capabilities,
   emailOff,
@@ -20,30 +26,16 @@ import {
   signedIn,
   withTerms,
 } from '../../tests/window/start';
-import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
-import type { Capabilities } from '../contract';
+import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 
 afterEach(removeStandInShell);
-
-/**
- * A stand-in for the shell that takes each line of the log, answers that no update is ready and no
- * region, reads the capabilities `given`, and answers the ask for the session with `session`.
- */
-function shellOfTheWindow(session: SessionReply, given: Capabilities = capabilities): StandInShell {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
-  shell.answer('region', () => null);
-  shell.replies('GET /v1/capabilities', read(given));
-  shell.sessions(session);
-  return shell;
-}
 
 test(
   'startup_025_the_window_shows_sign_in_where_it_holds_no_session_or_one_that_ended',
   IMPORT_BOUND,
   async () => {
     for (const session of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
-      const shell = shellOfTheWindow(session);
+      const shell = shellOfTheWindow(read(), session);
 
       await startTheWindow();
 
@@ -58,7 +50,7 @@ test(
   'startup_025_the_window_shows_no_sign_in_where_it_holds_the_session_that_the_api_answered',
   IMPORT_BOUND,
   async () => {
-    const shell = shellOfTheWindow({ kind: 'waits' });
+    const shell = shellOfTheWindow(read(), { kind: 'waits' });
 
     await startTheWindow();
     await screen.findByRole('status', { name: 'Starting' });
@@ -80,7 +72,7 @@ test(
       terms_acceptance_due: true,
     };
     for (const session of [owingTheProof.session, owingAll]) {
-      shellOfTheWindow({ kind: 'signed_in', session });
+      shellOfTheWindow(read(), { kind: 'signed_in', session });
 
       await startTheWindow();
 
@@ -99,7 +91,7 @@ test(
       [owingTheProof.session, emailOff, 2],
       [{ ...owingTheProof.session, email_to_verify: null }, capabilities, 1],
     ] as const) {
-      const shell = shellOfTheWindow({ kind: 'signed_in', session }, given);
+      const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
 
       await startTheWindow();
       await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(reads));
@@ -115,7 +107,7 @@ test(
   'startup_025_the_window_shows_set_up_authenticator_where_the_session_owes_the_setup_and_not_the_proof',
   IMPORT_BOUND,
   async () => {
-    const shell = shellOfTheWindow(owingTheSetup);
+    const shell = shellOfTheWindow(read(), owingTheSetup);
     shell.replies(START_SETUP, { kind: 'waits' });
 
     await startTheWindow();
@@ -130,7 +122,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
-    const shell = shellOfTheWindow({ kind: 'signed_in', session: owingBoth }, emailOff);
+    const shell = shellOfTheWindow(read(emailOff), { kind: 'signed_in', session: owingBoth });
 
     await startTheWindow();
     await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
@@ -145,13 +137,13 @@ test(
   'startup_025_the_window_shows_accept_terms_where_the_session_owes_the_acceptance_alone_and_the_capabilities_name_terms',
   IMPORT_BOUND,
   async () => {
-    const shell = shellOfTheWindow(owingTheTerms, withTerms);
-    shell.replies('GET /v1/users/me/terms', { kind: 'waits' });
+    const shell = shellOfTheWindow(read(withTerms), owingTheTerms);
+    shell.replies(READ_TERMS, { kind: 'waits' });
 
     await startTheWindow();
 
     expect(await screen.findByRole('heading', { name: 'Updated terms' })).toBeDefined();
-    await waitFor(() => expect(shell.requestsOf('GET /v1/users/me/terms')).toHaveLength(1));
+    await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(1));
   },
 );
 
@@ -166,7 +158,7 @@ test(
       [owingTheSetupToo, withTerms, 'Set up two-step verification'],
       [owingTheProofToo, { ...withTerms, features: emailOff.features }, null],
     ] as const) {
-      const shell = shellOfTheWindow({ kind: 'signed_in', session }, given);
+      const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
       shell.replies(START_SETUP, { kind: 'waits' });
 
       await startTheWindow();
@@ -177,7 +169,7 @@ test(
       if (heading !== null) {
         expect(screen.getByRole('heading', { name: heading })).toBeDefined();
       }
-      expect(shell.requestsOf('GET /v1/users/me/terms')).toEqual([]);
+      expect(shell.requestsOf(READ_TERMS)).toEqual([]);
       removeStandInShell();
     }
   },
@@ -189,15 +181,10 @@ test(
  */
 async function codesShown(shell: StandInShell): Promise<void> {
   shell.replies(START_SETUP, setupStarted);
-  shell.replies(TURN_ON, {
-    kind: 'success',
-    status: 200,
-    body: { recovery_codes: Array.from({ length: 10 }, (_, at) => `7K2M-9QXD-4T8R-HV3N-6WPC-1ZB${at}`) },
-  });
+  shell.replies(TURN_ON, turnedOn);
 
   await startTheWindow();
-  const boxes = await screen.findByRole('textbox', { name: 'Code from the app' });
-  await userEvent.type(boxes, '421337{Enter}');
+  await userEvent.type(await waitFor(setupCodeBoxes), `${CODE}{Enter}`);
   await screen.findByRole('heading', { name: SAVE });
 }
 
@@ -205,13 +192,8 @@ test(
   'startup_025_the_window_shows_accept_terms_once_the_recovery_codes_moved_on_and_not_while_they_show',
   IMPORT_BOUND,
   async () => {
-    const shell = shellOfTheWindow(owingTheSetup, withTerms);
-    shell.sessions(owingTheSetup, owingTheTerms);
-    shell.replies('GET /v1/users/me/terms', {
-      kind: 'success',
-      status: 200,
-      body: { ...withTerms.terms_of_service, accepted_at: null },
-    });
+    const shell = shellOfTheWindow(read(withTerms), owingTheSetup, owingTheTerms);
+    shell.replies(READ_TERMS, termsRead());
     await codesShown(shell);
 
     await act(() => shell.frame(opened(true)));
@@ -219,7 +201,7 @@ test(
     await act(async () => undefined);
 
     expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
-    await userEvent.click(screen.getByRole('button', { name: 'I have saved them' }));
+    await userEvent.click(savedButton());
     expect(await screen.findByRole('heading', { name: 'Updated terms' })).toBeDefined();
   },
 );
@@ -229,8 +211,7 @@ test(
   IMPORT_BOUND,
   async () => {
     for (const session of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
-      const shell = shellOfTheWindow(owingTheSetup);
-      shell.sessions(owingTheSetup, session);
+      const shell = shellOfTheWindow(read(), owingTheSetup, session);
       await codesShown(shell);
 
       await act(() => shell.frame(opened(true)));
@@ -246,8 +227,7 @@ test(
   'startup_025_the_window_shows_verify_your_email_in_place_of_the_recovery_codes_once_it_holds_a_session_that_shows_it',
   IMPORT_BOUND,
   async () => {
-    const shell = shellOfTheWindow(owingTheSetup);
-    shell.sessions(owingTheSetup, owingTheProof);
+    const shell = shellOfTheWindow(read(), owingTheSetup, owingTheProof);
     await codesShown(shell);
 
     await act(() => shell.frame(opened(true)));

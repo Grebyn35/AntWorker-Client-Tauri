@@ -2,28 +2,32 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
-import { removeStandInShell } from '../../tests/window/shell';
 import {
   RAN_OUT,
   REFERENCE,
+  ranOutShown,
   refusal,
   SCAN_LINE,
   SIGN_OUT,
+  SIGNED_OUT,
   START_SETUP,
+  scanShown,
+  setupCodeBoxes,
+  setupOf,
   setupShown,
   setupStarted,
+  signOutAnswered,
   signOutLink,
+  startAgainButton,
   TURN_ON,
+  turnOnButton,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /** The line of a start that was given up in Confirm it's you. */
 const GAVE_UP = "Confirm it's you to get a code to scan.";
@@ -32,30 +36,7 @@ const GAVE_UP = "Confirm it's you to get a code to scan.";
 const COULDNT_START = "Couldn't start the setup";
 
 /** A second setup, whose key differs from the first's. */
-const anotherSetup = {
-  kind: 'success' as const,
-  status: 200,
-  body: {
-    secret: 'KRSXG5CTMVRXEZLU',
-    uri: 'otpauth://totp/Workspace:o?secret=KRSXG5CTMVRXEZLU',
-    expires_at: '2026-12-11T10:30:00Z',
-  },
-};
-
-const startAgainButton = () => screen.getByRole('button', { name: 'Start again' });
-
-/**
- * Shows the setup to scan, and then the panel of a setup that ran out, as `Turn on` was refused, to
- * `person`, as `userEvent` or `personWithClock` gives one.
- */
-async function ranOutShown(person: Pick<typeof userEvent, 'type'> = userEvent) {
-  const drawn = await setupShown([setupStarted]);
-  drawn.shell.replies(TURN_ON, refusal(422, 'auth.setup_expired'));
-  await screen.findByText(SCAN_LINE);
-  await person.type(screen.getByRole('textbox', { name: 'Code from the app' }), '421337{Enter}');
-  await screen.findByText(RAN_OUT);
-  return drawn;
-}
+const anotherSetup = setupOf('KRSXG5CTMVRXEZLU');
 
 test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setup_that_it_answered', async () => {
   const { shell } = await ranOutShown();
@@ -73,9 +54,7 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
 
   expect(await screen.findByText('KRSX G5CT MVRX EZLU')).toBeDefined();
   expect(screen.getByText(SCAN_LINE)).toBeDefined();
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Code from the app' })),
-  );
+  await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
 });
 
 test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_then', async () => {
@@ -156,8 +135,7 @@ test('sign_in_043_no_answer_and_an_answered_failure_of_the_start_show_the_note_w
 
     expect((await screen.findByRole('alert')).textContent).toBe(`${COULDNT_START}${line}`);
     expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -189,38 +167,33 @@ test('sign_in_044_a_start_of_the_note_s_try_again_given_up_shows_the_line_and_st
 });
 
 test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_shows_with_no_line', async () => {
-  const { shell } = await setupShown([setupStarted]);
-  shell.replies(SIGN_OUT, { kind: 'success', status: 204, body: null });
-  await screen.findByText(SCAN_LINE);
+  const { shell } = await scanShown();
+  shell.replies(SIGN_OUT, signOutAnswered);
 
   await userEvent.click(signOutLink());
 
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
-  expect(screen.queryByText('You were signed out on this device. Sign in again to carry on.')).toBeNull();
+  expect(screen.queryByText(SIGNED_OUT)).toBeNull();
   expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
 });
 
 test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_and_the_boxes_turn_on_start_again_and_try_again_wait', async () => {
-  const { shell } = await setupShown([setupStarted]);
+  const { shell } = await scanShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
   shell.replies(TURN_ON, { kind: 'waits' });
-  await screen.findByText(SCAN_LINE);
 
   await userEvent.click(signOutLink());
   await userEvent.click(signOutLink());
-  await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+  await userEvent.click(turnOnButton());
 
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Turn on' }).hasAttribute('disabled')).toBe(true);
-  expect((screen.getByRole('textbox', { name: 'Code from the app' }) as HTMLInputElement).disabled).toBe(
-    true,
-  );
+  expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  expect(setupCodeBoxes().disabled).toBe(true);
   expect(shell.requestsOf(TURN_ON)).toEqual([]);
 
   for (const shown of [ranOutShown, () => setupShown([refusal(500, 'request.internal_error')])]) {
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
     const next = await shown();
     next.shell.replies(SIGN_OUT, { kind: 'waits' });
     await screen.findByRole('link', { name: 'Sign out' });
@@ -235,9 +208,8 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
 });
 
 test('sign_in_022_a_sign_out_of_set_up_authenticator_that_fails_shows_the_toast_and_takes_a_press_again', async () => {
-  const { shell } = await setupShown([setupStarted]);
+  const { shell } = await scanShown();
   shell.replies(SIGN_OUT, refusal(500, 'request.internal_error'));
-  await screen.findByText(SCAN_LINE);
 
   await userEvent.click(signOutLink());
 

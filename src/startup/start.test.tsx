@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
   emailOff,
   Next,
@@ -20,11 +20,7 @@ import {
 } from '../../tests/window/start';
 import { useHoldSession } from './index';
 
-afterEach(() => {
-  // The start stops listening for the shell's message as it goes, which needs the stand-in.
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /**
  * Fails unless the page shows the panel that says the server can't be reached, whose heading and line
@@ -253,8 +249,7 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 
     await screen.findByText('Session: ended');
     expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -284,8 +279,7 @@ test('startup_024_a_session_that_an_answer_gave_is_the_one_that_the_window_holds
 
     expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
     expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 

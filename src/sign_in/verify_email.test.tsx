@@ -2,26 +2,26 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
 import {
+  CODE,
+  codeBoxesNamed,
   expectSixBoxes,
   REFERENCE,
   refusal,
   SIGN_OUT,
   SIGNED_OUT,
+  signOutAnswered,
   signOutLink,
   typeAndPress,
   UNAVAILABLE,
+  verifyButton,
   verifyShown,
 } from '../../tests/window/sign_in';
 import { aSession, OWES_THE_PROOF, owingTheProof, signedIn, USER } from '../../tests/window/start';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 const CONFIRM = 'POST /v1/users/me/email/verification/confirm';
 const SEND = 'POST /v1/users/me/email/verification';
@@ -43,23 +43,13 @@ const CONFIRMED_USER = '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a';
 /** The answer of 200 to the confirmation, the session of {@link CONFIRMED_USER} whose account owes no proof. */
 const confirmed = { kind: 'success' as const, status: 200, body: { ...aSession, user_id: CONFIRMED_USER } };
 
-/** A code of the form that the copy of the contract gives one. */
-const CODE = '421337';
-
 /** The line of a wrong code, and of one that ran out. */
 const WRONG = 'That code is not right. Check the email and try again.';
 const EXPIRED = 'This code has expired. Send a new one.';
 
-/** The code boxes, which the line under the heading names, and which take the code in one input. */
-function codeBoxes(line = SEND_LINE): HTMLInputElement {
-  const input = screen.getByRole('textbox', { name: line });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error('the code boxes take their characters in an input');
-  }
-  return input;
-}
+/** The code boxes, which `line`, the line under the heading, names. */
+const codeBoxes = (line = SEND_LINE) => codeBoxesNamed(line);
 
-const verifyButton = () => screen.getByRole('button', { name: 'Verify' });
 const sendButton = () => screen.getByRole('button', { name: 'Send a new code' });
 
 test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sign_out_and_focus_starts_on_the_boxes', async () => {
@@ -284,8 +274,7 @@ test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_agai
     expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -302,8 +291,7 @@ test('sign_in_020_while_the_read_again_is_under_way_the_button_takes_a_press_aga
 
     expect(button().getAttribute('aria-disabled'), operation).toBeNull();
     expect(button().hasAttribute('disabled'), operation).toBe(false);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -358,10 +346,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
 });
 
 test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', async () => {
-  for (const reply of [
-    { kind: 'success' as const, status: 204, body: null },
-    { kind: 'answered' as const, code: 'request.unauthenticated' },
-  ]) {
+  for (const reply of [signOutAnswered, { kind: 'answered' as const, code: 'request.unauthenticated' }]) {
     const { shell } = await verifyShown();
     shell.replies(SIGN_OUT, reply);
 
@@ -370,8 +355,7 @@ test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', asy
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
     expect(screen.queryByText(SIGNED_OUT)).toBeNull();
     expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -395,8 +379,7 @@ test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_wit
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
     expect(screen.queryByText(SIGNED_OUT)).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 

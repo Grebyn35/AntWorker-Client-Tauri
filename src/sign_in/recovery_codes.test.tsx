@@ -2,68 +2,36 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
-import { type Reply, removeStandInShell, type SessionReply } from '../../tests/window/shell';
+import type { SessionReply } from '../../tests/window/shell';
 import {
+  CODES,
   copyAndCut,
   copyAndCutAsDrawn,
   rangeOf,
   SAVE,
   SCAN_LINE,
   START_SETUP,
-  setupShown,
-  setupStarted,
+  savedButton,
   TURN_ON,
+  turnedOn,
+  turnOnSent,
 } from '../../tests/window/sign_in';
 import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, signedIn } from '../../tests/window/start';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
-
-/** The ten recovery codes of the board, which the confirmation answers. */
-const CODES = [
-  '7K2M-9QXD-4T8R-HV3N-6WPC-1ZBY',
-  'Q4NH-2VXT-8M6K-PD7R-3WZC-9YB5',
-  'M8RT-5KXQ-1N4H-ZC6V-7PWD-2YB3',
-  'X3VH-6NQK-9T2M-4RDP-8WZC-5YB7',
-  'T9KQ-4MXH-7N2V-RD5P-1WZC-6YB8',
-  'H5NV-8TQK-2M9X-PD3R-4WZC-7YB1',
-  'K6XM-1HQT-5N8V-RD9P-2WZC-3YB4',
-  'V2TH-7KQN-3M6X-PD8R-5WZC-9YB6',
-  'N4QK-9XHT-6M1V-RD2P-7WZC-8YB5',
-  'R8HX-3TQM-4N7K-PD6V-9WZC-1YB2',
-];
+afterEach(undrawAndRemoveStandInShell);
 
 const copyAllButton = () => screen.getByRole('button', { name: 'Copy all codes' });
-const savedButton = () => screen.getByRole('button', { name: 'I have saved them' });
 
-/** The answer of 200 to `Turn on`, which gives {@link CODES}. */
-const turnedOn: Extract<Reply, { kind: 'success' }> = {
-  kind: 'success',
-  status: 200,
-  body: { recovery_codes: CODES },
-};
-
-/**
- * Shows Set up authenticator, on a stand-in whose asks for the session answer `sessions`, and whose
- * `Turn on` answers `turnOn`, and turns the app on with a code.
- */
-async function turnOnSent(turnOn: Reply, sessions: SessionReply[] = [owingTheSetup, signedIn]) {
-  const drawn = await setupShown([setupStarted], sessions);
-  drawn.shell.replies(TURN_ON, turnOn);
-  await screen.findByText(SCAN_LINE);
-  await userEvent.type(screen.getByRole('textbox', { name: 'Code from the app' }), '421337{Enter}');
-  return drawn;
-}
+/** The sessions that the asks for the session answer by default: {@link owingTheSetup}, then {@link signedIn}. */
+const OWING_THEN_SIGNED_IN: SessionReply[] = [owingTheSetup, signedIn];
 
 /**
  * Shows Set up authenticator, on a stand-in whose asks for the session answer `sessions`, turns
  * the app on with a code, and waits until the recovery codes show.
  */
-async function codesShown(sessions?: SessionReply[]) {
+async function codesShown(sessions: SessionReply[] = OWING_THEN_SIGNED_IN) {
   const drawn = await turnOnSent(turnedOn, sessions);
   await screen.findByRole('heading', { name: SAVE });
   return drawn;
@@ -193,7 +161,7 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_list_of_the_codes_gives_n
 });
 
 test('sign_in_046_a_selection_of_the_list_of_the_codes_gives_no_copy_and_no_cut_from_the_drawing_that_shows_it', async () => {
-  const { shell } = await turnOnSent({ kind: 'waits' });
+  const { shell } = await turnOnSent({ kind: 'waits' }, OWING_THEN_SIGNED_IN);
 
   const canceled = await copyAndCutAsDrawn(
     () => screen.queryByRole('list'),

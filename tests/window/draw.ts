@@ -1,4 +1,4 @@
-// What draws React's components in a window test.
+// What draws React's components in a window test, and takes them away as it ends.
 
 import { DEFAULT_EXIT_DURATION } from '@heroui/react';
 import { configure } from '@testing-library/dom';
@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
 import { toast, WindowLocale } from '../../src/components';
 import { testPage } from './page';
+import { removeStandInShell } from './shell';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
 function actsInTests(acts: boolean): void {
@@ -101,6 +102,16 @@ afterEach(async () => {
 export function undraw(): void {
   act(() => drawn?.unmount());
   drawn = null;
+}
+
+/**
+ * Takes away what the test drew, as {@link undraw} does, and then the stand-in for the shell, so
+ * that what the drawing ends as it goes, such as the start's listener of the shell's messages, ends
+ * while the stand-in is there.
+ */
+export function undrawAndRemoveStandInShell(): void {
+  undraw();
+  removeStandInShell();
 }
 
 /** What a test drew: the element that holds it, and how it draws something else there. */

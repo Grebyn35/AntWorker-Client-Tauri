@@ -1,6 +1,6 @@
 // What the window tests of Confirm it's you share: the request of an area's control that the API
-// refuses for a fresh proof, the answers of the proof that they give, the dialog's fields and
-// buttons, and the dialog shown on a signed-in window, with or without the field of a code.
+// refuses for a fresh proof, the answers of the proof that they give, the dialog's fields, buttons
+// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -35,16 +35,15 @@ export const PROVED = { kind: 'success', status: 200, body: { ...aSession, user_
 /** The refusal that asks for the code of the account's authenticator app beside the password. */
 export const SECOND_FACTOR = refusal(403, 'auth.second_factor_required');
 
-/** A code of the app, and a recovery code, of the forms that the copy's `AppCode` and `RecoveryCode` describe. */
-export const CODE = '421337';
-export const RECOVERY = 'K7QM-3XDT-9RHV-N2PC-6WZB-4YF8';
-
 /** The dialog's lines. */
 export const LINE = 'Enter your password to continue.';
 export const APP_LINE = 'Enter your password and the 6-digit code from your authenticator app.';
 export const RECOVERY_LINE = 'Enter your password and one of your recovery codes.';
 
-/** The lines of a field that the API refused. */
+/**
+ * The lines of a field that the API refused, of which the two-step code shows those of a wrong code
+ * and of a wrong recovery code too, and Set up authenticator that of a wrong code.
+ */
 export const WRONG_PASSWORD = 'That password is not right.';
 export const WRONG_CODE = 'That code is not right. Enter the one your app shows now.';
 export const WRONG_RECOVERY =

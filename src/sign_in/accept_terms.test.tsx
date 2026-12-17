@@ -2,35 +2,25 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectStillBars, toastOf } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
 import {
+  ACCEPT_TERMS,
   acceptButton,
   READ_TERMS,
   readLink,
   refusal,
   SIGN_OUT,
   signedInShown,
+  signOutAnswered,
   signOutLink,
   TERMS_LINE,
   termsRead,
   termsShown,
 } from '../../tests/window/sign_in';
-import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
+import { owingTheTerms, signedIn, TERMS_VERSION, termsAccepted } from '../../tests/window/start';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
-
-/** A frame `terms.accepted` of {@link TERMS_VERSION}. */
-const accepted = {
-  event: 'terms.accepted',
-  data: { version: TERMS_VERSION },
-  trace_id: null,
-  id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-} as const;
+afterEach(undrawAndRemoveStandInShell);
 
 test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const { shell, root } = await termsShown([{ kind: 'waits' }]);
@@ -69,8 +59,7 @@ test('sign_in_048_terms_that_the_account_accepted_have_the_window_read_the_sessi
   await screen.findByText(TERMS_LINE);
   await act(async () => undefined);
   expect(unaccepted.shell.inputsOf('session')).toHaveLength(1);
-  undraw();
-  removeStandInShell();
+  undrawAndRemoveStandInShell();
 
   const { shell } = await termsShown(
     [termsRead(TERMS_VERSION, '2026-12-11T10:00:00Z')],
@@ -132,8 +121,7 @@ test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_
   await screen.findByText(TERMS_LINE);
   await act(async () => undefined);
   expect(same.shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
-  undraw();
-  removeStandInShell();
+  undrawAndRemoveStandInShell();
 
   const { shell } = await termsShown([termsRead('2027-01-15')]);
 
@@ -144,7 +132,7 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_r
   const { shell } = await termsShown([termsRead()], [owingTheTerms, signedIn]);
   await screen.findByText(TERMS_LINE);
 
-  await act(() => shell.frame(accepted));
+  await act(() => shell.frame(termsAccepted()));
 
   await shell.sentTimes('session', 2);
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
@@ -155,7 +143,7 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_r
 test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_nothing', async () => {
   const { shell } = await signedInShown();
 
-  await act(() => shell.frame(accepted));
+  await act(() => shell.frame(termsAccepted()));
   await act(async () => undefined);
 
   expect(shell.inputsOf('session')).toHaveLength(1);
@@ -175,9 +163,9 @@ test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async (
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   expect(readLink().getAttribute('aria-disabled')).toBe('true');
-  expect(shell.requestsOf('POST /v1/users/me/terms/accept')).toEqual([]);
+  expect(shell.requestsOf(ACCEPT_TERMS)).toEqual([]);
   expect(shell.inputsOf('open_terms')).toEqual([]);
-  await act(async () => shell.answerWaiting(SIGN_OUT, { kind: 'success', status: 204, body: null }));
+  await act(async () => shell.answerWaiting(SIGN_OUT, signOutAnswered));
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
 });
 

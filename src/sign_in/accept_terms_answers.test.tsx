@@ -2,9 +2,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
   acceptButton,
@@ -21,17 +20,10 @@ import {
 } from '../../tests/window/sign_in';
 import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /** The answer of 200 to an acceptance of {@link TERMS_VERSION}. */
-const acceptedNow = {
-  kind: 'success' as const,
-  status: 200,
-  body: { version: TERMS_VERSION, url: 'https://example.com/terms', accepted_at: '2026-12-11T10:05:00Z' },
-};
+const acceptedNow = termsRead(TERMS_VERSION, '2026-12-11T10:05:00Z');
 
 test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', async () => {
   const { shell } = await termsShown([termsRead('2027-01-15')], [owingTheTerms, { kind: 'waits' }]);
@@ -111,13 +103,7 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
   await userEvent.click(acceptButton());
   await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
   expect(acceptButton().getAttribute('aria-disabled')).toBe('true');
-  await act(async () =>
-    shell.answerWaiting(READ_TERMS, {
-      kind: 'success',
-      status: 200,
-      body: { version: '2026-12-01', url: 'https://example.com/terms', accepted_at: null },
-    }),
-  );
+  await act(async () => shell.answerWaiting(READ_TERMS, termsRead('2026-12-01')));
 
   expect(
     await screen.findByText(

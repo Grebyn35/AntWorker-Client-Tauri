@@ -2,11 +2,10 @@ import { createEvent, fireEvent, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
 import {
   APP_LINE,
-  CODE,
   cancelButton,
   codeAsked,
   codeBoxes,
@@ -24,22 +23,26 @@ import {
   passwordOf,
   proofAsked,
   proveWith,
-  RECOVERY,
   RECOVERY_LINE,
   recoveryField,
   SECOND_FACTOR,
   sendOthers,
   WRONG_CODE,
 } from '../../tests/window/proof';
-import { type Reply, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-import { expectSixBoxes, PASSWORD, refusal, signedInShown, signInShown } from '../../tests/window/sign_in';
+import type { Reply } from '../../tests/window/shell';
+import {
+  CODE,
+  expectSixBoxes,
+  PASSWORD,
+  RECOVERY,
+  refusal,
+  signedInShown,
+  signInShown,
+} from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
-import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
+import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /**
  * Shows the dialog as `proofAsked` does, whose proof `proofs` answer, and has a second request of
@@ -139,8 +142,7 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     expect(cancelButton().hasAttribute('disabled')).toBe(true);
     expect(shell.requestsOf(PROVE)).toHaveLength(2);
     await expectAccessible(root);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -346,18 +348,14 @@ test('sign_in_002_the_password_of_confirm_its_you_gives_no_copy_and_no_cut_wheth
 });
 
 test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once', IMPORT_BOUND, async () => {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
-  shell.answer('region', () => null);
-  shell.replies('GET /v1/capabilities', read());
-  shell.sessions(signedIn);
+  const shell = shellOfTheWindow(read(), signedIn);
   shell.replies(OTHERS, PROOF, ENDED);
 
   await startTheWindow();
   await startListens(shell);
-  const shellOfTheWindow = await import('../shell');
+  const areaOfTheWindow = await import('../shell');
   await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-  sendOthers(shellOfTheWindow.send);
+  sendOthers(areaOfTheWindow.send);
 
   expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
 });

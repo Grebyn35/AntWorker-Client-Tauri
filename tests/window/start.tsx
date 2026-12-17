@@ -1,6 +1,6 @@
-// What the window tests of the start share: the capabilities, the sessions and the frame
-// `stream.opened` that the stand-in for the shell gives, the start drawn on it, with what it draws
-// once it has read them, and the wait for what the window does by itself.
+// What the window tests of the start share: the capabilities, the sessions and the frames
+// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, the start drawn on
+// it, with what it draws once it has read them, and the wait for what the window does by itself.
 
 import { act, type ReactNode } from 'react';
 import type { Capabilities, Frame, Session } from '../../src/contract';
@@ -78,6 +78,14 @@ export const opened = (cut: boolean): Frame => ({
   event: 'stream.opened',
   data: { truncated: cut, heartbeat_seconds: 25 },
   trace_id: TRACE_ID,
+});
+
+/** The frame `terms.accepted` that says that the account accepted the terms of service of `version`. */
+export const termsAccepted = (version: string = TERMS_VERSION): Frame => ({
+  event: 'terms.accepted',
+  data: { version },
+  trace_id: null,
+  id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
 });
 
 /**

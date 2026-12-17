@@ -2,8 +2,8 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undraw } from '../../tests/window/draw';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   emailOff,
   OWES_THE_PROOF,
@@ -16,11 +16,7 @@ import {
   USER,
 } from '../../tests/window/start';
 
-afterEach(() => {
-  // The start stops listening for the shell's messages as it goes, which needs the stand-in.
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /** Has the stream's `stream.opened` say that its replay was cut short, and then {@link settled}. */
 async function cutShortAndSettled(shell: StandInShell): Promise<void> {
@@ -172,8 +168,7 @@ test('startup_019_a_read_again_that_answers_a_session_that_ended_or_none_holds_i
     await act(() => shell.frame(opened(true)));
 
     await screen.findByText(`Session: ${answer.kind}`);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -187,8 +182,7 @@ test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_se
 
     expect(screen.getByText('Session: ended')).toBeDefined();
     expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
@@ -294,8 +288,7 @@ test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window
 
     expect(screen.getByText('Email is on')).toBeDefined();
     expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 
