@@ -6,7 +6,7 @@ SEC-18 listed what the shell connects to on the network: the requests to the API
 
 - The store of secrets reaches the Secret Service through `dbus-secret-service` 4.2.0, on the session bus whose address the system's libdbus reads, over the session that the Secret Service's specification names `plain`, which sends a secret as it is ([the `shell` spec's Design](../spec/shell.md#design), The store of secrets, and The store's bus on Linux).
 - Tauri's runtime of windows, tao 0.38.0, whose feature `dbus` Tauri's default feature of the same name turns on, reads the desktop's colour scheme from the desktop's portal on the session bus, and waits there for its change, by its source.
-- GTK asks the session bus for the address of the accessibility bus, and for the session's manager.
+- GTK asks the session bus for the address of the accessibility bus, for the session's manager, and for the desktop's portal's `Inhibit`.
 
 A run of the app tests' build, in the image of the repository's tasks on Linux, on Ubuntu 22.04 with libdbus 1.12.20, GLib 2.72.4, GTK 3.24.33 and WebKitGTK 2.50.4, showed each of them ([the `shell` spec's Design](../spec/shell.md#design), The connections to the session bus on Linux). `DBUS_SESSION_BUS_ADDRESS` named a bus that listened over the Transmission Control Protocol (TCP) alone, and each of the variables `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`, in capitals and in small letters, named a port on which a listener logged each connection. The app's process made six connections to the bus, two of the store's, two of tao's and two of GTK's, and nothing connected to the proxy's port. A listener between the app and the bus read the names that each connection asked for in what it sent: D-Bus's protocol encrypts nothing.
 
@@ -19,11 +19,12 @@ The owner chose between two designs (#24):
 
 ## Decision
 
-The owner chose the first. **SEC-18 names, beside the connections to the X server (ADR-0047), the connections that the app makes on Linux to the session bus that `DBUS_SESSION_BUS_ADDRESS` names:** the store's, with its `plain` session, tao's, for the desktop's colour scheme, and GTK's, for the accessibility bus's address and the session's manager, each through no proxy, as connections of the system's session bus, which the app makes no choice of. The code doesn't change. The owner decided it of the store's connection, which a run of the store's call alone had shown; the run above found tao's and GTK's, of the same kind, which SEC-18 names by the same decision.
+The owner chose the first. **SEC-18 names, beside the connections to the X server (ADR-0047), the connections that the app makes on Linux to the session bus that `DBUS_SESSION_BUS_ADDRESS` names:** the store's, with its `plain` session, tao's, for the desktop's colour scheme, and GTK's, for the accessibility bus's address, the session's manager and the portal's `Inhibit`, each through no proxy, as connections of the system's session bus, which the app makes no choice of. The code doesn't change. The owner decided it of the store's connection, which a run of the store's call alone had shown; the run above found tao's and GTK's, of the same kind, which SEC-18 names by the same decision.
 
 ## Consequences
 
 - [The threat model](../operations/threat-model.md) names the connections where trust changes, and leaves unanswered whoever can read them where `DBUS_SESSION_BUS_ADDRESS` names another host.
+- SEC-06 names the store's connection among the system's connections to which the tokens go beside the API's address.
 - What GTK connects to where the session bus names an accessibility bus stays an open design question of [the `shell` spec](../spec/shell.md#open-design-questions): in the run, no service answered for it.
 
 ## Status

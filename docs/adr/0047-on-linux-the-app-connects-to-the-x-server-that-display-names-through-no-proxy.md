@@ -21,6 +21,7 @@ The owner chose the first. **SEC-18 names, beside the two connections through th
 ## Consequences
 
 - [The threat model](../operations/threat-model.md) names the connections where trust changes, and leaves unanswered whoever can read them where `DISPLAY` names another host.
+- SEC-06 names the connections to the X server among the system's connections across which what a person types to prove who they are goes beside the API's address.
 - What the webview and the clipboard connect to in a session of Wayland stays an open design question of [the `shell` spec](../spec/shell.md#open-design-questions).
 
 ## Status
