@@ -1,5 +1,5 @@
 // The sign-out of a screen before the app, `DELETE /v1/users/me/sessions/current`, which Verify your
-// email and Set up authenticator offer by their link `Sign out`.
+// email, Set up authenticator and Accept terms offer by their link `Sign out`.
 
 import { type SendFailure, send, toastFailure } from '../shell';
 import { say } from './words';

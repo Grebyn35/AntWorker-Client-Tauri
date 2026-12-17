@@ -1,9 +1,12 @@
 // What the window reads of the API at its start and after it: the deployment's capabilities and
 // the session, which the start reads (STARTUP-001 to STARTUP-004), the session again, which a
-// frame of the stream, a step that the account owes and an area ask for (STARTUP-018,
-// STARTUP-019, STARTUP-021, STARTUP-026, STARTUP-027), and the capabilities again, which a feature
-// that is off, and a session that owes the proof of an address that no email goes to, ask for
-// (STARTUP-022, STARTUP-028), and the session, or none, that an area's answer gave (STARTUP-024).
+// frame of the stream, a step that the account owes, a session given that owes neither the proof
+// of its address nor the setup of a second factor where the one held owed one of them, and an area
+// ask for (STARTUP-018, STARTUP-019, STARTUP-021, STARTUP-026, STARTUP-027), and the capabilities
+// again, which a feature that is off, a session that owes the proof of an address that no email
+// goes to, and an area ask for (STARTUP-022, STARTUP-028, STARTUP-029). It holds the session, or
+// none, that an area's answer gave (STARTUP-024), and gives each area that asks for the frames of
+// a name each such frame that the window takes (STARTUP-030).
 
 import type { Capabilities, Frame, Session } from '../contract';
 import { type SessionRead, send, session } from '../shell';
@@ -101,9 +104,10 @@ export class Reads {
   /**
    * Holds `session`, which an answer of the API gave, as the session that the API answered, or no
    * session where `session` is `null`, in place of the session held, once the window holds what the
-   * start read (STARTUP-024). Reads the session again where the session held owed a step that
-   * `session` owes no more (STARTUP-026), and the capabilities again where `session` owes the proof
-   * of an address while they say that no email is sent (STARTUP-028).
+   * start read (STARTUP-024). Reads the session again where the session held owed the proof of
+   * its email address or the setup of a second factor and `session` owes neither (STARTUP-026),
+   * and the capabilities again where `session` owes the proof of an address while they say that
+   * no email is sent (STARTUP-028).
    */
   readonly holdGiven = (session: Session | null): void => {
     if (this.read.kind !== 'read') {

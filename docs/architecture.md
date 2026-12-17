@@ -39,11 +39,11 @@ Some general refusals are answered by the shell, or by one area, before the code
 
 ## The session
 
-The shell holds the session: its tokens, and what it is. The window knows the session by what the shell tells it: whether there is one, which user it signs in, and which steps the account owes ([What a screen offers](#what-a-screen-offers)), which the shell answers when the window asks, and that the session ended, which it says by a message (STARTUP-007, STARTUP-008).
+The shell holds the session: its tokens, and what it is. The window knows the session by what the shell tells it: whether there is one, which user it signs in, and which steps the account owes ([What a screen offers](#what-a-screen-offers)), which the shell answers when the window asks, and that the session ended, which it says by a message (STARTUP-007, STARTUP-008). It knows it, too, by an answer of its own request that gives a session, and by a sign-out that ends it, which an area gives `startup` (STARTUP-024).
 
 The sender keeps the time that the session's access token has left (SHELL-053), and the `startup` area's part of the shell decides by it when the tokens are refreshed (STARTUP-011). ARCH-08 says what that means for the refresh of the tokens, and for the device's clock.
 
-The window's composition file shows, by what `startup` holds of the session, one of the screens before the app, or the window's frame. The start-up screen shows while the app reads the capabilities and takes up the session that the store of secrets holds, another screen before the app while there is no session or the account owes a step, and the window's frame otherwise (ARCH-12). Under the panel of each screen before the app, the composition file places the line that says an update is ready, which is `shell`'s.
+The window's composition file shows, by what `startup` holds of the session, one of the screens before the app, or the window's frame. The start-up screen shows while the app reads the capabilities and takes up the session that the store of secrets holds, then each screen before the app while STARTUP-025 of [the `startup` spec](spec/startup.md#the-start) shows it, such as Sign in while the window holds no session or one that ended, and the window's frame while it shows none of them (ARCH-12). Under the panel of each screen before the app, the composition file places the line that says an update is ready, which is `shell`'s.
 
 ## The stream
 
@@ -90,7 +90,7 @@ The areas in the two halves:
 
 | Area | Its part of the shell | Its part of the window |
 |---|---|---|
-| `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the line of a failure in a dialog, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
+| `shell` | The sender, the store of secrets, the device's name and the installation's ID, the device store, the window with its limits, the one instance, the updates, the log, the sending of telemetry, a provider's sign-in in the system's browser, the files, the clipboard, the pages that open elsewhere, and the device's region | The bridge, the window's logger, what the window records of telemetry, the toasts, the line of a failure in a dialog, the note of what couldn't be read, the button that copies a value that an area offers, where a right-click shows a menu, the pictures that the screens show, and the line that says an update is ready on the screens before the app, which is the plain line on every screen until the screens that show an update are built |
 | `startup` | The session and its refresh, the stream, and its answer to the shell of whether the person consents to telemetry | The start-up screen, what the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas |
 | `navigation` | None | The window's frame around every screen, and the theme and whether the sidebar is folded, which the person chose on this device |
 | `components` | None | The components, and the functions that format a date or a time and that read an area's words |
@@ -115,7 +115,7 @@ The area `shell` is not the half of that name: it is one of the areas that [the 
 
 ## What the window holds
 
-What the API gave, such as a list of members or a profile, is held once in the window: ARCH-13 says in which area, what changes it there, and when it is dropped.
+What the API gave, such as a list of members or a profile, is held in the window as ARCH-13 says: in which area, what changes it there, and when it is dropped.
 
 ## What a screen offers
 
@@ -132,7 +132,7 @@ A screen offers a person only what the API would take from them (UI-04). Four an
 
 The four are what must hold for a control to show, and an area's spec says what else decides one. The rank of a member's role is such a thing: the contract says that it limits who may change or remove whom.
 
-The `startup` area's part of the window reads the capabilities and holds what the session owes, the `workspaces` area holds the open workspace with its permissions, and the `superadmin` area holds whether the person is a superadmin. A screen of a workspace asks one function of the `workspaces` area whether the person may send an operation there: the function reads the operation's `x-permission` from the copy of the contract. The capabilities are read when the app starts, what the session owes and whether the person is a superadmin when a session begins or is taken up, and a workspace's permissions when it opens. Each is read again when a frame or a refusal says that it changed (UI-06).
+The `startup` area's part of the window reads the capabilities and holds what the session owes, the `workspaces` area holds the open workspace with its permissions, and the `superadmin` area holds whether the person is a superadmin. A screen of a workspace asks one function of the `workspaces` area whether the person may send an operation there: the function reads the operation's `x-permission` from the copy of the contract. The capabilities are read when the app starts, what the session owes and whether the person is a superadmin when a session begins or is taken up, and a workspace's permissions when it opens. Each is read again when a frame or a refusal says that it changed (UI-06), and the capabilities and the session also where [the `startup` spec](spec/startup.md) says, such as where an area asks for it (STARTUP-027, STARTUP-029).
 
 ## What a screen is built from
 
@@ -173,7 +173,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The window | `src-tauri/src/shell/`, and `src/shell/` for where a right-click shows a menu | `shell` |
 | What the person chose on this device | `src-tauri/src/shell/`, the device store, which `navigation` uses for the theme and the folded sidebar, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window | `navigation`, `workspaces` for the workspace that was open last, and `shell` for the zoom of the window |
 | Files | `src-tauri/src/shell/`, and `src/shell/`, which holds the uploads and the downloads under way for each area that has one, with what `Dlg-08-Upload.dc.html` and `App-06-Files-states.dc.html` draw of them | `shell` |
-| The clipboard | `src-tauri/src/shell/`, where the sender makes the public link of a file that a screen copies, from the file's `content_url` and the API's address, which the sender alone holds (ARCH-03) | `shell` |
+| The clipboard | `src-tauri/src/shell/`, where the sender makes the public link of a file that a screen copies, from the file's `content_url` and the API's address, which the sender alone holds (ARCH-03), and `src/shell/`, whose button copies a value that an area offers | `shell` |
 | Pages elsewhere | `src-tauri/src/shell/` | `shell` |
 | Updates | `src-tauri/src/shell/`, and the line that says an update is ready in `src/shell/` | `shell` for what the app does to update, the plain line, the line that `Desk-04-Update.dc.html` draws under the panel of every screen before the app, and the toast that the board draws where an update can't be put in place. `shell` gives the window the running version. What the board draws of an update in the sidebar and the account menu is `navigation`'s |
 | The log | `src-tauri/src/shell/`, and the window's logger in `src/shell/` | `shell` |
@@ -181,7 +181,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | What a shell test stands in for of the system, and the shell's reads of the clock and its waits | `Device`, in `src-tauri/src/shell/` | None: CODE-20 and TEST-03 hold it |
 | The value of a lock that a thread held when it panicked | `Held`, in `src-tauri/src/shell/` | None: CODE-14 holds it |
 | The pictures that the screens show, such as an avatar | `src/shell/`, which holds each picture that a screen shows, from the bytes that the shell fetched by the picture's operation, for as long as ARCH-13 says | `shell` |
-| The toasts, and the line of a failure in a dialog | `src/shell/`, through which an area shows a toast, in the place that `components` gives the toasts, and draws the line in its dialog | `shell` for how a toast and the line are shown and for the toast that says there is no connection, and the area whose action or news a toast or a line is for its words (UI-05) |
+| The toasts, the line of a failure in a dialog, and the note of what couldn't be read | `src/shell/`, through which an area shows a toast, in the place that `components` gives the toasts, draws the line in its dialog, and draws the note in the place of what it couldn't read | `shell` for how a toast, the line and the note are shown and for the toast that says there is no connection, and the area whose action or news a toast or a line is, or what a note stands in the place of, for its words (UI-05, UI-08) |
 | The types that are made from the copy of the contract | `src/contract/` and `src-tauri/src/contract/` | None: ARCH-04 holds them |
 | What the window knows of the session, the capabilities, the person's consent to telemetry, and the frames' way to the areas | `src/startup/` | `startup` |
 | Which shows, a screen before the app, the start-up screen among them, or the window's frame | The window's composition file, by what `startup` holds ([The session](#the-session)) | `startup` |

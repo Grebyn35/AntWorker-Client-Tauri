@@ -55,8 +55,10 @@ export function useWait(): readonly [Date | null, (failure: SendFailure) => bool
 }
 
 /**
- * The line under the button that waits until `until`, which says when the person can try again
- * (UI-06), in `words`, which take how far off the time is: Sign in's, where none are given.
+ * The line of a button that waits until `until`, which says when the person can try again
+ * (UI-06), in `words`, which take how far off the time is: Sign in's, where none are given. The
+ * screen draws it where it says the wait, such as under the button, or above the buttons of
+ * Confirm it's you (SIGN_IN-028).
  */
 export function WaitLine({
   until,

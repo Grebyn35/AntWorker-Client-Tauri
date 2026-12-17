@@ -13,7 +13,8 @@ import { say } from './words';
 const HeldCapabilities = createContext<Capabilities | null>(null);
 
 /**
- * The session that the start read, which the shell's message and a read again change (ARCH-13).
+ * The session that the start read, which the shell's message, a read again and a session that an
+ * area's answer gave change (ARCH-13).
  */
 const Held = createContext<SessionRead | null>(null);
 

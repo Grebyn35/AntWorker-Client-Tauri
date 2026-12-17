@@ -13,7 +13,7 @@ What a system's clipboard gives a program, as runs on CI's four systems showed (
 
 The designs for "nothing else was copied since" were:
 
-- **The system's mark of the clipboard's changes, and the text on Linux:** on Windows, the sequence number that the clipboard holds just after the copy, read again while the shell holds the clipboard open, which it empties before it lets go; on macOS, the change count; on Linux, the SHA-256 of the text that the clipboard holds, against the copied one's.
+- **The system's mark of the clipboard's changes, and the text on Linux:** on Windows, the sequence number that the clipboard holds just after the copy, read again while the shell holds the clipboard open, which it empties before it lets go; on macOS, the change count; on Linux, the SHA-256, one of the Secure Hash Algorithms (SHA), of the text that the clipboard holds, against the copied one's.
 - **The text on every system:** one mechanism, through arboard's read. It reads what another program copied since, on each system, which a read of a mark never does.
 - **The owner of X11's clipboard on Linux:** read through a connection of the shell's own, which reads no text, beside arboard's. That connection's read can be handled before the X server handles arboard's taking of the clipboard, so the owner that it reads just after a copy may be the one before it.
 - **No check:** an emptying at the minute's end takes what another program copied since, against the owner's choice.

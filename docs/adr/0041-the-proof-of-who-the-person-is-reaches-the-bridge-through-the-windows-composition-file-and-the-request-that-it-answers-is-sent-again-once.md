@@ -14,7 +14,7 @@ Three things were left open:
 
 - **The bridge asks for the answer, and the composition file gives it.** `shell`'s part of the window declares what it asks of the window's areas' answers, `Answers`, and the function by which the window's composition file gives the bridge `sign_in`'s as the window starts (ARCH-12), so that `shell` names no area. The bridge's `send`, through which the window sends each operation that it names (ARCH-05), asks for the answer where a request is refused with `request.reauthentication_required` and the copy documents that refusal for the request's operation with the refusal's status. The window's table of the operations holds, for that, each refusal that the copy documents for each operation, by its status and its code, which `just contract` makes as it makes the rest of the table (ARCH-04).
 - **A proof that passed sends the request again, once.** The bridge sends it as a new request of `plugin:shell|send`, which the shell sends with its own tries and its own 30 seconds. The request ends for the code that sent it as the request sent again ends, and a second refusal of `request.reauthentication_required` comes back to that code as it is, which shows it as a failure with nothing to fix (UI-06).
-- **A proof that was given up ends the request as `answered`,** which holds `request.reauthentication_required` (ARCH-05), and of which the code that sent it says nothing (UI-05): the person gave up the action.
+- **A proof that was given up ends the request as `answered`,** which holds `request.reauthentication_required` (ARCH-05): the person gave up the action. The code that sent it says nothing, but for a page that sent it as it showed, or at a press of its note's `Try again` (UI-08), which shows in the place of what it couldn't read a line and a button that sends the request again, as UI-05's row of `answered` gives it, and as SIGN_IN-044 says of Set up authenticator.
 
 The other designs:
 
@@ -27,7 +27,6 @@ The other designs:
 - The window's table of the operations, `src/contract/operations.ts`, holds each operation's refusals.
 - The `shell` spec states when the bridge asks for the answer, the request that it sends again and how the request ends (SHELL-067), and the `sign_in` spec states the dialog and when the proof passes or is given up. UI-06's row of `request.reauthentication_required` cites both, and its second table names the refusal that the request sent again comes back with.
 - Where no answer has been given to the bridge, as in a window test that draws no composition file, the refusal ends the request as SHELL-022 says.
-- `sign_in`'s review takes this decision into its scope, beside ADR-0039 and ADR-0040, and accepts it at its end.
 
 ## Status
 

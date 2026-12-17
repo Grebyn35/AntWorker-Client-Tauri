@@ -14,11 +14,11 @@ The designs were:
 
 ## Decision
 
-**The button reads the session again and waits for the read.** A function that an area gives its ask to read the session again is called once the first read of the session that begins after the ask has ended, with whether it failed (STARTUP-027). Set up authenticator keeps the codes while the window comes to hold a session that owes the setup no more, until its button's read has ended.
+**The button reads the session again and waits for the read.** A function that an area gives its ask to read the session again is called once the first read of the session that begins after the ask has ended, with whether it failed (STARTUP-027). Set up authenticator keeps the codes while the window comes to hold a session that owes the setup no more, until its button's read has ended as `read`: a read that fails keeps them (SIGN_IN-039).
 
 ## Consequences
 
-- The read of the session that tells the area's part of the shell that the account owes no step (`Owing`, STARTUP-016) is the one that the button asks for, so the stream opens once the person has saved the codes.
+- The read that the button asks for, where it answers a session that owes neither the proof of its email address nor the setup, tells the area's part of the shell so (`Owing`, STARTUP-016), so the stream opens once the person has saved the codes, where it hasn't opened before: another read that answers such a session, such as one of STARTUP-021, or a change of the tokens, opens it sooner.
 - A read that fails keeps the codes and the button, which the person presses again.
 - `startup` holds every read of the session, the start's and those again, in one place (`Reads`), and `sign_in` sends no operation of `startup`'s.
 
