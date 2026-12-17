@@ -4,9 +4,11 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
   acceptButton,
+  expectTermsNoteInPlace,
   READ_TERMS,
   REFERENCE,
   readLink,
@@ -25,6 +27,23 @@ afterEach(undrawAndRemoveStandInShell);
 /** The answer of 200 to an acceptance of {@link TERMS_VERSION}. */
 const acceptedNow = termsRead(TERMS_VERSION, '2026-12-11T10:05:00Z');
 
+/** The refusal of an acceptance of a version that is not the one in force. */
+const notCurrent = refusal(409, 'accounts.terms_version_not_current');
+
+/**
+ * Shows Accept terms as {@link termsShown} does, presses `Accept and continue`, which the API refuses
+ * with `accounts.terms_version_not_current`, and waits until the note of the read that the refusal
+ * sent shows, which fails: the reads after it answer `next`.
+ */
+async function refusedReadFailed(...next: Reply[]) {
+  const drawn = await termsShown([termsRead(), refusal(500, 'request.internal_error'), ...next]);
+  drawn.shell.replies(ACCEPT_TERMS, notCurrent);
+  await screen.findByText(TERMS_LINE);
+  await userEvent.click(acceptButton());
+  await screen.findByText("Couldn't read the terms");
+  return drawn;
+}
+
 test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', async () => {
   const { shell } = await termsShown([termsRead('2027-01-15')], [owingTheTerms, { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
@@ -38,7 +57,7 @@ test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', 
 });
 
 test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_wait', async () => {
-  const { shell } = await termsShown();
+  const { shell, root } = await termsShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
   await screen.findByText(TERMS_LINE);
 
@@ -53,6 +72,7 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(1);
   expect(shell.inputsOf('open_terms')).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
+  await expectAccessible(root);
 });
 
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
@@ -97,7 +117,7 @@ test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_but
 
 test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_next_press_accepts_the_new_one', async () => {
   const { shell, root } = await termsShown([termsRead(), { kind: 'waits' }]);
-  shell.replies(ACCEPT_TERMS, refusal(409, 'accounts.terms_version_not_current'));
+  shell.replies(ACCEPT_TERMS, notCurrent);
   await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
@@ -119,15 +139,22 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
   });
 });
 
+test('sign_in_051_after_the_read_that_the_refusal_sent_fails_the_read_of_the_note_s_try_again_shows_the_line_of_a_first_read', async () => {
+  await refusedReadFailed(termsRead('2026-12-01'));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(
+    await screen.findByText(
+      'The Terms of Service have changed. Version 2026-12-01 is now in force. Read them, then accept to carry on.',
+    ),
+  ).toBeDefined();
+});
+
 test('sign_in_053_a_read_after_a_version_no_longer_in_force_that_fails_shows_the_note', async () => {
-  const { shell } = await termsShown([termsRead(), refusal(500, 'request.internal_error')]);
-  shell.replies(ACCEPT_TERMS, refusal(409, 'accounts.terms_version_not_current'));
-  await screen.findByText(TERMS_LINE);
+  await refusedReadFailed();
 
-  await userEvent.click(acceptButton());
-
-  expect(await screen.findByText("Couldn't read the terms")).toBeDefined();
-  expect(screen.queryByRole('button', { name: 'Accept and continue' })).toBeNull();
+  expectTermsNoteInPlace();
 });
 
 test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_then', async () => {

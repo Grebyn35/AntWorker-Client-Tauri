@@ -19,20 +19,19 @@ import {
   refusal,
   SCAN_LINE,
   SIGN_OUT,
-  SIGNED_OUT,
   START_SETUP,
   scanShown,
   setupCodeBoxes,
   setupOf,
   setupShown,
   setupStarted,
-  signOutAnswered,
   signOutLink,
   startAgainButton,
   TURN_ON,
   turnOnButton,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
+import { expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -178,14 +177,7 @@ test('sign_in_044_a_start_of_the_note_s_try_again_given_up_shows_the_line_and_st
 });
 
 test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_shows_with_no_line', async () => {
-  const { shell } = await scanShown();
-  shell.replies(SIGN_OUT, signOutAnswered);
-
-  await userEvent.click(signOutLink());
-
-  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
-  expect(screen.queryByText(SIGNED_OUT)).toBeNull();
-  expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
+  await expectSignOutShowsSignInWithNoLine(() => scanShown());
 });
 
 test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_and_the_boxes_turn_on_start_again_and_try_again_wait', async () => {

@@ -61,7 +61,7 @@ test('sign_in_001_where_the_email_address_is_filled_in_focus_starts_on_the_passw
 });
 
 test('sign_in_002_show_password_shows_the_password_and_the_next_press_hides_it', async () => {
-  await signInShown();
+  const { root } = await signInShown();
   await userEvent.type(passwordField(), PASSWORD);
   const show = screen.getByRole('button', { name: 'Show password' });
   expect(show.getAttribute('aria-pressed')).toBe('false');
@@ -69,6 +69,7 @@ test('sign_in_002_show_password_shows_the_password_and_the_next_press_hides_it',
   await userEvent.click(show);
   expect(passwordField().type).toBe('text');
   expect(show.getAttribute('aria-pressed')).toBe('true');
+  await expectAccessible(root);
 
   await userEvent.click(show);
   expect(passwordField().type).toBe('password');
@@ -206,7 +207,7 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
 });
 
 test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_goes_to_the_first', async () => {
-  const { shell } = await signInShown();
+  const { shell, root } = await signInShown();
   shell.replies(
     'POST /v1/sessions',
     refusal(400, 'request.invalid_fields', { errors: [{ field: '/password', code: 'too_short' }] }),
@@ -223,6 +224,7 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_go
   expect(emailField().getAttribute('aria-invalid')).toBeNull();
   expect(passwordField().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
+  await expectAccessible(root);
 
   expect(passwordField().value).toBe('');
   await userEvent.type(passwordField(), PASSWORD);
@@ -231,6 +233,7 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_and_focus_go
   expect(alerts).toEqual(['Enter a valid email address.', 'Enter your password.']);
   expect(emailField().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
+  await expectAccessible(root);
 });
 
 test('sign_in_005_the_next_sign_in_clears_what_the_api_refused', async () => {
@@ -258,6 +261,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   );
   const button = screen.getByRole('button', { name: 'Sign in' });
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expect(button.nextElementSibling).toBe(screen.getByRole('status'));
   expect(button.hasAttribute('disabled')).toBe(true);
   expect(passwordField().value).toBe('');
   await expectAccessible(root);

@@ -2,10 +2,10 @@
 // Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
 // region of the toasts, on a stand-in for the shell, the operations that they send and the answers
 // of the API that they take, the codes that a person types, the lines and the controls of the
-// screens that tests of more than one file read, how a person fills the sign-in's form in, types
-// into six code boxes, types into a field and then presses a button, and turns an authenticator
-// app on, and a copy and a cut of a selection of the page, also in the turn in which the page draws
-// what the selection holds.
+// screens that tests of more than one file read, where the note of a read of the terms that failed
+// stands, how a person fills the sign-in's form in, types into six code boxes, types into a field
+// and then presses a button, and turns an authenticator app on, and a copy and a cut of a selection
+// of the page, also in the turn in which the page draws what the selection holds.
 
 import { createEvent, fireEvent, screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -308,6 +308,18 @@ export async function termsShown(reads: Reply[] = [termsRead()], sessions: Sessi
   drawn.shell.replies(READ_TERMS, ...reads);
   await screen.findByRole('heading', { name: 'Updated terms' });
   return drawn;
+}
+
+/**
+ * Fails unless the note of a read of the terms that failed stands right under Accept terms' heading,
+ * with the row of `Sign out` right under it, so that nothing stands between them, and `Accept and
+ * continue` doesn't show (SIGN_IN-053).
+ */
+export function expectTermsNoteInPlace(): void {
+  const note = screen.getByRole('heading', { name: 'Updated terms' }).nextElementSibling;
+  expect(note?.contains(screen.getByRole('alert'))).toBe(true);
+  expect(note?.nextElementSibling?.contains(signOutLink())).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Accept and continue' })).toBeNull();
 }
 
 /**

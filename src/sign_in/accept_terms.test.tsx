@@ -7,17 +7,18 @@ import { expectAccessible, expectStillBars, toastOf } from '../../tests/window/p
 import {
   ACCEPT_TERMS,
   acceptButton,
+  expectTermsNoteInPlace,
   READ_TERMS,
   readLink,
   refusal,
   SIGN_OUT,
   signedInShown,
-  signOutAnswered,
   signOutLink,
   TERMS_LINE,
   termsRead,
   termsShown,
 } from '../../tests/window/sign_in';
+import { expectSignOutFails, expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
 import { owingTheTerms, signedIn, TERMS_VERSION, termsAccepted } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -97,6 +98,7 @@ test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_a
   const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
 
   expect(await screen.findByText("Couldn't read the terms")).toBeDefined();
+  expectTermsNoteInPlace();
   expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
   await expectAccessible(root);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -149,8 +151,16 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_noth
   expect(shell.inputsOf('session')).toHaveLength(1);
 });
 
-test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async () => {
-  const { shell } = await termsShown();
+test('sign_in_022_sign_out_of_accept_terms_ends_the_session_and_sign_in_shows_with_no_line', async () => {
+  await expectSignOutShowsSignInWithNoLine(async () => {
+    const drawn = await termsShown();
+    await screen.findByText(TERMS_LINE);
+    return drawn;
+  });
+});
+
+test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_and_the_link_and_accept_and_continue_wait', async () => {
+  const { shell, root } = await termsShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText(TERMS_LINE);
 
@@ -165,12 +175,11 @@ test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async (
   expect(readLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(ACCEPT_TERMS)).toEqual([]);
   expect(shell.inputsOf('open_terms')).toEqual([]);
-  await act(async () => shell.answerWaiting(SIGN_OUT, signOutAnswered));
-  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+  await expectAccessible(root);
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_waits', async () => {
-  const { shell } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
+  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
   shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText("Couldn't read the terms");
 
@@ -180,20 +189,12 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_aga
 
   expect(again.hasAttribute('disabled')).toBe(true);
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(1);
+  await expectAccessible(root);
 });
 
 test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {
   const { shell } = await termsShown();
-  shell.replies(SIGN_OUT, refusal(500, 'request.internal_error'), {
-    kind: 'waits',
-  });
   await screen.findByText(TERMS_LINE);
 
-  await userEvent.click(signOutLink());
-
-  expect(await waitFor(() => toastOf("Couldn't sign out"))).toBeDefined();
-  await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).toBeNull());
-  await userEvent.click(signOutLink());
-  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(2);
-  expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
+  await expectSignOutFails(shell, 'Updated terms');
 });

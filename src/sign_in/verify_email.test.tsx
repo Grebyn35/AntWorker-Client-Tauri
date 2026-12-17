@@ -12,13 +12,17 @@ import {
   refusal,
   SIGN_OUT,
   SIGNED_OUT,
-  signOutAnswered,
   signOutLink,
   typeAndPress,
   UNAVAILABLE,
   verifyButton,
   verifyShown,
 } from '../../tests/window/sign_in';
+import {
+  expectSignOutFails,
+  expectSignOutShowsSignInWithNoLine,
+  signOutEndedOnItsWay,
+} from '../../tests/window/sign_out';
 import { aSession, OWES_THE_PROOF, owingTheProof, signedIn, USER } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -346,17 +350,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
 });
 
 test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', async () => {
-  for (const reply of [signOutAnswered, { kind: 'answered' as const, code: 'request.unauthenticated' }]) {
-    const { shell } = await verifyShown();
-    shell.replies(SIGN_OUT, reply);
-
-    await userEvent.click(signOutLink());
-
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
-    expect(screen.queryByText(SIGNED_OUT)).toBeNull();
-    expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
-    undrawAndRemoveStandInShell();
-  }
+  await expectSignOutShowsSignInWithNoLine(verifyShown);
 });
 
 test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_with_no_line_whichever_comes_first_of_the_message_and_the_answer', async () => {
@@ -368,9 +362,7 @@ test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_wit
       await act(async () => shell.send('session_ended', null));
     };
     const answer = async () => {
-      await act(async () =>
-        shell.answerWaiting(SIGN_OUT, { kind: 'answered', code: 'request.unauthenticated' }),
-      );
+      await act(async () => shell.answerWaiting(SIGN_OUT, signOutEndedOnItsWay));
     };
 
     for (const step of messageFirst ? [message, answer] : [answer, message]) {
@@ -384,7 +376,7 @@ test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_wit
 });
 
 test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () => {
-  const { shell } = await verifyShown();
+  const { shell, root } = await verifyShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
 
   await userEvent.keyboard(CODE);
@@ -400,30 +392,11 @@ test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () =>
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   expect(shell.requestsOf(SEND)).toEqual([]);
+  await expectAccessible(root);
 });
 
 test('sign_in_022_a_sign_out_that_fails_shows_the_toast_that_names_it_and_the_screen_takes_a_press_again', async () => {
   const { shell } = await verifyShown();
-  shell.replies(
-    SIGN_OUT,
-    refusal(500, 'request.internal_error'),
-    refusal(429, 'request.rate_limited', { retry_after: 720 }),
-    { kind: 'no_answer' },
-  );
 
-  await userEvent.click(signOutLink());
-  const region = await screen.findByRole('region');
-  expect(
-    within(region).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-  ).toBeDefined();
-  expect(signOutLink().getAttribute('aria-disabled')).toBeNull();
-
-  await userEvent.click(signOutLink());
-  expect(within(region).getAllByText("Couldn't sign out")).toHaveLength(2);
-  expect(within(region).getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
-  expect(signOutLink().getAttribute('aria-disabled')).toBeNull();
-
-  await userEvent.click(signOutLink());
-  expect(within(region).getByText('No connection')).toBeDefined();
-  expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeDefined();
+  await expectSignOutFails(shell, 'Verify your email');
 });
