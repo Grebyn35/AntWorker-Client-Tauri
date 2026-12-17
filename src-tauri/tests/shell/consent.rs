@@ -64,8 +64,8 @@ fn asked_once_waiting(started: &Started) -> Vec<String> {
 fn shell_049_the_shell_asks_once_the_capabilities_offer_the_telemetry_while_a_session_is_kept() {
     let started = started_with_a_session();
     offered_with_consent(&started, vec![consent(true)], Some(false));
-    read_capabilities(&started, None);
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, None, &Value::Null);
+    read_capabilities(&started, Some(true), &Value::Null);
 
     let requests = requests_once_waiting(&started);
     let paths: Vec<&str> = requests
@@ -96,7 +96,7 @@ fn shell_049_the_shell_asks_nothing_more_while_an_answer_is_under_way() {
     let started = started_with_a_session();
     offered_with_consent(&started, vec![consent(true).held()], Some(true));
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
     started.api.release();
 
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -108,7 +108,7 @@ fn shell_049_a_further_answer_of_the_capabilities_asks_nothing_where_the_shell_k
     let started = sending();
     assert_eq!(consent_reads(&started).len(), 1);
 
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
 
     // The answer ends the shell's wait to send, and the shell begins another once it has dealt
     // with the answer.
@@ -122,7 +122,7 @@ fn shell_049_a_consent_that_couldnt_be_read_is_asked_again_at_the_next_capabilit
     read_sessions(&started, 1);
     assert_eq!(consent_reads(&started).len(), 1);
 
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
 
     started.device.wait_until_shell_waits_for(SEND_EVERY);
     assert_eq!(consent_reads(&started).len(), 2);
@@ -157,7 +157,7 @@ fn shell_049_new_tokens_ask_nothing_after_a_batch_is_refused_with_feature_disabl
     refuse_batch(&started, TRACES, refused(503, "request.feature_disabled"));
     renew(&started);
 
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
 
     // The person of the new tokens is asked only once the capabilities have been read again.
     let requests = requests_once_waiting(&started);

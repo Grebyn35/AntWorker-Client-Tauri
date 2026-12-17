@@ -2,7 +2,7 @@
 //! refusal of the access token, its ends, and the waits before it opens again (STARTUP-013,
 //! STARTUP-015).
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::read_capabilities;
@@ -82,7 +82,7 @@ fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_token
     let started = started();
     started.api.reply(OPEN, Reply::events(&Events::new()));
     // The first request reads what the store of secrets holds (SHELL-030): no session's tokens.
-    read_capabilities(&started, Some(false));
+    read_capabilities(&started, Some(false), &Value::Null);
     assert!(started.api.opens().is_empty());
 
     signed_in(&started, "A1", "R1");

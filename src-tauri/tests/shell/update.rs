@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
 use crate::support::{
-    NEWER_VERSION, Start, Started, lines_so_far, newer, next_message, release, start, wait_for,
+    NEWER_VERSION, SECRET, Start, Started, lines_so_far, newer, next_message, release, start,
+    wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -338,13 +339,13 @@ fn shell_071_a_restart_to_an_update_empties_the_clipboard_of_a_secret_before_the
     let started = start(with_newer());
     started.wait_until_ready();
     started
-        .command("copy_secret", json!({ "text": "JBSWY3DPEHPK3PXP" }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
 
     let answer = started.command("restart_to_update", json!({}));
 
     assert_eq!(answer, Ok(Value::Null));
-    assert_eq!(started.device.cleared(), ["JBSWY3DPEHPK3PXP"]);
+    assert_eq!(started.device.cleared(), [SECRET]);
     assert_eq!(started.device.cleared_at_installs(), [1]);
 }
 

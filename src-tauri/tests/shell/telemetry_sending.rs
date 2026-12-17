@@ -58,7 +58,7 @@ fn shell_048_the_shell_waits_again_and_sends_nothing_to_an_operation_of_whose_ki
 #[test]
 fn shell_048_a_change_of_the_tokens_or_an_answer_of_the_capabilities_ends_the_wait() {
     let started = sending();
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
     wait_for_waits(&started, 2);
     renew(&started);
     // The new tokens end the second wait, and the shell asks for their consent, and waits again.
@@ -85,7 +85,7 @@ fn shell_048_the_shell_waits_to_send_nothing_once_the_capabilities_dont_offer_th
     for offered in [Some(false), None] {
         let started = sending();
 
-        read_capabilities(&started, offered);
+        read_capabilities(&started, offered, &Value::Null);
 
         wait_for_no_wait(&started);
         assert_eq!(started.device.waits_begun(SEND_EVERY), 1, "{offered:?}");
@@ -97,7 +97,7 @@ fn shell_048_the_shell_waits_to_send_nothing_after_a_refusal_of_feature_disabled
     let started = sending();
     refuse_batch(&started, LOGS, refused(503, "request.feature_disabled"));
 
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
 
     // The shell waits again once the capabilities offer the telemetry again, and not before.
     started.device.wait_until_shell_waits_for(SEND_EVERY);
@@ -409,7 +409,7 @@ fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_through_a_failed_rea
     fail_to_read_capabilities(&started);
     wait_until_sending_ends(&started);
     started.api.reply(TRACES, Reply::json(200, &json!({})));
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
     wait_for_waits(&started, 2);
 
     assert_eq!(batches(&started).len(), 1);

@@ -104,7 +104,7 @@ fn shell_048_the_shell_waits_to_send_only_once_it_has_read_the_capabilities_thou
     );
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
 
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
 
     // The shell holds the consent that the frame told it, so it waits to send, and asks nothing.
     wait_for_waits(&started, 1);

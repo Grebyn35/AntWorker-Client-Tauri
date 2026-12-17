@@ -6,28 +6,22 @@ use std::time::Duration;
 
 use serde_json::json;
 use tauri::{Manager, RunEvent};
+use test_support::TRACE_ID;
 
-use crate::support::{Started, lines_so_far, quiet, start, wait_for, wait_for_start};
-
-/// A trace ID, as a refusal gives one, which a screen copies.
-const TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
+use crate::support::{
+    OTHER_TRACE_ID, SECRET, Started, lines_so_far, quiet, start, wait_for, wait_for_start,
+};
 
 #[test]
 fn shell_058_each_copy_puts_its_text_on_the_clipboard() {
     let started = start(quiet());
 
     let first = started.command("copy", json!({ "text": TRACE_ID }));
-    let second = started.command(
-        "copy",
-        json!({ "text": "0af7651916cd43dd8448eb211c80319c" }),
-    );
+    let second = started.command("copy", json!({ "text": OTHER_TRACE_ID }));
 
     assert_eq!(first, Ok(json!(null)));
     assert_eq!(second, Ok(json!(null)));
-    assert_eq!(
-        started.device.copied(),
-        [TRACE_ID, "0af7651916cd43dd8448eb211c80319c"]
-    );
+    assert_eq!(started.device.copied(), [TRACE_ID, OTHER_TRACE_ID]);
 }
 
 #[test]
@@ -61,9 +55,6 @@ fn shell_058_a_copy_whose_text_is_no_text_copies_nothing() {
     assert!(started.device.copied().is_empty());
 }
 
-/// The key of an authenticator app's setup, as an area copies it.
-const KEY: &str = "JBSWY3DPEHPK3PXP";
-
 /// How long the clipboard keeps a secret that the app copied, where nothing else is copied since
 /// (SHELL-071).
 const SECRET_KEPT: Duration = Duration::from_secs(60);
@@ -72,25 +63,25 @@ const SECRET_KEPT: Duration = Duration::from_secs(60);
 fn shell_071_a_secret_is_on_the_clipboard_until_its_minute_ends_and_is_emptied_then() {
     let started = start(quiet());
 
-    let answer = started.command("copy_secret", json!({ "text": KEY }));
+    let answer = started.command("copy_secret", json!({ "text": SECRET }));
 
     assert_eq!(answer, Ok(json!(null)));
-    assert_eq!(started.device.copied(), [KEY]);
+    assert_eq!(started.device.copied(), [SECRET]);
     assert_eq!(started.device.waits_of(SECRET_KEPT), 1);
     assert!(started.device.cleared().is_empty());
     started.device.pass_the_last_wait_of(SECRET_KEPT);
     let line = started.wait_for_line("clipboard.cleared");
     assert_eq!(line["level"], "info");
     assert_eq!(line["half"], "shell");
-    assert!(!line.to_string().contains(KEY), "{line}");
-    assert_eq!(started.device.cleared(), [KEY]);
+    assert!(!line.to_string().contains(SECRET), "{line}");
+    assert_eq!(started.device.cleared(), [SECRET]);
 }
 
 #[test]
 fn shell_071_what_another_program_copied_since_stays_on_the_clipboard() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
 
     started.device.copy_elsewhere();
@@ -107,7 +98,7 @@ fn shell_071_what_another_program_copied_since_stays_on_the_clipboard() {
 fn shell_071_what_the_app_copied_since_stays_on_the_clipboard() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
 
     started
@@ -125,7 +116,7 @@ fn shell_071_what_the_app_copied_since_stays_on_the_clipboard() {
 fn shell_071_a_second_secret_ends_the_firsts_wait_and_is_emptied_at_the_end_of_its_own() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the key is copied");
 
     started
@@ -148,7 +139,7 @@ fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlie
     let started = start(quiet());
     wait_for_start(&started);
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the key is copied");
     started.device.fail_copies();
 
@@ -162,14 +153,55 @@ fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlie
     assert_eq!(started.device.waits_begun(SECRET_KEPT), 1);
     started.device.pass_the_last_wait_of(SECRET_KEPT);
     started.wait_for_line("clipboard.cleared");
-    assert_eq!(started.device.cleared(), [KEY]);
+    assert_eq!(started.device.cleared(), [SECRET]);
+}
+
+#[test]
+fn shell_071_a_secret_whose_mark_cant_be_read_is_emptied_fails_and_leaves_the_earlier_wait_nothing()
+{
+    for emptying in ["empties", "fails"] {
+        let started = start(quiet());
+        wait_for_start(&started);
+        started
+            .command("copy_secret", json!({ "text": SECRET }))
+            .expect("the key is copied");
+        started.device.fail_marks();
+        if emptying == "fails" {
+            started.device.fail_clears();
+        }
+
+        let answer = started.command("copy_secret", json!({ "text": "ABCD-EFGH" }));
+
+        assert_eq!(answer, Err(json!("not_copied")), "{emptying}");
+        let line = started.wait_for_line("clipboard.failed");
+        assert_eq!(line["level"], "error", "{emptying}");
+        assert_eq!(line["kind"], "TestFailure", "{emptying}");
+        assert!(!line.to_string().contains("ABCD-EFGH"), "{line}");
+        assert_eq!(started.device.copied(), [SECRET, "ABCD-EFGH"], "{emptying}");
+        let emptied: &[&str] = if emptying == "empties" {
+            &["ABCD-EFGH"]
+        } else {
+            &[]
+        };
+        assert_eq!(started.device.emptied(), emptied, "{emptying}");
+        assert_eq!(started.device.waits_begun(SECRET_KEPT), 1, "{emptying}");
+        started.device.pass_the_last_wait_of(SECRET_KEPT);
+        wait_for("the shell's clearing", || {
+            (started.device.clearings() == 1).then_some(())
+        });
+        assert!(started.device.cleared().is_empty(), "{emptying}");
+        assert!(
+            lines_so_far(&started, "clipboard.cleared").is_empty(),
+            "{emptying}"
+        );
+    }
 }
 
 #[test]
 fn shell_071_a_clearing_that_fails_is_a_line_of_the_log() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
     started.device.fail_clears();
 
@@ -179,27 +211,27 @@ fn shell_071_a_clearing_that_fails_is_a_line_of_the_log() {
     assert_eq!(line["level"], "error");
     assert_eq!(line["half"], "shell");
     assert_eq!(line["kind"], "TestFailure");
-    assert!(!line.to_string().contains(KEY), "{line}");
+    assert!(!line.to_string().contains(SECRET), "{line}");
 }
 
 #[test]
 fn shell_071_the_apps_end_empties_the_clipboard_of_a_secret_whose_minute_runs() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
     let device = Arc::clone(&started.device);
 
     end_the_app(started);
 
-    assert_eq!(device.cleared(), [KEY]);
+    assert_eq!(device.cleared(), [SECRET]);
 }
 
 #[test]
 fn shell_071_the_apps_end_after_the_minute_empties_nothing_more() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
     started.device.pass_the_last_wait_of(SECRET_KEPT);
     started.wait_for_line("clipboard.cleared");
@@ -208,14 +240,14 @@ fn shell_071_the_apps_end_after_the_minute_empties_nothing_more() {
     end_the_app(started);
 
     assert_eq!(device.clearings(), 2);
-    assert_eq!(device.cleared(), [KEY]);
+    assert_eq!(device.cleared(), [SECRET]);
 }
 
 #[test]
 fn shell_071_the_apps_end_leaves_what_was_copied_since() {
     let started = start(quiet());
     started
-        .command("copy_secret", json!({ "text": KEY }))
+        .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
     started.device.copy_elsewhere();
     let device = Arc::clone(&started.device);
@@ -234,8 +266,8 @@ fn shell_071_a_secret_whose_text_is_no_text_copies_nothing() {
         started.command("copy_secret", json!({ "text": 5 })),
         started.command("copy_secret", json!({ "text": null })),
         started.command("copy_secret", json!({})),
-        started.command("copy_secret", json!({ "text": [KEY] })),
-        started.command("copy_secret", json!({ "text": { "text": KEY } })),
+        started.command("copy_secret", json!({ "text": [SECRET] })),
+        started.command("copy_secret", json!({ "text": { "text": SECRET } })),
     ];
 
     assert!(answers.iter().all(Result::is_err), "{answers:?}");

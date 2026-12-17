@@ -17,9 +17,9 @@ pub use app::{
     send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{
-    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SecretCall, TestDevice, nanos_at, seconds,
+    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, nanos_at, seconds,
 };
-pub use lines::lines_so_far;
+pub use lines::{lines_so_far, log_so_far};
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
     REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,

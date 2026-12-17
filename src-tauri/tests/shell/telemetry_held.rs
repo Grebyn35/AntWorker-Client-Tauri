@@ -158,7 +158,7 @@ fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
             fail_to_read_capabilities(&started);
         }
         send_line(&started, "not.offered");
-        read_capabilities(&started, Some(true));
+        read_capabilities(&started, Some(true), &Value::Null);
         started.device.wait_until_shell_waits_for(SEND_EVERY);
 
         let batches = sent(&started, 3);
@@ -186,7 +186,7 @@ fn shell_046_what_is_held_stays_through_a_read_of_the_capabilities_that_fails() 
     // An answer that offers the telemetry, as the one before the failed read did. It ends the
     // shell's wait to send, and the shell sends whatever it holds once its next wait has passed
     // (SHELL-048).
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
     wait_for_waits(&started, 2);
 
     let batches = sent_after_a_read(&started);
@@ -346,7 +346,7 @@ fn refuse_the_spans(started: &Started, refusal: Reply) {
 fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_feature_disabled() {
     let started = sending();
     refuse_the_spans(&started, refused(503, "request.feature_disabled"));
-    read_capabilities(&started, Some(true));
+    read_capabilities(&started, Some(true), &Value::Null);
     send_line(&started, "offered.again");
 
     let batches = sent(&started, 1);

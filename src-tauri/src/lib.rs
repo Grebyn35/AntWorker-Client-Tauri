@@ -28,7 +28,11 @@ pub use shell::{
 pub fn run() {
     // The builder sets its own menu on macOS, the system's standard one, which the app keeps: a
     // field takes the system's keys there, such as copy and paste, through that menu alone.
-    match build(Builder::default(), context(), Arc::new(shell::SystemDevice)) {
+    match build(
+        Builder::default(),
+        context(),
+        Arc::new(shell::SystemDevice::default()),
+    ) {
         Ok(app) => app.run(|_, _| {}),
         Err(error) => panic!("the app could not be built: {error}"),
     }

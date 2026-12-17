@@ -1,14 +1,15 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
 //! the time that the test moves it to and whose waits the test ends, a standard output whose writes
-//! fail or panic where the test makes them, a generator of random numbers
-//! that gives the number that the test gives, and the system's bytes but where the test makes it
-//! fail, an installer that installs nothing and records what
-//! it was given, a setting of how dates and numbers are written that the test gives, a store of
-//! secrets in memory, whose calls the test can make fail, a directory of the device store of the
-//! test's own, a device's name that the test gives, a clipboard that records what the shell copied
-//! and cleared, and an opener of addresses that records each address that the shell gave it, each
-//! of which the test can make fail.
+//! fail or panic where the test makes them, a generator of random numbers that gives the number
+//! that the test gives, and the system's bytes but where the test makes it fail, an installer that
+//! installs nothing and records what it was given, a setting of how dates and numbers are written
+//! that the test gives, a store of secrets in memory, whose calls the test can make fail, a
+//! directory of the device store of the test's own, a device's name that the test gives, a
+//! clipboard that records what the shell copied, and what it emptied the clipboard of, whose
+//! copies, mark of its changes and emptyings the test can make fail, and an opener of addresses
+//! that records each address that the shell gave it, which the test can make fail.
 
+mod clipboard;
 mod pages;
 mod secrets;
 mod waits;
@@ -29,6 +30,7 @@ use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
+pub use clipboard::SECRET;
 pub use secrets::SecretCall;
 
 /// How long after the start of 1970 the device's clock stands until a test moves it: at
@@ -71,10 +73,12 @@ pub const PRINT_PANIC: &str = "the stand-in device panicked in a print";
 /// The file of the stand-in device, which the place of the panic of such a write names.
 pub const DEVICE_FILE: &str = file!();
 
-/// The failure that a test makes of an install, of a print, of the read of whether an installer
-/// put the app on the device, of the read of the setting of how dates and numbers are written,
-/// of a call of the store of secrets, of the read of the device's name, of the generator of
-/// random numbers, of a copy to the clipboard, or of a clearing of it.
+/// The failure that a test makes of a print, of the generator of random numbers, of the read of
+/// whether an installer put the app on the device, of an install, of the read of the setting of
+/// how dates and numbers are written, of a call of the store of secrets, of the read of the
+/// device's name, of a copy to the clipboard, of the read of the mark of the clipboard's changes
+/// after a copy of a secret, of an emptying of the clipboard, or of the opener's taking of an
+/// address.
 #[derive(Debug)]
 struct TestFailure;
 
@@ -133,17 +137,23 @@ struct State {
     copied: Vec<String>,
     /// Whether a copy to the clipboard fails.
     copies_fail: bool,
-    /// The secret of the shell's last copy of one, until a clearing reads it.
+    /// Whether the mark of the clipboard's changes can't be read after a copy of a secret.
+    marks_fail: bool,
+    /// The secret of the shell's last copy of one, until a clearing reads it, and none after a
+    /// copy of one that the clipboard took and whose mark couldn't be read.
     secret: Option<String>,
     /// Whether something else was copied since the shell's last copy of a secret.
     copied_since: bool,
     /// Each secret that a clearing emptied the clipboard of, in the order of the clearings.
     cleared: Vec<String>,
+    /// Each secret that a copy of it whose mark couldn't be read emptied the clipboard of.
+    emptied: Vec<String>,
     /// How many clearings of the clipboard the shell asked for.
     clearings: usize,
     /// How many secrets a clearing had emptied the clipboard of as the shell began each install.
     cleared_at_installs: Vec<usize>,
-    /// Whether a clearing of the clipboard fails.
+    /// Whether an emptying of the clipboard fails: a clearing's, and a copy's whose mark couldn't
+    /// be read.
     clears_fail: bool,
     /// Each address that the shell gave the system's opener, in the order in which it gave them.
     opened: Vec<String>,
@@ -216,10 +226,16 @@ impl TestDevice {
         self.state().device_name_fails = true;
     }
 
-    /// What the device holds, whole also after a thread panicked while it held the lock: a hold
-    /// that changes it makes one push, insert, removal or assignment, which changes nothing where
-    /// it panics; the two pushes of `wait`, where a panic of the second drops the wait that `waits`
-    /// holds; or the `retain` that takes dropped waits out, alone or before a removal.
+    /// What the device holds, whole also after a thread panicked while it held the lock. Each
+    /// change under the lock is one step of one field. A push, an insert and a count's step can
+    /// panic, and change nothing where they do; an assignment, a `take`, a `retain` and a removal
+    /// at a place that the hold found can't. So a panic stops a hold at a push, an insert or a
+    /// count, with the steps before it done, which leaves the state of a hold that ends there: of
+    /// `copy_secret`, one whose emptying failed, and of `clear_secret`, one that found something
+    /// copied since. Two holds leave more: a panic of the second push of `wait` leaves in `waits` a
+    /// wait whose end the panic dropped, which [`Self::live_waits`] takes out, and one of the
+    /// second push of `install` leaves in `cleared_at_installs` the count of an install that
+    /// `installs` lacks, which the tests read apart from it.
     #[expect(
         clippy::disallowed_methods,
         reason = "a lock whose value each change under it leaves whole, as its doc comment says"
@@ -282,42 +298,6 @@ impl TestDevice {
     /// Makes each read of the setting of how dates and numbers are written fail from here on.
     pub fn fail_region_setting(&self) {
         self.state().region_setting_fails = true;
-    }
-
-    /// Each text that the shell put on the clipboard, in the order in which it put them.
-    pub fn copied(&self) -> Vec<String> {
-        self.state().copied.clone()
-    }
-
-    /// Makes each copy to the clipboard fail from here on.
-    pub fn fail_copies(&self) {
-        self.state().copies_fail = true;
-    }
-
-    /// Copies something to the clipboard, as another program of the person's would.
-    pub fn copy_elsewhere(&self) {
-        self.state().copied_since = true;
-    }
-
-    /// Each secret that a clearing emptied the clipboard of, in the order of the clearings.
-    pub fn cleared(&self) -> Vec<String> {
-        self.state().cleared.clone()
-    }
-
-    /// How many clearings of the clipboard the shell asked for.
-    pub fn clearings(&self) -> usize {
-        self.state().clearings
-    }
-
-    /// How many secrets a clearing had emptied the clipboard of as the shell began each install,
-    /// in the order of the installs.
-    pub fn cleared_at_installs(&self) -> Vec<usize> {
-        self.state().cleared_at_installs.clone()
-    }
-
-    /// Makes each clearing of the clipboard fail from here on.
-    pub fn fail_clears(&self) {
-        self.state().clears_fail = true;
     }
 }
 
@@ -455,6 +435,13 @@ impl Device for TestDevice {
             return Err(FailureKind::of(&TestFailure));
         }
         state.copied.push(text.to_owned());
+        state.secret = None;
+        if state.marks_fail {
+            if !state.clears_fail {
+                state.emptied.push(text.to_owned());
+            }
+            return Err(FailureKind::of(&TestFailure));
+        }
         state.secret = Some(text.to_owned());
         state.copied_since = false;
         Ok(())

@@ -6,13 +6,15 @@ use std::sync::Mutex;
 use super::failure::FailureKind;
 use super::lock::Held;
 
-/// The system's clipboard, made at the first copy that finds none, and held from then on for as
-/// long as the app runs: on Linux, X11 gives a program that asks for what the clipboard holds the
-/// text from the program that put it there, while that program holds its clipboard. Beside it,
-/// the mark of the last copy of a secret, until a clearing reads it. A thread that panicked
-/// while it held the lock left a clipboard that it made, or none, and a mark that it set, or
-/// none, each of which is a whole value.
-static SYSTEM: Mutex<Option<System>> = Mutex::new(None);
+/// The system's clipboard, made at the first copy that finds none, and the mark of the last copy
+/// of a secret, until a clearing reads it. The app's [`SystemDevice`](super::SystemDevice) holds
+/// it, and so the app holds the clipboard from its first copy for as long as it runs: on Linux,
+/// X11 gives a program that asks for what the clipboard holds the text from the program that put
+/// it there, while that program holds its clipboard. A thread that panicked while it held the lock
+/// left a clipboard that it made, or none, and a mark that it set, or none, each of which is a
+/// whole value.
+#[derive(Default)]
+pub struct SystemClipboard(Mutex<Option<System>>);
 
 /// The clipboard that the app holds, and the mark of its last copy of a secret, which no clearing
 /// has read yet.
@@ -32,70 +34,75 @@ pub enum Cleared {
     NoSecret,
 }
 
-/// Puts `text` on the system's clipboard, which it makes where it holds none yet (SHELL-058).
-///
-/// # Errors
-///
-/// Fails, with the kind of the failure, where the system gives no clipboard, or the clipboard
-/// doesn't take the text.
-pub fn write(text: &str) -> Result<(), FailureKind> {
-    let mut held = SYSTEM.lock().held();
-    made(&mut held)?
-        .clipboard
-        .set_text(text)
-        .map_err(|error| FailureKind::of(&error))
-}
+impl SystemClipboard {
+    /// Puts `text` on the system's clipboard, which it makes where it holds none yet (SHELL-058).
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system gives no clipboard, or the clipboard
+    /// doesn't take the text.
+    pub fn write(&self, text: &str) -> Result<(), FailureKind> {
+        let mut held = self.0.lock().held();
+        made(&mut held)?
+            .clipboard
+            .set_text(text)
+            .map_err(|error| FailureKind::of(&error))
+    }
 
-/// Puts the secret `text` on the system's clipboard, with the system's mark for a history of the
-/// clipboard ([`kept_out`]), and keeps the mark of the clipboard's changes by which
-/// [`clear_secret`] tells whether something was copied since (SHELL-071, ADR-0043).
-///
-/// # Errors
-///
-/// Fails, with the kind of the failure, where the system gives no clipboard, the clipboard
-/// doesn't take the text, in which case the mark of an earlier copy of a secret stays, or the mark
-/// can't be read, in which case the clipboard is emptied.
-pub fn write_secret(text: &str) -> Result<(), FailureKind> {
-    let mut held = SYSTEM.lock().held();
-    let system = made(&mut held)?;
-    // Where the clipboard doesn't take the text, the mark of an earlier copy of a secret stays,
-    // which tells whether the clipboard still holds that one.
-    kept_out(system.clipboard.set())
-        .text(text)
-        .map_err(|error| FailureKind::of(&error))?;
-    system.secret = None;
-    match mark(text) {
-        Ok(mark) => {
-            system.secret = Some(mark);
-            Ok(())
-        }
-        Err(kind) => {
-            // A secret whose clearing can't tell what was copied since stays on no clipboard.
-            system
-                .clipboard
-                .clear()
-                .map_err(|error| FailureKind::of(&error))?;
-            Err(kind)
+    /// Puts the secret `text` on the system's clipboard, with the system's mark for a history of
+    /// the clipboard ([`kept_out`]), and keeps the mark of the clipboard's changes by which
+    /// [`SystemClipboard::clear_secret`] tells whether something was copied since (SHELL-071,
+    /// ADR-0043). The mark of an earlier copy of a secret goes once the clipboard took the text.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system gives no clipboard, or the clipboard
+    /// doesn't take the text, in which case the mark of an earlier copy of a secret stays. Fails
+    /// too where the mark can't be read once the clipboard took the text, after it empties the
+    /// clipboard, with the kind of the mark's failure, or of the emptying's where the clipboard
+    /// can't be emptied.
+    pub fn write_secret(&self, text: &str) -> Result<(), FailureKind> {
+        let mut held = self.0.lock().held();
+        let system = made(&mut held)?;
+        // Where the clipboard doesn't take the text, the mark of an earlier copy of a secret stays,
+        // which tells whether the clipboard still holds that one.
+        kept_out(system.clipboard.set())
+            .text(text)
+            .map_err(|error| FailureKind::of(&error))?;
+        system.secret = None;
+        match mark(text) {
+            Ok(mark) => {
+                system.secret = Some(mark);
+                Ok(())
+            }
+            Err(kind) => {
+                // A secret whose clearing can't tell what was copied since stays on no clipboard.
+                system
+                    .clipboard
+                    .clear()
+                    .map_err(|error| FailureKind::of(&error))?;
+                Err(kind)
+            }
         }
     }
-}
 
-/// Empties the system's clipboard where it holds what the app's last copy of a secret put there,
-/// as the mark of that copy says, and forgets the mark (SHELL-071, ADR-0043).
-///
-/// # Errors
-///
-/// Fails, with the kind of the failure, where the clipboard can't be read or emptied. The mark is
-/// forgotten all the same.
-pub fn clear_secret() -> Result<Cleared, FailureKind> {
-    let mut held = SYSTEM.lock().held();
-    let Some(system) = held.as_mut() else {
-        return Ok(Cleared::NoSecret);
-    };
-    let Some(mark) = system.secret.take() else {
-        return Ok(Cleared::NoSecret);
-    };
-    clear_if_unchanged(&mut system.clipboard, &mark)
+    /// Empties the system's clipboard where it holds what the app's last copy of a secret put
+    /// there, as the mark of that copy says, and forgets the mark (SHELL-071, ADR-0043).
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the clipboard can't be read or emptied. The mark
+    /// is forgotten all the same.
+    pub fn clear_secret(&self) -> Result<Cleared, FailureKind> {
+        let mut held = self.0.lock().held();
+        let Some(system) = held.as_mut() else {
+            return Ok(Cleared::NoSecret);
+        };
+        let Some(mark) = system.secret.take() else {
+            return Ok(Cleared::NoSecret);
+        };
+        clear_if_unchanged(&mut system.clipboard, &mark)
+    }
 }
 
 /// The app's clipboard, which it makes where `held` holds none yet.

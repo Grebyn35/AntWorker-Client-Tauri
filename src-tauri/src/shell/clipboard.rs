@@ -21,11 +21,12 @@ use super::system_clipboard::Cleared;
 /// (SHELL-071).
 pub const SECRET_KEPT: Duration = Duration::from_secs(60);
 
-/// How a copy fails for the window: the clipboard took no text, of which the log has a line.
+/// How a copy fails for the window, of which the log has a line.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CopyFailure {
-    /// The system's clipboard didn't take the text.
+    /// The system's clipboard didn't take the text, or, of a secret, took it, and the mark of the
+    /// clipboard's changes couldn't be read then (SHELL-071).
     NotCopied,
 }
 
@@ -71,12 +72,16 @@ pub async fn copy(
 /// Puts the secret `text` on the system's clipboard, with the system's mark for a history of the
 /// clipboard, and empties the clipboard [`SECRET_KEPT`] later where nothing else was copied since
 /// (SHELL-071), where the async runtime puts blocking work, as [`copy`] does. A copy of a secret
-/// ends the wait of the one before it. Where the clipboard doesn't take it, the log gets the line
-/// `clipboard.failed`, at `error`, with the kind of the failure, and the copy fails.
+/// ends the wait of the one before it, and one that fails leaves it. Where the clipboard doesn't
+/// take the text, and where the mark of the clipboard's changes can't be read once the clipboard
+/// took it, in which case the device empties the clipboard as [`Device::copy_secret`] says, the
+/// log gets the line `clipboard.failed`, at `error`, with the kind of the failure, and the copy
+/// fails.
 ///
 /// # Errors
 ///
-/// Fails, as [`CopyFailure::NotCopied`], where the clipboard doesn't take the text.
+/// Fails, as [`CopyFailure::NotCopied`], where the clipboard doesn't take the text, and where the
+/// mark of the clipboard's changes can't be read once the clipboard took it.
 #[tauri::command]
 pub async fn copy_secret<R: Runtime>(
     app: AppHandle<R>,

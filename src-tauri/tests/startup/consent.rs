@@ -20,7 +20,7 @@ use crate::support::{
 fn answered(started: &Started, reply: Reply) -> Value {
     started.api.reply(CONSENT, reply);
     taking(started);
-    read_capabilities(started, Some(true));
+    read_capabilities(started, Some(true), &Value::Null);
     started.wait_for_line("telemetry.consent")["consent"].clone()
 }
 

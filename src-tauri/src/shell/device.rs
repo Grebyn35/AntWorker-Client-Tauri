@@ -14,7 +14,7 @@ use super::failure::FailureKind;
 #[cfg(target_os = "linux")]
 use super::machine_info;
 use super::secrets;
-use super::system_clipboard::{self, Cleared};
+use super::system_clipboard::{Cleared, SystemClipboard};
 
 /// What a shell test stands in for of the system: the directory of the log, the standard
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
@@ -138,8 +138,10 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// # Errors
     ///
-    /// Fails, with the kind of the failure, where the clipboard doesn't take it, or what tells
-    /// whether something was copied since can't be read, in which case the clipboard is emptied.
+    /// Fails, with the kind of the failure, where the clipboard doesn't take it, and where what
+    /// tells whether something was copied since can't be read once the clipboard took it. In that
+    /// case it empties the clipboard first, or fails with the kind of the emptying's failure where
+    /// the clipboard can't be emptied, and [`Device::clear_secret`] finds no secret after it.
     fn copy_secret(&self, text: &str) -> Result<(), FailureKind>;
 
     /// Empties the system's clipboard where it holds the secret of the last
@@ -160,8 +162,13 @@ pub trait Device: Send + Sync + 'static {
     fn open_page(&self, address: &Url) -> Result<(), FailureKind>;
 }
 
-/// The system that the app runs on.
-pub struct SystemDevice;
+/// The system that the app runs on, with the system's clipboard that the app holds from its first
+/// copy on ([`SystemClipboard`]). The app's start makes one, which the app holds as its state for
+/// as long as it runs.
+#[derive(Default)]
+pub struct SystemDevice {
+    clipboard: SystemClipboard,
+}
 
 impl Device for SystemDevice {
     fn log_dir(&self) -> Option<PathBuf> {
@@ -235,19 +242,19 @@ impl Device for SystemDevice {
     }
 
     fn copy(&self, text: &str) -> Result<(), FailureKind> {
-        system_clipboard::write(text)
+        self.clipboard.write(text)
     }
 
     fn copy_secret(&self, text: &str) -> Result<(), FailureKind> {
-        system_clipboard::write_secret(text)
+        self.clipboard.write_secret(text)
     }
 
     fn clear_secret(&self) -> Result<Cleared, FailureKind> {
-        system_clipboard::clear_secret()
+        self.clipboard.clear_secret()
     }
 
     fn open_page(&self, address: &Url) -> Result<(), FailureKind> {
-        open::that_detached(address.as_str()).map_err(|error| FailureKind::of(&error))
+        open::that_detached(address.as_str()).map_err(|error| FailureKind::of(&error.kind()))
     }
 }
 

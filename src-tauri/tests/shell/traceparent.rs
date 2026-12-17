@@ -82,19 +82,19 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
     // of the one, and the offer of the telemetry of the other.
     let signed_out_app = sending();
     signed_out(&signed_out_app);
-    read_capabilities(&signed_out_app, Some(true));
+    read_capabilities(&signed_out_app, Some(true), &Value::Null);
     assert_eq!(carried(&signed_out_app, CAPABILITIES), [None, None]);
     drop(signed_out_app);
 
     let unoffered = sending();
-    read_capabilities(&unoffered, Some(false));
+    read_capabilities(&unoffered, Some(false), &Value::Null);
     read_sessions(&unoffered, 1);
     assert_eq!(carried(&unoffered, CURRENT), [None]);
     drop(unoffered);
 
     let withheld = started_with_a_session();
     withheld.api.reply(CONSENT, consent(false));
-    read_capabilities(&withheld, Some(true));
+    read_capabilities(&withheld, Some(true), &Value::Null);
     assert_eq!(consent_lines(&withheld, 1), ["withheld"]);
     read_sessions(&withheld, 1);
     assert_eq!(carried(&withheld, CURRENT), [None]);

@@ -42,13 +42,13 @@ pub const LOGS: &str = "POST /v1/users/me/telemetry/logs";
 pub const SEND_EVERY: Duration = Duration::from_secs(60);
 
 /// The capabilities of a deployment whose `features` hold `client_telemetry` as `offered`, or
-/// lack it where `offered` is `None`.
-pub fn capabilities(offered: Option<bool>) -> Value {
+/// lack it where `offered` is `None`, and whose `terms_of_service` is `terms`.
+pub fn capabilities(offered: Option<bool>, terms: &Value) -> Value {
     let mut features = json!({ "email": true });
     if let Some(offered) = offered {
         features["client_telemetry"] = json!(offered);
     }
-    json!({ "features": features, "sign_in_providers": [], "terms_of_service": null })
+    json!({ "features": features, "sign_in_providers": [], "terms_of_service": terms })
 }
 
 /// The answer of the person's consent, `consented`.
@@ -64,11 +64,12 @@ pub fn taking(started: &Started) {
 }
 
 /// Sends the read of the capabilities, as the window's start does, which the stand-in answers
-/// with the capabilities of `offered`.
-pub fn read_capabilities(started: &Started, offered: Option<bool>) {
-    started
-        .api
-        .reply(CAPABILITIES, Reply::json(200, &capabilities(offered)));
+/// with the capabilities of `offered` and `terms` ([`capabilities`]).
+pub fn read_capabilities(started: &Started, offered: Option<bool>, terms: &Value) {
+    started.api.reply(
+        CAPABILITIES,
+        Reply::json(200, &capabilities(offered, terms)),
+    );
     started
         .send(json!({ "operation": CAPABILITIES }))
         .expect("the capabilities are read");
@@ -105,7 +106,7 @@ pub fn sending_with_stream(events: &Events) -> (Started, Receiver<Value>) {
 fn sending_from(started: Started) -> Started {
     started.api.reply(CONSENT, consent(true));
     taking(&started);
-    let offered = Reply::json(200, &capabilities(Some(true))).held();
+    let offered = Reply::json(200, &capabilities(Some(true), &Value::Null)).held();
     started.api.reply(CAPABILITIES, offered);
     let read = send_aside(&started, json!({ "operation": CAPABILITIES }));
     wait_for_the_open(&started);
@@ -145,7 +146,7 @@ pub fn wait_for_the_open(started: &Started) {
 pub fn offered_with_consent(started: &Started, replies: Vec<Reply>, offered: Option<bool>) {
     started.api.replies(CONSENT, replies);
     taking(started);
-    read_capabilities(started, offered);
+    read_capabilities(started, offered, &Value::Null);
 }
 
 /// Ends the shell's wait to send, and gives the 3 requests of the telemetry that the stand-in takes
