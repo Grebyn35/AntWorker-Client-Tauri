@@ -119,6 +119,25 @@ test('sign_in_003_sign_in_sends_the_email_and_the_password_as_typed_by_a_press_a
   ]);
 });
 
+test('sign_in_003_the_screen_checks_nothing_first_and_sends_an_address_that_is_no_address_and_empty_fields', async () => {
+  const { shell } = await signInShown();
+  shell.replies('POST /v1/sessions', { kind: 'waits' });
+
+  await userEvent.type(emailField(), 'owner');
+  await userEvent.type(passwordField(), PASSWORD);
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(shell.requestsOf('POST /v1/sessions')).toEqual([
+    { operation: 'POST /v1/sessions', body: { email: 'owner', password: PASSWORD } },
+  ]);
+
+  const second = await signInShown();
+  second.shell.replies('POST /v1/sessions', { kind: 'waits' });
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(second.shell.requestsOf('POST /v1/sessions')).toEqual([
+    { operation: 'POST /v1/sessions', body: { email: '', password: '' } },
+  ]);
+});
+
 test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wait_and_nothing_more_is_sent', async () => {
   const { shell, root } = await signInShown();
   shell.replies('POST /v1/sessions', { kind: 'waits' });
@@ -295,13 +314,16 @@ test('sign_in_007_a_sign_in_that_got_no_answer_shows_the_toast_that_says_there_i
 
 test('sign_in_014_a_session_that_ended_has_sign_in_say_so_under_its_title_until_the_person_signs_in', async () => {
   const { shell, root } = await signInShown({ kind: 'ended' });
-  expect(screen.getByText(SIGNED_OUT)).toBeDefined();
+  expect(screen.getByRole('alert').textContent).toBe(SIGNED_OUT);
   await expectAccessible(root);
   shell.replies('POST /v1/sessions', refusal(401, 'auth.invalid_credentials'), created);
 
   await signInAs(userEvent);
-  await screen.findByRole('alert');
-  expect(screen.getByText(SIGNED_OUT)).toBeDefined();
+  await screen.findByText('Wrong email or password. Check both and try again.');
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+    SIGNED_OUT,
+    'Wrong email or password. Check both and try again.',
+  ]);
 
   await userEvent.type(passwordField(), PASSWORD);
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -315,6 +337,8 @@ test('sign_in_014_the_line_of_a_challenge_that_ran_out_takes_the_place_of_the_on
 
   await userEvent.keyboard('421337{Enter}');
 
-  expect(await screen.findByText('The code took too long. Sign in again to carry on.')).toBeDefined();
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'The code took too long. Sign in again to carry on.',
+  );
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
 });

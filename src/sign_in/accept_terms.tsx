@@ -175,11 +175,11 @@ function Bars() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Skeleton animationType="none" className="h-4 w-full rounded-md" />
-        <Skeleton animationType="none" className="h-4 w-3/4 rounded-md" />
+        <Skeleton animationType="none" className="h-4 w-full rounded-pill" />
+        <Skeleton animationType="none" className="h-4 w-3/4 rounded-pill" />
       </div>
-      <Skeleton animationType="none" className="h-4 w-1/2 rounded-md" />
-      <Skeleton animationType="none" className="h-11 w-full rounded-md" />
+      <Skeleton animationType="none" className="h-4 w-1/2 rounded-pill" />
+      <Skeleton animationType="none" className="h-11 w-full rounded-pill" />
     </div>
   );
 }

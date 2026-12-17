@@ -29,8 +29,11 @@ const SENT_LINE = `A 6-digit code was sent to ${SENT_TO}. It lasts 10 minutes.`;
 /** The answer of 202 to `POST /v1/users/me/email/verification`, whose code went to {@link SENT_TO}. */
 const sent = { kind: 'success' as const, status: 202, body: { email: SENT_TO } };
 
-/** The answer of 200 to the confirmation, the session whose account owes no proof. */
-const confirmed = { kind: 'success' as const, status: 200, body: aSession };
+/** The user of the session that {@link confirmed} gives, who is not the one that a read of the session gives. */
+const CONFIRMED_USER = '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a';
+
+/** The answer of 200 to the confirmation, the session of {@link CONFIRMED_USER} whose account owes no proof. */
+const confirmed = { kind: 'success' as const, status: 200, body: { ...aSession, user_id: CONFIRMED_USER } };
 
 /** A code of the form that the copy of the contract gives one. */
 const CODE = '421337';
@@ -62,6 +65,18 @@ test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sig
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   await expectAccessible(root);
+});
+
+test('sign_in_015_the_six_boxes_take_six_characters_and_no_seventh', async () => {
+  await verifyShown();
+
+  await userEvent.type(codeBoxes(), '1234567');
+
+  expect(codeBoxes().value).toBe('123456');
+  for (const typed of ['1', '2', '3', '4', '5', '6']) {
+    expect(screen.getByText(typed)).toBeDefined();
+  }
+  expect(screen.queryByText('7')).toBeNull();
 });
 
 test('sign_in_016_verify_and_enter_send_the_code_as_it_was_typed', async () => {
@@ -100,12 +115,12 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
 });
 
 test('sign_in_016_the_session_that_the_confirmation_answered_is_the_one_that_the_window_holds', async () => {
-  const { shell } = await verifyShown([owingTheProof, signedIn]);
+  const { shell } = await verifyShown([owingTheProof, { kind: 'waits' }]);
   shell.replies(CONFIRM, confirmed);
 
   await userEvent.keyboard(`${CODE}{Enter}`);
 
-  expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
+  expect(await screen.findByText(`Signed in as ${CONFIRMED_USER}`)).toBeDefined();
   expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
 });
@@ -130,7 +145,7 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
 });
 
 test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_one', async () => {
-  const { shell } = await verifyShown();
+  const { shell, root } = await verifyShown();
   shell.replies(CONFIRM, refusal(422, 'auth.code_expired'));
 
   await userEvent.keyboard(`${CODE}{Enter}`);
@@ -139,6 +154,7 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
   expect(codeBoxes().value).toBe('');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  await expectAccessible(root);
 });
 
 test('sign_in_017_the_next_verify_and_a_code_sent_take_the_mark_and_the_line_away', async () => {
@@ -193,7 +209,7 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
 
 test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await verifyShown();
+  const { shell, root } = await verifyShown();
   shell.replies(CONFIRM, { kind: 'waits' });
   shell.replies(SEND, { kind: 'waits' });
 
@@ -205,6 +221,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   expect(verifyButton().hasAttribute('disabled')).toBe(true);
   expect(verifyButton().nextElementSibling).toBe(screen.getByRole('status'));
   expect(sendButton().hasAttribute('disabled')).toBe(false);
+  await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
 
@@ -218,7 +235,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 
 test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alone_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await verifyShown();
+  const { shell, root } = await verifyShown();
   shell.replies(SEND, { kind: 'waits' });
   shell.replies(CONFIRM, { kind: 'waits' });
 
@@ -230,6 +247,7 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   expect(sendButton().nextElementSibling).toBe(screen.getByRole('status'));
   expect(sendButton().hasAttribute('disabled')).toBe(true);
   expect(verifyButton().hasAttribute('disabled')).toBe(false);
+  await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
 
@@ -262,14 +280,21 @@ test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_agai
 });
 
 test('sign_in_020_while_the_read_again_is_under_way_the_button_takes_a_press_again', async () => {
-  const { shell } = await verifyShown([owingTheProof, { kind: 'waits' }]);
-  shell.replies(CONFIRM, refusal(409, 'auth.email_already_verified'));
+  for (const [operation, button, press] of [
+    [CONFIRM, verifyButton, () => userEvent.keyboard(`${CODE}{Enter}`)],
+    [SEND, sendButton, () => userEvent.click(sendButton())],
+  ] as const) {
+    const { shell } = await verifyShown([owingTheProof, { kind: 'waits' }]);
+    shell.replies(operation, refusal(409, 'auth.email_already_verified'));
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
-  await shell.sentTimes('session', 2);
+    await press();
+    await shell.sentTimes('session', 2);
 
-  expect(verifyButton().getAttribute('aria-disabled')).toBeNull();
-  expect(verifyButton().hasAttribute('disabled')).toBe(false);
+    expect(button().getAttribute('aria-disabled'), operation).toBeNull();
+    expect(button().hasAttribute('disabled'), operation).toBe(false);
+    undraw();
+    removeStandInShell();
+  }
 });
 
 test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_s_check_and_keeps_the_code', async () => {

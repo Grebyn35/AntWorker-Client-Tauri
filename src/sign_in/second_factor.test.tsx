@@ -58,6 +58,18 @@ test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and
   await expectAccessible(root);
 });
 
+test('sign_in_008_the_six_boxes_take_six_characters_and_no_seventh', async () => {
+  await twoStepShown(userEvent);
+
+  await userEvent.type(codeBoxes(), '1234567');
+
+  expect(codeBoxes().value).toBe('123456');
+  for (const typed of ['1', '2', '3', '4', '5', '6']) {
+    expect(screen.getByText(typed)).toBeDefined();
+  }
+  expect(screen.queryByText('7')).toBeNull();
+});
+
 test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_app_s_code_and_focus_follows', async () => {
   const { root } = await twoStepShown(userEvent);
 
@@ -70,11 +82,15 @@ test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_a
   expect(recoveryField().getAttribute('placeholder')).toBe('XXXX-XXXX-XXXX-XXXX-XXXX-XXXX');
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   expect(screen.queryByText(APP_LINE)).toBeNull();
+  expect(screen.getAllByRole('textbox')).toEqual([recoveryField()]);
+  expect(screen.queryByRole('link', { name: 'Use a recovery code' })).toBeNull();
   await expectAccessible(root);
 
   await userEvent.click(screen.getByRole('link', { name: 'Use the authenticator app' }));
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
-  expect(screen.queryByRole('textbox', { name: 'Recovery code' })).toBeNull();
+  expect(screen.getAllByRole('textbox')).toEqual([codeBoxes()]);
+  expect(screen.queryByRole('link', { name: 'Use the authenticator app' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
 });
 
 test('sign_in_010_verify_sends_the_challenge_with_the_app_s_code_or_with_a_recovery_code', async () => {
@@ -115,6 +131,19 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   await expectAccessible(root);
 });
 
+test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_and_nothing_more_is_sent', async () => {
+  const { shell } = await twoStepShown(userEvent);
+  shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
+  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+
+  await userEvent.type(recoveryField(), `${RECOVERY_CODE}{Enter}`);
+  await userEvent.keyboard('{Enter}');
+
+  expect(screen.getByRole('button', { name: 'Verify' }).getAttribute('aria-disabled')).toBe('true');
+  expect(recoveryField().disabled).toBe(true);
+  expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
+});
+
 test('sign_in_010_the_session_that_the_api_answered_is_the_one_that_the_window_holds', async () => {
   const { shell } = await twoStepShown(userEvent);
   shell.replies('POST /v1/sessions/second-factor', created);
@@ -139,7 +168,7 @@ test('sign_in_011_a_challenge_that_ran_out_goes_back_to_sign_in_which_says_so_an
   await expectAccessible(root);
 });
 
-test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_focus_on_the_password', async () => {
+test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_an_empty_password_which_has_focus', async () => {
   await twoStepShown(userEvent);
 
   await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }));
@@ -147,6 +176,7 @@ test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByText('The code took too long. Sign in again to carry on.')).toBeNull();
   expect(emailField().value).toBe(EMAIL);
+  expect(passwordField().value).toBe('');
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
 });
 
@@ -208,7 +238,7 @@ test('sign_in_012_a_wrong_recovery_code_says_so_beside_its_field', async () => {
 
 test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await twoStepShown(person);
+  const { shell, root } = await twoStepShown(person);
   shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
 
   await person.keyboard(`${APP_CODE}{Enter}`);
@@ -221,6 +251,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   const verify = screen.getByRole('button', { name: 'Verify' });
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 2 minutes.');
   expect(verify.hasAttribute('disabled')).toBe(true);
+  await expectAccessible(root);
 
   moveClock(89_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');

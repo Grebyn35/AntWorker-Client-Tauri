@@ -115,7 +115,10 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
       <div className="flex flex-col gap-2">
         <h1 className="type-title">{say.signIn}</h1>
         {why === null ? null : (
-          <p className="type-body text-ink-2">{why === 'signed_out' ? say.signedOut : say.tookTooLong}</p>
+          // The line appears by itself, so a screen reader hears it as an alert (UI-10).
+          <p role="alert" className="type-body text-ink-2">
+            {why === 'signed_out' ? say.signedOut : say.tookTooLong}
+          </p>
         )}
       </div>
       {/* The screen checks nothing that the person typed before it sends it, as UI-05 says. */}

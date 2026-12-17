@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
@@ -102,7 +102,7 @@ test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_but
 });
 
 test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_next_press_accepts_the_new_one', async () => {
-  const { shell } = await termsShown([termsRead(), { kind: 'waits' }]);
+  const { shell, root } = await termsShown([termsRead(), { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, refusal(409, 'accounts.terms_version_not_current'));
   await screen.findByText(TERMS_LINE);
 
@@ -123,6 +123,7 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
     ),
   ).toBeDefined();
   await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await expectAccessible(root);
   await userEvent.click(acceptButton());
   expect(shell.requestsOf(ACCEPT_TERMS).at(-1)).toEqual({
     operation: ACCEPT_TERMS,
@@ -143,7 +144,7 @@ test('sign_in_053_a_read_after_a_version_no_longer_in_force_that_fails_shows_the
 
 test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell } = await termsShown();
+  const { shell, root } = await termsShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
   await screen.findByText(TERMS_LINE);
 
@@ -155,6 +156,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expect(acceptButton().nextElementSibling).toBe(screen.getByRole('status'));
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
+  await expectAccessible(root);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   moveClock(1);

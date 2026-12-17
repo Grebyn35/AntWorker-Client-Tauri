@@ -31,15 +31,20 @@ const accepted = {
   id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
 } as const;
 
-test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
-  const { shell, root } = await termsShown([{ kind: 'waits' }]);
-
-  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toEqual([{ operation: READ_TERMS }]));
+/** Fails unless `root` shows still bars, by the classes that the components' `Skeleton` gives them (TEST-06). */
+function expectStillBars(root: HTMLElement): void {
   const bars = root.querySelectorAll('.skeleton');
   expect(bars.length).toBeGreaterThan(0);
   for (const bar of bars) {
     expect(bar.classList.contains('skeleton--none')).toBe(true);
   }
+}
+
+test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
+  const { shell, root } = await termsShown([{ kind: 'waits' }]);
+
+  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toEqual([{ operation: READ_TERMS }]));
+  expectStillBars(root);
   expect(screen.queryByRole('button')).toBeNull();
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   await userEvent.click(signOutLink());
@@ -119,6 +124,17 @@ test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_a
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(2);
 });
 
+test('sign_in_053_while_the_read_of_try_again_is_under_way_its_bars_show_in_the_place_of_the_note', async () => {
+  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
+  await screen.findByText("Couldn't read the terms");
+
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(shell.requestsOf(READ_TERMS)).toHaveLength(2);
+  expectStillBars(root);
+  expect(screen.queryByText("Couldn't read the terms")).toBeNull();
+});
+
 test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_again_and_the_same_doesnt', async () => {
   const same = await termsShown();
   await screen.findByText(TERMS_LINE);
@@ -132,7 +148,7 @@ test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
 });
 
-test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_read_the_session_again', async () => {
+test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_read_the_session_again_and_says_nothing', async () => {
   const { shell } = await termsShown([termsRead()], [owingTheTerms, signedIn]);
   await screen.findByText(TERMS_LINE);
 
@@ -140,6 +156,8 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_r
 
   await shell.sentTimes('session', 2);
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
+  expect(screen.queryByRole('region')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_nothing', async () => {
@@ -157,9 +175,12 @@ test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async (
   await screen.findByText(TERMS_LINE);
 
   await userEvent.click(signOutLink());
+  await userEvent.click(signOutLink());
   await userEvent.click(acceptButton());
   await userEvent.click(readLink());
 
+  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toHaveLength(1);
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   expect(readLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf('POST /v1/users/me/terms/accept')).toEqual([]);
@@ -168,4 +189,33 @@ test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async (
     shell.answerWaiting('DELETE /v1/users/me/sessions/current', { kind: 'success', status: 204, body: null }),
   );
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+});
+
+test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_waits', async () => {
+  const { shell } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
+  shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
+  await screen.findByText("Couldn't read the terms");
+
+  await userEvent.click(signOutLink());
+  const again = screen.getByRole('button', { name: 'Try again' });
+  await userEvent.click(again);
+
+  expect(again.hasAttribute('disabled')).toBe(true);
+  expect(shell.requestsOf(READ_TERMS)).toHaveLength(1);
+});
+
+test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {
+  const { shell } = await termsShown();
+  shell.replies('DELETE /v1/users/me/sessions/current', refusal(500, 'request.internal_error'), {
+    kind: 'waits',
+  });
+  await screen.findByText(TERMS_LINE);
+
+  await userEvent.click(signOutLink());
+
+  expect(await waitFor(() => toastOf("Couldn't sign out"))).toBeDefined();
+  await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).toBeNull());
+  await userEvent.click(signOutLink());
+  expect(shell.requestsOf('DELETE /v1/users/me/sessions/current')).toHaveLength(2);
+  expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
 });
