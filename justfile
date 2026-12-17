@@ -15,7 +15,9 @@ xtask := "cargo run --locked --quiet --package xtask --"
 tauri := "npx --no tauri"
 
 # The image that holds what the tasks need on Linux, named for the directory of this checkout,
-# and the directories of the machine that keep what the tasks download between its runs.
+# and the directories of the machine that keep what the tasks download between its runs. A second
+# checkout in a directory of another name, such as a git worktree, builds an image of its own with
+# `just container`, or names this one's, as in `just --set image <name> in-container <task>`.
 image := replace_regex(lowercase(file_name(justfile_directory())), '[^a-z0-9_.-]', '-') + "-tasks"
 caches := home_directory() / ".cache" / image
 
