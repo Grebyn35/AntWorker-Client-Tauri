@@ -1,11 +1,43 @@
-//! What a test reads of the stand-in for the system's clipboard, what it copies there as another
-//! program would, and how it makes the clipboard fail.
+//! What a test reads of the stand-in for the system's clipboard, and of the lines of the log that
+//! the shell's clearings of it give, what it copies there as the window and as another program
+//! would, and how it makes the clipboard fail.
+
+use serde_json::{Value, json};
 
 use super::TestDevice;
+use crate::support::Started;
 
 /// A secret that the window copies: the key of an authenticator app's setup, as an area copies
 /// it.
 pub const SECRET: &str = "JBSWY3DPEHPK3PXP";
+
+/// Has the shell of `started` copy [`SECRET`] as a secret, as the window asks it to.
+///
+/// # Panics
+///
+/// Panics where the copy fails.
+pub fn copy_a_secret(started: &Started) {
+    started
+        .command("copy_secret", json!({ "text": SECRET }))
+        .expect("the secret is copied");
+}
+
+/// Fails where `line`, a line `clipboard.cleared`, is not the shell's at `info`, or holds
+/// [`SECRET`] (SHELL-071).
+pub fn assert_cleared_line(line: &Value) {
+    assert_eq!(line["level"], "info");
+    assert_eq!(line["half"], "shell");
+    assert!(!line.to_string().contains(SECRET), "{line}");
+}
+
+/// Fails where `line`, a line `clipboard.uncleared`, is not the shell's at `error` with the kind of
+/// the stand-in's failure, or holds [`SECRET`] (SHELL-071).
+pub fn assert_uncleared_line(line: &Value) {
+    assert_eq!(line["level"], "error");
+    assert_eq!(line["half"], "shell");
+    assert_eq!(line["kind"], "TestFailure");
+    assert!(!line.to_string().contains(SECRET), "{line}");
+}
 
 impl TestDevice {
     /// Each text that the shell put on the clipboard, in the order in which it put them.
@@ -19,9 +51,9 @@ impl TestDevice {
     }
 
     /// Makes the mark of the clipboard's changes unreadable after each copy of a secret from here
-    /// on, which the clipboard takes first: the device then empties the clipboard of the secret,
-    /// but where [`Self::fail_clears`] makes the emptying fail, forgets the secret of the copy
-    /// before it, and fails the copy, as [`client::Device::copy_secret`] says.
+    /// on, which the clipboard takes first: the device then forgets the secret of the copy before
+    /// it, empties the clipboard of the secret where [`Self::fail_clears`] doesn't make the
+    /// emptying fail, and fails the copy, as [`client::Device::copy_secret`] says.
     pub fn fail_marks(&self) {
         self.state().marks_fail = true;
     }

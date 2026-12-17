@@ -30,7 +30,7 @@ use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
-pub use clipboard::SECRET;
+pub use clipboard::{SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret};
 pub use secrets::SecretCall;
 
 /// How long after the start of 1970 the device's clock stands until a test moves it: at

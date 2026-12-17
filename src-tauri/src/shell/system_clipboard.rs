@@ -194,18 +194,20 @@ fn mark(text: &str) -> Result<Mark, FailureKind> {
 }
 
 /// Empties the clipboard where its sequence number is still `mark`, while the app holds it open,
-/// so that no other program changes it between the read and the emptying.
+/// so that no other program changes it between the read and the emptying. Where the clipboard
+/// can't be opened or emptied, it fails with the kind of the system's error code that clipboard-win
+/// gives ([`FailureKind::of_system_code`]).
 #[cfg(windows)]
 fn clear_if_unchanged(
     _clipboard: &mut arboard::Clipboard,
     mark: &Mark,
 ) -> Result<Cleared, FailureKind> {
     let _open = clipboard_win::Clipboard::new_attempts(OPEN_ATTEMPTS)
-        .map_err(|error| FailureKind::of(&error))?;
+        .map_err(|error| FailureKind::of_system_code(error.raw_code()))?;
     if clipboard_win::raw::seq_num() != Some(*mark) {
         return Ok(Cleared::CopiedSince);
     }
-    clipboard_win::raw::empty().map_err(|error| FailureKind::of(&error))?;
+    clipboard_win::raw::empty().map_err(|error| FailureKind::of_system_code(error.raw_code()))?;
     Ok(Cleared::Emptied)
 }
 

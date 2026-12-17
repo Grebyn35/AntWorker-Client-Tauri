@@ -269,7 +269,7 @@ fn device_name() -> Result<Option<String>, FailureKind> {
     {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.code().0 == NOT_FOUND => Ok(None),
-        Err(error) => Err(FailureKind::of(&error.code())),
+        Err(error) => Err(registry_failure(error.code().0)),
     }
 }
 
@@ -350,7 +350,7 @@ fn region_setting() -> Result<Option<String>, FailureKind> {
 
 /// The value `name` of the key `path` of the person's own part of the registry: `None` where the
 /// registry holds no such key or no such value, which `windows-registry` gives as the HRESULT
-/// [`NOT_FOUND`], and the kind of the error where it fails otherwise.
+/// [`NOT_FOUND`], and the kind of the failure where it fails otherwise ([`registry_failure`]).
 #[cfg(windows)]
 fn registry_string(path: &str, name: &str) -> Result<Option<String>, FailureKind> {
     match windows_registry::CURRENT_USER
@@ -359,8 +359,17 @@ fn registry_string(path: &str, name: &str) -> Result<Option<String>, FailureKind
     {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.code().0 == NOT_FOUND => Ok(None),
-        Err(error) => Err(FailureKind::of(&error.code())),
+        Err(error) => Err(registry_failure(error.code().0)),
     }
+}
+
+/// The kind of a failure that `windows-registry` gives as the HRESULT `code`: the kind of the
+/// system's error code in the HRESULT's lower 16 bits ([`FailureKind::of_system_code`]), where
+/// `HRESULT::from_win32` keeps it. `windows-registry` makes each failure of `open` and of
+/// `get_string` by `HRESULT::from_win32`.
+#[cfg(windows)]
+fn registry_failure(code: i32) -> FailureKind {
+    FailureKind::of_system_code((code.cast_unsigned() & 0xFFFF).cast_signed())
 }
 
 /// The HRESULT with which `windows-registry` fails where the registry holds no key, or no value,

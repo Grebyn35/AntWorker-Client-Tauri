@@ -27,7 +27,7 @@ const WINDOW_ADDRESS: &str = if cfg!(windows) {
 };
 
 /// How long a test waits for what it expects before it fails (TEST-05).
-const BOUND: Duration = Duration::from_secs(20);
+pub(super) const BOUND: Duration = Duration::from_secs(20);
 
 /// What a test sets before the app starts.
 pub struct Start {
@@ -116,8 +116,8 @@ pub struct Started {
     pub key: SigningKey,
     pub api: StandInApi,
     log_dir: PathBuf,
-    _own: tempfile::TempDir,
-    _apart: Apart,
+    pub(super) _own: tempfile::TempDir,
+    pub(super) _apart: Apart,
 }
 
 /// Starts the app as the system would, on a stand-in for the device, with a place that serves

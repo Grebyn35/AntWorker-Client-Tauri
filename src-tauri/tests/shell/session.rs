@@ -8,7 +8,7 @@ use crate::support::{
     REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER, WORKSPACE,
     answer, app, authorization, authorization_of_a_users_request, kept, plain, refreshed_by,
     refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
-    signed_out, started, started_with_a_session, wait_for, wait_until_kept,
+    signed_in_again, signed_out, started, started_with_a_session, wait_for, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
@@ -42,8 +42,7 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
 #[test]
 fn shell_027_new_tokens_take_the_place_of_those_kept() {
     let started = started();
-    signed_in(&started, "A1", "R1");
-    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    signed_in_again(&started, "A1", "R1");
 
     signed_in(&started, "A2", "R2");
 
@@ -57,8 +56,7 @@ fn shell_027_new_tokens_take_the_place_of_those_kept() {
 #[test]
 fn shell_027_a_session_response_that_lacks_a_token_leaves_the_tokens_kept() {
     let started = started();
-    signed_in(&started, "A1", "R1");
-    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    signed_in_again(&started, "A1", "R1");
     for tokens in [
         json!({}),
         json!({ "access_token": "A2" }),
@@ -190,8 +188,7 @@ fn shell_030_what_the_store_held_in_another_form_is_no_session() {
 fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
     for operation in [SIGN_OUT, DELETE_ACCOUNT] {
         let started = started();
-        signed_in(&started, "A1", "R1");
-        wait_until_kept(&started, Some(&kept("A1", "R1")));
+        signed_in_again(&started, "A1", "R1");
         started.api.reply(operation, Reply::empty(204));
 
         started
@@ -211,8 +208,7 @@ fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
 fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
     let started = started();
     let app = app(&started);
-    signed_in(&started, "A1", "R1");
-    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    signed_in_again(&started, "A1", "R1");
     let stored = wait_for("the store holds the device token of the sign-in", || {
         started.device.secret(&app, "device_tokens")
     });
@@ -240,8 +236,7 @@ fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
 #[test]
 fn shell_031_a_refused_sign_out_and_another_operations_204_leave_the_session() {
     let started = started();
-    signed_in(&started, "A1", "R1");
-    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    signed_in_again(&started, "A1", "R1");
     started
         .api
         .reply(SIGN_OUT, refused(500, "request.internal_error"));
@@ -296,8 +291,7 @@ fn shell_032_a_failed_write_keeps_the_tokens_in_memory_and_removes_those_that_th
 #[test]
 fn shell_032_a_failed_removal_is_a_line() {
     let started = started();
-    signed_in(&started, "A1", "R1");
-    wait_until_kept(&started, Some(&kept("A1", "R1")));
+    signed_in_again(&started, "A1", "R1");
     started.device.fail_secrets(SecretCall::Remove);
 
     signed_out(&started);

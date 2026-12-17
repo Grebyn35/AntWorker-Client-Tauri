@@ -22,6 +22,13 @@ impl FailureKind {
         )
     }
 
+    /// The kind of the system's error code `code`, as Windows' `GetLastError` gives one: the name
+    /// of the [`std::io::ErrorKind`] that the standard library reads from the code.
+    #[cfg(windows)]
+    pub fn of_system_code(code: i32) -> Self {
+        Self::of(&std::io::Error::from_raw_os_error(code).kind())
+    }
+
     /// The kind's name.
     #[must_use]
     pub fn name(&self) -> &str {

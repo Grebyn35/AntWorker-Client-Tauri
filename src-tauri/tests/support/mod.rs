@@ -1,11 +1,12 @@
-//! What the shell tests share (TEST-07): the app as a test starts it, what keeps a test's app apart
-//! from the others', the stand-in for the device, the lines that the shell gave its log by a point
-//! of a test, and what the tests of the requests to the API, of the session's tokens, of the stream
-//! and of the telemetry share.
+//! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
+//! test's app apart from the others', the stand-in for the device, the lines that the shell gave
+//! its log by a point of a test, and what the tests of the requests to the API, of the session's
+//! tokens, of the stream and of the telemetry share.
 
 mod apart;
 mod app;
 mod device;
+mod ended;
 mod lines;
 mod requests;
 mod session;
@@ -17,7 +18,8 @@ pub use app::{
     send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
 pub use device::{
-    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, nanos_at, seconds,
+    DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
+    assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
 pub use lines::{lines_so_far, log_so_far};
 pub use requests::{

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
 use crate::support::{
-    NEWER_VERSION, SECRET, Start, Started, lines_so_far, newer, next_message, release, start,
-    wait_for,
+    NEWER_VERSION, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
+    copy_a_secret, lines_so_far, newer, next_message, release, start, wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -334,19 +334,35 @@ fn shell_014_a_restart_installs_the_ready_update_and_opens_the_app_again() {
     assert_eq!(started.device.restarts(), 1);
 }
 
-#[test]
-fn shell_071_a_restart_to_an_update_empties_the_clipboard_of_a_secret_before_the_install() {
+/// An app whose update is ready, and which copied [`SECRET`] as a secret.
+fn ready_with_a_secret() -> Started {
     let started = start(with_newer());
     started.wait_until_ready();
+    copy_a_secret(&started);
     started
-        .command("copy_secret", json!({ "text": SECRET }))
-        .expect("the secret is copied");
+}
+
+#[test]
+fn shell_071_a_restart_to_an_update_empties_the_clipboard_of_a_secret_before_the_install() {
+    let started = ready_with_a_secret();
 
     let answer = started.command("restart_to_update", json!({}));
 
     assert_eq!(answer, Ok(Value::Null));
     assert_eq!(started.device.cleared(), [SECRET]);
     assert_eq!(started.device.cleared_at_installs(), [1]);
+    assert_cleared_line(&started.wait_for_line("clipboard.cleared"));
+}
+
+#[test]
+fn shell_071_a_clearing_at_a_restart_that_fails_is_a_line_of_the_log() {
+    let started = ready_with_a_secret();
+    started.device.fail_clears();
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Ok(Value::Null));
+    assert_uncleared_line(&started.wait_for_line("clipboard.uncleared"));
 }
 
 #[test]

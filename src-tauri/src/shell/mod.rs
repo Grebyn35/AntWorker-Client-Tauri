@@ -230,10 +230,12 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
         .on_event(|app, event| {
             // A secret that the app copied leaves the clipboard with the app (SHELL-071).
             if matches!(event, RunEvent::Exit) {
-                clipboard::clear(
-                    app.state::<Arc<dyn Device>>().inner().as_ref(),
-                    app.state::<Arc<Log>>().inner(),
-                );
+                let log = app.state::<Arc<Log>>();
+                clipboard::clear(app.state::<Arc<dyn Device>>().inner().as_ref(), log.inner());
+                // tao 0.38.0's loop, which Tauri runs on, ends the process by `process::exit` once
+                // this event is handled, by its source, so the line of the clearing is in the file
+                // before then.
+                log.flush();
             }
         })
         .build()
