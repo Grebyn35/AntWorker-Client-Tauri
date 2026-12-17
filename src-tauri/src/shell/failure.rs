@@ -29,6 +29,19 @@ impl FailureKind {
         Self::of(&std::io::Error::from_raw_os_error(code).kind())
     }
 
+    /// The kind of `error`, a failure of getrandom's, whose debug form names its type alone: the
+    /// kind of the system's error code where it holds one ([`Self::of_system_code`]), `Unsupported`
+    /// where getrandom reaches no randomness of the system, and `Other` for its failures of its own.
+    pub fn of_randomness(error: getrandom::Error) -> Self {
+        match error.raw_os_error() {
+            Some(code) => Self::of_system_code(code),
+            None if error == getrandom::Error::UNSUPPORTED => {
+                Self::of(&std::io::ErrorKind::Unsupported)
+            }
+            None => Self::of(&std::io::ErrorKind::Other),
+        }
+    }
+
     /// The kind's name.
     #[must_use]
     pub fn name(&self) -> &str {

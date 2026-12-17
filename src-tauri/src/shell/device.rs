@@ -196,11 +196,11 @@ impl Device for SystemDevice {
     }
 
     fn random(&self) -> Result<u32, FailureKind> {
-        getrandom::u32().map_err(randomness_failure)
+        getrandom::u32().map_err(FailureKind::of_randomness)
     }
 
     fn random_bytes(&self, bytes: &mut [u8]) -> Result<(), FailureKind> {
-        getrandom::fill(bytes).map_err(randomness_failure)
+        getrandom::fill(bytes).map_err(FailureKind::of_randomness)
     }
 
     fn installed(&self) -> Result<bool, FailureKind> {
@@ -400,17 +400,4 @@ fn region_setting() -> Result<Option<String>, FailureKind> {
         }
     }
     Ok(None)
-}
-
-/// The kind of a failure of getrandom's, whose debug form names its type alone: the kind of the
-/// system's error code where it holds one ([`FailureKind::of_system_code`]), `Unsupported` where
-/// getrandom reaches no randomness of the system, and `Other` for the failures of its own.
-fn randomness_failure(error: getrandom::Error) -> FailureKind {
-    match error.raw_os_error() {
-        Some(code) => FailureKind::of_system_code(code),
-        None if error == getrandom::Error::UNSUPPORTED => {
-            FailureKind::of(&io::ErrorKind::Unsupported)
-        }
-        None => FailureKind::of(&io::ErrorKind::Other),
-    }
 }

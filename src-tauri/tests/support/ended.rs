@@ -26,7 +26,8 @@ impl Started {
     ///
     /// # Panics
     ///
-    /// Panics where the loop doesn't end within the bound.
+    /// Panics where the loop doesn't end within the bound, and where the loop's thread panicked,
+    /// as where the app holds no window `main`, or its window doesn't close.
     pub fn end(self) -> Ended {
         let log_file = self.log_file();
         let Self {

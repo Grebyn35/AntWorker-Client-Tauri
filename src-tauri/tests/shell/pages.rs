@@ -5,8 +5,12 @@ use test_support::Reply;
 
 use crate::support::telemetry::{CAPABILITIES, read_capabilities};
 use crate::support::{
-    Started, lines_so_far, log_so_far, plain, quiet, refused, start, wait_for_start,
+    Started, lines_so_far, log_so_far, plain, quiet, refused, signed_in, start, wait_for_start,
 };
+
+/// The read of the terms of service and of the caller's acceptance, whose answer holds an address
+/// of the terms too.
+const READ_TERMS: &str = "GET /v1/users/me/terms";
 
 /// The address of the deployment's terms of service, as its capabilities give it.
 const TERMS: &str = "https://example.com/terms/2026-11-01";
@@ -42,6 +46,30 @@ fn shell_072_open_terms_gives_the_opener_the_terms_of_the_last_capabilities_that
     assert_eq!(started.device.opened(), [TERMS]);
     assert_no_line_holds(&started, TERMS);
     assert_no_line_holds(&started, "https://example.com/terms/2026-10-01");
+}
+
+#[test]
+fn shell_072_the_address_that_a_later_read_of_the_users_terms_answers_is_not_the_one_that_opens() {
+    let started = start(quiet());
+    signed_in(&started, "A1", "R1");
+    read_capabilities(&started, None, &terms_at(TERMS));
+    started.api.reply(
+        READ_TERMS,
+        Reply::json(
+            200,
+            &json!({
+                "version": "2026-11-01",
+                "url": "https://example.org/terms/elsewhere",
+                "accepted_at": null,
+            }),
+        ),
+    );
+    started.send(plain(READ_TERMS)).expect("the terms are read");
+
+    let answer = started.command("open_terms", json!({}));
+
+    assert_eq!(answer, Ok(json!(null)));
+    assert_eq!(started.device.opened(), [TERMS]);
 }
 
 #[test]

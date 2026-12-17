@@ -356,7 +356,7 @@ impl Device for TestDevice {
         if self.state().random_bytes_fail {
             return Err(FailureKind::of(&TestFailure));
         }
-        getrandom::fill(bytes).map_err(|error| FailureKind::of(&error))
+        getrandom::fill(bytes).map_err(FailureKind::of_randomness)
     }
 
     fn installed(&self) -> Result<bool, FailureKind> {

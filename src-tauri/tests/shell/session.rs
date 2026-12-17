@@ -8,7 +8,8 @@ use crate::support::{
     REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER, WORKSPACE,
     answer, app, authorization, authorization_of_a_users_request, kept, plain, refreshed_by,
     refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
-    signed_in_again, signed_out, started, started_with_a_session, wait_for, wait_until_kept,
+    signed_in_again, signed_in_with, signed_out, started, started_with_a_session, wait_for,
+    wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
@@ -44,9 +45,8 @@ fn shell_027_new_tokens_take_the_place_of_those_kept() {
     let started = started();
     signed_in_again(&started, "A1", "R1");
 
-    signed_in(&started, "A2", "R2");
+    signed_in_again(&started, "A2", "R2");
 
-    wait_until_kept(&started, Some(&kept("A2", "R2")));
     assert_eq!(
         authorization_of_a_users_request(&started).as_deref(),
         Some("Bearer A2")
@@ -62,13 +62,7 @@ fn shell_027_a_session_response_that_lacks_a_token_leaves_the_tokens_kept() {
         json!({ "access_token": "A2" }),
         json!({ "refresh_token": "R2" }),
     ] {
-        started
-            .api
-            .reply(SIGN_IN, Reply::json(201, &session_with(&tokens)));
-
-        started
-            .send(sign_in("ada@example.com"))
-            .expect("the sign-in succeeds");
+        signed_in_with(&started, Reply::json(201, &session_with(&tokens)));
 
         assert_eq!(
             authorization_of_a_users_request(&started).as_deref(),
@@ -212,18 +206,11 @@ fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
     let stored = wait_for("the store holds the device token of the sign-in", || {
         started.device.secret(&app, "device_tokens")
     });
-    started.api.reply(SIGN_OUT, Reply::empty(204));
-
-    started
-        .send(plain(SIGN_OUT))
-        .expect("the sign-out succeeds");
+    signed_out(&started);
 
     wait_until_kept(&started, None);
     assert_eq!(started.device.secret(&app, "device_tokens"), Some(stored));
-    started.api.reply(SIGN_IN, Reply::json(201, &session()));
-    started
-        .send(sign_in("ada@example.com"))
-        .expect("the next sign-in succeeds");
+    signed_in_with(&started, Reply::json(201, &session()));
     let next = started
         .api
         .requests()
