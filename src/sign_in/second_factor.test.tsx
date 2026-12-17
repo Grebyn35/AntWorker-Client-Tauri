@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
@@ -79,6 +80,15 @@ test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_a
   expect(screen.getAllByRole('textbox')).toEqual([codeBoxes()]);
   expect(screen.queryByRole('link', { name: 'Use the authenticator app' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
+});
+
+test('sign_in_009_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_it_holds', async () => {
+  await twoStepShown(userEvent);
+  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+  await userEvent.type(recoveryField(), RECOVERY);
+
+  expectNoCopyAndNoCut(recoveryField());
+  expect(recoveryField().value).toBe(RECOVERY);
 });
 
 test('sign_in_010_verify_sends_the_challenge_with_the_app_s_code_or_with_a_recovery_code', async () => {

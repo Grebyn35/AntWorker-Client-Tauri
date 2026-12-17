@@ -1,7 +1,8 @@
-import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -91,11 +92,7 @@ test('sign_in_002_the_password_field_gives_no_copy_and_no_cut_whether_it_shows_t
   await userEvent.type(passwordField(), PASSWORD);
 
   for (const shows of [false, true]) {
-    const copy = createEvent.copy(passwordField());
-    const cut = createEvent.cut(passwordField());
-    fireEvent(passwordField(), copy);
-    fireEvent(passwordField(), cut);
-    expect([copy.defaultPrevented, cut.defaultPrevented], `shows ${shows}`).toEqual([true, true]);
+    expectNoCopyAndNoCut(passwordField(), `shows ${shows}`);
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
   }
 });

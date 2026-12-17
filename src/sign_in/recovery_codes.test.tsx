@@ -2,14 +2,12 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
 import type { SessionReply } from '../../tests/window/shell';
 import {
   CODES,
-  copyAndCut,
-  copyAndCutAsDrawn,
-  rangeOf,
   SAVE,
   SCAN_LINE,
   START_SETUP,

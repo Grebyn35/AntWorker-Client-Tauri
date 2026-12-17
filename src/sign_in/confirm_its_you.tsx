@@ -13,11 +13,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Button, FieldError, Icons, Input, InputOTP, Label, Link, Modal, TextField } from '../components';
+import { Button, Icons, InputOTP, Label, Link, Modal } from '../components';
 import { FailureLine, type LineFailure, type SendFailure, send, toastFailure } from '../shell';
 import { useHoldSession, useSession } from '../startup';
 import { useWait, WaitLine } from './panel';
 import { PasswordField } from './password_field';
+import { RecoveryCodeField } from './recovery_code_field';
 import { say } from './words';
 
 /** The code that the proof sends beside the password: none, the authenticator app's, or a recovery code. */
@@ -397,18 +398,13 @@ function CodeField({ kind, code, onCode, wrong, isDisabled, working, fieldRef, o
           ) : null}
         </div>
       ) : (
-        <TextField
-          name="recovery_code"
+        <RecoveryCodeField
           value={code}
           onChange={onCode}
           isDisabled={isDisabled}
-          isInvalid={wrong}
-          validationBehavior="aria"
-        >
-          <Label>{say.recoveryCode}</Label>
-          <Input ref={fieldRef} placeholder={say.recoveryCodeForm} />
-          {wrong ? <FieldError>{say.wrongRecoveryCode}</FieldError> : null}
-        </TextField>
+          wrong={wrong}
+          inputRef={fieldRef}
+        />
       )}
       <div>
         <Link isDisabled={working} onPress={() => onSwitch(kind === 'app' ? 'recovery' : 'app')}>

@@ -3,10 +3,11 @@
 // `POST /v1/sessions/second-factor`.
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { Button, FieldError, Input, InputOTP, Label, Link, TextField } from '../components';
+import { Button, InputOTP, Link } from '../components';
 import type { Session } from '../contract';
 import { type SendFailure, send, toastFailure } from '../shell';
 import { Panel, useWait, WaitLine } from './panel';
+import { RecoveryCodeField } from './recovery_code_field';
 import { say } from './words';
 
 /** What the code is: the authenticator app's, or one of the recovery codes. */
@@ -130,18 +131,13 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
             ) : null}
           </div>
         ) : (
-          <TextField
-            name="recovery_code"
+          <RecoveryCodeField
             value={code}
             onChange={setCode}
             isDisabled={working}
-            isInvalid={wrong}
-            validationBehavior="aria"
-          >
-            <Label>{say.recoveryCode}</Label>
-            <Input ref={field} placeholder={say.recoveryCodeForm} />
-            {wrong ? <FieldError>{say.wrongRecoveryCode}</FieldError> : null}
-          </TextField>
+            wrong={wrong}
+            inputRef={field}
+          />
         )}
         <div className="flex flex-col gap-2">
           <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>

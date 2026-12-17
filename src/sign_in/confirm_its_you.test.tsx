@@ -1,7 +1,8 @@
-import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
 import {
@@ -217,6 +218,15 @@ test('sign_in_026_the_links_show_the_field_of_a_recovery_code_and_the_boxes_agai
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
 });
 
+test('sign_in_026_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_it_holds', async () => {
+  await codeAsked([{ kind: 'waits' }]);
+  await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
+  await userEvent.type(recoveryField(), RECOVERY);
+
+  expectNoCopyAndNoCut(recoveryField());
+  expect(recoveryField().value).toBe(RECOVERY);
+});
+
 test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it_and_focus_goes_to_it', async () => {
   await codeAsked([SECOND_FACTOR, { kind: 'waits' }]);
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
@@ -344,11 +354,7 @@ test('sign_in_002_the_password_of_confirm_its_you_gives_no_copy_and_no_cut_wheth
   await userEvent.type(passwordOf(), PASSWORD);
 
   for (const shows of [false, true]) {
-    const copy = createEvent.copy(passwordOf());
-    const cut = createEvent.cut(passwordOf());
-    fireEvent(passwordOf(), copy);
-    fireEvent(passwordOf(), cut);
-    expect([copy.defaultPrevented, cut.defaultPrevented], `shows ${shows}`).toEqual([true, true]);
+    expectNoCopyAndNoCut(passwordOf(), `shows ${shows}`);
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Show password' }));
   }
 });

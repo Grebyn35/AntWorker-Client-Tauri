@@ -1,7 +1,19 @@
-// The guard of a secret that a screen shows, which cancels the page's copy of it, so that the
-// button that offers it copies it (SIGN_IN-046, ADR-0044).
+// What gives no copy of a secret: the handlers of a field that holds one that a person typed
+// (SIGN_IN-002, SIGN_IN-009, SIGN_IN-026, ADR-0046), and the guard of a secret that a screen shows,
+// which cancels the page's copy of it, so that the button that offers it copies it (SIGN_IN-046,
+// ADR-0044).
 
-import { type RefObject, useLayoutEffect } from 'react';
+import { type ClipboardEvent, type RefObject, useLayoutEffect } from 'react';
+
+/**
+ * The handlers of a field's input that cancel each `copy` and each `cut` event of the input, which
+ * the field of the password (SIGN_IN-002) and the field `Recovery code` (SIGN_IN-009, SIGN_IN-026)
+ * take.
+ */
+export const NO_COPY = {
+  onCopy: (copied: ClipboardEvent<HTMLInputElement>) => copied.preventDefault(),
+  onCut: (cut: ClipboardEvent<HTMLInputElement>) => cut.preventDefault(),
+} as const;
 
 /**
  * Cancels each `copy` and each `cut` event of the document of the element of `guarded`, while the

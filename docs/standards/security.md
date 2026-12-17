@@ -41,7 +41,7 @@ The shell sends the session's tokens, the device tokens and what a person types 
 - Check: `review`.
 
 ### SEC-18 The shell connects to the network for what this rule lists
-The shell's code connects to another host for two things: the requests to the API, its stream among them, through the sender (ARCH-03), and the question for a newer version with the download of one, through Tauri's updater (SEC-10). It listens for one thing, the answer of a provider's sign-in (SEC-08). A connection to another host goes through the proxy that the system names for that host, where it names one (ADR-0025). The sender reads no answer into memory past a size that it bounds.
+The shell's code connects to another host for two things: the requests to the API, its stream among them, through the sender (ARCH-03), and the question for a newer version with the download of one, through Tauri's updater (SEC-10). It listens for one thing, the answer of a provider's sign-in (SEC-08). Each of those two connections to another host goes through the proxy that the system names for that host, where it names one (ADR-0025). The sender reads no answer into memory past a size that it bounds. On Linux the app connects too to the X server that the variable `DISPLAY` names, for the system's clipboard and, where GTK's backend is X11's, for the webview's windows, through no proxy: a connection of the system's display, which the app makes no choice of, as [the `shell` spec's Design](../spec/shell.md#design) says (The clipboard on Linux, and The webview's display on Linux), by the owner's choice (ADR-0047).
 - Why: the ways out of the device and into it are one list, which a reviewer reads against the code (ADR-0005, ADR-0015).
 - Check: `review`.
 

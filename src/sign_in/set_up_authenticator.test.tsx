@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test } from 'vitest';
+import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -14,12 +15,9 @@ import {
 import { WRONG_CODE } from '../../tests/window/proof';
 import {
   CODE,
-  copyAndCut,
-  copyAndCutAsDrawn,
   expectSixBoxes,
   RAN_OUT,
   REFERENCE,
-  rangeOf,
   refusal,
   SCAN_LINE,
   SECRET,

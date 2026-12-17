@@ -3,6 +3,7 @@
 
 import { type Ref, useState } from 'react';
 import { Button, FieldError, Icons, InputGroup, Label, TextField, Tooltip } from '../components';
+import { NO_COPY } from './no_copy';
 import { say } from './words';
 
 /** What the field takes. */
@@ -47,8 +48,7 @@ export function PasswordField({
         <InputGroup.Input
           ref={inputRef}
           // The password goes on no clipboard, also while it shows (V3.4.3).
-          onCopy={(copied) => copied.preventDefault()}
-          onCut={(cut) => cut.preventDefault()}
+          {...NO_COPY}
         />
         <InputGroup.Suffix>
           <Tooltip>
