@@ -1,11 +1,11 @@
 // What the window tests of the sign-in share: the sign-in, Verify your email, Set up authenticator,
 // Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the region of the
-// toasts, on a stand-in for the shell, the answers of the API that they take, how a person fills
-// the sign-in's form in, and a copy and a cut of a selection of the page.
+// toasts, on a stand-in for the shell, the answers of the API that they take, the lines and the
+// controls of the screens that tests of more than one file read, how a person fills the sign-in's
+// form in, and a copy and a cut of a selection of the page.
 
 import { createEvent, fireEvent, screen } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
-import type { Capabilities } from '../../src/contract';
 import { answerWith, Toasts } from '../../src/shell';
 import {
   AcceptTerms,
@@ -19,7 +19,6 @@ import { useCapabilities, useSession } from '../../src/startup';
 import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
 import {
   aSession,
-  capabilities,
   Next,
   owingTheProof,
   owingTheSetup,
@@ -27,6 +26,9 @@ import {
   read,
   signedIn,
   startedOn,
+  TERMS_URL,
+  TERMS_VERSION,
+  withTerms,
 } from './start';
 
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
@@ -66,6 +68,12 @@ export const refusal = (status: number, code: string, more: Partial<Refusal> = {
 
 /** The first 6 characters of the stand-in's trace ID, as a toast quotes them. */
 export const REFERENCE = TRACE_ID.slice(0, 6);
+
+/** The line under the heading that Sign in shows after a session that ended. */
+export const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
+
+/** The link `Sign out` of Verify your email, Set up authenticator and Accept terms. */
+export const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
 
 /**
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
@@ -152,6 +160,9 @@ export const setupStarted: Extract<Reply, { kind: 'success' }> = {
 export const SCAN_LINE =
   'Sign-in here needs an authenticator app. Scan the code with your app, then enter the 6-digit code it shows.';
 
+/** The line of a setup that ran out. */
+export const RAN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
+
 /**
  * Draws the start as `screensShown` does, whose asks for the session answer `sessions`, the first
  * of whose accounts owes the setup of an authenticator app, and whose starts of a setup answer
@@ -167,15 +178,12 @@ export async function setupShown(starts: Reply[], sessions: SessionReply[] = [ow
 export const READ_TERMS = 'GET /v1/users/me/terms';
 export const ACCEPT_TERMS = 'POST /v1/users/me/terms/accept';
 
-/** The version of the terms of service in force, and the address where they are read. */
-export const TERMS_VERSION = '2026-11-01';
-export const TERMS_URL = 'https://example.com/terms';
+/** The line of the terms of {@link TERMS_VERSION}, of the board's state "New version to accept". */
+export const TERMS_LINE = `The Terms of Service have changed. Version ${TERMS_VERSION} is now in force. Read them, then accept to carry on.`;
 
-/** Capabilities that name the terms of service of {@link TERMS_VERSION}, with the feature `email` on. */
-export const withTerms: Capabilities = {
-  ...capabilities,
-  terms_of_service: { version: TERMS_VERSION, url: TERMS_URL },
-};
+/** Accept terms' button, which accepts the terms, and its link, which opens them. */
+export const acceptButton = () => screen.getByRole('button', { name: 'Accept and continue' });
+export const readLink = () => screen.getByRole('link', { name: 'Read the Terms of Service' });
 
 /** The answer of 200 to the read of the terms, of `version`, which the account accepted at `accepted`. */
 export const termsRead = (version = TERMS_VERSION, accepted: string | null = null): Reply => ({

@@ -3,26 +3,26 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { moveClock, personWithClock } from '../../tests/window/page';
+import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
+  acceptButton,
   READ_TERMS,
   REFERENCE,
+  readLink,
   refusal,
-  TERMS_VERSION,
+  signOutLink,
+  TERMS_LINE,
   termsRead,
   termsShown,
 } from '../../tests/window/sign_in';
-import { owingTheTerms, signedIn } from '../../tests/window/start';
+import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
 
 afterEach(() => {
   undraw();
   removeStandInShell();
 });
-
-/** The line of the terms of {@link TERMS_VERSION}, of the board's state "New version to accept". */
-const LINE = `The Terms of Service have changed. Version ${TERMS_VERSION} is now in force. Read them, then accept to carry on.`;
 
 /** The answer of 200 to an acceptance of {@link TERMS_VERSION}. */
 const acceptedNow = {
@@ -30,19 +30,6 @@ const acceptedNow = {
   status: 200,
   body: { version: TERMS_VERSION, url: 'https://example.com/terms', accepted_at: '2026-12-11T10:05:00Z' },
 };
-
-const acceptButton = () => screen.getByRole('button', { name: 'Accept and continue' });
-const readLink = () => screen.getByRole('link', { name: 'Read the Terms of Service' });
-const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
 
 test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', async () => {
   const { shell } = await termsShown([termsRead('2027-01-15')], [owingTheTerms, { kind: 'waits' }]);
@@ -59,7 +46,7 @@ test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', 
 test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_wait', async () => {
   const { shell } = await termsShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await userEvent.click(acceptButton());
@@ -77,7 +64,7 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
   const { shell } = await termsShown([termsRead()], [owingTheTerms, { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
@@ -90,7 +77,7 @@ test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_end
 test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the_button_takes_a_press', async () => {
   const { shell } = await termsShown([termsRead()], [owingTheTerms]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
@@ -102,7 +89,7 @@ test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the
 test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_button_takes_a_press', async () => {
   const { shell } = await termsShown([termsRead()], [owingTheTerms, { kind: 'unread' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 
@@ -117,7 +104,7 @@ test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_but
 test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_next_press_accepts_the_new_one', async () => {
   const { shell } = await termsShown([termsRead(), { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, refusal(409, 'accounts.terms_version_not_current'));
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
@@ -146,7 +133,7 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
 test('sign_in_053_a_read_after_a_version_no_longer_in_force_that_fails_shows_the_note', async () => {
   const { shell } = await termsShown([termsRead(), refusal(500, 'request.internal_error')]);
   shell.replies(ACCEPT_TERMS, refusal(409, 'accounts.terms_version_not_current'));
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 
@@ -158,7 +145,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   const person = personWithClock();
   const { shell } = await termsShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await person.click(acceptButton());
   await act(async () =>
@@ -178,7 +165,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
 test('sign_in_052_another_failure_shows_the_toast_that_names_it_and_the_button_takes_a_press', async () => {
   const { shell } = await termsShown();
   shell.replies(ACCEPT_TERMS, refusal(500, 'request.internal_error'));
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 
@@ -188,13 +175,13 @@ test('sign_in_052_another_failure_shows_the_toast_that_names_it_and_the_button_t
     ),
   ).toBeDefined();
   await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
-  expect(screen.getByText(LINE)).toBeDefined();
+  expect(screen.getByText(TERMS_LINE)).toBeDefined();
 });
 
 test('sign_in_052_no_answer_shows_the_toast_of_no_connection', async () => {
   const { shell } = await termsShown();
   shell.replies(ACCEPT_TERMS, { kind: 'no_answer' });
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 

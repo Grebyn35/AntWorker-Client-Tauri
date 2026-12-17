@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
-import { REFERENCE, refusal, verifyShown } from '../../tests/window/sign_in';
+import { REFERENCE, refusal, SIGNED_OUT, signOutLink, verifyShown } from '../../tests/window/sign_in';
 import { aSession, OWES_THE_PROOF, owingTheProof, signedIn, USER } from '../../tests/window/start';
 
 afterEach(() => {
@@ -39,9 +39,6 @@ const CODE = '421337';
 const WRONG = 'That code is not right. Check the email and try again.';
 const EXPIRED = 'This code has expired. Send a new one.';
 
-/** The line under the heading that Sign in shows after a session that ended. */
-const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
-
 /** The code boxes, which the line under the heading names, and which take the code in one input. */
 function codeBoxes(line = SEND_LINE): HTMLInputElement {
   const input = screen.getByRole('textbox', { name: line });
@@ -53,16 +50,6 @@ function codeBoxes(line = SEND_LINE): HTMLInputElement {
 
 const verifyButton = () => screen.getByRole('button', { name: 'Verify' });
 const sendButton = () => screen.getByRole('button', { name: 'Send a new code' });
-const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
 
 test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sign_out_and_focus_starts_on_the_boxes', async () => {
   const { root, shell } = await verifyShown();

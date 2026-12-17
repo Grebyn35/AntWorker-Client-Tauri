@@ -2,8 +2,9 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
-import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
+import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { IMPORT_BOUND, startTheWindow } from '../../tests/window/window';
 import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure } from './index';
 
@@ -11,14 +12,6 @@ afterEach(removeStandInShell);
 
 /** What a control's sign-in tried, in its words, as the area gives the title of its toast. */
 const TITLE = "Couldn't sign in";
-
-/** A refusal that the copy of the contract documents for `POST /v1/sessions`. */
-const REFUSAL: SendFailure = {
-  kind: 'refusal',
-  status: 500,
-  code: 'request.internal_error',
-  trace_id: TRACE_ID,
-};
 
 /** Draws the region of the toasts, and shows what `toastFailure` gives each of `failures`. */
 function shown(...failures: SendFailure[]): void {
@@ -30,20 +23,9 @@ function shown(...failures: SendFailure[]): void {
   });
 }
 
-/** The toast whose title is `title`, of the region of the toasts. */
-function toastOf(title: string): HTMLElement {
-  const region = screen.getByRole('region');
-  const titled = within(region).getByText(title);
-  const shown = titled.closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
-
 test('shell_059_a_refusal_shows_a_toast_that_stays_with_the_trace_reference_and_the_button_that_copies_it', async () => {
   personWithClock();
-  shown(REFUSAL);
+  shown(REFUSED);
 
   moveClock(60_000);
 
@@ -111,7 +93,7 @@ test('shell_060_once_the_toast_that_says_there_is_no_connection_is_closed_the_ne
 
 test('shell_064_a_refusal_of_too_many_requests_that_says_when_shows_a_toast_that_stays_and_says_when_with_no_reference', async () => {
   personWithClock();
-  shown({ ...REFUSAL, status: 429, code: 'request.rate_limited', retry_after: 720 });
+  shown({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 });
 
   moveClock(60_000);
 
@@ -123,7 +105,7 @@ test('shell_064_a_refusal_of_too_many_requests_that_says_when_shows_a_toast_that
 
 test('shell_064_a_refusal_of_too_many_requests_that_doesnt_say_when_quotes_the_reference', () => {
   personWithClock();
-  shown({ ...REFUSAL, status: 429, code: 'request.rate_limited' });
+  shown({ ...REFUSED, status: 429, code: 'request.rate_limited' });
 
   const failed = toastOf(TITLE);
   expect(
@@ -167,33 +149,17 @@ test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', asy
 });
 
 test('shell_061_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
-  const shell = shellTakingLines();
-  shell.answer('copy', () => null);
-  const person = personWithClock();
-  shown(REFUSAL);
-
-  await person.click(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' }));
-
-  expect(shell.inputsOf('copy')).toEqual([{ text: TRACE_ID }]);
-  expect(within(toastOf(TITLE)).getByRole('button', { name: 'Copied' })).toBeDefined();
-  moveClock(1_999);
-  expect(within(toastOf(TITLE)).getByRole('button', { name: 'Copied' })).toBeDefined();
-  moveClock(1);
-  expect(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  await expectCopyReferenceToCopy(
+    () => shown(REFUSED),
+    () => toastOf(TITLE),
+  );
 });
 
 test('shell_061_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_a_toast_that_says_so', async () => {
-  const shell = shellTakingLines();
-  shell.refuse('plugin:shell|copy');
-  const person = personWithClock();
-  shown(REFUSAL);
-
-  await person.click(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' }));
-  moveClock(60_000);
-
-  expect(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' })).toBeDefined();
-  const failed = toastOf("Couldn't copy the reference");
-  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+  await expectFailedCopyOfTheReference(
+    () => shown(REFUSED),
+    () => toastOf(TITLE),
+  );
 });
 
 test('shell_070_a_failure_that_an_area_gives_with_its_line_shows_a_toast_that_stays_with_no_reference', async () => {

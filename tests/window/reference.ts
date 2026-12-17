@@ -1,0 +1,54 @@
+// What the window tests of the button `Copy reference` share: the steps that show that a press of
+// it copies the whole of a refusal's trace ID and says `Copied` for 2 seconds, and that a copy that
+// fails leaves the button as it was and shows the toast that says so, as SHELL-061 says of the
+// button of a toast, and SHELL-066 and SHELL-069 say of the line's and the note's by citing it.
+
+import { within } from '@testing-library/dom';
+import { expect } from 'vitest';
+import { moveClock, personWithClock, toastOf } from './page';
+import { shellTakingLines, TRACE_ID } from './shell';
+
+/**
+ * Draws what `show` draws, on a stand-in for the shell that takes each copy, as a person whose
+ * clock the test moves, and presses `Copy reference` in what `holder` gives, which holds the
+ * button. Fails unless the shell was asked to copy the whole of {@link TRACE_ID}, the button says
+ * `Copied` until 2 seconds have passed, and then `Copy reference` again.
+ */
+export async function expectCopyReferenceToCopy(show: () => void, holder: () => HTMLElement): Promise<void> {
+  const shell = shellTakingLines();
+  shell.answer('copy', () => null);
+  const person = personWithClock();
+  show();
+
+  await person.click(within(holder()).getByRole('button', { name: 'Copy reference' }));
+
+  expect(shell.inputsOf('copy')).toEqual([{ text: TRACE_ID }]);
+  expect(within(holder()).getByRole('button', { name: 'Copied' })).toBeDefined();
+  moveClock(1_999);
+  expect(within(holder()).getByRole('button', { name: 'Copied' })).toBeDefined();
+  moveClock(1);
+  expect(within(holder()).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+}
+
+/**
+ * Draws what `show` draws, on a stand-in for the shell that refuses each copy, as a person whose
+ * clock the test moves, and presses `Copy reference` in what `holder` gives, which holds the
+ * button. Fails unless the button stays `Copy reference`, and the toast `Couldn't copy the
+ * reference` shows with the line `Nothing was changed. Try again.`, and stays.
+ */
+export async function expectFailedCopyOfTheReference(
+  show: () => void,
+  holder: () => HTMLElement,
+): Promise<void> {
+  const shell = shellTakingLines();
+  shell.refuse('plugin:shell|copy');
+  const person = personWithClock();
+  show();
+
+  await person.click(within(holder()).getByRole('button', { name: 'Copy reference' }));
+  moveClock(60_000);
+
+  expect(within(holder()).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  const failed = toastOf("Couldn't copy the reference");
+  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+}

@@ -3,16 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
+  RAN_OUT,
   REFERENCE,
   refusal,
   SCAN_LINE,
   START_SETUP,
   setupShown,
   setupStarted,
+  signOutLink,
   TURN_ON,
 } from '../../tests/window/sign_in';
 
@@ -23,8 +25,7 @@ afterEach(() => {
 
 const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
-/** The lines of a setup that ran out, and of a start that was given up in Confirm it's you. */
-const RAN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
+/** The line of a start that was given up in Confirm it's you. */
 const GAVE_UP = "Confirm it's you to get a code to scan.";
 
 /** The title of the note, and of the toast, of a start that failed. */
@@ -42,16 +43,6 @@ const anotherSetup = {
 };
 
 const startAgainButton = () => screen.getByRole('button', { name: 'Start again' });
-const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
 
 /**
  * Shows the setup to scan, and then the panel of a setup that ran out, as `Turn on` was refused, to

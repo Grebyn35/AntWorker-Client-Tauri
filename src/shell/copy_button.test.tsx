@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { CopyButton, Toasts } from './index';
 
@@ -71,9 +71,5 @@ test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toas
   moveClock(60_000);
 
   expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
-  const failed = within(screen.getByRole('region')).getByText(FAILED).closest('[data-slot="toast"]');
-  if (!(failed instanceof HTMLElement)) {
-    throw new Error('no toast holds the title of the copy that failed');
-  }
-  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
+  expect(within(toastOf(FAILED)).getByText('Nothing was changed. Try again.')).toBeDefined();
 });

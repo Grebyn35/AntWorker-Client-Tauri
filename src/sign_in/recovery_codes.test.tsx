@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, toastOf } from '../../tests/window/page';
 import { removeStandInShell, type SessionReply } from '../../tests/window/shell';
 import {
   copyAndCut,
@@ -111,8 +111,8 @@ test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it',
 
   await userEvent.click(copyAllButton());
 
-  const title = await within(screen.getByRole('region')).findByText("Couldn't copy the codes");
-  expect(title.closest('[data-slot="toast"]')?.textContent).toContain('Nothing was changed. Try again.');
+  const failed = await waitFor(() => toastOf("Couldn't copy the codes"));
+  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
 });
 
 test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_moves_on_once_the_read_ends', async () => {
@@ -138,10 +138,8 @@ test('sign_in_039_a_read_that_fails_keeps_the_codes_says_the_server_can_t_be_rea
 
   await userEvent.click(savedButton());
 
-  const title = await within(screen.getByRole('region')).findByText("Can't reach the server");
-  expect(title.closest('[data-slot="toast"]')?.textContent).toContain(
-    'Check your connection, then try again.',
-  );
+  const failed = await waitFor(() => toastOf("Can't reach the server"));
+  expect(within(failed).getByText('Check your connection, then try again.')).toBeDefined();
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
   await waitFor(() => expect(savedButton().getAttribute('aria-disabled')).not.toBe('true'));
   await userEvent.click(savedButton());

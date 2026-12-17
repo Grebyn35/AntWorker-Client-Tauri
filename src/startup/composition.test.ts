@@ -10,11 +10,14 @@ import {
 } from '../../tests/window/shell';
 import {
   capabilities,
+  emailOff,
+  opened,
   owingTheProof,
   owingTheSetup,
   owingTheTerms,
   read,
   signedIn,
+  withTerms,
 } from '../../tests/window/start';
 import { IMPORT_BOUND, startListens, startTheWindow } from '../../tests/window/window';
 import type { Capabilities } from '../contract';
@@ -92,7 +95,6 @@ test(
   'startup_025_the_window_shows_no_verify_your_email_where_email_is_off_or_the_session_names_no_address',
   IMPORT_BOUND,
   async () => {
-    const emailOff = { ...capabilities, features: { email: false } };
     for (const [session, given, reads] of [
       [owingTheProof.session, emailOff, 2],
       [{ ...owingTheProof.session, email_to_verify: null }, capabilities, 1],
@@ -130,10 +132,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
-    const shell = shellOfTheWindow(
-      { kind: 'signed_in', session: owingBoth },
-      { ...capabilities, features: { email: false } },
-    );
+    const shell = shellOfTheWindow({ kind: 'signed_in', session: owingBoth }, emailOff);
 
     await startTheWindow();
     await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
@@ -143,12 +142,6 @@ test(
     expect(shell.requestsOf('POST /v1/users/me/second-factors/totp/setup')).toEqual([]);
   },
 );
-
-/** Capabilities that name the terms of service. */
-const withTerms: Capabilities = {
-  ...capabilities,
-  terms_of_service: { version: '2026-11-01', url: 'https://example.com/terms' },
-};
 
 test(
   'startup_025_the_window_shows_accept_terms_where_the_session_owes_the_acceptance_alone_and_the_capabilities_name_terms',
@@ -173,7 +166,7 @@ test(
     for (const [session, given, heading] of [
       [owingTheTerms.session, capabilities, null],
       [owingTheSetupToo, withTerms, 'Set up two-step verification'],
-      [owingTheProofToo, { ...withTerms, features: { email: false } }, null],
+      [owingTheProofToo, { ...withTerms, features: emailOff.features }, null],
     ] as const) {
       const shell = shellOfTheWindow({ kind: 'signed_in', session }, given);
       shell.replies('POST /v1/users/me/second-factors/totp/setup', { kind: 'waits' });
@@ -215,20 +208,14 @@ test(
     shell.replies('GET /v1/users/me/terms', {
       kind: 'success',
       status: 200,
-      body: { version: '2026-11-01', url: 'https://example.com/terms', accepted_at: null },
+      body: { ...withTerms.terms_of_service, accepted_at: null },
     });
 
     await startTheWindow();
     const boxes = await screen.findByRole('textbox', { name: 'Code from the app' });
     await userEvent.type(boxes, '421337{Enter}');
     await screen.findByRole('heading', { name: 'Save your recovery codes' });
-    await act(() =>
-      shell.frame({
-        event: 'stream.opened',
-        data: { truncated: true, heartbeat_seconds: 25 },
-        trace_id: null,
-      }),
-    );
+    await act(() => shell.frame(opened(true)));
     await shell.sentTimes('session', 2);
     await act(async () => undefined);
 

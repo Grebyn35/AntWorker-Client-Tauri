@@ -4,10 +4,11 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
+import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   copyAndCut,
+  RAN_OUT,
   REFERENCE,
   rangeOf,
   refusal,
@@ -17,6 +18,7 @@ import {
   START_SETUP,
   setupShown,
   setupStarted,
+  signOutLink,
   TURN_ON,
 } from '../../tests/window/sign_in';
 import { QrCode } from '../components';
@@ -29,9 +31,8 @@ afterEach(() => {
 /** A code of the form that the copy of the contract gives one. */
 const CODE = '421337';
 
-/** The line of a wrong code, and of a setup that ran out. */
+/** The line of a wrong code. */
 const WRONG = 'That code is not right. Enter the one your app shows now.';
-const RAN_OUT = 'This setup has run out: one lasts 15 minutes. Start again to get a new code to scan.';
 
 /** The code boxes, which their label names, and which take the code in one input. */
 function codeBoxes(): HTMLInputElement {
@@ -43,17 +44,7 @@ function codeBoxes(): HTMLInputElement {
 }
 
 const turnOnButton = () => screen.getByRole('button', { name: 'Turn on' });
-const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
 const qrCode = () => screen.getByRole('img', { name: 'QR code to scan with your authenticator app' });
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
 
 /** Shows the setup to scan, which the start answered with the first of `starts`. */
 async function scanShown(starts = [setupStarted]) {

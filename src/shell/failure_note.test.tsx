@@ -3,21 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
 import { expectAccessible, moveClock, personWithClock } from '../../tests/window/page';
-import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
+import { expectCopyReferenceToCopy } from '../../tests/window/reference';
+import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { FailureNote, type SendFailure, Toasts } from './index';
 
 afterEach(removeStandInShell);
 
 /** What a screen couldn't read, in its words, as `App-02-Members-states.dc.html`'s note names it. */
 const TITLE = "Couldn't load the members";
-
-/** A refusal that the note shows with its trace reference. */
-const REFUSAL: SendFailure = {
-  kind: 'refusal',
-  status: 500,
-  code: 'request.internal_error',
-  trace_id: TRACE_ID,
-};
 
 /**
  * Draws the note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so,
@@ -38,7 +31,7 @@ const tryAgain = () => screen.getByRole('button', { name: 'Try again' });
 
 test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_and_copy_reference_beside_try_again', async () => {
   const pressed = vi.fn();
-  const { root } = shown(REFUSAL, pressed);
+  const { root } = shown(REFUSED, pressed);
 
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
   expect(within(alert()).getByText(TITLE)).toBeDefined();
@@ -49,17 +42,10 @@ test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_
 });
 
 test('shell_069_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
-  const shell = shellTakingLines();
-  shell.answer('copy', () => null);
-  const person = personWithClock();
-  shown(REFUSAL);
-
-  await person.click(screen.getByRole('button', { name: 'Copy reference' }));
-
-  expect(shell.inputsOf('copy')).toEqual([{ text: TRACE_ID }]);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  moveClock(2_000);
-  expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
+  await expectCopyReferenceToCopy(
+    () => shown(REFUSED),
+    () => document.body,
+  );
 });
 
 test('shell_069_no_answer_an_undocumented_answer_and_an_answered_failure_show_their_lines_with_no_reference', () => {
@@ -82,7 +68,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
   const pressed = vi.fn();
   const { root } = shown(
-    { kind: 'refusal', status: 429, code: 'request.rate_limited', trace_id: TRACE_ID, retry_after: 720 },
+    { ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 },
     pressed,
   );
 
@@ -100,7 +86,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
 });
 
 test('shell_069_try_again_waits_while_the_area_says_so', () => {
-  shown(REFUSAL, () => undefined, true);
+  shown(REFUSED, () => undefined, true);
 
   expect(tryAgain().hasAttribute('disabled')).toBe(true);
   expect(screen.getByRole('button', { name: 'Copy reference' }).hasAttribute('disabled')).toBe(false);

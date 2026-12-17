@@ -203,3 +203,60 @@ test('test_04_a_general_refusal_that_an_area_answered_is_one_whose_code_the_copy
     }),
   ).not.toThrow();
 });
+
+test('test_04_a_refusal_s_wait_is_refused_where_the_copy_documents_no_retry_after_of_its_answer_or_it_is_no_whole_number_of_seconds', () => {
+  const shell = new StandInShell();
+  const rateLimited = { kind: 'refusal', status: 429, code: 'request.rate_limited' } as const;
+
+  shell.replies(
+    'POST /v1/sessions',
+    { ...rateLimited, retry_after: 0 },
+    { ...rateLimited, retry_after: 720 },
+  );
+  expect(() =>
+    shell.replies('POST /v1/sessions', {
+      kind: 'refusal',
+      status: 500,
+      code: 'request.internal_error',
+      retry_after: 720,
+    }),
+  ).toThrow('POST /v1/sessions 500: the copy documents no `Retry-After` of the answer');
+  for (const wait of [1.5, -1]) {
+    expect(
+      () => shell.replies('POST /v1/sessions', { ...rateLimited, retry_after: wait }),
+      String(wait),
+    ).toThrow(`a \`Retry-After\` of ${wait} is no whole number of seconds, 0 or more`);
+  }
+  expect(() =>
+    shell.replies('POST /v1/sessions', {
+      kind: 'refusal',
+      status: 500,
+      code: 'request.internal_error',
+      retry_after: 720,
+      checked: false,
+    }),
+  ).not.toThrow();
+});
+
+test('test_04_a_refusal_s_field_errors_are_refused_where_the_copy_s_schema_of_a_field_error_without_its_message_doesnt_describe_them', () => {
+  const shell = new StandInShell();
+  const invalid = { kind: 'refusal', status: 400, code: 'request.invalid_fields' } as const;
+  const given = (errors: unknown) =>
+    ({ ...invalid, errors }) as unknown as Parameters<typeof shell.replies>[1];
+
+  shell.replies(
+    'POST /v1/sessions',
+    given([]),
+    given([{ field: '/password', code: 'too_short' }]),
+    given([{ field: '/a_field_of_no_request', code: 'unknown' }]),
+  );
+  for (const errors of [
+    [{ field: '/password', code: 1 }],
+    [{ code: 'too_short' }],
+    { field: '/password', code: 'too_short' },
+  ]) {
+    expect(() => shell.replies('POST /v1/sessions', given(errors)), JSON.stringify(errors)).toThrow(
+      'POST /v1/sessions 400/errors',
+    );
+  }
+});

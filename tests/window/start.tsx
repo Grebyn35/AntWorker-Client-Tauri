@@ -1,17 +1,31 @@
-// What the window tests of the start share: the capabilities and the sessions that the stand-in
-// for the shell gives, and the start drawn on it, with what it draws once it has read them.
+// What the window tests of the start share: the capabilities, the sessions and the frame
+// `stream.opened` that the stand-in for the shell gives, the start drawn on it, with what it draws
+// once it has read them, and the wait for what the window does by itself.
 
-import type { ReactNode } from 'react';
-import type { Capabilities, Session } from '../../src/contract';
+import { act, type ReactNode } from 'react';
+import type { Capabilities, Frame, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
 import { draw } from './draw';
-import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
 
 /** Capabilities that the copy of the contract documents, with the feature `email` on. */
 export const capabilities: Capabilities = {
   features: { email: true },
   sign_in_providers: [],
   terms_of_service: null,
+};
+
+/** Capabilities that the copy of the contract documents, with the feature `email` off. */
+export const emailOff: Capabilities = { ...capabilities, features: { email: false } };
+
+/** The version of the terms of service in force, and the address where they are read. */
+export const TERMS_VERSION = '2026-11-01';
+export const TERMS_URL = 'https://example.com/terms';
+
+/** Capabilities that name the terms of service of {@link TERMS_VERSION}, with the feature `email` on. */
+export const withTerms: Capabilities = {
+  ...capabilities,
+  terms_of_service: { version: TERMS_VERSION, url: TERMS_URL },
 };
 
 /** The user whom the session signs in. */
@@ -58,6 +72,21 @@ export const owingTheTerms: SignedIn = {
   kind: 'signed_in',
   session: { ...aSession, terms_acceptance_due: true },
 };
+
+/** The frame `stream.opened` whose replay was cut short where `cut` holds, of the trace ID {@link TRACE_ID}. */
+export const opened = (cut: boolean): Frame => ({
+  event: 'stream.opened',
+  data: { truncated: cut, heartbeat_seconds: 25 },
+  trace_id: TRACE_ID,
+});
+
+/**
+ * Lets what the window does by itself after a press or a message of the shell come about, such as
+ * a read that it sends: a turn of the event loop, in `act`.
+ */
+export async function settled(): Promise<void> {
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+}
 
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */
 export const OWES_THE_PROOF = 'Owes the proof of the email address';

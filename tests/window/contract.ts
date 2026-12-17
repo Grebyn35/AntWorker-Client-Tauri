@@ -125,12 +125,30 @@ export function checkSuccess(operation: string, status: number, body: Json): voi
   conforms(schema, body, `${operation} ${status}`);
 }
 
+/** What a refusal gives the window beside its status, its code and its trace ID, where it gives it (SHELL-022). */
+export interface RefusalFields {
+  /** The seconds that the answer's `Retry-After` asks to wait. */
+  readonly retry_after?: number;
+  /** The field and the code of each of the problem's field errors. */
+  readonly errors?: Json;
+}
+
 /**
  * Throws where the copy documents no refusal `status` of `operation` whose problem's code is
- * `code`.
+ * `code`, and where `given` holds what the copy doesn't document of that answer: a `retry_after`
+ * where the answer has no header `Retry-After`, or one that is no whole number of seconds, 0 or
+ * more, and `errors` that the schema of the problem's `errors` doesn't describe, read with its
+ * schema of a field error less the field `message`, which the shell keeps of no field error
+ * (SHELL-022).
  */
-export function checkRefusal(operation: string, status: number, code: string): void {
-  const schema = schemaOf(documented(operation, status), 'application/problem+json');
+export function checkRefusal(
+  operation: string,
+  status: number,
+  code: string,
+  given: RefusalFields = {},
+): void {
+  const answer = documented(operation, status);
+  const schema = schemaOf(answer, 'application/problem+json');
   if (schema === null) {
     throw new Error(`the copy documents no problem as the answer ${status} of ${operation}`);
   }
@@ -140,6 +158,60 @@ export function checkRefusal(operation: string, status: number, code: string): v
       `the copy documents ${JSON.stringify(codes)} for ${status} of ${operation}, and not ${code}`,
     );
   }
+  const at = `${operation} ${status}`;
+  const wait = given.retry_after;
+  if (wait !== undefined) {
+    const headers = Object.keys(objectOf(answer.headers) ?? {});
+    if (!headers.some((name) => name.toLowerCase() === 'retry-after')) {
+      throw new Error(`${at}: the copy documents no \`Retry-After\` of the answer`);
+    }
+    if (!Number.isSafeInteger(wait) || wait < 0) {
+      throw new Error(`${at}: a \`Retry-After\` of ${wait} is no whole number of seconds, 0 or more`);
+    }
+  }
+  if (given.errors !== undefined) {
+    conforms(errorsAsGiven(schema, at), given.errors, `${at}/errors`);
+  }
+}
+
+/**
+ * The schema of the field `errors` of `problem`, a problem of the copy, whose items are the copy's
+ * schema of a field error less the field `message`. Throws where the problem names no `errors`
+ * whose items are an object's schema.
+ */
+function errorsAsGiven(problem: Json, at: string): Json {
+  const errors = followed(propertyOf(problem, 'errors') ?? undefined);
+  const error = followed(errors?.items);
+  if (errors === null || error === null) {
+    throw new Error(`${at}: the copy's problem names no field errors`);
+  }
+  const properties = Object.entries(objectOf(error.properties) ?? {}).filter(([name]) => name !== 'message');
+  const required = Array.isArray(error.required) ? error.required : [];
+  return {
+    ...errors,
+    items: {
+      ...error,
+      properties: Object.fromEntries(properties),
+      required: required.filter((name) => name !== 'message'),
+    },
+  };
+}
+
+/** The schema of the field `name` of `schema`, or of a schema of its `allOf`, or `null` where none names it. */
+function propertyOf(schema: Json, name: string): Json | null {
+  const object = followed(schema);
+  const own = objectOf(object?.properties)?.[name];
+  if (own !== undefined) {
+    return own;
+  }
+  const members = object?.allOf;
+  for (const member of Array.isArray(members) ? members : []) {
+    const found = propertyOf(member, name);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
 }
 
 /**

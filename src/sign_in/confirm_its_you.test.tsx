@@ -323,7 +323,7 @@ test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once'
   await startListens(shell);
   const shellOfTheWindow = await import('../shell');
   await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-  shellOfTheWindow.send({ operation: OTHERS }).catch(() => undefined);
+  sendOthers(shellOfTheWindow.send);
 
   expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
 });

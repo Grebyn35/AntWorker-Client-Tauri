@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { moveClock, personWithClock } from '../../tests/window/page';
+import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import { Toast, toast } from './index';
 
 /** Whether the test made the page hidden, which `afterEach` undoes. */
@@ -37,15 +37,6 @@ function showDone(): void {
   act(() => {
     toast.success(DONE, { description: 'Everyone will see the new name.', timeout: 4_000 });
   });
-}
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shownToast = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shownToast instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shownToast;
 }
 
 test('components_033_a_toast_that_leaves_by_itself_stays_while_the_pointer_is_in_the_region', async () => {

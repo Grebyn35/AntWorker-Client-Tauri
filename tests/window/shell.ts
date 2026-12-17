@@ -28,10 +28,24 @@ type Answer = (input: unknown) => unknown;
 export const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 
 /**
+ * The failure of a request that the API refused with `request.internal_error`, as the bridge's
+ * `send` gives it, of the trace ID {@link TRACE_ID}: a refusal that the copy of the contract
+ * documents for `POST /v1/sessions`, among other operations.
+ */
+export const REFUSED: Extract<SendFailure, { kind: 'refusal' }> = {
+  kind: 'refusal',
+  status: 500,
+  code: 'request.internal_error',
+  trace_id: TRACE_ID,
+};
+
+/**
  * What the stand-in gives the window for a request of an operation, in an API's place: a success,
  * with the status and the body that the copy of the contract documents for the operation, a
- * refusal of a status and a code that the copy documents for it, with the wait that the test
- * gives it, or one that it doesn't document, where a test of TEST-04's exception says so, no answer, an answer that the copy doesn't document, a general refusal that an area
+ * refusal of a status and a code that the copy documents for it, with the wait and the field
+ * errors that the test gives it, where the copy documents them for that answer, as `checkRefusal`
+ * in `contract.ts` says, or a refusal that it doesn't document, where a test of TEST-04's exception
+ * says so, no answer, an answer that the copy doesn't document, a general refusal that an area
  * answered, by a code of a refusal that the copy documents for the operation (ARCH-05), or nothing
  * until the test gives the request its reply ({@link StandInShell.answerWaiting}).
  */
@@ -342,7 +356,10 @@ function check(operation: string, reply: Reply): void {
   if (reply.kind === 'success') {
     checkSuccess(operation, reply.status, reply.body as Parameters<typeof checkSuccess>[2]);
   } else if (reply.kind === 'refusal' && reply.checked !== false) {
-    checkRefusal(operation, reply.status, reply.code);
+    checkRefusal(operation, reply.status, reply.code, {
+      ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
+      ...(reply.errors === undefined ? {} : { errors: reply.errors }),
+    });
   } else if (reply.kind === 'answered' && reply.checked !== false) {
     checkAnswered(operation, reply.code);
   }

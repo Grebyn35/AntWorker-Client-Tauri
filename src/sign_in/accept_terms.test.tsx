@@ -3,38 +3,25 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, toastOf } from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
+  acceptButton,
   READ_TERMS,
+  readLink,
   refusal,
   signedInShown,
-  TERMS_VERSION,
+  signOutLink,
+  TERMS_LINE,
   termsRead,
   termsShown,
 } from '../../tests/window/sign_in';
-import { owingTheTerms, signedIn } from '../../tests/window/start';
+import { owingTheTerms, signedIn, TERMS_VERSION } from '../../tests/window/start';
 
 afterEach(() => {
   undraw();
   removeStandInShell();
 });
-
-/** The line of the terms of {@link TERMS_VERSION}, of the board's state "New version to accept". */
-const LINE = `The Terms of Service have changed. Version ${TERMS_VERSION} is now in force. Read them, then accept to carry on.`;
-
-const acceptButton = () => screen.getByRole('button', { name: 'Accept and continue' });
-const readLink = () => screen.getByRole('link', { name: 'Read the Terms of Service' });
-const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
-
-/** The toast whose title is `title`. */
-function toastOf(title: string): HTMLElement {
-  const shown = within(screen.getByRole('region')).getByText(title).closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error(`no toast holds ${title}`);
-  }
-  return shown;
-}
 
 /** A frame `terms.accepted` of {@link TERMS_VERSION}. */
 const accepted = {
@@ -63,7 +50,7 @@ test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhi
 test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out', async () => {
   const { root } = await termsShown();
 
-  expect(await screen.findByText(LINE)).toBeDefined();
+  expect(await screen.findByText(TERMS_LINE)).toBeDefined();
   expect(readLink()).toBeDefined();
   expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(acceptButton()));
@@ -82,7 +69,7 @@ test('sign_in_048_the_line_names_the_version_that_the_read_answers', async () =>
 
 test('sign_in_048_terms_that_the_account_accepted_have_the_window_read_the_session_again_and_others_dont', async () => {
   const unaccepted = await termsShown([termsRead()], [owingTheTerms, signedIn]);
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
   await act(async () => undefined);
   expect(unaccepted.shell.inputsOf('session')).toHaveLength(1);
   undraw();
@@ -128,13 +115,13 @@ test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_a
   await expectAccessible(root);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-  expect(await screen.findByText(LINE)).toBeDefined();
+  expect(await screen.findByText(TERMS_LINE)).toBeDefined();
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(2);
 });
 
 test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_again_and_the_same_doesnt', async () => {
   const same = await termsShown();
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
   await act(async () => undefined);
   expect(same.shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
   undraw();
@@ -147,7 +134,7 @@ test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_
 
 test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_read_the_session_again', async () => {
   const { shell } = await termsShown([termsRead()], [owingTheTerms, signedIn]);
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await act(() => shell.frame(accepted));
 
@@ -167,7 +154,7 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_noth
 test('sign_in_022_sign_out_of_accept_terms_signs_out_and_sign_in_shows', async () => {
   const { shell } = await termsShown();
   shell.replies('DELETE /v1/users/me/sessions/current', { kind: 'waits' });
-  await screen.findByText(LINE);
+  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(signOutLink());
   await userEvent.click(acceptButton());

@@ -1,11 +1,16 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
-// check that each drawn state passes (UI-11), how a test walks the page by its keys and reads the
-// tooltip that shows, and the person whose clock the test moves (TEST-05).
+// check that each drawn state passes (UI-11), how a test walks the page by its keys and finds the
+// tooltip and the toast that show, and the person whose clock the test moves (TEST-05).
 //
-// In this page, a press of a button that is disabled leaves React Aria holding the press, and the
-// button's next press, once it takes presses again, sends nothing. So a test that presses a button
-// once it waits no more presses it not while it waits: it reads the button's `disabled`, and sends
-// the form by Enter in a field.
+// In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
+// Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
+// clicks the button itself, which runs none of the button's action: the click ends the hold where
+// the button takes presses again by then, and does nothing where the button is still disabled.
+// While React Aria holds the press, the button's next press does no more than end the hold: its
+// action doesn't run. A press of a form's submit button still sends the form, by the click's
+// default action, as the press of `Sign in` that follows its press while it waits does in
+// `sign_in_006_`. So a test that presses another button once it waits no more presses it not while
+// it waits: it reads the button's `disabled`.
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
@@ -83,6 +88,15 @@ export async function tabTo(control: HTMLElement): Promise<void> {
     await userEvent.tab();
   }
   expect(document.activeElement).toBe(control);
+}
+
+/**
+ * The toast whose title is `title`, as a screen reader names it: React Aria gives each toast of the
+ * region the role `alertdialog`, which its title names. Throws where no such toast shows, or more
+ * than one does.
+ */
+export function toastOf(title: string): HTMLElement {
+  return screen.getByRole('alertdialog', { name: title });
 }
 
 /**

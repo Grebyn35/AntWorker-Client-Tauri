@@ -3,35 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { removeStandInShell, type StandInShell, TRACE_ID } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
-  capabilities,
+  emailOff,
   OWES_THE_PROOF,
+  opened,
   owingTheProof,
   read,
+  settled,
   signedIn,
   started,
   USER,
 } from '../../tests/window/start';
-import type { Frame } from '../contract';
 
 afterEach(() => {
   // The start stops listening for the shell's messages as it goes, which needs the stand-in.
   undraw();
   removeStandInShell();
 });
-
-/** The frame `stream.opened` whose replay was cut short where `cut` holds. */
-const opened = (cut: boolean): Frame => ({
-  event: 'stream.opened',
-  data: { truncated: cut, heartbeat_seconds: 25 },
-  trace_id: TRACE_ID,
-});
-
-/** Lets what the window does by itself after a message come about, such as a read that it sends. */
-async function settled(): Promise<void> {
-  await act(() => new Promise((done) => setTimeout(done, 0)));
-}
 
 /** Has the stream's `stream.opened` say that its replay was cut short, and then {@link settled}. */
 async function cutShortAndSettled(shell: StandInShell): Promise<void> {
@@ -212,9 +201,6 @@ test('startup_021_the_message_that_the_account_owes_a_step_has_the_window_read_t
   expect(shell.inputsOf('session')).toHaveLength(2);
 });
 
-/** The answer of the capabilities whose feature `email` is off. */
-const emailOff = () => read({ ...capabilities, features: { email: false } });
-
 /** Draws the start, which gives the reads of the capabilities `replies`, and waits until it shows the first. */
 async function holdingCapabilities(...replies: Parameters<typeof started>[0]) {
   const drawn = started(replies, signedIn);
@@ -223,7 +209,7 @@ async function holdingCapabilities(...replies: Parameters<typeof started>[0]) {
 }
 
 test('startup_022_the_message_that_a_feature_is_off_has_the_window_read_the_capabilities_again_and_hold_them', async () => {
-  const { shell } = await holdingCapabilities(read(), emailOff());
+  const { shell } = await holdingCapabilities(read(), read(emailOff));
 
   await act(() => shell.send('feature_disabled', null));
 
@@ -233,7 +219,7 @@ test('startup_022_the_message_that_a_feature_is_off_has_the_window_read_the_capa
 });
 
 test('startup_022_messages_while_a_read_again_is_under_way_make_one_read_more', async () => {
-  const { shell } = await readingCapabilitiesAgain({ kind: 'waits' }, emailOff());
+  const { shell } = await readingCapabilitiesAgain({ kind: 'waits' }, read(emailOff));
 
   await act(() => shell.send('feature_disabled', null));
   await featureOffAndSettled(shell);
@@ -246,7 +232,7 @@ test('startup_022_messages_while_a_read_again_is_under_way_make_one_read_more', 
 });
 
 test('startup_022_a_message_while_the_start_reads_has_the_window_read_the_capabilities_again_once_it_holds_them', async () => {
-  const { shell } = started([{ kind: 'waits' }, emailOff()], signedIn);
+  const { shell } = started([{ kind: 'waits' }, read(emailOff)], signedIn);
   await shell.sentTimes('send', 1);
 
   await featureOffAndSettled(shell);
@@ -258,7 +244,7 @@ test('startup_022_a_message_while_the_start_reads_has_the_window_read_the_capabi
 });
 
 test('startup_022_a_message_after_the_start_failed_has_the_window_read_the_capabilities_again_once_it_holds_them', async () => {
-  const { shell } = started([{ kind: 'no_answer' }, read(), emailOff()], signedIn);
+  const { shell } = started([{ kind: 'no_answer' }, read(), read(emailOff)], signedIn);
   await screen.findByRole('heading', { name: "Can't reach the server" });
 
   await featureOffAndSettled(shell);

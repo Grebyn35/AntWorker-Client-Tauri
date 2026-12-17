@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undraw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, tabTo, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  moveClock,
+  personWithClock,
+  tabTo,
+  toastOf,
+  tooltip,
+} from '../../tests/window/page';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   challenged,
@@ -14,6 +21,7 @@ import {
   passwordField,
   REFERENCE,
   refusal,
+  SIGNED_OUT,
   signInAs,
   signInShown,
   twoStepShown,
@@ -24,20 +32,6 @@ afterEach(() => {
   undraw();
   removeStandInShell();
 });
-
-/** The line that says why the person is here, after a session that ended. */
-const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
-
-/** The toast of a sign-in that failed, and its line, by the toast's title. */
-function toastOfSignIn(): HTMLElement {
-  const shown = within(screen.getByRole('region'))
-    .getByText("Couldn't sign in")
-    .closest('[data-slot="toast"]');
-  if (!(shown instanceof HTMLElement)) {
-    throw new Error('no toast says that the sign-in failed');
-  }
-  return shown;
-}
 
 /** Fails unless the form takes a press again, and holds what the person typed. */
 function expectPressedAgain(password: string): void {
@@ -161,7 +155,7 @@ test('sign_in_004_a_challenge_shows_the_two_step_code_and_an_answer_of_200_with_
   });
 
   await signInAs(userEvent);
-  expect(within(toastOfSignIn()).getByText('Nothing was changed. Try again.')).toBeDefined();
+  expect(within(toastOf("Couldn't sign in")).getByText('Nothing was changed. Try again.')).toBeDefined();
   expectPressedAgain(PASSWORD);
 
   shell.replies('POST /v1/sessions', challenged);
@@ -263,7 +257,9 @@ test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_it
   await signInAs(userEvent);
 
   expect(
-    within(toastOfSignIn()).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
+    within(toastOf("Couldn't sign in")).getByText(
+      `Nothing was changed. Try again, or quote reference ${REFERENCE}.`,
+    ),
   ).toBeDefined();
   expectPressedAgain(PASSWORD);
 });

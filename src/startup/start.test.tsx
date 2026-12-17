@@ -6,11 +6,11 @@ import { undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
-  aSession,
-  capabilities,
+  emailOff,
   Next,
   OWES_THE_PROOF,
   OWES_THE_SECOND_FACTOR,
+  owingTheProof,
   read,
   signedIn,
   started,
@@ -189,7 +189,7 @@ test('startup_003_try_again_after_the_read_of_the_session_failed_reads_the_sessi
 });
 
 test('startup_004_what_the_start_draws_once_it_has_read_the_capabilities_reads_those_that_it_read', async () => {
-  const { shell } = started([read({ ...capabilities, features: { email: false } })]);
+  const { shell } = started([read(emailOff)]);
 
   await screen.findByText('Email is off');
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
@@ -212,12 +212,7 @@ test('startup_004_what_the_start_draws_reads_the_session_that_the_api_answered',
 });
 
 test('startup_004_what_the_start_draws_reads_the_steps_that_the_session_s_account_owes', async () => {
-  const owingBoth = {
-    ...aSession,
-    email_to_verify: 'owner@example.com',
-    email_verification_required: true,
-    second_factor_setup_required: true,
-  };
+  const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
 
   started([read()], { kind: 'signed_in', session: owingBoth });
 
@@ -265,7 +260,7 @@ test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_sessi
 
 /**
  * What the start draws once it has read, as `Next` shows it, with a button that holds the session
- * of {@link aSession} with its account owing the proof of its email address, as a sign-in's answer
+ * of `owingTheProof`, whose account owes the proof of its email address, as a sign-in's answer
  * gives it.
  */
 function HoldOnPress() {
@@ -273,12 +268,7 @@ function HoldOnPress() {
   return (
     <>
       <Next />
-      <button
-        type="button"
-        onClick={() =>
-          hold({ ...aSession, email_to_verify: 'owner@example.com', email_verification_required: true })
-        }
-      >
+      <button type="button" onClick={() => hold(owingTheProof.session)}>
         Hold the answered session
       </button>
     </>

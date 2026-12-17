@@ -25,15 +25,19 @@ export const ENDED = { kind: 'success', status: 204, body: null } as const;
 /** The user whom the session that the proof answers signs in, which no other answer names. */
 export const PROVED_USER = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
 
-/** The answer of 200 to the proof, the session with its new tokens, which the window holds then. */
+/**
+ * The answer of 200 to the proof that gives the session of {@link aSession} for {@link PROVED_USER},
+ * as the shell gives the window a `SessionResponse`, which holds no token (SHELL-027): the session
+ * that the window holds then.
+ */
 export const PROVED = { kind: 'success', status: 200, body: { ...aSession, user_id: PROVED_USER } } as const;
 
 /** The refusal that asks for the code of the account's authenticator app beside the password. */
 export const SECOND_FACTOR = refusal(403, 'auth.second_factor_required');
 
-/** A code of the app, and a recovery code, of the forms that the copy gives them. */
+/** A code of the app, and a recovery code, of the forms that the copy's `AppCode` and `RecoveryCode` describe. */
 export const CODE = '421337';
-export const RECOVERY = 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX';
+export const RECOVERY = 'K7QM-3XDT-9RHV-N2PC-6WZB-4YF8';
 
 /** The dialog's lines. */
 export const LINE = 'Enter your password to continue.';
@@ -53,10 +57,14 @@ export interface Outcome {
   failure?: unknown;
 }
 
-/** Sends the request of {@link OTHERS}, as an area's control does, and gives how it ends. */
-export function sendOthers(): Outcome {
+/**
+ * Sends the request of {@link OTHERS}, as an area's control does, through `sending`, the bridge's
+ * `send`, and gives how it ends. A test that started the window's composition file anew, which
+ * reads its own copy of the window's code, gives the `send` of that copy.
+ */
+export function sendOthers(sending: typeof send = send): Outcome {
   const outcome: Outcome = { ended: false };
-  send({ operation: OTHERS }).then(
+  sending({ operation: OTHERS }).then(
     (answer) => Object.assign(outcome, { ended: true, answer }),
     (failure: unknown) => Object.assign(outcome, { ended: true, failure }),
   );
