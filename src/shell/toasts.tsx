@@ -68,9 +68,9 @@ export function toastFailure(title: string, failure: SendFailure): void {
 }
 
 /**
- * Shows a toast that stays until it is closed, of `title`, which names what was tried, and `line`,
- * of a failure that is no failure of a request that the area sent, such as a read of the session
- * again that failed (SHELL-070).
+ * Shows a toast that stays until it is closed, with no trace reference, of `title`, which names
+ * what was tried, or is the heading that UI-05 gives the toast of a read of the session again that
+ * failed, and `line`, of a failure that is no failure of a request that the area sent (SHELL-070).
  */
 export function toastFailed(title: string, line: string): void {
   failed(title, line, null);

@@ -85,6 +85,20 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
 });
 
+test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests_that_doesnt_shows_the_refusal_s_line_and_try_again_waits_not', () => {
+  for (const failure of [
+    { ...REFUSED, status: 503, code: 'request.unavailable', retry_after: 720 },
+    { ...REFUSED, status: 429, code: 'request.rate_limited' },
+  ]) {
+    shown(failure);
+
+    expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
+    expect(tryAgain().hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
+    undraw();
+  }
+});
+
 test('shell_069_try_again_waits_while_the_area_says_so', () => {
   shown(REFUSED, () => undefined, true);
 

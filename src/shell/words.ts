@@ -23,6 +23,7 @@ export const say = words({
     quoteReferenceIn: (title: string, reference: string) =>
       `${title}. Try again, or quote reference ${reference}.`,
     tryAgainIn: (title: string) => `${title}. Try again.`,
+    noLongerAvailableIn: (title: string) => `${title}. This is no longer available.`,
     keepsFailing: (reference: string) => `Try again. If it keeps failing, quote reference ${reference}.`,
     checkConnectionToLoad: 'Check your connection, then try again.',
     tryAgainAlone: 'Try again.',

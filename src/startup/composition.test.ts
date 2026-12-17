@@ -8,6 +8,7 @@ import {
   type StandInShell,
   shellTakingLines,
 } from '../../tests/window/shell';
+import { START_SETUP, setupStarted, TURN_ON } from '../../tests/window/sign_in';
 import {
   capabilities,
   emailOff,
@@ -35,6 +36,17 @@ function shellOfTheWindow(session: SessionReply, given: Capabilities = capabilit
   shell.replies('GET /v1/capabilities', read(given));
   shell.sessions(session);
   return shell;
+}
+
+/**
+ * Ends the session that the window on `shell` holds, as the shell says, and waits until Sign in
+ * shows, which holds no code boxes. The window that a test started stays drawn once the test ends,
+ * and code boxes read the page's layout each second while they are drawn, which would fail once the
+ * page of the test's file is gone: a test whose window shows code boxes ends so.
+ */
+async function codeBoxesGone(shell: StandInShell): Promise<void> {
+  await act(async () => shell.send('session_ended', null));
+  await screen.findByRole('heading', { name: 'Sign in' });
 }
 
 test(
@@ -85,7 +97,7 @@ test(
 
       expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
       expect(screen.getByText(/owner@example\.com/)).toBeDefined();
-      await startListens(shell);
+      await codeBoxesGone(shell);
       removeStandInShell();
     }
   },
@@ -116,14 +128,12 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(owingTheSetup);
-    shell.replies('POST /v1/users/me/second-factors/totp/setup', { kind: 'waits' });
+    shell.replies(START_SETUP, { kind: 'waits' });
 
     await startTheWindow();
 
     expect(await screen.findByRole('heading', { name: 'Set up two-step verification' })).toBeDefined();
-    await waitFor(() =>
-      expect(shell.requestsOf('POST /v1/users/me/second-factors/totp/setup')).toHaveLength(1),
-    );
+    await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(1));
   },
 );
 
@@ -139,7 +149,7 @@ test(
     await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
 
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(shell.requestsOf('POST /v1/users/me/second-factors/totp/setup')).toEqual([]);
+    expect(shell.requestsOf(START_SETUP)).toEqual([]);
   },
 );
 
@@ -169,7 +179,7 @@ test(
       [owingTheProofToo, { ...withTerms, features: emailOff.features }, null],
     ] as const) {
       const shell = shellOfTheWindow({ kind: 'signed_in', session }, given);
-      shell.replies('POST /v1/users/me/second-factors/totp/setup', { kind: 'waits' });
+      shell.replies(START_SETUP, { kind: 'waits' });
 
       await startTheWindow();
       await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
@@ -185,42 +195,80 @@ test(
   },
 );
 
+/** The heading of the recovery codes. */
+const SAVE = 'Save your recovery codes';
+
+/**
+ * Starts the window on `shell`, whose first session's account owes the setup of a second factor,
+ * turns the app on with a code once the setup has started, and waits until the recovery codes show.
+ */
+async function codesShown(shell: StandInShell): Promise<void> {
+  shell.replies(START_SETUP, setupStarted);
+  shell.replies(TURN_ON, {
+    kind: 'success',
+    status: 200,
+    body: { recovery_codes: Array.from({ length: 10 }, (_, at) => `7K2M-9QXD-4T8R-HV3N-6WPC-1ZB${at}`) },
+  });
+
+  await startTheWindow();
+  const boxes = await screen.findByRole('textbox', { name: 'Code from the app' });
+  await userEvent.type(boxes, '421337{Enter}');
+  await screen.findByRole('heading', { name: SAVE });
+}
+
 test(
   'startup_025_the_window_shows_accept_terms_once_the_recovery_codes_moved_on_and_not_while_they_show',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(owingTheSetup, withTerms);
     shell.sessions(owingTheSetup, owingTheTerms);
-    shell.replies('POST /v1/users/me/second-factors/totp/setup', {
-      kind: 'success',
-      status: 200,
-      body: {
-        secret: 'JBSWY3DPEHPK3PXP',
-        uri: 'otpauth://totp/Workspace:owner%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Workspace',
-        expires_at: '2026-12-11T10:15:00Z',
-      },
-    });
-    shell.replies('POST /v1/users/me/second-factors/totp/setup/confirm', {
-      kind: 'success',
-      status: 200,
-      body: { recovery_codes: Array.from({ length: 10 }, (_, at) => `7K2M-9QXD-4T8R-HV3N-6WPC-1ZB${at}`) },
-    });
     shell.replies('GET /v1/users/me/terms', {
       kind: 'success',
       status: 200,
       body: { ...withTerms.terms_of_service, accepted_at: null },
     });
+    await codesShown(shell);
 
-    await startTheWindow();
-    const boxes = await screen.findByRole('textbox', { name: 'Code from the app' });
-    await userEvent.type(boxes, '421337{Enter}');
-    await screen.findByRole('heading', { name: 'Save your recovery codes' });
     await act(() => shell.frame(opened(true)));
     await shell.sentTimes('session', 2);
     await act(async () => undefined);
 
-    expect(screen.getByRole('heading', { name: 'Save your recovery codes' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'I have saved them' }));
     expect(await screen.findByRole('heading', { name: 'Updated terms' })).toBeDefined();
+  },
+);
+
+test(
+  'startup_025_the_window_shows_sign_in_in_place_of_the_recovery_codes_once_it_holds_no_session_or_one_that_ended',
+  IMPORT_BOUND,
+  async () => {
+    for (const session of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
+      const shell = shellOfTheWindow(owingTheSetup);
+      shell.sessions(owingTheSetup, session);
+      await codesShown(shell);
+
+      await act(() => shell.frame(opened(true)));
+
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
+      expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+      removeStandInShell();
+    }
+  },
+);
+
+test(
+  'startup_025_the_window_shows_verify_your_email_in_place_of_the_recovery_codes_once_it_holds_a_session_that_shows_it',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(owingTheSetup);
+    shell.sessions(owingTheSetup, owingTheProof);
+    await codesShown(shell);
+
+    await act(() => shell.frame(opened(true)));
+
+    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+    await codeBoxesGone(shell);
   },
 );

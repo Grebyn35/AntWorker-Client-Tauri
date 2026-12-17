@@ -85,7 +85,7 @@ export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: 
         <Icons.WarningTriangle />
       </span>
       <span role="alert" className="flex flex-col items-center">
-        <span className="font-semibold text-ink">{title}</span>
+        <span className="type-label-strong text-ink">{title}</span>
         <span>{lineOf(failure, until)}</span>
       </span>
       <span className="mt-3 flex gap-2">

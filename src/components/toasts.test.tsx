@@ -23,61 +23,77 @@ function shown(isShown: boolean): void {
   });
 }
 
-/** The title of a toast that leaves by itself, after 4 seconds. */
+/** The titles of three toasts that leave by themselves, after 4 seconds. */
 const DONE = 'Workspace renamed';
+const ALSO_DONE = 'Member invited';
+const LATER = 'File uploaded';
 
-/** Draws the region of the toasts, and shows a toast of {@link DONE} that leaves by itself after 4 seconds. */
+/**
+ * Draws the region of the toasts, and shows two toasts that leave by themselves after 4 seconds,
+ * of {@link DONE} and of {@link ALSO_DONE}.
+ */
 function shownDone(): void {
   draw(<Toast.Provider />);
-  showDone();
+  showDone(DONE);
+  showDone(ALSO_DONE);
 }
 
-/** Shows a toast of {@link DONE} that leaves by itself after 4 seconds. */
-function showDone(): void {
+/** Shows a toast of `title` that leaves by itself after 4 seconds. */
+function showDone(title = DONE): void {
   act(() => {
-    toast.success(DONE, { description: 'Everyone will see the new name.', timeout: 4_000 });
+    toast.success(title, { description: 'Everyone will see the new name.', timeout: 4_000 });
   });
 }
 
-test('components_033_a_toast_that_leaves_by_itself_stays_while_the_pointer_is_in_the_region', async () => {
+/** Fails unless each of the toasts of {@link DONE}, {@link ALSO_DONE} and {@link LATER} shows, where `shows`, or none does. */
+function expectShown(shows: boolean): void {
+  for (const title of [DONE, ALSO_DONE, LATER]) {
+    expect(screen.queryByText(title) !== null, title).toBe(shows);
+  }
+}
+
+test('components_033_each_toast_that_leaves_by_itself_stays_while_the_pointer_is_in_the_region_and_so_does_one_that_comes_meanwhile', async () => {
   const person = personWithClock();
   shownDone();
 
   await person.hover(toastOf(DONE));
+  showDone(LATER);
   moveClock(10_000);
-  expect(screen.queryByText(DONE)).not.toBeNull();
+  expectShown(true);
 
   await person.unhover(toastOf(DONE));
   moveClock(5_000);
-  expect(screen.queryByText(DONE)).toBeNull();
+  expectShown(false);
 });
 
-test('components_033_a_toast_that_leaves_by_itself_stays_while_focus_is_in_the_region', () => {
+test('components_033_each_toast_that_leaves_by_itself_stays_while_focus_is_in_the_region_and_so_does_one_that_comes_meanwhile', () => {
   personWithClock();
   shownDone();
 
   act(() => within(toastOf(DONE)).getByRole('button', { name: 'Close' }).focus());
+  showDone(LATER);
   moveClock(10_000);
-  expect(screen.queryByText(DONE)).not.toBeNull();
+  expectShown(true);
 
   act(() => within(toastOf(DONE)).getByRole('button', { name: 'Close' }).blur());
   moveClock(5_000);
-  expect(screen.queryByText(DONE)).toBeNull();
+  expectShown(false);
 });
 
-test('components_033_a_toast_that_leaves_by_itself_stays_while_the_page_is_hidden', () => {
+test('components_033_each_toast_that_leaves_by_itself_stays_while_the_page_is_hidden_and_so_does_one_that_comes_meanwhile', () => {
   personWithClock();
   shownDone();
 
   hid = true;
   shown(false);
+  showDone(LATER);
   moveClock(10_000);
-  expect(screen.queryByText(DONE)).not.toBeNull();
+  expectShown(true);
 
   shown(true);
   hid = false;
   moveClock(5_000);
-  expect(screen.queryByText(DONE)).toBeNull();
+  expectShown(false);
 });
 
 test('components_033_once_a_press_took_the_last_toast_with_the_pointer_in_the_region_the_next_toast_leaves_by_itself', async () => {

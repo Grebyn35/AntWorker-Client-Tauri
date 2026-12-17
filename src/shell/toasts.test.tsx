@@ -113,6 +113,17 @@ test('shell_064_a_refusal_of_too_many_requests_that_doesnt_say_when_quotes_the_r
   ).toBeDefined();
 });
 
+test('shell_064_a_refusal_of_another_code_that_says_when_quotes_the_reference_with_the_button_that_copies_it', () => {
+  personWithClock();
+  shown({ ...REFUSED, status: 503, code: 'request.unavailable', retry_after: 720 });
+
+  const failed = toastOf(TITLE);
+  expect(
+    within(failed).getByText('Nothing was changed. Try again, or quote reference 4bf92f.'),
+  ).toBeDefined();
+  expect(within(failed).getByRole('button', { name: 'Copy reference' })).toBeDefined();
+});
+
 /** What a control did, in its words, as the area gives the title of its toast. */
 const DONE = 'A new code is on its way';
 

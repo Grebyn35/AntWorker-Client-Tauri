@@ -273,16 +273,16 @@ test('startup_029_an_area_s_ask_has_the_window_read_the_capabilities_again_and_h
   expect(shell.inputsOf('session')).toHaveLength(1);
 });
 
-/** What asks for the frames `terms.accepted`, and gives `took` the version of each that it takes. */
-function AskingForFrames({ took }: { readonly took: (version: string) => void }) {
+/**
+ * What asks for the frames `terms.accepted`, and gives `took` each frame that it is given, of any
+ * name, as its name, with the version of a frame `terms.accepted`.
+ */
+function AskingForFrames({ took }: { readonly took: (frame: string) => void }) {
   useFrames(
     'terms.accepted',
     useCallback(
-      (frame: Frame) => {
-        if (frame.event === 'terms.accepted') {
-          took(frame.data.version);
-        }
-      },
+      (frame: Frame) =>
+        took(frame.event === 'terms.accepted' ? `${frame.event} ${frame.data.version}` : frame.event),
       [took],
     ),
   );
@@ -290,7 +290,7 @@ function AskingForFrames({ took }: { readonly took: (version: string) => void })
 }
 
 /** What the start draws once it has read: {@link AskingForFrames} until `Stop asking` is pressed. */
-function Asking({ took }: { readonly took: (version: string) => void }) {
+function Asking({ took }: { readonly took: (frame: string) => void }) {
   const [asking, setAsking] = useState(true);
   return (
     <>
@@ -313,7 +313,7 @@ const accepted = (version: string) =>
 
 test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
   const taken: string[] = [];
-  const took = (version: string) => taken.push(version);
+  const took = (frame: string) => taken.push(frame);
   const { shell } = startedOn(shellTakingLines(), [read()], [signedIn], <Asking took={took} />);
   await screen.findByText('Asking');
 
@@ -321,9 +321,9 @@ test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order
   await act(() => shell.frame(opened(false)));
   await act(() => shell.frame(accepted('2026-12-01')));
 
-  expect(taken).toEqual(['2026-11-01', '2026-12-01']);
+  expect(taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
   await userEvent.click(screen.getByRole('button', { name: 'Stop asking' }));
   await screen.findByText('Not asking');
   await act(() => shell.frame(accepted('2027-01-01')));
-  expect(taken).toEqual(['2026-11-01', '2026-12-01']);
+  expect(taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
 });

@@ -180,6 +180,7 @@ test('components_031_the_close_button_of_a_dialog_and_of_a_confirmation_carries_
       [{}, 'Close', 'Close'],
       [{ 'aria-label': 'Stop here' }, 'Stop here', 'Stop here'],
       [{ title: 'Close and forget' }, 'Close', 'Close and forget'],
+      [{ 'aria-label': 'Stop here', title: 'Close and forget' }, 'Stop here', 'Close and forget'],
       [{ 'aria-labelledby': labelId, title: 'Go back' }, labelWords, 'Go back'],
     ];
     for (const [name, buttonName, words] of cases) {
