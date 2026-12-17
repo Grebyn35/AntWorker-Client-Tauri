@@ -98,6 +98,18 @@ fn startup_016_a_read_of_the_session_that_owes_a_step_opens_nothing() {
 }
 
 #[test]
+fn startup_016_a_read_of_the_session_that_fails_opens_nothing() {
+    let started = owing_a_step();
+    started
+        .api
+        .reply(CURRENT, refused(500, "request.internal_error"));
+
+    ask_for_session(&started).expect_err("the read fails");
+
+    opened_again_for_the_next_tokens_alone(&started, "a read that fails");
+}
+
+#[test]
 fn startup_016_a_read_of_the_session_that_owes_no_step_and_ended_before_the_refusal_opens_nothing()
 {
     let started = owing_a_step_after(|started| {
