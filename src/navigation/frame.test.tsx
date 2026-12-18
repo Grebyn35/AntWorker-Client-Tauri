@@ -52,12 +52,13 @@ function frame(pages: Pages = pagesWith(), action?: ReactNode) {
 }
 
 /**
- * A stand-in for the shell that keeps each choice, answers that no update is ready, and answers no
- * ask for the version, which the account menu's tests read.
+ * A stand-in for the shell that keeps each choice, answers that no update is ready and that the
+ * stream doesn't reconnect, and answers no ask for the version, which the account menu's tests read.
  */
 function shellOfTheFrame(): StandInShell {
   const shell = shellTakingLines();
   shell.answer('update_status', () => null);
+  shell.answer('reconnecting', () => false);
   shell.answer('version', () => new Promise(() => undefined));
   shell.answer('choose', () => null);
   return shell;

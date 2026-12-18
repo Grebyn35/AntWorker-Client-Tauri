@@ -203,6 +203,11 @@ export function session(): Promise<SessionRead> {
   return invoke<SessionRead>('plugin:startup|session');
 }
 
+/** Asks the shell whether `startup`'s part of it reconnects the stream (STARTUP-031). */
+export function reconnecting(): Promise<boolean> {
+  return invoke<boolean>('plugin:startup|reconnecting');
+}
+
 /**
  * Asks the shell to put `text` on the system's clipboard (SHELL-058). Rejects with `not_copied`
  * where the clipboard doesn't take it, of which the shell's log has a line.
@@ -290,4 +295,13 @@ export function onFrame(handler: (frame: Frame) => void): Promise<() => Promise<
  */
 export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<() => Promise<void>> {
   return stoppable(listen<ReadyUpdate>('update_ready', (message) => handler(message.payload)));
+}
+
+/**
+ * Calls `handler` with whether `startup`'s part of the shell reconnects the stream, each time the
+ * shell says that this changed (STARTUP-031), until the function that the promise gives is called.
+ * Resolves once the window listens.
+ */
+export function onReconnecting(handler: (reconnecting: boolean) => void): Promise<() => Promise<void>> {
+  return stoppable(listen<boolean>('reconnecting', (message) => handler(message.payload)));
 }

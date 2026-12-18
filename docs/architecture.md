@@ -47,7 +47,7 @@ The window's composition file shows, by what `startup` holds of the session, one
 
 ## The stream
 
-The `startup` area's part of the shell holds the stream open, through the sender, which opens it and reads its frames, as STARTUP-013 to STARTUP-016 of [the `startup` spec](spec/startup.md#the-stream) and the spec's Design say. It passes each frame to the window as a message, and the `startup` area's part of the window hands the frame to each area that asked for frames of its name. An area changes what it holds by a frame as it does by an answer, and reads it again where a frame names it, or where the stream's replay was cut short (ARCH-13).
+The `startup` area's part of the shell holds the stream open, through the sender, which opens it and reads its frames, as STARTUP-013 to STARTUP-016 of [the `startup` spec](spec/startup.md#the-stream) and the spec's Design say. It passes each frame to the window as a message, and the `startup` area's part of the window hands the frame to each area that asked for frames of its name. It tells the window, too, whether it reconnects the stream, which `navigation`'s sidebar shows (ADR-0050). An area changes what it holds by a frame as it does by an answer, and reads it again where a frame names it, or where the stream's replay was cut short (ARCH-13).
 
 ## The code, by area
 

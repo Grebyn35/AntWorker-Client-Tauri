@@ -1,6 +1,6 @@
 //! The stream (STARTUP-013 to STARTUP-017): one stream open while the sender keeps a session's
 //! tokens, taken up again after each end with the last frame's `id`, and each frame passed to the
-//! window.
+//! window, which is told whether the area reconnects the stream (STARTUP-031).
 
 use std::future::{Future, poll_fn};
 use std::pin::pin;
@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::watch;
 
 use super::owing::Owing;
+use super::reconnecting;
 use crate::contract::frames::Frame;
 use crate::shell::{self, Next, SendFailure, Stamp, Stream};
 
@@ -65,7 +66,10 @@ enum Came {
 /// (STARTUP-013), or, after a refusal of [`OWES_A_STEP`], once the tokens change or the account
 /// owes no step, after the wait of [`reopen_wait`] where the open ended so with the same tokens
 /// before, unless the tokens change meanwhile (STARTUP-016). Each wait is through the app's device
-/// (CODE-20).
+/// (CODE-20). The area reconnects the stream from the end of a stream or of an open, but one
+/// refused for a step that the account owes, where the sender has kept tokens at each time since
+/// those of the open, until a stream reads its `stream.opened`, which [`hold`] reads, or the
+/// sender keeps no tokens since those (STARTUP-031).
 pub async fn run<R: Runtime>(app: AppHandle<R>) {
     let mut tokens = shell::tokens(&app);
     let mut last_id: Option<String> = None;
@@ -84,6 +88,7 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
         if before.is_none_or(|before| none_since(before, kept)) {
             last_id = None;
             failed = 0;
+            reconnecting::set(&app, false);
         }
         before = kept;
         let Some(stamp) = kept else {
@@ -103,6 +108,9 @@ pub async fn run<R: Runtime>(app: AppHandle<R>) {
         if none_since(stamp, *tokens.borrow()) {
             continue;
         }
+        // An open refused for a step that the account owes waits for the step, and reconnects
+        // nothing (STARTUP-031).
+        reconnecting::set(&app, !matches!(ended, Ended::OwesAStep));
         if !matches!(ended, Ended::OwesAStep) {
             owed = (None, 0);
         }
@@ -195,7 +203,8 @@ fn quiet_after(heartbeat_seconds: Option<u64>) -> Duration {
 /// no tokens since those, and says whether it read its `stream.opened`. Each frame that reads goes
 /// to the window as the message [`FRAME`], one of `telemetry_consent.updated` tells the shell of
 /// the consent, and so does one of `stream.opened` that says that its replay was cut short
-/// (STARTUP-017), and one that doesn't read is the line `stream.unreadable` (STARTUP-014).
+/// (STARTUP-017), and one that doesn't read is the line `stream.unreadable` (STARTUP-014). A
+/// `stream.opened` ends the area's reconnection of the stream (STARTUP-031).
 /// `last_id` is the last frame's `id` from then on.
 async fn hold<R: Runtime>(
     app: &AppHandle<R>,
@@ -214,6 +223,7 @@ async fn hold<R: Runtime>(
             Came::Next(Next::Frame(frame)) => {
                 if let Frame::StreamOpened(first_frame) = &frame {
                     opened = true;
+                    reconnecting::set(app, false);
                     heartbeat_seconds = Some(first_frame.data.heartbeat_seconds.0);
                     if first_frame.data.truncated {
                         shell::consent_may_be_old(app);

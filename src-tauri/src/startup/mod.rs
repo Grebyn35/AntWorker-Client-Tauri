@@ -1,7 +1,7 @@
 //! The `startup` area's part of the shell: the session that the window asks for at its start, the
 //! answers to the general refusals of the session's tokens, which refresh the tokens and end the
-//! session, and to three others, which tell the window (ADR-0034), the refresh of the tokens before their access token expires, the stream, and
-//! the answer to whether the person consents to the sending of their telemetry.
+//! session, and to three others, which tell the window (ADR-0034), the refresh of the tokens before their access token expires, the stream, with whether
+//! the area reconnects it, and the answer to whether the person consents to the sending of their telemetry.
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -9,6 +9,7 @@ mod answers;
 mod consent;
 mod fresh;
 mod owing;
+mod reconnecting;
 mod session;
 mod stream;
 
@@ -19,16 +20,21 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::shell::{Answers, Consents};
 
-/// The area's plugin, whose one command gives the window the session (STARTUP-008), and which
-/// gives the app the lock that makes a refresh one at a time (STARTUP-005, STARTUP-011), and
-/// whether the account owes a step, on which the stream waits (STARTUP-016).
+/// The area's plugin, whose commands give the window the session (STARTUP-008) and whether the
+/// area reconnects the stream (STARTUP-031), and which gives the app the lock that makes a refresh
+/// one at a time (STARTUP-005, STARTUP-011), whether the account owes a step, on which the stream
+/// waits (STARTUP-016), and whether the area reconnects the stream.
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("startup")
-        .invoke_handler(tauri::generate_handler![session::session])
+        .invoke_handler(tauri::generate_handler![
+            session::session,
+            reconnecting::reconnecting
+        ])
         .setup(|app, _| {
             app.manage(answers::Refreshing::default());
             app.manage(owing::Owing::default());
+            app.manage(reconnecting::Reconnecting::default());
             Ok(())
         })
         .build()

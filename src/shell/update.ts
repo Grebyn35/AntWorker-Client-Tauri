@@ -1,65 +1,28 @@
 // The update that is ready, as the window's code reads it, and the restart that installs it, with
 // the toast where that fails (`Desk-04-Update.dc.html`).
 
-import { useEffect, useState } from 'react';
 import { onUpdateReady, type ReadyUpdate, restartToUpdate, runningVersion, updateStatus } from './bridge';
 import { write } from './logger';
 import { toastFailed } from './toasts';
+import { type Told, useToldOrAsked } from './told';
 import { say } from './words';
+
+/** The shell's message that an update is ready, and its question for the update that is ready. */
+const READY: Told<ReadyUpdate | null> = {
+  message: 'update_ready',
+  listen: onUpdateReady,
+  ask: updateStatus,
+  unanswered: 'update_status.unanswered',
+};
 
 /**
  * The update that is ready to install, or `null` while the shell has said of none (SHELL-012). The
  * hook listens for the shell's message that one is ready, and asks the shell which one is once it
- * listens, or once it can't, so that no message of the ask's time goes unheard. An answer to the
- * ask takes the place of no update that a message gave. Where the window can't
- * listen, the log gets the line `message.unheard`, and where the ask fails, `update_status.unanswered`.
- * Once its drawing ends, it stops listening, and where the stop fails, the log gets the line
- * `message.unstopped`.
+ * listens, or once it can't, as `useToldOrAsked` says, with the lines `message.unheard`,
+ * `update_status.unanswered` and `message.unstopped`.
  */
 export function useReadyUpdate(): ReadyUpdate | null {
-  const [ready, setReady] = useState<ReadyUpdate | null>(null);
-  useEffect(() => {
-    let gone = false;
-    let stop: (() => void) | null = null;
-    const ask = (): void => {
-      updateStatus().then(
-        (status) => {
-          if (!gone && status !== null) {
-            setReady((held) => held ?? status);
-          }
-        },
-        () => write('error', 'update_status.unanswered', {}),
-      );
-    };
-    onUpdateReady((update) => {
-      if (!gone) {
-        setReady(update);
-      }
-    }).then(
-      (stopListening) => {
-        const stopped = (): void => {
-          stopListening().catch(() => write('error', 'message.unstopped', { message: 'update_ready' }));
-        };
-        if (gone) {
-          stopped();
-        } else {
-          stop = stopped;
-          ask();
-        }
-      },
-      () => {
-        write('error', 'message.unheard', { message: 'update_ready' });
-        if (!gone) {
-          ask();
-        }
-      },
-    );
-    return () => {
-      gone = true;
-      stop?.();
-    };
-  }, []);
-  return ready;
+  return useToldOrAsked(null, READY);
 }
 
 /**

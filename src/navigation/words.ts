@@ -27,5 +27,6 @@ export const say = words({
     restartToUpdate: 'Restart to update',
     restartToUpdateTo: (version: string) => `Restart to update to version ${version}`,
     versionReady: (version: string) => `Version ${version} is ready`,
+    reconnecting: 'Reconnecting',
   },
 });

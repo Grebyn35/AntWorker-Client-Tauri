@@ -45,20 +45,24 @@ function frame() {
 
 /**
  * A stand-in for the shell whose answer to the frame's ask for the ready update is `ready`, which
- * answers the version, `1.4.2`, keeps each choice, and holds each restart under way.
+ * answers that the stream doesn't reconnect and the version, `1.4.2`, keeps each choice, and holds
+ * each restart under way.
  */
 function shellOfTheFrame(ready: { version: string } | null): StandInShell {
   const shell = shellTakingLines();
   shell.answer('update_status', () => ready);
+  shell.answer('reconnecting', () => false);
   shell.answer('version', () => '1.4.2');
   shell.answer('choose', () => null);
   shell.answer('restart_to_update', () => new Promise(() => undefined));
   return shell;
 }
 
-/** The status that a screen reader hears of the update. */
+/** The status that a screen reader hears of the update, the sidebar's last, under that of `Reconnecting`. */
 function heard(): HTMLElement {
-  return within(screen.getByRole('complementary')).getByRole('status');
+  const statuses = within(screen.getByRole('complementary')).getAllByRole('status');
+  expect(statuses).toHaveLength(2);
+  return statuses[1] as HTMLElement;
 }
 
 /** The button `Restart`, once it shows. */
@@ -400,7 +404,7 @@ test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
 
   undraw();
 
-  await waitFor(() => expect(shell.stopped).toEqual(['update_ready']));
+  await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
   expect(shell.inputsOf('log')).toEqual([]);
 });
 

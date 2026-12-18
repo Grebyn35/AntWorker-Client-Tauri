@@ -39,10 +39,14 @@ function frame(signOut: () => Promise<void> = () => Promise.resolve()) {
   );
 }
 
-/** A stand-in for the shell that answers the version, `1.4.2`, keeps each choice, and answers that no update is ready. */
+/**
+ * A stand-in for the shell that answers the version, `1.4.2`, keeps each choice, and answers that
+ * no update is ready and that the stream doesn't reconnect.
+ */
 function shellOfTheFrame(): StandInShell {
   const shell = shellTakingLines();
   shell.answer('update_status', () => null);
+  shell.answer('reconnecting', () => false);
   shell.answer('version', () => '1.4.2');
   shell.answer('choose', () => null);
   return shell;

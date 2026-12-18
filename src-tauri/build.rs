@@ -22,7 +22,7 @@ const SHELL_COMMANDS: &[&str] = &[
 ];
 
 /// The commands of the `startup` area, each of which gets a permission of its own (SEC-04).
-const STARTUP_COMMANDS: &[&str] = &["session"];
+const STARTUP_COMMANDS: &[&str] = &["session", "reconnecting"];
 
 fn main() {
     let attributes = Attributes::new()
