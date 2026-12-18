@@ -8,7 +8,7 @@ use test_support::{Offer, SigningKey};
 
 use crate::support::{
     NEWER_VERSION, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
-    copy_a_secret, lines_so_far, newer, next_message, release, start, wait_for,
+    copy_a_secret, lines_so_far, log_so_far, newer, next_message, release, start, wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -104,8 +104,16 @@ fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
     });
 
     started.wait_for_line("update.off");
+    // The test reads once a line that the window sent after `update.off` is in the log, as
+    // `assert_asks_for_none_and_says_so_once` does.
+    log_so_far(&started);
 
     assert_eq!(started.updates.asked_for_newest(), 0);
+    assert_eq!(
+        started.device.waits(),
+        0,
+        "the shell waits for no later check"
+    );
     assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
 }
 

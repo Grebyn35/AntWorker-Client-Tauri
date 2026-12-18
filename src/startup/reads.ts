@@ -1,8 +1,9 @@
 // What the window reads of the API at its start and after it: the deployment's capabilities and
 // the session, which the start reads (STARTUP-001 to STARTUP-004), the session again, which a
-// frame of the stream, a step that the account owes, a session given that owes neither the proof
-// of its address nor the setup of a second factor where the one held owed one of them, and an area
-// ask for (STARTUP-018, STARTUP-019, STARTUP-021, STARTUP-026, STARTUP-027), and the capabilities
+// frame that says that the stream's replay was cut short, a step that the account owes, a session
+// given that owes neither the proof of its address nor the setup of a second factor where the one
+// held owed one of them, and an area ask for (STARTUP-018, STARTUP-019, STARTUP-021, STARTUP-026,
+// STARTUP-027), and the capabilities
 // again, which a feature that is off, a session that owes the proof of an address that no email
 // goes to, and an area ask for (STARTUP-022, STARTUP-028, STARTUP-029). It holds the session, or
 // none, that an area's answer gave (STARTUP-024), and gives each area that asks for the frames of
@@ -47,7 +48,7 @@ export class Reads {
   private endedWhileRead = false;
   /**
    * Whether a read of the session again was asked for while a read of it was under way
-   * (STARTUP-018, STARTUP-021).
+   * (STARTUP-018, STARTUP-021, STARTUP-026, STARTUP-027).
    */
   private again = false;
   /** Whether a read of the capabilities again is under way. */

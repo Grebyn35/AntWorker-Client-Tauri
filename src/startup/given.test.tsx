@@ -125,13 +125,17 @@ test('startup_024_a_read_again_under_way_when_an_area_gives_a_session_or_none_ho
   }
 });
 
-test('startup_009_the_message_that_the_session_ended_while_the_window_holds_no_session_changes_nothing', async () => {
-  const { shell } = await givingOn([read()], [{ kind: 'none' }], []);
+test('startup_009_the_message_that_the_session_ended_while_the_window_holds_no_session_or_one_that_ended_changes_nothing', async () => {
+  for (const held of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {
+    const { shell } = await givingOn([read()], [held], []);
+    await screen.findByText(`Session: ${held.kind}`);
 
-  await act(async () => shell.send('session_ended', null));
-  await settled();
+    await act(async () => shell.send('session_ended', null));
+    await settled();
 
-  expect(screen.getByText('Session: none')).toBeDefined();
+    expect(screen.getByText(`Session: ${held.kind}`)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('startup_026_a_session_given_that_owes_no_step_where_the_one_held_owed_one_has_the_window_read_the_session_again', async () => {
