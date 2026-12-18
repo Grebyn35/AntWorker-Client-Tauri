@@ -1,7 +1,8 @@
 // The system's setting of light or dark in a window test, as the webview gives it to the page: the
 // media query `(prefers-color-scheme: dark)`, whose match a test sets, and whose listeners hear
 // each change (TEST-03). jsdom gives the page no `matchMedia`, so a test that draws the window
-// gives it this one.
+// gives it this one, in which every other query matches nothing: a test of code that reads another
+// query, such as `prefers-reduced-motion`, gives that query here.
 
 /** Whether the system's setting is dark. */
 let dark = false;

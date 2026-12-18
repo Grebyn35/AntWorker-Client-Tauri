@@ -22,7 +22,7 @@ The window's frame around every screen: the sidebar, what opens from it, and how
 
 ## Design
 
-**The theme** is the attribute `data-theme` of the page's root, `light` or `dark`, whose tokens `src/components/tokens.css` gives what the root holds (UI-01), so the dialogs, menus and toasts that React Aria draws in the page's body, outside the window's element, take it too. `src/navigation/theme.ts` is the one code outside `src/components/` that reads which theme is on. For the system's setting it reads the media query `(prefers-color-scheme: dark)`, and listens for its changes. The window sets no theme of Tauri's window, so the title bar is as the system draws it.
+**The theme** is the attribute `data-theme` of the page's root, `light` or `dark`, whose tokens `src/components/tokens.css` gives what the root holds (UI-01), so the dialogs, menus and toasts that React Aria draws in the page's body, outside the window's element, take it too. `src/navigation/theme.ts` is the one code outside `src/components/` that reads which theme is on. For the system's setting it reads the media query `(prefers-color-scheme: dark)`, and listens for its changes. The window sets no theme of Tauri's window.
 
 **What the webview gives of the system's setting.** Runs on CI's runners (the branch `probe/theme`, runs 50290273354 and 50291687030) changed each system's setting before the app started and while it ran, and read what the page's media query and Tauri's theme of the window said:
 
@@ -34,4 +34,4 @@ On each system Tauri's theme of the window said what the page's query said, once
 
 ## Open design questions
 
-None.
+- **The title bar, where the theme that the person chose differs from the system's.** The window sets no theme of Tauri's window, and no run has shown what the system's title bar shows on each system where the page's theme is not the system's. A run on each system, once the account menu lets the person choose the theme, settles it. Where the title bar then keeps the system's, whether it follows the theme that the person chose, as Tauri's theme of the window could make it, is a look that no board draws, so it is the owner's (ADR-0007): `Desk-01-Window.dc.html` says only that the app draws nothing there.
