@@ -61,8 +61,9 @@ pub fn join<R: Runtime>(builder: Builder<R>, device: Arc<dyn Device>) -> Builder
         .plugin(tauri_plugin_updater::Builder::new().build())
 }
 
-/// Starts the area, once the app is ready to open a window: it opens the window, begins to ask
-/// for updates, and starts the loop that sends the telemetry.
+/// Starts the area, once the app is ready to open a window: it opens the window, decides whether
+/// the app asks for updates and begins to where it does, and starts the loop that sends the
+/// telemetry.
 ///
 /// # Errors
 ///
@@ -72,7 +73,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     app.state::<Arc<Log>>()
         .info("app.started", &[("version", &version)]);
     window::open(app)?;
-    tauri::async_runtime::spawn(update::watch(app.clone()));
+    update::watch(app);
     tauri::async_runtime::spawn(telemetry::run(app.clone()));
     Ok(())
 }

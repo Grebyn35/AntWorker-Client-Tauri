@@ -61,34 +61,54 @@ pub enum RestartFailure {
     InstallFailed,
 }
 
-/// Asks for a newer version now, and again once [`UPDATE_CHECK_EVERY`] has passed after each
-/// check has ended, for as long as the app runs. An app that no installer installed asks for
+/// Whether the app asks for updates: with the updater that it asks, or for none, and why.
+enum Asking {
+    /// An installer put the app on the device, and Tauri's updater is made.
+    With(Box<Updater>),
+    /// No installer put the app on the device.
+    Off,
+    /// The device can't tell whether an installer put the app there, or Tauri's updater can't be
+    /// made, for a failure of this kind.
+    Unavailable(FailureKind),
+}
+
+/// Starts to ask for a newer version, now and again once [`UPDATE_CHECK_EVERY`] has passed after
+/// each check has ended, for as long as the app runs. An app that no installer installed asks for
 /// none. Neither does one of which the device can't tell whether an installer put it there, or
 /// for which Tauri's updater can't be made, which the log says as a failure that the app doesn't
 /// make good: what keeps either, such as a path that holds a symbolic link on macOS, stays for as
 /// long as the app runs.
-pub async fn watch<R: Runtime>(app: AppHandle<R>) {
-    let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
-    let log = Arc::clone(app.state::<Arc<Log>>().inner());
-    match device.installed() {
-        Ok(true) => {}
-        Ok(false) => {
-            log.info("update.off", &[]);
-            return;
+///
+/// It decides before it returns, as the app starts, and an answer that asks for none holds no
+/// updater to ask with: the line of the log that says why the app asks for none is written by an
+/// arm that starts nothing (SHELL-011).
+pub fn watch<R: Runtime>(app: &AppHandle<R>) {
+    let log = app.state::<Arc<Log>>();
+    match asking(app) {
+        Asking::With(updater) => {
+            tauri::async_runtime::spawn(ask(app.clone(), *updater));
         }
-        Err(kind) => {
-            log.error("update.unavailable", &[("kind", kind.name())]);
-            return;
-        }
+        Asking::Off => log.info("update.off", &[]),
+        Asking::Unavailable(kind) => log.error("update.unavailable", &[("kind", kind.name())]),
     }
-    let updater = match app.updater() {
-        Ok(updater) => updater,
-        Err(error) => {
-            let kind = FailureKind::of(&error);
-            log.error("update.unavailable", &[("kind", kind.name())]);
-            return;
-        }
-    };
+}
+
+/// Whether `app` asks for updates, as the device reads whether an installer put it there.
+fn asking<R: Runtime>(app: &AppHandle<R>) -> Asking {
+    match app.state::<Arc<dyn Device>>().installed() {
+        Ok(true) => match app.updater() {
+            Ok(updater) => Asking::With(Box::new(updater)),
+            Err(error) => Asking::Unavailable(FailureKind::of(&error)),
+        },
+        Ok(false) => Asking::Off,
+        Err(kind) => Asking::Unavailable(kind),
+    }
+}
+
+/// Asks `updater` for a newer version now, and again once [`UPDATE_CHECK_EVERY`] has passed after
+/// each check has ended, for as long as the app runs.
+async fn ask<R: Runtime>(app: AppHandle<R>, updater: Updater) {
+    let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     loop {
         check(&app, &updater).await;
         device.wait(UPDATE_CHECK_EVERY).await;

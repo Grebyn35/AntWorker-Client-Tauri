@@ -8,7 +8,7 @@ use test_support::{Offer, SigningKey};
 
 use crate::support::{
     NEWER_VERSION, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
-    copy_a_secret, lines_so_far, log_so_far, newer, next_message, release, start, wait_for,
+    copy_a_secret, lines_so_far, newer, next_message, release, start, wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -56,7 +56,9 @@ fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_th
 
 /// Asserts that `started` asks for no update and waits for no later check, and that its log says
 /// so in one line, at the level of an error: the log holds no other once a line that the window
-/// sent after it is there.
+/// sent after it is there. The shell decides whether to ask before the app is built, and the line
+/// that says why it asks for none is written by an arm that starts nothing (`update::watch`), so a
+/// read after the line comes after the decision.
 fn assert_asks_for_none_and_says_so_once(started: &Started) {
     started.wait_for_line("update.unavailable");
 
@@ -103,10 +105,9 @@ fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
         ..with_newer()
     });
 
+    // A read after the line comes after the decision, as `assert_asks_for_none_and_says_so_once`
+    // says.
     started.wait_for_line("update.off");
-    // The test reads once a line that the window sent after `update.off` is in the log, as
-    // `assert_asks_for_none_and_says_so_once` does.
-    log_so_far(&started);
 
     assert_eq!(started.updates.asked_for_newest(), 0);
     assert_eq!(
