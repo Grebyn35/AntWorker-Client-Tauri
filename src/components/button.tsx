@@ -11,7 +11,9 @@ const filledShadow = 'shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]';
 /**
  * The classes of a button's look, for its `variant` and its `size`: `secondary` and `md` where
  * they are not given. An element that opens something, and is no button, such as the trigger of
- * a popover, takes them to look like one.
+ * a popover, takes them to look like one. A button that is disabled takes no pointer, so that
+ * React Aria holds no press that a click on it began (the `components` spec's Design, A button
+ * that is disabled).
  */
 export const buttonVariants = cva(
   `inline-flex items-center justify-center font-medium select-none

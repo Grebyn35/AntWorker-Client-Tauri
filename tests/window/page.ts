@@ -4,10 +4,13 @@
 // and the toast that show, closes a toast and reads it gone, and the person whose clock the test
 // moves (TEST-05).
 //
-// In this page, a press of a button that is disabled, by its attribute `disabled`, leaves React
-// Aria holding the press. Once the pointer is released, React Aria waits 80 milliseconds and then
-// clicks the button itself, which runs none of the button's action: the click ends the hold where
-// the button takes presses again by then, and does nothing where the button is still disabled.
+// This page holds no stylesheet, so a press of a button that is disabled, by its attribute
+// `disabled`, reaches the button, where the window's stylesheet gives the components' button no
+// pointer while it is disabled (the `components` spec's Design, A button that is disabled), and
+// leaves React Aria holding the press. Once the pointer is released, React Aria waits 80
+// milliseconds and then clicks the button itself, which runs none of the button's action: the click
+// ends the hold where the button takes presses again by then, and does nothing where the button is
+// still disabled.
 // While React Aria holds the press, the button's next press does no more than end the hold: its
 // action doesn't run. A press of a form's submit button still sends the form, by the click's
 // default action, as the press of `Sign in` that follows its press while it waits does in
