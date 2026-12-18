@@ -106,11 +106,11 @@ export const signOutAnswered: Extract<Reply, { kind: 'success' }> = {
 
 /**
  * What the start draws once it has read, as the window's composition file draws it: Sign in, while
- * the window holds no session or one that ended, Verify your email, while it holds one whose
- * account owes the proof of the address that it names and the capabilities have `email` on, and
- * otherwise Set up authenticator, with Accept terms where the account owes their acceptance and
- * neither the proof nor the setup while the capabilities name terms, beside what `Next` shows of
- * the session.
+ * the window holds no session or one that ended, and otherwise Set up authenticator, with Verify
+ * your email where the account owes the proof of the address that it names and the capabilities
+ * have `email` on, and Accept terms where the account owes their acceptance and neither the proof
+ * nor the setup while the capabilities name terms, beside what `Next` shows of the session but
+ * where Verify your email is given.
  */
 function Screens() {
   const held = useSession();
@@ -119,15 +119,13 @@ function Screens() {
     return <SignIn />;
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
-  if (owed && email !== null && features.email) {
-    return <VerifyEmail email={email} />;
-  }
   const setup = held.session.second_factor_setup_required;
   const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
+  const proof = owed && email !== null && features.email ? <VerifyEmail email={email} /> : null;
   return (
     <>
-      <SetUpAuthenticator owed={setup && !owed} next={acceptance ? <AcceptTerms /> : null} />
-      <Next />
+      <SetUpAuthenticator owed={setup && !owed} next={proof ?? (acceptance ? <AcceptTerms /> : null)} />
+      {proof === null ? <Next /> : null}
     </>
   );
 }

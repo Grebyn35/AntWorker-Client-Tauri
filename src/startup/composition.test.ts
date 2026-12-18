@@ -225,14 +225,19 @@ test(
 );
 
 test(
-  'startup_025_the_window_shows_verify_your_email_in_place_of_the_recovery_codes_once_it_holds_a_session_that_shows_it',
+  'startup_025_the_window_shows_verify_your_email_once_the_recovery_codes_moved_on_and_not_while_they_show',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), owingTheSetup, owingTheProof);
     await codesShown(shell);
 
     await act(() => shell.frame(opened(true)));
+    await shell.sentTimes('session', 2);
+    await act(async () => undefined);
 
+    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
+    await userEvent.click(savedButton());
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
     expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
   },

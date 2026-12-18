@@ -4,7 +4,7 @@
 
 Set up authenticator offers `Copy key`, which copies the key of an authenticator app's setup, and `Copy all codes`, which copies the recovery codes (SIGN_IN-035, SIGN_IN-038). Both are secrets, and V3.4.3 of [the map of the security bar](../operations/security-bar.md) asks that sensitive data be kept off the clipboard. The owner chose that the app empties the clipboard 60 seconds after it copied the key or the codes, unless something else was copied since (#5, issuecomment-7743900512).
 
-What a system's clipboard gives a program, as runs on CI's four systems showed (the `shell` spec's Design):
+What a system's clipboard gives a program, as runs on CI's four systems showed of arboard's `clear` and of a text whose program had ended (the `shell` spec's Design), and as arboard's source and each system's documentation say of the rest:
 
 - arboard 3.7.0, the shell's clipboard, empties whatever the clipboard holds: on Windows, macOS and Linux its `clear` emptied a text that another program had copied. It tells no change of the clipboard, and its read of the owner of X11's clipboard is not public.
 - Windows counts up a sequence number at each change of the clipboard, which a program reads without opening the clipboard, and while a program holds the clipboard open no other program changes it. macOS counts up the pasteboard's change count at each copy. Neither read gives the text.

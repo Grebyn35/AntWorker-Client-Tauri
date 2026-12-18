@@ -34,12 +34,12 @@ root.className = 'flex min-h-screen flex-col';
 root.replaceChildren(screens, line);
 /**
  * What the window shows once the start has read the capabilities and the session (STARTUP-025):
- * Sign in, while it holds no session or one that ended, Verify your email, while it holds the
- * session that the API answered, whose account owes the proof of the address that it names, and
- * the capabilities have the feature `email` on, and otherwise Set up authenticator, which shows
- * while the account owes the setup and not the proof, its recovery codes once they show, and Accept
- * terms where the account owes their acceptance and neither the proof nor the setup, while the
- * capabilities name terms of service.
+ * Sign in, while it holds no session or one that ended, and otherwise Set up authenticator, which
+ * shows the setup while the account owes it and not the proof of its address, and its recovery
+ * codes once they show, until their button moves on. Where it shows neither, it shows Verify your
+ * email, where the account owes the proof of the address that it names and the capabilities have
+ * the feature `email` on, and Accept terms, where the account owes their acceptance and neither
+ * the proof nor the setup, while the capabilities name terms of service.
  */
 function Screens(): ReactNode {
   const held = useSession();
@@ -48,15 +48,15 @@ function Screens(): ReactNode {
     return createElement(SignIn, null);
   }
   const { email_to_verify: email, email_verification_required: owed } = held.session;
-  if (owed && email !== null && features.email) {
-    return createElement(VerifyEmail, { email });
-  }
   const setup = held.session.second_factor_setup_required;
   const acceptance = held.session.terms_acceptance_due && !owed && !setup && terms !== null;
-  return createElement(SetUpAuthenticator, {
-    owed: setup && !owed,
-    next: acceptance ? createElement(AcceptTerms, null) : null,
-  });
+  let next: ReactNode = null;
+  if (owed && email !== null && features.email) {
+    next = createElement(VerifyEmail, { email });
+  } else if (acceptance) {
+    next = createElement(AcceptTerms, null);
+  }
+  return createElement(SetUpAuthenticator, { owed: setup && !owed, next });
 }
 
 /** Draws the window, whose dates and times follow `answer`, the device's region. */
