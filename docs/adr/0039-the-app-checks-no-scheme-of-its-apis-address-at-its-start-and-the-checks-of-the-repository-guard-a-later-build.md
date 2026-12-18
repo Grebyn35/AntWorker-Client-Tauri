@@ -23,4 +23,4 @@ The owner chose, on 2026-12-14, as the lead developer recommended: **the checks 
 
 ## Status
 
-Proposed.
+Accepted.

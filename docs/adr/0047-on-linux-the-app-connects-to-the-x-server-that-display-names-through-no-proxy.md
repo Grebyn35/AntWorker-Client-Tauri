@@ -26,4 +26,4 @@ The owner chose the first. **SEC-18 names, beside the two connections through th
 
 ## Status
 
-Proposed.
+Accepted.

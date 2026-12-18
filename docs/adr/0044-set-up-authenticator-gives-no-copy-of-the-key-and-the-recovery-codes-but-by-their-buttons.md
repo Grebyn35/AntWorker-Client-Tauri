@@ -28,4 +28,4 @@ The owner chose the first. How the page gives no copy of a text that no field ho
 
 ## Status
 
-Proposed.
+Accepted.

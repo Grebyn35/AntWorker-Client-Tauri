@@ -20,4 +20,4 @@ The owner chose the first. **Each field `Recovery code` gives no copy and no cut
 
 ## Status
 
-Proposed.
+Accepted.

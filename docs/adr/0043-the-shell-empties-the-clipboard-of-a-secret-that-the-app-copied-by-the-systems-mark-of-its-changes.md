@@ -40,4 +40,4 @@ Where the clipboard took the secret and the mark can't be read just after the co
 
 ## Status
 
-Proposed.
+Accepted.

@@ -24,4 +24,4 @@ The designs were:
 
 ## Status
 
-Proposed.
+Accepted.
