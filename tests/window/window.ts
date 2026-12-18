@@ -7,6 +7,7 @@ import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
+import { giveSystemTheme } from './system';
 
 /** The roots that the window's composition file drew the window in, since `undrawTheWindow` last took it away. */
 const roots: Root[] = [];
@@ -18,15 +19,19 @@ const roots: Root[] = [];
  */
 export const IMPORT_BOUND = { timeout: 30_000 };
 
+/** What the device keeps where the person chose nothing on it: the system's theme, and a sidebar that is not folded. */
+export const NOTHING_CHOSEN = { theme: 'system', sidebar_folded: false } as const;
+
 /**
  * A stand-in for the shell that the window's composition file starts on: it takes each line of the
- * log, answers that no update is ready and no region, gives each read of the capabilities `reads`,
- * and each ask for the session the next of `sessions`, or no session.
+ * log, answers that no update is ready, no region and nothing chosen on the device, gives each read
+ * of the capabilities `reads`, and each ask for the session the next of `sessions`, or no session.
  */
 export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): StandInShell {
   const shell = shellTakingLines();
   shell.answer('update_status', () => null);
   shell.answer('region', () => null);
+  shell.answer('chosen', () => NOTHING_CHOSEN);
   shell.replies('GET /v1/capabilities', reads);
   shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
   return shell;
@@ -34,15 +39,18 @@ export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): Sta
 
 /**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
- * app in, on the stand-in for the shell that the test made, and gives the `formatDate` that it
- * draws the window with. The composition file draws the window outside `act`, so the effects of
- * what it drew can run after a test's next step: a test waits for what that step shows, with
- * `findBy` or `waitFor`, rather than reading the page at once.
+ * app in, and whose root holds no theme, on the stand-in for the shell that the test made, and on
+ * a system whose setting is dark where `systemDark` holds, and light otherwise (`system.ts`), and
+ * gives the `formatDate` that it draws the window with. The composition file draws the window
+ * outside `act`, so the effects of what it drew can run after a test's next step: a test waits for
+ * what that step shows, with `findBy` or `waitFor`, rather than reading the page at once.
  */
-export async function startTheWindow(): Promise<typeof formatDate> {
+export async function startTheWindow({ systemDark = false } = {}): Promise<typeof formatDate> {
   const app = document.createElement('div');
   app.id = 'app';
   document.body.replaceChildren(app);
+  delete document.documentElement.dataset.theme;
+  giveSystemTheme(window, systemDark);
   vi.resetModules();
   // The composition file keeps the root that it draws the window in to itself, so the test keeps
   // each root that the file makes, which `undrawTheWindow` unmounts.

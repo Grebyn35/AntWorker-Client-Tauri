@@ -10,6 +10,7 @@ use tauri_build::{Attributes, InlinedPlugin};
 const SHELL_COMMANDS: &[&str] = &[
     "copy",
     "copy_secret",
+    "chosen",
     "log",
     "open_terms",
     "region",

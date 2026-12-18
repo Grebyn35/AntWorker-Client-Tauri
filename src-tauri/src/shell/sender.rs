@@ -20,7 +20,6 @@ mod tries;
 mod unanswered;
 
 use std::future::{Future, poll_fn};
-use std::path::PathBuf;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, OnceLock};
 use std::task::Poll;
@@ -36,6 +35,7 @@ use tauri::{AppHandle, Manager, Runtime, Url};
 
 use super::answers::{Answers, Stamp};
 use super::device::Device;
+use super::device_store::DeviceStore;
 use super::failure::FailureKind;
 use super::log::Log;
 use super::pages::Pages;
@@ -43,6 +43,7 @@ use super::telemetry::Telemetry;
 use crate::contract::FromObject;
 use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
+use crate::contract::schemas::DeviceId;
 
 pub use answer::Refusal;
 pub use session::{Ending, TimeLeft};
@@ -52,7 +53,6 @@ pub(super) use address::is_loopback;
 use answer::{Success, Unread};
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
-use installation::Installation;
 use session::Session;
 use store::Store;
 use telemetry::Traced;
@@ -182,7 +182,8 @@ pub struct Sender {
     address: Url,
     session: Session,
     device_tokens: DeviceTokens,
-    installation: Installation,
+    /// The device store, which keeps the installation's ID (SHELL-033).
+    device_store: Arc<DeviceStore>,
     keys: Keys,
     /// The answers that the sender asks for, and tells of the refusals that they answer by
     /// themselves, which the shell's composition file gives it as the app starts, before the
@@ -199,7 +200,7 @@ pub struct Sender {
 impl Sender {
     /// A sender of requests to the API at `address`, for the app `app`, by its identifier, on
     /// `device`, whose store of secrets keeps the session's tokens and the device tokens, and
-    /// whose device store, in `data_dir` where the system names it, keeps the installation's ID,
+    /// whose device store `device_store` keeps the installation's ID,
     /// which tells `telemetry` of the session's tokens and of the requests. Its connections check a
     /// server's certificate as the system does, with ring's cryptography (SEC-06, SEC-13), connect
     /// to a loopback address through no proxy, as the `shell` spec's Design says, and follow no
@@ -212,7 +213,7 @@ impl Sender {
     pub fn new(
         address: Url,
         app: String,
-        data_dir: Option<PathBuf>,
+        device_store: Arc<DeviceStore>,
         device: Arc<dyn Device>,
         log: Arc<Log>,
         telemetry: Arc<Telemetry>,
@@ -242,7 +243,7 @@ impl Sender {
             address,
             session: Session::new(store.clone(), Arc::clone(&telemetry)),
             device_tokens: DeviceTokens::new(store),
-            installation: Installation::new(data_dir),
+            device_store,
             keys: Keys::default(),
             answers: OnceLock::new(),
             telemetry,
@@ -317,7 +318,7 @@ impl Sender {
             OperationRequest::PostV1Sessions { .. }
             | OperationRequest::PostV1SessionsProvider { .. }
             | OperationRequest::PostV1Users { .. } => Some(DeviceFields {
-                id: self.installation.id(log).await,
+                id: DeviceId(self.device_store.installation_id(log).await),
                 name: installation::device_name(device, log).await,
             }),
             _ => None,

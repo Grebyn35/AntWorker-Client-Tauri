@@ -6,7 +6,8 @@
 import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
-import { answerWith, region, showUpdateLine, start, Toasts, write } from './shell';
+import { showTheme } from './navigation';
+import { answerWith, type Chosen, chosen, region, showUpdateLine, start, Toasts, write } from './shell';
 import {
   AcceptTerms,
   ConfirmItsYou,
@@ -59,8 +60,12 @@ function Screens(): ReactNode {
   return createElement(SetUpAuthenticator, { owed: setup && !owed, next });
 }
 
-/** Draws the window, whose dates and times follow `answer`, the device's region. */
-const drawn = (answer: string | null): void => {
+/**
+ * Draws the window, whose dates and times follow `answer`, the device's region, in the theme of
+ * `kept`, what the person chose on this device, or the system's where it is `null`.
+ */
+const drawn = (answer: string | null, kept: Chosen | null): void => {
+  showTheme(window, kept?.theme ?? 'system');
   followRegion(answer);
   createRoot(screens).render(
     createElement(
@@ -72,8 +77,17 @@ const drawn = (answer: string | null): void => {
   );
   showUpdateLine(line);
 };
-// The window is drawn once the shell has answered the device's region (SHELL-057).
-region().then(drawn, () => {
-  write('error', 'region.unanswered', {});
-  drawn(null);
+/** What the person chose on this device, or `null` where the ask fails, which the log then says. */
+const kept = chosen().catch(() => {
+  write('error', 'chosen.unanswered', {});
+  return null;
 });
+// The window is drawn once the shell has answered the device's region (SHELL-057), and what the
+// person chose on this device, whose theme it shows from its first drawing (NAVIGATION-001).
+region().then(
+  (answer) => kept.then((choice) => drawn(answer, choice)),
+  () => {
+    write('error', 'region.unanswered', {});
+    return kept.then((choice) => drawn(null, choice));
+  },
+);

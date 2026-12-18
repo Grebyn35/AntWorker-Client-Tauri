@@ -53,6 +53,25 @@ export function region(): Promise<string | null> {
   return invoke<string | null>('plugin:shell|region');
 }
 
+/** The theme that the person chose on this device: the system's light or dark, or one of the two. */
+export type Theme = 'system' | 'light' | 'dark';
+
+/** What the person chose on this device, which the shell's device store keeps (SHELL-073). */
+export interface Chosen {
+  readonly theme: Theme;
+  /** Whether the sidebar is folded to its rail. */
+  readonly sidebar_folded: boolean;
+}
+
+/**
+ * Asks the shell what the person chose on this device (SHELL-073). Where the store can't be read,
+ * or holds what is no store's form, the shell answers that nothing is chosen, as the system's
+ * theme and a sidebar that is not folded, which the shell's log says.
+ */
+export function chosen(): Promise<Chosen> {
+  return invoke<Chosen>('plugin:shell|chosen');
+}
+
 /** A field error of a refusal: the JSON Pointer of the field that the API refused, and why. */
 interface FieldError {
   readonly field: string;

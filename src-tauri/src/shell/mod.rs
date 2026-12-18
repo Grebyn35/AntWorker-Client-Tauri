@@ -1,8 +1,8 @@
 //! The `shell` area's part of the shell: the window with its limits, the log, the updates, the
 //! device's region and name, the system's clipboard, the pages elsewhere, which are the
 //! deployment's terms of service that the system's opener opens, the system's store of secrets,
-//! the sender of the requests to the API, with the device store of the installation's ID and the
-//! time that the session's access token has left, the trait of the answers to the general refusals
+//! the device store, which keeps the installation's ID and what the person chose on this device,
+//! the sender of the requests to the API, with the time that the session's access token has left, the trait of the answers to the general refusals
 //! that the sender asks for or tells of (ADR-0034), the telemetry, with the trait of the answer to
 //! whether the person consents to its sending, and the device's clock and waits, through which the
 //! other areas read the time and wait (CODE-20).
@@ -12,6 +12,7 @@
 mod answers;
 mod clipboard;
 mod device;
+mod device_store;
 mod failure;
 mod lock;
 mod log;
@@ -48,6 +49,7 @@ pub use system_clipboard::Cleared;
 pub use telemetry::{Consent, Consents};
 pub use update::UPDATE_CHECK_EVERY;
 
+use device_store::DeviceStore;
 use log::Log;
 use sender::{Sender, Settings};
 use telemetry::{Resource, Telemetry};
@@ -196,6 +198,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
         .invoke_handler(tauri::generate_handler![
             clipboard::copy,
             clipboard::copy_secret,
+            device_store::chosen,
             window_line::log,
             pages::open_terms,
             region::region,
@@ -211,16 +214,18 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             let log = Arc::new(Log::open(app, Arc::clone(&device), Arc::clone(&telemetry))?);
             log::record_panics(Arc::clone(&log));
             let data_dir = device.data_dir().or_else(|| app.path().app_data_dir().ok());
+            let device_store = Arc::new(DeviceStore::new(data_dir));
             let sender = Sender::new(
                 api.config().api.clone(),
                 app.config().identifier.clone(),
-                data_dir,
+                Arc::clone(&device_store),
                 Arc::clone(&device),
                 Arc::clone(&log),
                 Arc::clone(&telemetry),
             )
             .map_err(|kind| format!("the sender can't be made: {}", kind.name()))?;
             app.manage(sender);
+            app.manage(device_store);
             app.manage(log);
             app.manage(telemetry);
             app.manage(update::Updates::default());

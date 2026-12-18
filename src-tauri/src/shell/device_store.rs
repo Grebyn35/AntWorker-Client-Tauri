@@ -1,0 +1,281 @@
+//! The device store: the one file in which the shell keeps the installation's ID, which the sender
+//! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device,
+//! which the window reads through the command `chosen` (SHELL-073).
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+use tauri::{AppHandle, Manager, Runtime};
+use tokio::sync::OnceCell;
+
+use super::failure::FailureKind;
+use super::lock::Held as _;
+use super::log::Log;
+use crate::contract::{Fields, Json};
+
+/// The device store's file, in the directory of the app's data.
+const DEVICE_STORE: &str = "device.json";
+
+/// How the device store fails.
+#[derive(Debug)]
+enum StoreFailure {
+    /// The system names no directory of the app's data.
+    NoDirectory,
+    /// The store holds what is no object of the form that [`read`] says.
+    Unreadable,
+}
+
+/// The theme that the person chose on this device: the system's light or dark, or one of the two.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    /// The system's light or dark, which the store keeps as no `theme`.
+    #[default]
+    System,
+    /// The light theme.
+    Light,
+    /// The dark theme.
+    Dark,
+}
+
+/// What the person chose on this device, as the command `chosen` answers it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Chosen {
+    /// The theme.
+    pub theme: Theme,
+    /// Whether the sidebar is folded to its rail.
+    pub sidebar_folded: bool,
+}
+
+/// What the device store keeps.
+#[derive(Debug, Clone, Default)]
+struct Kept {
+    /// The installation's ID, where the store holds one or the shell made one.
+    installation_id: Option<String>,
+    /// What the person chose.
+    chosen: Chosen,
+}
+
+/// The device store, read once, from the first time that the shell needs what it keeps.
+pub struct DeviceStore {
+    /// The directory of the store, where the system names one.
+    dir: Option<PathBuf>,
+    /// What the store keeps, as the shell holds it. Each change replaces a value of it whole under
+    /// the lock, so what a thread that panicked left there is whole (CODE-14).
+    kept: OnceCell<Mutex<Kept>>,
+    /// Held while the store is written, so that one write ends before the next begins, and the
+    /// last one writes what the shell holds then. It holds no value, so a panic leaves nothing
+    /// half made in it (CODE-14).
+    writing: Mutex<()>,
+}
+
+impl DeviceStore {
+    /// The device store in `dir`.
+    pub fn new(dir: Option<PathBuf>) -> Self {
+        Self {
+            dir,
+            kept: OnceCell::new(),
+            writing: Mutex::new(()),
+        }
+    }
+
+    /// The installation's ID: the one that the store holds, or else a new one, which the store
+    /// keeps from then on (SHELL-033). Each failure of the store is a line of `log`.
+    pub async fn installation_id(self: &Arc<Self>, log: &Arc<Log>) -> String {
+        let (id, new) = {
+            let mut kept = self.kept(log).await.lock().held();
+            match &kept.installation_id {
+                Some(id) => (id.clone(), false),
+                None => {
+                    let id = made();
+                    kept.installation_id = Some(id.clone());
+                    (id, true)
+                }
+            }
+        };
+        if new {
+            self.write(log).await;
+        }
+        id
+    }
+
+    /// What the person chose on this device, as the store keeps it (SHELL-073).
+    pub async fn chosen(&self, log: &Arc<Log>) -> Chosen {
+        self.kept(log).await.lock().held().chosen
+    }
+
+    /// What the store keeps, which it reads the first time that it is asked.
+    async fn kept(&self, log: &Arc<Log>) -> &Mutex<Kept> {
+        self.kept
+            .get_or_init(|| async {
+                let dir = self.dir.clone();
+                let log_of_read = Arc::clone(log);
+                let kept = tauri::async_runtime::spawn_blocking(move || {
+                    dir.as_deref().map_or_else(Kept::default, |dir| {
+                        read(dir).unwrap_or_else(|kind| {
+                            failed(&log_of_read, "read", &kind);
+                            Kept::default()
+                        })
+                    })
+                })
+                .await
+                .unwrap_or_else(|error| {
+                    failed(log, "read", &FailureKind::of(&error));
+                    Kept::default()
+                });
+                Mutex::new(kept)
+            })
+            .await
+    }
+
+    /// Writes what the shell holds of the store into its file, where the system names its
+    /// directory, and otherwise gives the log the line of the failure.
+    async fn write(self: &Arc<Self>, log: &Arc<Log>) {
+        let store = Arc::clone(self);
+        let log_of_write = Arc::clone(log);
+        let written = tauri::async_runtime::spawn_blocking(move || {
+            let _writing = store.writing.lock().held();
+            let Some(dir) = store.dir.as_deref() else {
+                failed(
+                    &log_of_write,
+                    "write",
+                    &FailureKind::of(&StoreFailure::NoDirectory),
+                );
+                return;
+            };
+            let kept = store
+                .kept
+                .get()
+                .map(|kept| kept.lock().held().clone())
+                .unwrap_or_default();
+            if let Err(error) = write(dir, &kept) {
+                failed(&log_of_write, "write", &FailureKind::of(&error.kind()));
+            }
+        })
+        .await;
+        if let Err(error) = written {
+            failed(log, "write", &FailureKind::of(&error));
+        }
+    }
+}
+
+/// What the person chose on this device, which the device store keeps (SHELL-073).
+#[tauri::command]
+pub async fn chosen<R: Runtime>(app: AppHandle<R>) -> Chosen {
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
+    app.state::<Arc<DeviceStore>>().chosen(&log).await
+}
+
+/// Gives `log` the line of a failure of the store: what failed, `read` or `write`, and its kind.
+fn failed(log: &Log, what: &str, kind: &FailureKind) {
+    log.warn(
+        "device_store.failed",
+        &[("what", what), ("kind", kind.name())],
+    );
+}
+
+/// A new ID of an installation: a UUID of version 4, from the system's generator of random
+/// numbers (SEC-13).
+fn made() -> String {
+    uuid::Uuid::new_v4().hyphenated().to_string()
+}
+
+/// What the device store in `dir` keeps, which is nothing where there is no store.
+///
+/// # Errors
+///
+/// Fails, with the kind of the failure, where the file can't be read, or holds what is no object
+/// whose fields are among these three, each of its form, which is of the kind `Unreadable`, as
+/// bytes that are no UTF-8 are:
+///
+/// - `installation_id`: 1 to 64 letters and digits of ASCII, `_` and `-`, the form of the copy's
+///   `DeviceId`;
+/// - `theme`: `light` or `dark`, where the person chose one of the two;
+/// - `sidebar_folded`: `true` or `false`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the device store is read where the async runtime puts blocking work (CODE-07)"
+)]
+fn read(dir: &Path) -> Result<Kept, FailureKind> {
+    let bytes = match fs::read(dir.join(DEVICE_STORE)) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Kept::default()),
+        Err(error) => return Err(FailureKind::of(&error.kind())),
+    };
+    let unreadable = || FailureKind::of(&StoreFailure::Unreadable);
+    let Fields(fields) =
+        serde_json::from_slice::<Fields<Json>>(&bytes).map_err(|_| unreadable())?;
+    let mut kept = Kept::default();
+    for (name, Json(value)) in fields {
+        match (name.as_str(), value) {
+            ("installation_id", Value::String(id))
+                if (1..=64).contains(&id.len())
+                    && id.chars().all(|letter| {
+                        letter.is_ascii_alphanumeric() || letter == '_' || letter == '-'
+                    }) =>
+            {
+                kept.installation_id = Some(id);
+            }
+            ("theme", Value::String(theme)) if theme == "light" => {
+                kept.chosen.theme = Theme::Light;
+            }
+            ("theme", Value::String(theme)) if theme == "dark" => {
+                kept.chosen.theme = Theme::Dark;
+            }
+            ("sidebar_folded", Value::Bool(folded)) => kept.chosen.sidebar_folded = folded,
+            _ => return Err(unreadable()),
+        }
+    }
+    Ok(kept)
+}
+
+/// Writes `kept` as the device store in `dir`, with each field that [`read`] reads where it holds
+/// other than what no store holds: no `theme` for the system's, and no `sidebar_folded` for a
+/// sidebar that is not folded. It writes into a file beside the store, which then takes its place,
+/// so that the store is whole at any time. On macOS and Linux each directory that it makes on the
+/// way to `dir`, and the file, are the person's account's alone, as the log's are (SHELL-035), and
+/// a directory that is there already keeps its own mode.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the device store is written where the async runtime puts blocking work (CODE-07)"
+)]
+fn write(dir: &Path, kept: &Kept) -> io::Result<()> {
+    let mut store = Map::new();
+    if let Some(id) = &kept.installation_id {
+        store.insert("installation_id".to_owned(), Value::String(id.clone()));
+    }
+    match kept.chosen.theme {
+        Theme::System => {}
+        Theme::Light => {
+            store.insert("theme".to_owned(), Value::String("light".to_owned()));
+        }
+        Theme::Dark => {
+            store.insert("theme".to_owned(), Value::String("dark".to_owned()));
+        }
+    }
+    if kept.chosen.sidebar_folded {
+        store.insert("sidebar_folded".to_owned(), Value::Bool(true));
+    }
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)?;
+    let new = dir.join(format!("{DEVICE_STORE}.new"));
+    match fs::remove_file(&new) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&new)?;
+    file.write_all(Value::Object(store).to_string().as_bytes())?;
+    file.sync_all()?;
+    fs::rename(&new, dir.join(DEVICE_STORE))
+}
