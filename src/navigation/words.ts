@@ -21,5 +21,11 @@ export const say = words({
     dark: 'Dark',
     signOut: 'Sign out',
     version: (version: string) => `Version ${version}`,
+    updateReady: 'Update ready',
+    restart: 'Restart',
+    restartingToUpdate: 'Restarting to update',
+    restartToUpdate: 'Restart to update',
+    restartToUpdateTo: (version: string) => `Restart to update to version ${version}`,
+    versionReady: (version: string) => `Version ${version} is ready`,
   },
 });

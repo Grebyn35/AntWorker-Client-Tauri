@@ -1,7 +1,7 @@
 // The sidebar: the kit's, from its compiled script, written in React (ADR-0028). It is 224 pixels
 // wide, and folds to a rail of icons at a press of its collapse button, and its parts are the
 // workspace's control, the sections of items, and a footer with the person's account and an
-// action, which `sidebar-parts.tsx` writes. Which of its controls carry HeroUI's tooltip, and of
+// action, which `sidebar-parts.tsx` writes, as it writes the template's line above the footer. Which of its controls carry HeroUI's tooltip, and of
 // which words, is COMPONENTS-024's (UI-10).
 
 import {
@@ -27,6 +27,7 @@ import {
   definedOnly,
   FooterContext,
   iconOf,
+  Line,
   type SidebarButtonProps,
   SidebarContext,
   type SidebarIcon,
@@ -375,6 +376,7 @@ Sidebar.Content = part('sidebar__content');
 Sidebar.Section = Section;
 Sidebar.Item = Item;
 Sidebar.Spacer = part('sidebar__spacer');
+Sidebar.Line = Line;
 Sidebar.Footer = Footer;
 Sidebar.Account = Account;
 Sidebar.AccountLabel = AccountLabel;

@@ -285,9 +285,9 @@ export function onFrame(handler: (frame: Frame) => void): Promise<() => Promise<
 }
 
 /**
- * Calls `handler` each time the shell says that an update is ready, for as long as the window is
- * open. Resolves once the window listens.
+ * Calls `handler` each time the shell says that an update is ready (SHELL-012), until the function
+ * that the promise gives is called. Resolves once the window listens.
  */
-export async function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<void> {
-  await listen<ReadyUpdate>('update_ready', (message) => handler(message.payload));
+export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<() => Promise<void>> {
+  return stoppable(listen<ReadyUpdate>('update_ready', (message) => handler(message.payload)));
 }

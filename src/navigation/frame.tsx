@@ -6,6 +6,7 @@ import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'rea
 import { type IconName, Sidebar } from '../components';
 import { type Account, AccountMenu } from './account_menu';
 import { heldChoices, makeChoice } from './chosen';
+import { UpdateLine } from './update_line';
 import { say } from './words';
 
 /** A page of the frame, which its area gives the frame through the window's composition file. */
@@ -58,8 +59,9 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
 /**
  * The frame: the sidebar beside the column of the page that is open (NAVIGATION-003). The sidebar
  * holds the workspace's control and the collapse button at its top, the sections of the pages
- * that it is given, each section that holds one, and the account's control at its foot, with the
- * action that it is given beside it. The
+ * that it is given, each section that holds one, the line of an update that is ready
+ * (NAVIGATION-010), and the account's control at its foot, with the action that it is given beside
+ * it. The
  * column shows the open page, which is the first page of the sidebar until an entry opens another,
  * and again where the open page is given no more (NAVIGATION-004). The sidebar folds as the device
  * keeps it, and keeps each fold on the device (NAVIGATION-005). `Account` in the account menu shows
@@ -165,6 +167,7 @@ export function Frame({ pages, workspace, workspaceName, account, signOut, actio
         {...(shown === 'account' ? { 'aria-label': say.accountSidebar } : {})}
       >
         {sidebar}
+        <UpdateLine folded={shown === 'workspace' && folded} />
         <Sidebar.Footer>
           <AccountMenu
             key="account"

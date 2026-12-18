@@ -5,7 +5,8 @@
 // answers to the general refusals that UI-06 gives them; the window's logger, through which they
 // write the log; the toasts, through which they show a failure, and an action that is done, that
 // UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
-// note of what a screen couldn't read; the plain line that says an update is ready; and where a
+// note of what a screen couldn't read; the update that is ready, the restart that installs it, with
+// the toast where that fails, and the plain line that says an update is ready; and where a
 // right-click shows a menu.
 //
 // This is the area's index file (ARCH-10).
@@ -13,7 +14,7 @@
 import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
 
-export type { Answers, Choice, Chosen, SendFailure, SessionRead, Theme } from './bridge';
+export type { Answers, Choice, Chosen, ReadyUpdate, SendFailure, SessionRead, Theme } from './bridge';
 export {
   answerWith,
   choose,
@@ -33,6 +34,7 @@ export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote, type FailureNoteProps } from './failure_note';
 export { write } from './logger';
 export { Toasts, toastDone, toastFailed, toastFailure } from './toasts';
+export { installUpdate, useReadyUpdate } from './update';
 export { showUpdateLine } from './update_line';
 
 /**

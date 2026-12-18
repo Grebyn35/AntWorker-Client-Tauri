@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { screen } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
-import { Popover, Sidebar } from './index';
+import { Button, Popover, Sidebar } from './index';
 
 /** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */
 interface Held {
@@ -404,4 +404,61 @@ test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_a_sc
   draw(workspaceSidebar({ ownAction: true }));
 
   expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
+});
+
+/**
+ * A sidebar with two lines above its footer: one of an icon, its words and a button, and one of
+ * something under way, with no icon.
+ */
+function sidebarWithLines(held: Held = {}) {
+  return (
+    <Sidebar {...held}>
+      <Sidebar.Spacer />
+      <Sidebar.Line words="Reconnecting" />
+      <Sidebar.Line icon="ArrowUpCircle" words="Update ready" control={<Button size="sm">Restart</Button>} />
+      <Sidebar.Footer>
+        <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
+      </Sidebar.Footer>
+    </Sidebar>
+  );
+}
+
+/** The sidebar's lines, the one of something under way and the one of an icon. */
+function lines(): [HTMLElement, HTMLElement] {
+  const [waits, offers, ...more] = Array.from(document.querySelectorAll<HTMLElement>('.sidebar__line'));
+  if (waits === undefined || offers === undefined || more.length > 0) {
+    throw new Error('the sidebar holds no two lines');
+  }
+  return [waits, offers];
+}
+
+test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_reader_then_its_words_and_its_control', async () => {
+  const { root } = draw(sidebarWithLines());
+
+  const [waits, offers] = lines();
+  expect(Array.from(waits.children, (part) => part.textContent)).toEqual(['', 'Reconnecting']);
+  expect(within(waits).getByRole('status', { hidden: true }).closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(within(waits).queryByRole('status')).toBeNull();
+  const [icon, words, control] = Array.from(offers.children);
+  expect(offers.children).toHaveLength(3);
+  expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  expect(icon?.querySelector('svg')).not.toBeNull();
+  expect(within(offers).queryByRole('status', { hidden: true })).toBeNull();
+  expect(words?.textContent).toBe('Update ready');
+  expect(control).toBe(within(offers).getByRole('button', { name: 'Restart' }));
+  await expectAccessible(root);
+});
+
+test('components_034_on_the_rail_a_line_holds_its_spinner_or_its_icon_alone', async () => {
+  const { root } = draw(sidebarWithLines({ defaultCollapsed: true }));
+
+  const [waits, offers] = lines();
+  expect(waits.children).toHaveLength(1);
+  expect(within(waits).getByRole('status', { hidden: true })).toBeDefined();
+  expect(waits.textContent).toBe('');
+  expect(offers.children).toHaveLength(1);
+  expect(offers.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+  expect(offers.textContent).toBe('');
+  expect(within(offers).queryByRole('button')).toBeNull();
+  await expectAccessible(root);
 });

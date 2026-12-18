@@ -1,10 +1,12 @@
-// The sidebar's footer, with the person's account and an action, such as the bell, and what the
-// sidebar's parts share: their icons, their folding and their buttons' properties (ADR-0028).
+// The sidebar's footer, with the person's account and an action, such as the bell, the line above
+// it, and what the sidebar's parts share: their icons, their folding and their buttons' properties
+// (ADR-0028).
 
 import { Avatar, Badge } from '@heroui/react';
 import {
   type ButtonHTMLAttributes,
   createContext,
+  type HTMLAttributes,
   type Key,
   type MouseEventHandler,
   type ReactElement,
@@ -15,6 +17,7 @@ import {
 } from 'react';
 import { cn } from './cn';
 import { type IconName, Icons } from './icons';
+import { Spinner } from './spinner';
 import { WithTooltip } from './with-tooltip';
 
 /** An icon of the sidebar: the name of one of `Icons`, or an element. */
@@ -240,5 +243,44 @@ export function Action({
         {children ?? <ActionLabel {...definedOnly({ icon, count, color })} />}
       </button>
     </WithTooltip>
+  );
+}
+
+/** What the sidebar's line takes: its icon, its words, and the control after them. */
+export interface SidebarLineProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+  /** The icon before its words: without one, the line shows the spinner, of something under way. */
+  readonly icon?: SidebarIcon;
+  readonly words: ReactNode;
+  /** The control after its words, such as a small button. */
+  readonly control?: ReactNode;
+}
+
+/**
+ * The line at the sidebar's foot, above its footer: the spinner, where it is given no icon, or else
+ * its icon, each hidden from a screen reader, then its words, and the control that it is given. On
+ * the rail it holds its spinner or its icon alone (COMPONENTS-034).
+ */
+export function Line({ icon, words, control, className, ...props }: SidebarLineProps) {
+  const { collapsed } = use(SidebarContext);
+  return (
+    <div
+      {...props}
+      className={cn('sidebar__line', className)}
+      data-icon={icon === undefined ? undefined : 'true'}
+    >
+      {icon === undefined ? (
+        <Spinner aria-hidden size="sm" />
+      ) : (
+        <span className="sidebar__icon sidebar__line-icon" aria-hidden={true}>
+          {iconOf(icon)}
+        </span>
+      )}
+      {collapsed ? null : (
+        <>
+          <span className="sidebar__line-words">{words}</span>
+          {control}
+        </>
+      )}
+    </div>
   );
 }

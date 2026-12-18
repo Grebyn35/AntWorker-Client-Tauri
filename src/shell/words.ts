@@ -2,8 +2,9 @@
 // the line of a failure in a dialog and of the buttons that copy, which are those of
 // `Dlg-12-Failures-and-answers.dc.html` and UI-05's, of the note of what a screen couldn't read,
 // which are those of `Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html` and
-// `Screen-02-Start-up.dc.html`, and the owner's line of a control that is no button and that has
-// to wait (UI-06). The plain line that says an update is ready has its words in its own code
+// `Screen-02-Start-up.dc.html`, the owner's line of a control that is no button and that has to
+// wait (UI-06), and the toast of an update that couldn't be installed, which are those of
+// `Desk-04-Update.dc.html`. The plain line that says an update is ready has its words in its own code
 // (UI-02).
 
 import { words } from '../components';
@@ -28,5 +29,8 @@ export const say = words({
     checkConnectionToLoad: 'Check your connection, then try again.',
     tryAgainAlone: 'Try again.',
     tryAgainButton: 'Try again',
+    couldntInstall: "Couldn't install the update",
+    stillOnVersion: (version: string) =>
+      `The app is still on version ${version}. Press Restart to try again.`,
   },
 });

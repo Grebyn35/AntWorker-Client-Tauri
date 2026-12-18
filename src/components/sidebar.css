@@ -1,6 +1,7 @@
 /* The sidebar, from the kit's stylesheet: 224 pixels wide, or a rail of 52 once it is folded, with
    the highlight that glides between its rows, its footer, and the count of its action, which pops
-   in when it first appears (ADR-0028). */
+   in when it first appears (ADR-0028), and the template's line above the footer, from the lines
+   that `Desk-04-Update.dc.html` and `Nav-03-Sidebar.dc.html` draw there. */
 @layer components.look {
   .sidebar {
     --sidebar-width: 224px;
@@ -251,6 +252,43 @@
     line-height: 16px;
     font-variant-numeric: tabular-nums;
     color: var(--ink-2);
+  }
+  .sidebar__line {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 36px;
+    margin: 0 8px;
+    padding: 0 8px;
+    font-size: 13px;
+    line-height: 18px;
+    letter-spacing: 0;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .sidebar__line[data-icon="true"] {
+    gap: 6px;
+    padding: 0 2px 0 8px;
+    color: var(--ink);
+  }
+  .sidebar__line-icon {
+    color: var(--ink-2);
+  }
+  .sidebar__line-words {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar__line[data-icon="true"] .sidebar__line-words {
+    font-weight: 500;
+  }
+  .sidebar[data-collapsed="true"] .sidebar__line {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
   }
   .sidebar__footer {
     display: flex;
