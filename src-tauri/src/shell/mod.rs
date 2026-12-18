@@ -198,6 +198,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
         .invoke_handler(tauri::generate_handler![
             clipboard::copy,
             clipboard::copy_secret,
+            device_store::choose,
             device_store::chosen,
             window_line::log,
             pages::open_terms,
@@ -205,6 +206,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             sender::send,
             update::restart_to_update,
             update::update_status,
+            update::version,
         ])
         .setup(move |app, api| {
             let telemetry = Arc::new(Telemetry::new(Resource {

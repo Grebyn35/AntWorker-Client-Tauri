@@ -10,6 +10,7 @@ use tauri_build::{Attributes, InlinedPlugin};
 const SHELL_COMMANDS: &[&str] = &[
     "copy",
     "copy_secret",
+    "choose",
     "chosen",
     "log",
     "open_terms",
@@ -17,6 +18,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "send",
     "restart_to_update",
     "update_status",
+    "version",
 ];
 
 /// The commands of the `startup` area, each of which gets a permission of its own (SEC-04).

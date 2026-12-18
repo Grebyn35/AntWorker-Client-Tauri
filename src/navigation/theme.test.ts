@@ -65,6 +65,32 @@ test(
 );
 
 test(
+  'navigation_001_the_window_holds_what_the_shell_answered_or_nothing_chosen_where_the_ask_fails',
+  IMPORT_BOUND,
+  async () => {
+    for (const [kept, refused] of [
+      [{ theme: 'dark', sidebar_folded: true }, false],
+      [{ theme: 'light', sidebar_folded: false }, false],
+      [{ theme: 'dark', sidebar_folded: true }, true],
+    ] as const) {
+      const shell = shellOfTheWindow(read());
+      shell.answer('chosen', () => kept);
+      if (refused) {
+        shell.refuse('plugin:shell|chosen');
+      }
+
+      await startTheWindow();
+
+      await screen.findByRole('heading', { name: 'Sign in' });
+      const { heldChoices } = await import('./chosen');
+      expect(heldChoices()).toEqual(refused ? { theme: 'system', sidebar_folded: false } : kept);
+      await startListens(shell);
+      removeStandInShell();
+    }
+  },
+);
+
+test(
   'navigation_002_the_window_shows_the_light_or_the_dark_theme_that_the_device_keeps_whatever_the_system_says',
   IMPORT_BOUND,
   async () => {

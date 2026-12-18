@@ -43,7 +43,7 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 Each spec is linked from here in the change that writes it (DOC-08).
 
 - [components](components.md): the components that the screens are built from, and the functions for dates and times and for words.
-- [navigation](navigation.md): the theme that the window shows on every screen, which the person chose on this device, or the system's light or dark.
+- [navigation](navigation.md): the theme that the window shows on every screen, which the person chose on this device, or the system's light or dark, and the window's frame, with the pages that the window's composition file gives it: the sidebar, the page that is open, the folded sidebar, the account menu and the Account sidebar.
 - [shell](shell.md): what the app does on the device that belongs to no screen.
 - [sign_in](sign_in.md): signing in with a password, and the two-step code of an account with an authenticator app, the steps that an account owes before the app, Verify your email, Set up authenticator and Accept terms, and Confirm it's you, which proves who the person is where the API asks for a fresh proof.
 - [startup](startup.md): the start of the window, the capabilities and the session that it reads, the answers to the general refusals that UI-06 gives the area, the refresh of the session's tokens before their access token expires, the answer to whether the person consents to the sending of their telemetry, and the stream, with the frames that an area asks for. It covers, too, the session, or none, that an area's answer gives the window, the reads again that an area asks for, and which screen the window's composition file shows by the session.

@@ -1,20 +1,22 @@
 // The `shell` area's part of the window: the bridge, through which the other areas send the
-// operations of the contract, ask for the session and what the person chose on this device, and
-// take the shell's messages, and through which the window's composition file asks for the device's
-// region and gives the areas' answers to the general refusals that UI-06 gives them; the window's
-// logger, through which they write the log; the toasts, through which they show a failure, and an
-// action that is done, that UI-05 gives a toast, the line of a failure in a dialog, the button that
-// copies a value, and the note of what a screen couldn't read; the plain line that says an update
-// is ready; and where a right-click shows a menu.
+// operations of the contract, ask for the session, for what the person chose on this device, which
+// they change through it too, and for the version that runs, and take the shell's messages, and
+// through which the window's composition file asks for the device's region and gives the areas'
+// answers to the general refusals that UI-06 gives them; the window's logger, through which they
+// write the log; the toasts, through which they show a failure, and an action that is done, that
+// UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
+// note of what a screen couldn't read; the plain line that says an update is ready; and where a
+// right-click shows a menu.
 //
 // This is the area's index file (ARCH-10).
 
 import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
 
-export type { Answers, Chosen, SendFailure, SessionRead, Theme } from './bridge';
+export type { Answers, Choice, Chosen, SendFailure, SessionRead, Theme } from './bridge';
 export {
   answerWith,
+  choose,
   chosen,
   onFeatureDisabled,
   onFrame,
@@ -22,6 +24,7 @@ export {
   onStepOwed,
   openTerms,
   region,
+  runningVersion,
   send,
   session,
 } from './bridge';

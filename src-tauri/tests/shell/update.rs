@@ -1,5 +1,5 @@
 //! The updates: when the shell asks for a newer version, what makes one ready, what a failure
-//! shows, and what a restart installs.
+//! shows, and what a restart installs, and the version that runs, which the window reads.
 
 use std::time::Duration;
 
@@ -414,5 +414,15 @@ fn shell_014_an_install_that_fails_leaves_the_app_running_and_the_update_ready()
     assert_eq!(
         started.command("update_status", json!({})),
         Ok(json!({ "version": NEWER_VERSION }))
+    );
+}
+
+#[test]
+fn shell_075_the_window_reads_the_version_that_runs_which_is_the_package_s() {
+    let started = start(Start::default());
+
+    assert_eq!(
+        started.command("version", json!({})),
+        Ok(json!(env!("CARGO_PKG_VERSION")))
     );
 }

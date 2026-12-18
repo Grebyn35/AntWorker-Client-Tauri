@@ -1,0 +1,42 @@
+// What the person chose on this device, as the window holds it: what the shell answered as the
+// window started (NAVIGATION-001), and each choice that the frame made since, which the shell keeps
+// in the device store (SHELL-074).
+
+import { type Choice, type Chosen, choose, write } from '../shell';
+import { showTheme } from './theme';
+
+/** What the window holds where the shell answered nothing: the system's theme, and a sidebar that is not folded. */
+const NOTHING_CHOSEN: Chosen = { theme: 'system', sidebar_folded: false };
+
+/** What the person chose, as the window holds it. */
+let held: Chosen = NOTHING_CHOSEN;
+
+/**
+ * Holds `kept`, what the shell answered that the person chose on this device, or nothing chosen
+ * where it is `null`, and shows its theme on `page` (NAVIGATION-002).
+ */
+export function showChosen(page: Window, kept: Chosen | null): void {
+  held = kept ?? NOTHING_CHOSEN;
+  showTheme(page, held.theme);
+}
+
+/** What the person chose on this device, as the window holds it. */
+export function heldChoices(): Chosen {
+  return held;
+}
+
+/**
+ * Holds `choice` in place of what the person chose before of its kind, shows its theme on `page`
+ * where it is one, and asks the shell to keep it in the device store (SHELL-074). Where the ask
+ * fails, the log gets the line `choose.unanswered`, at `error`, and the window holds the choice all
+ * the same.
+ */
+export function makeChoice(page: Window, choice: Choice): void {
+  if ('theme' in choice) {
+    held = { ...held, theme: choice.theme };
+    showTheme(page, choice.theme);
+  } else {
+    held = { ...held, sidebar_folded: choice.sidebar_folded };
+  }
+  choose(choice).catch(() => write('error', 'choose.unanswered', {}));
+}

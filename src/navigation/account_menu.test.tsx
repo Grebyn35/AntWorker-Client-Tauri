@@ -1,0 +1,295 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectAccessible, tooltip } from '../../tests/window/page';
+import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
+import { type IconName, Sidebar } from '../components';
+import { showChosen } from './chosen';
+import { Frame, type Page } from './frame';
+
+beforeEach(() => {
+  giveSystemTheme(window, false);
+  showChosen(window, null);
+});
+afterEach(undrawAndRemoveStandInShell);
+
+/** A page whose entry shows `icon` and `words`, and which draws its title, `words`. */
+function page(key: string, icon: IconName, words: string): Page {
+  return { key, icon, words, page: <h1>{words}</h1> };
+}
+
+/** The frame of the workspace Acme and the account of Olivia Owner, which signs out by `signOut`. */
+function frame(signOut: () => Promise<void> = () => Promise.resolve()) {
+  return (
+    <Frame
+      pages={{
+        own: [],
+        workspace: [page('members', 'Group', 'Members'), page('files', 'Folder', 'Files')],
+        everyWorkspace: [],
+        account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
+      }}
+      workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
+      workspaceName="Acme"
+      account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
+      signOut={signOut}
+    />
+  );
+}
+
+/** A stand-in for the shell that answers the version, `1.4.2`, and keeps each choice. */
+function shellOfTheFrame(): StandInShell {
+  const shell = shellTakingLines();
+  shell.answer('version', () => '1.4.2');
+  shell.answer('choose', () => null);
+  return shell;
+}
+
+/** The account's control. */
+function accountControl(): HTMLElement {
+  return screen.getByRole('button', { name: 'Olivia Owner, account menu' });
+}
+
+/** Opens the account menu with a press of the account's control, and gives it. */
+async function openMenu(): Promise<HTMLElement> {
+  await userEvent.click(accountControl());
+  return screen.findByRole('dialog', { name: 'Olivia Owner, account menu' });
+}
+
+/**
+ * Fails unless `button` shows the spinner and takes no press, where `working`, and shows none and
+ * takes a press otherwise.
+ */
+function expectWorking(button: HTMLElement, working: boolean): void {
+  expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
+  expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
+}
+
+/** The theme that the page shows. */
+function shown(): string | undefined {
+  return document.documentElement.dataset.theme;
+}
+
+test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_theme_sign_out_and_the_version', async () => {
+  const shell = shellOfTheFrame();
+  const { root } = draw(frame());
+  await shell.sentTimes('version', 1);
+  const control = accountControl();
+  expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(control.getAttribute('aria-expanded')).toBe('false');
+
+  const menu = await openMenu();
+  expect(control.getAttribute('aria-expanded')).toBe('true');
+
+  expect(within(menu).getByText('Olivia Owner')).toBeTruthy();
+  expect(within(menu).getByText('owner@example.com')).toBeTruthy();
+  const account = within(menu).getByRole('button', { name: 'Account' });
+  const theme = within(menu).getByRole('group', { name: 'Theme' });
+  const signOut = within(menu).getByRole('button', { name: 'Sign out' });
+  const version = within(menu).getByText('Version 1.4.2');
+  expect(
+    within(theme)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent),
+  ).toEqual(['System', 'Light', 'Dark']);
+  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('System');
+  expect(version.closest('button')).toBeNull();
+  const order = [account, theme, signOut, version];
+  for (const [index, element] of order.slice(1).entries()) {
+    const before = order[index] as HTMLElement;
+    expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  await waitFor(() => expect(document.activeElement).toBe(account));
+  await expectAccessible(root.ownerDocument.body);
+
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(accountControl());
+  expect(accountControl().getAttribute('aria-expanded')).toBe('false');
+  expect(shell.inputsOf('version')).toHaveLength(1);
+});
+
+test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {
+  const shell = shellOfTheFrame();
+  shell.refuse('plugin:shell|version');
+  draw(frame());
+
+  const menu = await openMenu();
+
+  await waitFor(() =>
+    expect(shell.inputsOf('log')).toContainEqual({
+      line: { level: 'error', event: 'version.unanswered', values: {} },
+    }),
+  );
+  expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  expect(within(menu).queryByText(/^Version/)).toBeNull();
+});
+
+test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_tooltip', async () => {
+  shellOfTheFrame();
+  showChosen(window, { theme: 'system', sidebar_folded: true });
+  draw(frame());
+
+  accountControl().focus();
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+
+  expect(document.activeElement).toBe(accountControl());
+  await waitFor(() => expect(tooltip()).toBe('Olivia Owner'));
+});
+
+test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the_device', async () => {
+  const shell = shellOfTheFrame();
+  giveSystemTheme(window, true);
+  showChosen(window, null);
+  draw(frame());
+  expect(shown()).toBe('dark');
+  const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
+
+  await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
+  expect(shown()).toBe('light');
+  act(() => changeSystemTheme(false));
+  act(() => changeSystemTheme(true));
+  expect(shown()).toBe('light');
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(shown()).toBe('dark');
+  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(shown()).toBe('light');
+  await userEvent.keyboard('{ArrowRight}');
+  expect(shown()).toBe('dark');
+
+  await userEvent.click(within(theme).getByRole('tab', { name: 'System' }));
+  expect(shown()).toBe('dark');
+  act(() => changeSystemTheme(false));
+  expect(shown()).toBe('light');
+  expect(shell.inputsOf('choose')).toEqual([
+    { choice: { theme: 'light' } },
+    { choice: { theme: 'dark' } },
+    { choice: { theme: 'light' } },
+    { choice: { theme: 'dark' } },
+    { choice: { theme: 'system' } },
+  ]);
+});
+
+test('navigation_007_the_menu_shows_the_theme_that_the_window_holds', async () => {
+  shellOfTheFrame();
+  showChosen(window, { theme: 'dark', sidebar_folded: false });
+  draw(frame());
+
+  const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
+  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+  await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
+  await userEvent.keyboard('{Escape}');
+
+  draw(frame());
+  const drawnAgain = within(await openMenu()).getByRole('group', { name: 'Theme' });
+  expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Light');
+});
+
+test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_shows_and_holds_it_and_the_log_says_so', async () => {
+  const shell = shellOfTheFrame();
+  shell.refuse('plugin:shell|choose');
+  draw(frame());
+
+  const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
+  await userEvent.click(within(theme).getByRole('tab', { name: 'Dark' }));
+
+  expect(shown()).toBe('dark');
+  await waitFor(() =>
+    expect(shell.inputsOf('log')).toContainEqual({
+      line: { level: 'error', event: 'choose.unanswered', values: {} },
+    }),
+  );
+  await userEvent.keyboard('{Escape}');
+  draw(frame());
+  const drawnAgain = within(await openMenu()).getByRole('group', { name: 'Theme' });
+  expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+});
+
+test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended', async () => {
+  shellOfTheFrame();
+  let ended: () => void = () => undefined;
+  const signOut = vi.fn(() => new Promise<void>((settled) => (ended = settled)));
+  draw(frame(signOut));
+  const menu = await openMenu();
+  const button = within(menu).getByRole('button', { name: 'Sign out' });
+
+  await userEvent.click(button);
+  await userEvent.click(button);
+
+  expect(signOut).toHaveBeenCalledTimes(1);
+  expectWorking(button, true);
+  await act(async () => ended());
+  expectWorking(button, false);
+  await userEvent.click(button);
+  expect(signOut).toHaveBeenCalledTimes(2);
+});
+
+test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async () => {
+  shellOfTheFrame();
+  let failed: (why: unknown) => void = () => undefined;
+  const signOut = vi.fn(() => new Promise<void>((_, rejected) => (failed = rejected)));
+  draw(frame(signOut));
+  const button = within(await openMenu()).getByRole('button', { name: 'Sign out' });
+
+  await userEvent.click(button);
+  expectWorking(button, true);
+  await act(async () => failed(new Error('not signed out')));
+
+  expectWorking(button, false);
+});
+
+test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolded_with_focus_back_on_the_control', async () => {
+  shellOfTheFrame();
+  showChosen(window, { theme: 'system', sidebar_folded: true });
+  const { root } = draw(frame());
+
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
+  expect(within(sidebar).getByRole('button', { name: 'Back to Acme' })).toBeTruthy();
+  const account = within(sidebar).getByRole('navigation', { name: 'Account' });
+  expect(
+    within(account)
+      .getAllByRole('button')
+      .map((entry) => entry.textContent),
+  ).toEqual(['Profile', 'Security']);
+  expect(within(account).getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page');
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(within(sidebar).queryByRole('button', { name: /sidebar$/ })).toBeNull();
+  expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
+  expect(sidebar.getAttribute('data-collapsed')).toBe('false');
+  expect(document.activeElement).toBe(accountControl());
+  await expectAccessible(root);
+});
+
+test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_kept_with_focus_on_its_entry', async () => {
+  const shell = shellOfTheFrame();
+  showChosen(window, { theme: 'system', sidebar_folded: true });
+  draw(frame());
+  await userEvent.click(screen.getByRole('button', { name: 'Files' }));
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+  expect(document.activeElement).toBe(within(sidebar).getByRole('button', { name: 'Security' }));
+
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Acme' }));
+
+  const workspace = screen.getByRole('complementary', { name: 'Sidebar' });
+  const files = within(workspace).getByRole('button', { name: 'Files' });
+  expect(files.getAttribute('aria-current')).toBe('page');
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Files');
+  expect(workspace.getAttribute('data-collapsed')).toBe('true');
+  expect(document.activeElement).toBe(files);
+  expect(shell.inputsOf('choose')).toEqual([]);
+
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const again = screen.getByRole('navigation', { name: 'Account' });
+  expect(within(again).getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page');
+});

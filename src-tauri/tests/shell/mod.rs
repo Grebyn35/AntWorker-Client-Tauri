@@ -3,6 +3,7 @@
 mod address;
 mod answers;
 mod bounds;
+mod choices;
 mod clipboard;
 mod consent;
 mod content_type;

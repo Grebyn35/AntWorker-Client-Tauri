@@ -72,6 +72,23 @@ export function chosen(): Promise<Chosen> {
   return invoke<Chosen>('plugin:shell|chosen');
 }
 
+/** One choice that the person makes on this device: the theme, or whether the sidebar is folded. */
+export type Choice = { readonly theme: Theme } | { readonly sidebar_folded: boolean };
+
+/**
+ * Asks the shell to keep `choice` in the device store, in place of what the person chose before of
+ * its kind (SHELL-074). Where the store can't be written, the shell holds the choice while it
+ * runs, and its log says so.
+ */
+export function choose(choice: Choice): Promise<void> {
+  return invoke<void>('plugin:shell|choose', { choice });
+}
+
+/** Asks the shell for the version of the app that runs, such as `1.4.2` (SHELL-075). */
+export function runningVersion(): Promise<string> {
+  return invoke<string>('plugin:shell|version');
+}
+
 /** A field error of a refusal: the JSON Pointer of the field that the API refused, and why. */
 interface FieldError {
   readonly field: string;

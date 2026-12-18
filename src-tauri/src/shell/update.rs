@@ -1,5 +1,5 @@
 //! The updates: when the app asks for a newer version, what it does with one, and how the
-//! person's restart installs it (ADR-0004).
+//! person's restart installs it (ADR-0004), and the version that runs, which the window reads.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -160,6 +160,13 @@ async fn check<R: Runtime>(app: &AppHandle<R>, updater: &Updater) {
         let kind = FailureKind::of(&error);
         log.error("update.ready_not_told", &[("kind", kind.name())]);
     }
+}
+
+/// The version of the app that runs, as the build's settings give it, which the account menu
+/// shows (SHELL-075).
+#[tauri::command]
+pub fn version<R: Runtime>(app: AppHandle<R>) -> String {
+    app.package_info().version.to_string()
 }
 
 /// The update that is ready to install, or none.

@@ -6,7 +6,7 @@
 import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
-import { showTheme } from './navigation';
+import { showChosen } from './navigation';
 import { answerWith, type Chosen, chosen, region, showUpdateLine, start, Toasts, write } from './shell';
 import {
   AcceptTerms,
@@ -61,11 +61,11 @@ function Screens(): ReactNode {
 }
 
 /**
- * Draws the window, whose dates and times follow `answer`, the device's region, in the theme of
- * `kept`, what the person chose on this device, or the system's where it is `null`.
+ * Draws the window, whose dates and times follow `answer`, the device's region, and which holds
+ * `kept`, what the person chose on this device, or nothing chosen where it is `null`, in its theme.
  */
 const drawn = (answer: string | null, kept: Chosen | null): void => {
-  showTheme(window, kept?.theme ?? 'system');
+  showChosen(window, kept);
   followRegion(answer);
   createRoot(screens).render(
     createElement(

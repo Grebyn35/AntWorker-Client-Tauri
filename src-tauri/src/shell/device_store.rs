@@ -1,13 +1,14 @@
 //! The device store: the one file in which the shell keeps the installation's ID, which the sender
 //! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device,
-//! which the window reads through the command `chosen` (SHELL-073).
+//! which the window reads through the command `chosen` (SHELL-073) and changes through the command
+//! `choose` (SHELL-074).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::OnceCell;
@@ -30,7 +31,7 @@ enum StoreFailure {
 }
 
 /// The theme that the person chose on this device: the system's light or dark, or one of the two.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
     /// The system's light or dark, which the store keeps as no `theme`.
@@ -49,6 +50,18 @@ pub struct Chosen {
     pub theme: Theme,
     /// Whether the sidebar is folded to its rail.
     pub sidebar_folded: bool,
+}
+
+/// One choice that the person made on this device, as the command `choose` takes it (SEC-09): an
+/// object of one field, `theme`, of `system`, `light` or `dark`, or `sidebar_folded`, of `true` or
+/// `false`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Choice {
+    /// The theme.
+    Theme(Theme),
+    /// Whether the sidebar is folded to its rail.
+    SidebarFolded(bool),
 }
 
 /// What the device store keeps.
@@ -106,6 +119,19 @@ impl DeviceStore {
     /// What the person chose on this device, as the store keeps it (SHELL-073).
     pub async fn chosen(&self, log: &Arc<Log>) -> Chosen {
         self.kept(log).await.lock().held().chosen
+    }
+
+    /// Keeps `choice` in place of what the person chose before of its kind, and writes the store
+    /// with it (SHELL-074). Each failure of the store is a line of `log`.
+    pub async fn choose(self: &Arc<Self>, log: &Arc<Log>, choice: Choice) {
+        {
+            let mut kept = self.kept(log).await.lock().held();
+            match choice {
+                Choice::Theme(theme) => kept.chosen.theme = theme,
+                Choice::SidebarFolded(folded) => kept.chosen.sidebar_folded = folded,
+            }
+        }
+        self.write(log).await;
     }
 
     /// What the store keeps, which it reads the first time that it is asked.
@@ -168,6 +194,14 @@ impl DeviceStore {
 pub async fn chosen<R: Runtime>(app: AppHandle<R>) -> Chosen {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     app.state::<Arc<DeviceStore>>().chosen(&log).await
+}
+
+/// Keeps `choice`, which the person made on this device, in the device store (SHELL-074).
+#[tauri::command]
+pub async fn choose<R: Runtime>(app: AppHandle<R>, choice: Choice) {
+    let log = Arc::clone(app.state::<Arc<Log>>().inner());
+    let store = Arc::clone(app.state::<Arc<DeviceStore>>().inner());
+    store.choose(&log, choice).await;
 }
 
 /// Gives `log` the line of a failure of the store: what failed, `read` or `write`, and its kind.

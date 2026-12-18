@@ -1,0 +1,25 @@
+// The `navigation` area's words (UI-03): those of `Nav-03-Sidebar.dc.html`, `Nav-04-Menus.dc.html`
+// and `Desk-04-Update.dc.html`, as the spec's Boards say.
+
+import { words } from '../components';
+
+/** The area's words. */
+export const say = words({
+  en: {
+    ownPages: "The fork's own pages",
+    workspace: 'Workspace',
+    thisWorkspace: 'This workspace',
+    superadmin: 'Superadmin',
+    everyWorkspace: 'Every workspace',
+    accountMenu: (name: string) => `${name}, account menu`,
+    account: 'Account',
+    accountSidebar: 'Account sidebar',
+    backTo: (workspace: string) => `Back to ${workspace}`,
+    theme: 'Theme',
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+    signOut: 'Sign out',
+    version: (version: string) => `Version ${version}`,
+  },
+});
