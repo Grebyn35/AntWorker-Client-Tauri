@@ -73,8 +73,8 @@ async function twoWaiting(proofs: Reply[]) {
 /**
  * Shows the dialog as `proofAsked` does, whose proofs wait, sends the proof, and ends the session
  * while it is under way, which closes the dialog (SIGN_IN-031). Then signs in again, and has a
- * request of {@link OTHERS} refused for a fresh proof, which opens the dialog again: gives how that
- * request ends, beside what `proofAsked` gives.
+ * request of {@link OTHERS} refused for a fresh proof, which opens the dialog again: gives what
+ * `proofAsked` gives, with how that request ends as `outcome`, in the place of the first one's.
  */
 async function reopenedWithTheProofUnderWay() {
   const drawn = await proofAsked([{ kind: 'waits' }]);
@@ -135,16 +135,22 @@ test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_sa
 });
 
 test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_opens_with_its_field_and_its_buttons_and_focus_on_the_password', async () => {
-  const { shell, outcome } = await reopenedWithTheProofUnderWay();
+  await reopenedWithTheProofUnderWay();
 
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
   expect(passwordOf().disabled).toBe(false);
   expect(continueButton().getAttribute('aria-disabled')).not.toBe('true');
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
+});
+
+test('sign_in_030_cancel_in_a_dialog_opened_after_one_closed_with_its_proof_under_way_ends_the_request_that_waited_for_it', async () => {
+  const { outcome } = await reopenedWithTheProofUnderWay();
+
   await userEvent.click(cancelButton());
+
   await waitFor(() => expect(outcome.ended).toBe(true));
   expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
-  expect(shell.requestsOf(PROVE)).toHaveLength(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('sign_in_024_continue_sends_the_password_as_it_was_typed', async () => {

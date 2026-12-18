@@ -56,9 +56,10 @@ fn shell_011_an_app_of_which_the_device_cant_tell_whether_an_installer_put_it_th
 
 /// Asserts that `started` asks for no update and waits for no later check, and that its log says
 /// so in one line, at the level of an error: the log holds no other once a line that the window
-/// sent after it is there. The shell decides whether to ask before the app is built, and the line
-/// that says why it asks for none is written by an arm that starts nothing (`update::watch`), so a
-/// read after the line comes after the decision.
+/// sent after it is there. The shell decides whether to ask in the app's setup, which the tests'
+/// `start` runs before it gives the test the app, and the line that says why it asks for none is
+/// written by an arm that starts nothing (`update::watch`), so a read after the line comes after
+/// the decision.
 fn assert_asks_for_none_and_says_so_once(started: &Started) {
     started.wait_for_line("update.unavailable");
 

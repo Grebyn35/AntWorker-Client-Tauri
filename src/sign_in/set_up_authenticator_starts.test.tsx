@@ -170,7 +170,7 @@ test('sign_in_043_no_answer_and_an_answered_failure_of_the_start_show_the_note_w
 });
 
 test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {
-  const { shell, root } = await setupShown([PROOF, setupStarted]);
+  const { root } = await setupShown([PROOF, setupStarted]);
 
   await dialogShown();
   await userEvent.click(cancelButton());
@@ -180,7 +180,16 @@ test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_
   expectStartAgainInPlace(line);
   expect(screen.queryByRole('alert')).toBeNull();
   await expectAccessible(root);
+});
+
+test('sign_in_042_start_again_after_a_start_given_up_in_confirm_it_s_you_sends_the_start_and_shows_the_setup', async () => {
+  const { shell } = await setupShown([PROOF, setupStarted]);
+  await dialogShown();
+  await userEvent.click(cancelButton());
+  await screen.findByText(GAVE_UP);
+
   await userEvent.click(startAgainButton());
+
   expect(await screen.findByText(SCAN_LINE)).toBeDefined();
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
 });

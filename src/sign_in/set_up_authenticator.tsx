@@ -57,7 +57,10 @@ const grouped = (secret: string): string => secret.match(/.{1,4}/gu)?.join(' ') 
 interface SetUpAuthenticatorProps {
   /** Whether the account of the session that the window holds owes the setup, and not the proof of its email address (STARTUP-025). */
   readonly owed: boolean;
-  /** What shows where the account owes no setup and no codes show, such as Accept terms. */
+  /**
+   * What shows where `owed` doesn't hold and no codes show, such as Verify your email, where the
+   * account owes the proof of its address, and Accept terms (STARTUP-025).
+   */
   readonly next?: ReactNode;
 }
 

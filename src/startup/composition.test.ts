@@ -87,6 +87,9 @@ test(
   'startup_025_the_window_shows_no_verify_your_email_where_email_is_off_or_the_session_names_no_address',
   IMPORT_BOUND,
   async () => {
+    // The second session owes the proof and names no address, which breaks what the copy says of
+    // `email_to_verify` (the `startup` Design, Which screen shows): the copy documents no such answer
+    // (TEST-04), and the stand-in for the shell, which reads the schema, takes it.
     for (const [session, given, reads] of [
       [owingTheProof.session, emailOff, 2],
       [{ ...owingTheProof.session, email_to_verify: null }, capabilities, 1],

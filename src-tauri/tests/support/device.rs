@@ -104,8 +104,8 @@ pub struct TestDevice {
 #[derive(Default)]
 struct State {
     printed: Vec<String>,
-    /// Each wait that the shell began, in the order in which it began: its length, and what ends
-    /// it, which is closed where the shell has dropped the wait.
+    /// Each wait that the shell began and that no test has passed, in the order in which it began:
+    /// its length, and what ends it, which is closed where the shell has dropped the wait.
     waits: Vec<(Duration, oneshot::Sender<()>)>,
     /// The length of each wait that the shell began, in the order in which it began.
     begun: Vec<Duration>,

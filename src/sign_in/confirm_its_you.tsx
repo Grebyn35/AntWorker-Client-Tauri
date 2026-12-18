@@ -230,7 +230,6 @@ function Proof({ working, onWorking }: ProofProps) {
               onCode={proof.setCode}
               wrong={proof.refused.code}
               isDisabled={working || until !== null}
-              working={working}
               fieldRef={proof.codeField}
               onSwitch={proof.switchTo}
             />
@@ -353,9 +352,11 @@ interface CodeFieldProps {
   readonly onCode: (code: string) => void;
   /** Whether the API refused the code. */
   readonly wrong: boolean;
+  /**
+   * Whether the field and the link wait: while the dialog's request is under way, and while
+   * `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
+   */
   readonly isDisabled: boolean;
-  /** Whether the dialog's request is under way, while which the link waits. */
-  readonly working: boolean;
   readonly fieldRef: Ref<HTMLInputElement>;
   readonly onSwitch: (kind: 'app' | 'recovery') => void;
 }
@@ -364,7 +365,7 @@ interface CodeFieldProps {
  * The code boxes of the authenticator app's code, or the field of a recovery code, with the link
  * that shows the other (SIGN_IN-026), and the line of a code that the API refused (SIGN_IN-027).
  */
-function CodeField({ kind, code, onCode, wrong, isDisabled, working, fieldRef, onSwitch }: CodeFieldProps) {
+function CodeField({ kind, code, onCode, wrong, isDisabled, fieldRef, onSwitch }: CodeFieldProps) {
   const labelId = useId();
   const errorId = useId();
   return (
@@ -413,7 +414,7 @@ function CodeField({ kind, code, onCode, wrong, isDisabled, working, fieldRef, o
         />
       )}
       <div>
-        <Link isDisabled={working} onPress={() => onSwitch(kind === 'app' ? 'recovery' : 'app')}>
+        <Link isDisabled={isDisabled} onPress={() => onSwitch(kind === 'app' ? 'recovery' : 'app')}>
           {kind === 'app' ? say.useRecoveryCode : say.useApp}
         </Link>
       </div>
