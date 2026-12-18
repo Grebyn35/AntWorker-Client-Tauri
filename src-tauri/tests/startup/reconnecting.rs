@@ -8,7 +8,7 @@ use test_support::{Events, Reply};
 
 use crate::support::{
     CURRENT, OPEN, Started, ask_for_session, next_message, opened_stream, opens, refused, seconds,
-    session, signed_in, signed_out, started, wait_until_kept,
+    session, signed_in, signed_out, signed_out_and_in_during_an_open, started, wait_until_kept,
 };
 
 /// A stream that has ended once it sent `stream.opened`.
@@ -161,6 +161,19 @@ fn startup_031_a_time_with_no_tokens_ends_the_reconnection() {
     signed_out(&started);
 
     assert_eq!(next_message(&told, "reconnecting"), json!(false));
+    assert_eq!(asked(&started), json!(false));
+}
+
+#[test]
+fn startup_031_new_tokens_after_a_time_with_none_end_the_reconnection() {
+    let started = signed_out_and_in_during_an_open(refused(503, "realtime.unavailable"));
+    let told = started.messages("reconnecting");
+    assert_eq!(asked(&started), json!(true));
+
+    started.api.release();
+
+    assert_eq!(next_message(&told, "reconnecting"), json!(false));
+    assert_eq!(opens(&started, 3)[2].0.as_deref(), Some("Bearer A2"));
     assert_eq!(asked(&started), json!(false));
 }
 

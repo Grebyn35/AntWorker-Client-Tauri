@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, tooltip } from '../../tests/window/page';
+import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import { type IconName, Sidebar } from '../components';
@@ -97,8 +97,8 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   const menu = await openMenu();
   expect(control.getAttribute('aria-expanded')).toBe('true');
 
-  expect(within(menu).getByText('Olivia Owner')).toBeTruthy();
-  expect(within(menu).getByText('owner@example.com')).toBeTruthy();
+  const name = within(menu).getByText('Olivia Owner');
+  const email = within(menu).getByText('owner@example.com');
   const account = within(menu).getByRole('button', { name: 'Account' });
   const theme = within(menu).getByRole('group', { name: 'Theme' });
   const signOut = within(menu).getByRole('button', { name: 'Sign out' });
@@ -110,7 +110,7 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   ).toEqual(['System', 'Light', 'Dark']);
   expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('System');
   expect(version.closest('button')).toBeNull();
-  const order = [account, theme, signOut, version];
+  const order = [name, email, account, theme, signOut, version];
   for (const [index, element] of order.slice(1).entries()) {
     const before = order[index] as HTMLElement;
     expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -152,6 +152,15 @@ test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_toolt
 
   expect(document.activeElement).toBe(accountControl());
   await waitFor(() => expect(tooltip()).toBe('Olivia Owner'));
+});
+
+test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async () => {
+  shellOfTheFrame();
+  draw(frame());
+
+  await tabTo(accountControl());
+
+  expect(tooltip()).toBeNull();
 });
 
 test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the_device', async () => {

@@ -17,6 +17,20 @@ fn drawn(driver: &Driver) {
     });
 }
 
+/// The size of the page that the window draws, in the page's own pixels, once the window's
+/// composition file has drawn the window, and `null` before.
+const INNER_SIZE_ONCE_DRAWN: &str = "return document.querySelector('#app > div').childElementCount > 0 \
+     ? [window.innerWidth, window.innerHeight] : null";
+
+/// Waits until the window's composition file has drawn the window of `driver`, and gives the size
+/// of the page that the same read of the page saw.
+fn size_once_drawn(driver: &Driver) -> Value {
+    wait_for("the window is drawn", || {
+        let size = driver.run(INNER_SIZE_ONCE_DRAWN);
+        (!size.is_null()).then_some(size)
+    })
+}
+
 /// Waits until the page of `driver` is `size`, which the webview takes after the shell sets the
 /// zoom.
 fn sized(driver: &Driver, size: &Value) {
@@ -31,9 +45,9 @@ fn shell_079_the_window_opens_at_the_zoom_that_the_device_keeps() {
     app.keep_device_store(br#"{"zoom":200}"#);
     let driver = Driver::start(&app);
 
-    drawn(&driver);
+    let size = size_once_drawn(&driver);
 
-    sized(&driver, &json!([640, 400]));
+    assert_eq!(size, json!([640, 400]));
 }
 
 #[test]
@@ -42,9 +56,9 @@ fn shell_079_the_window_opens_at_100_where_the_device_keeps_no_zoom() {
     app.keep_device_store(br#"{"theme":"dark"}"#);
     let driver = Driver::start(&app);
 
-    drawn(&driver);
+    let size = size_once_drawn(&driver);
 
-    assert_eq!(driver.run(INNER_SIZE), json!([1280, 800]));
+    assert_eq!(size, json!([1280, 800]));
 }
 
 #[test]

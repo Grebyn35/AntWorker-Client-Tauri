@@ -1,6 +1,8 @@
-import { screen, waitFor } from '@testing-library/dom';
-import { act } from 'react';
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, createElement } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
@@ -11,6 +13,34 @@ afterEach(removeStandInShell);
 /** The theme that the page shows, by the attribute `data-theme` of its root, or `null` where it shows none. */
 function shown(): string | null {
   return document.documentElement.getAttribute('data-theme');
+}
+
+/**
+ * Draws the frame of the window's code as the window's composition file started it, of the
+ * workspace Acme and the account of Olivia Owner, and gives whether its sidebar is folded and the
+ * theme that the choice of its account menu shows.
+ */
+async function frameStarts(): Promise<{ folded: boolean; theme: string | null }> {
+  const { Frame } = await import('./frame');
+  draw(
+    createElement(Frame, {
+      pages: {
+        own: [],
+        workspace: [{ key: 'members', icon: 'Group', words: 'Members', page: null }],
+        everyWorkspace: [],
+        account: [],
+      },
+      workspace: null,
+      workspaceName: 'Acme',
+      account: { name: 'Olivia Owner', email: 'owner@example.com' },
+      signOut: () => Promise.resolve(),
+    }),
+  );
+  const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
+  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+  const menu = await screen.findByRole('dialog', { name: 'Olivia Owner, account menu' });
+  const choice = within(menu).getByRole('group', { name: 'Theme' });
+  return { folded, theme: within(choice).getByRole('tab', { selected: true }).textContent };
 }
 
 /** Each line `chosen.unanswered` that the window gave the log on `shell`. */
@@ -65,16 +95,18 @@ test(
 );
 
 test(
-  'navigation_001_the_window_holds_what_the_shell_answered_or_nothing_chosen_where_the_ask_fails',
+  'navigation_001_the_frame_starts_from_what_the_shell_answered_or_from_nothing_chosen_where_the_ask_fails',
   IMPORT_BOUND,
   async () => {
-    for (const [kept, refused] of [
-      [{ theme: 'dark', sidebar_folded: true }, false],
-      [{ theme: 'light', sidebar_folded: false }, false],
-      [{ theme: 'dark', sidebar_folded: true }, true],
+    for (const [kept, refused, folded, theme] of [
+      [{ theme: 'dark', sidebar_folded: true }, false, true, 'Dark'],
+      [{ theme: 'light', sidebar_folded: false }, false, false, 'Light'],
+      [{ theme: 'dark', sidebar_folded: true }, true, false, 'System'],
     ] as const) {
       const shell = shellOfTheWindow(read());
       shell.answer('chosen', () => kept);
+      shell.answer('reconnecting', () => false);
+      shell.answer('version', () => '1.4.2');
       if (refused) {
         shell.refuse('plugin:shell|chosen');
       }
@@ -82,10 +114,9 @@ test(
       await startTheWindow();
 
       await screen.findByRole('heading', { name: 'Sign in' });
-      const { heldChoices } = await import('./chosen');
-      expect(heldChoices()).toEqual(refused ? { theme: 'system', sidebar_folded: false } : kept);
+      expect(await frameStarts()).toEqual({ folded, theme });
       await startListens(shell);
-      removeStandInShell();
+      undrawAndRemoveStandInShell();
     }
   },
 );

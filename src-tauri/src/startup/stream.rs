@@ -68,8 +68,9 @@ enum Came {
 /// before, unless the tokens change meanwhile (STARTUP-016). Each wait is through the app's device
 /// (CODE-20). The area reconnects the stream from the end of a stream or of an open, but one
 /// refused for a step that the account owes, where the sender has kept tokens at each time since
-/// those of the open, until a stream reads its `stream.opened`, which [`hold`] reads, or the
-/// sender keeps no tokens since those (STARTUP-031).
+/// those of the open, until a stream reads its `stream.opened`, which [`hold`] reads, an open is
+/// refused for a step that the account owes, or the sender keeps no tokens, or keeps tokens that
+/// came after a time with none since those of the open (STARTUP-031).
 pub async fn run<R: Runtime>(app: AppHandle<R>) {
     let mut tokens = shell::tokens(&app);
     let mut last_id: Option<String> = None;

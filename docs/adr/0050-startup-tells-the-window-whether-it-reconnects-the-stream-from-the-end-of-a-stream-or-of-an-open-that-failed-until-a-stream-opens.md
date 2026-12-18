@@ -9,7 +9,7 @@
 The stream is not open at more moments than those of a stream that is down:
 
 - The first open after a time in which the sender kept no tokens, as at the start or after a sign-in, goes as soon as the sender reads the store of secrets, before its first request (SHELL-030), or keeps a sign-in's tokens. The window draws the frame once its read of the session has ended, so that open may still be under way as the frame is first drawn.
-- An open that the API refused for a step that the account owes waits for the step (STARTUP-016), while the window shows the step's screen (STARTUP-021), and the open after the step goes at once, as the frame is first drawn.
+- An open that the API refused for a step that the account owes waits for the step (STARTUP-016), while the window shows the step's screen (STARTUP-021), and the open after the step goes as the frame is first drawn, at once after the first such refusal with the same tokens (STARTUP-016).
 
 Two things were open: when the line shows, in the terms of what the stream's loop reads, and how `navigation`'s frame learns of it. ARCH-11 lets `navigation` use `shell`, `startup` and `components`, and the frame asks `shell` itself for the update that is ready (ADR-0049).
 

@@ -202,7 +202,7 @@ test('navigation_016_the_frame_asks_once_it_listens_for_the_message', async () =
   expect(await shownWords()).toBeDefined();
 });
 
-test('navigation_016_what_a_message_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
+test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
   for (const said of [true, false]) {
     const shell = shellOfTheFrame(false);
     let answer = (_reconnecting: boolean): void => undefined;
@@ -210,6 +210,8 @@ test('navigation_016_what_a_message_says_while_the_ask_is_under_way_stays_whatev
     draw(frame());
     await shell.sentTimes('reconnecting', 1);
 
+    await shell.send('reconnecting', !said);
+    await settled();
     await shell.send('reconnecting', said);
     await settled();
     act(() => answer(!said));
@@ -251,6 +253,18 @@ test('navigation_016_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
   await shell.sentTimes('update_status', 1);
 
   undraw();
+
+  await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
+  expect(shell.inputsOf('log')).toEqual([]);
+});
+
+test('navigation_016_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
+  const shell = shellOfTheFrame(false);
+  shell.holdListens();
+  draw(frame());
+  undraw();
+
+  shell.releaseListens();
 
   await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
   expect(shell.inputsOf('log')).toEqual([]);

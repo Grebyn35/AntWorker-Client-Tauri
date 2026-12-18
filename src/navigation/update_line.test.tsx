@@ -408,6 +408,18 @@ test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
   expect(shell.inputsOf('log')).toEqual([]);
 });
 
+test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
+  const shell = shellOfTheFrame(null);
+  shell.holdListens();
+  draw(frame());
+  undraw();
+
+  shell.releaseListens();
+
+  await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
+  expect(shell.inputsOf('log')).toEqual([]);
+});
+
 test('navigation_014_where_the_stop_fails_the_log_says_so', async () => {
   const shell = shellOfTheFrame(null);
   draw(frame());
