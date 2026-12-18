@@ -8,13 +8,14 @@
 // UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
 // note of what a screen couldn't read; what the shell holds and tells the window of by a message, as
 // the window's code reads it; the update that is ready, the restart that installs it, with the
-// toast where that fails, and the plain line that says an update is ready; and where a right-click
-// shows a menu.
+// toast where that fails, and the plain line that says an update is ready; where a right-click
+// shows a menu; and the keys of the window's zoom.
 //
 // This is the area's index file (ARCH-10).
 
 import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
+import { zoomByKeys } from './zoom';
 
 export type { Answers, Choice, Chosen, ReadyUpdate, SendFailure, SessionRead, Theme } from './bridge';
 export {
@@ -45,10 +46,12 @@ export { showUpdateLine } from './update_line';
 /**
  * Starts the area in `page`: an error that nothing caught is a line of the log from here on, a
  * right-click shows the webview's menu on a field that takes text and on selected text alone
- * (SHELL-063), and the log gets the line that says that the window started.
+ * (SHELL-063), the keys of the zoom zoom the window (SHELL-077), and the log gets the line that
+ * says that the window started.
  */
 export function start(page: Window): void {
   recordUncaughtErrors(page);
   keepMenusToText(page);
+  zoomByKeys(page);
   write('info', 'window.started', {});
 }

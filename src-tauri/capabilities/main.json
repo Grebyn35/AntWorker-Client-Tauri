@@ -17,6 +17,7 @@
     "shell:allow-restart-to-update",
     "shell:allow-update-status",
     "shell:allow-version",
+    "shell:allow-zoom",
     "startup:allow-session",
     "startup:allow-reconnecting"
   ]

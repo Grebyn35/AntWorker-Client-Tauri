@@ -31,33 +31,33 @@ fn shell_074_each_choice_is_kept_in_place_of_the_one_before_beside_the_id_and_th
     let started = started();
     started
         .device
-        .keep_device_store(br#"{"installation_id":"k","sidebar_folded":true}"#);
+        .keep_device_store(br#"{"installation_id":"k","sidebar_folded":true,"zoom":150}"#);
 
     for (choice, answer, kept) in [
         (
             json!({ "theme": "dark" }),
             json!({ "theme": "dark", "sidebar_folded": true }),
-            json!({ "installation_id": "k", "theme": "dark", "sidebar_folded": true }),
+            json!({ "installation_id": "k", "theme": "dark", "sidebar_folded": true, "zoom": 150 }),
         ),
         (
             json!({ "sidebar_folded": false }),
             json!({ "theme": "dark", "sidebar_folded": false }),
-            json!({ "installation_id": "k", "theme": "dark" }),
+            json!({ "installation_id": "k", "theme": "dark", "zoom": 150 }),
         ),
         (
             json!({ "theme": "light" }),
             json!({ "theme": "light", "sidebar_folded": false }),
-            json!({ "installation_id": "k", "theme": "light" }),
+            json!({ "installation_id": "k", "theme": "light", "zoom": 150 }),
         ),
         (
             json!({ "sidebar_folded": true }),
             json!({ "theme": "light", "sidebar_folded": true }),
-            json!({ "installation_id": "k", "theme": "light", "sidebar_folded": true }),
+            json!({ "installation_id": "k", "theme": "light", "sidebar_folded": true, "zoom": 150 }),
         ),
         (
             json!({ "theme": "system" }),
             json!({ "theme": "system", "sidebar_folded": true }),
-            json!({ "installation_id": "k", "sidebar_folded": true }),
+            json!({ "installation_id": "k", "sidebar_folded": true, "zoom": 150 }),
         ),
     ] {
         assert_eq!(
@@ -123,7 +123,8 @@ fn shell_074_a_choice_in_another_form_is_refused_and_changes_nothing() {
         json!({ "choice": { "theme": null } }),
         json!({ "choice": { "sidebar_folded": "false" } }),
         json!({ "choice": { "sidebar_folded": 0 } }),
-        json!({ "choice": { "zoom": 2 } }),
+        json!({ "choice": { "zoom": 125 } }),
+        json!({ "choice": { "width": 2 } }),
         json!({ "choice": {} }),
         json!({ "choice": "theme" }),
         json!({ "choice": ["theme", "light"] }),

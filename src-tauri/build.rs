@@ -19,6 +19,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "restart_to_update",
     "update_status",
     "version",
+    "zoom",
 ];
 
 /// The commands of the `startup` area, each of which gets a permission of its own (SEC-04).

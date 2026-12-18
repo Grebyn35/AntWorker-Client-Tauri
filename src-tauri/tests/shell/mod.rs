@@ -34,3 +34,4 @@ mod tries;
 mod unsent;
 mod update;
 mod window_line;
+mod zoom;

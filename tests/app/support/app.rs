@@ -179,6 +179,19 @@ impl App {
         self
     }
 
+    /// Writes `bytes` as the device store of the app, `device.json` in the directory of its data
+    /// on Linux, before it starts (SHELL-033).
+    ///
+    /// # Panics
+    ///
+    /// Panics where the file can't be written.
+    #[cfg(target_os = "linux")]
+    pub fn keep_device_store(&self, bytes: &[u8]) {
+        let dir = self.home.join(".local/share").join(&self.identifier);
+        std::fs::create_dir_all(&dir).expect("the directory of the app's data is made");
+        std::fs::write(dir.join("device.json"), bytes).expect("the device store is written");
+    }
+
     /// The directory that the app takes for the person's own.
     #[must_use]
     pub fn home(&self) -> &Path {

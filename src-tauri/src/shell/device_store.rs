@@ -1,7 +1,8 @@
 //! The device store: the one file in which the shell keeps the installation's ID, which the sender
 //! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device,
 //! which the window reads through the command `chosen` (SHELL-073) and changes through the command
-//! `choose` (SHELL-074).
+//! `choose` (SHELL-074), with the zoom of the window, which the command `zoom` steps (SHELL-078),
+//! and which the window shows from its ask of what the person chose (SHELL-079).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -10,12 +11,13 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 use tokio::sync::OnceCell;
 
 use super::failure::FailureKind;
 use super::lock::Held as _;
 use super::log::Log;
+use super::zoom::{Showing, Step, Zoom, ZoomFailure};
 use crate::contract::{Fields, Json};
 
 /// The device store's file, in the directory of the app's data.
@@ -71,6 +73,8 @@ struct Kept {
     installation_id: Option<String>,
     /// What the person chose.
     chosen: Chosen,
+    /// The zoom of the window.
+    zoom: Zoom,
 }
 
 /// The device store, read once, from the first time that the shell needs what it keeps.
@@ -116,9 +120,16 @@ impl DeviceStore {
         id
     }
 
-    /// What the person chose on this device, as the store keeps it (SHELL-073).
-    pub async fn chosen(&self, log: &Arc<Log>) -> Chosen {
-        self.kept(log).await.lock().held().chosen
+    /// What the person chose on this device, as the store keeps it (SHELL-073), and what `show`
+    /// gives of the zoom that the store keeps (SHELL-079). `show` takes the zoom under the store's
+    /// lock, so that it gets each zoom in the order in which the shell held them.
+    pub async fn chosen<Shown>(
+        &self,
+        log: &Arc<Log>,
+        show: impl FnOnce(Zoom) -> Shown,
+    ) -> (Chosen, Shown) {
+        let kept = self.kept(log).await.lock().held();
+        (kept.chosen, show(kept.zoom))
     }
 
     /// Keeps `choice` in place of what the person chose before of its kind, and writes the store
@@ -132,6 +143,25 @@ impl DeviceStore {
             }
         }
         self.write(log).await;
+    }
+
+    /// Takes the zoom of the window by `step`, writes the store with it, and gives it, with what
+    /// `show` gives of it (SHELL-078). `show` takes the zoom under the store's lock, so that it gets
+    /// each zoom in the order in which the shell held them. Each failure of the store is a line of
+    /// `log`.
+    pub async fn step_zoom<Shown>(
+        self: &Arc<Self>,
+        log: &Arc<Log>,
+        step: Step,
+        show: impl FnOnce(Zoom) -> Shown,
+    ) -> (Zoom, Shown) {
+        let stepped = {
+            let mut kept = self.kept(log).await.lock().held();
+            kept.zoom = kept.zoom.stepped(step);
+            (kept.zoom, show(kept.zoom))
+        };
+        self.write(log).await;
+        stepped
     }
 
     /// What the store keeps, which it reads the first time that it is asked.
@@ -189,11 +219,24 @@ impl DeviceStore {
     }
 }
 
-/// What the person chose on this device, which the device store keeps (SHELL-073).
+/// What the person chose on this device, which the device store keeps (SHELL-073), once the
+/// window that asks shows the zoom that the store keeps (SHELL-079).
+///
+/// # Errors
+///
+/// Fails where the window's webview took no zoom, as while the app closes.
 #[tauri::command]
-pub async fn chosen<R: Runtime>(app: AppHandle<R>) -> Chosen {
+pub async fn chosen<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
+) -> Result<Chosen, ZoomFailure> {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
-    app.state::<Arc<DeviceStore>>().chosen(&log).await
+    let (chosen, showing) = app
+        .state::<Arc<DeviceStore>>()
+        .chosen(&log, |zoom| Showing::of(&webview, zoom))
+        .await;
+    showing.shown().await?;
+    Ok(chosen)
 }
 
 /// Keeps `choice`, which the person made on this device, in the device store (SHELL-074).
@@ -223,13 +266,14 @@ fn made() -> String {
 /// # Errors
 ///
 /// Fails, with the kind of the failure, where the file can't be read, or holds what is no object
-/// whose fields are among these three, each of its form, which is of the kind `Unreadable`, as
+/// whose fields are among these four, each of its form, which is of the kind `Unreadable`, as
 /// bytes that are no UTF-8 are:
 ///
 /// - `installation_id`: 1 to 64 letters and digits of ASCII, `_` and `-`, the form of the copy's
 ///   `DeviceId`;
 /// - `theme`: `light` or `dark`, where the person chose one of the two;
-/// - `sidebar_folded`: `true` or `false`.
+/// - `sidebar_folded`: `true` or `false`;
+/// - `zoom`: one of the window's zooms but 100%, in percent, as a whole number, such as `125`.
 #[expect(
     clippy::disallowed_methods,
     reason = "the device store is read where the async runtime puts blocking work (CODE-07)"
@@ -261,6 +305,13 @@ fn read(dir: &Path) -> Result<Kept, FailureKind> {
                 kept.chosen.theme = Theme::Dark;
             }
             ("sidebar_folded", Value::Bool(folded)) => kept.chosen.sidebar_folded = folded,
+            ("zoom", Value::Number(percent)) => {
+                kept.zoom = percent
+                    .as_u64()
+                    .and_then(Zoom::of)
+                    .filter(|zoom| *zoom != Zoom::default())
+                    .ok_or_else(unreadable)?;
+            }
             _ => return Err(unreadable()),
         }
     }
@@ -268,8 +319,8 @@ fn read(dir: &Path) -> Result<Kept, FailureKind> {
 }
 
 /// Writes `kept` as the device store in `dir`, with each field that [`read`] reads where it holds
-/// other than what no store holds: no `theme` for the system's, and no `sidebar_folded` for a
-/// sidebar that is not folded. It writes into a file beside the store, which then takes its place,
+/// other than what no store holds: no `theme` for the system's, no `sidebar_folded` for a
+/// sidebar that is not folded, and no `zoom` for 100%. It writes into a file beside the store, which then takes its place,
 /// so that the store is whole at any time. On macOS and Linux each directory that it makes on the
 /// way to `dir`, and the file, are the person's account's alone, as the log's are (SHELL-035), and
 /// a directory that is there already keeps its own mode.
@@ -293,6 +344,9 @@ fn write(dir: &Path, kept: &Kept) -> io::Result<()> {
     }
     if kept.chosen.sidebar_folded {
         store.insert("sidebar_folded".to_owned(), Value::Bool(true));
+    }
+    if kept.zoom != Zoom::default() {
+        store.insert("zoom".to_owned(), Value::from(kept.zoom.percent()));
     }
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);

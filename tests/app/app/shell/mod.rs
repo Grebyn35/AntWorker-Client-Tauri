@@ -7,3 +7,5 @@ mod log;
 mod region;
 #[cfg(target_os = "linux")]
 mod window;
+#[cfg(target_os = "linux")]
+mod zoom;

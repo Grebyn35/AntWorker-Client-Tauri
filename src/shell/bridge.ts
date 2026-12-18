@@ -64,9 +64,10 @@ export interface Chosen {
 }
 
 /**
- * Asks the shell what the person chose on this device (SHELL-073). Where the store can't be read,
- * or holds what is no store's form, the shell answers that nothing is chosen, as the system's
- * theme and a sidebar that is not folded, which the shell's log says.
+ * Asks the shell what the person chose on this device (SHELL-073), which answers once the window
+ * shows the zoom that the device keeps (SHELL-079). Where the store can't be read, or holds what is
+ * no store's form, the shell answers that nothing is chosen, as the system's theme and a sidebar
+ * that is not folded, which the shell's log says.
  */
 export function chosen(): Promise<Chosen> {
   return invoke<Chosen>('plugin:shell|chosen');
@@ -82,6 +83,17 @@ export type Choice = { readonly theme: Theme } | { readonly sidebar_folded: bool
  */
 export function choose(choice: Choice): Promise<void> {
   return invoke<void>('plugin:shell|choose', { choice });
+}
+
+/** A step of the window's zoom: to the next zoom, to the one before, or back to 100%. */
+export type ZoomStep = 'in' | 'out' | 'reset';
+
+/**
+ * Asks the shell to take the window's zoom by `step`, which it keeps on the device, and gives the
+ * zoom in percent once the window shows it (SHELL-078).
+ */
+export function zoom(step: ZoomStep): Promise<number> {
+  return invoke<number>('plugin:shell|zoom', { step });
 }
 
 /** Asks the shell for the version of the app that runs, such as `1.4.2` (SHELL-075). */

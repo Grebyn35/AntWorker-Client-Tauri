@@ -42,6 +42,10 @@ fn shell_033_a_store_with_no_id_keeps_what_the_person_chose_beside_the_id_that_t
             json!({ "theme": "dark", "sidebar_folded": true }),
         ),
         (r#"{"theme":"light"}"#, json!({ "theme": "light" })),
+        (
+            r#"{"zoom":67,"sidebar_folded":true}"#,
+            json!({ "sidebar_folded": true, "zoom": 67 }),
+        ),
         (r#"{"sidebar_folded":false}"#, json!({})),
         ("{}", json!({})),
     ] {
@@ -106,7 +110,15 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line_and_its
         r#"{"installation_id":"k","theme":null}"#,
         r#"{"installation_id":"k","sidebar_folded":"true"}"#,
         r#"{"installation_id":"k","sidebar_folded":1}"#,
-        r#"{"installation_id":"k","sidebar_folded":true,"zoom":2}"#,
+        r#"{"installation_id":"k","sidebar_folded":true,"width":2}"#,
+        r#"{"installation_id":"k","zoom":100}"#,
+        r#"{"installation_id":"k","zoom":126}"#,
+        r#"{"installation_id":"k","zoom":125.0}"#,
+        r#"{"installation_id":"k","zoom":1e2}"#,
+        r#"{"installation_id":"k","zoom":-125}"#,
+        r#"{"installation_id":"k","zoom":"125"}"#,
+        r#"{"installation_id":"k","zoom":null}"#,
+        r#"{"installation_id":"k","zoom":125,"zoom":150}"#,
         r#"{"installation_id":"k","theme":"dark""#,
     ] {
         let started = started();

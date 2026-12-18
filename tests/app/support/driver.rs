@@ -218,6 +218,29 @@ impl Driver {
         ))
     }
 
+    /// Presses `key`, a key of the WebDriver protocol such as `=`, with Ctrl held, as a person
+    /// would on the keyboard.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses.
+    pub fn press_with_ctrl(&self, key: &str) {
+        /// The WebDriver protocol's Ctrl.
+        const CTRL: &str = "\u{E009}";
+        let presses = json!([
+            { "type": "keyDown", "value": CTRL },
+            { "type": "keyDown", "value": key },
+            { "type": "keyUp", "value": key },
+            { "type": "keyUp", "value": CTRL },
+        ]);
+        self.send(
+            "POST",
+            "/actions",
+            Some(&json!({ "actions": [{ "type": "key", "id": "keyboard", "actions": presses }] })),
+        )
+        .expect("the keys take a press");
+    }
+
     /// Presses the button that reads `words`.
     ///
     /// # Panics
