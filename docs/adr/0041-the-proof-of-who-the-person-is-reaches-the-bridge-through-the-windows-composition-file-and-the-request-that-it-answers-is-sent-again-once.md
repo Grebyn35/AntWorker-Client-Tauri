@@ -26,7 +26,7 @@ The other designs:
 
 - The window's table of the operations, `src/contract/operations.ts`, holds each operation's refusals.
 - The `shell` spec states when the bridge asks for the answer, the request that it sends again and how the request ends (SHELL-067), and the `sign_in` spec states the dialog and when the proof passes or is given up. UI-06's row of `request.reauthentication_required` cites both, and its second table names the refusal that the request sent again comes back with.
-- Where no answer has been given to the bridge, as in a window test that draws no composition file, the refusal ends the request as SHELL-022 says.
+- Where no answer has been given to the bridge, as in a window test that gives it none, the refusal ends the request as SHELL-022 says.
 
 ## Status
 

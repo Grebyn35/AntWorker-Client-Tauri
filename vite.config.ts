@@ -342,9 +342,8 @@ export function heroUiNames(): Plugin {
 
 /**
  * Fails the window's build where a stylesheet of its bundle holds the text `data:`, in any case:
- * the content policy lets a picture or a typeface come from the app's own files alone, and
- * refuses a `data:` URL, which a stylesheet can name in `url()` and in `image-set()` alike
- * (SEC-03). A stylesheet of the window holds the text nowhere else.
+ * the content policy's `img-src` and `font-src` are `'self'` (SEC-03), which refuse a `data:` URL,
+ * which a stylesheet can name in `url()` and in `image-set()` alike. A stylesheet of the window holds the text nowhere else.
  */
 function ownFilesOnly(): Plugin {
   return {
