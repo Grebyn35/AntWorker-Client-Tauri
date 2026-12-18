@@ -96,9 +96,13 @@ test('shell_077_with_alt_or_the_other_systems_key_held_besides_no_key_zooms', ()
   expect(steps()).toEqual([]);
 });
 
-test('shell_077_another_key_with_ctrl_zooms_nothing_and_does_what_it_does', () => {
+test('shell_077_another_key_with_ctrl_or_command_zooms_nothing_and_does_what_it_does', () => {
   for (const key of ['a', 'c', 'v', 'x', 'z', '1', '9', '_']) {
     expect(press(key, { ctrlKey: true }), key).toBe(true);
+  }
+  onSystem('MacIntel');
+  for (const key of ['a', 'c', 'v', 'x', 'z', '1', '9', '_']) {
+    expect(press(key, { metaKey: true }), key).toBe(true);
   }
 
   expect(steps()).toEqual([]);

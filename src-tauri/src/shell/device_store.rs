@@ -17,7 +17,7 @@ use tokio::sync::OnceCell;
 use super::failure::FailureKind;
 use super::lock::Held as _;
 use super::log::Log;
-use super::zoom::{Showing, Step, Zoom, ZoomFailure};
+use super::zoom::{Showing, Step, Zoom};
 use crate::contract::{Fields, Json};
 
 /// The device store's file, in the directory of the app's data.
@@ -220,23 +220,20 @@ impl DeviceStore {
 }
 
 /// What the person chose on this device, which the device store keeps (SHELL-073), once the
-/// window that asks shows the zoom that the store keeps (SHELL-079).
-///
-/// # Errors
-///
-/// Fails where the window's webview took no zoom, as while the app closes.
+/// window that asks shows the zoom that the store keeps (SHELL-079). Where the window's webview
+/// takes no zoom, as while the app closes, the log gets the line `zoom.unshown`, at `warn`, and the
+/// command answers all the same.
 #[tauri::command]
-pub async fn chosen<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-) -> Result<Chosen, ZoomFailure> {
+pub async fn chosen<R: Runtime>(app: AppHandle<R>, webview: Webview<R>) -> Chosen {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     let (chosen, showing) = app
         .state::<Arc<DeviceStore>>()
         .chosen(&log, |zoom| Showing::of(&webview, zoom))
         .await;
-    showing.shown().await?;
-    Ok(chosen)
+    if let Err(kind) = showing.shown().await {
+        log.warn("zoom.unshown", &[("kind", kind.name())]);
+    }
+    chosen
 }
 
 /// Keeps `choice`, which the person made on this device, in the device store (SHELL-074).

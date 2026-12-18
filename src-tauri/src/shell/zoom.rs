@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 use tokio::sync::oneshot;
 
 use super::device_store::DeviceStore;
+use super::failure::FailureKind;
 use super::log::Log;
 
 /// The zooms of the window, in percent, from the smallest: Chromium's preset zooms from 50% to
@@ -109,14 +110,16 @@ impl Showing {
     ///
     /// # Errors
     ///
-    /// Fails where the main thread took no ask, or the webview took no zoom.
-    pub async fn shown(self) -> Result<(), ZoomFailure> {
+    /// Fails, with the kind of the failure, where the main thread took no ask, or the webview took
+    /// no zoom.
+    pub async fn shown(self) -> Result<(), FailureKind> {
         match self.0 {
             Some(shown) => match shown.await {
                 Ok(Ok(())) => Ok(()),
-                Ok(Err(_)) | Err(_) => Err(ZoomFailure::Unshown),
+                Ok(Err(error)) => Err(FailureKind::of(&error)),
+                Err(error) => Err(FailureKind::of(&error)),
             },
-            None => Err(ZoomFailure::Unshown),
+            None => Err(FailureKind::of(&ZoomFailure::Unshown)),
         }
     }
 }
@@ -138,6 +141,6 @@ pub async fn zoom<R: Runtime>(
     let (zoom, showing) = store
         .step_zoom(&log, step, |zoom| Showing::of(&webview, zoom))
         .await;
-    showing.shown().await?;
+    showing.shown().await.map_err(|_| ZoomFailure::Unshown)?;
     Ok(zoom.percent())
 }

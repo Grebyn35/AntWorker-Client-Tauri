@@ -26,8 +26,8 @@ The other designs:
 
 - SHELL-077, SHELL-078 and SHELL-079 state the keys, the command and the zoom at the start, and SHELL-033 the store's field `zoom`.
 - The window's grants name `shell:allow-zoom` (SEC-04).
-- Where the webview takes no zoom, as while the app closes, the command `zoom` fails, which the window's log says, and so does `chosen`, whose failure NAVIGATION-001 answers.
-- A page narrower than the boards draw follows from the zoom at the smallest window, and from the system's size of text: there the page's column narrows and wraps, by the owner's choice, as the `navigation` spec's Design says.
+- Where the webview takes no zoom, as while the app closes, the command `zoom` fails, which the window's log says, and `chosen` answers all the same, with a line of the shell's log, so that the window still shows the theme and the folded sidebar that the device keeps.
+- A page narrower than the boards draw follows from the zoom at the smallest window, and from the system's size of text: there the page's column narrows and wraps, by the owner's choice, as the `navigation` spec's Design says. The bar still leaves out Reflow (ADR-0016), whose reason, a window never narrower than 1100, holds of the window and not of its page at the zoom: what can't get narrower scrolls sideways, which success criterion 1.4.4 allows.
 
 ## Status
 

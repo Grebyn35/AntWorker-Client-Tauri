@@ -65,9 +65,10 @@ export interface Chosen {
 
 /**
  * Asks the shell what the person chose on this device (SHELL-073), which answers once the window
- * shows the zoom that the device keeps (SHELL-079). Where the store can't be read, or holds what is
- * no store's form, the shell answers that nothing is chosen, as the system's theme and a sidebar
- * that is not folded, which the shell's log says.
+ * shows the zoom that the device keeps (SHELL-079), or where the window takes no zoom, which the
+ * shell's log says. Where the store can't be read, or holds what is no store's form, the shell
+ * answers that nothing is chosen, as the system's theme and a sidebar that is not folded, which the
+ * shell's log says.
  */
 export function chosen(): Promise<Chosen> {
   return invoke<Chosen>('plugin:shell|chosen');
