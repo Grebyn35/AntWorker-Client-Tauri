@@ -52,6 +52,15 @@ function accountControl(): HTMLElement {
   return screen.getByRole('button', { name: 'Olivia Owner, account menu' });
 }
 
+/**
+ * Waits until focus is back on the account's control after the menu closed: React Aria's
+ * `FocusScope` gives it back in the frame after the popover leaves the page, while the page's
+ * body holds focus until then.
+ */
+async function focusComesBack(): Promise<void> {
+  await waitFor(() => expect(document.activeElement).toBe(accountControl()));
+}
+
 /** Opens the account menu with a press of the account's control, and gives it. */
 async function openMenu(): Promise<HTMLElement> {
   await userEvent.click(accountControl());
@@ -106,7 +115,7 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
 
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(document.activeElement).toBe(accountControl());
+  await focusComesBack();
   expect(accountControl().getAttribute('aria-expanded')).toBe('false');
   expect(shell.inputsOf('version')).toHaveLength(1);
 });
@@ -264,7 +273,7 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
   expect(within(sidebar).queryByRole('button', { name: /sidebar$/ })).toBeNull();
   expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
   expect(sidebar.getAttribute('data-collapsed')).toBe('false');
-  expect(document.activeElement).toBe(accountControl());
+  await focusComesBack();
   await expectAccessible(root);
 });
 
