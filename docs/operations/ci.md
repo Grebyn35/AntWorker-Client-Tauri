@@ -69,7 +69,7 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 
 `just dev` runs a development build, which sends its requests to the API at the address that `plugins.shell.api` of `src-tauri/tauri.conf.json` names, `http://127.0.0.1:8080` ([the `shell` spec](../spec/shell.md#design)). An API answers there where it runs on the same machine at that address, and serves the contract of the copy, such as one built from the release of the API that the copy is from ([The copy of the contract](#the-copy-of-the-contract)). The window's start reads the API's capabilities, and says that it can't reach the server where no API answers ([the `startup` spec](../spec/startup.md)).
 
-`just api-address` leaves that address as it is (OPS-08). A build for which Cargo sets `PROFILE` to `debug`, as it does for its profile `dev`, such as `just dev`'s, sends to an `https://` address, or to `http://` on a loopback address, and its build fails on any other, where Cargo runs its build script ([the `shell` spec](../spec/shell.md#design), The check of the API's address).
+`just api-address` leaves that address as it is (OPS-08). Where Cargo runs the build script, a build for which Cargo sets `PROFILE` to `debug`, as it does for its profile `dev`, such as `just dev`'s, fails where the address is neither an `https://` one nor `http://` on a loopback address. [The `shell` spec](../spec/shell.md#design) says which addresses the other builds may name, and what guards a build in which Cargo doesn't run its build script (The check of the API's address).
 
 ## What CI runs
 
