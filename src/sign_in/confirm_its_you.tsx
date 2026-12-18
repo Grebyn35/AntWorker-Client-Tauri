@@ -122,7 +122,13 @@ export function ConfirmItsYou() {
   useLayoutEffect(() => (signedIn ? asks.draw() : undefined), [signedIn]);
   const isOpen = useSyncExternalStore(asks.subscribe, asks.isOpen);
   const opening = useSyncExternalStore(asks.subscribe, asks.opening);
-  const [working, setWorking] = useState(false);
+  // The opening whose proof is under way, or `null` while none is. A proof that a dialog sent
+  // before it closed, as where the session ended (SIGN_IN-031), leaves the next opening alone: its
+  // form takes a press as it opens, and that proof's answer, once it comes, ends none of its waits.
+  const [workingOn, setWorkingOn] = useState<number | null>(null);
+  const working = workingOn === opening;
+  const setWorking = (now: boolean): void =>
+    setWorkingOn((was) => (now ? opening : was === opening ? null : was));
   return (
     <Modal.Backdrop
       isOpen={isOpen}

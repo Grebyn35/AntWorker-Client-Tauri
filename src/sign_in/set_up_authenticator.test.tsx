@@ -149,8 +149,9 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
   await userEvent.keyboard(CODE);
   await userEvent.click(turnOnButton());
   await userEvent.click(turnOnButton());
-  await userEvent.click(signOutLink());
+  expect(document.activeElement).toBe(turnOnButton());
   await userEvent.keyboard('{Enter}');
+  await userEvent.click(signOutLink());
 
   expect(turnOnButton().getAttribute('aria-disabled')).toBe('true');
   expect(setupCodeBoxes().disabled).toBe(true);
@@ -211,7 +212,7 @@ test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_whic
   await expectAccessible(root);
 });
 
-test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_until_then', async () => {
+test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_and_it_waits_until_then', async () => {
   const person = personWithClock();
   const { shell, root } = await scanShown();
   shell.replies(TURN_ON, { kind: 'waits' });
@@ -224,6 +225,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_and_it_waits_unti
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), turnOnButton());
   expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  expect(setupCodeBoxes().value).toBe(CODE);
   await expectAccessible(root);
   await person.keyboard('{Enter}');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);

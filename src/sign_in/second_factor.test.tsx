@@ -137,6 +137,7 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   const verify = verifyButton();
   await userEvent.click(verify);
   await userEvent.click(verify);
+  expect(document.activeElement).toBe(verify);
   await userEvent.keyboard('{Enter}');
 
   expect(verify.getAttribute('aria-disabled')).toBe('true');
@@ -151,6 +152,8 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
 
   await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
+  await userEvent.click(verifyButton());
+  expect(document.activeElement).toBe(verifyButton());
   await userEvent.keyboard('{Enter}');
 
   expect(verifyButton().getAttribute('aria-disabled')).toBe('true');

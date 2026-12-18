@@ -270,7 +270,7 @@ test('sign_in_029_an_answer_that_the_copy_doesnt_document_shows_the_line_with_no
 });
 
 test('sign_in_029_no_answer_shows_the_toast_of_no_connection_and_answered_says_nothing_and_the_dialog_stays_with_what_was_typed', async () => {
-  const { outcome } = await codeAsked([
+  const { shell, outcome } = await codeAsked([
     { kind: 'no_answer' },
     { kind: 'answered', code: 'request.unauthenticated' },
   ]);
@@ -281,8 +281,10 @@ test('sign_in_029_no_answer_shows_the_toast_of_no_connection_and_answered_says_n
   expect(codeBoxes().value).toBe(CODE);
 
   await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(shell.requestsOf(PROVE)).toHaveLength(3));
   await waitFor(() => expect(continueButton().getAttribute('aria-disabled')).not.toBe('true'));
   expect(within(dialog()).queryByRole('alert')).toBeNull();
+  expect(screen.queryByText("Couldn't confirm it's you")).toBeNull();
   expect(screen.getAllByText('No connection')).toHaveLength(1);
   expect(passwordOf().value).toBe(PASSWORD);
   expect(codeBoxes().value).toBe(CODE);

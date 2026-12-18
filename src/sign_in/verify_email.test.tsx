@@ -102,9 +102,10 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
   await userEvent.keyboard(CODE);
   await userEvent.click(verifyButton());
   await userEvent.click(verifyButton());
+  expect(document.activeElement).toBe(verifyButton());
+  await userEvent.keyboard('{Enter}');
   await userEvent.click(sendButton());
   await userEvent.click(signOutLink());
-  await userEvent.keyboard('{Enter}');
 
   expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
   expect(codeBoxes().disabled).toBe(true);

@@ -151,6 +151,7 @@ test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wai
   await signInAs(userEvent);
   const working = screen.getByRole('button', { name: 'Signing in' });
   await userEvent.click(working);
+  expect(document.activeElement).toBe(working);
   await userEvent.keyboard('{Enter}');
 
   expect(working.getAttribute('aria-disabled')).toBe('true');

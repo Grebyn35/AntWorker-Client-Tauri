@@ -12,6 +12,7 @@ import {
   codeBoxes,
   continueButton,
   dialog,
+  dialogShown,
   ENDED,
   LINE,
   OTHERS,
@@ -33,31 +34,60 @@ import {
 import type { Reply } from '../../tests/window/shell';
 import {
   CODE,
+  created,
   expectSixBoxes,
   PASSWORD,
   passwordRow,
   RECOVERY,
   refusal,
   START_SETUP,
+  signInAs,
   signInShown,
 } from '../../tests/window/sign_in';
-import { owingTheSetup, read } from '../../tests/window/start';
+import { owingTheSetup, read, USER } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 
 afterEach(undrawAndRemoveStandInShell);
 
 /**
- * Shows the dialog as `proofAsked` does, whose proof `proofs` answer, and has a second request of
- * {@link OTHERS} refused for a fresh proof while it is open, which waits for the same dialog: gives
- * how each of the two requests ends, and the control that `proofAsked` gives. Each that is sent
- * again ends the other sessions.
+ * Has a second request of {@link OTHERS} refused for a fresh proof while the dialog that `drawn`
+ * shows, as `proofAsked` gives it, is open, which waits for the same dialog: gives how each of the
+ * two requests ends, and the control that `proofAsked` gives. Each that is sent again ends the
+ * other sessions.
  */
-async function twoWaiting(proofs: Reply[]) {
-  const drawn = await proofAsked(proofs);
+async function secondWaiting(drawn: Awaited<ReturnType<typeof proofAsked>>) {
   drawn.shell.replies(OTHERS, PROOF, ENDED);
   const second = sendOthers();
   await waitFor(() => expect(drawn.shell.requestsOf(OTHERS)).toHaveLength(2));
   return { ...drawn, outcomes: [drawn.outcome, second] };
+}
+
+/**
+ * Shows the dialog as `proofAsked` does, whose proof `proofs` answer, and has a second request wait
+ * for it, as {@link secondWaiting} does.
+ */
+async function twoWaiting(proofs: Reply[]) {
+  return secondWaiting(await proofAsked(proofs));
+}
+
+/**
+ * Shows the dialog as `proofAsked` does, whose proofs wait, sends the proof, and ends the session
+ * while it is under way, which closes the dialog (SIGN_IN-031). Then signs in again, and has a
+ * request of {@link OTHERS} refused for a fresh proof, which opens the dialog again: gives how that
+ * request ends, beside what `proofAsked` gives.
+ */
+async function reopenedWithTheProofUnderWay() {
+  const drawn = await proofAsked([{ kind: 'waits' }]);
+  await proveWith();
+  await act(async () => drawn.shell.send('session_ended', null));
+  await screen.findByRole('heading', { name: 'Sign in' });
+  drawn.shell.replies('POST /v1/sessions', created);
+  await signInAs(userEvent);
+  await screen.findByText(`Signed in as ${USER}`);
+  drawn.shell.replies(OTHERS, PROOF, ENDED);
+  const outcome = sendOthers();
+  await dialogShown();
+  return { ...drawn, outcome };
 }
 
 /** Whether each of `outcomes` has ended. */
@@ -79,19 +109,42 @@ test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with
 });
 
 test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_same_dialog', async () => {
-  const { shell, outcomes } = await twoWaiting([PROVED]);
+  // The code boxes show, with focus, and the fields hold what was typed: a dialog that opened anew
+  // would show neither.
+  const drawn = await codeAsked([PROVED]);
+  await userEvent.keyboard(CODE);
+  const { shell, outcomes } = await secondWaiting(drawn);
 
   await new Promise((turned) => setTimeout(turned));
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
-  await proveWith();
+  expect(passwordOf().value).toBe(PASSWORD);
+  expect(codeBoxes().value).toBe(CODE);
+  expect(document.activeElement).toBe(codeBoxes());
+  await userEvent.keyboard('{Enter}');
 
   await waitFor(() => expect(allEnded(outcomes)).toBe(true));
   expect(outcomes.map((outcome) => outcome.answer)).toEqual([
     { operation: OTHERS, status: 204, body: null },
     { operation: OTHERS, status: 204, body: null },
   ]);
-  expect(shell.requestsOf(PROVE)).toHaveLength(1);
+  expect(shell.requestsOf(PROVE)).toEqual([
+    { operation: PROVE, body: { password: PASSWORD } },
+    { operation: PROVE, body: { password: PASSWORD, code: CODE } },
+  ]);
   expect(shell.requestsOf(OTHERS)).toHaveLength(4);
+});
+
+test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_opens_with_its_field_and_its_buttons_and_focus_on_the_password', async () => {
+  const { shell, outcome } = await reopenedWithTheProofUnderWay();
+
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+  expect(passwordOf().disabled).toBe(false);
+  expect(continueButton().getAttribute('aria-disabled')).not.toBe('true');
+  expect(cancelButton().hasAttribute('disabled')).toBe(false);
+  await userEvent.click(cancelButton());
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(shell.requestsOf(PROVE)).toHaveLength(1);
 });
 
 test('sign_in_024_continue_sends_the_password_as_it_was_typed', async () => {
@@ -130,8 +183,9 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     }
 
     await userEvent.type(field(), `${typed}{Enter}`);
-    await userEvent.keyboard('{Enter}');
     await userEvent.click(continueButton());
+    expect(document.activeElement).toBe(continueButton());
+    await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{Escape}');
 
     expect(dialog()).toBeDefined();
@@ -147,6 +201,24 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     await expectAccessible(dialog());
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_024_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dialog_s_proof_under_way', async () => {
+  const { shell, outcome } = await reopenedWithTheProofUnderWay();
+  await proveWith();
+  expect(shell.requestsOf(PROVE)).toHaveLength(2);
+
+  // The oldest proof that waits is the one of the dialog that closed.
+  await act(async () => shell.answerWaiting(PROVE, PROVED));
+
+  expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+  expect(passwordOf().disabled).toBe(true);
+  expect(cancelButton().hasAttribute('disabled')).toBe(true);
+  expect(outcome.ended).toBe(false);
+  await act(async () => shell.answerWaiting(PROVE, PROVED));
+  await waitFor(() => expect(outcome.ended).toBe(true));
+  expect(outcome.answer).toEqual({ operation: OTHERS, status: 204, body: null });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('sign_in_025_a_proof_that_passed_holds_its_session_closes_the_dialog_and_sends_each_request_that_waited_again', async () => {

@@ -81,8 +81,10 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), startAgainButton());
   expect(startAgainButton().hasAttribute('disabled')).toBe(true);
-  expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   await expectAccessible(root);
+  expect(document.activeElement).toBe(startAgainButton());
+  await person.keyboard('{Enter}');
+  expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   moveClock(1);
