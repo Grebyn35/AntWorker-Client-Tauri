@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply, TRACE_ID};
 
 use crate::support::{
-    FIRST, SECOND, Started, lines_so_far, next_message, opened, opened_again_after_a_second,
-    signed_in_with_opens,
+    FIRST, SECOND, Started, USER, WORKSPACE, lines_so_far, next_message, opened,
+    opened_again_after_a_second, signed_in_with_opens,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
@@ -145,6 +145,7 @@ fn startup_014_a_frame_of_a_listed_event_that_doesnt_read_is_dropped_with_a_line
             "id: {FIRST}\ndata: {{\"data\":{{\"consented\":true,\"consented\":false}},\"trace_id\":null}}\n\n"
         ),
         format!("id: {FIRST}\ndata: {{\"data\":{{\"consented\":\"yes\"}},\"trace_id\":null}}\n\n"),
+        format!("id: {FIRST}\ndata: {{\"data\":[true],\"trace_id\":null}}\n\n"),
         format!("id: {FIRST}\ndata: {{\"data\":{{\"consented\":true}}}}\n\n"),
         format!("id: {FIRST}\ndata: {{\"data\":{{\"consented\":tr\n\n"),
         format!("id: {FIRST}\ndata: [true]\n\n"),
@@ -176,6 +177,29 @@ fn startup_014_a_frame_of_a_listed_event_that_doesnt_read_is_dropped_with_a_line
         assert_eq!(lines[0]["level"], "error");
         assert_eq!(lines[0]["frame"], "telemetry_consent.updated");
     }
+}
+
+#[test]
+fn startup_014_a_frame_whose_value_of_an_enum_is_an_object_that_names_it_is_dropped_with_a_line() {
+    let (started, events, frames) = streaming();
+    let changed = |role: Value| json!({ "role": role, "user_id": USER, "workspace_id": WORKSPACE });
+    let named = json!({ "data": changed(json!({ "admin": null })), "trace_id": null });
+
+    events.raw(format!("event: member.role_changed\nid: {FIRST}\ndata: {named}\n\n").as_bytes());
+    events.frame(
+        "member.role_changed",
+        Some(SECOND),
+        &changed(json!("admin")),
+    );
+
+    let frame = next_message(&frames, "frame");
+    assert_eq!(
+        (&frame["id"], &frame["data"]["role"]),
+        (&json!(SECOND), &json!("admin"))
+    );
+    let lines = unreadable_by_a_beat(&started, &events, &frames);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["frame"], "member.role_changed");
 }
 
 #[test]

@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use super::{Uuid, schemas};
 
 /// A frame of the stream: each schema that the schema `Frame` of the copy refers to, by the name
-/// of its event.
+/// of its event. Each is read through `object`, since serde reads it from what it holds of the
+/// frame apart from the deserializer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = \"event\")]
 pub enum Frame {
@@ -25,7 +26,7 @@ pub enum Frame {
     );
     for frame in frames {
         text.push_str(&format!(
-            "    /// `{}`.\n    #[serde(rename = \"{}\")]\n    {}({}),\n",
+            "    /// `{}`.\n    #[serde(rename = \"{}\")]\n    #[serde(deserialize_with = \"super::object\")]\n    {}({}),\n",
             frame.event,
             frame.event,
             pascal(&frame.event),

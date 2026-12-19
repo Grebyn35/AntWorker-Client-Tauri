@@ -7,123 +7,162 @@ use serde::{Deserialize, Serialize};
 use super::{Uuid, schemas};
 
 /// A frame of the stream: each schema that the schema `Frame` of the copy refers to, by the name
-/// of its event.
+/// of its event. Each is read through `object`, since serde reads it from what it holds of the
+/// frame apart from the deserializer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event")]
 pub enum Frame {
     /// `export.completed`.
     #[serde(rename = "export.completed")]
+    #[serde(deserialize_with = "super::object")]
     ExportCompleted(ExportCompletedFrame),
     /// `export.failed`.
     #[serde(rename = "export.failed")]
+    #[serde(deserialize_with = "super::object")]
     ExportFailed(ExportFailedFrame),
     /// `export.requested`.
     #[serde(rename = "export.requested")]
+    #[serde(deserialize_with = "super::object")]
     ExportRequested(ExportRequestedFrame),
     /// `file.deleted`.
     #[serde(rename = "file.deleted")]
+    #[serde(deserialize_with = "super::object")]
     FileDeleted(FileDeletedFrame),
     /// `file.uploaded`.
     #[serde(rename = "file.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     FileUploaded(FileUploadedFrame),
     /// `identity.added`.
     #[serde(rename = "identity.added")]
+    #[serde(deserialize_with = "super::object")]
     IdentityAdded(IdentityAddedFrame),
     /// `identity.removed`.
     #[serde(rename = "identity.removed")]
+    #[serde(deserialize_with = "super::object")]
     IdentityRemoved(IdentityRemovedFrame),
     /// `invitation.cancelled`.
     #[serde(rename = "invitation.cancelled")]
+    #[serde(deserialize_with = "super::object")]
     InvitationCancelled(InvitationCancelledFrame),
     /// `invitation.created`.
     #[serde(rename = "invitation.created")]
+    #[serde(deserialize_with = "super::object")]
     InvitationCreated(InvitationCreatedFrame),
     /// `invitation.declined`.
     #[serde(rename = "invitation.declined")]
+    #[serde(deserialize_with = "super::object")]
     InvitationDeclined(InvitationDeclinedFrame),
     /// `invitation.received`.
     #[serde(rename = "invitation.received")]
+    #[serde(deserialize_with = "super::object")]
     InvitationReceived(InvitationReceivedFrame),
     /// `invitation.revised`.
     #[serde(rename = "invitation.revised")]
+    #[serde(deserialize_with = "super::object")]
     InvitationRevised(InvitationRevisedFrame),
     /// `invitation.turned_down`.
     #[serde(rename = "invitation.turned_down")]
+    #[serde(deserialize_with = "super::object")]
     InvitationTurnedDown(InvitationTurnedDownFrame),
     /// `invitation.updated`.
     #[serde(rename = "invitation.updated")]
+    #[serde(deserialize_with = "super::object")]
     InvitationUpdated(InvitationUpdatedFrame),
     /// `invitation.withdrawn`.
     #[serde(rename = "invitation.withdrawn")]
+    #[serde(deserialize_with = "super::object")]
     InvitationWithdrawn(InvitationWithdrawnFrame),
     /// `member.joined`.
     #[serde(rename = "member.joined")]
+    #[serde(deserialize_with = "super::object")]
     MemberJoined(MemberJoinedFrame),
     /// `member.left`.
     #[serde(rename = "member.left")]
+    #[serde(deserialize_with = "super::object")]
     MemberLeft(MemberLeftFrame),
     /// `member.removed`.
     #[serde(rename = "member.removed")]
+    #[serde(deserialize_with = "super::object")]
     MemberRemoved(MemberRemovedFrame),
     /// `member.role_changed`.
     #[serde(rename = "member.role_changed")]
+    #[serde(deserialize_with = "super::object")]
     MemberRoleChanged(MemberRoleChangedFrame),
     /// `member.updated`.
     #[serde(rename = "member.updated")]
+    #[serde(deserialize_with = "super::object")]
     MemberUpdated(MemberUpdatedFrame),
     /// `membership.created`.
     #[serde(rename = "membership.created")]
+    #[serde(deserialize_with = "super::object")]
     MembershipCreated(MembershipCreatedFrame),
     /// `recovery_codes.issued`.
     #[serde(rename = "recovery_codes.issued")]
+    #[serde(deserialize_with = "super::object")]
     RecoveryCodesIssued(RecoveryCodesIssuedFrame),
     /// `second_factor.enabled`.
     #[serde(rename = "second_factor.enabled")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorEnabled(SecondFactorEnabledFrame),
     /// `second_factor.removed`.
     #[serde(rename = "second_factor.removed")]
+    #[serde(deserialize_with = "super::object")]
     SecondFactorRemoved(SecondFactorRemovedFrame),
     /// `session.created`.
     #[serde(rename = "session.created")]
+    #[serde(deserialize_with = "super::object")]
     SessionCreated(SessionCreatedFrame),
     /// `session.ended`.
     #[serde(rename = "session.ended")]
+    #[serde(deserialize_with = "super::object")]
     SessionEnded(SessionEndedFrame),
     /// `stream.beat`.
     #[serde(rename = "stream.beat")]
+    #[serde(deserialize_with = "super::object")]
     StreamBeat(StreamBeatFrame),
     /// `stream.closed`.
     #[serde(rename = "stream.closed")]
+    #[serde(deserialize_with = "super::object")]
     StreamClosed(StreamClosedFrame),
     /// `stream.opened`.
     #[serde(rename = "stream.opened")]
+    #[serde(deserialize_with = "super::object")]
     StreamOpened(StreamOpenedFrame),
     /// `superadmin.added`.
     #[serde(rename = "superadmin.added")]
+    #[serde(deserialize_with = "super::object")]
     SuperadminAdded(SuperadminAddedFrame),
     /// `superadmin.removed`.
     #[serde(rename = "superadmin.removed")]
+    #[serde(deserialize_with = "super::object")]
     SuperadminRemoved(SuperadminRemovedFrame),
     /// `telemetry_consent.updated`.
     #[serde(rename = "telemetry_consent.updated")]
+    #[serde(deserialize_with = "super::object")]
     TelemetryConsentUpdated(TelemetryConsentUpdatedFrame),
     /// `terms.accepted`.
     #[serde(rename = "terms.accepted")]
+    #[serde(deserialize_with = "super::object")]
     TermsAccepted(TermsAcceptedFrame),
     /// `user.updated`.
     #[serde(rename = "user.updated")]
+    #[serde(deserialize_with = "super::object")]
     UserUpdated(UserUpdatedFrame),
     /// `user_file.deleted`.
     #[serde(rename = "user_file.deleted")]
+    #[serde(deserialize_with = "super::object")]
     UserFileDeleted(UserFileDeletedFrame),
     /// `user_file.uploaded`.
     #[serde(rename = "user_file.uploaded")]
+    #[serde(deserialize_with = "super::object")]
     UserFileUploaded(UserFileUploadedFrame),
     /// `workspace.transferred`.
     #[serde(rename = "workspace.transferred")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceTransferred(WorkspaceTransferredFrame),
     /// `workspace.updated`.
     #[serde(rename = "workspace.updated")]
+    #[serde(deserialize_with = "super::object")]
     WorkspaceUpdated(WorkspaceUpdatedFrame),
 }
 

@@ -439,7 +439,7 @@ fn arch_04_the_shells_types_read_each_form() {
     assert!(!schemas.contains("List_Member"), "{schemas}");
     let frames = made_of(&forms(), &format!("{RUST_DIR}frames.rs"));
     for expected in [
-        "    #[serde(rename = \"member.joined\")]\n    MemberJoined(JoinedFrame),",
+        "    #[serde(rename = \"member.joined\")]\n    #[serde(deserialize_with = \"super::object\")]\n    MemberJoined(JoinedFrame),",
         "pub struct JoinedFrame {\n    /// `id`.\n    pub id: Uuid,\n    /// The `data` of its `data`.\n    pub data: schemas::Joined,",
         "pub struct LeftFrame {\n    /// The `data` of its `data`.",
     ] {

@@ -1,8 +1,8 @@
 //! What the shell sends of the forms that the copy gives a request, and what it reads of the forms
 //! that the copy gives an answer: a list of the query, a field that the copy doesn't take, a field
 //! of a request's body that the shell alone holds, the refresh, which the window doesn't send, a
-//! UUID, an answer's `ETag` and `Retry-After`, and a body that is a list where the copy gives an
-//! object.
+//! UUID, a value of an `enum` given as an object that names it, an answer's `ETag` and
+//! `Retry-After`, and a body that is a list where the copy gives an object.
 
 use serde_json::{Value, json};
 use test_support::Reply;
@@ -233,6 +233,37 @@ fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
     assert!(started.api.requests().is_empty());
 }
 
+#[test]
+fn shell_021_a_value_of_an_enum_given_as_an_object_that_names_it_sends_nothing() {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
+    let in_body = |role: Value| {
+        let mut request = change_role("admin");
+        request["body"]["role"] = role;
+        request
+    };
+    let in_query = |role: Value| {
+        let mut request = members();
+        request["query"] = json!({ "role": role });
+        request
+    };
+    let named = json!({ "admin": null });
+
+    let sent: Vec<bool> = [
+        in_body(named.clone()),
+        in_query(named),
+        in_body(json!("admin")),
+        in_query(json!("admin")),
+    ]
+    .into_iter()
+    .map(|request| started.send(request).is_ok())
+    .collect();
+
+    assert_eq!(sent, [false, false, true, true]);
+    assert_eq!(started.api.requests().len(), 2);
+}
+
 /// The `ETag`s of each answer whose `ETag` is no entity tag of RFC 9110 of the characters `!` to
 /// `~`, or one that the answer gives twice.
 fn no_entity_tags() -> [&'static [&'static str]; 9] {
@@ -319,6 +350,27 @@ fn shell_023_a_body_that_is_a_list_where_the_copy_gives_an_object_is_undocumente
     );
     let whole = started.send(change_role("admin"));
     let page = json!({ "items": [listed], "next_cursor": null });
+    started.api.reply(
+        MEMBERS,
+        Reply::undocumented(200, "application/json", page.to_string().into_bytes()),
+    );
+    let inside = started.send(members());
+
+    assert_eq!(whole, Err(json!({ "kind": "undocumented" })));
+    assert_eq!(inside, Err(json!({ "kind": "undocumented" })));
+}
+
+#[test]
+fn shell_023_a_value_of_an_enum_given_as_an_object_that_names_it_is_undocumented() {
+    let started = started();
+    let mut named = member();
+    named["role"] = json!({ "admin": null });
+    started.api.reply(
+        CHANGE_ROLE,
+        Reply::undocumented(200, "application/json", named.to_string().into_bytes()),
+    );
+    let whole = started.send(change_role("admin"));
+    let page = json!({ "items": [named], "next_cursor": null });
     started.api.reply(
         MEMBERS,
         Reply::undocumented(200, "application/json", page.to_string().into_bytes()),

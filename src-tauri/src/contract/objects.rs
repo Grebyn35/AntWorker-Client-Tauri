@@ -1,14 +1,15 @@
-//! What reads each struct of a value from an object alone, as `just contract` makes it (ARCH-04):
-//! serde's derived struct reads a list too, by the order of its fields, which is no object that
-//! the copy describes (SHELL-021, SHELL-023).
+//! What reads each struct of a value from an object alone, and each value of an `enum` of the copy
+//! from a text alone, as `just contract` makes it (ARCH-04): serde's derived struct reads a list
+//! too, by the order of its fields, and its derived enum an object whose one field names the
+//! value, neither of which the copy describes (SHELL-021, SHELL-023).
 
 use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{
-    DeserializeOwned, DeserializeSeed, EnumAccess, Error, MapAccess, SeqAccess, VariantAccess,
-    Visitor,
+    DeserializeOwned, DeserializeSeed, EnumAccess, Error, IntoDeserializer, MapAccess, SeqAccess,
+    VariantAccess, Visitor,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -16,7 +17,7 @@ use serde_json::Value;
 use super::{Fields, Json};
 
 /// Reads `body`, the body of an answer of the API, as the JSON of a `T`, each of whose structs is
-/// an object of the JSON ([`Objects`]).
+/// an object of the JSON, and each value of an `enum` of the copy a text ([`Objects`]).
 ///
 /// # Errors
 ///
@@ -85,10 +86,11 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for FromObjectVisitor<T> {
     }
 }
 
-/// What reads a value as `D` reads it, but a struct from an object alone, at every depth. It
-/// wraps each visitor, access and seed that it hands on, so that what they read is read through it
-/// too. A union of the copy, which serde reads from what it holds of the value apart from the
-/// deserializer, reads each member through [`object`], and itself through [`union`].
+/// What reads a value as `D` reads it, but a struct from an object alone, and an enum that serde
+/// reads through `deserialize_enum` from a text alone, at every depth. It wraps each visitor,
+/// access and seed that it hands on, so that what they read is read through it too. A union of
+/// the copy, which serde reads from what it holds of the value apart from the deserializer, reads
+/// each member through [`object`], and one of `schemas.rs` reads itself through [`union`].
 struct Objects<D>(D);
 
 /// Each method of `Deserializer` that takes a visitor alone, which [`Objects`] hands on wrapped.
@@ -155,17 +157,35 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Objects<D> {
         self.0.deserialize_map(Objects(visitor))
     }
 
+    /// Reads an enum from a text alone, which names its value. Serde reads through this method
+    /// each enum that `just contract` makes of an `enum` of the copy, whose values are texts, and
+    /// a union of a tag through `deserialize_any`.
     fn deserialize_enum<V: Visitor<'de>>(
         self,
-        name: &'static str,
-        variants: &'static [&'static str],
+        _name: &'static str,
+        _variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, D::Error> {
-        self.0.deserialize_enum(name, variants, Objects(visitor))
+        self.0.deserialize_str(Text(visitor))
     }
 
     fn is_human_readable(&self) -> bool {
         self.0.is_human_readable()
+    }
+}
+
+/// The visitor `V` of an enum, which reads the enum from a text alone, as [`Objects`] reads one.
+struct Text<V>(V);
+
+impl<'de, V: Visitor<'de>> Visitor<'de> for Text<V> {
+    type Value = V::Value;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.expecting(formatter)
+    }
+
+    fn visit_str<E: Error>(self, value: &str) -> Result<V::Value, E> {
+        self.0.visit_enum(value.into_deserializer())
     }
 }
 

@@ -38,8 +38,9 @@
 //! query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
 //! body of each of its answers that is no problem into the type that the copy gives that status.
 //! The shell's types read each struct and each union of the copy, in the window's request and in
-//! an answer's body, from an object alone, as `objects.rs` of them says, where serde reads one
-//! from a list too. The table
+//! an answer's body, from an object alone, where serde reads one from a list too, and each `enum`
+//! from a text alone, where serde reads one from an object whose one field names its value too, as
+//! `objects.rs` of them says. The table
 //! of the operations names each answer that documents the header `ETag`, and the
 //! window's type of such an answer holds its `etag`. A field that [`held`] names as the shell's
 //! alone is in no type of the window's: a secret, whose type in the shell, `Secret`, has no
