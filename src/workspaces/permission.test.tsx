@@ -50,6 +50,20 @@ test('workspaces_014_a_refusal_of_a_permission_in_the_open_workspace_reads_it_ag
   expect(screen.getByText('role: member; may: workspace.read')).toBeDefined();
 });
 
+test('workspaces_014_the_window_shows_the_permissions_read_again_when_the_code_that_sent_the_request_learns_that_it_ended', async () => {
+  const shell = await acmeOpen(WITHOUT);
+  shell.replies(MEMBERS, DENIED);
+  let shownAsItEnded: boolean | null = null;
+
+  await act(() =>
+    members().then(() => {
+      shownAsItEnded = screen.queryByText('role: member; may: workspace.read') !== null;
+    }),
+  );
+
+  expect(shownAsItEnded).toBe(true);
+});
+
 test('workspaces_014_where_the_read_answers_permissions_that_hold_the_permission_the_refusal_comes_back', async () => {
   const shell = await acmeOpen(workspaceRead(ACME));
   shell.replies(MEMBERS, DENIED);

@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { Permission, WorkspaceItem } from '../contract';
 import { send } from '../shell';
 import { useFrames } from '../startup';
@@ -95,7 +96,10 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
     () =>
       new ReadsAgain(
         () => (drawn.current ? holdsOf(held.current) : null),
-        (open) => show({ state: 'read', open }),
+        // Drawn before the read's answers are given, so that a control that the permissions read
+        // again take away is gone when the code that sent its request learns that it ended
+        // (WORKSPACES-014).
+        (open) => flushSync(() => show({ state: 'read', open })),
       ),
   );
   const again = useCallback(() => {
