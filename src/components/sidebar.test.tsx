@@ -423,8 +423,11 @@ function sidebarWithLines(held: Held = {}) {
   );
 }
 
-/** The sidebar's lines, the one of something under way and the one of an icon. */
-function lines(): [HTMLElement, HTMLElement] {
+/**
+ * The sidebar's lines on the rail, the one of something under way and the one of an icon, which
+ * hold no words there, by the class that the component gives them (TEST-06).
+ */
+function linesOnTheRail(): [HTMLElement, HTMLElement] {
   const [waits, offers, ...more] = Array.from(document.querySelectorAll<HTMLElement>('.sidebar__line'));
   if (waits === undefined || offers === undefined || more.length > 0) {
     throw new Error('the sidebar holds no two lines');
@@ -435,7 +438,8 @@ function lines(): [HTMLElement, HTMLElement] {
 test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_reader_then_its_words_and_its_control', async () => {
   const { root } = draw(sidebarWithLines());
 
-  const [waits, offers] = lines();
+  const waits = screen.getByText('Reconnecting').parentElement as HTMLElement;
+  const offers = screen.getByText('Update ready').parentElement as HTMLElement;
   expect(Array.from(waits.children, (part) => part.textContent)).toEqual(['', 'Reconnecting']);
   expect(within(waits).getByRole('status', { hidden: true }).closest('[aria-hidden="true"]')).not.toBeNull();
   expect(within(waits).queryByRole('status')).toBeNull();
@@ -452,7 +456,7 @@ test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_r
 test('components_034_on_the_rail_a_line_holds_its_spinner_or_its_icon_alone', async () => {
   const { root } = draw(sidebarWithLines({ defaultCollapsed: true }));
 
-  const [waits, offers] = lines();
+  const [waits, offers] = linesOnTheRail();
   expect(waits.children).toHaveLength(1);
   expect(within(waits).getByRole('status', { hidden: true })).toBeDefined();
   expect(waits.textContent).toBe('');

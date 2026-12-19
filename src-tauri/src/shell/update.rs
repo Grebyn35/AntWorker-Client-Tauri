@@ -162,8 +162,8 @@ async fn check<R: Runtime>(app: &AppHandle<R>, updater: &Updater) {
     }
 }
 
-/// The version of the app that runs, as the build's settings give it, which the account menu
-/// shows (SHELL-075).
+/// The version of the app that runs, which is the version of the shell's package in
+/// `src-tauri/Cargo.toml`, and which the account menu shows (SHELL-075).
 #[tauri::command]
 pub fn version<R: Runtime>(app: AppHandle<R>) -> String {
     app.package_info().version.to_string()

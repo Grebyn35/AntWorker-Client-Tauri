@@ -30,9 +30,9 @@ export {
   openTerms,
   reconnecting,
   region,
-  runningVersion,
   send,
   session,
+  version,
 } from './bridge';
 export { CopyButton, type CopyButtonProps } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';

@@ -2,7 +2,7 @@
 // `stream.opened` and `terms.accepted` that the stand-in for the shell gives, the start drawn on
 // it, with what it draws once it has read them, and the wait for what the window does by itself.
 
-import { act, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Capabilities, Frame, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
 import { draw } from './draw';
@@ -87,14 +87,6 @@ export const termsAccepted = (version: string = TERMS_VERSION): Frame => ({
   trace_id: null,
   id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
 });
-
-/**
- * Lets what the window does by itself after a press or a message of the shell come about, such as
- * a read that it sends: a turn of the event loop, in `act`.
- */
-export async function settled(): Promise<void> {
-  await act(() => new Promise((done) => setTimeout(done, 0)));
-}
 
 /** The words that {@link Next} shows where the session's account owes the proof of its email address. */
 export const OWES_THE_PROOF = 'Owes the proof of the email address';

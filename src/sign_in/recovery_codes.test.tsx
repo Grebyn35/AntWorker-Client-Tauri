@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
 import type { SessionReply } from '../../tests/window/shell';
 import {
@@ -16,7 +16,7 @@ import {
   turnedOn,
   turnOnSent,
 } from '../../tests/window/sign_in';
-import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, settled, signedIn } from '../../tests/window/start';
+import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, signedIn } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
 

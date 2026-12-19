@@ -3,9 +3,6 @@
 use app_support::{App, Driver, wait_for};
 use serde_json::{Value, json};
 
-/// The size of the page that the window draws, in the page's own pixels.
-const INNER_SIZE: &str = "return [window.innerWidth, window.innerHeight]";
-
 /// Whether the window's composition file has drawn the window, which it does once the shell has
 /// answered what the person chose (NAVIGATION-001).
 const DRAWN: &str = "return document.querySelector('#app > div').childElementCount > 0";
@@ -35,7 +32,7 @@ fn size_once_drawn(driver: &Driver) -> Value {
 /// zoom.
 fn sized(driver: &Driver, size: &Value) {
     wait_for(&format!("the page takes the size {size}"), || {
-        (driver.run(INNER_SIZE) == *size).then_some(())
+        (driver.inner_size() == *size).then_some(())
     });
 }
 

@@ -4,53 +4,12 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
-import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
-import { type IconName, Sidebar } from '../components';
+import { frameOf, frameShell, startFrameTest, THE_PAGES } from '../../tests/window/window_frame';
 import { showChosen } from './chosen';
-import { Frame, type Page } from './frame';
 
-beforeEach(() => {
-  giveSystemTheme(window, false);
-  showChosen(window, null);
-});
+beforeEach(startFrameTest);
 afterEach(undrawAndRemoveStandInShell);
-
-/** A page whose entry shows `icon` and `words`, and which draws its title, `words`. */
-function page(key: string, icon: IconName, words: string): Page {
-  return { key, icon, words, page: <h1>{words}</h1> };
-}
-
-/** The frame of the workspace Acme and the account of Olivia Owner, which signs out by `signOut`. */
-function frame(signOut: () => Promise<void> = () => Promise.resolve()) {
-  return (
-    <Frame
-      pages={{
-        own: [],
-        workspace: [page('members', 'Group', 'Members'), page('files', 'Folder', 'Files')],
-        everyWorkspace: [],
-        account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
-      }}
-      workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
-      workspaceName="Acme"
-      account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
-      signOut={signOut}
-    />
-  );
-}
-
-/**
- * A stand-in for the shell that answers the version, `1.4.2`, keeps each choice, and answers that
- * no update is ready and that the stream doesn't reconnect.
- */
-function shellOfTheFrame(): StandInShell {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
-  shell.answer('reconnecting', () => false);
-  shell.answer('version', () => '1.4.2');
-  shell.answer('choose', () => null);
-  return shell;
-}
 
 /** The account's control. */
 function accountControl(): HTMLElement {
@@ -87,8 +46,8 @@ function shown(): string | undefined {
 }
 
 test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_theme_sign_out_and_the_version', async () => {
-  const shell = shellOfTheFrame();
-  const { root } = draw(frame());
+  const shell = frameShell();
+  const { root } = draw(frameOf());
   await shell.sentTimes('version', 1);
   const control = accountControl();
   expect(control.getAttribute('aria-haspopup')).toBe('dialog');
@@ -126,9 +85,9 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
 });
 
 test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   shell.refuse('plugin:shell|version');
-  draw(frame());
+  draw(frameOf());
 
   const menu = await openMenu();
 
@@ -142,9 +101,9 @@ test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_n
 });
 
 test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_tooltip', async () => {
-  shellOfTheFrame();
+  frameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(frame());
+  draw(frameOf());
 
   accountControl().focus();
   await userEvent.tab();
@@ -155,8 +114,8 @@ test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_toolt
 });
 
 test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async () => {
-  shellOfTheFrame();
-  draw(frame());
+  frameShell();
+  draw(frameOf());
 
   await tabTo(accountControl());
 
@@ -164,10 +123,10 @@ test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async
 });
 
 test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the_device', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   giveSystemTheme(window, true);
   showChosen(window, null);
-  draw(frame());
+  draw(frameOf());
   expect(shown()).toBe('dark');
   const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
 
@@ -199,24 +158,24 @@ test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the
 });
 
 test('navigation_007_the_menu_shows_the_theme_that_the_window_holds', async () => {
-  shellOfTheFrame();
+  frameShell();
   showChosen(window, { theme: 'dark', sidebar_folded: false });
-  draw(frame());
+  draw(frameOf());
 
   const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
   expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
   await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
   await userEvent.keyboard('{Escape}');
 
-  draw(frame());
+  draw(frameOf());
   const drawnAgain = within(await openMenu()).getByRole('group', { name: 'Theme' });
   expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Light');
 });
 
 test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_shows_and_holds_it_and_the_log_says_so', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   shell.refuse('plugin:shell|choose');
-  draw(frame());
+  draw(frameOf());
 
   const theme = within(await openMenu()).getByRole('group', { name: 'Theme' });
   await userEvent.click(within(theme).getByRole('tab', { name: 'Dark' }));
@@ -228,16 +187,16 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
     }),
   );
   await userEvent.keyboard('{Escape}');
-  draw(frame());
+  draw(frameOf());
   const drawnAgain = within(await openMenu()).getByRole('group', { name: 'Theme' });
   expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Dark');
 });
 
 test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended', async () => {
-  shellOfTheFrame();
+  frameShell();
   let ended: () => void = () => undefined;
   const signOut = vi.fn(() => new Promise<void>((settled) => (ended = settled)));
-  draw(frame(signOut));
+  draw(frameOf({ signOut }));
   const menu = await openMenu();
   const button = within(menu).getByRole('button', { name: 'Sign out' });
 
@@ -253,10 +212,10 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
 });
 
 test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async () => {
-  shellOfTheFrame();
+  frameShell();
   let failed: (why: unknown) => void = () => undefined;
   const signOut = vi.fn(() => new Promise<void>((_, rejected) => (failed = rejected)));
-  draw(frame(signOut));
+  draw(frameOf({ signOut }));
   const button = within(await openMenu()).getByRole('button', { name: 'Sign out' });
 
   await userEvent.click(button);
@@ -267,9 +226,9 @@ test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async (
 });
 
 test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolded_with_focus_back_on_the_control', async () => {
-  shellOfTheFrame();
+  frameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(frame());
+  const { root } = draw(frameOf());
 
   await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
 
@@ -286,15 +245,21 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
   expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
   expect(within(sidebar).queryByRole('button', { name: /sidebar$/ })).toBeNull();
   expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
-  expect(sidebar.getAttribute('data-collapsed')).toBe('false');
   await focusComesBack();
+  // Off the rail, an entry that keyboard focus reaches shows no tooltip (COMPONENTS-024).
+  const profile = within(account).getByRole('button', { name: 'Profile' });
+  profile.focus();
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+  expect(document.activeElement).toBe(profile);
+  expect(tooltip()).toBeNull();
   await expectAccessible(root);
 });
 
 test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_kept_with_focus_on_its_entry', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(frame());
+  draw(frameOf());
   await userEvent.click(screen.getByRole('button', { name: 'Files' }));
   await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
   const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
@@ -308,11 +273,43 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
   const files = within(workspace).getByRole('button', { name: 'Files' });
   expect(files.getAttribute('aria-current')).toBe('page');
   expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Files');
-  expect(workspace.getAttribute('data-collapsed')).toBe('true');
+  expect(
+    within(workspace).getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded'),
+  ).toBe('false');
   expect(document.activeElement).toBe(files);
   expect(shell.inputsOf('choose')).toEqual([]);
 
   await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
   const again = screen.getByRole('navigation', { name: 'Account' });
   expect(within(again).getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page');
+});
+
+test('navigation_009_back_shows_the_sidebar_unfolded_where_the_window_holds_it_unfolded', async () => {
+  frameShell();
+  draw(frameOf());
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
+
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Acme' }));
+
+  const workspace = screen.getByRole('complementary', { name: 'Sidebar' });
+  expect(
+    within(workspace).getByRole('button', { name: 'Collapse sidebar' }).getAttribute('aria-expanded'),
+  ).toBe('true');
+});
+
+test('navigation_009_where_the_open_page_of_the_account_sidebar_is_given_no_more_its_first_page_opens', async () => {
+  frameShell();
+  const { redraw } = draw(frameOf());
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
+  const [profile] = THE_PAGES.account;
+
+  redraw(frameOf({ pages: { ...THE_PAGES, account: profile === undefined ? [] : [profile] } }));
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  redraw(frameOf());
+
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(within(sidebar).getByRole('button', { name: 'Security' }).getAttribute('aria-current')).toBeNull();
 });

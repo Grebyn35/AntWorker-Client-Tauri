@@ -7,25 +7,11 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::read_capabilities;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, expired, lines_so_far,
-    next_message, opened, opened_again_after_a_second, opened_stream, opens, refreshed_by, refused,
-    renew, renewed, seconds, signed_in, signed_in_with_opens, signed_out,
+    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, ended, expired, lines_so_far,
+    next_message, opened, opened_again_after_a_second, opened_and_ended, opened_stream, opens,
+    refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_with_opens, signed_out,
     signed_out_and_in_during_an_open, started, told_of_the_consent, wait_for, wait_until_kept,
 };
-
-/// A stream that has ended once it sent `stream.opened`.
-fn opened_and_ended() -> Events {
-    let events = opened_stream();
-    events.end();
-    events
-}
-
-/// A stream that ended with no frame.
-fn ended() -> Events {
-    let events = Events::new();
-    events.end();
-    events
-}
 
 /// An app that [`signed_in_with_opens`] gives, whose first open of the stream the stand-in answers
 /// with a stream that has sent no frame yet. Gives the app and that stream.

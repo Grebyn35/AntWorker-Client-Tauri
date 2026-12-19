@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Icons, Popover, SegmentedControl, Sidebar, Tooltip } from '../components';
-import { runningVersion, type Theme, write } from '../shell';
+import { type Theme, version, write } from '../shell';
 import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
@@ -50,7 +50,8 @@ export interface AccountMenuProps {
 /**
  * The account's control, named `<name>, account menu`, which opens the account menu, a popover
  * whose focus starts on `Account`: `Account` closes it and opens the Account sidebar, the theme
- * shows and keeps the theme that the person chooses (NAVIGATION-002, SHELL-074), `Sign out` is
+ * shows the theme that the person chooses, which the window holds and asks the shell to keep
+ * (NAVIGATION-007, SHELL-074), `Sign out` is
  * working until the sign-out that it asks for has ended, and the version that runs is the last
  * row, where the shell answered it, of which the log gets the line `version.unanswered`, at
  * `error`, where it didn't.
@@ -59,13 +60,13 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => heldChoices().theme);
   const [signingOut, setSigningOut] = useState(false);
-  const [version, setVersion] = useState<string | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
   useEffect(() => {
     let drawn = true;
-    runningVersion().then(
-      (running) => {
+    version().then(
+      (answered) => {
         if (drawn) {
-          setVersion(running);
+          setRunning(answered);
         }
       },
       () => write('error', 'version.unanswered', {}),
@@ -131,10 +132,10 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
             {signingOut ? null : <Icons.LogOut width={15} height={15} />}
             {say.signOut}
           </Button>
-          {version === null ? null : (
+          {running === null ? null : (
             <>
               <div className="mx-2 border-line border-t" aria-hidden={true} />
-              <p className="type-meta m-0 px-2 py-1.5 text-ink-2 tabular-nums">{say.version(version)}</p>
+              <p className="type-meta m-0 px-2 py-1.5 text-ink-2 tabular-nums">{say.version(running)}</p>
             </>
           )}
         </Popover.Dialog>

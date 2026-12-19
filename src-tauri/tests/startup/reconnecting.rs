@@ -4,26 +4,13 @@
 use std::sync::mpsc::Receiver;
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply};
+use test_support::Reply;
 
 use crate::support::{
-    CURRENT, OPEN, Started, ask_for_session, next_message, opened_stream, opens, refused, seconds,
-    session, signed_in, signed_out, signed_out_and_in_during_an_open, started, wait_until_kept,
+    CURRENT, Started, ask_for_session, ended, next_message, opened_and_ended, opened_stream, opens,
+    refused, seconds, session, signed_in, signed_out, signed_out_and_in_during_an_open,
+    started_with_opens, wait_until_kept,
 };
-
-/// A stream that has ended once it sent `stream.opened`.
-fn opened_and_ended() -> Events {
-    let events = opened_stream();
-    events.end();
-    events
-}
-
-/// A stream that ended with no frame.
-fn ended() -> Events {
-    let events = Events::new();
-    events.end();
-    events
-}
 
 /// What the shell of `started` answers the window's question of whether the area reconnects the
 /// stream.
@@ -33,16 +20,12 @@ fn asked(started: &Started) -> Value {
         .expect("the question is answered")
 }
 
-/// An app that has started, of which the test takes the messages `reconnecting` and `frame`, signed
-/// in with the tokens `A1` and `R1`, whose opens of the stream the stand-in answers with `opens`, one
-/// each, in their order, and each open after them with a stream that sends no frame. Gives the app
-/// and the two.
-fn told_of_opens(mut opens: Vec<Reply>) -> (Started, Receiver<Value>, Receiver<Value>) {
-    let started = started();
+/// An app that [`started_with_opens`] gives, of which the test takes the messages `reconnecting`
+/// and `frame` from before its sign-in with the tokens `A1` and `R1`. Gives the app and the two.
+fn told_of_opens(opens: Vec<Reply>) -> (Started, Receiver<Value>, Receiver<Value>) {
+    let started = started_with_opens(opens);
     let told = started.messages("reconnecting");
     let frames = started.messages("frame");
-    opens.push(Reply::events(&Events::new()));
-    started.api.replies(OPEN, opens);
     signed_in(&started, "A1", "R1");
     (started, told, frames)
 }

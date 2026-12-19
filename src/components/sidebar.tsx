@@ -368,13 +368,16 @@ function Item({
   );
 }
 
+/** The sidebar's top, a row that holds what a screen gives it, such as a workspace's control and the collapse button. */
 Sidebar.Header = part('sidebar__header');
 Sidebar.Workspace = Workspace;
 Sidebar.WorkspaceLabel = WorkspaceLabel;
 Sidebar.CollapseButton = CollapseButton;
+/** The part of the sidebar that takes the room that is left, and scrolls by itself where what it holds is taller. */
 Sidebar.Content = part('sidebar__content');
 Sidebar.Section = Section;
 Sidebar.Item = Item;
+/** Room that pushes what follows it to the sidebar's foot, at least 12 pixels high. */
 Sidebar.Spacer = part('sidebar__spacer');
 Sidebar.Line = Line;
 Sidebar.Footer = Footer;

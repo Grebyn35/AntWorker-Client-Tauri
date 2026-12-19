@@ -4,14 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Started, sign_in_body, started};
-
-/// What the command `chosen` answers.
-fn chosen(started: &Started) -> Value {
-    started
-        .command("chosen", json!({}))
-        .expect("the command answers")
-}
+use crate::support::{chosen, sign_in_body, started, store_failures, store_made_a_directory};
 
 #[test]
 fn shell_033_a_store_whose_bytes_are_no_text_gets_a_new_id_and_a_line_of_the_kind_unreadable() {
@@ -57,13 +50,7 @@ fn shell_033_a_store_with_no_id_keeps_what_the_person_chose_beside_the_id_that_t
         let mut kept = chose;
         kept["installation_id"] = body["device_id"].clone();
         assert_eq!(started.device.device_stored(), kept, "{held}");
-        assert!(
-            started
-                .log_lines()
-                .iter()
-                .all(|line| line["event"] != "device_store.failed"),
-            "{held}"
-        );
+        assert_eq!(store_failures(&started), Vec::<Value>::new(), "{held}");
     }
 }
 
@@ -90,13 +77,7 @@ fn shell_073_the_window_reads_the_theme_and_the_folded_sidebar_that_the_store_ke
         }
 
         assert_eq!(chosen(&started), answer, "{held:?}");
-        assert!(
-            started
-                .log_lines()
-                .iter()
-                .all(|line| line["event"] != "device_store.failed"),
-            "{held:?}"
-        );
+        assert_eq!(store_failures(&started), Vec::<Value>::new(), "{held:?}");
     }
 }
 
@@ -144,14 +125,9 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line_and_its
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
 fn shell_073_a_store_that_cant_be_read_reads_as_nothing_chosen_with_a_line() {
     let started = started();
-    // A directory in the place of the store's file, which the system then can't read as a file.
-    std::fs::create_dir_all(started.device.device_store()).expect("the directory is made");
+    store_made_a_directory(&started);
 
     assert_eq!(
         chosen(&started),

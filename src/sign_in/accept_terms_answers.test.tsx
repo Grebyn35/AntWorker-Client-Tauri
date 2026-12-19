@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectRightUnder,
@@ -26,15 +26,7 @@ import {
   termsShown,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
-import {
-  owingTheTerms,
-  read,
-  settled,
-  signedIn,
-  TERMS_URL,
-  TERMS_VERSION,
-  withTerms,
-} from '../../tests/window/start';
+import { owingTheTerms, read, signedIn, TERMS_URL, TERMS_VERSION, withTerms } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
 

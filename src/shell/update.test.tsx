@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { installUpdate, Toasts } from './index';
@@ -50,18 +50,18 @@ test('shell_076_while_the_restart_is_under_way_no_toast_shows_and_the_ask_hasn_t
   shell.answer('restart_to_update', () => new Promise(() => undefined));
   shell.answer('version', () => '1.4.2');
   draw(<Toasts />);
-  let settled = false;
+  let ended = false;
 
-  const ended = (): void => {
-    settled = true;
+  const end = (): void => {
+    ended = true;
   };
   act(() => {
-    installUpdate().then(ended, ended);
+    installUpdate().then(end, end);
   });
   await shell.sentTimes('restart_to_update', 1);
-  await act(() => new Promise((done) => setTimeout(done, 50)));
+  await settled();
 
-  expect(settled).toBe(false);
+  expect(ended).toBe(false);
   expect(screen.queryByText(FAILED)).toBeNull();
   expect(shell.inputsOf('version')).toHaveLength(0);
 });

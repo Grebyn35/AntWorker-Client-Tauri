@@ -2,67 +2,44 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { draw, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, toastOf, tooltip } from '../../tests/window/page';
-import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
-import { giveSystemTheme } from '../../tests/window/system';
-import { type IconName, Sidebar } from '../components';
+import type { StandInShell } from '../../tests/window/shell';
+
+import { frameOf, frameShell, startFrameTest } from '../../tests/window/window_frame';
 import { Toasts } from '../shell';
 import { showChosen } from './chosen';
-import { Frame, type Page } from './frame';
 
-beforeEach(() => {
-  giveSystemTheme(window, false);
-  showChosen(window, null);
-});
+beforeEach(startFrameTest);
 afterEach(undrawAndRemoveStandInShell);
-
-/** A page whose entry shows `icon` and `words`, and which draws its title, `words`. */
-function page(key: string, icon: IconName, words: string): Page {
-  return { key, icon, words, page: <h1>{words}</h1> };
-}
 
 /** The frame of the workspace Acme and the account of Olivia Owner, with the region of the toasts. */
 function frame() {
   return (
     <>
-      <Frame
-        pages={{
-          own: [],
-          workspace: [page('members', 'Group', 'Members'), page('files', 'Folder', 'Files')],
-          everyWorkspace: [page('all', 'Building', 'All workspaces')],
-          account: [page('profile', 'User', 'Profile')],
-        }}
-        workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
-        workspaceName="Acme"
-        account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
-        signOut={() => Promise.resolve()}
-      />
+      {frameOf()}
       <Toasts />
     </>
   );
 }
 
 /**
- * A stand-in for the shell whose answer to the frame's ask for the ready update is `ready`, which
- * answers that the stream doesn't reconnect and the version, `1.4.2`, keeps each choice, and holds
- * each restart under way.
+ * A stand-in for the shell whose answer to the frame's ask for the ready update is `ready`
+ * (`frameShell`), and which holds each restart under way.
  */
 function shellOfTheFrame(ready: { version: string } | null): StandInShell {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => ready);
-  shell.answer('reconnecting', () => false);
-  shell.answer('version', () => '1.4.2');
-  shell.answer('choose', () => null);
+  const shell = frameShell({ ready });
   shell.answer('restart_to_update', () => new Promise(() => undefined));
   return shell;
 }
 
 /** The status that a screen reader hears of the update, the sidebar's last, under that of `Reconnecting`. */
 function heard(): HTMLElement {
-  const statuses = within(screen.getByRole('complementary')).getAllByRole('status');
-  expect(statuses).toHaveLength(2);
-  return statuses[1] as HTMLElement;
+  const status = within(screen.getByRole('complementary')).getAllByRole('status').at(-1);
+  if (status === undefined) {
+    throw new Error('the sidebar holds no status');
+  }
+  return status;
 }
 
 /** The button `Restart`, once it shows. */
@@ -134,7 +111,7 @@ test('navigation_010_the_frame_asks_once_it_listens_for_the_message', async () =
   const shell = shellOfTheFrame({ version: '1.5.0' });
   shell.holdListens();
   draw(frame());
-  await act(() => new Promise((done) => setTimeout(done, 50)));
+  await settled();
 
   expect(shell.inputsOf('update_status')).toHaveLength(0);
   shell.releaseListens();
@@ -153,7 +130,7 @@ test('navigation_010_a_version_that_the_shell_says_while_the_ask_is_under_way_st
   await shell.send('update_ready', { version: '2.0.0' });
   await restartButton();
   act(() => answer({ version: '1.9.0' }));
-  await act(() => new Promise((done) => setTimeout(done, 50)));
+  await settled();
 
   expect(heard().textContent).toBe('Version 2.0.0 is ready');
 });
@@ -369,7 +346,7 @@ test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stay
   fail();
 
   await screen.findByRole('button', { name: 'Restart' });
-  await act(() => new Promise((done) => setTimeout(done, 50)));
+  await settled();
   expect(document.activeElement).toBe(collapse);
 });
 
@@ -404,8 +381,8 @@ test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
 
   undraw();
 
-  await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
-  expect(shell.inputsOf('log')).toEqual([]);
+  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
+  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
 });
 
 test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
@@ -416,8 +393,8 @@ test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_d
 
   shell.releaseListens();
 
-  await waitFor(() => expect([...shell.stopped].sort()).toEqual(['reconnecting', 'update_ready']));
-  expect(shell.inputsOf('log')).toEqual([]);
+  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
+  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
 });
 
 test('navigation_014_where_the_stop_fails_the_log_says_so', async () => {

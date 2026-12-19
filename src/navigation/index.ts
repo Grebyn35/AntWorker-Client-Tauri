@@ -8,4 +8,4 @@
 
 export type { Account } from './account_menu';
 export { showChosen } from './chosen';
-export { Frame, type FrameProps, type Page, type Pages } from './frame';
+export { type Page, type Pages, WindowFrame, type WindowFrameProps } from './window_frame';

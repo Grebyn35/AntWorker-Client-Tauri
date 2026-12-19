@@ -2,7 +2,7 @@
 //! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device,
 //! which the window reads through the command `chosen` (SHELL-073) and changes through the command
 //! `choose` (SHELL-074), with the zoom of the window, which the command `zoom` steps (SHELL-078),
-//! and which the window shows from its ask of what the person chose (SHELL-079).
+//! and which the main thread sets as the window asks for what the person chose (SHELL-079).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -17,7 +17,7 @@ use tokio::sync::OnceCell;
 use super::failure::FailureKind;
 use super::lock::Held as _;
 use super::log::Log;
-use super::zoom::{Showing, Step, Zoom};
+use super::zoom::{Showing, Zoom, ZoomStep};
 use crate::contract::{Fields, Json};
 
 /// The device store's file, in the directory of the app's data.
@@ -33,8 +33,10 @@ enum StoreFailure {
 }
 
 /// The theme that the person chose on this device: the system's light or dark, or one of the two.
+/// The command `choose` takes it as the text `system`, `light` or `dark`, and nothing else, such as
+/// an object that names one of them (SHELL-074).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "String")]
 pub enum Theme {
     /// The system's light or dark, which the store keeps as no `theme`.
     #[default]
@@ -43,6 +45,19 @@ pub enum Theme {
     Light,
     /// The dark theme.
     Dark,
+}
+
+impl TryFrom<String> for Theme {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        match text.as_str() {
+            "system" => Ok(Self::System),
+            "light" => Ok(Self::Light),
+            "dark" => Ok(Self::Dark),
+            _ => Err("a theme is `system`, `light` or `dark`"),
+        }
+    }
 }
 
 /// What the person chose on this device, as the command `chosen` answers it.
@@ -152,7 +167,7 @@ impl DeviceStore {
     pub async fn step_zoom<Shown>(
         self: &Arc<Self>,
         log: &Arc<Log>,
-        step: Step,
+        step: ZoomStep,
         show: impl FnOnce(Zoom) -> Shown,
     ) -> (Zoom, Shown) {
         let stepped = {
@@ -219,10 +234,10 @@ impl DeviceStore {
     }
 }
 
-/// What the person chose on this device, which the device store keeps (SHELL-073), once the
-/// window that asks shows the zoom that the store keeps (SHELL-079). Where the window's webview
-/// takes no zoom, as while the app closes, the log gets the line `zoom.unshown`, at `warn`, and the
-/// command answers all the same.
+/// What the person chose on this device, which the device store keeps (SHELL-073), once the main
+/// thread has set the zoom of the window that asks to the one that the store keeps (SHELL-079).
+/// Where the main thread takes no ask, or the window's webview takes no zoom, the log gets the line
+/// `zoom.unshown`, at `warn`, and the command answers all the same.
 #[tauri::command]
 pub async fn chosen<R: Runtime>(app: AppHandle<R>, webview: Webview<R>) -> Chosen {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());

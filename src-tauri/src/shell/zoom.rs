@@ -1,6 +1,6 @@
 //! The zoom of the window: the steps through which the command `zoom` takes it, as the window's
 //! keys ask (SHELL-077, SHELL-078), and the setting of the window's zoom to the one that the shell
-//! holds, at each step and as the window asks for what the person chose (SHELL-079).
+//! holds, at each step and as the window asks for what the person chose (SHELL-079, ADR-0051).
 
 use std::sync::Arc;
 
@@ -20,8 +20,7 @@ const ZOOMS: [u16; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
 const ACTUAL: u16 = 100;
 
 /// A zoom of the window, one of [`ZOOMS`], which the command `zoom` answers in percent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Zoom(u16);
 
 impl Default for Zoom {
@@ -47,18 +46,18 @@ impl Zoom {
     /// The zoom that `step` takes this one to: the next of [`ZOOMS`] for `in`, the one before for
     /// `out`, which is this one where there is none, and 100% for `reset`.
     #[must_use]
-    pub fn stepped(self, step: Step) -> Self {
+    pub fn stepped(self, step: ZoomStep) -> Self {
         match step {
-            Step::In => ZOOMS
+            ZoomStep::In => ZOOMS
                 .into_iter()
                 .find(|zoom| *zoom > self.0)
                 .map_or(self, Self),
-            Step::Out => ZOOMS
+            ZoomStep::Out => ZOOMS
                 .into_iter()
                 .rev()
                 .find(|zoom| *zoom < self.0)
                 .map_or(self, Self),
-            Step::Reset => Self::default(),
+            ZoomStep::Reset => Self::default(),
         }
     }
 
@@ -68,10 +67,11 @@ impl Zoom {
     }
 }
 
-/// A step of the zoom, as the command `zoom` takes it (SEC-09): `in`, `out` or `reset`.
+/// A step of the zoom, as the command `zoom` takes it (SEC-09): the text `in`, `out` or `reset`,
+/// and nothing else, such as an object that names one of them.
 #[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Step {
+#[serde(try_from = "String")]
+pub enum ZoomStep {
     /// To the next zoom.
     In,
     /// To the zoom before.
@@ -80,11 +80,24 @@ pub enum Step {
     Reset,
 }
 
+impl TryFrom<String> for ZoomStep {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        match text.as_str() {
+            "in" => Ok(Self::In),
+            "out" => Ok(Self::Out),
+            "reset" => Ok(Self::Reset),
+            _ => Err("a step is `in`, `out` or `reset`"),
+        }
+    }
+}
+
 /// Why the window's zoom wasn't set.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ZoomFailure {
-    /// The window's webview took no zoom, as while the app closes.
+    /// The main thread took no ask, or the window's webview took no zoom.
     Unshown,
 }
 
@@ -99,8 +112,7 @@ impl Showing {
         let (done, shown) = oneshot::channel();
         let target = webview.clone();
         let asked = webview.run_on_main_thread(move || {
-            // The answer has nowhere to go only where the command that waits for it was dropped,
-            // as with a window that closed.
+            // The answer has nowhere to go only where the command that waits for it was dropped.
             let _unheard = done.send(target.set_zoom(zoom.factor()));
         });
         Self(asked.is_ok().then_some(shown))
@@ -125,16 +137,16 @@ impl Showing {
 }
 
 /// Takes the zoom of the window that asks by `step`, keeps it in the device store, and gives it
-/// in percent, once the window shows it (SHELL-078).
+/// in percent, once the main thread has set the window's zoom to it (SHELL-078).
 ///
 /// # Errors
 ///
-/// Fails where the window's webview took no zoom, as while the app closes.
+/// Fails where the main thread took no ask, or the window's webview took no zoom.
 #[tauri::command]
 pub async fn zoom<R: Runtime>(
     app: AppHandle<R>,
     webview: Webview<R>,
-    step: Step,
+    step: ZoomStep,
 ) -> Result<u16, ZoomFailure> {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     let store = Arc::clone(app.state::<Arc<DeviceStore>>().inner());

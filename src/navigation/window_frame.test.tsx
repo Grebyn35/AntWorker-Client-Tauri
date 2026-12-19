@@ -5,22 +5,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
-import { giveSystemTheme } from '../../tests/window/system';
-import { type IconName, Icons, Sidebar } from '../components';
+import { frameOf, frameShell, page, startFrameTest } from '../../tests/window/window_frame';
+import { Icons, Sidebar } from '../components';
 import { showChosen } from './chosen';
-import { Frame, type Page, type Pages } from './frame';
+import type { Pages } from './window_frame';
 
-beforeEach(() => {
-  giveSystemTheme(window, false);
-  showChosen(window, null);
-});
+beforeEach(startFrameTest);
 afterEach(undrawAndRemoveStandInShell);
-
-/** A page whose entry shows `icon` and `words`, and which draws its title, `words`. */
-function page(key: string, icon: IconName, words: string): Page {
-  return { key, icon, words, page: <h1>{words}</h1> };
-}
 
 const PROJECTS = page('projects', 'KanbanBoard', 'Projects');
 const REPORTS = page('reports', 'Reports', 'Reports');
@@ -39,29 +30,7 @@ function pagesWith(pages: Partial<Pages> = {}): Pages {
 
 /** The frame of the workspace Acme and the account of Olivia Owner, with `pages`, and `action` where it is given. */
 function frame(pages: Pages = pagesWith(), action?: ReactNode) {
-  return (
-    <Frame
-      pages={pages}
-      workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
-      workspaceName="Acme"
-      account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
-      signOut={() => Promise.resolve()}
-      {...(action === undefined ? {} : { action })}
-    />
-  );
-}
-
-/**
- * A stand-in for the shell that keeps each choice, answers that no update is ready and that the
- * stream doesn't reconnect, and answers no ask for the version, which the account menu's tests read.
- */
-function shellOfTheFrame(): StandInShell {
-  const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
-  shell.answer('reconnecting', () => false);
-  shell.answer('version', () => new Promise(() => undefined));
-  shell.answer('choose', () => null);
-  return shell;
+  return frameOf({ pages, action });
 }
 
 /** The words of the entries of the section that `name` names, in their order. */
@@ -82,7 +51,7 @@ function entry(words: string): HTMLElement {
 }
 
 test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_the_pages_given_and_the_account', async () => {
-  shellOfTheFrame();
+  frameShell();
   const { root } = draw(
     frame(
       pagesWith({
@@ -131,7 +100,7 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
 });
 
 test('navigation_003_a_place_that_is_given_no_page_shows_no_section', () => {
-  shellOfTheFrame();
+  frameShell();
   draw(frame());
 
   expect(entriesOf('This workspace')).toEqual(['Members', 'Files']);
@@ -145,7 +114,7 @@ test('navigation_003_a_place_that_is_given_no_page_shows_no_section', () => {
 });
 
 test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control_which_then_shows_no_three_dots', () => {
-  shellOfTheFrame();
+  frameShell();
   for (const given of [true, false]) {
     draw(frame(pagesWith(), given ? <Sidebar.Action icon="Bell" aria-label="Notifications" /> : undefined));
 
@@ -161,7 +130,7 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
 });
 
 test('navigation_004_the_frame_opens_on_the_first_page_of_the_sidebar', () => {
-  shellOfTheFrame();
+  frameShell();
   for (const [pages, first] of [
     [pagesWith({ own: [PROJECTS, REPORTS] }), 'Projects'],
     [pagesWith(), 'Members'],
@@ -178,7 +147,7 @@ test('navigation_004_the_frame_opens_on_the_first_page_of_the_sidebar', () => {
 });
 
 test('navigation_004_a_press_of_an_entry_opens_its_page_and_focus_stays_on_the_entry', async () => {
-  shellOfTheFrame();
+  frameShell();
   draw(frame(pagesWith({ everyWorkspace: [ALL_WORKSPACES] })));
 
   await userEvent.click(entry('Files'));
@@ -201,7 +170,7 @@ test('navigation_004_a_press_of_an_entry_opens_its_page_and_focus_stays_on_the_e
 });
 
 test('navigation_004_where_the_open_page_is_given_no_more_the_first_page_opens', async () => {
-  shellOfTheFrame();
+  frameShell();
   const { redraw } = draw(frame(pagesWith({ workspace: [MEMBERS, FILES, AUDIT_LOG] })));
   await userEvent.click(entry('Audit log'));
   expect(openTitle()).toBe('Audit log');
@@ -220,8 +189,8 @@ function expectFolded(folded: boolean): void {
   expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
 }
 
-test('navigation_005_the_sidebar_starts_folded_where_the_device_keeps_it_folded', () => {
-  shellOfTheFrame();
+test('navigation_005_the_sidebar_starts_folded_where_the_window_holds_it_folded', () => {
+  frameShell();
   for (const folded of [true, false]) {
     showChosen(window, { theme: 'system', sidebar_folded: folded });
 
@@ -232,7 +201,7 @@ test('navigation_005_the_sidebar_starts_folded_where_the_device_keeps_it_folded'
 });
 
 test('navigation_005_each_fold_and_unfold_is_kept_on_the_device_and_the_next_frame_starts_so', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   showChosen(window, { theme: 'dark', sidebar_folded: false });
   draw(frame());
 
@@ -254,7 +223,7 @@ test('navigation_005_each_fold_and_unfold_is_kept_on_the_device_and_the_next_fra
 });
 
 test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_folds_and_the_log_says_so', async () => {
-  const shell = shellOfTheFrame();
+  const shell = frameShell();
   shell.refuse('plugin:shell|choose');
   showChosen(window, null);
   draw(frame());
@@ -269,4 +238,24 @@ test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_
   );
   draw(frame());
   expectFolded(true);
+});
+
+test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_frame_shows_one_later', async () => {
+  frameShell();
+  const { redraw } = draw(frame());
+  expect(document.querySelector('.motion-fade-in')).toBeNull();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  expect(screen.getByRole('navigation', { name: 'Account' }).classList.contains('motion-fade-in')).toBe(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
+  expect(
+    screen.getByRole('navigation', { name: 'This workspace' }).classList.contains('motion-fade-in'),
+  ).toBe(true);
+
+  redraw(frame(pagesWith({ everyWorkspace: [ALL_WORKSPACES] })));
+
+  expect(
+    screen.getByRole('navigation', { name: 'Every workspace' }).classList.contains('motion-fade-in'),
+  ).toBe(false);
 });

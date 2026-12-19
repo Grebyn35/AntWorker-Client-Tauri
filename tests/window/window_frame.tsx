@@ -1,0 +1,74 @@
+// What the window tests of `navigation`'s window's frame share (TEST-07): the start of each test,
+// a page that the window's composition file gives the frame, the frame of the workspace Acme and of
+// the account of Olivia Owner, and a stand-in for the shell that answers what the frame asks it.
+
+import type { ReactNode } from 'react';
+import { type IconName, Sidebar } from '../../src/components';
+import { type Page, type Pages, showChosen, WindowFrame } from '../../src/navigation';
+import { type StandInShell, shellTakingLines } from './shell';
+import { giveSystemTheme } from './system';
+
+/** Starts a test of the frame on a system whose setting is light, with nothing chosen on the device. */
+export function startFrameTest(): void {
+  giveSystemTheme(window, false);
+  showChosen(window, null);
+}
+
+/** A page whose entry shows `icon` and `words`, and which draws its title, `words`. */
+export function page(key: string, icon: IconName, words: string): Page {
+  return { key, icon, words, page: <h1>{words}</h1> };
+}
+
+/** The workspace's pages Members and Files, Superadmin's All workspaces, and the account's Profile and Security. */
+export const THE_PAGES: Pages = {
+  own: [],
+  workspace: [page('members', 'Group', 'Members'), page('files', 'Folder', 'Files')],
+  everyWorkspace: [page('all', 'Building', 'All workspaces')],
+  account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
+};
+
+/** What {@link frameOf} draws the frame with, where the test gives it. */
+export interface FrameOf {
+  /** The pages, {@link THE_PAGES} where none are given. */
+  readonly pages?: Pages;
+  /** The sign-out, one that settles at once where none is given. */
+  readonly signOut?: () => Promise<void>;
+  /** The action beside the account's control, none where none is given. */
+  readonly action?: ReactNode;
+}
+
+/** The frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
+export function frameOf({ pages = THE_PAGES, signOut = () => Promise.resolve(), action }: FrameOf = {}) {
+  return (
+    <WindowFrame
+      pages={pages}
+      workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
+      workspaceName="Acme"
+      account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
+      signOut={signOut}
+      {...(action === undefined ? {} : { action })}
+    />
+  );
+}
+
+/** What a {@link frameShell} answers the frame, where the test gives it. */
+export interface FrameShell {
+  /** The update that is ready, none where none is given. */
+  readonly ready?: { version: string } | null;
+  /** Whether the stream reconnects, `false` where nothing is given. */
+  readonly reconnecting?: boolean;
+}
+
+/**
+ * A stand-in for the shell that answers the frame's ask for the ready update and its ask of
+ * whether the stream reconnects as the test gives them, answers the version, `1.4.2`, and keeps
+ * each choice.
+ */
+export function frameShell({ ready = null, reconnecting = false }: FrameShell = {}): StandInShell {
+  const shell = shellTakingLines();
+  shell.answer('update_status', () => ready);
+  shell.answer('reconnecting', () => reconnecting);
+  shell.answer('version', () => '1.4.2');
+  shell.answer('choose', () => null);
+  return shell;
+}

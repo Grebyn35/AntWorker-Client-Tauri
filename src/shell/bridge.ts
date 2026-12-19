@@ -64,9 +64,9 @@ export interface Chosen {
 }
 
 /**
- * Asks the shell what the person chose on this device (SHELL-073), which answers once the window
- * shows the zoom that the device keeps (SHELL-079), or where the window takes no zoom, which the
- * shell's log says. Where the store can't be read, or holds what is no store's form, the shell
+ * Asks the shell what the person chose on this device (SHELL-073), which answers once the main
+ * thread has set the window's zoom to the one that the device keeps (SHELL-079), or where the main
+ * thread took no ask or the window's webview took no zoom, which the shell's log says. Where the store can't be read, or holds what is no store's form, the shell
  * answers that nothing is chosen, as the system's theme and a sidebar that is not folded, which the
  * shell's log says.
  */
@@ -91,14 +91,15 @@ export type ZoomStep = 'in' | 'out' | 'reset';
 
 /**
  * Asks the shell to take the window's zoom by `step`, which it keeps on the device, and gives the
- * zoom in percent once the window shows it (SHELL-078).
+ * zoom in percent once the main thread has set the window's zoom to it (SHELL-078). Rejects where
+ * the main thread took no ask, or the window's webview took no zoom.
  */
 export function zoom(step: ZoomStep): Promise<number> {
   return invoke<number>('plugin:shell|zoom', { step });
 }
 
 /** Asks the shell for the version of the app that runs, such as `1.4.2` (SHELL-075). */
-export function runningVersion(): Promise<string> {
+export function version(): Promise<string> {
   return invoke<string>('plugin:shell|version');
 }
 

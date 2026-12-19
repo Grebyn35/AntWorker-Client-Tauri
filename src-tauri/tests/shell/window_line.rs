@@ -81,6 +81,7 @@ fn shell_009_a_line_that_is_not_as_the_command_takes_it_is_refused() {
     let started = start(quiet());
     let refused = [
         json!({ "line": { "level": "fatal", "event": "window.error", "values": {} } }),
+        json!({ "line": { "level": { "error": null }, "event": "window.error", "values": {} } }),
         json!({ "line": { "level": "info", "event": "Window Error", "values": {} } }),
         json!({ "line": { "level": "info", "event": "", "values": {} } }),
         json!({ "line": { "level": "info", "event": "window.error", "values": { "time": "then" } } }),

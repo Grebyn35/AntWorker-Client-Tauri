@@ -1,11 +1,12 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
-//! test's app apart from the others', the stand-in for the device, the lines that the shell gave
-//! its log by a point of a test, and what the tests of the requests to the API, of the session's
+//! test's app apart from the others', the stand-in for the device, what the device store's tests
+//! read and make of it, the lines that the shell gave its log by a point of a test, and what the tests of the requests to the API, of the session's
 //! tokens, of the stream and of the telemetry share.
 
 mod apart;
 mod app;
 mod device;
+mod device_store;
 mod ended;
 mod lines;
 mod requests;
@@ -21,6 +22,7 @@ pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
+pub use device_store::{chosen, store_failures, store_made_a_directory};
 pub use lines::{lines_so_far, log_so_far};
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
@@ -39,6 +41,7 @@ pub use session::{
     timed, unauthenticated, wait_until_kept,
 };
 pub use stream::{
-    FIRST, OPEN, SECOND, opened, opened_again_after_a_second, opened_stream, opens,
-    signed_in_with_opens, signed_out_and_in_during_an_open, told_of_the_consent, with_a_stream,
+    FIRST, OPEN, SECOND, ended, opened, opened_again_after_a_second, opened_and_ended,
+    opened_stream, opens, signed_in_with_opens, signed_out_and_in_during_an_open,
+    started_with_opens, told_of_the_consent, with_a_stream,
 };

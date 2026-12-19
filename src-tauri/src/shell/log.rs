@@ -15,7 +15,6 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, ThreadId};
 use std::time::SystemTime;
 
-use serde::Deserialize;
 use tauri::{AppHandle, Manager, Runtime};
 use time::OffsetDateTime;
 
@@ -23,6 +22,10 @@ use super::Device;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::telemetry::{Ids, Telemetry};
+
+mod level;
+
+pub use level::Level;
 
 /// The name of the log file, in the directory of the app's logs.
 pub const LOG_FILE: &str = "app.log";
@@ -32,26 +35,6 @@ const LOG_FILE_BYTES: u64 = 1024 * 1024;
 
 /// How many characters a value of a line holds at most. A longer one is cut.
 pub const VALUE_CHARS: usize = 256;
-
-/// How much a line says to worry.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Level {
-    Info,
-    Warn,
-    Error,
-}
-
-impl Level {
-    /// The level's name, as a line writes it.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Info => "info",
-            Self::Warn => "warn",
-            Self::Error => "error",
-        }
-    }
-}
 
 /// The shell's logger. Its lines are written by a thread of its own, in the order in which
 /// they were given, so that no caller waits for a file, and each line of the log, but that of a

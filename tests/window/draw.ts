@@ -100,6 +100,14 @@ export async function endTheTest(): Promise<void> {
 }
 
 /**
+ * Lets what the window does by itself after a press or a message of the shell come about, such as
+ * a read that it sends: a turn of the event loop, in `act`.
+ */
+export async function settled(): Promise<void> {
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+}
+
+/**
  * Takes away what the test drew, in `act`, so that what it ends as it goes, such as a listener of a
  * message of the shell, ends while the stand-in for the shell is there: a test's own `afterEach`
  * runs before the one of this file.

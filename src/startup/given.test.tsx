@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useCallback, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { type Reply, type SessionReply, shellTakingLines } from '../../tests/window/shell';
 import {
   aSession,
@@ -13,7 +13,6 @@ import {
   owingTheProof,
   owingTheSetup,
   read,
-  settled,
   signedIn,
   startedOn,
   termsAccepted,

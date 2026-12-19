@@ -3,27 +3,13 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Started, sign_in_body, started};
+use crate::support::{
+    Started, chosen, sign_in_body, started, store_failures, store_made_a_directory,
+};
 
 /// Sends the command `zoom` with `step`, and gives what it answers, or its failure.
 fn zoom(started: &Started, step: &str) -> Result<Value, Value> {
     started.command("zoom", json!({ "step": step }))
-}
-
-/// What the command `chosen` answers.
-fn chosen(started: &Started) -> Value {
-    started
-        .command("chosen", json!({}))
-        .expect("the command answers")
-}
-
-/// Each line `device_store.failed` of the log of `started`.
-fn failures(started: &Started) -> Vec<Value> {
-    started
-        .log_lines()
-        .into_iter()
-        .filter(|line| line["event"] == "device_store.failed")
-        .collect()
 }
 
 #[test]
@@ -69,7 +55,7 @@ fn shell_078_each_step_takes_the_zoom_to_the_next_the_one_before_or_100_and_keep
         chosen(&started),
         json!({ "theme": "dark", "sidebar_folded": true })
     );
-    assert_eq!(failures(&started), Vec::<Value>::new());
+    assert_eq!(store_failures(&started), Vec::<Value>::new());
     assert_eq!(sign_in_body(&started)["device_id"], "k");
 }
 
@@ -86,7 +72,7 @@ fn shell_078_a_zoom_where_the_store_holds_nothing_is_kept_beside_the_id_that_the
         started.device.device_stored(),
         json!({ "installation_id": body["device_id"], "zoom": 110 })
     );
-    assert_eq!(failures(&started), Vec::<Value>::new());
+    assert_eq!(store_failures(&started), Vec::<Value>::new());
 }
 
 #[test]
@@ -103,6 +89,8 @@ fn shell_078_a_step_in_another_form_is_refused_and_changes_nothing() {
         json!({ "step": null }),
         json!({ "step": ["in"] }),
         json!({ "step": { "in": true } }),
+        json!({ "step": { "in": null } }),
+        json!({ "step": { "reset": null } }),
         json!({ "zoom": 125 }),
         json!({}),
     ] {
@@ -115,7 +103,7 @@ fn shell_078_a_step_in_another_form_is_refused_and_changes_nothing() {
         );
     }
     assert_eq!(zoom(&started, "in"), Ok(json!(175)));
-    assert_eq!(failures(&started), Vec::<Value>::new());
+    assert_eq!(store_failures(&started), Vec::<Value>::new());
 }
 
 #[test]
@@ -126,14 +114,12 @@ fn shell_078_a_step_in_another_form_is_refused_and_changes_nothing() {
 fn shell_078_where_the_store_cant_be_written_the_zoom_holds_while_the_app_runs_and_the_log_says_so()
 {
     let started = started();
-    // A directory in the place of the store's file, which the system then can't read as a file,
-    // nor put the store's new file in the place of.
-    std::fs::create_dir_all(started.device.device_store()).expect("the directory is made");
+    store_made_a_directory(&started);
 
     assert_eq!(zoom(&started, "in"), Ok(json!(110)));
     assert_eq!(zoom(&started, "in"), Ok(json!(125)));
 
-    let lines = failures(&started);
+    let lines = store_failures(&started);
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert_eq!(lines[0]["what"], "read");
     for line in &lines[1..] {

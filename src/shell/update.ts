@@ -1,7 +1,7 @@
 // The update that is ready, as the window's code reads it, and the restart that installs it, with
 // the toast where that fails (`Desk-04-Update.dc.html`).
 
-import { onUpdateReady, type ReadyUpdate, restartToUpdate, runningVersion, updateStatus } from './bridge';
+import { onUpdateReady, type ReadyUpdate, restartToUpdate, updateStatus, version } from './bridge';
 import { write } from './logger';
 import { toastFailed } from './toasts';
 import { type Told, useToldOrAsked } from './told';
@@ -34,7 +34,7 @@ export async function installUpdate(): Promise<void> {
   try {
     await restartToUpdate();
   } catch {
-    const running = await runningVersion().catch(() => {
+    const running = await version().catch(() => {
       write('error', 'version.unanswered', {});
       return null;
     });

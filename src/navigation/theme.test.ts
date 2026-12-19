@@ -21,9 +21,9 @@ function shown(): string | null {
  * theme that the choice of its account menu shows.
  */
 async function frameStarts(): Promise<{ folded: boolean; theme: string | null }> {
-  const { Frame } = await import('./frame');
+  const { WindowFrame } = await import('./window_frame');
   draw(
-    createElement(Frame, {
+    createElement(WindowFrame, {
       pages: {
         own: [],
         workspace: [{ key: 'members', icon: 'Group', words: 'Members', page: null }],
@@ -122,7 +122,7 @@ test(
 );
 
 test(
-  'navigation_002_the_window_shows_the_light_or_the_dark_theme_that_the_device_keeps_whatever_the_system_says',
+  'navigation_002_the_window_shows_the_light_or_the_dark_theme_that_it_holds_whatever_the_system_says',
   IMPORT_BOUND,
   async () => {
     for (const [theme, systemDark] of [
@@ -146,7 +146,7 @@ test(
 );
 
 test(
-  'navigation_002_where_the_device_keeps_the_system_s_theme_the_window_follows_the_system_s_setting_as_it_changes',
+  'navigation_002_where_the_window_holds_the_system_s_theme_it_follows_the_system_s_setting_as_it_changes',
   IMPORT_BOUND,
   async () => {
     for (const systemDark of [true, false]) {

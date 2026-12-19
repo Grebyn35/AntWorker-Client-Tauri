@@ -1,8 +1,9 @@
 //! What the shell tests of the stream share: its operation, the IDs of two frames, the payload of
-//! its `stream.opened`, two streams that have sent frames, an app whose stream sends what the test
-//! sends, an app signed in whose opens of it the stand-in answers with the test's replies, one that
-//! signed out and in again while the stand-in held an open, and the opens of it that the stand-in
-//! took, also once the shell's wait of a second before it opens the stream again has passed.
+//! its `stream.opened`, two streams that have sent frames, and two that have ended, an app whose
+//! stream sends what the test sends, an app whose opens of it the stand-in answers with the test's
+//! replies, before and after its sign-in, one that signed out and in again while the stand-in held
+//! an open, and the opens of it that the stand-in took, also once the shell's wait of a second
+//! before it opens the stream again has passed.
 
 use std::sync::mpsc::Receiver;
 
@@ -79,13 +80,33 @@ pub fn with_a_stream(events: &Events) -> (Started, Receiver<Value>) {
     (started, frames)
 }
 
-/// An app signed in with the tokens `A1` and `R1`, whose opens of the stream the stand-in answers
-/// with `opens`, one each, in their order, and each open after them with a stream that sends no
-/// frame.
-pub fn signed_in_with_opens(mut opens: Vec<Reply>) -> Started {
+/// A stream that has ended once it sent `stream.opened`.
+pub fn opened_and_ended() -> Events {
+    let events = opened_stream();
+    events.end();
+    events
+}
+
+/// A stream that ended with no frame.
+pub fn ended() -> Events {
+    let events = Events::new();
+    events.end();
+    events
+}
+
+/// An app that has started, and keeps no session yet, whose opens of the stream the stand-in
+/// answers with `opens`, one each, in their order, and each open after them with a stream that
+/// sends no frame.
+pub fn started_with_opens(mut opens: Vec<Reply>) -> Started {
     let started = started();
     opens.push(Reply::events(&Events::new()));
     started.api.replies(OPEN, opens);
+    started
+}
+
+/// An app that [`started_with_opens`] gives, signed in with the tokens `A1` and `R1`.
+pub fn signed_in_with_opens(opens: Vec<Reply>) -> Started {
+    let started = started_with_opens(opens);
     signed_in(&started, "A1", "R1");
     started
 }

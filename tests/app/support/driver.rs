@@ -171,6 +171,17 @@ impl Driver {
         .expect("the window takes a size");
     }
 
+    /// The size of the page that the window draws, in the page's own pixels, as
+    /// `[width, height]`.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Driver::run`] does.
+    #[must_use]
+    pub fn inner_size(&self) -> Value {
+        self.run("return [window.innerWidth, window.innerHeight]")
+    }
+
     /// Runs `script` in the window's page, and gives what it returns.
     ///
     /// # Panics

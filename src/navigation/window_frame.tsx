@@ -2,7 +2,15 @@
 // file gives it in their sections, the Account sidebar in its place, and the column of the page
 // that is open (ARCH-12, ADR-0049).
 
-import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { type IconName, Sidebar } from '../components';
 import { type Account, AccountMenu } from './account_menu';
 import { heldChoices, makeChoice } from './chosen';
@@ -35,7 +43,7 @@ export interface Pages {
 }
 
 /** What the window's composition file gives the frame. */
-export interface FrameProps {
+export interface WindowFrameProps {
   readonly pages: Pages;
   /** The workspace's control, which the sidebar's top holds before the collapse button. */
   readonly workspace: ReactNode;
@@ -52,6 +60,16 @@ export interface FrameProps {
 /** The sidebar that the frame shows: the workspace's, or the Account sidebar. */
 type Shown = 'workspace' | 'account';
 
+/**
+ * A section of the sidebar that fades in, by `motion-fade-in`, where it shows in the drawing that
+ * changes the sidebar to Account or back, as `fades` says then, and not where it shows later, such
+ * as where the frame is first given a page of its place (the `navigation` spec's Design, Motion).
+ */
+function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & { readonly fades: boolean }) {
+  const [fade] = useState(fades);
+  return <Sidebar.Section {...props} className={fade ? 'motion-fade-in' : undefined} />;
+}
+
 /** The page of `pages` whose key is `key`, or else the first of them, or none where they are none. */
 function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
   return pages.find((page) => page.key === key) ?? pages[0];
@@ -62,19 +80,26 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
  * holds the workspace's control and the collapse button at its top, the sections of the pages
  * that it is given, each section that holds one, the line that says that `startup` reconnects the
  * stream (NAVIGATION-015), the line of an update that is ready (NAVIGATION-010), and the account's
- * control at its foot, with the action that it is given beside it. The column shows the open page, which is the first page of the sidebar until an entry opens another,
- * and again where the open page is given no more (NAVIGATION-004). The sidebar folds as the device
- * keeps it, and keeps each fold on the device (NAVIGATION-005). `Account` in the account menu shows
- * the Account sidebar in its place, on its first page, unfolded, and its way back shows the
- * sidebar again, on the page that was open, with focus on that page's entry (NAVIGATION-009).
+ * control at its foot, with the action that it is given beside it. The column shows the open
+ * page, which is the first page of the sidebar until an entry opens another, and again where the
+ * open page is given no more (NAVIGATION-004). The sidebar starts folded as the window holds it,
+ * and asks the shell to keep each fold on the device (NAVIGATION-005). `Account` in the account
+ * menu shows the Account sidebar in its place, on its first page, unfolded, which opens its first
+ * page again where its open page is given no more, and its way back shows the sidebar again, on
+ * the page that was open, with focus on that page's entry (NAVIGATION-009).
  */
-export function Frame({ pages, workspace, workspaceName, account, signOut, action }: FrameProps) {
+export function WindowFrame({ pages, workspace, workspaceName, account, signOut, action }: WindowFrameProps) {
   const [shown, setShown] = useState<Shown>('workspace');
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [accountKey, setAccountKey] = useState<string | null>(null);
   const [folded, setFolded] = useState(() => heldChoices().sidebar_folded);
-  // Whether the sidebar has changed to Account or back, after which its rows fade in as they show.
-  const [changed, setChanged] = useState(false);
+  // Whether this drawing changes the sidebar to Account or back, in which its sections fade in.
+  const [switching, setSwitching] = useState(false);
+  useEffect(() => {
+    if (switching) {
+      setSwitching(false);
+    }
+  }, [switching]);
   // Whether focus goes to the open page's entry once the sidebar shows it.
   const [toEntry, setToEntry] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -95,7 +120,6 @@ export function Frame({ pages, workspace, workspaceName, account, signOut, actio
     setAccountKey(null);
   }
   const open = shown === 'workspace' ? pageOf(ofWorkspace, openKey) : pageOf(pages.account, accountKey);
-  const fade = changed ? 'motion-fade-in' : undefined;
   const entries = (list: readonly Page[], opens: (key: string) => void): ReactNode[] =>
     list.map((page) => (
       <Sidebar.Item key={page.key} icon={page.icon} current={page === open} onPress={() => opens(page.key)}>
@@ -109,11 +133,11 @@ export function Frame({ pages, workspace, workspaceName, account, signOut, actio
   const toAccount = (): void => {
     setShown('account');
     setAccountKey(null);
-    setChanged(true);
+    setSwitching(true);
   };
   const back = (): void => {
     setShown('workspace');
-    setChanged(true);
+    setSwitching(true);
     setToEntry(true);
   };
 
@@ -126,37 +150,32 @@ export function Frame({ pages, workspace, workspaceName, account, signOut, actio
           </Sidebar.Header>,
           <Sidebar.Content key="pages">
             {pages.own.length === 0 ? null : (
-              <Sidebar.Section className={fade} aria-label={say.ownPages}>
+              <Section fades={switching} aria-label={say.ownPages}>
                 {entries(pages.own, setOpenKey)}
-              </Sidebar.Section>
+              </Section>
             )}
             {pages.workspace.length === 0 ? null : (
-              <Sidebar.Section className={fade} label={say.workspace} aria-label={say.thisWorkspace}>
+              <Section fades={switching} label={say.workspace} aria-label={say.thisWorkspace}>
                 {entries(pages.workspace, setOpenKey)}
-              </Sidebar.Section>
+              </Section>
             )}
           </Sidebar.Content>,
           pages.everyWorkspace.length === 0 ? null : (
-            <Sidebar.Section
-              key="every"
-              className={fade}
-              label={say.superadmin}
-              aria-label={say.everyWorkspace}
-            >
+            <Section fades={switching} key="every" label={say.superadmin} aria-label={say.everyWorkspace}>
               {entries(pages.everyWorkspace, setOpenKey)}
-            </Sidebar.Section>
+            </Section>
           ),
         ]
       : [
-          <Sidebar.Section key="back" className={fade}>
+          <Section fades={switching} key="back">
             <Sidebar.Item icon="ArrowLeft" onPress={back}>
               {say.backTo(workspaceName)}
             </Sidebar.Item>
-          </Sidebar.Section>,
+          </Section>,
           <Sidebar.Content key="account">
-            <Sidebar.Section className={fade} label={say.account}>
+            <Section fades={switching} label={say.account}>
               {entries(pages.account, setAccountKey)}
-            </Sidebar.Section>
+            </Section>
           </Sidebar.Content>,
         ];
   return (
