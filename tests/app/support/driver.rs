@@ -252,14 +252,14 @@ impl Driver {
         .expect("the keys take a press");
     }
 
-    /// Presses the button that reads `words`.
+    /// Presses the link that reads `words`: an element `a`, or one whose role is `link`.
     ///
     /// # Panics
     ///
-    /// Panics where the window shows no such button within the bound.
-    pub fn press_button(&self, words: &str) {
-        let xpath = format!("//button[normalize-space()='{words}']");
-        let button = wait_for(&format!("the window shows the button {words}"), || {
+    /// Panics where the window shows no such link within the bound.
+    pub fn press_link(&self, words: &str) {
+        let xpath = format!("//*[self::a or @role='link'][normalize-space()='{words}']");
+        let link = wait_for(&format!("the window shows the link {words}"), || {
             let found = self
                 .send(
                     "POST",
@@ -274,12 +274,8 @@ impl Driver {
                 .as_str()
                 .map(str::to_owned)
         });
-        self.send(
-            "POST",
-            &format!("/element/{button}/click"),
-            Some(&json!({})),
-        )
-        .expect("the button takes a press");
+        self.send("POST", &format!("/element/{link}/click"), Some(&json!({})))
+            .expect("the link takes a press");
     }
 }
 

@@ -3,7 +3,7 @@
 // This is the window's composition file (ARCH-12): it names each area that has a part in the
 // window, and joins the areas into one page.
 
-import { createElement, type ReactNode, useLayoutEffect } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile, WorkspaceItem } from './contract';
@@ -13,9 +13,9 @@ import {
   answerWith,
   type Chosen,
   chosen,
+  HeldUpdate,
   region,
   type SendFailure,
-  showUpdateLine,
   start,
   Toasts,
   write,
@@ -41,20 +41,14 @@ const root = document.getElementById('app');
 if (root === null) {
   throw new Error('the page has no element for the app');
 }
-// The screens fill the window above the line that says an update is ready, which shows under the
-// screens before the app alone (SHELL-015).
-const screens = document.createElement('div');
-screens.className = 'flex flex-1 flex-col';
-const line = document.createElement('div');
+// The screens fill the window.
 root.className = 'flex min-h-screen flex-col';
-root.replaceChildren(screens, line);
 /** The pages that the window's frame is given: the areas of the slice give it none yet. */
 const PAGES: Pages = { own: [], workspace: [], everyWorkspace: [], account: [] };
 
 /**
  * The window's frame of `account` and of the workspace `open`, or of No workspace where it is
- * `null`, with `signOut`, `sign_in`'s. While it is drawn, the window hides the line that says an
- * update is ready, which the frame's sidebar shows in its place (SHELL-015, NAVIGATION-010).
+ * `null`, with `signOut`, `sign_in`'s.
  */
 function Drawn({
   account,
@@ -65,12 +59,6 @@ function Drawn({
   readonly open: WorkspaceItem | null;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
-  useLayoutEffect(() => {
-    line.hidden = true;
-    return () => {
-      line.hidden = false;
-    };
-  }, []);
   return createElement(WindowFrame, {
     pages: PAGES,
     workspace: createElement(WorkspaceControl, { open }),
@@ -128,20 +116,24 @@ function Screens(): ReactNode {
 
 /**
  * Draws the window, whose dates and times follow `answer`, the device's region, and which holds
- * `kept`, what the person chose on this device, or nothing chosen where it is `null`, in its theme.
+ * `kept`, what the person chose on this device, or nothing chosen where it is `null`, in its theme,
+ * with every screen inside the update that the window holds (SHELL-080).
  */
 const drawn = (answer: string | null, kept: Chosen | null): void => {
   showChosen(window, kept);
   followRegion(answer);
-  createRoot(screens).render(
+  createRoot(root).render(
     createElement(
       WindowLocale,
       null,
-      createElement(Start, null, createElement(Screens, null), createElement(ConfirmItsYou, null)),
+      createElement(
+        HeldUpdate,
+        null,
+        createElement(Start, null, createElement(Screens, null), createElement(ConfirmItsYou, null)),
+      ),
       createElement(Toasts, null),
     ),
   );
-  showUpdateLine(line);
 };
 /** What the person chose on this device, or `null` where the ask fails, which the log then says. */
 const kept = chosen().catch(() => {

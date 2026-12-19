@@ -19,7 +19,8 @@ function windowFrame() {
 
 /**
  * A stand-in for the shell whose answer to the window's frame's ask of whether the stream reconnects is
- * `reconnecting`, and to its ask for the ready update `ready` (`windowFrameShell`).
+ * `reconnecting`, and to the ask for the ready update of the update that the window holds `ready`
+ * (`windowFrameShell`).
  */
 function shellOfTheWindowFrame(
   reconnecting: boolean,

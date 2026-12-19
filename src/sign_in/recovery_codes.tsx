@@ -4,10 +4,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components';
-import { CopyButton, toastFailed } from '../shell';
+import { CopyButton, Panel, toastFailed } from '../shell';
 import { type ReadAgainEnd, useReadSessionAgain } from '../startup';
 import { useNoCopy } from './no_copy';
-import { Panel } from './panel';
 import { say } from './words';
 
 /** What the codes take: the codes that the API answered, and what moves on once the person has saved them. */

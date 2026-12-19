@@ -7,8 +7,9 @@
 // write the log; the toasts, through which they show a failure, and an action that is done, that
 // UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
 // note of what a screen couldn't read; what the shell holds and tells the window of by a message, as
-// the window's code reads it; the update that is ready, the restart that installs it, with the
-// toast where that fails, and the plain line that says an update is ready; the wait of a button
+// the window's code reads it; the update that is ready and the restart that installs it, which the
+// window holds for every screen, with the toast where that fails; the column and the panel of the
+// screens before the app, with the line under them that says an update is ready; the wait of a button
 // after a refusal of `request.rate_limited`, with its line; where a right-click shows a menu; and the
 // keys of the window's zoom.
 //
@@ -18,6 +19,7 @@ import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
 import { zoomByKeys } from './zoom';
 
+export { BeforeTheApp, Panel } from './before_the_app';
 export type { Choice, Chosen, SendFailure, SessionRead, Theme } from './bridge';
 export {
   answerWith,
@@ -41,8 +43,7 @@ export { FailureNote } from './failure_note';
 export { write } from './logger';
 export { Toasts, toastDone, toastFailed, toastFailure } from './toasts';
 export { type Told, useToldOrAsked } from './told';
-export { installUpdate, useReadyUpdate } from './update';
-export { showUpdateLine } from './update_line';
+export { HeldUpdate, installUpdate, type Update, useUpdate } from './update';
 export { asksToWait, useWait, WaitLine } from './wait';
 
 /**

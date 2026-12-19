@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
-import type { SendFailure } from '../../src/shell';
+import { HeldUpdate, type SendFailure } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 
@@ -65,9 +65,17 @@ export function windowFrameProps({
   };
 }
 
-/** The window's frame of the workspace Acme, or of the name that `of` gives, and the account of Olivia Owner, with what `of` gives. */
+/**
+ * The window's frame of the workspace Acme, or of the name that `of` gives, and the account of
+ * Olivia Owner, with what `of` gives, inside the update that the window holds, as the window's
+ * composition file draws it (SHELL-080).
+ */
 export function windowFrameOf(of: WindowFrameOf = {}) {
-  return <WindowFrame {...windowFrameProps(of)} />;
+  return (
+    <HeldUpdate>
+      <WindowFrame {...windowFrameProps(of)} />
+    </HeldUpdate>
+  );
 }
 
 /** What a {@link windowFrameShell} answers the window's frame, where the test gives it. */
@@ -79,8 +87,9 @@ export interface WindowFrameShell {
 }
 
 /**
- * Has `shell` answer the window's frame's ask for the ready update and its ask of whether the stream
- * reconnects as the test gives them, answer the version, `1.4.2`, and keep each choice.
+ * Has `shell` answer the ask for the ready update of the update that the window holds, which the
+ * window's frame reads (SHELL-080), and the frame's ask of whether the stream reconnects, as the
+ * test gives them, answer the version, `1.4.2`, and keep each choice.
  */
 export function answerTheWindowFrame(
   shell: StandInShell,

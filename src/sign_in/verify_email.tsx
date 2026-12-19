@@ -4,10 +4,9 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, Link } from '../components';
-import { type SendFailure, send, toastDone, toastFailure, useWait, WaitLine } from '../shell';
+import { Panel, type SendFailure, send, toastDone, toastFailure, useWait, WaitLine } from '../shell';
 import { useHoldSession, useReadSessionAgain } from '../startup';
 import { CodeBoxes } from './code_boxes';
-import { Panel } from './panel';
 import { signOut } from './sign_out';
 import { say } from './words';
 

@@ -4,8 +4,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, FieldError, InputGroup, Label, TextField } from '../components';
 import type { Session } from '../contract';
-import { type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
-import { Panel } from './panel';
+import { Panel, type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
 import { PasswordField } from './password_field';
 import { say } from './words';
 

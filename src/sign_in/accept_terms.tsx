@@ -11,6 +11,7 @@ import type { UserTerms } from '../contract';
 import {
   FailureNote,
   openTerms,
+  Panel,
   type SendFailure,
   send,
   toastFailed,
@@ -25,7 +26,7 @@ import {
   useReadCapabilitiesAgain,
   useReadSessionAgain,
 } from '../startup';
-import { Panel, useOnceShown } from './panel';
+import { useOnceShown } from './once_shown';
 import { signOut } from './sign_out';
 import { say } from './words';
 

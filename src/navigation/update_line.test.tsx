@@ -1,14 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 
-import { startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tests/window/window_frame';
-import { Toasts } from '../shell';
+import { restartThatFails } from '../../tests/window/update';
+import {
+  startWindowFrameTest,
+  windowFrameOf,
+  windowFrameProps,
+  windowFrameShell,
+} from '../../tests/window/window_frame';
+import { HeldUpdate, Panel, Toasts } from '../shell';
 import { showChosen } from './chosen';
+import { WindowFrame } from './window_frame';
 
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
@@ -24,8 +30,8 @@ function windowFrame() {
 }
 
 /**
- * A stand-in for the shell whose answer to the window's frame's ask for the ready update is `ready`
- * (`windowFrameShell`), and which holds each restart under way.
+ * A stand-in for the shell whose answer to the ask for the ready update of the update that the
+ * window holds is `ready` (`windowFrameShell`), and which holds each restart under way.
  */
 function shellOfTheWindowFrame(ready: { version: string } | null): StandInShell {
   const shell = windowFrameShell({ ready });
@@ -55,19 +61,6 @@ function restartButton(): Promise<HTMLElement> {
   return screen.findByRole('button', { name: 'Restart' });
 }
 
-/** Makes the shell's restart fail once the function that it gives is called. */
-function restartThatFails(shell: StandInShell): () => void {
-  let fail = (): void => undefined;
-  shell.answer(
-    'restart_to_update',
-    () =>
-      new Promise((_done, failed) => {
-        fail = () => failed(new Error('install_failed'));
-      }),
-  );
-  return () => act(() => fail());
-}
-
 test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async () => {
   const shell = shellOfTheWindowFrame(null);
   const { root } = draw(windowFrame());
@@ -80,7 +73,7 @@ test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async 
   await expectAccessible(root);
 });
 
-test('navigation_010_an_update_ready_as_the_window_s_frame_asks_shows_the_line_under_the_sections_above_the_account', async () => {
+test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_sections_above_the_account', async () => {
   shellOfTheWindowFrame({ version: '1.5.0' });
   const { root } = draw(windowFrame());
 
@@ -113,37 +106,6 @@ test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line
   expect(await restartButton()).toBeDefined();
   expect(screen.getByText('Update ready')).toBeDefined();
   expect(heard().textContent).toBe('Version 2.3.4 is ready');
-});
-
-test('navigation_010_the_window_s_frame_asks_once_it_listens_for_the_message', async () => {
-  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  shell.holdListens();
-  draw(windowFrame());
-  await settled();
-
-  expect(shell.inputsOf('update_status')).toHaveLength(0);
-  shell.releaseListens();
-
-  await shell.sentTimes('update_status', 1);
-  expect(await restartButton()).toBeDefined();
-});
-
-test('navigation_010_a_version_that_the_shell_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
-  for (const answered of [{ version: '1.9.0' }, null]) {
-    const shell = shellOfTheWindowFrame(null);
-    let answer = (_ready: { version: string } | null): void => undefined;
-    shell.answer('update_status', () => new Promise((given) => (answer = given)));
-    draw(windowFrame());
-    await shell.sentTimes('update_status', 1);
-
-    await shell.send('update_ready', { version: '2.0.0' });
-    await restartButton();
-    act(() => answer(answered));
-    await settled();
-
-    expect(heard().textContent).toBe('Version 2.0.0 is ready');
-    undrawAndRemoveStandInShell();
-  }
 });
 
 test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', async () => {
@@ -296,6 +258,28 @@ test('navigation_012_space_on_the_rail_s_button_asks_for_the_restart', async () 
   expect(heard().textContent).toBe('Restarting to update');
 });
 
+test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_restarting_in_the_window_s_frame_with_no_button', async () => {
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
+  const before = (
+    <Panel>
+      <h1>Can't reach the server</h1>
+    </Panel>
+  );
+  const { redraw } = draw(<HeldUpdate>{before}</HeldUpdate>);
+  await userEvent.click(await screen.findByRole('link', { name: 'Restart to update' }));
+
+  redraw(
+    <HeldUpdate>
+      <WindowFrame {...windowFrameProps()} />
+    </HeldUpdate>,
+  );
+
+  expect(await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+  expect(heard().textContent).toBe('Restarting to update');
+  expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+});
+
 test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_whose_button_takes_a_press', async () => {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
@@ -363,66 +347,4 @@ test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stay
   await screen.findByRole('button', { name: 'Restart' });
   await settled();
   expect(document.activeElement).toBe(collapse);
-});
-
-test('navigation_014_where_the_window_s_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
-  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  shell.refuse('plugin:event|listen');
-  draw(windowFrame());
-
-  expect(await restartButton()).toBeDefined();
-  expect(shell.inputsOf('log')).toContainEqual({
-    line: { level: 'error', event: 'message.unheard', values: { message: 'update_ready' } },
-  });
-});
-
-test('navigation_014_where_the_ask_fails_the_log_says_so', async () => {
-  const shell = shellOfTheWindowFrame(null);
-  shell.refuse('plugin:shell|update_status');
-  draw(windowFrame());
-
-  await waitFor(() =>
-    expect(shell.inputsOf('log')).toContainEqual({
-      line: { level: 'error', event: 'update_status.unanswered', values: {} },
-    }),
-  );
-  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
-});
-
-test('navigation_014_once_the_window_s_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
-  const shell = shellOfTheWindowFrame(null);
-  draw(windowFrame());
-  await shell.sentTimes('update_status', 1);
-
-  undraw();
-
-  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
-});
-
-test('navigation_014_a_window_s_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
-  const shell = shellOfTheWindowFrame(null);
-  shell.holdListens();
-  draw(windowFrame());
-  undraw();
-
-  shell.releaseListens();
-
-  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
-});
-
-test('navigation_014_where_the_stop_fails_the_log_says_so', async () => {
-  const shell = shellOfTheWindowFrame(null);
-  draw(windowFrame());
-  await shell.sentTimes('update_status', 1);
-  shell.refuse('plugin:event|unlisten');
-
-  undraw();
-
-  await waitFor(() =>
-    expect(shell.inputsOf('log')).toContainEqual({
-      line: { level: 'error', event: 'message.unstopped', values: { message: 'update_ready' } },
-    }),
-  );
 });

@@ -1,43 +1,40 @@
 // The line at the sidebar's foot that says an update is ready, with the button that restarts the
 // app to install it (`Desk-04-Update.dc.html`).
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Button, Icons, Sidebar, Tooltip } from '../components';
-import { installUpdate, useReadyUpdate } from '../shell';
+import { useUpdate } from '../shell';
 import { say } from './words';
 
 /**
- * The line of the update that is ready, on the rail where `folded` (NAVIGATION-010 to
- * NAVIGATION-014): none while no update is ready, and otherwise `Update ready` with `Restart`, or
- * on the rail the button of its icon, and the spinner with `Restarting to update` while the restart
+ * The line of the update that the window holds, on the rail where `folded` (NAVIGATION-010 to
+ * NAVIGATION-013): none while no update is ready, and otherwise `Update ready` with `Restart`, or
+ * on the rail the button of its icon, and the spinner with `Restarting to update` while a restart
  * is under way, or on the rail the spinner alone. The status that a screen reader hears stands in the line from its drawing on.
  * Where a restart fails, the line shows its button again, which takes focus where the page's body
- * holds it.
+ * holds it. It draws nothing outside `HeldUpdate`.
  */
 export function UpdateLine({ folded }: { readonly folded: boolean }) {
-  const ready = useReadyUpdate();
-  const [restarting, setRestarting] = useState(false);
-  // Whether focus goes to the line's button once it shows again, after a restart that failed.
-  const [toButton, setToButton] = useState(false);
+  const update = useUpdate();
+  const ready = update?.ready ?? null;
+  const restarting = update?.restarting ?? false;
   const line = useRef<HTMLDivElement>(null);
+  // Whether a restart was under way at the drawing before, so that its end shows as a failure: the
+  // app closes where the restart doesn't fail.
+  const wasRestarting = useRef(restarting);
   useLayoutEffect(() => {
-    if (toButton) {
-      setToButton(false);
+    if (wasRestarting.current && !restarting) {
       const focused = document.activeElement;
       if (focused === null || focused === document.body) {
         line.current?.querySelector<HTMLElement>('button')?.focus();
       }
     }
-  }, [toButton]);
-
-  const restart = (): void => {
-    setRestarting(true);
-    const back = (): void => {
-      setRestarting(false);
-      setToButton(true);
-    };
-    installUpdate().then(back, back);
-  };
+    wasRestarting.current = restarting;
+  }, [restarting]);
+  if (update === null) {
+    return null;
+  }
+  const { restart } = update;
   let heard = '';
   let shown: ReactNode = null;
   if (ready !== null && restarting) {

@@ -8,11 +8,20 @@
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Button, Label, Link, QrCode, Skeleton } from '../components';
 import type { SetupResponse } from '../contract';
-import { CopyButton, FailureNote, type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
+import {
+  CopyButton,
+  FailureNote,
+  Panel,
+  type SendFailure,
+  send,
+  toastFailure,
+  useWait,
+  WaitLine,
+} from '../shell';
 import { useHoldSession } from '../startup';
 import { CodeBoxes } from './code_boxes';
 import { useNoCopy } from './no_copy';
-import { Panel, useOnceShown } from './panel';
+import { useOnceShown } from './once_shown';
 import { RecoveryCodes } from './recovery_codes';
 import { signOut } from './sign_out';
 import { say } from './words';

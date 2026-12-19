@@ -5,8 +5,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, InputOTP, Link } from '../components';
 import type { Session } from '../contract';
-import { type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
-import { Panel } from './panel';
+import { Panel, type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
 import { RecoveryCodeField } from './recovery_code_field';
 import { say } from './words';
 
