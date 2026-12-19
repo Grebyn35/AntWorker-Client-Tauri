@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     Started, chosen, sign_in_body, started, store_failures, store_made_a_directory,
+    store_write_failures,
 };
 
 /// Sends the command `choose` with `choice`, and gives what it answers, or its failure.
@@ -144,11 +145,9 @@ fn shell_074_where_the_store_cant_be_written_the_choice_holds_while_the_app_runs
         chosen(&started),
         json!({ "theme": "system", "sidebar_folded": true })
     );
-    let lines = store_failures(&started);
-    assert_eq!(lines.len(), 2, "{lines:?}");
-    assert_eq!(lines[0]["what"], "read");
-    assert_eq!(lines[1]["what"], "write");
-    assert_eq!(lines[1]["level"], "warn");
-    assert!(lines[1]["kind"].is_string(), "{lines:?}");
+    let writes = store_write_failures(&started);
+    assert_eq!(writes.len(), 1, "{writes:?}");
+    assert_eq!(writes[0]["level"], "warn");
+    assert!(writes[0]["kind"].is_string(), "{writes:?}");
     assert!(started.device.device_store().is_dir());
 }

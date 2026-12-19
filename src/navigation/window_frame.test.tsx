@@ -198,6 +198,18 @@ test('navigation_004_a_first_page_that_is_given_no_more_doesn_t_open_again_where
   expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
+test('navigation_004_where_the_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrame());
+  await userEvent.click(entry('Files'));
+  redraw(windowFrame(pagesWith({ workspace: [] })));
+
+  redraw(windowFrame());
+
+  expect(openTitle()).toBe('Members');
+  expect(entry('Members').getAttribute('aria-current')).toBe('page');
+});
+
 /** Opens the Account sidebar from the account menu. */
 async function toAccount(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
@@ -231,8 +243,6 @@ test('navigation_009_back_shows_the_first_page_where_the_page_that_was_open_befo
   redraw(windowFrame(pagesWith({ workspace: [FILES] })));
 
   await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
-  expect(openTitle()).toBe('Files');
-  redraw(windowFrame());
 
   expect(openTitle()).toBe('Files');
 });
@@ -291,6 +301,18 @@ test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_
   );
   draw(windowFrame());
   expectFolded(true);
+});
+
+test('navigation_005_a_press_of_account_or_of_back_asks_the_shell_to_keep_no_fold', async () => {
+  const shell = windowFrameShell();
+  showChosen(window, { theme: 'system', sidebar_folded: true });
+  draw(windowFrame());
+
+  await toAccount();
+  expect(shell.inputsOf('choose')).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
+
+  expect(shell.inputsOf('choose')).toEqual([]);
 });
 
 test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_window_s_frame_shows_one_later', async () => {

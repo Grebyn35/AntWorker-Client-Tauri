@@ -22,7 +22,7 @@ pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
-pub use device_store::{chosen, store_failures, store_made_a_directory};
+pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
 pub use lines::{lines_so_far, log_so_far};
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,

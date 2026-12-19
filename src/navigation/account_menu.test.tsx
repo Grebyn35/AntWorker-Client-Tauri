@@ -261,7 +261,7 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
 });
 
 test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_kept_with_focus_on_its_entry', async () => {
-  const shell = windowFrameShell();
+  windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
   draw(windowFrameOf());
   await userEvent.click(screen.getByRole('button', { name: 'Files' }));
@@ -281,7 +281,6 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
     within(workspace).getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded'),
   ).toBe('false');
   expect(document.activeElement).toBe(files);
-  expect(shell.inputsOf('choose')).toEqual([]);
 
   await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
   const again = screen.getByRole('navigation', { name: 'Account' });
@@ -330,4 +329,17 @@ test('navigation_009_a_first_page_of_the_account_sidebar_that_is_given_no_more_d
   redraw(windowFrameOf());
 
   expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+});
+
+test('navigation_009_where_the_account_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOf());
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
+  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: [] } }));
+
+  redraw(windowFrameOf());
+
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
 });

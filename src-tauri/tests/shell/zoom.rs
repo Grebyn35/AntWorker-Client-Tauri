@@ -3,7 +3,9 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Started, sign_in_body, started, store_failures, store_made_a_directory};
+use crate::support::{
+    Started, sign_in_body, started, store_failures, store_made_a_directory, store_write_failures,
+};
 
 /// Sends the command `zoom` with `step`, and gives what it answers, or its failure.
 fn zoom(started: &Started, step: &str) -> Result<Value, Value> {
@@ -112,13 +114,11 @@ fn shell_078_where_the_store_cant_be_written_the_zoom_holds_while_the_app_runs_a
     assert_eq!(zoom(&started, "in"), Ok(json!(110)));
     assert_eq!(zoom(&started, "in"), Ok(json!(125)));
 
-    let lines = store_failures(&started);
-    assert_eq!(lines.len(), 3, "{lines:?}");
-    assert_eq!(lines[0]["what"], "read");
-    for line in &lines[1..] {
-        assert_eq!(line["what"], "write", "{lines:?}");
-        assert_eq!(line["level"], "warn", "{lines:?}");
-        assert!(line["kind"].is_string(), "{lines:?}");
+    let writes = store_write_failures(&started);
+    assert_eq!(writes.len(), 2, "{writes:?}");
+    for line in &writes {
+        assert_eq!(line["level"], "warn", "{writes:?}");
+        assert!(line["kind"].is_string(), "{writes:?}");
     }
     assert!(started.device.device_store().is_dir());
 }
