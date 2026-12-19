@@ -141,8 +141,10 @@ export function barsOf(root: Element): Element {
 /**
  * Fails unless `lower` stands right under `upper`, by the order of the page's elements: `lower`
  * comes after `upper`, neither holds the other, each element that starts between the end of
- * `upper` and the start of `lower` holds `lower` or is a `noscript`, which a page that runs scripts
- * doesn't show, and each text between them is white space alone.
+ * `upper` and the start of `lower` holds `lower`, is a `noscript`, which a page that runs scripts
+ * doesn't show, is a `template`, whose content no page shows, as the one in which React Aria builds
+ * a list box's items, or has the attribute `hidden`, which no page shows, as the marks of the focus
+ * scope that React Aria's list box stands in, and each text between them is white space alone.
  * The page of a window test lays nothing out, so this reads no element's box: a test gives as
  * `upper` and `lower` the whole of what stands there, such as the row of a field that holds the
  * button beside its input ({@link holderOf}).
@@ -162,7 +164,7 @@ export function expectRightUnder(lower: Element, upper: Element): void {
       continue;
     }
     if (at instanceof Element) {
-      if (at.tagName !== 'NOSCRIPT') {
+      if (!['NOSCRIPT', 'TEMPLATE'].includes(at.tagName) && !at.hasAttribute('hidden')) {
         between.push(at.outerHTML.slice(0, 120));
       }
     } else if (at.nodeType === Node.TEXT_NODE && (at.textContent ?? '').trim() !== '') {

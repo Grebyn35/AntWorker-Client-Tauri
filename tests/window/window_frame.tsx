@@ -38,6 +38,8 @@ export interface WindowFrameOf {
   readonly action?: ReactNode;
   /** The open workspace's name, `Acme` where none is given, or `null` for no workspace. */
   readonly workspaceName?: string | null;
+  /** The open workspace's key, `acme` where none is given and the name is not `null`, or `null` for no workspace. */
+  readonly workspaceKey?: string | null;
   /** The page of the column where the sidebar is given no page, none where none is given. */
   readonly noPage?: ReactNode;
 }
@@ -52,11 +54,13 @@ export function windowFrameProps({
   signOut = () => Promise.resolve(null),
   action,
   workspaceName = 'Acme',
+  workspaceKey = workspaceName === null ? null : 'acme',
   noPage,
 }: WindowFrameOf = {}): WindowFrameProps {
   return {
     pages,
-    workspace: <Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />,
+    workspace: () => <Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />,
+    workspaceKey,
     workspaceName,
     account: { name: 'Olivia Owner', email: 'owner@example.com' },
     signOut,

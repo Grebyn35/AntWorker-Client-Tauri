@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { ACME, workspacesRead } from '../../tests/window/frame_reads';
+import { ACME, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
 import { type Reply, shellTakingLines } from '../../tests/window/shell';
 import { HeldWorkspace, useOpenWorkspace } from './open';
 
@@ -23,14 +23,6 @@ function Shows() {
   );
 }
 
-/** A workspace that the person joined before Acme. */
-const OLDER = {
-  ...ACME,
-  id: '1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9',
-  name: 'Side Project',
-  joined_at: '2026-11-01T10:00:00Z',
-};
-
 test('workspaces_001_the_area_reads_one_workspace_as_it_is_drawn_and_opens_the_first_that_the_read_answers', async () => {
   const shell = shellTakingLines();
   shell.replies('GET /v1/workspaces', { kind: 'waits' });
@@ -45,7 +37,7 @@ test('workspaces_001_the_area_reads_one_workspace_as_it_is_drawn_and_opens_the_f
   expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
     { operation: 'GET /v1/workspaces', query: { limit: 1 } },
   ]);
-  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME, OLDER)));
+  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT)));
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
 

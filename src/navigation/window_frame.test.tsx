@@ -332,6 +332,49 @@ test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_
   expectFolded(true);
 });
 
+/** The window's frame of the pages of {@link pagesWith}, and of the open workspace whose key is `workspaceKey` and whose name is `workspaceName`. */
+function windowFrameOfWorkspace(workspaceKey: string, workspaceName: string) {
+  return windowFrameOf({ pages: pagesWith(), workspaceKey, workspaceName });
+}
+
+test('navigation_018_where_the_frame_is_given_another_workspace_s_key_the_sidebar_opens_its_first_page', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
+  await userEvent.click(entry('Files'));
+  expect(openTitle()).toBe('Files');
+
+  redraw(windowFrameOfWorkspace('side', 'Side Project'));
+
+  expect(openTitle()).toBe('Members');
+  expect(entry('Members').getAttribute('aria-current')).toBe('page');
+  expect(entry('Files').getAttribute('aria-current')).toBeNull();
+});
+
+test('navigation_018_where_the_frame_is_given_the_same_key_with_another_name_the_open_page_stays', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
+  await userEvent.click(entry('Files'));
+
+  redraw(windowFrameOfWorkspace('acme', 'Acme Holdings'));
+  redraw(windowFrameOfWorkspace('acme', 'Acme Holdings'));
+
+  expect(openTitle()).toBe('Files');
+  expect(entry('Files').getAttribute('aria-current')).toBe('page');
+});
+
+test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_way_back_shows_the_first_page', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
+  await userEvent.click(entry('Files'));
+  await toAccount();
+
+  redraw(windowFrameOfWorkspace('side', 'Side Project'));
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Side Project' }));
+
+  expect(openTitle()).toBe('Members');
+  expect(entry('Members').getAttribute('aria-current')).toBe('page');
+});
+
 test('navigation_005_a_press_of_account_or_of_back_asks_the_shell_to_keep_no_fold', async () => {
   const shell = windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });

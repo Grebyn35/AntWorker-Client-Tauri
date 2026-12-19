@@ -247,8 +247,33 @@ export class StandInShell {
    * {@link replies} checks one. Throws where no request of the operation waits.
    */
   answerWaiting(operation: OperationName, reply: Exclude<Reply, { kind: 'waits' }>): void {
+    this.answerWaitingAt(
+      operation,
+      reply,
+      this.waiting.findIndex((waiting) => waiting.operation === operation),
+    );
+  }
+
+  /**
+   * Gives the newest request of `operation` that waits for its reply `reply`, as
+   * {@link answerWaiting} gives the oldest, so that a test can end a later request before an
+   * earlier one. Throws where no request of the operation waits.
+   */
+  answerNewestWaiting(operation: OperationName, reply: Exclude<Reply, { kind: 'waits' }>): void {
+    const at = this.waiting.reduce(
+      (last, waiting, index) => (waiting.operation === operation ? index : last),
+      -1,
+    );
+    this.answerWaitingAt(operation, reply, at);
+  }
+
+  /** Gives the request that waits at `at` of the waiting ones, of `operation`, `reply`, checked as {@link replies} checks one. */
+  private answerWaitingAt(
+    operation: OperationName,
+    reply: Exclude<Reply, { kind: 'waits' }>,
+    at: number,
+  ): void {
     check(operation, reply);
-    const at = this.waiting.findIndex((waiting) => waiting.operation === operation);
     const [waiting] = this.waiting.splice(at, at === -1 ? 0 : 1);
     if (waiting === undefined) {
       throw new Error(`no request of ${operation} waits for its reply`);

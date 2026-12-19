@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
-import { ACME, workspacesRead } from '../../tests/window/frame_reads';
-import { removeStandInShell } from '../../tests/window/shell';
+import { ACME, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
+import { tooltip } from '../../tests/window/page';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 
@@ -17,15 +19,35 @@ async function sidebar(): Promise<HTMLElement> {
   return aside;
 }
 
-test('workspaces_002_the_workspaces_control_shows_the_open_workspaces_name', IMPORT_BOUND, async () => {
-  shellOfTheWindow(read(), signedIn);
+/** Has `shell` answer that the person folded the sidebar on this device. */
+function folded(shell: StandInShell): void {
+  shell.answer('chosen', () => ({ theme: 'system', sidebar_folded: true }));
+}
 
-  await startTheWindow();
+/** Gives `control` keyboard focus, as a person who walks the sidebar with Tab does. */
+async function focusByKeyboard(control: HTMLElement): Promise<void> {
+  control.focus();
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+  expect(document.activeElement).toBe(control);
+}
 
-  const control = within(await sidebar()).getByRole('button', { name: ACME.name });
-  expect(control.dataset.placeholder).toBeUndefined();
-  expect(within(await sidebar()).queryByRole('button', { name: 'No workspace' })).toBeNull();
-});
+test(
+  'workspaces_002_the_workspaces_control_shows_the_open_workspaces_name_and_says_that_it_opens_a_dialog',
+  IMPORT_BOUND,
+  async () => {
+    shellOfTheWindow(read(), signedIn);
+
+    await startTheWindow();
+
+    const control = within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' });
+    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe(ACME.name);
+    expect(control.dataset.placeholder).toBeUndefined();
+    expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(control.getAttribute('aria-expanded')).toBe('false');
+    expect(within(await sidebar()).queryByRole('button', { name: 'No workspace' })).toBeNull();
+  },
+);
 
 test(
   'workspaces_002_where_no_workspace_is_open_the_control_is_the_placeholder_no_workspace',
@@ -37,7 +59,60 @@ test(
     await startTheWindow();
 
     const control = within(await sidebar()).getByRole('button', { name: 'No workspace' });
+    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe('No workspace');
     expect(control.dataset.placeholder).toBe('true');
+    expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+  },
+);
+
+test('workspaces_002_on_the_rail_the_control_shows_the_name_in_a_tooltip', IMPORT_BOUND, async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  folded(shell);
+
+  await startTheWindow();
+
+  await focusByKeyboard(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
+  await waitFor(() => expect(tooltip()).toBe('Acme'));
+});
+
+test('workspaces_002_on_the_rail_the_placeholder_shows_no_workspace_in_a_tooltip', IMPORT_BOUND, async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  folded(shell);
+  shell.replies('GET /v1/workspaces', workspacesRead());
+
+  await startTheWindow();
+
+  await focusByKeyboard(within(await sidebar()).getByRole('button', { name: 'No workspace' }));
+  await waitFor(() => expect(tooltip()).toBe('No workspace'));
+});
+
+test('workspaces_002_off_the_rail_the_control_shows_no_tooltip', IMPORT_BOUND, async () => {
+  shellOfTheWindow(read(), signedIn);
+
+  await startTheWindow();
+
+  await focusByKeyboard(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
+  expect(tooltip()).toBeNull();
+});
+
+test(
+  'workspaces_005_the_workspace_whose_row_the_switcher_pressed_opens_in_the_window_s_frame',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.replies('GET /v1/workspaces', workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+
+    await startTheWindow();
+    await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
+    const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });
+    await userEvent.click(await within(switcher).findByRole('option', { name: 'Side Project' }));
+
+    const control = await within(await sidebar()).findByRole('button', {
+      name: 'Side Project, switch workspace',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(control));
+    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe(SIDE_PROJECT.name);
+    expect(screen.queryByRole('dialog')).toBeNull();
   },
 );
 

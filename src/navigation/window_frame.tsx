@@ -48,8 +48,17 @@ export interface Pages {
 export interface WindowFrameProps {
   /** The pages, in the window's frame's four places. */
   readonly pages: Pages;
-  /** The workspace's control, which the sidebar's top holds before the collapse button. */
-  readonly workspace: ReactNode;
+  /**
+   * The workspace's control, which the sidebar's top holds before the collapse button, for a sidebar
+   * that is folded to its rail where `folded` holds.
+   */
+  readonly workspace: (folded: boolean) => ReactNode;
+  /**
+   * The open workspace's key, which tells it from the person's other workspaces, by which the
+   * window's frame opens the first page where another workspace opens (NAVIGATION-018), or `null`
+   * where no workspace is open.
+   */
+  readonly workspaceKey: string | null;
   /**
    * The open workspace's name, which the way back of the Account sidebar names, or `null` where no
    * workspace is open, where the way back is `Back`.
@@ -131,7 +140,8 @@ function useToEntry(): [RefObject<HTMLDivElement | null>, () => void] {
  * and the first page again where the open page is given no more, or, where the sidebar is given no
  * page then, the first page that it is given after, and the page given no more doesn't open where
  * it is given again while the page that is open is still given, and `noPage` while the sidebar
- * holds no page (NAVIGATION-004). The sidebar starts folded as the window holds it, and asks the
+ * holds no page (NAVIGATION-004), and the first page where it is given another workspace's key
+ * (NAVIGATION-018). The sidebar starts folded as the window holds it, and asks the
  * shell to keep each fold on the device (NAVIGATION-005). `Account` in the account menu, which
  * shows where the frame is given an account page (NAVIGATION-006), shows the Account sidebar in its
  * place, on its first page, unfolded, which opens a page as the sidebar does where its pages
@@ -143,6 +153,7 @@ function useToEntry(): [RefObject<HTMLDivElement | null>, () => void] {
 export function WindowFrame({
   pages,
   workspace,
+  workspaceKey,
   workspaceName,
   account,
   signOut,
@@ -151,12 +162,19 @@ export function WindowFrame({
 }: WindowFrameProps) {
   const [shown, setShown] = useState<Shown>('workspace');
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [openWorkspace, setOpenWorkspace] = useState(workspaceKey);
   const [accountKey, setAccountKey] = useState<string | null>(null);
   const [folded, setFolded] = useState(() => heldChoices().sidebar_folded);
   const [switching, switched] = useSwitching();
   const [windowFrame, toEntry] = useToEntry();
 
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
+  // Another workspace opens on the sidebar's first page, also where the Account sidebar shows,
+  // whose way back then shows it (NAVIGATION-018).
+  if (openWorkspace !== workspaceKey) {
+    setOpenWorkspace(workspaceKey);
+    setOpenKey(null);
+  }
   // The account menu offers `Account` where the window's frame is given an account page (NAVIGATION-006).
   const offersAccount = pages.account.length > 0;
   // The key of a page of the sidebar that shows is held no more where the page is given no more, and
@@ -204,7 +222,7 @@ export function WindowFrame({
     shown === 'workspace'
       ? [
           <Sidebar.Header key="header">
-            {workspace}
+            {workspace(folded)}
             <Sidebar.CollapseButton />
           </Sidebar.Header>,
           <Sidebar.Content key="pages">

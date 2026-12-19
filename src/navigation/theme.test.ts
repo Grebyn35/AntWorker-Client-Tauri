@@ -25,7 +25,7 @@ async function windowFrameStarts(): Promise<{ folded: boolean; theme: string | n
   const { WindowFrame } = await import('./window_frame');
   // The window's code that the composition file started holds what the shell answered, so the
   // window's frame is that code's, and its workspace's control none of another copy of `components`.
-  draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: null }));
+  draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: () => null }));
   const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   const menu = await screen.findByRole('dialog', { name: 'Olivia Owner, account menu' });

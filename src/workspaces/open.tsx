@@ -1,6 +1,6 @@
 // The workspace that is open, which the area reads as the window's frame is drawn, and holds while
 // the frame is drawn (ARCH-13): the first of the person's workspaces, `GET /v1/workspaces`, or none
-// (WORKSPACES-001).
+// (WORKSPACES-001), or the one that the switcher opened since (WORKSPACES-005).
 
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceItem } from '../contract';
@@ -15,10 +15,12 @@ type OpenState =
   | { readonly state: 'failed' }
   | { readonly state: 'read'; readonly open: WorkspaceItem | null };
 
-/** Where the read of the workspace that opens is, and what sends it again. */
+/** Where the read of the workspace that opens is, what sends it again, and what opens another. */
 export type OpenRead = OpenState & {
   /** Sends the read again, as where it failed. */
   readonly again: () => void;
+  /** Holds `workspace` as the workspace that is open, in the place of the one that was. */
+  readonly choose: (workspace: WorkspaceItem) => void;
 };
 
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */
@@ -28,7 +30,8 @@ const Held = createContext<OpenRead | null>(null);
  * Reads the person's workspaces, `GET /v1/workspaces` with `limit` 1, as it is drawn, and holds the
  * first that the read answers, which the person joined last, as the workspace that is open, or that
  * the person is in none where it answers none, or that it failed, for what it draws, `children`,
- * until it reads again (WORKSPACES-001).
+ * until it reads again (WORKSPACES-001), and holds the workspace that the switcher opens in the
+ * open one's place (WORKSPACES-005).
  */
 export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   const [read, setRead] = useState<OpenState>({ state: 'reading' });
@@ -56,7 +59,8 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
       drawn.current = false;
     };
   }, [again]);
-  return <Held value={{ ...read, again }}>{children}</Held>;
+  const choose = useCallback((workspace: WorkspaceItem) => setRead({ state: 'read', open: workspace }), []);
+  return <Held value={{ ...read, again, choose }}>{children}</Held>;
 }
 
 /** The read of the workspace that opens, in what `HeldWorkspace` draws. Throws in what it doesn't draw. */

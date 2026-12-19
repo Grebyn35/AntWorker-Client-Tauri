@@ -1,0 +1,85 @@
+// What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
+// the query of its first page, a stand-in for the shell that answers its reads, the workspace's
+// control drawn alone, and how a test opens the switcher and reads its field, its rows and where
+// focus comes back to.
+
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
+import type { WorkspaceItem } from '../../src/contract';
+import { WorkspaceControl } from '../../src/workspaces';
+import { draw } from './draw';
+import { ACME } from './frame_reads';
+import { type Reply, type StandInShell, shellTakingLines } from './shell';
+
+/** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
+export const SECOND = 'cursor_of_the_second_page_of_the_list1';
+
+/** The cursor of the list's third page. */
+export const THIRD = 'cursor_of_the_third_page_of_the_list12';
+
+/** The query of a read of the list's first page with no search. */
+export const FIRST_PAGE = { operation: 'GET /v1/workspaces', query: { limit: 50 } };
+
+/** A stand-in for the shell that gives the reads of the list `replies`, in turn. */
+export function shellReplying(...replies: Reply[]): StandInShell {
+  const shell = shellTakingLines();
+  shell.replies('GET /v1/workspaces', ...replies);
+  return shell;
+}
+
+/**
+ * Draws the workspace's control of `open`, Acme where none is given, off the rail, and gives each
+ * workspace that a press of the switcher asks to open, in turn.
+ */
+export function drawControl(open: WorkspaceItem | null = ACME): WorkspaceItem[] {
+  const opened: WorkspaceItem[] = [];
+  draw(<WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />);
+  return opened;
+}
+
+/** The workspace's control of Acme, which React Aria hides from a screen reader while the switcher is open. */
+export function control(): HTMLElement {
+  return screen.getByRole('button', { name: 'Acme, switch workspace', hidden: true });
+}
+
+/** Opens the switcher with a press of the control of Acme, and gives it. */
+export async function openSwitcher(): Promise<HTMLElement> {
+  await userEvent.click(control());
+  return screen.findByRole('dialog', { name: 'Switch workspace' });
+}
+
+/** The switcher's search field. */
+export function field(): HTMLInputElement {
+  return screen.getByRole('searchbox', { name: 'Search workspaces' }) as HTMLInputElement;
+}
+
+/**
+ * The names of the rows that the list shows, in their order, as a screen reader names them, once it
+ * shows `count` of them: each row is named by its workspace's name alone, since its tile and its
+ * tick are hidden from a screen reader.
+ */
+export async function rowsShown(count: number): Promise<string[]> {
+  const list = await screen.findByRole('listbox', { name: 'Workspaces' });
+  await waitFor(() => expect(within(list).getAllByRole('option')).toHaveLength(count));
+  const rows = within(list).getAllByRole('option');
+  return rows.map((row) => {
+    const name = [...row.childNodes]
+      .filter((part) => !(part instanceof Element && part.closest('[aria-hidden="true"]') !== null))
+      .map((part) => part.textContent ?? '')
+      .join('');
+    expect(within(list).getByRole('option', { name })).toBe(row);
+    return name;
+  });
+}
+
+/** The row of the workspace named `name`. */
+export function row(name: string): HTMLElement {
+  return screen.getByRole('option', { name });
+}
+
+/** Waits until focus is back on the control after the switcher closed, which React Aria gives back in the next animation frame. */
+export async function focusComesBack(): Promise<void> {
+  await waitFor(() => expect(document.activeElement).toBe(control()));
+  expect(screen.queryByRole('dialog')).toBeNull();
+}

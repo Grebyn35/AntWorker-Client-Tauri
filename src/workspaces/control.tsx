@@ -1,18 +1,49 @@
 // The workspace's control at the top of the window's frame's sidebar, which the window's
-// composition file gives the frame (NAVIGATION-003, WORKSPACES-002).
+// composition file gives the frame (NAVIGATION-003, WORKSPACES-002), and which opens the switcher
+// (WORKSPACES-004).
 
-import { Sidebar } from '../components';
+import { useState } from 'react';
+import { Popover, Sidebar, Tooltip } from '../components';
 import type { WorkspaceItem } from '../contract';
+import { Switcher } from './switcher';
 import { say } from './words';
 
+/** What the workspace's control takes. */
+export interface WorkspaceControlProps {
+  /** The open workspace, or `null` where the person is in none. */
+  readonly open: WorkspaceItem | null;
+  /** Whether the sidebar is folded to its rail, where the control carries a tooltip of the name. */
+  readonly folded: boolean;
+  /** Opens `workspace` in the open one's place, as a press of its row in the switcher asks. */
+  readonly onOpen: (workspace: WorkspaceItem) => void;
+}
+
 /**
- * The control of `open`, which shows the tile of the name's first letter and the name, or, where
- * `open` is `null`, the placeholder `No workspace` (WORKSPACES-002).
+ * The control of `open`, which shows the tile of the name's first letter and the name, and is named
+ * `<name>, switch workspace`, or, where `open` is `null`, the placeholder `No workspace`, named so.
+ * Its press opens the switcher, a popover (WORKSPACES-002, WORKSPACES-004).
  */
-export function WorkspaceControl({ open }: { readonly open: WorkspaceItem | null }) {
-  return open === null ? (
-    <Sidebar.Workspace name={say.noWorkspace} placeholder={true} />
-  ) : (
-    <Sidebar.Workspace name={open.name} />
+export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps) {
+  const [opened, setOpened] = useState(false);
+  const shows = open?.name ?? say.noWorkspace;
+  return (
+    <Popover isOpen={opened} onOpenChange={setOpened}>
+      <Tooltip isDisabled={!folded}>
+        <Popover.Trigger
+          className="sidebar__workspace"
+          aria-label={open === null ? say.noWorkspace : say.switchWorkspace(open.name)}
+          aria-haspopup="dialog"
+          data-placeholder={open === null ? 'true' : undefined}
+        >
+          <Sidebar.WorkspaceLabel name={shows} placeholder={open === null} />
+        </Popover.Trigger>
+        <Tooltip.Content placement="right">{shows}</Tooltip.Content>
+      </Tooltip>
+      <Popover.Content placement="bottom start" className="w-[256px]">
+        <Popover.Dialog aria-label={say.switcher} className="flex flex-col gap-px p-1.5">
+          <Switcher open={open} onOpen={onOpen} close={() => setOpened(false)} />
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }

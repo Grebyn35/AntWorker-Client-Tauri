@@ -48,20 +48,23 @@ const PAGES: Pages = { own: [], workspace: [], everyWorkspace: [], account: [] }
 
 /**
  * The window's frame of `account` and of the workspace `open`, or of No workspace where it is
- * `null`, with `signOut`, `sign_in`'s.
+ * `null`, whose workspace's control opens another through `choose`, with `signOut`, `sign_in`'s.
  */
 function Drawn({
   account,
   open,
+  choose,
   signOut,
 }: {
   readonly account: Profile;
   readonly open: WorkspaceItem | null;
+  readonly choose: (workspace: WorkspaceItem) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
   return createElement(WindowFrame, {
     pages: PAGES,
-    workspace: createElement(WorkspaceControl, { open }),
+    workspace: (folded: boolean) => createElement(WorkspaceControl, { open, folded, onOpen: choose }),
+    workspaceKey: open?.id ?? null,
     workspaceName: open?.name ?? null,
     account: { name: account.name, email: account.email },
     signOut,
@@ -79,7 +82,12 @@ function Frame(): ReactNode {
   const signOut = useSignOut();
   const drawn =
     account.state === 'read' && workspace.state === 'read'
-      ? createElement(Drawn, { account: account.account, open: workspace.open, signOut })
+      ? createElement(Drawn, {
+          account: account.account,
+          open: workspace.open,
+          choose: workspace.choose,
+          signOut,
+        })
       : null;
   return createElement(Waits, { reads: [account, workspace] }, drawn);
 }
