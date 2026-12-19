@@ -52,7 +52,7 @@ export interface WindowFrameProps {
   readonly workspace: ReactNode;
   /**
    * The open workspace's name, which the way back of the Account sidebar names, or `null` where no
-   * workspace is open, where the account menu shows no `Account`.
+   * workspace is open, where the way back is `Back`.
    */
   readonly workspaceName: string | null;
   /** The person whose account the sidebar's foot shows. */
@@ -74,7 +74,7 @@ type Shown = 'workspace' | 'account';
 /**
  * A section of the sidebar that fades in, by `motion-fade-in`, where it shows in the drawing that
  * changes the sidebar to Account or back, as `fades` says then, and not where it shows later, such
- * as where the window's frame is first given a page of its place (NAVIGATION-009).
+ * as where the window's frame is first given a page of its place (NAVIGATION-017).
  */
 function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & { readonly fades: boolean }) {
   const [fade] = useState(fades);
@@ -88,7 +88,7 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
 
 /**
  * Whether this drawing changes the sidebar to Account or back, in which its sections fade in, and
- * what marks the next drawing so (NAVIGATION-009).
+ * what marks the next drawing so (NAVIGATION-017).
  */
 function useSwitching(): [boolean, () => void] {
   const [switching, setSwitching] = useState(false);
@@ -102,14 +102,19 @@ function useSwitching(): [boolean, () => void] {
 
 /**
  * What holds the window's frame's element, and what gives focus to the open page's entry in it once
- * the sidebar shows it (NAVIGATION-009).
+ * the sidebar shows it, or, where the sidebar holds no page, to the account's control, whose class
+ * is `sidebar__account` (NAVIGATION-009).
  */
 function useToEntry(): [RefObject<HTMLDivElement | null>, () => void] {
   const [toEntry, setToEntry] = useState(false);
   const windowFrame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (toEntry) {
-      windowFrame.current?.querySelector<HTMLElement>('aside [aria-current="page"]')?.focus();
+      const within = windowFrame.current;
+      (
+        within?.querySelector<HTMLElement>('aside [aria-current="page"]') ??
+        within?.querySelector<HTMLElement>('aside .sidebar__account')
+      )?.focus();
       setToEntry(false);
     }
   }, [toEntry]);
@@ -128,11 +133,12 @@ function useToEntry(): [RefObject<HTMLDivElement | null>, () => void] {
  * it is given again while the page that is open is still given, and `noPage` while the sidebar
  * holds no page (NAVIGATION-004). The sidebar starts folded as the window holds it, and asks the
  * shell to keep each fold on the device (NAVIGATION-005). `Account` in the account menu, which
- * shows where the frame is given an account page and a workspace's name (NAVIGATION-006), shows
- * the Account sidebar in its place, on its first page, unfolded, which opens a page as the sidebar
- * does where its pages change, and its way back shows the sidebar again, on the page that was open
- * before, where it is given then, and otherwise the first page, with focus on that page's entry,
- * as it shows again where the frame is given no workspace's name any more (NAVIGATION-009).
+ * shows where the frame is given an account page (NAVIGATION-006), shows the Account sidebar in its
+ * place, on its first page, unfolded, which opens a page as the sidebar does where its pages
+ * change, and its way back, `Back to <workspace>`, or `Back` where the frame is given no
+ * workspace's name, shows the sidebar again, on the page that was open before, where it is given
+ * then, and otherwise the first page, with focus on that page's entry, or, where the sidebar holds
+ * no page, `noPage`, with focus on the account's control (NAVIGATION-009).
  */
 export function WindowFrame({
   pages,
@@ -151,20 +157,13 @@ export function WindowFrame({
   const [windowFrame, toEntry] = useToEntry();
 
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
-  // The account menu offers `Account` where the window's frame is given an account page and the name
-  // of a workspace for the way back, and the Account sidebar goes back, as `Back to` goes back, where
-  // it is given no workspace's name any more (NAVIGATION-006, NAVIGATION-009).
-  const offersAccount = pages.account.length > 0 && workspaceName !== null;
-  if (shown === 'account' && workspaceName === null) {
-    setShown('workspace');
-    switched();
-    toEntry();
-  }
+  // The account menu offers `Account` where the window's frame is given an account page (NAVIGATION-006).
+  const offersAccount = pages.account.length > 0;
   // The key of a page of the sidebar that shows is held no more where the page is given no more, and
   // the key of each page that opens by itself is held, so that a page given no more doesn't open where
   // it is given again while the page that is open is still given, and the first page opens where
   // pages come after none (NAVIGATION-004). The workspace's page stays held while the Account sidebar shows, so that
-  // `Back to` shows it where it is given then (NAVIGATION-009).
+  // the way back shows it where it is given then (NAVIGATION-009).
   if (shown === 'workspace' && openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
     setOpenKey(null);
   }
@@ -229,7 +228,7 @@ export function WindowFrame({
       : [
           <Section fades={switching} key="back">
             <Sidebar.Item icon="ArrowLeft" onPress={back}>
-              {say.backTo(workspaceName ?? '')}
+              {workspaceName === null ? say.back : say.backTo(workspaceName)}
             </Sidebar.Item>
           </Section>,
           <Sidebar.Content key="account">

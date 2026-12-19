@@ -344,7 +344,7 @@ test('navigation_005_a_press_of_account_or_of_back_asks_the_shell_to_keep_no_fol
   expect(shell.inputsOf('choose')).toEqual([]);
 });
 
-test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_window_s_frame_shows_one_later', async () => {
+test('navigation_017_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_window_s_frame_shows_one_later', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrame(pagesWith({ own: [PROJECTS] })));
   const fades = (section: HTMLElement): boolean => section.classList.contains('motion-fade-in');
@@ -364,16 +364,44 @@ test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_
   expect(fades(named('Every workspace'))).toBe(false);
 });
 
-test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_any_more_the_account_sidebar_goes_back', async () => {
+test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_or_another_the_way_back_says_so_and_the_account_sidebar_stays', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrame());
   await toAccount();
-  await screen.findByRole('complementary', { name: 'Account sidebar' });
+  const sidebar = await screen.findByRole('complementary', { name: 'Account sidebar' });
 
   redraw(windowFrameOf({ pages: pagesWith(), workspaceName: null }));
+  expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBe(sidebar);
+  expect(within(sidebar).getByRole('button', { name: 'Back' })).toBeTruthy();
+  expect(openTitle()).toBe('Profile');
 
-  await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull());
+  redraw(windowFrameOf({ pages: pagesWith(), workspaceName: 'Globex' }));
+  expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBe(sidebar);
+  expect(within(sidebar).queryByRole('button', { name: 'Back' })).toBeNull();
+  await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Globex' }));
   expect(openTitle()).toBe('Members');
-  expect(screen.getByRole('navigation', { name: 'This workspace' }).className).toContain('motion-fade-in');
-  await waitFor(() => expect(document.activeElement).toBe(entry('Members')));
+});
+
+test('navigation_009_back_shows_the_first_page_with_focus_on_its_entry_or_where_the_sidebar_holds_none_the_page_in_its_place_with_focus_on_the_account_s_control', async () => {
+  const noPage = <h1>No workspace</h1>;
+  for (const everyWorkspace of [[ALL_WORKSPACES], []]) {
+    windowFrameShell();
+    const { root } = draw(
+      windowFrameOf({ pages: pagesWith({ workspace: [], everyWorkspace }), workspaceName: null, noPage }),
+    );
+    await toAccount();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull();
+    if (everyWorkspace.length === 0) {
+      expect(openTitle()).toBe('No workspace');
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+    } else {
+      expect(openTitle()).toBe('All workspaces');
+      expect(document.activeElement).toBe(entry('All workspaces'));
+    }
+    await expectAccessible(root);
+    undrawAndRemoveStandInShell();
+  }
 });

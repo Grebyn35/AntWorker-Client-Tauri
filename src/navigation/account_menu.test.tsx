@@ -90,23 +90,30 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   expect(shell.inputsOf('version')).toHaveLength(1);
 });
 
-test('navigation_006_without_an_account_page_or_a_workspace_s_name_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
-  for (const of of [{ pages: { ...THE_PAGES, account: [] } }, { workspaceName: null }]) {
-    windowFrameShell();
-    showChosen(window, { theme: 'dark', sidebar_folded: false });
-    const { root } = draw(windowFrameOf(of));
+test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
+  windowFrameShell();
+  showChosen(window, { theme: 'dark', sidebar_folded: false });
+  const { root } = draw(windowFrameOf({ pages: { ...THE_PAGES, account: [] } }));
 
-    const menu = await openMenu();
+  const menu = await openMenu();
 
-    expect(within(menu).queryByRole('button', { name: 'Account' })).toBeNull();
-    const dark = within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('tab', {
-      name: 'Dark',
-    });
-    await waitFor(() => expect(document.activeElement).toBe(dark));
-    expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
-    await expectAccessible(root.ownerDocument.body);
-    undrawAndRemoveStandInShell();
-  }
+  expect(within(menu).queryByRole('button', { name: 'Account' })).toBeNull();
+  const dark = within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('tab', {
+    name: 'Dark',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(dark));
+  expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
+  await expectAccessible(root.ownerDocument.body);
+});
+
+test('navigation_006_the_menu_of_a_person_in_no_workspace_offers_account_where_the_frame_is_given_an_account_page', async () => {
+  windowFrameShell();
+  draw(windowFrameOf({ workspaceName: null }));
+
+  const menu = await openMenu();
+
+  const account = within(menu).getByRole('button', { name: 'Account' });
+  await waitFor(() => expect(document.activeElement).toBe(account));
 });
 
 test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {

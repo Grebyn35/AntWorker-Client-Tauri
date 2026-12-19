@@ -1,5 +1,6 @@
 // The `navigation` area's words (UI-03): those of `Nav-03-Sidebar.dc.html`, `Nav-04-Menus.dc.html`
-// and `Desk-04-Update.dc.html`, as the spec's Boards say.
+// and `Desk-04-Update.dc.html`, as the spec's Boards say, and `Back`, which the spec's Design says
+// is the owner's.
 
 import { words } from '../components';
 
@@ -15,6 +16,7 @@ export const say = words({
     account: 'Account',
     accountSidebar: 'Account sidebar',
     backTo: (workspace: string) => `Back to ${workspace}`,
+    back: 'Back',
     theme: 'Theme',
     system: 'System',
     light: 'Light',
