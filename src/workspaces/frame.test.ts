@@ -10,7 +10,7 @@ import {
   workspaceRead,
   workspacesRead,
 } from '../../tests/window/frame_reads';
-import { toastOf, tooltip } from '../../tests/window/page';
+import { expectAccessible, toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
@@ -141,6 +141,7 @@ test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', 
   const column = screen.getByRole('main');
   expect(within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" })).toBeDefined();
   expect(within(column).getByText('Ask the person who runs this to add you to a workspace.')).toBeDefined();
+  await expectAccessible(column);
 });
 
 test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace', IMPORT_BOUND, async () => {
@@ -196,6 +197,7 @@ test(
     const sentence = await within(column).findByText('You no longer have access to Acme.');
     const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
     expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expectAccessible(column);
   },
 );
 
