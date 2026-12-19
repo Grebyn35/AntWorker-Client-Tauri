@@ -59,10 +59,11 @@ function release(path: string, taken: Held): void {
 /**
  * Reads the picture of `path` for `taken`: asks the shell for its bytes, draws them into an image
  * of the page, where the window still holds `taken` once they came, and tells each part that shows
- * it of their address, where it still holds `taken` once they are drawn. A failure leaves `taken` with no address. Where the shell refused the path with a
- * text of Tauri's own, as no path of a picture, which no line of the shell's log says, the log gets
- * the line `picture.unsent`, at `error`, and where the bytes drew no image, `picture.undrawn`, at
- * `warn`. The shell's log has a line of every other failure (SHELL-026).
+ * it of their address, where it still holds `taken` once they are drawn. A failure leaves `taken`
+ * with no address. Where the shell refused the path with a text of Tauri's own, as no path of a
+ * picture, which no line of the shell's log says, the log gets the line `picture.unsent`, at
+ * `error`, and where the bytes drew no image, `picture.undrawn`, at `warn`. The shell's log has a
+ * line of every other failure (SHELL-026).
  */
 async function read(path: string, taken: Held): Promise<void> {
   let bytes: ArrayBuffer;

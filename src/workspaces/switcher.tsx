@@ -6,7 +6,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Button, EmptyState, Icons, ListBox, SearchField, Skeleton, Spinner } from '../components';
 import type { Frame, WorkspaceItem } from '../contract';
-import { FailureNote, WaitLine } from '../shell';
+import { FailureNote, usePicture, WaitLine } from '../shell';
 import { useFrames } from '../startup';
 import { type List, useList } from './list';
 import { say } from './words';
@@ -36,14 +36,23 @@ export interface SwitcherProps {
   readonly close: () => void;
 }
 
-/** The tile of a workspace's row: its name's first letter, in capitals. */
-function Tile({ name }: { readonly name: string }) {
+/**
+ * The tile of a workspace's row: the picture of `picture`, the workspace's `picture_url`, once the
+ * window holds it (SHELL-088), and its name's first letter, in capitals, until then and where it has
+ * none.
+ */
+function Tile({ name, picture }: { readonly name: string; readonly picture: string | undefined }) {
+  const shown = usePicture(picture);
   return (
     <span
       aria-hidden={true}
-      className="flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-ink font-semibold text-[11px] text-surface leading-none"
+      className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-ink font-semibold text-[11px] text-surface leading-none"
     >
-      {name.trim().charAt(0).toUpperCase()}
+      {shown === undefined ? (
+        name.trim().charAt(0).toUpperCase()
+      ) : (
+        <img src={shown} alt="" className="size-full object-cover" />
+      )}
     </span>
   );
 }
@@ -85,7 +94,7 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
     >
       {rows.map((row) => (
         <ListBox.Item key={row.id} id={row.id} textValue={row.name} className="h-10 gap-2 px-2">
-          <Tile name={row.name} />
+          <Tile name={row.name} picture={row.picture_url} />
           <span className="type-label-strong min-w-0 flex-1 truncate">{row.name}</span>
           <ListBox.ItemIndicator />
         </ListBox.Item>

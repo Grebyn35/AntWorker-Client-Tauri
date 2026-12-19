@@ -31,7 +31,8 @@ The other designs:
 ## Consequences
 
 - The `shell` spec states the command (SHELL-086, SHELL-087), the pictures that the window holds (SHELL-088, SHELL-089), and the drawing of a picture at a `blob:` address under the policy, which an app test shows on Linux (SHELL-090).
-- `profile` gives the window's frame the path of the person's picture (PROFILE-004), and `navigation`'s account's control shows it (NAVIGATION-019).
+- `profile` gives the window's frame the path of the person's picture (PROFILE-004), and `navigation`'s account's control shows it (NAVIGATION-019). The tile of `workspaces`' control shows the open workspace's picture, and the tile of each row of the switcher its workspace's (WORKSPACES-022).
+- The switcher asks for the picture of each of its rows each time it opens, since the window dropped them as it closed.
 - A picture whose read failed shows what stands in for it while a part that shows it stays drawn: the account's control, which stays while the window's frame does, shows the initials until the frame is drawn again or the person's picture changes. The shell's tries (SHELL-036) come before such a failure.
 
 ## Status

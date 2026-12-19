@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';
 import type { WorkspaceItem } from '../contract';
+import { usePicture } from '../shell';
 import { Switcher } from './switcher';
 import { say } from './words';
 
@@ -19,13 +20,16 @@ export interface WorkspaceControlProps {
 }
 
 /**
- * The control of `open`, which shows the tile of the name's first letter and the name, and is named
- * `<name>, switch workspace`, or, where `open` is `null`, the placeholder `No workspace`, named so.
+ * The control of `open`, which shows the tile of the workspace's picture once the window holds it
+ * (SHELL-088), and of the name's first letter until then and where it has none, and the name, and
+ * is named `<name>, switch workspace`, or, where `open` is `null`, the placeholder `No workspace`,
+ * named so.
  * Its press opens the switcher, a popover (WORKSPACES-002, WORKSPACES-004).
  */
 export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps) {
   const [opened, setOpened] = useState(false);
   const shows = open?.name ?? say.noWorkspace;
+  const picture = usePicture(open?.picture_url);
   return (
     <Popover isOpen={opened} onOpenChange={setOpened}>
       <Tooltip isDisabled={!folded}>
@@ -35,7 +39,11 @@ export function WorkspaceControl({ open, folded, onOpen }: WorkspaceControlProps
           aria-haspopup="dialog"
           data-placeholder={open === null ? 'true' : undefined}
         >
-          <Sidebar.WorkspaceLabel name={shows} placeholder={open === null} />
+          <Sidebar.WorkspaceLabel
+            name={shows}
+            placeholder={open === null}
+            {...(picture === undefined ? {} : { src: picture })}
+          />
         </Popover.Trigger>
         <Tooltip.Content placement="right">{shows}</Tooltip.Content>
       </Tooltip>
