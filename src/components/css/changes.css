@@ -18,6 +18,14 @@
   initial-value: 0;
 }
 
+/* A popover scrolls inside itself where what it holds is taller than the room that the window
+   leaves it, which React Aria gives it as its `max-height`, as `Desk-01-Window.dc.html` has "A menu
+   or popover" do: HeroUI's rules give its menu's popover these two, and its popover neither. */
+.popover {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Each part of a date field that a pointer presses is at least 24 by 24 pixels, as WCAG 2.5.8
    asks (UI-11), where the kit's parts are as narrow and as low as their text. */
 .date-input-group__segment:not([data-type="literal"]) {

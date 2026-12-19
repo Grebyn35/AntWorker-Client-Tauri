@@ -37,6 +37,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - The line that says an update is ready under the panel of each screen before the app, with the link `Restart to update`. A restart that fails shows the toast that says so, wherever it was asked for, and one restart at a time is asked for in the whole window.
 - The workspace switcher, which the workspace's control at the top of the sidebar opens: the person's workspaces, a page at a time with `Load more`, with a search, the open one ticked, and a press of another, which opens it on the sidebar's first page.
 - The workspace that was open last on the device opens as the window's frame is drawn, where the person's workspaces hold it, which the device store keeps beside the theme and the folded sidebar.
+- A popover scrolls inside itself where what it holds is taller than the room that the window leaves it, as the workspace switcher of many workspaces does.
 - The zoom of the window: Ctrl, or ⌘ on macOS, with + or = zooms the whole window in, with − out, and with 0 back to 100%, by steps from 50% to 200%, and the device keeps the zoom from one start to the next.
 - The window's menus and keys: on macOS the system's standard menus, through which a field takes the system's keys, such as copy and paste; a right-click shows the webview's menu on a text field and on selected text alone, and no longer its menu of a browser's items, such as Reload, elsewhere; and on Windows the webview's browser keys, such as F5, which reloaded the window, do nothing.
 
