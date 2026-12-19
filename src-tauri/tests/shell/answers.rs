@@ -2,14 +2,14 @@
 //! sends a request again, and when a request ends as answered (SHELL-044, SHELL-045).
 
 use serde_json::{Value, json};
-use test_support::Reply;
+use test_support::{Events, Reply};
 
 use crate::support::{
-    ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS, answered,
-    authorization_of_a_users_request, create, expired, joined, kept, keys, opens, overloaded,
-    plain, refreshed_by, refreshes, refusal, refused_undocumented, renewed, send_aside, sent,
-    sent_again_after_a_sign_out, signed_in, signed_in_again, signed_out_others, started,
-    unauthenticated, wait_for, wait_until_kept, workspace,
+    ANSWER_WAIT, CREATE, OPEN, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS,
+    STREAM_FIRST_FRAME_WAIT, answered, authorization_of_a_users_request, create, expired, joined,
+    kept, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal, refused_undocumented,
+    renewed, send_aside, sent, sent_again_after_a_sign_out, signed_in, signed_in_again,
+    signed_out_others, started, unauthenticated, wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -158,7 +158,18 @@ fn shell_044_a_code_that_the_copy_doesnt_document_for_the_status_asks_for_no_ans
 #[test]
 fn shell_045_the_request_sent_again_has_its_own_tries_and_the_key_of_the_first() {
     let started = started();
+    // The stand-in holds the head of the stream's open, so that the open's 30 seconds are under
+    // way once the sign-in has ended, as they may be without the hold. The request is sent once
+    // the head has come, since those 30 seconds would count as one of the request's waits.
+    started
+        .api
+        .reply(OPEN, Reply::events(&Events::new()).held());
     signed_in(&started, "A1", "R1");
+    opens(&started, 1);
+    started.api.release();
+    started
+        .device
+        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
     started.api.replies(
         CREATE,
         vec![
@@ -173,7 +184,12 @@ fn shell_045_the_request_sent_again_has_its_own_tries_and_the_key_of_the_first()
     // The first request's one try, then the three of the request sent again.
     let (ended, waits) = started.send_through_waits(create("Acme"), 2);
 
-    assert_eq!(ended.expect("the request succeeds")["status"], 201);
+    // Where the request fails, the panic's message holds the log's lines, whose line of a try
+    // that got no answer names its kind.
+    let ended = ended.unwrap_or_else(|failure| {
+        panic!("the request succeeds: {failure}, {:?}", started.log_lines())
+    });
+    assert_eq!(ended["status"], 201);
     assert_eq!(waits.len(), 2);
     let tries = wait_for("the log holds the four tries of the request", || {
         let tries: Vec<Value> = started

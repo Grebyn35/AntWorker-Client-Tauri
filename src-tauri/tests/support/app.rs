@@ -16,6 +16,7 @@ use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
 use super::apart::Apart;
+use super::requests::ANSWER_WAIT;
 use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
 /// The address that the window's own page has on this system, which is where Tauri takes a
@@ -317,17 +318,25 @@ impl Started {
     /// the `waits` waits that the shell begins between its tries, and gives the answer, or the
     /// failure, with the length of each wait. A wait of [`REFRESH_WAIT`] or of
     /// [`STREAM_FIRST_FRAME_WAIT`] is none of them, but `startup`'s, which a session's time left, or
-    /// its stream, begins.
+    /// its stream, begins. The open of the stream waits [`ANSWER_WAIT`] for its head, as the
+    /// request does, so a test that keeps a session sends the request once the shell is in the
+    /// wait of [`STREAM_FIRST_FRAME_WAIT`], which begins once the head has come.
     ///
     /// # Panics
     ///
-    /// Panics where the shell doesn't begin each of the waits within the bound, or where the
-    /// request doesn't end within the bound after them.
+    /// Panics where the shell is in a wait of [`ANSWER_WAIT`] before the request is sent, such as
+    /// that of an open of the stream, where the shell doesn't begin each of the waits within the
+    /// bound, or where the request doesn't end within the bound after them.
     pub fn send_through_waits(
         &self,
         request: Value,
         waits: usize,
     ) -> (Result<Value, Value>, Vec<Duration>) {
+        assert_eq!(
+            self.device.waits_of(ANSWER_WAIT),
+            0,
+            "the shell is in no wait of 30 seconds before the request is sent"
+        );
         let window = self.window();
         let sent = thread::spawn(move || send_in(&window, request));
         let mut lengths = Vec::new();
