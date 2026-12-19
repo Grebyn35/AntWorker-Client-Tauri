@@ -24,7 +24,7 @@ function shown(): string | null {
 async function windowFrameStarts(): Promise<{ folded: boolean; theme: string | null }> {
   const { WindowFrame } = await import('./window_frame');
   // The window's code that the composition file started holds what the shell answered, so the
-  // frame is that code's, and its workspace's control none of another copy of `components`.
+  // window's frame is that code's, and its workspace's control none of another copy of `components`.
   draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: null }));
   const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
@@ -85,7 +85,7 @@ test(
 );
 
 test(
-  'navigation_001_the_frame_starts_from_what_the_shell_answered_or_from_nothing_chosen_where_the_ask_fails',
+  'navigation_001_the_window_s_frame_starts_from_what_the_shell_answered_or_from_nothing_chosen_where_the_ask_fails',
   IMPORT_BOUND,
   async () => {
     for (const [kept, refused, folded, theme] of [

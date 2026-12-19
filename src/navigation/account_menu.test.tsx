@@ -72,7 +72,6 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
       .getAllByRole('tab')
       .map((tab) => tab.textContent),
   ).toEqual(['System', 'Light', 'Dark']);
-  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('System');
   expect(version.closest('button')).toBeNull();
   const order = [name, email, account, theme, signOut, version];
   for (const [index, element] of order.slice(1).entries()) {

@@ -198,18 +198,43 @@ test('navigation_004_a_first_page_that_is_given_no_more_doesn_t_open_again_where
   expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
-test('navigation_004_a_page_given_no_more_while_the_account_sidebar_shows_doesn_t_open_again_on_the_way_back', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrame());
+/** Opens the Account sidebar from the account menu. */
+async function toAccount(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+}
+
+test('navigation_009_back_shows_the_page_that_was_open_before_account_where_it_is_given_then', async () => {
+  for (const pressed of [null, 'Files']) {
+    windowFrameShell();
+    const { redraw } = draw(windowFrame());
+    if (pressed !== null) {
+      await userEvent.click(entry(pressed));
+    }
+    const before = openTitle();
+    await toAccount();
+    redraw(windowFrame(pagesWith({ workspace: [before === 'Files' ? MEMBERS : FILES] })));
+    redraw(windowFrame());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
+
+    expect(openTitle()).toBe(before);
+    expect(entry(before).getAttribute('aria-current')).toBe('page');
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('navigation_009_back_shows_the_first_page_where_the_page_that_was_open_before_account_is_given_no_more', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrame());
+  await toAccount();
   redraw(windowFrame(pagesWith({ workspace: [FILES] })));
-  redraw(windowFrame());
 
   await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
+  expect(openTitle()).toBe('Files');
+  redraw(windowFrame());
 
   expect(openTitle()).toBe('Files');
-  expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
 /** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */

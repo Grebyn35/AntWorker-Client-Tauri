@@ -87,7 +87,8 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
  * and asks the shell to keep each fold on the device (NAVIGATION-005). `Account` in the account
  * menu shows the Account sidebar in its place, on its first page, unfolded, which opens its first
  * page again where its open page is given no more, and its way back shows the sidebar again, on
- * the page that was open, with focus on that page's entry (NAVIGATION-009).
+ * the page that was open before, where it is given then, and otherwise the first page, with focus
+ * on that page's entry (NAVIGATION-009).
  */
 export function WindowFrame({ pages, workspace, workspaceName, account, signOut, action }: WindowFrameProps) {
   const [shown, setShown] = useState<Shown>('workspace');
@@ -112,18 +113,19 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
   }, [toEntry]);
 
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
-  // A page that is given no more is open no more, and the window's frame holds the key of the page that
-  // opens in its place, as of each page that opens by itself, of the workspace's sidebar while the
-  // Account sidebar shows too, so that a page that was given no more doesn't open by itself where
-  // it is given again.
-  if (openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
+  // A page of the sidebar that shows that is given no more is open no more, and the window's frame
+  // holds the key of the page that opens in its place, as of each page that opens by itself, so that
+  // a page that was given no more doesn't open by itself where it is given again (NAVIGATION-004).
+  // The workspace's page stays held while the Account sidebar shows, so that `Back to` shows it
+  // where it is given then (NAVIGATION-009).
+  if (shown === 'workspace' && openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
     setOpenKey(null);
   }
-  if (accountKey !== null && !pages.account.some((page) => page.key === accountKey)) {
+  if (shown === 'account' && accountKey !== null && !pages.account.some((page) => page.key === accountKey)) {
     setAccountKey(null);
   }
   const openOfWorkspace = pageOf(ofWorkspace, openKey);
-  if (openKey === null && openOfWorkspace !== undefined) {
+  if (shown === 'workspace' && openKey === null && openOfWorkspace !== undefined) {
     setOpenKey(openOfWorkspace.key);
   }
   const openOfAccount = pageOf(pages.account, accountKey);

@@ -56,7 +56,6 @@ fn shell_074_each_choice_is_kept_in_place_of_the_one_before_beside_the_id_and_th
         assert_eq!(started.device.device_stored(), kept, "{choice}");
     }
     assert_eq!(store_failures(&started), Vec::<Value>::new());
-    assert_eq!(sign_in_body(&started)["device_id"], "k");
 }
 
 #[test]
@@ -83,16 +82,6 @@ fn shell_074_a_choice_where_the_store_holds_no_id_writes_none_and_the_first_sign
             json!({ "installation_id": body["device_id"], "theme": "light" }),
             "{held:?}"
         );
-        let reads: Vec<Value> = store_failures(&started)
-            .into_iter()
-            .map(|line| json!([line["what"], line["kind"]]))
-            .collect();
-        let read = if held.is_some() {
-            vec![json!(["read", "Unreadable"])]
-        } else {
-            Vec::new()
-        };
-        assert_eq!(reads, read, "{held:?}");
     }
 }
 

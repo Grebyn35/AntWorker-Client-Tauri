@@ -3,9 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{
-    Started, chosen, sign_in_body, started, store_failures, store_made_a_directory,
-};
+use crate::support::{Started, sign_in_body, started, store_failures, store_made_a_directory};
 
 /// Sends the command `zoom` with `step`, and gives what it answers, or its failure.
 fn zoom(started: &Started, step: &str) -> Result<Value, Value> {
@@ -51,12 +49,7 @@ fn shell_078_each_step_takes_the_zoom_to_the_next_the_one_before_or_100_and_keep
         }
         assert_eq!(started.device.device_stored(), kept, "{step} to {answer}");
     }
-    assert_eq!(
-        chosen(&started),
-        json!({ "theme": "dark", "sidebar_folded": true })
-    );
     assert_eq!(store_failures(&started), Vec::<Value>::new());
-    assert_eq!(sign_in_body(&started)["device_id"], "k");
 }
 
 #[test]

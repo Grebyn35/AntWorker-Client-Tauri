@@ -10,7 +10,7 @@ import { say } from './words';
  * The line of the update that is ready, on the rail where `folded` (NAVIGATION-010 to
  * NAVIGATION-014): none while no update is ready, and otherwise `Update ready` with `Restart`, or
  * on the rail the button of its icon, and the spinner with `Restarting to update` while the restart
- * is under way. The status that a screen reader hears stands in the line from its drawing on.
+ * is under way, or on the rail the spinner alone. The status that a screen reader hears stands in the line from its drawing on.
  * Where a restart fails, the line shows its button again, which takes focus where the page's body
  * holds it.
  */
