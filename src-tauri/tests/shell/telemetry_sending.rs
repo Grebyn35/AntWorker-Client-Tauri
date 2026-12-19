@@ -16,8 +16,8 @@ use crate::support::telemetry::{
     wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, Started, app, current, nanos_at, refused, renew, send_line, session, signed_in,
-    signed_out,
+    CURRENT, Started, app, current, log_so_far, nanos_at, refused, renew, send_line, session,
+    signed_in, signed_out,
 };
 
 #[test]
@@ -163,8 +163,8 @@ fn shell_051_a_records_values_are_its_lines_each_cut_to_256_characters() {
     let records = records(&sent(&started, 3)[2]);
 
     let cut = "é".repeat(256);
-    let line = started
-        .log_lines()
+    // The log tells the telemetry of a line before its writer writes it to the file.
+    let line = log_so_far(&started)
         .into_iter()
         .find(|line| line["operation"] == CURRENT)
         .expect("the line of the read");
