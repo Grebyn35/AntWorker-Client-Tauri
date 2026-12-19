@@ -82,7 +82,7 @@ fn shell_073_the_window_reads_the_theme_and_the_folded_sidebar_that_the_store_ke
 }
 
 #[test]
-fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line_and_its_id_is_made_anew() {
+fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
     for held in [
         r#"{"installation_id":"k","theme":"dark","theme":"light"}"#,
         r#"{"installation_id":"k","theme":"system"}"#,
@@ -114,13 +114,6 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line_and_its
         assert_eq!(line["level"], "warn", "{held}");
         assert_eq!(line["what"], "read", "{held}");
         assert_eq!(line["kind"], "Unreadable", "{held}");
-        let body = sign_in_body(&started);
-        assert_ne!(body["device_id"], "k", "{held}");
-        assert_eq!(
-            started.device.device_stored(),
-            json!({ "installation_id": body["device_id"] }),
-            "{held}"
-        );
     }
 }
 

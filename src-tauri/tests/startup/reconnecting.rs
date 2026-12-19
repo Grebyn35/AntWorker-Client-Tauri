@@ -8,8 +8,8 @@ use test_support::Reply;
 
 use crate::support::{
     CURRENT, Started, ask_for_session, ended, next_message, opened_and_ended, opened_stream, opens,
-    refused, seconds, session, signed_in, signed_out, signed_out_and_in_during_an_open,
-    started_with_opens, wait_until_kept,
+    refreshed_by, refused, renewed, seconds, session, signed_in, signed_out,
+    signed_out_and_in_during_an_open, started_with_opens, wait_until_kept,
 };
 
 /// What the shell of `started` answers the window's question of whether the area reconnects the
@@ -145,6 +145,21 @@ fn startup_031_a_time_with_no_tokens_ends_the_reconnection() {
 
     assert_eq!(next_message(&told, "reconnecting"), json!(false));
     assert_eq!(asked(&started), json!(false));
+}
+
+#[test]
+fn startup_031_a_refresh_of_the_tokens_during_a_reconnection_ends_none() {
+    let (started, told, _) = told_of_opens(vec![Reply::events(&opened_and_ended())]);
+    started.device.wait_until_shell_waits_for(seconds(1));
+    assert_eq!(next_message(&told, "reconnecting"), json!(true));
+
+    // A refresh changes the session's tokens, and the shell keeps tokens all the while.
+    refreshed_by(&started, renewed("A2", "R2")).expect("the request is answered after the refresh");
+    started.device.pass_the_wait_of(seconds(1));
+
+    assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A2"));
+    assert!(told.try_recv().is_err());
+    assert_eq!(asked(&started), json!(true));
 }
 
 #[test]

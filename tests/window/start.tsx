@@ -1,6 +1,6 @@
 // What the window tests of the start share: the capabilities, the sessions and the frames
-// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, the start drawn on
-// it, with what it draws once it has read them, and the wait for what the window does by itself.
+// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, and the start drawn
+// on it, with what it draws once it has read them.
 
 import type { ReactNode } from 'react';
 import type { Capabilities, Frame, Session } from '../../src/contract';

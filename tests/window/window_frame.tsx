@@ -4,12 +4,12 @@
 
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
-import { type Page, type Pages, showChosen, WindowFrame } from '../../src/navigation';
+import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 
 /** Starts a test of the frame on a system whose setting is light, with nothing chosen on the device. */
-export function startFrameTest(): void {
+export function startWindowFrameTest(): void {
   giveSystemTheme(window, false);
   showChosen(window, null);
 }
@@ -27,8 +27,8 @@ export const THE_PAGES: Pages = {
   account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
 };
 
-/** What {@link frameOf} draws the frame with, where the test gives it. */
-export interface FrameOf {
+/** What {@link windowFrameOf} draws the frame with, where the test gives it. */
+export interface WindowFrameOf {
   /** The pages, {@link THE_PAGES} where none are given. */
   readonly pages?: Pages;
   /** The sign-out, one that settles at once where none is given. */
@@ -37,22 +37,32 @@ export interface FrameOf {
   readonly action?: ReactNode;
 }
 
-/** The frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
-export function frameOf({ pages = THE_PAGES, signOut = () => Promise.resolve(), action }: FrameOf = {}) {
-  return (
-    <WindowFrame
-      pages={pages}
-      workspace={<Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />}
-      workspaceName="Acme"
-      account={{ name: 'Olivia Owner', email: 'owner@example.com' }}
-      signOut={signOut}
-      {...(action === undefined ? {} : { action })}
-    />
-  );
+/**
+ * What the frame of the workspace Acme and the account of Olivia Owner is drawn with, with what
+ * `of` gives.
+ */
+export function windowFrameProps({
+  pages = THE_PAGES,
+  signOut = () => Promise.resolve(),
+  action,
+}: WindowFrameOf = {}): WindowFrameProps {
+  return {
+    pages,
+    workspace: <Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />,
+    workspaceName: 'Acme',
+    account: { name: 'Olivia Owner', email: 'owner@example.com' },
+    signOut,
+    ...(action === undefined ? {} : { action }),
+  };
 }
 
-/** What a {@link frameShell} answers the frame, where the test gives it. */
-export interface FrameShell {
+/** The frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
+export function windowFrameOf(of: WindowFrameOf = {}) {
+  return <WindowFrame {...windowFrameProps(of)} />;
+}
+
+/** What a {@link windowFrameShell} answers the frame, where the test gives it. */
+export interface WindowFrameShell {
   /** The update that is ready, none where none is given. */
   readonly ready?: { version: string } | null;
   /** Whether the stream reconnects, `false` where nothing is given. */
@@ -60,15 +70,22 @@ export interface FrameShell {
 }
 
 /**
- * A stand-in for the shell that answers the frame's ask for the ready update and its ask of
- * whether the stream reconnects as the test gives them, answers the version, `1.4.2`, and keeps
- * each choice.
+ * Has `shell` answer the frame's ask for the ready update and its ask of whether the stream
+ * reconnects as the test gives them, answer the version, `1.4.2`, and keep each choice.
  */
-export function frameShell({ ready = null, reconnecting = false }: FrameShell = {}): StandInShell {
-  const shell = shellTakingLines();
+export function answerTheWindowFrame(
+  shell: StandInShell,
+  { ready = null, reconnecting = false }: WindowFrameShell = {},
+): void {
   shell.answer('update_status', () => ready);
   shell.answer('reconnecting', () => reconnecting);
   shell.answer('version', () => '1.4.2');
   shell.answer('choose', () => null);
+}
+
+/** A stand-in for the shell that answers the frame as {@link answerTheWindowFrame} has it. */
+export function windowFrameShell(answers: WindowFrameShell = {}): StandInShell {
+  const shell = shellTakingLines();
+  answerTheWindowFrame(shell, answers);
   return shell;
 }

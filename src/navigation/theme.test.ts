@@ -7,6 +7,7 @@ import { removeStandInShell, type StandInShell } from '../../tests/window/shell'
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
+import { answerTheWindowFrame, windowFrameProps } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -20,22 +21,11 @@ function shown(): string | null {
  * workspace Acme and the account of Olivia Owner, and gives whether its sidebar is folded and the
  * theme that the choice of its account menu shows.
  */
-async function frameStarts(): Promise<{ folded: boolean; theme: string | null }> {
+async function windowFrameStarts(): Promise<{ folded: boolean; theme: string | null }> {
   const { WindowFrame } = await import('./window_frame');
-  draw(
-    createElement(WindowFrame, {
-      pages: {
-        own: [],
-        workspace: [{ key: 'members', icon: 'Group', words: 'Members', page: null }],
-        everyWorkspace: [],
-        account: [],
-      },
-      workspace: null,
-      workspaceName: 'Acme',
-      account: { name: 'Olivia Owner', email: 'owner@example.com' },
-      signOut: () => Promise.resolve(),
-    }),
-  );
+  // The window's code that the composition file started holds what the shell answered, so the
+  // frame is that code's, and its workspace's control none of another copy of `components`.
+  draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: null }));
   const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   const menu = await screen.findByRole('dialog', { name: 'Olivia Owner, account menu' });
@@ -105,8 +95,7 @@ test(
     ] as const) {
       const shell = shellOfTheWindow(read());
       shell.answer('chosen', () => kept);
-      shell.answer('reconnecting', () => false);
-      shell.answer('version', () => '1.4.2');
+      answerTheWindowFrame(shell);
       if (refused) {
         shell.refuse('plugin:shell|chosen');
       }
@@ -114,7 +103,7 @@ test(
       await startTheWindow();
 
       await screen.findByRole('heading', { name: 'Sign in' });
-      expect(await frameStarts()).toEqual({ folded, theme });
+      expect(await windowFrameStarts()).toEqual({ folded, theme });
       await startListens(shell);
       undrawAndRemoveStandInShell();
     }

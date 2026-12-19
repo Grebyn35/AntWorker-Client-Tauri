@@ -2,14 +2,17 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { expectAccessible } from '../../tests/window/page';
-import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell, startOnStandIn } from '../../tests/window/shell';
 import { showUpdateLine } from './index';
 
 afterEach(removeStandInShell);
 
-/** Shows the line on a stand-in for the shell that answers the status with `ready`. */
-const started = (ready: { version: string } | null) =>
-  startOnStandIn((_page, root) => showUpdateLine(root), ready);
+/**
+ * Shows the line on a stand-in for the shell that answers the status with `ready`, once `arrange`
+ * has arranged the stand-in.
+ */
+const started = (ready: { version: string } | null, arrange?: (shell: StandInShell) => void) =>
+  startOnStandIn((_page, root) => showUpdateLine(root), ready, arrange);
 
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
   const { shell, root } = started(null);
@@ -28,6 +31,13 @@ test('shell_015_an_update_that_is_ready_at_the_start_shows_the_line_and_its_butt
   expect(await screen.findByText('A new version is ready.')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Restart to update' })).toBeDefined();
   await expectAccessible(root);
+});
+
+test('shell_015_an_update_that_is_ready_at_the_start_shows_the_line_where_the_window_can_t_listen_for_the_message', async () => {
+  started({ version: '1.5.0' }, (shell) => shell.refuse('plugin:event|listen'));
+
+  expect(await screen.findByText('A new version is ready.')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Restart to update' })).toBeDefined();
 });
 
 test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_button', async () => {

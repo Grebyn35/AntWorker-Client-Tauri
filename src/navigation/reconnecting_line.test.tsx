@@ -6,23 +6,26 @@ import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/
 import { expectAccessible } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 
-import { frameOf, frameShell, startFrameTest } from '../../tests/window/window_frame';
+import { startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tests/window/window_frame';
 import { showChosen } from './chosen';
 
-beforeEach(startFrameTest);
+beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
 /** The frame of the workspace Acme and the account of Olivia Owner. */
-function frame() {
-  return frameOf();
+function windowFrame() {
+  return windowFrameOf();
 }
 
 /**
  * A stand-in for the shell whose answer to the frame's ask of whether the stream reconnects is
- * `reconnecting`, and to its ask for the ready update `ready` (`frameShell`).
+ * `reconnecting`, and to its ask for the ready update `ready` (`windowFrameShell`).
  */
-function shellOfTheFrame(reconnecting: boolean, ready: { version: string } | null = null): StandInShell {
-  return frameShell({ reconnecting, ready });
+function shellOfTheWindowFrame(
+  reconnecting: boolean,
+  ready: { version: string } | null = null,
+): StandInShell {
+  return windowFrameShell({ reconnecting, ready });
 }
 
 /** The status that a screen reader hears of the stream, the sidebar's first, above that of the update. */
@@ -34,27 +37,35 @@ function heard(): HTMLElement {
   return status;
 }
 
+/**
+ * The first element of `selector` in the part of the frame whose status {@link heard} gives, which
+ * holds the line, or `null` where it holds none.
+ */
+function ofTheLine(selector: string): Element | null {
+  return heard().parentElement?.querySelector(selector) ?? null;
+}
+
 /** The words `Reconnecting` that the line shows, once they show. */
 function shownWords(): Promise<HTMLElement> {
   return screen.findByText('Reconnecting', { selector: '[aria-hidden="true"]' });
 }
 
 test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_line', async () => {
-  const shell = shellOfTheFrame(false);
-  const { root } = draw(frame());
+  const shell = shellOfTheWindowFrame(false);
+  const { root } = draw(windowFrame());
 
   await shell.sentTimes('reconnecting', 1);
   await settled();
 
   expect(screen.queryByText('Reconnecting')).toBeNull();
-  expect(document.querySelector('.sidebar__line')).toBeNull();
+  expect(ofTheLine('.sidebar__line')).toBeNull();
   expect(heard().textContent).toBe('');
   await expectAccessible(root);
 });
 
 test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_reconnecting_above_the_update_s_line', async () => {
-  shellOfTheFrame(true, { version: '1.5.0' });
-  const { root } = draw(frame());
+  shellOfTheWindowFrame(true, { version: '1.5.0' });
+  const { root } = draw(windowFrame());
 
   const words = await shownWords();
 
@@ -77,8 +88,8 @@ test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_
 });
 
 test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_the_frame_from_its_drawing', async () => {
-  const shell = shellOfTheFrame(false);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(false);
+  draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
   const status = heard();
   expect(status.textContent).toBe('');
@@ -92,15 +103,15 @@ test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_t
 });
 
 test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_and_fades_in_again_as_it_does_again', async () => {
-  const shell = shellOfTheFrame(true);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(true);
+  draw(windowFrame());
   const first = (await shownWords()).closest('.motion-fade-in');
   expect(first).not.toBeNull();
 
   await shell.send('reconnecting', false);
 
   await waitFor(() => expect(screen.queryByText('Reconnecting')).toBeNull());
-  expect(document.querySelector('.motion-fade-in')).toBeNull();
+  expect(ofTheLine('.motion-fade-in')).toBeNull();
   expect(heard().textContent).toBe('');
   await shell.send('reconnecting', true);
   const again = (await shownWords()).closest('.motion-fade-in');
@@ -109,13 +120,13 @@ test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_
 });
 
 test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
-  shellOfTheFrame(true);
+  shellOfTheWindowFrame(true);
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(frame());
+  const { root } = draw(windowFrame());
 
   await waitFor(() => expect(heard().textContent).toBe('Reconnecting'));
 
-  const line = document.querySelector('.sidebar__line') as HTMLElement;
+  const line = ofTheLine('.sidebar__line') as HTMLElement;
   expect(line.children).toHaveLength(1);
   expect(within(line).getByRole('status', { hidden: true })).toBe(line.firstElementChild);
   expect(line.textContent).toBe('');
@@ -123,8 +134,8 @@ test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
 });
 
 test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_or_shows_account', async () => {
-  shellOfTheFrame(true);
-  draw(frame());
+  shellOfTheWindowFrame(true);
+  draw(windowFrame());
   const fading = (await shownWords()).closest('.motion-fade-in');
   expect(fading).not.toBeNull();
 
@@ -132,7 +143,7 @@ test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
   await waitFor(() =>
     expect(screen.queryByText('Reconnecting', { selector: '[aria-hidden="true"]' })).toBeNull(),
   );
-  expect(document.querySelector('.motion-fade-in')).toBe(fading);
+  expect(ofTheLine('.motion-fade-in')).toBe(fading);
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
   await screen.findByRole('complementary', { name: 'Account sidebar' });
@@ -141,8 +152,8 @@ test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
 });
 
 test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line', async () => {
-  shellOfTheFrame(true, { version: '1.5.0' });
-  draw(frame());
+  shellOfTheWindowFrame(true, { version: '1.5.0' });
+  draw(windowFrame());
   await shownWords();
 
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
@@ -158,9 +169,9 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
 });
 
 test('navigation_016_the_frame_asks_once_it_listens_for_the_message', async () => {
-  const shell = shellOfTheFrame(true);
+  const shell = shellOfTheWindowFrame(true);
   shell.holdListens();
-  draw(frame());
+  draw(windowFrame());
   await settled();
 
   expect(shell.inputsOf('reconnecting')).toHaveLength(0);
@@ -172,10 +183,10 @@ test('navigation_016_the_frame_asks_once_it_listens_for_the_message', async () =
 
 test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
   for (const said of [true, false]) {
-    const shell = shellOfTheFrame(false);
+    const shell = shellOfTheWindowFrame(false);
     let answer = (_reconnecting: boolean): void => undefined;
     shell.answer('reconnecting', () => new Promise((given) => (answer = given)));
-    draw(frame());
+    draw(windowFrame());
     await shell.sentTimes('reconnecting', 1);
 
     await shell.send('reconnecting', !said);
@@ -191,9 +202,9 @@ test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays
 });
 
 test('navigation_016_where_the_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
-  const shell = shellOfTheFrame(true);
+  const shell = shellOfTheWindowFrame(true);
   shell.refuse('plugin:event|listen');
-  draw(frame());
+  draw(windowFrame());
 
   expect(await shownWords()).toBeDefined();
   expect(shell.inputsOf('log')).toContainEqual({
@@ -202,9 +213,9 @@ test('navigation_016_where_the_frame_can_t_listen_for_the_message_the_log_says_s
 });
 
 test('navigation_016_where_the_ask_fails_the_log_says_so', async () => {
-  const shell = shellOfTheFrame(true);
+  const shell = shellOfTheWindowFrame(true);
   shell.refuse('plugin:startup|reconnecting');
-  draw(frame());
+  draw(windowFrame());
 
   await waitFor(() =>
     expect(shell.inputsOf('log')).toContainEqual({
@@ -215,10 +226,9 @@ test('navigation_016_where_the_ask_fails_the_log_says_so', async () => {
 });
 
 test('navigation_016_once_the_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
-  const shell = shellOfTheFrame(false);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(false);
+  draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
-  await shell.sentTimes('update_status', 1);
 
   undraw();
 
@@ -227,9 +237,9 @@ test('navigation_016_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
 });
 
 test('navigation_016_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
-  const shell = shellOfTheFrame(false);
+  const shell = shellOfTheWindowFrame(false);
   shell.holdListens();
-  draw(frame());
+  draw(windowFrame());
   undraw();
 
   shell.releaseListens();
@@ -239,8 +249,8 @@ test('navigation_016_a_frame_undrawn_before_it_listens_stops_listening_once_it_d
 });
 
 test('navigation_016_where_the_stop_fails_the_log_says_so', async () => {
-  const shell = shellOfTheFrame(false);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(false);
+  draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
   shell.refuse('plugin:event|unlisten');
 

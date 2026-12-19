@@ -432,14 +432,17 @@ export function shellTakingLines(): StandInShell {
 
 /**
  * Starts the window's code, `start`, in a page of the test's own, on a stand-in for the shell
- * that answers the question for the ready update with `ready` and takes each line of the log.
+ * that answers the question for the ready update with `ready`, takes each line of the log, and
+ * that `arrange` arranged before the start.
  */
 export function startOnStandIn(
   start: (page: Window, root: HTMLElement) => void,
   ready: { version: string } | null = null,
+  arrange: (shell: StandInShell) => void = () => undefined,
 ): Started {
   const shell = shellTakingLines();
   shell.answer('update_status', () => ready);
+  arrange(shell);
   const { page, root } = testPage();
   start(page, root);
   return { shell, page, root };

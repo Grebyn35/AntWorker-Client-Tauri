@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     DEVICE_NAME, PROVIDER, REGISTER, SIGN_IN, provider_sign_in, register, sent_refused, sign_in,
-    sign_in_body, started, wait_for,
+    sign_in_body, started, store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -68,6 +68,9 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
         r#"{"installation_id":"a b"}"#.to_owned(),
         format!(r#"{{"installation_id":"{long}"}}"#),
         r#"{"installation_id":"one","colour":"dark"}"#.to_owned(),
+        r#"{"installation_id":"one","theme":"system"}"#.to_owned(),
+        r#"{"installation_id":"one","zoom":100}"#.to_owned(),
+        r#"{"installation_id":"one","zoom":125.0}"#.to_owned(),
         r#"["one"]"#.to_owned(),
         r#"{"installation_id":"one""#.to_owned(),
         "not JSON".to_owned(),
@@ -111,28 +114,32 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
     // The write fails where the system says that a file stands where the directory would be made,
     // and on macOS and Linux the read before it too, where the system says that the path's
     // directory is no directory; on Windows it says that the file isn't there.
-    let failed = || {
-        started
-            .log_lines()
-            .into_iter()
-            .filter(|line| line["event"] == "device_store.failed")
-            .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
-            .collect::<Vec<Value>>()
-    };
+    let lines: Vec<Value> = store_failures(&started)
+        .into_iter()
+        .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
+        .collect();
     let write = json!({ "what": "write", "kind": "AlreadyExists" });
-    let lines = wait_for("the line of the failed write", || {
-        let lines = failed();
-        lines
-            .iter()
-            .any(|line| line["what"] == "write")
-            .then_some(lines)
-    });
     let expected = if cfg!(unix) {
         vec![json!({ "what": "read", "kind": "NotADirectory" }), write]
     } else {
         vec![write]
     };
     assert_eq!(lines, expected);
+}
+
+#[test]
+fn shell_033_the_shell_reads_the_store_once_as_it_first_needs_it() {
+    let started = started();
+    started
+        .device
+        .keep_device_store(br#"{"installation_id":"one"}"#);
+    assert_eq!(sign_in_body(&started)["device_id"], "one");
+
+    started
+        .device
+        .keep_device_store(br#"{"installation_id":"two"}"#);
+
+    assert_eq!(sign_in_body(&started)["device_id"], "one");
 }
 
 #[test]

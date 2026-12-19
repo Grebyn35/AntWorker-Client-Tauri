@@ -6,8 +6,8 @@ import { onUpdateReady, type ReadyUpdate, restartToUpdate, updateStatus } from '
 import { write } from './logger';
 
 /**
- * Shows the line in `root` once an update is ready: at once where one is ready already, and
- * otherwise when the shell says so.
+ * Shows the line in `root` once an update is ready: at once where one is ready already, also where
+ * the window can't listen for the shell's message, and otherwise when the shell says so.
  */
 export function showUpdateLine(root: HTMLElement): void {
   // The status stays in the page from before it says anything, so that a screen reader hears
@@ -28,16 +28,20 @@ export function showUpdateLine(root: HTMLElement): void {
       heardOnly(`Version ${update.version} is ready`),
     );
   };
-  onUpdateReady(show)
-    .then(updateStatus)
-    .then((ready) => {
+  const failed = (): void => write('error', 'update.line_failed', {});
+  // The line asks once it listens, or once it can't, so that an update that is ready already
+  // shows where the shell's message can't reach it.
+  const ask = (): void => {
+    updateStatus().then((ready) => {
       if (ready !== null) {
         show(ready);
       }
-    })
-    .catch(() => {
-      write('error', 'update.line_failed', {});
-    });
+    }, failed);
+  };
+  onUpdateReady(show).then(ask, () => {
+    failed();
+    ask();
+  });
 }
 
 /** The button that restarts the app to install the update. It takes one press at a time. */

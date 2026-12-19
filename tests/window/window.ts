@@ -19,7 +19,7 @@ const roots: Root[] = [];
  */
 export const IMPORT_BOUND = { timeout: 30_000 };
 
-/** What the device keeps where the person chose nothing on it: the system's theme, and a sidebar that is not folded. */
+/** What the shell answers where the device keeps nothing that the person chose: the system's theme, and a sidebar that is not folded. */
 export const NOTHING_CHOSEN = { theme: 'system', sidebar_folded: false } as const;
 
 /**

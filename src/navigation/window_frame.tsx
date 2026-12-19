@@ -63,7 +63,7 @@ type Shown = 'workspace' | 'account';
 /**
  * A section of the sidebar that fades in, by `motion-fade-in`, where it shows in the drawing that
  * changes the sidebar to Account or back, as `fades` says then, and not where it shows later, such
- * as where the frame is first given a page of its place (the `navigation` spec's Design, Motion).
+ * as where the frame is first given a page of its place (NAVIGATION-009).
  */
 function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & { readonly fades: boolean }) {
   const [fade] = useState(fades);
@@ -102,17 +102,18 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
   }, [switching]);
   // Whether focus goes to the open page's entry once the sidebar shows it.
   const [toEntry, setToEntry] = useState(false);
-  const frame = useRef<HTMLDivElement>(null);
+  const windowFrame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (toEntry) {
-      frame.current?.querySelector<HTMLElement>('aside [aria-current="page"]')?.focus();
+      windowFrame.current?.querySelector<HTMLElement>('aside [aria-current="page"]')?.focus();
       setToEntry(false);
     }
   }, [toEntry]);
 
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
-  // A page that is given no more is open no more, so that it doesn't open by itself where it is
-  // given again.
+  // A page that is given no more is open no more, and the frame holds the key of the page that
+  // opens in its place, as of each page that opens by itself, so that a page that was given no
+  // more doesn't open by itself where it is given again.
   if (openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
     setOpenKey(null);
   }
@@ -120,6 +121,12 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
     setAccountKey(null);
   }
   const open = shown === 'workspace' ? pageOf(ofWorkspace, openKey) : pageOf(pages.account, accountKey);
+  if (shown === 'workspace' && openKey === null && open !== undefined) {
+    setOpenKey(open.key);
+  }
+  if (shown === 'account' && accountKey === null && open !== undefined) {
+    setAccountKey(open.key);
+  }
   const entries = (list: readonly Page[], opens: (key: string) => void): ReactNode[] =>
     list.map((page) => (
       <Sidebar.Item key={page.key} icon={page.icon} current={page === open} onPress={() => opens(page.key)}>
@@ -179,7 +186,7 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
           </Sidebar.Content>,
         ];
   return (
-    <div ref={frame} className="flex h-screen bg-canvas text-ink">
+    <div ref={windowFrame} className="flex h-screen bg-canvas text-ink">
       <Sidebar
         collapsed={shown === 'workspace' && folded}
         onCollapsedChange={fold}

@@ -35,7 +35,7 @@ enum StoreFailure {
 /// The theme that the person chose on this device: the system's light or dark, or one of the two.
 /// The command `choose` takes it as the text `system`, `light` or `dark`, and nothing else, such as
 /// an object that names one of them (SHELL-074).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "String")]
 pub enum Theme {
     /// The system's light or dark, which the store keeps as no `theme`.
@@ -61,7 +61,7 @@ impl TryFrom<String> for Theme {
 }
 
 /// What the person chose on this device, as the command `chosen` answers it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Default, Serialize)]
 pub struct Chosen {
     /// The theme.
     pub theme: Theme,
@@ -72,7 +72,7 @@ pub struct Chosen {
 /// One choice that the person made on this device, as the command `choose` takes it (SEC-09): an
 /// object of one field, `theme`, of `system`, `light` or `dark`, or `sidebar_folded`, of `true` or
 /// `false`.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Choice {
     /// The theme.
@@ -82,7 +82,7 @@ pub enum Choice {
 }
 
 /// What the device store keeps.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 struct Kept {
     /// The installation's ID, where the store holds one or the shell made one.
     installation_id: Option<String>,

@@ -17,7 +17,7 @@ import { keepMenusToText } from './context_menu';
 import { recordUncaughtErrors, write } from './logger';
 import { zoomByKeys } from './zoom';
 
-export type { Answers, Choice, Chosen, ReadyUpdate, SendFailure, SessionRead, Theme } from './bridge';
+export type { Choice, Chosen, SendFailure, SessionRead, Theme } from './bridge';
 export {
   answerWith,
   choose,
@@ -34,9 +34,9 @@ export {
   session,
   version,
 } from './bridge';
-export { CopyButton, type CopyButtonProps } from './copy_button';
+export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
-export { FailureNote, type FailureNoteProps } from './failure_note';
+export { FailureNote } from './failure_note';
 export { write } from './logger';
 export { Toasts, toastDone, toastFailed, toastFailure } from './toasts';
 export { type Told, useToldOrAsked } from './told';

@@ -20,7 +20,7 @@ const ZOOMS: [u16; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
 const ACTUAL: u16 = 100;
 
 /// A zoom of the window, one of [`ZOOMS`], which the command `zoom` answers in percent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Zoom(u16);
 
 impl Default for Zoom {
@@ -69,7 +69,7 @@ impl Zoom {
 
 /// A step of the zoom, as the command `zoom` takes it (SEC-09): the text `in`, `out` or `reset`,
 /// and nothing else, such as an object that names one of them.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Deserialize)]
 #[serde(try_from = "String")]
 pub enum ZoomStep {
     /// To the next zoom.

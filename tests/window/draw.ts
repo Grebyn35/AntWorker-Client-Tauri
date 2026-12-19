@@ -1,4 +1,5 @@
-// What draws React's components in a window test, and takes them away as it ends.
+// What draws React's components in a window test, and takes them away as it ends, and the wait of a
+// turn of the event loop for what the window does by itself.
 
 import { DEFAULT_EXIT_DURATION } from '@heroui/react';
 import { configure } from '@testing-library/dom';

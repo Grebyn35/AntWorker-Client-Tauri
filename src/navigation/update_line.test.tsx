@@ -6,18 +6,18 @@ import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/
 import { expectAccessible, tabTo, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 
-import { frameOf, frameShell, startFrameTest } from '../../tests/window/window_frame';
+import { startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tests/window/window_frame';
 import { Toasts } from '../shell';
 import { showChosen } from './chosen';
 
-beforeEach(startFrameTest);
+beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
 /** The frame of the workspace Acme and the account of Olivia Owner, with the region of the toasts. */
-function frame() {
+function windowFrame() {
   return (
     <>
-      {frameOf()}
+      {windowFrameOf()}
       <Toasts />
     </>
   );
@@ -25,10 +25,10 @@ function frame() {
 
 /**
  * A stand-in for the shell whose answer to the frame's ask for the ready update is `ready`
- * (`frameShell`), and which holds each restart under way.
+ * (`windowFrameShell`), and which holds each restart under way.
  */
-function shellOfTheFrame(ready: { version: string } | null): StandInShell {
-  const shell = frameShell({ ready });
+function shellOfTheWindowFrame(ready: { version: string } | null): StandInShell {
+  const shell = windowFrameShell({ ready });
   shell.answer('restart_to_update', () => new Promise(() => undefined));
   return shell;
 }
@@ -40,6 +40,14 @@ function heard(): HTMLElement {
     throw new Error('the sidebar holds no status');
   }
   return status;
+}
+
+/**
+ * The first element of `selector` in the part of the frame whose status {@link heard} gives, which
+ * holds the line, or `null` where it holds none.
+ */
+function ofTheLine(selector: string): Element | null {
+  return heard().parentElement?.querySelector(selector) ?? null;
 }
 
 /** The button `Restart`, once it shows. */
@@ -61,8 +69,8 @@ function restartThatFails(shell: StandInShell): () => void {
 }
 
 test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async () => {
-  const shell = shellOfTheFrame(null);
-  const { root } = draw(frame());
+  const shell = shellOfTheWindowFrame(null);
+  const { root } = draw(windowFrame());
 
   await shell.sentTimes('update_status', 1);
 
@@ -73,8 +81,8 @@ test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async 
 });
 
 test('navigation_010_an_update_ready_as_the_frame_asks_shows_the_line_under_the_sections_above_the_account', async () => {
-  shellOfTheFrame({ version: '1.5.0' });
-  const { root } = draw(frame());
+  shellOfTheWindowFrame({ version: '1.5.0' });
+  const { root } = draw(windowFrame());
 
   const restart = await restartButton();
 
@@ -96,8 +104,8 @@ test('navigation_010_an_update_ready_as_the_frame_asks_shows_the_line_under_the_
 });
 
 test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line', async () => {
-  const shell = shellOfTheFrame(null);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(null);
+  draw(windowFrame());
   await shell.sentTimes('update_status', 1);
 
   await shell.send('update_ready', { version: '2.3.4' });
@@ -108,9 +116,9 @@ test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line
 });
 
 test('navigation_010_the_frame_asks_once_it_listens_for_the_message', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   shell.holdListens();
-  draw(frame());
+  draw(windowFrame());
   await settled();
 
   expect(shell.inputsOf('update_status')).toHaveLength(0);
@@ -121,10 +129,10 @@ test('navigation_010_the_frame_asks_once_it_listens_for_the_message', async () =
 });
 
 test('navigation_010_a_version_that_the_shell_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
-  const shell = shellOfTheFrame(null);
+  const shell = shellOfTheWindowFrame(null);
   let answer = (_ready: { version: string } | null): void => undefined;
   shell.answer('update_status', () => new Promise((given) => (answer = given)));
-  draw(frame());
+  draw(windowFrame());
   await shell.sentTimes('update_status', 1);
 
   await shell.send('update_ready', { version: '2.0.0' });
@@ -136,8 +144,8 @@ test('navigation_010_a_version_that_the_shell_says_while_the_ask_is_under_way_st
 });
 
 test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', async () => {
-  shellOfTheFrame({ version: '1.5.0' });
-  draw(frame());
+  shellOfTheWindowFrame({ version: '1.5.0' });
+  draw(windowFrame());
   await restartButton();
 
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
@@ -153,14 +161,14 @@ test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', asyn
 });
 
 test('navigation_010_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_or_shows_account', async () => {
-  shellOfTheFrame({ version: '1.5.0' });
-  draw(frame());
+  shellOfTheWindowFrame({ version: '1.5.0' });
+  draw(windowFrame());
   const fading = (await restartButton()).closest('.motion-fade-in');
   expect(fading).not.toBeNull();
 
   await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
   await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' });
-  expect(document.querySelector('.motion-fade-in')).toBe(fading);
+  expect(ofTheLine('.motion-fade-in')).toBe(fading);
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
   await screen.findByRole('complementary', { name: 'Account sidebar' });
@@ -169,8 +177,8 @@ test('navigation_010_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
 });
 
 test('navigation_011_a_screen_reader_hears_the_version_as_a_status_and_not_the_line_s_words', async () => {
-  shellOfTheFrame({ version: '1.5.0' });
-  draw(frame());
+  shellOfTheWindowFrame({ version: '1.5.0' });
+  draw(windowFrame());
 
   await restartButton();
 
@@ -179,8 +187,8 @@ test('navigation_011_a_screen_reader_hears_the_version_as_a_status_and_not_the_l
 });
 
 test('navigation_011_the_status_is_in_the_frame_before_it_says_anything', async () => {
-  const shell = shellOfTheFrame(null);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(null);
+  draw(windowFrame());
   await shell.sentTimes('update_status', 1);
   const status = heard();
 
@@ -192,9 +200,9 @@ test('navigation_011_the_status_is_in_the_frame_before_it_says_anything', async 
 });
 
 test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_tooltip_restart_to_update', async () => {
-  shellOfTheFrame({ version: '1.5.0' });
+  shellOfTheWindowFrame({ version: '1.5.0' });
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(frame());
+  const { root } = draw(windowFrame());
 
   const button = await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' });
 
@@ -208,8 +216,8 @@ test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_toolt
 });
 
 test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_it_is_restarting', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
-  const { root } = draw(frame());
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
+  const { root } = draw(windowFrame());
 
   await userEvent.click(await restartButton());
 
@@ -224,8 +232,8 @@ test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_i
 });
 
 test('navigation_012_enter_on_restart_asks_for_the_restart', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
-  draw(frame());
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
+  draw(windowFrame());
   await tabTo(await restartButton());
 
   await userEvent.keyboard('{Enter}');
@@ -235,8 +243,8 @@ test('navigation_012_enter_on_restart_asks_for_the_restart', async () => {
 });
 
 test('navigation_012_space_on_restart_asks_for_the_restart', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
-  draw(frame());
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
+  draw(windowFrame());
   await tabTo(await restartButton());
 
   await userEvent.keyboard(' ');
@@ -246,15 +254,15 @@ test('navigation_012_space_on_restart_asks_for_the_restart', async () => {
 });
 
 test('navigation_012_on_the_rail_a_press_asks_for_the_restart_and_the_rail_shows_the_spinner_alone', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(frame());
+  draw(windowFrame());
 
   await userEvent.click(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
   await waitFor(() => expect(heard().textContent).toBe('Restarting to update'));
-  const line = document.querySelector('.sidebar__line') as HTMLElement;
+  const line = ofTheLine('.sidebar__line') as HTMLElement;
   expect(line.children).toHaveLength(1);
   expect(within(line).getByRole('status', { hidden: true })).toBeDefined();
   expect(line.textContent).toBe('');
@@ -263,9 +271,9 @@ test('navigation_012_on_the_rail_a_press_asks_for_the_restart_and_the_rail_shows
 
 /** Presses `key` on the rail's button of an update that is ready, from the keyboard, and gives the stand-in. */
 async function railKey(key: string): Promise<StandInShell> {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(frame());
+  draw(windowFrame());
   await tabTo(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
   await userEvent.keyboard(key);
   return shell;
@@ -286,9 +294,9 @@ test('navigation_012_space_on_the_rail_s_button_asks_for_the_restart', async () 
 });
 
 test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_whose_button_takes_a_press', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
-  const { root } = draw(frame());
+  const { root } = draw(windowFrame());
   await userEvent.click(await restartButton());
   await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' });
 
@@ -305,9 +313,9 @@ test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_wh
 });
 
 test('navigation_013_once_a_restart_pressed_by_the_keyboard_failed_focus_goes_to_restart', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
-  draw(frame());
+  draw(windowFrame());
   await tabTo(await restartButton());
   await userEvent.keyboard('{Enter}');
   await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' });
@@ -320,10 +328,10 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_failed_focus_goes_to
 });
 
 test('navigation_013_once_a_restart_pressed_by_the_keyboard_on_the_rail_failed_focus_goes_to_its_button', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(frame());
+  draw(windowFrame());
   await tabTo(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(heard().textContent).toBe('Restarting to update'));
@@ -336,9 +344,9 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_on_the_rail_failed_f
 });
 
 test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stays_there', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
-  draw(frame());
+  draw(windowFrame());
   await userEvent.click(await restartButton());
   const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
   await tabTo(collapse);
@@ -351,9 +359,9 @@ test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stay
 });
 
 test('navigation_014_where_the_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
-  const shell = shellOfTheFrame({ version: '1.5.0' });
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   shell.refuse('plugin:event|listen');
-  draw(frame());
+  draw(windowFrame());
 
   expect(await restartButton()).toBeDefined();
   expect(shell.inputsOf('log')).toContainEqual({
@@ -362,9 +370,9 @@ test('navigation_014_where_the_frame_can_t_listen_for_the_message_the_log_says_s
 });
 
 test('navigation_014_where_the_ask_fails_the_log_says_so', async () => {
-  const shell = shellOfTheFrame(null);
+  const shell = shellOfTheWindowFrame(null);
   shell.refuse('plugin:shell|update_status');
-  draw(frame());
+  draw(windowFrame());
 
   await waitFor(() =>
     expect(shell.inputsOf('log')).toContainEqual({
@@ -375,8 +383,8 @@ test('navigation_014_where_the_ask_fails_the_log_says_so', async () => {
 });
 
 test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
-  const shell = shellOfTheFrame(null);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(null);
+  draw(windowFrame());
   await shell.sentTimes('update_status', 1);
 
   undraw();
@@ -386,9 +394,9 @@ test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
 });
 
 test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
-  const shell = shellOfTheFrame(null);
+  const shell = shellOfTheWindowFrame(null);
   shell.holdListens();
-  draw(frame());
+  draw(windowFrame());
   undraw();
 
   shell.releaseListens();
@@ -398,8 +406,8 @@ test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_d
 });
 
 test('navigation_014_where_the_stop_fails_the_log_says_so', async () => {
-  const shell = shellOfTheFrame(null);
-  draw(frame());
+  const shell = shellOfTheWindowFrame(null);
+  draw(windowFrame());
   await shell.sentTimes('update_status', 1);
   shell.refuse('plugin:event|unlisten');
 
