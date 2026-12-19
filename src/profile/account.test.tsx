@@ -57,7 +57,10 @@ test('profile_001_the_area_reads_the_account_as_it_is_drawn_and_holds_its_name_a
   drawHeld(shell);
 
   expect(await screen.findByText('reading')).toBeDefined();
-  expect(shell.requestsOf('GET /v1/users/me')).toEqual([{ operation: 'GET /v1/users/me' }]);
+  // The area shows that it reads before its effect sends the read.
+  await waitFor(() =>
+    expect(shell.requestsOf('GET /v1/users/me')).toEqual([{ operation: 'GET /v1/users/me' }]),
+  );
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
   expect(await screen.findByText('read')).toBeDefined();
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();

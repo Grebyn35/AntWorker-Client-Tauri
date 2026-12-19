@@ -64,9 +64,12 @@ test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_open
   drawHeld(shell);
 
   expect(await screen.findByText('reading')).toBeDefined();
-  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
-    { operation: 'GET /v1/workspaces', query: { limit: 100 } },
-  ]);
+  // The area shows that it reads before its effect sends the read.
+  await waitFor(() =>
+    expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
+      { operation: 'GET /v1/workspaces', query: { limit: 100 } },
+    ]),
+  );
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT)));
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
