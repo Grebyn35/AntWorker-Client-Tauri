@@ -1,0 +1,247 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ACME,
+  ACME_LABS,
+  membershipCreated,
+  SIDE_PROJECT,
+  workspaceRead,
+  workspacesRead,
+  workspaceUpdated,
+} from '../../tests/window/frame_reads';
+import { toastOf } from '../../tests/window/page';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { acmeOpen, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
+import { holdKeptWorkspace } from './kept';
+
+/** The operation that reads the person's workspaces. */
+const LIST = 'GET /v1/workspaces';
+
+/** The title of the toast that says that Acme went. */
+const ACME_WENT = 'You no longer have access to Acme';
+
+beforeEach(() => holdKeptWorkspace(null));
+afterEach(undrawAndRemoveStandInShell);
+
+/**
+ * Draws the area with Acme open, whose read again is refused as of a workspace that the person is
+ * in no more, has the person's workspaces that are read after it wait, and sends the frame that
+ * has it read Acme again: gives the stand-in once the read of the person's workspaces is sent.
+ */
+async function acmeWent(): Promise<StandInShell> {
+  const shell = await acmeOpen(GONE);
+  shell.replies(LIST, { kind: 'waits' });
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  return shell;
+}
+
+/** The workspaces that the window asked the shell to keep, in turn. */
+function kept(shell: StandInShell): unknown[] {
+  return shell.inputsOf('choose').filter((input) => 'workspace_id' in (input as { choice: object }).choice);
+}
+
+test('workspaces_015_a_read_again_refused_with_not_found_reads_the_persons_workspaces_while_the_window_shows_what_it_holds', async () => {
+  const shell = await acmeWent();
+
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
+  expect(shell.requestsOf(LIST)).toEqual([
+    { operation: LIST, query: { limit: 100 } },
+    { operation: LIST, query: { limit: 100 } },
+  ]);
+  expect(screen.getByText('read')).toBeDefined();
+  expect(screen.getByText('open: Acme')).toBeDefined();
+});
+
+test('workspaces_015_of_the_answer_the_first_opens_and_the_device_keeps_it_where_the_answer_doesnt_hold_the_one_that_went', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME_LABS)));
+
+  expect(await screen.findByText('open: Side Project')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
+  expect(kept(shell)).toEqual([
+    { choice: { workspace_id: ACME.id } },
+    { choice: { workspace_id: SIDE_PROJECT.id } },
+  ]);
+});
+
+test('workspaces_015_where_the_answer_holds_the_workspace_that_went_that_one_opens_again', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME)));
+
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  expect(screen.getByText('open: Acme')).toBeDefined();
+  expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]);
+});
+
+test('workspaces_015_where_the_answer_holds_none_the_person_is_in_no_workspace', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead()));
+
+  expect(await screen.findByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
+  expect(screen.queryByText('open: Acme')).toBeNull();
+  expect(screen.getByRole('button', { name: 'No workspace' })).toBeDefined();
+});
+
+test('workspaces_015_a_failure_of_any_kind_of_that_read_is_held', async () => {
+  const failures: Exclude<Reply, { kind: 'waits' }>[] = [
+    { kind: 'refusal', status: 500, code: 'request.internal_error' },
+    { kind: 'no_answer' },
+    { kind: 'undocumented' },
+    { kind: 'answered', code: 'request.second_factor_setup_required' },
+  ];
+  for (const failure of failures) {
+    const shell = await acmeWent();
+
+    await act(async () => shell.answerWaiting(LIST, failure));
+
+    expect(await screen.findByText('failed')).toBeDefined();
+    expect(screen.queryByText('open: Acme')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('workspaces_015_where_the_read_fails_the_area_holds_the_failure_and_try_again_reads_the_persons_workspaces_again', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+  expect(await screen.findByText('failed')).toBeDefined();
+  expect(screen.queryByText('open: Acme')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await screen.findByText('open: Side Project')).toBeDefined();
+  expect(shell.requestsOf(LIST)).toHaveLength(3);
+});
+
+test('workspaces_015_a_read_again_refused_with_another_code_reads_no_workspaces_and_keeps_what_the_area_holds', async () => {
+  const shell = await acmeOpen({ kind: 'refusal', status: 403, code: 'request.permission_denied' });
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  await act(async () => undefined);
+
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
+  expect(screen.getByText('open: Acme')).toBeDefined();
+});
+
+test('workspaces_015_a_refusal_of_not_found_of_a_read_of_a_workspace_that_the_switcher_replaced_reads_no_workspaces', async () => {
+  const shell = await acmeOpen({ kind: 'waits' });
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+
+  expect(screen.getByText('open: Side Project')).toBeDefined();
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_015_where_the_switcher_opens_another_while_the_read_is_under_way_its_answer_holds_nothing', async () => {
+  const shell = await acmeWent();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+
+  expect(screen.getByText('open: Side Project')).toBeDefined();
+  expect(screen.queryByText('open: acme labs')).toBeNull();
+});
+
+test('workspaces_016_where_another_workspace_opens_a_toast_says_which_went_and_which_opened', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(within(toastOf(ACME_WENT)).getByText("You're now in Side Project.")).toBeDefined();
+  expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+});
+
+test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_heading_as_a_status', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead()));
+
+  const sentence = await screen.findByText('You no longer have access to Acme.');
+  expect(sentence.getAttribute('role')).toBe('status');
+  const heading = screen.getByRole('heading', { name: "You're not in a workspace" });
+  expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_016_where_the_workspace_that_went_opens_again_nothing_is_said', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME)));
+
+  expect(screen.getByText('open: Acme')).toBeDefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.queryByText(/no longer have access/)).toBeNull();
+});
+
+test('workspaces_016_the_workspace_that_went_is_the_one_that_opens_again_whatever_the_case_of_the_ids_letters', async () => {
+  const shell = await acmeWent();
+
+  await act(async () =>
+    shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, { ...ACME, id: ACME.id.toUpperCase() })),
+  );
+
+  expect(await screen.findByText('open: Acme')).toBeDefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_016_where_the_read_failed_the_message_waits_for_the_answer_of_the_read_that_try_again_sends', async () => {
+  const shell = await acmeWent();
+
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+  await screen.findByText('failed');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(within(toastOf(ACME_WENT)).getByText("You're now in Side Project.")).toBeDefined();
+});
+
+test('workspaces_016_where_the_switcher_opens_another_while_the_read_is_under_way_nothing_is_said', async () => {
+  const shell = await acmeWent();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_once_a_workspace_opens_with_nothing_said', async () => {
+  const shell = await acmeWent();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead()));
+  await screen.findByText('You no longer have access to Acme.');
+  shell.replies(LIST, workspacesRead(), workspacesRead(SIDE_PROJECT));
+
+  await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  await act(async () => undefined);
+  expect(screen.getByText('You no longer have access to Acme.')).toBeDefined();
+  await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
+
+  expect(await screen.findByText('open: Side Project')).toBeDefined();
+  expect(screen.queryByText('You no longer have access to Acme.')).toBeNull();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('workspaces_013_a_frame_that_names_the_workspace_that_opens_after_one_went_while_it_is_read_has_it_read_again_once_it_opened', async () => {
+  const shell = await acmeWent();
+  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
+
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+});

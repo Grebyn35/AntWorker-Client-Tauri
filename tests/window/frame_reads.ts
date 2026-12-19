@@ -1,10 +1,11 @@
 // What the window tests of the window's frame that the composition file draws share (TEST-07): the
 // account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, the
-// frames that say that either changed, a stand-in for the shell that answers those reads and what
-// the frame asks the shell, and the frame's areas drawn where they take frames.
+// frames that say that either changed, or that the person's access did, a stand-in for the shell
+// that answers those reads and what the frame asks the shell, and the frame's areas drawn where
+// they take frames.
 
 import type { ReactNode } from 'react';
-import type { Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
+import type { CloseReason, Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
 import type { Reply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
 
@@ -86,6 +87,21 @@ export const workspaceTransferred = (workspace: string): Frame => ({
     owner_id: '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a',
     previous_owner_id: USER,
   },
+  trace_id: null,
+});
+
+/** The frame `membership.created` that names the workspace `workspace`, which the person joined. */
+export const membershipCreated = (workspace: string): Frame => ({
+  event: 'membership.created',
+  id: FRAME_ID,
+  data: { workspace_id: workspace, session_id: '6d5c4b3a-2918-4f07-a6e5-d4c3b2a19087' },
+  trace_id: null,
+});
+
+/** The frame `stream.closed` of the reason `reason`, the stream's last. */
+export const streamClosed = (reason: CloseReason): Frame => ({
+  event: 'stream.closed',
+  data: { reason },
   trace_id: null,
 });
 

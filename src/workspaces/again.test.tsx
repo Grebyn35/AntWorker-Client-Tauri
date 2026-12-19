@@ -93,18 +93,19 @@ test('workspaces_012_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_no
   expect(shell.requestsOf(BY_ID)).toEqual([]);
 });
 
-test('workspaces_012_a_frame_while_no_workspace_is_open_reads_nothing', async () => {
+test('workspaces_012_a_frame_that_names_a_workspace_while_no_workspace_is_open_reads_nothing', async () => {
   const shell = drawn(workspacesRead(), workspaceRead(ACME));
   await screen.findByText('read');
 
-  await act(() => shell.frame(opened(true)));
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await act(() => shell.frame(workspaceTransferred(ACME.id)));
   await act(async () => undefined);
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1);
 });
 
-test('workspaces_012_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_the_area_holds', async () => {
+test('workspaces_012_a_read_again_that_ends_with_a_failure_but_a_refusal_of_not_found_keeps_what_the_area_holds', async () => {
   const failures: Reply[] = [
     { kind: 'refusal', status: 500, code: 'request.internal_error' },
     { kind: 'no_answer' },

@@ -12,7 +12,7 @@ import {
 import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure } from './index';
+import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
 
 afterEach(removeStandInShell);
 
@@ -215,6 +215,37 @@ test('shell_070_the_toast_of_a_failure_that_an_area_gives_with_its_line_goes_onc
   shownFailed();
 
   await expectToastToGoOnceClosed(person, FAILED);
+});
+
+/** The title that an area gives the toast of something that happened to the person. */
+const NEWS = 'You no longer have access to Acme';
+
+/** The line under {@link NEWS}. */
+const NEWS_LINE = "You're now in Side Project.";
+
+/** Draws the region of the toasts, and shows the toast of {@link NEWS}. */
+function shownNews(): void {
+  draw(<Toasts />);
+  act(() => toastNews(NEWS, NEWS_LINE));
+}
+
+test('shell_084_something_that_happened_to_the_person_shows_a_toast_of_its_title_and_line_that_stays', async () => {
+  personWithClock();
+  shownNews();
+
+  moveClock(60_000);
+
+  const news = toastOf(NEWS);
+  expect(within(news).getByText(NEWS_LINE)).toBeDefined();
+  expect(within(news).queryByRole('button', { name: 'Copy reference' })).toBeNull();
+  await expectAccessible(screen.getByRole('region'));
+});
+
+test('shell_084_the_toast_of_something_that_happened_to_the_person_goes_once_it_is_closed', async () => {
+  const person = personWithClock();
+  shownNews();
+
+  await expectToastToGoOnceClosed(person, NEWS);
 });
 
 test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {

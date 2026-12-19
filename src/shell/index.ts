@@ -4,8 +4,8 @@
 // and through which the window's composition file asks for the device's region and for what the
 // person chose on this device, and gives the areas' answers to the general refusals that UI-06
 // gives them; the window's logger, through which they
-// write the log; the toasts, through which they show a failure, and an action that is done, that
-// UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
+// write the log; the toasts, through which they show a failure, an action that is done, and
+// something that happened to the person, that UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
 // note of what a screen couldn't read; what the shell holds and tells the window of by a message, as
 // the window's code reads it; the update that is ready and the restart that installs it, which the
 // window holds for every screen, with the toast where that fails; the column and the panel of the
@@ -42,7 +42,7 @@ export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
 export { write } from './logger';
-export { Toasts, toastDone, toastFailed, toastFailure } from './toasts';
+export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { type Told, useToldOrAsked } from './told';
 export { HeldUpdate, installUpdate, type Update, useUpdate } from './update';
 export { asksToWait, useWait, WaitLine } from './wait';

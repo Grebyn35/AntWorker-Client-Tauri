@@ -2,12 +2,13 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
-import { tooltip } from '../../tests/window/page';
+import { ACME, ACME_LABS, SIDE_PROJECT, streamClosed, workspacesRead } from '../../tests/window/frame_reads';
+import { toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
 
@@ -143,6 +144,53 @@ test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace'
 
   expect(screen.queryByRole('heading', { name: "You're not in a workspace" })).toBeNull();
 });
+
+/**
+ * Has the window's frame of Acme take the frame that says that the person's access changed, whose
+ * read of Acme is refused as of a workspace that the person is in no more, and whose read of the
+ * person's workspaces after it answers `next`.
+ */
+async function acmeWentInTheFrame(shell: StandInShell, next: WorkspaceItem[]): Promise<void> {
+  await startTheWindow();
+  await sidebar();
+  shell.replies('GET /v1/workspaces/{workspace_id}', {
+    kind: 'refusal',
+    status: 404,
+    code: 'request.not_found',
+  });
+  shell.replies('GET /v1/workspaces', workspacesRead(...next));
+  await act(() => shell.frame(streamClosed('access_changed')));
+}
+
+test(
+  'workspaces_016_the_windows_frame_shows_the_toast_that_says_which_workspace_went_and_which_opened',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+
+    await acmeWentInTheFrame(shell, [SIDE_PROJECT]);
+
+    expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
+    expect(
+      within(toastOf('You no longer have access to Acme')).getByText("You're now in Side Project."),
+    ).toBeDefined();
+  },
+);
+
+test(
+  'workspaces_003_no_workspace_shows_the_sentence_that_says_which_workspace_went_above_its_heading',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+
+    await acmeWentInTheFrame(shell, []);
+
+    const column = screen.getByRole('main');
+    const sentence = await within(column).findByText('You no longer have access to Acme.');
+    const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
+    expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+);
 
 test(
   'workspaces_011_the_window_opens_the_workspace_that_the_shell_answered_that_the_device_keeps',

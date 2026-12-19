@@ -1,7 +1,8 @@
 // The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
 // an action that failed, of which the person can fix nothing, with the trace reference and the
-// button that copies the whole trace ID, the one toast that says there is no connection, and the
-// toast of an action that is done, which leaves by itself. With them, what every button that
+// button that copies the whole trace ID, the one toast that says there is no connection, the toast
+// of an action that is done, which leaves by itself, and the toast of something that happened to the
+// person. With them, what every button that
 // copies a value does, which says so in place for a while, and shows a toast where the copy fails.
 
 import { useSyncExternalStore } from 'react';
@@ -74,6 +75,15 @@ export function toastFailure(title: string, failure: SendFailure): void {
  */
 export function toastFailed(title: string, line: string): void {
   failed(title, line, null);
+}
+
+/**
+ * Shows a toast that stays until it is closed, of something that happened to the person (UI-05):
+ * `title`, which says what happened, with `line` under it and the icon of information
+ * (SHELL-084).
+ */
+export function toastNews(title: string, line: string): void {
+  toast(title, { description: line, timeout: 0 });
 }
 
 /**
