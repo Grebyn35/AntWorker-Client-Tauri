@@ -12,8 +12,7 @@ use super::device_store::DeviceStore;
 use super::failure::FailureKind;
 use super::log::Log;
 
-/// The zooms of the window, in percent, from the smallest: Chromium's preset zooms from 50% to
-/// 200%, with its two thirds as 67 (ADR-0051).
+/// The zooms of the window, in percent, from the smallest (SHELL-078, ADR-0051).
 const ZOOMS: [u16; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
 
 /// The zoom at which the page is as large as the webview draws it by itself.

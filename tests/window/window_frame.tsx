@@ -1,6 +1,6 @@
 // What the window tests of `navigation`'s window's frame share (TEST-07): the start of each test,
-// a page that the window's composition file gives the frame, the frame of the workspace Acme and of
-// the account of Olivia Owner, and a stand-in for the shell that answers what the frame asks it.
+// a page that the window's composition file gives the window's frame, the window's frame of the workspace Acme and of
+// the account of Olivia Owner, and a stand-in for the shell that answers what the window's frame asks it.
 
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
@@ -8,7 +8,7 @@ import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps }
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 
-/** Starts a test of the frame on a system whose setting is light, with nothing chosen on the device. */
+/** Starts a test of the window's frame on a system whose setting is light, with nothing chosen on the device. */
 export function startWindowFrameTest(): void {
   giveSystemTheme(window, false);
   showChosen(window, null);
@@ -27,7 +27,7 @@ export const THE_PAGES: Pages = {
   account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
 };
 
-/** What {@link windowFrameOf} draws the frame with, where the test gives it. */
+/** What {@link windowFrameOf} draws the window's frame with, where the test gives it. */
 export interface WindowFrameOf {
   /** The pages, {@link THE_PAGES} where none are given. */
   readonly pages?: Pages;
@@ -38,8 +38,8 @@ export interface WindowFrameOf {
 }
 
 /**
- * What the frame of the workspace Acme and the account of Olivia Owner is drawn with, with what
- * `of` gives.
+ * What the window's frame of the workspace Acme and the account of Olivia Owner is drawn with, with the
+ * pages, the sign-out and the action that the test gives.
  */
 export function windowFrameProps({
   pages = THE_PAGES,
@@ -56,12 +56,12 @@ export function windowFrameProps({
   };
 }
 
-/** The frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
+/** The window's frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
 export function windowFrameOf(of: WindowFrameOf = {}) {
   return <WindowFrame {...windowFrameProps(of)} />;
 }
 
-/** What a {@link windowFrameShell} answers the frame, where the test gives it. */
+/** What a {@link windowFrameShell} answers the window's frame, where the test gives it. */
 export interface WindowFrameShell {
   /** The update that is ready, none where none is given. */
   readonly ready?: { version: string } | null;
@@ -70,7 +70,7 @@ export interface WindowFrameShell {
 }
 
 /**
- * Has `shell` answer the frame's ask for the ready update and its ask of whether the stream
+ * Has `shell` answer the window's frame's ask for the ready update and its ask of whether the stream
  * reconnects as the test gives them, answer the version, `1.4.2`, and keep each choice.
  */
 export function answerTheWindowFrame(
@@ -83,7 +83,7 @@ export function answerTheWindowFrame(
   shell.answer('choose', () => null);
 }
 
-/** A stand-in for the shell that answers the frame as {@link answerTheWindowFrame} has it. */
+/** A stand-in for the shell that answers the window's frame as {@link answerTheWindowFrame} has it. */
 export function windowFrameShell(answers: WindowFrameShell = {}): StandInShell {
   const shell = shellTakingLines();
   answerTheWindowFrame(shell, answers);

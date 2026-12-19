@@ -8,7 +8,7 @@ import { type Theme, version, write } from '../shell';
 import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
-/** The person whose account the frame shows: their name and their email address. */
+/** The person whose account the window's frame shows: their name and their email address. */
 export interface Account {
   readonly name: string;
   readonly email: string;

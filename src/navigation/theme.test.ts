@@ -17,7 +17,7 @@ function shown(): string | null {
 }
 
 /**
- * Draws the frame of the window's code as the window's composition file started it, of the
+ * Draws the window's frame of the window's code as the window's composition file started it, of the
  * workspace Acme and the account of Olivia Owner, and gives whether its sidebar is folded and the
  * theme that the choice of its account menu shows.
  */

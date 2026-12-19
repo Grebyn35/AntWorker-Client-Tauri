@@ -1,5 +1,5 @@
 // What the person chose on this device, as the window holds it: what the shell answered as the
-// window started (NAVIGATION-001), and each choice that the frame made since, which it asks the
+// window started (NAVIGATION-001), and each choice that the window's frame made since, which it asks the
 // shell to keep in the device store (SHELL-074).
 
 import { type Choice, type Chosen, choose, write } from '../shell';

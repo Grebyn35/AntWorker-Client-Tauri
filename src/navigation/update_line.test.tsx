@@ -13,7 +13,7 @@ import { showChosen } from './chosen';
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
-/** The frame of the workspace Acme and the account of Olivia Owner, with the region of the toasts. */
+/** The window's frame of the workspace Acme and the account of Olivia Owner, with the region of the toasts. */
 function windowFrame() {
   return (
     <>
@@ -24,7 +24,7 @@ function windowFrame() {
 }
 
 /**
- * A stand-in for the shell whose answer to the frame's ask for the ready update is `ready`
+ * A stand-in for the shell whose answer to the window's frame's ask for the ready update is `ready`
  * (`windowFrameShell`), and which holds each restart under way.
  */
 function shellOfTheWindowFrame(ready: { version: string } | null): StandInShell {
@@ -43,7 +43,7 @@ function heard(): HTMLElement {
 }
 
 /**
- * The first element of `selector` in the part of the frame whose status {@link heard} gives, which
+ * The first element of `selector` in the part of the window's frame whose status {@link heard} gives, which
  * holds the line, or `null` where it holds none.
  */
 function ofTheLine(selector: string): Element | null {
@@ -80,7 +80,7 @@ test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async 
   await expectAccessible(root);
 });
 
-test('navigation_010_an_update_ready_as_the_frame_asks_shows_the_line_under_the_sections_above_the_account', async () => {
+test('navigation_010_an_update_ready_as_the_window_s_frame_asks_shows_the_line_under_the_sections_above_the_account', async () => {
   shellOfTheWindowFrame({ version: '1.5.0' });
   const { root } = draw(windowFrame());
 
@@ -115,7 +115,7 @@ test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line
   expect(heard().textContent).toBe('Version 2.3.4 is ready');
 });
 
-test('navigation_010_the_frame_asks_once_it_listens_for_the_message', async () => {
+test('navigation_010_the_window_s_frame_asks_once_it_listens_for_the_message', async () => {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   shell.holdListens();
   draw(windowFrame());
@@ -129,18 +129,21 @@ test('navigation_010_the_frame_asks_once_it_listens_for_the_message', async () =
 });
 
 test('navigation_010_a_version_that_the_shell_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
-  const shell = shellOfTheWindowFrame(null);
-  let answer = (_ready: { version: string } | null): void => undefined;
-  shell.answer('update_status', () => new Promise((given) => (answer = given)));
-  draw(windowFrame());
-  await shell.sentTimes('update_status', 1);
+  for (const answered of [{ version: '1.9.0' }, null]) {
+    const shell = shellOfTheWindowFrame(null);
+    let answer = (_ready: { version: string } | null): void => undefined;
+    shell.answer('update_status', () => new Promise((given) => (answer = given)));
+    draw(windowFrame());
+    await shell.sentTimes('update_status', 1);
 
-  await shell.send('update_ready', { version: '2.0.0' });
-  await restartButton();
-  act(() => answer({ version: '1.9.0' }));
-  await settled();
+    await shell.send('update_ready', { version: '2.0.0' });
+    await restartButton();
+    act(() => answer(answered));
+    await settled();
 
-  expect(heard().textContent).toBe('Version 2.0.0 is ready');
+    expect(heard().textContent).toBe('Version 2.0.0 is ready');
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', async () => {
@@ -186,7 +189,7 @@ test('navigation_011_a_screen_reader_hears_the_version_as_a_status_and_not_the_l
   expect(screen.getByText('Update ready').closest('[aria-hidden="true"]')).not.toBeNull();
 });
 
-test('navigation_011_the_status_is_in_the_frame_before_it_says_anything', async () => {
+test('navigation_011_the_status_is_in_the_window_s_frame_before_it_says_anything', async () => {
   const shell = shellOfTheWindowFrame(null);
   draw(windowFrame());
   await shell.sentTimes('update_status', 1);
@@ -306,6 +309,10 @@ test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_wh
   expect(
     within(failed).getByText('The app is still on version 1.4.2. Press Restart to try again.'),
   ).toBeDefined();
+  expect(await restartButton()).toBeDefined();
+  expect(screen.getByText('Update ready')).toBeDefined();
+  expect(screen.queryByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeNull();
+  expect(heard().textContent).toBe('Version 1.5.0 is ready');
   await userEvent.click(await restartButton());
   expect(screen.getByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
   expect(shell.inputsOf('restart_to_update')).toHaveLength(2);
@@ -358,7 +365,7 @@ test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stay
   expect(document.activeElement).toBe(collapse);
 });
 
-test('navigation_014_where_the_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
+test('navigation_014_where_the_window_s_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   shell.refuse('plugin:event|listen');
   draw(windowFrame());
@@ -382,7 +389,7 @@ test('navigation_014_where_the_ask_fails_the_log_says_so', async () => {
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
 });
 
-test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
+test('navigation_014_once_the_window_s_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
   const shell = shellOfTheWindowFrame(null);
   draw(windowFrame());
   await shell.sentTimes('update_status', 1);
@@ -393,7 +400,7 @@ test('navigation_014_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
   expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
 });
 
-test('navigation_014_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
+test('navigation_014_a_window_s_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
   const shell = shellOfTheWindowFrame(null);
   shell.holdListens();
   draw(windowFrame());

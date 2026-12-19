@@ -23,7 +23,7 @@ function accountControl(): HTMLElement {
 
 /**
  * Waits until focus is back on the account's control after the menu closed: React Aria's
- * `FocusScope` gives it back in the frame after the popover leaves the page, while the page's
+ * `FocusScope` gives it back in the window's frame after the popover leaves the page, while the page's
  * body holds focus until then.
  */
 async function focusComesBack(): Promise<void> {

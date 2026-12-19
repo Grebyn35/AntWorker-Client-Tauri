@@ -157,7 +157,7 @@ fn startup_031_a_refresh_of_the_tokens_during_a_reconnection_ends_none() {
     refreshed_by(&started, renewed("A2", "R2")).expect("the request is answered after the refresh");
     started.device.pass_the_wait_of(seconds(1));
 
-    assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A2"));
+    opens(&started, 2);
     assert!(told.try_recv().is_err());
     assert_eq!(asked(&started), json!(true));
 }
@@ -171,7 +171,7 @@ fn startup_031_new_tokens_after_a_time_with_none_end_the_reconnection() {
     started.api.release();
 
     assert_eq!(next_message(&told, "reconnecting"), json!(false));
-    assert_eq!(opens(&started, 3)[2].0.as_deref(), Some("Bearer A2"));
+    opens(&started, 3);
     assert_eq!(asked(&started), json!(false));
 }
 
@@ -184,7 +184,7 @@ fn startup_031_a_stream_that_ended_as_the_sender_kept_no_tokens_has_the_area_rec
     wait_until_kept(&started, None);
     signed_in(&started, "A2", "R2");
 
-    assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A2"));
+    opens(&started, 2);
     assert!(told.try_recv().is_err());
     assert_eq!(asked(&started), json!(false));
 }

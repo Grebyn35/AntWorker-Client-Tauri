@@ -12,13 +12,13 @@ import { showChosen } from './chosen';
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
-/** The frame of the workspace Acme and the account of Olivia Owner. */
+/** The window's frame of the workspace Acme and the account of Olivia Owner. */
 function windowFrame() {
   return windowFrameOf();
 }
 
 /**
- * A stand-in for the shell whose answer to the frame's ask of whether the stream reconnects is
+ * A stand-in for the shell whose answer to the window's frame's ask of whether the stream reconnects is
  * `reconnecting`, and to its ask for the ready update `ready` (`windowFrameShell`).
  */
 function shellOfTheWindowFrame(
@@ -38,7 +38,7 @@ function heard(): HTMLElement {
 }
 
 /**
- * The first element of `selector` in the part of the frame whose status {@link heard} gives, which
+ * The first element of `selector` in the part of the window's frame whose status {@link heard} gives, which
  * holds the line, or `null` where it holds none.
  */
 function ofTheLine(selector: string): Element | null {
@@ -87,7 +87,7 @@ test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_
   await expectAccessible(root);
 });
 
-test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_the_frame_from_its_drawing', async () => {
+test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_the_window_s_frame_from_its_drawing', async () => {
   const shell = shellOfTheWindowFrame(false);
   draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
@@ -109,8 +109,9 @@ test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_
   expect(first).not.toBeNull();
 
   await shell.send('reconnecting', false);
+  await settled();
 
-  await waitFor(() => expect(screen.queryByText('Reconnecting')).toBeNull());
+  expect(screen.queryByText('Reconnecting')).toBeNull();
   expect(ofTheLine('.motion-fade-in')).toBeNull();
   expect(heard().textContent).toBe('');
   await shell.send('reconnecting', true);
@@ -168,7 +169,7 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
   expect(heard().textContent).toBe('Reconnecting');
 });
 
-test('navigation_016_the_frame_asks_once_it_listens_for_the_message', async () => {
+test('navigation_016_the_window_s_frame_asks_once_it_listens_for_the_message', async () => {
   const shell = shellOfTheWindowFrame(true);
   shell.holdListens();
   draw(windowFrame());
@@ -201,7 +202,7 @@ test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays
   }
 });
 
-test('navigation_016_where_the_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
+test('navigation_016_where_the_window_s_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
   const shell = shellOfTheWindowFrame(true);
   shell.refuse('plugin:event|listen');
   draw(windowFrame());
@@ -225,7 +226,7 @@ test('navigation_016_where_the_ask_fails_the_log_says_so', async () => {
   expect(screen.queryByText('Reconnecting')).toBeNull();
 });
 
-test('navigation_016_once_the_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
+test('navigation_016_once_the_window_s_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
   const shell = shellOfTheWindowFrame(false);
   draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
@@ -236,7 +237,7 @@ test('navigation_016_once_the_frame_is_undrawn_it_stops_listening_for_the_messag
   expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('reconnecting'))).toEqual([]);
 });
 
-test('navigation_016_a_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
+test('navigation_016_a_window_s_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
   const shell = shellOfTheWindowFrame(false);
   shell.holdListens();
   draw(windowFrame());

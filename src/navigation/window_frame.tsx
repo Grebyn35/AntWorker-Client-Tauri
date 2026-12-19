@@ -18,9 +18,9 @@ import { ReconnectingLine } from './reconnecting_line';
 import { UpdateLine } from './update_line';
 import { say } from './words';
 
-/** A page of the frame, which its area gives the frame through the window's composition file. */
+/** A page of the window's frame, which its area gives the window's frame through the window's composition file. */
 export interface Page {
-  /** What tells the page from the frame's other pages, which no other of them has. */
+  /** What tells the page from the window's frame's other pages, which no other of them has. */
   readonly key: string;
   /** The icon of the page's entry, which the sidebar's rail shows alone. */
   readonly icon: IconName;
@@ -30,7 +30,7 @@ export interface Page {
   readonly page: ReactNode;
 }
 
-/** The frame's pages, in the frame's four places. */
+/** The window's frame's pages, in the window's frame's four places. */
 export interface Pages {
   /** A product's own pages, in the section above `Workspace`. */
   readonly own: readonly Page[];
@@ -42,7 +42,7 @@ export interface Pages {
   readonly account: readonly Page[];
 }
 
-/** What the window's composition file gives the frame. */
+/** What the window's composition file gives the window's frame. */
 export interface WindowFrameProps {
   readonly pages: Pages;
   /** The workspace's control, which the sidebar's top holds before the collapse button. */
@@ -57,13 +57,13 @@ export interface WindowFrameProps {
   readonly action?: ReactNode;
 }
 
-/** The sidebar that the frame shows: the workspace's, or the Account sidebar. */
+/** The sidebar that the window's frame shows: the workspace's, or the Account sidebar. */
 type Shown = 'workspace' | 'account';
 
 /**
  * A section of the sidebar that fades in, by `motion-fade-in`, where it shows in the drawing that
  * changes the sidebar to Account or back, as `fades` says then, and not where it shows later, such
- * as where the frame is first given a page of its place (NAVIGATION-009).
+ * as where the window's frame is first given a page of its place (NAVIGATION-009).
  */
 function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & { readonly fades: boolean }) {
   const [fade] = useState(fades);
@@ -76,13 +76,14 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
 }
 
 /**
- * The frame: the sidebar beside the column of the page that is open (NAVIGATION-003). The sidebar
+ * The window's frame: the sidebar beside the column of the page that is open (NAVIGATION-003). The sidebar
  * holds the workspace's control and the collapse button at its top, the sections of the pages
  * that it is given, each section that holds one, the line that says that `startup` reconnects the
  * stream (NAVIGATION-015), the line of an update that is ready (NAVIGATION-010), and the account's
  * control at its foot, with the action that it is given beside it. The column shows the open
- * page, which is the first page of the sidebar until an entry opens another, and again where the
- * open page is given no more (NAVIGATION-004). The sidebar starts folded as the window holds it,
+ * page: the first page of the sidebar as the window's frame opens, the page whose entry the person pressed,
+ * and the first page again where the open page is given no more, which then stays open where that
+ * page is given again (NAVIGATION-004). The sidebar starts folded as the window holds it,
  * and asks the shell to keep each fold on the device (NAVIGATION-005). `Account` in the account
  * menu shows the Account sidebar in its place, on its first page, unfolded, which opens its first
  * page again where its open page is given no more, and its way back shows the sidebar again, on
@@ -111,22 +112,25 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
   }, [toEntry]);
 
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
-  // A page that is given no more is open no more, and the frame holds the key of the page that
-  // opens in its place, as of each page that opens by itself, so that a page that was given no
-  // more doesn't open by itself where it is given again.
+  // A page that is given no more is open no more, and the window's frame holds the key of the page that
+  // opens in its place, as of each page that opens by itself, of the workspace's sidebar while the
+  // Account sidebar shows too, so that a page that was given no more doesn't open by itself where
+  // it is given again.
   if (openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
     setOpenKey(null);
   }
   if (accountKey !== null && !pages.account.some((page) => page.key === accountKey)) {
     setAccountKey(null);
   }
-  const open = shown === 'workspace' ? pageOf(ofWorkspace, openKey) : pageOf(pages.account, accountKey);
-  if (shown === 'workspace' && openKey === null && open !== undefined) {
-    setOpenKey(open.key);
+  const openOfWorkspace = pageOf(ofWorkspace, openKey);
+  if (openKey === null && openOfWorkspace !== undefined) {
+    setOpenKey(openOfWorkspace.key);
   }
-  if (shown === 'account' && accountKey === null && open !== undefined) {
-    setAccountKey(open.key);
+  const openOfAccount = pageOf(pages.account, accountKey);
+  if (shown === 'account' && accountKey === null && openOfAccount !== undefined) {
+    setAccountKey(openOfAccount.key);
   }
+  const open = shown === 'workspace' ? openOfWorkspace : openOfAccount;
   const entries = (list: readonly Page[], opens: (key: string) => void): ReactNode[] =>
     list.map((page) => (
       <Sidebar.Item key={page.key} icon={page.icon} current={page === open} onPress={() => opens(page.key)}>

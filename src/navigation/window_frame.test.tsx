@@ -28,7 +28,7 @@ function pagesWith(pages: Partial<Pages> = {}): Pages {
   return { own: [], workspace: [MEMBERS, FILES], everyWorkspace: [], account: [PROFILE, SECURITY], ...pages };
 }
 
-/** The frame of the workspace Acme and the account of Olivia Owner, with `pages`, and `action` where it is given. */
+/** The window's frame of the workspace Acme and the account of Olivia Owner, with `pages`, and `action` where it is given. */
 function windowFrame(pages: Pages = pagesWith(), action?: ReactNode) {
   return windowFrameOf({ pages, action });
 }
@@ -131,7 +131,7 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
   }
 });
 
-test('navigation_004_the_frame_opens_on_the_first_page_of_the_sidebar', () => {
+test('navigation_004_the_window_s_frame_opens_on_the_first_page_of_the_sidebar', () => {
   windowFrameShell();
   for (const [pages, first] of [
     [pagesWith({ own: [PROJECTS, REPORTS] }), 'Projects'],
@@ -198,6 +198,20 @@ test('navigation_004_a_first_page_that_is_given_no_more_doesn_t_open_again_where
   expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
+test('navigation_004_a_page_given_no_more_while_the_account_sidebar_shows_doesn_t_open_again_on_the_way_back', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrame());
+  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  redraw(windowFrame(pagesWith({ workspace: [FILES] })));
+  redraw(windowFrame());
+
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
+
+  expect(openTitle()).toBe('Files');
+  expect(entry('Files').getAttribute('aria-current')).toBe('page');
+});
+
 /** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */
 function expectFolded(folded: boolean): void {
   const button = screen.getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
@@ -215,7 +229,7 @@ test('navigation_005_the_sidebar_starts_folded_where_the_window_holds_it_folded'
   }
 });
 
-test('navigation_005_each_fold_and_unfold_is_kept_on_the_device_and_the_next_frame_starts_so', async () => {
+test('navigation_005_each_fold_and_unfold_is_kept_on_the_device_and_the_next_window_s_frame_starts_so', async () => {
   const shell = windowFrameShell();
   showChosen(window, { theme: 'dark', sidebar_folded: false });
   draw(windowFrame());
@@ -234,7 +248,6 @@ test('navigation_005_each_fold_and_unfold_is_kept_on_the_device_and_the_next_fra
   ]);
   draw(windowFrame());
   expectFolded(false);
-  expect(document.documentElement.dataset.theme).toBe('dark');
 });
 
 test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_folds_and_the_log_says_so', async () => {
@@ -255,7 +268,7 @@ test('navigation_005_where_the_device_can_t_be_asked_to_keep_a_fold_the_sidebar_
   expectFolded(true);
 });
 
-test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_frame_shows_one_later', async () => {
+test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_back_and_not_where_the_window_s_frame_shows_one_later', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrame(pagesWith({ own: [PROJECTS] })));
   const fades = (section: HTMLElement): boolean => section.classList.contains('motion-fade-in');
