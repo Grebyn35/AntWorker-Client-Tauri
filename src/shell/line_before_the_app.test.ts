@@ -12,6 +12,22 @@ afterEach(removeStandInShell);
 const restartToUpdate = () => screen.queryByRole('button', { name: 'Restart to update' });
 
 test(
+  'shell_015_the_plain_line_shows_under_the_start_up_screen_while_the_reads_of_the_window_s_frame_are_under_way',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.answer('update_status', () => ({ version: '1.5.0' }));
+    shell.replies('GET /v1/users/me', { kind: 'waits' });
+
+    await startTheWindow();
+    await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+
+    expect(screen.getByRole('status', { name: 'Starting' })).toBeDefined();
+    await waitFor(() => expect(restartToUpdate()).not.toBeNull());
+  },
+);
+
+test(
   'shell_015_the_plain_line_shows_under_a_screen_before_the_app_and_not_while_the_window_s_frame_shows',
   IMPORT_BOUND,
   async () => {
