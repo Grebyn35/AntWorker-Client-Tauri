@@ -158,7 +158,7 @@ test('workspaces_013_frames_that_come_while_a_read_again_is_under_way_make_one_r
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_it_is_read_has_it_read_again_once_it_opened', async () => {
   const shell = drawn({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id.toUpperCase())));
   await act(async () => undefined);
@@ -171,7 +171,7 @@ test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_it_is_rea
 
 test('workspaces_013_a_replay_cut_short_while_the_workspace_that_opens_is_read_has_it_read_again_once_it_opened', async () => {
   const shell = drawn({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
   await act(() => shell.frame(opened(true)));
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT)));
@@ -182,7 +182,7 @@ test('workspaces_013_a_replay_cut_short_while_the_workspace_that_opens_is_read_h
 
 test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_opens_is_read_reads_nothing_once_it_opened', async () => {
   const shell = drawn({ kind: 'waits' }, workspaceRead(ACME));
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
   await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
   await act(() => shell.frame(opened(false)));

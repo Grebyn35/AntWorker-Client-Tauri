@@ -1,15 +1,14 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
 // the query of its first page, a stand-in for the shell that answers its reads, the workspace's
-// control drawn alone, and how a test opens the switcher and reads its field, its rows and where
-// focus comes back to.
+// control drawn alone where the start draws the frame's areas, which ask it for frames, and how a
+// test opens the switcher and reads its field, its rows and where focus comes back to.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { WorkspaceControl } from '../../src/workspaces';
-import { draw } from './draw';
-import { ACME } from './frame_reads';
+import { ACME, drawInStart } from './frame_reads';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 
 /** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
@@ -29,12 +28,22 @@ export function shellReplying(...replies: Reply[]): StandInShell {
 }
 
 /**
- * Draws the workspace's control of `open`, Acme where none is given, off the rail, and gives each
- * workspace that a press of the switcher asks to open, in turn.
+ * Draws the workspace's control of `open`, Acme where none is given, off the rail, on `shell`, in
+ * what the start draws once it has read a session, as the window's frame is (STARTUP-030), and
+ * once it shows, gives each workspace that a press of the switcher asks to open, in turn.
  */
-export function drawControl(open: WorkspaceItem | null = ACME): WorkspaceItem[] {
+export async function drawControl(
+  shell: StandInShell,
+  open: WorkspaceItem | null = ACME,
+): Promise<WorkspaceItem[]> {
   const opened: WorkspaceItem[] = [];
-  draw(<WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />);
+  drawInStart(
+    shell,
+    <WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />,
+  );
+  await screen.findByRole('button', {
+    name: open === null ? 'No workspace' : `${open.name}, switch workspace`,
+  });
   return opened;
 }
 

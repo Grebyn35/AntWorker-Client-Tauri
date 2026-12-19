@@ -1,6 +1,7 @@
 // The list of the person's workspaces that the switcher shows, a page at a time, with a search:
-// its reads, `GET /v1/workspaces`, and what the switcher holds of their answers while it is open
-// (WORKSPACES-004, WORKSPACES-006 to WORKSPACES-010, ARCH-13).
+// its reads, `GET /v1/workspaces`, and what the switcher holds of their answers while it is open,
+// which a frame that changes the person's workspaces has it read again (WORKSPACES-004,
+// WORKSPACES-006 to WORKSPACES-010, WORKSPACES-019, ARCH-13).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkspaceItem } from '../contract';
@@ -42,6 +43,11 @@ export interface List {
   readonly search: (words: string) => void;
   /** Reads the first page again with the search that the field holds, as the note's `Try again` does. */
   readonly again: () => void;
+  /**
+   * Reads the first page again with the search that the field holds, while the list shows what it
+   * shows, as a frame that changes the person's workspaces asks (WORKSPACES-019).
+   */
+  readonly follow: () => void;
   /** Reads the next page of the rows that show, as `Load more` and its `Try again` do. */
   readonly loadMore: () => void;
 }
@@ -53,6 +59,23 @@ function queryOf(words: string, cursor: string | null) {
     ...(words === '' ? {} : { search: words }),
     ...(cursor === null ? {} : { cursor }),
   };
+}
+
+/**
+ * How a read of the first page shows while it is under way: with the bars in the list's place, as
+ * the opening and the note's `Try again` read it, with `Searching`, as a change of the search does,
+ * or as the list showed, as a frame does.
+ */
+type Shows = 'bars' | 'searching' | 'shown';
+
+/**
+ * What the list's place shows once a read of the first page that showed as `shows` says failed with
+ * `failure`, where it showed `showing`: the rows that showed, after a frame's read (WORKSPACES-019),
+ * whose next page `Load more` reads again where the read of it was dropped, and otherwise the note
+ * of the failure (WORKSPACES-006).
+ */
+function afterFailure(shows: Shows, showing: Shown, failure: SendFailure): Shown {
+  return shows === 'shown' && showing.kind === 'rows' ? showing : { kind: 'failed', failure };
 }
 
 /**
@@ -72,13 +95,13 @@ export function useList(): List {
   // Whether the list is drawn, so that a read that ends once it is gone holds nothing.
   const drawn = useRef(true);
 
-  const readFirst = useCallback((search: string, bySearch: boolean) => {
+  const readFirst = useCallback((search: string, shows: Shows) => {
     last.current += 1;
     const first = last.current;
     words.current = search;
-    if (bySearch) {
+    if (shows === 'searching') {
       setSearching(true);
-    } else {
+    } else if (shows === 'bars') {
       setShown({ kind: 'bars' });
       setSearching(false);
       setMore('idle');
@@ -99,9 +122,9 @@ export function useList(): List {
       },
       (failure: SendFailure) => {
         if (drawn.current && first === last.current) {
-          setShown({ kind: 'failed', failure });
+          setShown((showing) => afterFailure(shows, showing, failure));
           setSearching(false);
-          setMore('idle');
+          setMore((more) => (shows === 'shown' && more === 'failed' ? more : 'idle'));
         }
       },
     );
@@ -109,7 +132,7 @@ export function useList(): List {
 
   useEffect(() => {
     drawn.current = true;
-    readFirst('', false);
+    readFirst('', 'bars');
     return () => {
       drawn.current = false;
     };
@@ -144,13 +167,16 @@ export function useList(): List {
     );
   };
 
+  const follow = useCallback(() => readFirst(words.current, 'shown'), [readFirst]);
+
   return {
     shown,
     searching,
     more,
     waitsUntil,
-    search: (search) => readFirst(search, true),
-    again: () => readFirst(words.current, false),
+    search: (search) => readFirst(search, 'searching'),
+    again: () => readFirst(words.current, 'bars'),
+    follow,
     loadMore,
   };
 }

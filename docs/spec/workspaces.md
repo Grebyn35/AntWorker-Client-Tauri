@@ -8,14 +8,14 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 
 | Operation | Behaviors |
 |---|---|
-| `GET /v1/workspaces` | WORKSPACES-001, WORKSPACES-004, WORKSPACES-006 to WORKSPACES-010, WORKSPACES-015, WORKSPACES-017 |
+| `GET /v1/workspaces` | WORKSPACES-001, WORKSPACES-004, WORKSPACES-006 to WORKSPACES-010, WORKSPACES-015, WORKSPACES-017, WORKSPACES-019 |
 | `GET /v1/workspaces/{workspace_id}` | WORKSPACES-012 to WORKSPACES-015, WORKSPACES-017, WORKSPACES-018 |
 
 | Frame | Behaviors |
 |---|---|
-| `membership.created` | WORKSPACES-017 |
-| `workspace.transferred` | WORKSPACES-012 |
-| `workspace.updated` | WORKSPACES-012 |
+| `membership.created` | WORKSPACES-017, WORKSPACES-019 |
+| `workspace.transferred` | WORKSPACES-012, WORKSPACES-019 |
+| `workspace.updated` | WORKSPACES-012, WORKSPACES-019 |
 
 ## Boards
 
@@ -35,7 +35,7 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 | `App-10-Settings-states.dc.html` | WORKSPACES-012: "Workspace renamed", where "Everyone in it sees the new name" |
 | `Flow-04-Members.dc.html` | WORKSPACES-012: "When your own role changes, the page stays and its buttons change, so work is not interrupted". WORKSPACES-014: `403 request.permission_denied`, "Your own role changed: the permissions reload, and the menu goes". WORKSPACES-017: "The stream closes with access_changed", after which "Permissions reload: The workspace is read again, with the new role's permissions" |
 | `Nav-05-Screens.dc.html` | WORKSPACES-003: No workspace, "Shown in place of these pages when the user belongs to no workspace", which WORKSPACES-017 leaves once the person belongs to one |
-| `Inv-07-Workspaces.dc.html` | WORKSPACES-001: `GET /v1/workspaces`, on the "Sidebar, No workspace". WORKSPACES-004 and WORKSPACES-009: the "Workspace switcher, with search" |
+| `Inv-07-Workspaces.dc.html` | WORKSPACES-001: `GET /v1/workspaces`, on the "Sidebar, No workspace". WORKSPACES-004 and WORKSPACES-009: the "Workspace switcher, with search". WORKSPACES-019: `membership.created`, after which "The workspace appears in the switcher" |
 
 ## Behaviors
 
@@ -81,6 +81,7 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 | WORKSPACES-008 | Where the read of the next page ends with a refusal of `request.rate_limited` that holds a `Retry-After`, `Load more` takes no press until the time that it names, and a line under it says when the person can try again, such as `Too many tries. You can try again in 12 minutes.`. Where it ends with another refusal, no answer or an answer that the copy of the contract doesn't document, `Couldn't load more.`, as an alert, and `Try again` stand in `Load more`'s place, and the rows stay. `Try again` reads the next page again, as `Load more` does. Where it ends as `answered`, `Load more` shows again, and the switcher says nothing of it | UI-05, UI-06, UI-08 | `workspaces_008_` |
 | WORKSPACES-009 | A change of the search field's words reads the list's first page again, `GET /v1/workspaces` with `limit` 50 and `search` of the field's words, or with no `search` where the field is empty. While that read is under way, the switcher shows what it showed, with the spinner and `Searching` beside the label `Workspaces`, as a status, and once it ends, what it read. Where a read of the list's first page is sent after another, the answer of the other, and of each next page that follows it, is dropped | UI-08, UI-10 | `workspaces_009_` |
 | WORKSPACES-010 | Where the answer of the list's first page holds no workspace, and the read was sent with a search, the list's place shows `No workspaces match “zoe”`, where `zoe` stands for the search's words, with the line `Check the spelling, or clear the search.` and the button `Clear search`, whose press empties the search field, with focus on it. Where the read was sent with no search, it shows `You're not in a workspace` | UI-02, UI-03, UI-08, UI-10 | `workspaces_010_` |
+| WORKSPACES-019 | While the switcher is open, a frame `workspace.updated`, `workspace.transferred` or `membership.created`, whichever workspace it names, a frame `stream.closed` whose `reason` is `access_changed`, and a frame `stream.opened` whose `truncated` is `true`, has it read the list's first page again, with the search that the field holds, after which the answers of the reads before it are dropped, as WORKSPACES-009 says. While that read is under way, the switcher shows what it showed. Once it ends with an answer of 200, the switcher shows its rows in place of every row that it showed, those that `Load more` added among them. Where it ends with a failure, of any kind that ARCH-05 names, the rows that showed stay, with what stood under them, but that `Load more` takes a press again where its read was under way, and where no rows showed, the list's place shows the note of WORKSPACES-006. A frame `stream.closed` of another `reason`, and a frame `stream.opened` whose `truncated` is `false`, have it read nothing | ARCH-05, ARCH-13, UI-08 | `workspaces_019_` |
 
 ## Design
 
@@ -97,6 +98,8 @@ The design draws two messages, one for a removal and one for a deletion: `Dlg-12
 **The answer to a refused permission** is in `src/workspaces/reads.ts` too, and the window's composition file gives it the bridge (ADR-0054). Where the permission went, the request ends as `answered`, and the area holds the permissions without it, which UI-04 has the control follow. The area draws what a read again answered at once, with React's `flushSync`, before it gives the read's answers, so that the control is gone when the code that sent its request learns that it ended. React draws an update that no event made later, once that code has learned it, as a test without `flushSync` showed. Where it didn't, the refusal comes back to the code that sent it, which shows it as UI-06 says, or as its area's spec says for its operation. The area sends its reads of the open workspace through `sendAsIs`, as its answer's own read: a refusal of one asked for the answer would wait for the read that it ends.
 
 **The switcher** is in `src/workspaces/switcher.tsx`, with the reads of its list in `src/workspaces/list.ts`. It holds the pages of the list that it read while it is open, and drops them as it closes, so that each opening reads them anew, since the person's workspaces change by what happens elsewhere. Each read of the list holds the number of the read of the first page that it is or follows, and its answer is dropped where a later read of the first page was sent, which is how an older search's answer, and a next page of an older search, never show. The page of 50 is the contract's default for `limit`, which the switcher sends.
+
+The switcher's list follows the frames while it is open (ARCH-13). A frame names a workspace by its ID alone, and a rename can make a workspace that the list doesn't show match the search, or one that it shows match it no more, so every such frame has it read its first page again with the field's search, rather than read the workspace that the frame names. The pages that `Load more` added go with it: a read of the list's first page can ask for 100 workspaces at most, so no one read gives back every row of a list longer than that. The rows that a read gives carry the role and the permissions with which the switcher opens a workspace (WORKSPACES-005), so a row whose role changed opens with the one that the frame brought.
 
 The switcher is a popover, a dialog, and not a menu, as the account menu is (ADR-0049): it holds the components' search field, the list, a list box of one choice, of React Aria, whose open workspace is its choice, and `Load more`, a button. Tab walks them, and ↓ and ↑ move through the rows (COMPONENTS-016). The control is HeroUI's trigger of the popover, with the sidebar's class of the workspace's control and its label, as the components' Design says, The sidebar's footer and a screen's own triggers. The window's frame gives the control whether the sidebar is folded, from which its tooltip shows on the rail alone. The control says that it opens a dialog, where the boards write `menu`, as the account's control does (NAVIGATION-006).
 

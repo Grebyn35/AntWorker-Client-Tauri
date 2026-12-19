@@ -1,0 +1,196 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ACME,
+  ACME_LABS,
+  membershipCreated,
+  SIDE_PROJECT,
+  streamClosed,
+  workspacesPage,
+  workspacesRead,
+  workspaceTransferred,
+  workspaceUpdated,
+} from '../../tests/window/frame_reads';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
+import {
+  drawControl,
+  FIRST_PAGE,
+  field,
+  openSwitcher,
+  rowsShown,
+  SECOND,
+  shellReplying,
+} from '../../tests/window/switcher';
+import type { CloseReason, Frame } from '../contract';
+
+/** The operation that reads the person's workspaces. */
+const LIST = 'GET /v1/workspaces';
+
+/** The frames that have the open switcher read its first page again, each of a workspace that it doesn't show. */
+const FRAMES: readonly Frame[] = [
+  workspaceUpdated(ACME_LABS.id),
+  workspaceTransferred(ACME_LABS.id),
+  membershipCreated(ACME_LABS.id),
+  streamClosed('access_changed'),
+  opened(true),
+];
+
+afterEach(undrawAndRemoveStandInShell);
+
+/** Draws the control of Acme on a stand-in whose reads of the list give `replies`, in turn, and opens the switcher once it shows Acme and Side Project. */
+async function switcherOfTwo(...replies: Reply[]): Promise<StandInShell> {
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), ...replies);
+  await drawControl(shell);
+  await openSwitcher();
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  return shell;
+}
+
+test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the_first_page_again', async () => {
+  const shell = await switcherOfTwo();
+
+  for (const [index, frame] of FRAMES.entries()) {
+    shell.replies(LIST, workspacesRead(index % 2 === 0 ? ACME_LABS : SIDE_PROJECT));
+    await act(() => shell.frame(frame));
+
+    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(index + 2));
+    expect(await rowsShown(1)).toEqual([index % 2 === 0 ? 'acme labs' : 'Side Project']);
+  }
+  expect(shell.requestsOf(LIST).slice(1)).toEqual(FRAMES.map(() => FIRST_PAGE));
+});
+
+test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
+  const shell = await switcherOfTwo();
+  await userEvent.type(field(), 'ac');
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  shell.replies(LIST, workspacesRead(ACME, ACME_LABS));
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+
+  expect(await rowsShown(2)).toEqual(['Acme', 'acme labs']);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual({ operation: LIST, query: { limit: 50, search: 'ac' } });
+  expect(shell.requestsOf(LIST)).toHaveLength(4);
+});
+
+test('workspaces_019_while_that_read_is_under_way_the_switcher_shows_what_it_showed', async () => {
+  const shell = await switcherOfTwo({ kind: 'waits' });
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(screen.queryByText('Searching')).toBeNull();
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(FIRST_PAGE);
+});
+
+test('workspaces_019_its_rows_take_the_place_of_every_row_that_showed_those_that_load_more_added_among_them', async () => {
+  const shell = shellReplying(
+    workspacesPage(SECOND, ACME),
+    workspacesRead(SIDE_PROJECT),
+    workspacesRead(ACME_LABS),
+  );
+  await drawControl(shell);
+  await openSwitcher();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+
+  await act(() => shell.frame(membershipCreated(ACME_LABS.id)));
+
+  expect(await rowsShown(1)).toEqual(['acme labs']);
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('workspaces_019_the_answer_of_a_search_sent_before_that_read_is_dropped', async () => {
+  const shell = await switcherOfTwo({ kind: 'waits' });
+  await userEvent.type(field(), 'a');
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(ACME_LABS)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await rowsShown(1)).toEqual(['acme labs']);
+  expect(screen.queryByText('Searching')).toBeNull();
+});
+
+test('workspaces_019_where_that_read_fails_of_any_kind_the_rows_that_showed_stay', async () => {
+  const shell = await switcherOfTwo();
+  const failures: Reply[] = [
+    { kind: 'refusal', status: 500, code: 'request.internal_error' },
+    { kind: 'no_answer' },
+    { kind: 'undocumented' },
+    { kind: 'answered', code: 'request.second_factor_setup_required' },
+  ];
+
+  for (const [index, failure] of failures.entries()) {
+    shell.replies(LIST, failure);
+    await act(() => shell.frame(streamClosed('access_changed')));
+    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(index + 2));
+    await act(async () => undefined);
+
+    expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+    expect(screen.queryByText("Couldn't load your workspaces")).toBeNull();
+  }
+});
+
+test('workspaces_019_where_that_read_fails_while_load_more_read_load_more_takes_a_press_again', async () => {
+  const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'waits' });
+  await drawControl(shell);
+  await openSwitcher();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
+
+  const loadMore = await screen.findByRole('button', { name: 'Load more' });
+  expect(loadMore.hasAttribute('disabled') || loadMore.getAttribute('aria-disabled') === 'true').toBe(false);
+  expect(await rowsShown(1)).toEqual(['Acme']);
+});
+
+test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load_more_stays_under_the_rows', async () => {
+  const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'no_answer' });
+  await drawControl(shell);
+  await openSwitcher();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  expect(await screen.findByText("Couldn't load more.")).toBeDefined();
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  await act(async () => undefined);
+
+  expect(screen.getByText("Couldn't load more.")).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
+  expect(await rowsShown(1)).toEqual(['Acme']);
+});
+
+test('workspaces_019_where_that_read_fails_where_no_rows_showed_the_list_shows_the_note', async () => {
+  const shell = shellReplying({ kind: 'waits' });
+  await drawControl(shell);
+  await openSwitcher();
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
+
+  expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
+});
+
+test('workspaces_019_stream_closed_of_another_reason_and_a_replay_that_wasnt_cut_short_read_nothing', async () => {
+  const shell = await switcherOfTwo();
+  const others: readonly CloseReason[] = ['session_ended', 'lagging', 'shutdown', 'interrupted'];
+
+  for (const reason of others) {
+    await act(() => shell.frame(streamClosed(reason)));
+  }
+  await act(() => shell.frame(opened(false)));
+  await act(async () => undefined);
+
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
+});

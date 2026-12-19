@@ -151,7 +151,7 @@ test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again
   const shell = shellTakingLines();
   shell.replies('GET /v1/users/me', { kind: 'waits' });
   drawHeld(shell);
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
 
   await act(() => shell.frame(userUpdated));
   await act(() => shell.frame(opened(true)));
@@ -174,7 +174,7 @@ test('profile_003_a_frame_during_a_first_read_that_fails_reads_nothing_once_it_h
   const shell = shellTakingLines();
   shell.replies('GET /v1/users/me', { kind: 'waits' });
   drawHeld(shell);
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
 
   await act(() => shell.frame(userUpdated));
   await act(async () => shell.answerWaiting('GET /v1/users/me', { kind: 'no_answer' }));

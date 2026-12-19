@@ -22,7 +22,7 @@ afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_search_field', async () => {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  drawControl();
+  await drawControl(shell);
 
   const switcher = await openSwitcher();
 
@@ -39,8 +39,8 @@ test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_
 
 test('workspaces_004_enter_and_space_on_the_control_open_the_switcher', async () => {
   for (const key of ['{Enter}', ' ']) {
-    shellReplying(workspacesRead(ACME));
-    drawControl();
+    const shell = shellReplying(workspacesRead(ACME));
+    await drawControl(shell);
     control().focus();
 
     await userEvent.keyboard(key);
@@ -51,8 +51,8 @@ test('workspaces_004_enter_and_space_on_the_control_open_the_switcher', async ()
 });
 
 test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_open_workspaces_row_is_chosen', async () => {
-  shellReplying(workspacesRead(ACME, SIDE_PROJECT, ACME_LABS));
-  drawControl();
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT, ACME_LABS));
+  await drawControl(shell);
   await openSwitcher();
 
   expect(await rowsShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
@@ -71,16 +71,16 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
 });
 
 test('workspaces_004_the_rows_stand_in_the_answers_order', async () => {
-  shellReplying(workspacesRead(SIDE_PROJECT, ACME_LABS, ACME));
-  drawControl();
+  const shell = shellReplying(workspacesRead(SIDE_PROJECT, ACME_LABS, ACME));
+  await drawControl(shell);
   await openSwitcher();
 
   expect(await rowsShown(3)).toEqual(['Side Project', 'acme labs', 'Acme']);
 });
 
 test('workspaces_002_the_control_says_that_the_switcher_is_open_while_it_is', async () => {
-  shellReplying(workspacesRead(ACME));
-  drawControl();
+  const shell = shellReplying(workspacesRead(ACME));
+  await drawControl(shell);
   expect(control().getAttribute('aria-expanded')).toBe('false');
 
   await openSwitcher();
@@ -97,7 +97,7 @@ test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_sea
     workspacesRead(ACME),
     workspacesRead(SIDE_PROJECT),
   );
-  drawControl();
+  await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'A');
@@ -118,7 +118,7 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
     workspacesRead(ACME),
     workspacesRead(ACME, SIDE_PROJECT),
   );
-  drawControl();
+  await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'A');
@@ -138,8 +138,8 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
 });
 
 test('workspaces_005_a_press_of_another_workspaces_row_opens_it_and_closes_the_switcher', async () => {
-  shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  const opened = drawControl();
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const opened = await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
 
@@ -151,8 +151,8 @@ test('workspaces_005_a_press_of_another_workspaces_row_opens_it_and_closes_the_s
 
 test('workspaces_005_enter_and_space_on_a_row_open_its_workspace', async () => {
   for (const key of ['{Enter}', ' ']) {
-    shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-    const opened = drawControl();
+    const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+    const opened = await drawControl(shell);
     await openSwitcher();
     await rowsShown(2);
 
@@ -171,7 +171,7 @@ test('workspaces_005_enter_and_space_on_a_row_open_its_workspace', async () => {
 
 test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_opens_nothing', async () => {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  const opened = drawControl();
+  const opened = await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
 
@@ -184,7 +184,7 @@ test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_
 
 test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand_in_the_lists_place', async () => {
   const shell = shellReplying({ kind: 'waits' });
-  drawControl();
+  await drawControl(shell);
 
   const switcher = await openSwitcher();
 
@@ -213,7 +213,7 @@ test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads
   ];
   for (const failure of failures) {
     const shell = shellReplying(failure, { kind: 'waits' });
-    drawControl();
+    await drawControl(shell);
     const switcher = await openSwitcher();
 
     expect(await within(switcher).findByText("Couldn't load your workspaces")).toBeDefined();
@@ -236,7 +236,7 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
     { kind: 'refusal', status: 500, code: 'request.internal_error' },
     workspacesRead(SIDE_PROJECT),
   );
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'S');
@@ -253,7 +253,7 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
 
 test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_clear_search_empties_the_field', async () => {
   const shell = shellReplying(workspacesRead(ACME), workspacesRead(), workspacesRead(ACME));
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
   // One change of the field, so that one read sends the whole search.
@@ -274,8 +274,8 @@ test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_cle
 });
 
 test('workspaces_010_a_list_read_with_no_search_that_holds_none_says_youre_not_in_a_workspace', async () => {
-  shellReplying(workspacesRead(), { kind: 'waits' });
-  drawControl(null);
+  const shell = shellReplying(workspacesRead(), { kind: 'waits' });
+  await drawControl(shell, null);
 
   await userEvent.click(screen.getByRole('button', { name: 'No workspace' }));
   const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });

@@ -39,7 +39,7 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
     workspacesPage(THIRD, SIDE_PROJECT),
     workspacesRead(ACME_LABS),
   );
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
 
@@ -60,8 +60,8 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
 });
 
 test('workspaces_007_where_the_first_page_holds_no_next_cursor_no_load_more_shows', async () => {
-  shellReplying(workspacesRead(ACME));
-  drawControl();
+  const shell = shellReplying(workspacesRead(ACME));
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
 
@@ -70,8 +70,8 @@ test('workspaces_007_where_the_first_page_holds_no_next_cursor_no_load_more_show
 
 test('workspaces_007_enter_and_space_on_load_more_read_the_next_page', async () => {
   for (const key of ['{Enter}', ' ']) {
-    shellReplying(workspacesPage(SECOND, ACME), workspacesRead(SIDE_PROJECT));
-    drawControl();
+    const shell = shellReplying(workspacesPage(SECOND, ACME), workspacesRead(SIDE_PROJECT));
+    await drawControl(shell);
     const switcher = await openSwitcher();
     await rowsShown(1);
     within(switcher).getByRole('button', { name: 'Load more' }).focus();
@@ -85,7 +85,7 @@ test('workspaces_007_enter_and_space_on_load_more_read_the_next_page', async () 
 
 test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_and_the_rows_take_one', async () => {
   const shell = shellReplying(workspacesPage(SECOND, ACME, SIDE_PROJECT), { kind: 'waits' });
-  const opened = drawControl();
+  const opened = await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
   const more = within(switcher).getByRole('button', { name: 'Load more' });
@@ -110,7 +110,7 @@ test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), workspacesPage(SECOND, ACME), {
     kind: 'waits',
   });
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'Ac');
@@ -130,7 +130,7 @@ test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_
 
 test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_under_it', async () => {
   const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'waits' }, workspacesRead(SIDE_PROJECT));
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
   const more = within(switcher).getByRole('button', { name: 'Load more' });
@@ -172,7 +172,7 @@ test('workspaces_008_another_failure_shows_couldnt_load_more_whose_try_again_rea
   ];
   for (const failure of failures) {
     const shell = shellReplying(workspacesPage(SECOND, ACME), failure, workspacesRead(SIDE_PROJECT));
-    drawControl();
+    await drawControl(shell);
     const switcher = await openSwitcher();
     await rowsShown(1);
 
@@ -200,7 +200,7 @@ test('workspaces_008_an_answered_failure_shows_load_more_again_and_says_nothing'
     kind: 'answered',
     code: 'request.second_factor_setup_required',
   });
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
 
@@ -223,7 +223,7 @@ test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_wit
     workspacesRead(SIDE_PROJECT),
     workspacesRead(ACME, SIDE_PROJECT),
   );
-  drawControl();
+  await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
 
@@ -241,7 +241,7 @@ test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_wit
 
 test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_status', async () => {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
   expect(within(switcher).queryByText('Searching')).toBeNull();
@@ -262,7 +262,7 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
 
 test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', async () => {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  drawControl();
+  await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'a');
@@ -280,7 +280,7 @@ test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropp
 
 test('workspaces_009_the_answer_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
   const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'waits' });
-  drawControl();
+  await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));

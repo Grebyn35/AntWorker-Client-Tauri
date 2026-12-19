@@ -1,13 +1,31 @@
 // The switcher, which the workspace's control opens over the page: the search field, and the list
-// of the person's workspaces, a page at a time, a press of whose row opens its workspace
-// (`Nav-04-Menus.dc.html`, WORKSPACES-004 to WORKSPACES-010).
+// of the person's workspaces, a page at a time, a press of whose row opens its workspace, which
+// follows the frames that change them (`Nav-04-Menus.dc.html`, WORKSPACES-004 to WORKSPACES-010,
+// WORKSPACES-019).
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button, EmptyState, Icons, ListBox, SearchField, Skeleton, Spinner } from '../components';
-import type { WorkspaceItem } from '../contract';
+import type { Frame, WorkspaceItem } from '../contract';
 import { FailureNote, WaitLine } from '../shell';
+import { useFrames } from '../startup';
 import { type List, useList } from './list';
 import { say } from './words';
+
+/**
+ * Whether `frame` may change the person's workspaces, as the switcher's list shows them: a
+ * workspace's name, the person's role in one, or a membership that starts or ends, and a replay
+ * cut short, which may have lost such a frame (WORKSPACES-019).
+ */
+function changesTheList(frame: Frame): boolean {
+  switch (frame.event) {
+    case 'stream.closed':
+      return frame.data.reason === 'access_changed';
+    case 'stream.opened':
+      return frame.data.truncated;
+    default:
+      return true;
+  }
+}
 
 /** What the switcher takes: the open workspace, or `null`, what opens another, and what closes it. */
 export interface SwitcherProps {
@@ -118,10 +136,25 @@ function Foot({ list }: { readonly list: List }) {
 /**
  * What the switcher's dialog holds: the search field, whose focus it starts with, the label
  * `Workspaces`, with `Searching` while a search is read, and the list's place, with its foot. It
- * reads the list's first page as it is drawn, each time the switcher opens (WORKSPACES-004).
+ * reads the list's first page as it is drawn, each time the switcher opens (WORKSPACES-004), and
+ * again where a frame may have changed the person's workspaces (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
   const list = useList();
+  const { follow } = list;
+  const follows = useCallback(
+    (frame: Frame) => {
+      if (changesTheList(frame)) {
+        follow();
+      }
+    },
+    [follow],
+  );
+  useFrames('workspace.updated', follows);
+  useFrames('workspace.transferred', follows);
+  useFrames('membership.created', follows);
+  useFrames('stream.closed', follows);
+  useFrames('stream.opened', follows);
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const searchFor = (next: string): void => {

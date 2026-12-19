@@ -114,7 +114,7 @@ test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspa
 
 test('workspaces_017_a_frame_that_comes_while_the_persons_workspaces_are_read_reads_once_that_read_has_ended', async () => {
   const shell = drawn({ kind: 'waits' });
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
   await act(() => shell.frame(ACCESS_CHANGED));
   expect(shell.requestsOf(LIST)).toHaveLength(1);
@@ -130,7 +130,7 @@ test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_r
     { kind: 'waits' },
     workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }),
   );
-  await screen.findByText('reading');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
   await act(() => shell.frame(ACCESS_CHANGED));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
