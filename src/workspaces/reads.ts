@@ -140,7 +140,8 @@ export class Reads {
    * `access_changed`, which have it read the open workspace again, or the person's workspaces where
    * they are in none, and `membership.created`, which has it read the person's workspaces where they
    * are in none (WORKSPACES-017). A frame that comes while a read of the person's workspaces is
-   * under way is held until it ends (WORKSPACES-013).
+   * under way is held until it ends (WORKSPACES-013), and one that comes before the first read is
+   * sent, as the area is drawn, is read by nothing: that read answers what it changed.
    */
   readonly frame = (frame: Frame): void => {
     if (!this.drawn) {

@@ -51,6 +51,9 @@ async function switcherOfTwo(...replies: Reply[]): Promise<StandInShell> {
 }
 
 test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the_first_page_again', async () => {
+  // One switcher takes the five frames: drawn again for each, the test ran past vitest's 5 seconds
+  // on a loaded machine, and vitest leaves a test's code running after its time, which then sent
+  // requests to the next test's stand-in.
   const shell = await switcherOfTwo();
 
   for (const [index, frame] of FRAMES.entries()) {

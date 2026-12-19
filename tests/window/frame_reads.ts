@@ -116,7 +116,9 @@ export const userUpdated: Frame = {
 /**
  * Draws `node` in what the start draws once it has read the capabilities and a session whose
  * account owes no step, on `shell`, as the window's composition file draws the frame's areas, which
- * ask the start for frames (STARTUP-030).
+ * ask the start for frames (STARTUP-030). An area shows that it reads before its effect sends its
+ * first read, and takes no frame until then, so a test that sends a frame while that read is under
+ * way first waits until `shell` holds the read.
  */
 export function drawInStart(shell: StandInShell, node: ReactNode): void {
   startedOn(shell, [read()], [signedIn], node);
