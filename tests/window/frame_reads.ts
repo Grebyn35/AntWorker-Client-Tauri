@@ -36,8 +36,8 @@ export function workspacesRead(...items: WorkspaceItem[]): Success {
 
 /**
  * Has `shell` answer the frame's reads, `GET /v1/users/me` with `account` and `GET /v1/workspaces`
- * with `workspaces`, and what the frame asks the shell: no update ready, no reconnection, the
- * version `1.4.2`, and each choice kept.
+ * with `workspaces`, and what the frame asks the shell: no reconnection, the version `1.4.2`,
+ * and each choice kept.
  */
 export function answerTheFrame(
   shell: StandInShell,
