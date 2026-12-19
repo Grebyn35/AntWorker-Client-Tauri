@@ -22,7 +22,7 @@ This changes one point of ADR-0041, as ADR-0054 did: `Answers` has a third membe
 
 The other designs:
 
-- **The refusal alone says that the workspace went,** and the area reads the person's workspaces at once. A refusal that came for a request sent before the person was added to the workspace again would move them out of a workspace that they are in, with a message that says they lost it. The read by its ID costs one request where the workspace went, and tells the area what the message may say.
+- **The refusal alone says that the workspace went,** and the area reads the person's workspaces at once. A refusal that came for a request sent before the person joined the workspace again, as by accepting a new invitation, would move them out of a workspace that they are in, with a message that says they lost it. The read by its ID costs one request where the workspace went, and tells the area what the message may say.
 - **The request always ends as `answered`.** Where the workspace is still the person's, nothing says why the request failed: the refusal coming back has the screen show a failure with nothing to fix, with its trace reference.
 - **The answer is `workspaces`' own, in the code that sent each request,** with no member of `Answers`. Each area that sends a request of a workspace would call `workspaces`, which ADR-0041 settled against for an answer that UI-06 gives one area.
 
