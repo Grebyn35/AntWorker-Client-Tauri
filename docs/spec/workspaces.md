@@ -2,13 +2,19 @@
 
 ## Purpose
 
-Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the workspace that opens as the window's frame is drawn, which is the one that was open last on the device, or else the first of the person's workspaces, the workspace's control at the top of the frame's sidebar, which shows it, the switcher that the control opens, whose list of the person's workspaces opens another, a page at a time, with a search, and No workspace, which the frame's column shows where the person is in none.
+Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the workspace that opens as the window's frame is drawn, which is the one that was open last on the device, or else the first of the person's workspaces, and which the area reads again where a frame says that it changed, the workspace's control at the top of the frame's sidebar, which shows it, the switcher that the control opens, whose list of the person's workspaces opens another, a page at a time, with a search, and No workspace, which the frame's column shows where the person is in none.
 
 ## Contract
 
 | Operation | Behaviors |
 |---|---|
 | `GET /v1/workspaces` | WORKSPACES-001, WORKSPACES-004, WORKSPACES-006 to WORKSPACES-010 |
+| `GET /v1/workspaces/{workspace_id}` | WORKSPACES-012, WORKSPACES-013 |
+
+| Frame | Behaviors |
+|---|---|
+| `workspace.transferred` | WORKSPACES-012 |
+| `workspace.updated` | WORKSPACES-012 |
 
 ## Boards
 
@@ -24,6 +30,8 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 | `App-02-Members-states.dc.html` | A general board, through UI-08: WORKSPACES-006: "Loading" and "Could not load". WORKSPACES-007: "More to load" and "Loading more". WORKSPACES-008: "Couldn't load more". WORKSPACES-009: "Searching". WORKSPACES-010: "Nothing matches the search" |
 | `App-12-No-workspace-states.dc.html` | WORKSPACES-003: Neither, "A fork without both parts", `You're not in a workspace` with `Ask the person who runs this to add you to a workspace.` WORKSPACES-010: `You're not in a workspace`, which the switcher's list says where the person is in none |
 | `App-11-No-workspace.dc.html` | WORKSPACES-003: `You're not in a workspace`, in the column of the window's frame. Create workspace and the invitations, which it draws, are not built yet, so the page is App-12's state Neither |
+| `App-10-Settings-states.dc.html` | WORKSPACES-012: "Workspace renamed", where "Everyone in it sees the new name" |
+| `Flow-04-Members.dc.html` | WORKSPACES-012: "When your own role changes, the page stays and its buttons change, so work is not interrupted" |
 | `Nav-05-Screens.dc.html` | WORKSPACES-003: No workspace, "Shown in place of these pages when the user belongs to no workspace" |
 | `Inv-07-Workspaces.dc.html` | WORKSPACES-001: `GET /v1/workspaces`, on the "Sidebar, No workspace". WORKSPACES-004 and WORKSPACES-009: the "Workspace switcher, with search" |
 
@@ -35,6 +43,13 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 |---|---|---|---|
 | WORKSPACES-001 | As the window's frame is drawn, which waits for this read (STARTUP-032), the area reads the person's workspaces, `GET /v1/workspaces` with `limit` 100, and opens, of the answer of 200, the workspace whose ID the window holds as the device's (WORKSPACES-011), whatever the case of the ID's letters, where the answer holds it, and otherwise the first, the one that the person joined last, or, where the answer holds none, holds that the person is in no workspace. It holds the read's failure, of any kind that ARCH-05 names, where the read ends with one, and sends it again where `Try again` asks (STARTUP-032) | ARCH-05, ARCH-13 | `workspaces_001_` |
 | WORKSPACES-011 | The window holds the ID of the workspace that the device keeps, which the window's composition file gives `workspaces` from the shell's answer of what the person chose (NAVIGATION-001, SHELL-073), or none where it answered none or the ask failed. The window holds each workspace that opens, as the window's frame is drawn (WORKSPACES-001) or by the switcher (WORKSPACES-005), in its place, as the next frame shows after a sign-out and a sign-in, and asks the shell to keep it (SHELL-074), where it held another, whatever the case of the IDs' letters. Where that ask fails, the log gets the line `choose.unanswered`, at `error`, and the window holds it all the same. Where no workspace opens, the window holds the one that it held | ARCH-13, SEC-19, CODE-14, CODE-21 | `workspaces_011_` |
+
+### What changes the open workspace
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| WORKSPACES-012 | Where a frame `workspace.updated` or `workspace.transferred` names the open workspace, whatever the case of the ID's letters, and where a frame `stream.opened` says that the stream's replay was cut short, as its `truncated` is `true`, while a workspace is open, the area reads the open workspace again, `GET /v1/workspaces/{workspace_id}`. It holds the name, the role, the permissions and the picture of its answer of 200 in the place of the open workspace's, where that workspace is still the open one, and the workspace's control shows the name (WORKSPACES-002). While the read is under way, the window shows what it holds. Where the read ends with a failure, of any kind that ARCH-05 names, the area keeps what it holds. A frame that names another workspace, and a frame `stream.opened` whose `truncated` is `false`, have it read nothing | ARCH-05, ARCH-13 | `workspaces_012_` |
+| WORKSPACES-013 | One read of the open workspace again is under way at a time (WORKSPACES-012). Where a frame that has the area read it again comes while one is under way, the area reads the open workspace again once that read has ended, and several such frames during one read make one read again. Where such a frame comes while the read of the workspace that opens is under way (WORKSPACES-001), the area reads the workspace that opens again once that read has ended, where the frame names that workspace or says that the replay was cut short | ARCH-13 | `workspaces_013_` |
 
 ### The window's frame
 
@@ -58,6 +73,8 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 ## Design
 
 **What the area holds** is in `src/workspaces/open.tsx`: `HeldWorkspace`, which the window's composition file draws around the window's frame, reads the workspace that opens as it is drawn, and holds it, or that the person is in none, or the read's failure, for what it draws, while it is drawn (ARCH-13). It holds each workspace that the switcher opens in its place. It is drawn while the window shows the frame, so a sign-out, a session that ends, and a step that the account comes to owe drop what it holds, and the next frame reads it again. The read asks for 100 workspaces, the most that the contract's `limit` takes, so that it finds the workspace that the device keeps among as many as one read gives: where the answer doesn't hold it, as where the person joined 100 others since it was open, the first opens. `src/workspaces/kept.ts` holds the ID that the device keeps, for each frame that the window draws (WORKSPACES-011), as `navigation` holds the theme, and reads it with no regard to the case of its letters, as those of a universally unique identifier (UUID) have none, since the store keeps it as it was given. The device keeps it whichever account signs in, as it keeps the theme, so the account that signs in next opens it where the answer of its read holds it.
+
+**What changes the open workspace.** An item of `GET /v1/workspaces` holds the person's role and its permissions as a read of the workspace gives them, so a workspace opens with the item that the opening read or the switcher's list gave, and with no read of its own, where `Flow-03-Workspace.dc.html` draws `GET /v1/workspaces/{workspace_id}` as it opens. The area reads the workspace by its ID where a frame says that it changed (ARCH-13). It holds the item, and a read again gives it the fields that the workspace's answer holds too, its name, the role, the permissions and the picture, and leaves it the `joined_at` that the workspace's answer doesn't hold. `workspace.transferred` names the two members whose roles changed, and the area reads the workspace again whoever they are, rather than compare them with the session's user: where the person's role didn't change, the read answers what the area holds. A read again holds what it read only where the workspace that it read is still the open one, so that the answer of a workspace that the switcher replaced meanwhile never shows in another's place. The area's reads again are in `src/workspaces/again.ts`.
 
 **The switcher** is in `src/workspaces/switcher.tsx`, with the reads of its list in `src/workspaces/list.ts`. It holds the pages of the list that it read while it is open, and drops them as it closes, so that each opening reads them anew, since the person's workspaces change by what happens elsewhere. Each read of the list holds the number of the read of the first page that it is or follows, and its answer is dropped where a later read of the first page was sent, which is how an older search's answer, and a next page of an older search, never show. The page of 50 is the contract's default for `limit`, which the switcher sends.
 

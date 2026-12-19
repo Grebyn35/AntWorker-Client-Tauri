@@ -1,10 +1,12 @@
 // What the window tests of the window's frame that the composition file draws share (TEST-07): the
-// account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, and
-// a stand-in for the shell that answers those reads and what the frame asks the shell.
+// account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, the
+// frames that say that either changed, a stand-in for the shell that answers those reads and what
+// the frame asks the shell, and the frame's areas drawn where they take frames.
 
-import type { Profile, WorkspaceItem } from '../../src/contract';
+import type { ReactNode } from 'react';
+import type { Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
 import type { Reply, StandInShell } from './shell';
-import { USER } from './start';
+import { read, signedIn, startedOn, USER } from './start';
 
 /** A reply of the stand-in that is a success. */
 type Success = Extract<Reply, { kind: 'success' }>;
@@ -46,6 +48,63 @@ export const ACME_LABS: WorkspaceItem = {
 
 /** The answer of 200 to `GET /v1/users/me` with {@link THE_ACCOUNT}. */
 export const accountRead: Success = { kind: 'success', status: 200, body: THE_ACCOUNT };
+
+/**
+ * The answer of 200 to `GET /v1/workspaces/{workspace_id}` with `workspace`, as a read of it gives
+ * it, with `changed` in its place.
+ */
+export function workspaceRead(workspace: WorkspaceItem, changed: Partial<Workspace> = {}): Success {
+  const body: Workspace = {
+    id: workspace.id,
+    name: workspace.name,
+    role: workspace.role,
+    permissions: workspace.permissions,
+    created_at: '2026-09-01T10:00:00Z',
+    ...(workspace.picture_url === undefined ? {} : { picture_url: workspace.picture_url }),
+    ...changed,
+  };
+  return { kind: 'success', status: 200, body };
+}
+
+/** The ID of each frame of an event that the tests give. */
+const FRAME_ID = '3c2b1a09-8f7e-4d6c-9b5a-493827160504';
+
+/** The frame `workspace.updated` that names the workspace `workspace`. */
+export const workspaceUpdated = (workspace: string): Frame => ({
+  event: 'workspace.updated',
+  id: FRAME_ID,
+  data: { workspace_id: workspace },
+  trace_id: null,
+});
+
+/** The frame `workspace.transferred` that names the workspace `workspace`, which another member now owns. */
+export const workspaceTransferred = (workspace: string): Frame => ({
+  event: 'workspace.transferred',
+  id: FRAME_ID,
+  data: {
+    workspace_id: workspace,
+    owner_id: '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a',
+    previous_owner_id: USER,
+  },
+  trace_id: null,
+});
+
+/** The frame `user.updated` that names the session's user. */
+export const userUpdated: Frame = {
+  event: 'user.updated',
+  id: FRAME_ID,
+  data: { user_id: USER },
+  trace_id: null,
+};
+
+/**
+ * Draws `node` in what the start draws once it has read the capabilities and a session whose
+ * account owes no step, on `shell`, as the window's composition file draws the frame's areas, which
+ * ask the start for frames (STARTUP-030).
+ */
+export function drawInStart(shell: StandInShell, node: ReactNode): void {
+  startedOn(shell, [read()], [signedIn], node);
+}
 
 /** The answer of 200 to `GET /v1/workspaces` with `items`, on its last page. */
 export function workspacesRead(...items: WorkspaceItem[]): Success {

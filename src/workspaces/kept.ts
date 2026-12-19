@@ -19,11 +19,16 @@ export function keptWorkspace(): string | null {
 }
 
 /**
- * Whether `id` is the ID of the workspace that the device keeps: a UUID's letters are of no case,
- * so this reads them so, as the store keeps an ID as it was given (SHELL-073).
+ * Whether `one` and `other` are the ID of one workspace: a UUID's letters are of no case, so this
+ * reads them so, as the store keeps an ID as it was given (SHELL-073).
  */
+export function sameWorkspace(one: string, other: string): boolean {
+  return one.toLowerCase() === other.toLowerCase();
+}
+
+/** Whether `id` is the ID of the workspace that the device keeps, as {@link sameWorkspace} reads it. */
 export function isKept(id: string): boolean {
-  return held !== null && held.toLowerCase() === id.toLowerCase();
+  return held !== null && sameWorkspace(held, id);
 }
 
 /**
