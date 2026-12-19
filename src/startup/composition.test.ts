@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { ACME, accountRead, workspacesRead } from '../../tests/window/frame_reads';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   CODE,
@@ -28,6 +29,9 @@ import {
 } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 
+/** The name of the account's control of the window's frame, of the account of Olivia Owner. */
+const ACCOUNT_MENU = 'Olivia Owner, account menu';
+
 afterEach(removeStandInShell);
 
 test(
@@ -47,7 +51,7 @@ test(
 );
 
 test(
-  'startup_025_the_window_shows_no_sign_in_where_it_holds_the_session_that_the_api_answered',
+  'startup_025_the_window_shows_the_window_frame_where_the_session_owes_no_step',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), { kind: 'waits' });
@@ -57,8 +61,79 @@ test(
     await shell.sentTimes('session', 1);
     await act(async () => shell.answerSessionWaiting(signedIn));
 
+    expect(await screen.findByRole('button', { name: ACCOUNT_MENU })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
-    expect(screen.queryByRole('heading')).toBeNull();
+  },
+);
+
+test(
+  'startup_025_the_window_shows_no_window_frame_where_the_session_owes_a_step_whose_screen_doesnt_show',
+  IMPORT_BOUND,
+  async () => {
+    // The second session owes the proof and names no address, which the copy doesn't document, as
+    // the test of Verify your email below says.
+    for (const [session, given] of [
+      [owingTheProof.session, emailOff],
+      [{ ...owingTheProof.session, email_to_verify: null }, capabilities],
+      [owingTheTerms.session, capabilities],
+    ] as const) {
+      const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
+
+      await startTheWindow();
+      await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+      await act(async () => undefined);
+
+      expect(screen.queryByRole('button', { name: ACCOUNT_MENU })).toBeNull();
+      expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
+      expect(shell.requestsOf('GET /v1/workspaces')).toEqual([]);
+      removeStandInShell();
+    }
+  },
+);
+
+test(
+  'startup_032_the_window_shows_starting_until_the_reads_of_the_account_and_of_the_workspace_end_then_the_frame',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.replies('GET /v1/users/me', { kind: 'waits' });
+    shell.replies('GET /v1/workspaces', { kind: 'waits' });
+
+    await startTheWindow();
+    await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+    await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
+    await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
+
+    expect(screen.getByRole('status', { name: 'Starting' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: ACCOUNT_MENU })).toBeNull();
+    await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME)));
+    expect(await screen.findByRole('button', { name: ACCOUNT_MENU })).toBeDefined();
+    expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+  },
+);
+
+test(
+  'startup_032_where_a_read_of_the_frame_fails_the_panel_shows_and_try_again_sends_again_the_read_that_failed',
+  IMPORT_BOUND,
+  async () => {
+    for (const failed of ['GET /v1/users/me', 'GET /v1/workspaces'] as const) {
+      const shell = shellOfTheWindow(read(), signedIn);
+      shell.replies(failed, { kind: 'no_answer' }, { kind: 'waits' });
+
+      await startTheWindow();
+      await screen.findByRole('heading', { name: "Can't reach the server" });
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      expect(await screen.findByRole('status', { name: 'Starting' })).toBeDefined();
+      expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(failed === 'GET /v1/users/me' ? 2 : 1);
+      expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(failed === 'GET /v1/workspaces' ? 2 : 1);
+      await act(async () =>
+        shell.answerWaiting(failed, failed === 'GET /v1/users/me' ? accountRead : workspacesRead(ACME)),
+      );
+      expect(await screen.findByRole('button', { name: ACCOUNT_MENU })).toBeDefined();
+      removeStandInShell();
+    }
   },
 );
 
@@ -242,6 +317,26 @@ test(
     expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
     await userEvent.click(savedButton());
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+  },
+);
+
+test(
+  'startup_025_the_window_shows_the_window_frame_once_the_recovery_codes_moved_on_and_not_while_they_show',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), owingTheSetup, signedIn);
+    await codesShown(shell);
+
+    await act(() => shell.frame(opened(true)));
+    await shell.sentTimes('session', 2);
+    await act(async () => undefined);
+
+    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+    expect(screen.queryByRole('button', { name: ACCOUNT_MENU })).toBeNull();
+    expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
+    await userEvent.click(savedButton());
+    expect(await screen.findByRole('button', { name: ACCOUNT_MENU })).toBeDefined();
     expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
   },
 );

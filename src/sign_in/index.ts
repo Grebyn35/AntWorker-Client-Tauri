@@ -1,8 +1,9 @@
 // The `sign_in` area's part of the window: signing in with an email address and a password, and
 // with the second factor of an account that has an authenticator app, Verify your email, Set up
 // authenticator and Accept terms, each with its sign-out, but for Set up authenticator's recovery
-// codes, and Confirm it's you, the proof of who the person is that the API asks for before an
-// action, which the window's composition file gives the bridge.
+// codes, Confirm it's you, the proof of who the person is that the API asks for before an action,
+// which the window's composition file gives the bridge, and the sign-out that it gives the window's
+// frame.
 //
 // This is the area's index file (ARCH-10).
 
@@ -10,4 +11,5 @@ export { AcceptTerms } from './accept_terms';
 export { ConfirmItsYou, proveWhoYouAre } from './confirm_its_you';
 export { SetUpAuthenticator } from './set_up_authenticator';
 export { SignIn } from './sign_in';
+export { useSignOut } from './sign_out';
 export { VerifyEmail } from './verify_email';

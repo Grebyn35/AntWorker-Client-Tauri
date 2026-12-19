@@ -221,6 +221,24 @@ test('navigation_004_where_the_sidebar_is_given_no_page_the_first_page_that_it_i
   expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
+test('navigation_004_while_the_sidebar_holds_no_page_the_column_shows_the_page_given_in_its_place', () => {
+  windowFrameShell();
+  const noPage = <h1>No workspace</h1>;
+  const { redraw } = draw(windowFrameOf({ pages: pagesWith({ workspace: [] }), noPage }));
+
+  expect(openTitle()).toBe('No workspace');
+
+  redraw(windowFrameOf({ pages: pagesWith(), noPage }));
+  expect(openTitle()).toBe('Members');
+});
+
+test('navigation_004_where_the_sidebar_holds_no_page_and_is_given_none_in_its_place_the_column_is_empty', () => {
+  windowFrameShell();
+  draw(windowFrameOf({ pages: pagesWith({ workspace: [] }) }));
+
+  expect(screen.getByRole('main').textContent).toBe('');
+});
+
 /** Opens the Account sidebar from the account menu. */
 async function toAccount(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
@@ -344,4 +362,18 @@ test('navigation_009_the_sections_fade_in_as_the_sidebar_changes_to_account_and_
   redraw(windowFrame(pagesWith({ own: [PROJECTS], everyWorkspace: [ALL_WORKSPACES] })));
 
   expect(fades(named('Every workspace'))).toBe(false);
+});
+
+test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_any_more_the_account_sidebar_goes_back', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrame());
+  await toAccount();
+  await screen.findByRole('complementary', { name: 'Account sidebar' });
+
+  redraw(windowFrameOf({ pages: pagesWith(), workspaceName: null }));
+
+  await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull());
+  expect(openTitle()).toBe('Members');
+  expect(screen.getByRole('navigation', { name: 'This workspace' }).className).toContain('motion-fade-in');
+  await waitFor(() => expect(document.activeElement).toBe(entry('Members')));
 });

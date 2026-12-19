@@ -1,0 +1,9 @@
+// The `workspaces` area's part of the window: the workspace that is open, which the window's frame
+// shows in the workspace's control at the top of its sidebar, and No workspace, which its column
+// shows where the person is in none.
+//
+// This is the area's index file (ARCH-10).
+
+export { WorkspaceControl } from './control';
+export { NoWorkspace } from './no_workspace';
+export { HeldWorkspace, type OpenRead, useOpenWorkspace } from './open';

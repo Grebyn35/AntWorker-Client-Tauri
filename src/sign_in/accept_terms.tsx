@@ -8,7 +8,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Link, Skeleton } from '../components';
 import type { UserTerms } from '../contract';
-import { FailureNote, openTerms, type SendFailure, send, toastFailed, toastFailure } from '../shell';
+import {
+  FailureNote,
+  openTerms,
+  type SendFailure,
+  send,
+  toastFailed,
+  toastFailure,
+  useWait,
+  WaitLine,
+} from '../shell';
 import {
   useCapabilities,
   useFrames,
@@ -16,7 +25,7 @@ import {
   useReadCapabilitiesAgain,
   useReadSessionAgain,
 } from '../startup';
-import { Panel, useOnceShown, useWait, WaitLine } from './panel';
+import { Panel, useOnceShown } from './panel';
 import { signOut } from './sign_out';
 import { say } from './words';
 
@@ -74,7 +83,9 @@ export function AcceptTerms() {
             >
               {say.acceptAndContinue}
             </Button>
-            {terms.acceptUntil === null ? null : <WaitLine until={terms.acceptUntil} />}
+            {terms.acceptUntil === null ? null : (
+              <WaitLine until={terms.acceptUntil} words={say.tooManyTries} />
+            )}
           </div>
         </>
       ) : null}

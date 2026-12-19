@@ -1,5 +1,5 @@
-// The plain line that says an update is ready, which the window shows while its composition file
-// draws no frame (UI-02). Its words are the board's, `Desk-04-Update.dc.html`.
+// The plain line that says an update is ready, which the window shows under the screens before the
+// app (SHELL-015), as plain elements (UI-02). Its words are the board's, `Desk-04-Update.dc.html`.
 
 import './update_line.css';
 import { onUpdateReady, type ReadyUpdate, restartToUpdate, updateStatus } from './bridge';

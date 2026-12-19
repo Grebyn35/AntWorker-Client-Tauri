@@ -4,8 +4,8 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, FieldError, InputGroup, Label, TextField } from '../components';
 import type { Session } from '../contract';
-import { type SendFailure, send, toastFailure } from '../shell';
-import { Panel, useWait, WaitLine } from './panel';
+import { type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
+import { Panel } from './panel';
 import { PasswordField } from './password_field';
 import { say } from './words';
 
@@ -155,7 +155,7 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
           <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>
             {working ? say.signingIn : say.signIn}
           </Button>
-          {until === null ? null : <WaitLine until={until} />}
+          {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
     </Panel>

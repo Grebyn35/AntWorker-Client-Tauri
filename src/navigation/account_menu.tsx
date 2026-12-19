@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Icons, Popover, SegmentedControl, Sidebar, Tooltip } from '../components';
-import { type Theme, version, write } from '../shell';
+import { type SendFailure, type Theme, useWait, version, WaitLine, write } from '../shell';
 import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
@@ -39,17 +39,18 @@ export interface AccountMenuProps {
   readonly account: Account;
   /** Whether the sidebar is folded to its rail, where the control carries a tooltip of the name. */
   readonly folded: boolean;
-  /** Opens the Account sidebar. */
-  readonly onAccount: () => void;
-  /** Signs the person out, and settles once the sign-out has ended. */
-  readonly signOut: () => Promise<void>;
+  /** Opens the Account sidebar, where the menu offers `Account`: it offers none where this is not given. */
+  readonly onAccount?: () => void;
+  /** Signs the person out, and settles once the sign-out has ended, with its failure where `Sign out` waits after it, and otherwise with `null`. */
+  readonly signOut: () => Promise<SendFailure | null>;
   /** Whether an action stands beside the control, which then shows no three dots, to make room. */
   readonly beside: boolean;
 }
 
 /**
  * The account's control, named `<name>, account menu`, which opens the account menu, a popover
- * whose focus starts on `Account`: `Account` closes it and opens the Account sidebar, the theme
+ * whose focus starts on its first row, `Account` where it is given `onAccount`, or else the theme
+ * that the window holds: `Account` closes it and opens the Account sidebar, the theme
  * shows the theme that the person chooses, which the window holds and asks the shell to keep
  * (NAVIGATION-007, SHELL-074), `Sign out` is
  * working until the sign-out that it asks for has ended, and the version that runs is the last
@@ -60,6 +61,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => heldChoices().theme);
   const [signingOut, setSigningOut] = useState(false);
+  const [waitsUntil, waitOn] = useWait();
   const [running, setRunning] = useState<string | null>(null);
   useEffect(() => {
     let drawn = true;
@@ -83,8 +85,15 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
   };
   const out = (): void => {
     setSigningOut(true);
-    const ended = (): void => setSigningOut(false);
-    signOut().then(ended, ended);
+    signOut().then(
+      (failure) => {
+        setSigningOut(false);
+        if (failure !== null) {
+          waitOn(failure);
+        }
+      },
+      () => setSigningOut(false),
+    );
   };
   return (
     <Popover isOpen={open} onOpenChange={setOpen}>
@@ -101,20 +110,24 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
             <span className="type-meta text-ink-2">{account.email}</span>
           </div>
           <div className="mx-2 border-line border-t" aria-hidden={true} />
-          <Button
-            variant="quiet"
-            size="sm"
-            className={ROW}
-            autoFocus={true}
-            onPress={() => {
-              setOpen(false);
-              onAccount();
-            }}
-          >
-            <Icons.UserCircle width={15} height={15} />
-            {say.account}
-          </Button>
-          <div className="mx-2 border-line border-t" aria-hidden={true} />
+          {onAccount === undefined ? null : (
+            <>
+              <Button
+                variant="quiet"
+                size="sm"
+                className={ROW}
+                autoFocus={true}
+                onPress={() => {
+                  setOpen(false);
+                  onAccount();
+                }}
+              >
+                <Icons.UserCircle width={15} height={15} />
+                {say.account}
+              </Button>
+              <div className="mx-2 border-line border-t" aria-hidden={true} />
+            </>
+          )}
           <fieldset aria-label={say.theme} className="m-0 flex min-w-0 flex-col gap-2 border-0 px-2 py-1.5">
             <span className="type-ui flex items-center gap-2 text-ink">
               <Icons.HalfMoon width={15} height={15} />
@@ -124,14 +137,27 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
               options={THEMES.map(([, words]) => words)}
               value={wordsOf(theme)}
               onChange={choose}
+              autoFocus={onAccount === undefined}
               className="w-full"
             />
           </fieldset>
           <div className="mx-2 border-line border-t" aria-hidden={true} />
-          <Button variant="quiet" size="sm" className={ROW} isPending={signingOut} onPress={out}>
+          <Button
+            variant="quiet"
+            size="sm"
+            className={ROW}
+            isPending={signingOut}
+            isDisabled={waitsUntil !== null}
+            onPress={out}
+          >
             {signingOut ? null : <Icons.LogOut width={15} height={15} />}
             {say.signOut}
           </Button>
+          {waitsUntil === null ? null : (
+            <div className="px-2">
+              <WaitLine until={waitsUntil} words={say.tooManyTries} />
+            </div>
+          )}
           {running === null ? null : (
             <>
               <div className="mx-2 border-line border-t" aria-hidden={true} />

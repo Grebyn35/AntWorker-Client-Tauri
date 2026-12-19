@@ -14,9 +14,16 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Button, Icons, InputOTP, Label, Link, Modal } from '../components';
-import { FailureLine, type LineFailure, type SendFailure, send, toastFailure } from '../shell';
+import {
+  FailureLine,
+  type LineFailure,
+  type SendFailure,
+  send,
+  toastFailure,
+  useWait,
+  WaitLine,
+} from '../shell';
 import { useHoldSession, useSession } from '../startup';
-import { useWait, WaitLine } from './panel';
 import { PasswordField } from './password_field';
 import { RecoveryCodeField } from './recovery_code_field';
 import { say } from './words';

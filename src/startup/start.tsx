@@ -3,11 +3,10 @@
 // both.
 
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
-import { Button, Spinner } from '../components';
 import type { Capabilities, Frame, Session } from '../contract';
 import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
 import { type Read, type ReadAgainEnd, Reads } from './reads';
-import { say } from './words';
+import { Starting, Unreachable } from './start_screen';
 
 /** The capabilities that the start read, which a read again changes (ARCH-13). */
 const HeldCapabilities = createContext<Capabilities | null>(null);
@@ -182,28 +181,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
 
   switch (read.kind) {
     case 'reading':
-      return (
-        <div className="flex flex-1 items-center justify-center bg-canvas">
-          <Spinner size="lg" aria-label={say.starting} />
-        </div>
-      );
+      return <Starting />;
     case 'failed':
-      return (
-        <div className="flex flex-1 items-center justify-center bg-canvas px-4 py-8">
-          <div className="flex w-[400px] flex-col gap-5 rounded-window bg-surface p-8 shadow-card">
-            {/* The panel takes the spinner's place by itself (UI-10). */}
-            <div role="alert" className="flex flex-col gap-5">
-              <h1 className="type-title">{say.unreachable}</h1>
-              <p className="type-body text-ink-2">{say.checkConnection}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button variant="primary" onPress={() => reads.tryAgain()}>
-                {say.tryAgain}
-              </Button>
-            </div>
-          </div>
-        </div>
-      );
+      return <Unreachable tryAgain={() => reads.tryAgain()} />;
     case 'read':
       return (
         <HeldCapabilities value={read.capabilities}>

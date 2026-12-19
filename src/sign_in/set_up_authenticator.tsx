@@ -8,11 +8,11 @@
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Button, Label, Link, QrCode, Skeleton } from '../components';
 import type { SetupResponse } from '../contract';
-import { CopyButton, FailureNote, type SendFailure, send, toastFailure } from '../shell';
+import { CopyButton, FailureNote, type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
 import { useHoldSession } from '../startup';
 import { CodeBoxes } from './code_boxes';
 import { useNoCopy } from './no_copy';
-import { Panel, useOnceShown, useWait, WaitLine } from './panel';
+import { Panel, useOnceShown } from './panel';
 import { RecoveryCodes } from './recovery_codes';
 import { signOut } from './sign_out';
 import { say } from './words';
@@ -298,7 +298,7 @@ function StartAgain({
         >
           {say.startAgain}
         </Button>
-        {setup.startUntil === null ? null : <WaitLine until={setup.startUntil} />}
+        {setup.startUntil === null ? null : <WaitLine until={setup.startUntil} words={say.tooManyTries} />}
       </div>
     </>
   );
@@ -353,7 +353,9 @@ function Scanning({ setup, answered }: { readonly setup: SetupState; readonly an
           >
             {say.turnOn}
           </Button>
-          {setup.turnOnUntil === null ? null : <WaitLine until={setup.turnOnUntil} />}
+          {setup.turnOnUntil === null ? null : (
+            <WaitLine until={setup.turnOnUntil} words={say.tooManyTries} />
+          )}
         </div>
       </form>
     </>

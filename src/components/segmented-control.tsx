@@ -1,7 +1,7 @@
 // The segmented control: Beautiful UI's, from its commit `44a274e`, with the keys ← and → of
 // `Desk-02-Keyboard.dc.html` (ADR-0028).
 
-import type { KeyboardEvent } from 'react';
+import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { cn } from './cn';
 
 /** What a segmented control takes: its options, the one chosen, what it calls, and its classes. */
@@ -12,6 +12,8 @@ export interface SegmentedControlProps<T extends string = string> {
   readonly onChange: (value: T) => void;
   /** Classes that the control's own give way to where they set the same property (`cn`). */
   readonly className?: string;
+  /** Whether the chosen option takes focus as the control is drawn: it doesn't where this is not given. */
+  readonly autoFocus?: boolean;
 }
 
 /** How many options `key` moves by: → to the next, ← to the one before, and any other key none. */
@@ -29,8 +31,17 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   className,
+  autoFocus = false,
 }: SegmentedControlProps<T>) {
   const index = options.indexOf(value);
+  // The chosen option takes focus once, as the control is drawn, where `autoFocus` asks for it.
+  const chosen = useRef<HTMLButtonElement>(null);
+  const focuses = useRef(autoFocus);
+  useEffect(() => {
+    if (focuses.current) {
+      chosen.current?.focus();
+    }
+  }, []);
   const move = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = stepOf(event.key);
     const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -73,6 +84,7 @@ export function SegmentedControl<T extends string>({
           type="button"
           role="tab"
           aria-selected={option === value}
+          ref={option === value ? chosen : undefined}
           onClick={() => onChange(option)}
           className={cn(
             'relative z-10 rounded-full px-3 text-[13px] font-medium transition-colors duration-150',

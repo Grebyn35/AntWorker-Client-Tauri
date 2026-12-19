@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
+import type { SendFailure } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 
@@ -32,31 +33,39 @@ export interface WindowFrameOf {
   /** The pages, {@link THE_PAGES} where none are given. */
   readonly pages?: Pages;
   /** The sign-out, one that settles at once where none is given. */
-  readonly signOut?: () => Promise<void>;
+  readonly signOut?: () => Promise<SendFailure | null>;
   /** The action beside the account's control, none where none is given. */
   readonly action?: ReactNode;
+  /** The open workspace's name, `Acme` where none is given, or `null` for no workspace. */
+  readonly workspaceName?: string | null;
+  /** The page of the column where the sidebar is given no page, none where none is given. */
+  readonly noPage?: ReactNode;
 }
 
 /**
- * What the window's frame of the workspace Acme and the account of Olivia Owner is drawn with, with the
- * pages, the sign-out and the action that the test gives.
+ * What the window's frame of the workspace Acme, or of the name that the test gives, and the account
+ * of Olivia Owner is drawn with, with the pages, the sign-out, the action and the page of no page
+ * that the test gives.
  */
 export function windowFrameProps({
   pages = THE_PAGES,
-  signOut = () => Promise.resolve(),
+  signOut = () => Promise.resolve(null),
   action,
+  workspaceName = 'Acme',
+  noPage,
 }: WindowFrameOf = {}): WindowFrameProps {
   return {
     pages,
     workspace: <Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />,
-    workspaceName: 'Acme',
+    workspaceName,
     account: { name: 'Olivia Owner', email: 'owner@example.com' },
     signOut,
     ...(action === undefined ? {} : { action }),
+    ...(noPage === undefined ? {} : { noPage }),
   };
 }
 
-/** The window's frame of the workspace Acme and the account of Olivia Owner, with what `of` gives. */
+/** The window's frame of the workspace Acme, or of the name that `of` gives, and the account of Olivia Owner, with what `of` gives. */
 export function windowFrameOf(of: WindowFrameOf = {}) {
   return <WindowFrame {...windowFrameProps(of)} />;
 }

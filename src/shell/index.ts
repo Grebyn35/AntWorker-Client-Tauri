@@ -8,8 +8,9 @@
 // UI-05 gives a toast, the line of a failure in a dialog, the button that copies a value, and the
 // note of what a screen couldn't read; what the shell holds and tells the window of by a message, as
 // the window's code reads it; the update that is ready, the restart that installs it, with the
-// toast where that fails, and the plain line that says an update is ready; where a right-click
-// shows a menu; and the keys of the window's zoom.
+// toast where that fails, and the plain line that says an update is ready; the wait of a button
+// after a refusal of `request.rate_limited`, with its line; where a right-click shows a menu; and the
+// keys of the window's zoom.
 //
 // This is the area's index file (ARCH-10).
 
@@ -42,6 +43,7 @@ export { Toasts, toastDone, toastFailed, toastFailure } from './toasts';
 export { type Told, useToldOrAsked } from './told';
 export { installUpdate, useReadyUpdate } from './update';
 export { showUpdateLine } from './update_line';
+export { asksToWait, useWait, WaitLine } from './wait';
 
 /**
  * Starts the area in `page`: an error that nothing caught is a line of the log from here on, a

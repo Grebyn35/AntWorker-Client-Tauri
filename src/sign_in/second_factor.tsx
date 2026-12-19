@@ -5,8 +5,8 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, InputOTP, Link } from '../components';
 import type { Session } from '../contract';
-import { type SendFailure, send, toastFailure } from '../shell';
-import { Panel, useWait, WaitLine } from './panel';
+import { type SendFailure, send, toastFailure, useWait, WaitLine } from '../shell';
+import { Panel } from './panel';
 import { RecoveryCodeField } from './recovery_code_field';
 import { say } from './words';
 
@@ -143,7 +143,7 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
           <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>
             {say.verify}
           </Button>
-          {until === null ? null : <WaitLine until={until} />}
+          {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}
         </div>
       </form>
       <div className="flex flex-col items-start gap-2">

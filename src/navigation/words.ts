@@ -20,6 +20,7 @@ export const say = words({
     light: 'Light',
     dark: 'Dark',
     signOut: 'Sign out',
+    tooManyTries: (until: string) => `Too many tries. You can try again ${until}.`,
     version: (version: string) => `Version ${version}`,
     updateReady: 'Update ready',
     restart: 'Restart',

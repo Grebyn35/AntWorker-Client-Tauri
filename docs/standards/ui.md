@@ -10,7 +10,7 @@ Outside `src/components/`, no code gives a color, a typeface, a type size, a wei
 - Check: `review`.
 
 ### UI-02 A screen is built from the components
-A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements. The plain line that says an update is ready, which the window shows on every screen while its composition file draws no frame, is plain elements too.
+A screen draws a control, a table, a tab, a menu, a popover, a dialog, a toast, a loading bar and a tooltip with the component for it, and writes no markup of its own in a component's place. Its layout, which is the page's column, its title row, its sections, and the panel before the app, is plain elements. The plain line that says an update is ready, which the window shows under the screens before the app (SHELL-015), is plain elements too.
 - Why: nothing is built twice, and what a product changes in a component changes on every screen (ADR-0003, `Desk-03-Built-from.dc.html`).
 - Check: `review`.
 

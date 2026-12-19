@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import { expectAccessible, expectRightUnder, moveClock, tabTo, tooltip } from '../../tests/window/page';
+import { REFUSED } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import {
   startWindowFrameTest,
@@ -11,6 +12,7 @@ import {
   windowFrameOf,
   windowFrameShell,
 } from '../../tests/window/window_frame';
+import type { SendFailure } from '../shell';
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
@@ -86,6 +88,25 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   await focusComesBack();
   expect(accountControl().getAttribute('aria-expanded')).toBe('false');
   expect(shell.inputsOf('version')).toHaveLength(1);
+});
+
+test('navigation_006_without_an_account_page_or_a_workspace_s_name_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
+  for (const of of [{ pages: { ...THE_PAGES, account: [] } }, { workspaceName: null }]) {
+    windowFrameShell();
+    showChosen(window, { theme: 'dark', sidebar_folded: false });
+    const { root } = draw(windowFrameOf(of));
+
+    const menu = await openMenu();
+
+    expect(within(menu).queryByRole('button', { name: 'Account' })).toBeNull();
+    const dark = within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('tab', {
+      name: 'Dark',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(dark));
+    expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
+    await expectAccessible(root.ownerDocument.body);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {
@@ -199,7 +220,12 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
 test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended', async () => {
   windowFrameShell();
   let ended: () => void = () => undefined;
-  const signOut = vi.fn(() => new Promise<void>((settled) => (ended = settled)));
+  const signOut = vi.fn(
+    () =>
+      new Promise<SendFailure | null>((settled) => {
+        ended = () => settled(null);
+      }),
+  );
   draw(windowFrameOf({ signOut }));
   const menu = await openMenu();
   const button = within(menu).getByRole('button', { name: 'Sign out' });
@@ -218,7 +244,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
 test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async () => {
   windowFrameShell();
   let failed: (why: unknown) => void = () => undefined;
-  const signOut = vi.fn(() => new Promise<void>((_, rejected) => (failed = rejected)));
+  const signOut = vi.fn(() => new Promise<SendFailure | null>((_, rejected) => (failed = rejected)));
   draw(windowFrameOf({ signOut }));
   const button = within(await openMenu()).getByRole('button', { name: 'Sign out' });
 
@@ -227,6 +253,63 @@ test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async (
   await act(async () => failed(new Error('not signed out')));
 
   expectWorking(button, false);
+});
+
+test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_then_with_its_line_under_it', async () => {
+  windowFrameShell();
+  const rateLimited: SendFailure = {
+    ...REFUSED,
+    status: 429,
+    code: 'request.rate_limited',
+    retry_after: 720,
+  };
+  let settle: (failure: SendFailure | null) => void = () => undefined;
+  const signOut = vi.fn(
+    () =>
+      new Promise<SendFailure | null>((settled) => {
+        settle = settled;
+      }),
+  );
+  const { root } = draw(windowFrameOf({ signOut }));
+  const button = within(await openMenu()).getByRole('button', { name: 'Sign out' });
+  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+  await person.click(button);
+  await act(async () => settle(rateLimited));
+
+  const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
+  expectRightUnder(line, button);
+  expect(button.hasAttribute('disabled')).toBe(true);
+  await expectAccessible(root.ownerDocument.body);
+  moveClock(719_999);
+  await person.keyboard('{Enter}');
+  expect(signOut).toHaveBeenCalledTimes(1);
+
+  moveClock(1);
+  expect(screen.queryByText(/Too many tries/)).toBeNull();
+  await person.click(button);
+  expect(signOut).toHaveBeenCalledTimes(2);
+  // The menu closes on the real clock, so that React Aria gives focus back before the next test.
+  vi.useRealTimers();
+  await act(async () => settle(null));
+  await userEvent.keyboard('{Escape}');
+  await focusComesBack();
+});
+
+test('navigation_008_a_sign_out_that_ends_with_null_leaves_sign_out_waiting_for_nothing', async () => {
+  windowFrameShell();
+  const signOut = vi.fn(() => Promise.resolve<SendFailure | null>(null));
+  draw(windowFrameOf({ signOut }));
+  const button = within(await openMenu()).getByRole('button', { name: 'Sign out' });
+
+  await userEvent.click(button);
+  await waitFor(() => expectWorking(button, false));
+
+  expect(screen.queryByText(/Too many tries/)).toBeNull();
+  await userEvent.click(button);
+  expect(signOut).toHaveBeenCalledTimes(2);
 });
 
 test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolded_with_focus_back_on_the_control', async () => {
