@@ -108,6 +108,13 @@ impl Reply {
         }
     }
 
+    /// An answer of `status` whose body is `body`, of the media type `media`, whose schema the copy
+    /// must document for the operation as bytes, of the `format` `binary`, such as a picture.
+    #[must_use]
+    pub fn bytes(status: u16, media: &str, body: Vec<u8>) -> Self {
+        Self::of(status, media, body)
+    }
+
     /// An answer of `status` whose body is `body`, of the media type `media`, which the copy need
     /// not document: only a test of one of TEST-04's exceptions gives one, and says so.
     #[must_use]
@@ -282,8 +289,19 @@ impl StandInApi {
     /// Panics where the system gives no loopback port.
     #[must_use]
     pub fn start() -> Self {
+        Self::start_on(0)
+    }
+
+    /// Starts a stand-in on `port`, as [`StandInApi::start`] does, where a build's settings name
+    /// that port as the API's.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the port is taken.
+    #[must_use]
+    pub fn start_on(port: u16) -> Self {
         let listener =
-            TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port is free");
+            TcpListener::bind((Ipv4Addr::LOCALHOST, port)).expect("a loopback port is free");
         let address = listener
             .local_addr()
             .expect("a bound listener has an address");

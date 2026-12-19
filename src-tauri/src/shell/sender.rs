@@ -12,6 +12,7 @@ mod device_tokens;
 mod exchange;
 mod held;
 mod installation;
+mod picture;
 mod session;
 mod store;
 mod stream;
@@ -46,6 +47,7 @@ use crate::contract::requests::{AnswerBody, OperationRequest};
 use crate::contract::schemas::DeviceId;
 
 pub use answer::Refusal;
+pub use picture::PicturePath;
 pub use session::{Ending, TimeLeft};
 pub use stream::{Next, Stream};
 

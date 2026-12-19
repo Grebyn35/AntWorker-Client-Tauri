@@ -42,6 +42,7 @@ export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
 export { write } from './logger';
+export { usePicture } from './pictures';
 export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { type Told, useToldOrAsked } from './told';
 export { HeldUpdate, installUpdate, type Update, useUpdate } from './update';

@@ -10,6 +10,7 @@ mod device;
 mod device_store;
 mod ended;
 mod lines;
+mod pictures;
 mod requests;
 mod session;
 mod stream;
@@ -25,6 +26,9 @@ pub use device::{
 };
 pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
 pub use lines::{lines_so_far, log_so_far};
+pub use pictures::{
+    AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_at, picture_of,
+};
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
     REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,

@@ -4,14 +4,18 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Icons, Popover, SegmentedControl, Sidebar, Tooltip } from '../components';
-import { type SendFailure, type Theme, useWait, version, WaitLine, write } from '../shell';
+import { type SendFailure, type Theme, usePicture, useWait, version, WaitLine, write } from '../shell';
 import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
-/** The person whose account the window's frame shows: their name and their email address. */
+/**
+ * The person whose account the window's frame shows: their name, their email address, and the path
+ * of their picture, as an answer gives it in `avatar_url`, where they have one.
+ */
 export interface Account {
   readonly name: string;
   readonly email: string;
+  readonly picture?: string;
 }
 
 /** The themes that the menu offers, in its order, each with its words. */
@@ -48,7 +52,9 @@ export interface AccountMenuProps {
 }
 
 /**
- * The account's control, named `<name>, account menu`, which opens the account menu, a popover
+ * The account's control, named `<name>, account menu`, which shows the person's picture once the
+ * window holds it (SHELL-088), and their initials until then and where they have none, and which
+ * opens the account menu, a popover
  * whose focus starts on its first row, `Account` where it is given `onAccount`, or else the theme
  * that the window holds: `Account` closes it and opens the Account sidebar, the theme
  * shows the theme that the person chooses, which the window holds and asks the shell to keep
@@ -78,6 +84,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
     };
   }, []);
   const name = say.accountMenu(account.name);
+  const picture = usePicture(account.picture);
   const choose = (words: string): void => {
     const chosen = themeOf(words);
     setTheme(chosen);
@@ -99,7 +106,11 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
     <Popover isOpen={open} onOpenChange={setOpen}>
       <Tooltip isDisabled={!folded}>
         <Popover.Trigger className="sidebar__account" aria-label={name} aria-haspopup="dialog">
-          <Sidebar.AccountLabel name={account.name} chevron={!beside} />
+          <Sidebar.AccountLabel
+            name={account.name}
+            chevron={!beside}
+            {...(picture === undefined ? {} : { src: picture })}
+          />
         </Popover.Trigger>
         <Tooltip.Content placement="right">{account.name}</Tooltip.Content>
       </Tooltip>

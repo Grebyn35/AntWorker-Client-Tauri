@@ -1,6 +1,7 @@
 //! The `shell` area's part of the shell: the window with its limits and its zoom, the log, the
 //! updates, the device's region and name, the system's clipboard, the pages elsewhere, which are
-//! the deployment's terms of service that the system's opener opens, the system's store of secrets,
+//! the deployment's terms of service that the system's opener opens, the pictures that the screens
+//! show, which the window asks for by their paths, the system's store of secrets,
 //! the device store, which keeps the installation's ID, what the person chose on this device and
 //! the zoom of the window, the sender of the requests to the API, with the time that the session's
 //! access token has left, the trait of the answers to the general refusals that the sender asks for
@@ -20,6 +21,7 @@ mod log;
 #[cfg(target_os = "linux")]
 mod machine_info;
 mod pages;
+mod pictures;
 mod region;
 mod secrets;
 mod sender;
@@ -204,6 +206,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             device_store::chosen,
             window_line::log,
             pages::open_terms,
+            pictures::picture,
             region::region,
             sender::send,
             update::restart_to_update,

@@ -12,6 +12,7 @@
     "shell:allow-chosen",
     "shell:allow-log",
     "shell:allow-open-terms",
+    "shell:allow-picture",
     "shell:allow-region",
     "shell:allow-send",
     "shell:allow-restart-to-update",

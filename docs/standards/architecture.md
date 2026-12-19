@@ -20,7 +20,7 @@ One module of the shell, the sender, in `src-tauri/src/shell/`, sends every requ
 - Check: `review`.
 
 ### ARCH-04 A request names an operation of the copy of the contract
-The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, and the sender sends no request to the API that is not an operation of the copy. A task makes those types from the copy, into the directory `contract/` of each half, and a run of CI fails where that directory holds other than what the task makes of the copy.
+The window asks for a request by naming an operation of the copy of the contract, with parameters and a body in types that are made from the copy, but for a picture, which it asks for by the path that an answer gave it, and which the shell reads as the path of an operation of the copy (SHELL-086). The sender sends no request to the API that is not an operation of the copy. A task makes those types from the copy, into the directory `contract/` of each half, and a run of CI fails where that directory holds other than what the task makes of the copy.
 - Why: the client uses what the copy documents, and nothing else of an API (ADR-0002), and a screen that uses a field that the copy lacks fails its type check, also the day after the copy changed.
 - Check: `ci: check-repository`, for the directories of the types, as far as `xtask/src/types.rs` says what it reads, and `review`.
 

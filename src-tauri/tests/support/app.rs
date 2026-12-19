@@ -21,7 +21,7 @@ use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
 /// The address that the window's own page has on this system, which is where Tauri takes a
 /// command from as the window's.
-const WINDOW_ADDRESS: &str = if cfg!(windows) {
+pub(super) const WINDOW_ADDRESS: &str = if cfg!(windows) {
     "http://tauri.localhost"
 } else {
     "tauri://localhost"

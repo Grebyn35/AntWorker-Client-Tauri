@@ -342,7 +342,7 @@ export function heroUiNames(): Plugin {
 
 /**
  * Fails the window's build where a stylesheet of its bundle holds the text `data:`, in any case:
- * the content policy's `img-src` and `font-src` are `'self'` (SEC-03), which refuse a `data:` URL,
+ * the content policy's `img-src`, of `'self'` and `blob:`, and its `font-src`, of `'self'` (SEC-03), refuse a `data:` URL,
  * which a stylesheet can name in `url()` and in `image-set()` alike. A stylesheet of the window holds the text nowhere else.
  */
 function ownFilesOnly(): Plugin {

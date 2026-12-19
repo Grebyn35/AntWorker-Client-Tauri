@@ -42,12 +42,14 @@ export interface WindowFrameOf {
   readonly workspaceKey?: string | null;
   /** The page of the column where the sidebar is given no page, none where none is given. */
   readonly noPage?: ReactNode;
+  /** The path of the account's picture, none where none is given. */
+  readonly picture?: string;
 }
 
 /**
  * What the window's frame of the workspace Acme, or of the name that the test gives, and the account
- * of Olivia Owner is drawn with, with the pages, the sign-out, the action and the page of no page
- * that the test gives.
+ * of Olivia Owner is drawn with, with the pages, the sign-out, the action, the page of no page and
+ * the path of the account's picture that the test gives.
  */
 export function windowFrameProps({
   pages = THE_PAGES,
@@ -56,13 +58,18 @@ export function windowFrameProps({
   workspaceName = 'Acme',
   workspaceKey = workspaceName === null ? null : 'acme',
   noPage,
+  picture,
 }: WindowFrameOf = {}): WindowFrameProps {
   return {
     pages,
     workspace: () => <Sidebar.Workspace name="Acme" aria-label="Acme, switch workspace" />,
     workspaceKey,
     workspaceName,
-    account: { name: 'Olivia Owner', email: 'owner@example.com' },
+    account: {
+      name: 'Olivia Owner',
+      email: 'owner@example.com',
+      ...(picture === undefined ? {} : { picture }),
+    },
     signOut,
     ...(action === undefined ? {} : { action }),
     ...(noPage === undefined ? {} : { noPage }),

@@ -33,6 +33,7 @@ The window knows the API as the operations of the copy of the contract, and the 
 - **The shell parses each answer whose body is JSON, and each frame,** into a type that is made from the copy of the contract, before any code reads it, and the window gets the parsed value (SEC-09, ADR-0026). A task makes those types, into the directory `contract/` of each half (ARCH-04).
 - **A request ends for the window as an answer or as a failure** (ARCH-05), and the window's code decides by the failure's kind and a refusal's code (ARCH-06).
 - **What the copy of the contract doesn't hold** is passed over as ARCH-07 says.
+- **A picture that an answer names by its path,** such as a person's `avatar_url`, the window asks for by that path, through the command `picture`, which gives it the picture's bytes, and the window shows them at the address of a `Blob` while a part shows the picture (ADR-0057).
 - **No code reads the headers `RateLimit`, `RateLimit-Policy`, `Cache-Control`, `Location` and `Content-Location`** that the contract documents on answers, and no request carries `If-None-Match`. A request carries a `traceparent` where SHELL-056 says (ADR-0036). The window holds what it read for as long as ARCH-13 says, and the app keeps on the device only what SEC-19 lists of what the API gave.
 
 Some general refusals are answered by the shell, or by one area, before the code that sent the request learns of them (UI-06).
@@ -180,7 +181,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The bridge | `src/shell/` | `shell` |
 | What a shell test stands in for of the system, and the shell's reads of the clock and its waits | `Device`, in `src-tauri/src/shell/` | None: CODE-20 and TEST-03 hold it |
 | The value of a lock that a thread held when it panicked | `Held`, in `src-tauri/src/shell/` | None: CODE-14 holds it |
-| The pictures that the screens show, such as an avatar | `src/shell/`, which holds each picture that a screen shows, from the bytes that the shell fetched by the picture's operation, for as long as ARCH-13 says | `shell` |
+| The pictures that the screens show, such as an avatar | `src-tauri/src/shell/`, whose command `picture` fetches a picture's bytes through the sender, by the path that an answer gave the window, and `src/shell/`, which holds each picture that a screen shows, from those bytes, while a part that shows it is drawn (ADR-0057) | `shell` |
 | The toasts, the line of a failure in a dialog, and the note of what couldn't be read | `src/shell/`, through which an area shows a toast, in the place that `components` gives the toasts, draws the line in its dialog, and draws the note in the place of what it couldn't read | `shell` for how a toast, the line and the note are shown and for the toast that says there is no connection, and the area whose action or news a toast or a line is, or what a note stands in the place of, for its words (UI-05, UI-08) |
 | The column and the panel of the screens before the app, with the line under them that says an update is ready | `src/shell/`, `BeforeTheApp` and `Panel`, in which `sign_in`'s screens before the app and `startup`'s start-up screen stand (ADR-0052) | `shell` |
 | The types that are made from the copy of the contract | `src/contract/` and `src-tauri/src/contract/` | None: ARCH-04 holds them |

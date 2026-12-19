@@ -83,7 +83,11 @@ function Drawn({
     workspace: (folded: boolean) => createElement(WorkspaceControl, { open, folded, onOpen: choose }),
     workspaceKey: open?.id ?? null,
     workspaceName: open?.name ?? null,
-    account: { name: account.name, email: account.email },
+    account: {
+      name: account.name,
+      email: account.email,
+      ...(account.avatar_url === undefined ? {} : { picture: account.avatar_url }),
+    },
     signOut,
     ...(open === null ? { noPage: createElement(NoWorkspace, { went }) } : {}),
   });

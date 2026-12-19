@@ -27,7 +27,7 @@ fn right() -> Value {
             "default-src": "'none'",
             "script-src": "'self'",
             "style-src": "'self'",
-            "img-src": "'self'",
+            "img-src": "'self' blob:",
             "connect-src": "ipc: http://ipc.localhost",
         } } },
         "plugins": { "updater": {
@@ -220,6 +220,7 @@ fn sec_03_a_policy_that_names_a_scheme_or_a_host_without_its_scheme_fails() {
         ("img-src", "'self' https:"),
         ("connect-src", "ipc: http://ipc.localhost example.com"),
         ("font-src", "'self' data:"),
+        ("img-src", "'self' blob: data:"),
         ("style-src", "'SELF'"),
     ] {
         let failures = failures_with(|settings| {
@@ -227,6 +228,29 @@ fn sec_03_a_policy_that_names_a_scheme_or_a_host_without_its_scheme_fails() {
         });
 
         assert_eq!(failures.len(), 1, "{directive} {sources}: {failures:?}");
+    }
+}
+
+#[test]
+fn sec_03_a_policy_that_names_blob_outside_img_src_fails() {
+    for directive in [
+        "script-src",
+        "style-src",
+        "font-src",
+        "connect-src",
+        "default-src",
+    ] {
+        let failures = failures_with(|settings| {
+            let policy = &mut settings["app"]["security"]["csp"];
+            let sources = policy[directive].as_str().unwrap_or("'none'").to_owned();
+            policy[directive] = json!(format!("{sources} blob:"));
+        });
+
+        assert!(
+            failures.iter().any(|failure| failure.message
+                == format!("the content policy's `{directive}` allows `blob:` (SEC-03)")),
+            "{directive}: {failures:?}"
+        );
     }
 }
 

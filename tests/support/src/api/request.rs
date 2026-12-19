@@ -270,7 +270,8 @@ fn followed_schema(schema: &Value) -> &Value {
 /// the copy documents for the operation, and its body is of a media type that the copy documents
 /// for that status, and is what that media type's schema describes, or none where the copy
 /// documents none. The body of a reply of [`Reply::events`] is the stream's frames, each of which
-/// is checked as the test sends it. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
+/// is checked as the test sends it, and a body whose schema is of the `format` `binary`, as one of
+/// [`Reply::bytes`] is, is any bytes. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
 /// and one that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, isn't checked.
 ///
 /// # Panics
@@ -311,6 +312,13 @@ pub fn check_reply(operation: &str, reply: &Reply) {
                 .unwrap_or_else(|| {
                     panic!("the copy documents no body of `{media}` for {operation}")
                 });
+            if followed_schema(schema)
+                .get("format")
+                .and_then(Value::as_str)
+                == Some("binary")
+            {
+                return;
+            }
             let value: Value = serde_json::from_slice(&reply.body).expect("a reply's body is JSON");
             if let Err(why) = conforms(schema, &value, &format!("{operation} {}", reply.status)) {
                 panic!("the copy documents no such answer: {why}");

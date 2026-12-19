@@ -14,6 +14,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "chosen",
     "log",
     "open_terms",
+    "picture",
     "region",
     "send",
     "restart_to_update",

@@ -27,10 +27,21 @@ const CAPABILITIES: &str = "`app.security.capabilities` is Tauri's setting of th
 /// the shell on Windows, which leaves the app for no host.
 const BRIDGE_ADDRESS: &str = "http://ipc.localhost";
 
-/// The sources that the content policy may hold, each as it is written there: the app's own files,
+/// The sources that the content policy may hold in any directive, each as it is written there: the app's own files,
 /// none, and the two ways of Tauri's own from the window's page to the shell, `ipc:` and
 /// [`BRIDGE_ADDRESS`].
 const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
+
+/// The one source that the content policy may hold in `img-src` alone, beside [`SOURCES`]: the
+/// addresses of the bytes that the window holds in its page, of a picture that the bridge handed it
+/// (SEC-03, ADR-0057).
+const PICTURES: &str = "blob:";
+
+/// Whether the content policy may hold `source` in `directive`: one of [`SOURCES`] in any
+/// directive, and [`PICTURES`] in `img-src`.
+fn allows(directive: &str, source: &str) -> bool {
+    SOURCES.contains(&source) || (directive == "img-src" && source == PICTURES)
+}
 
 /// Checks the build's settings in two forms, and gives each failure: [`SETTINGS`] alone, which
 /// the build of `just dev` reads, and [`SETTINGS`] with [`BUNDLE`] merged into them ([`merge`]),
@@ -43,10 +54,10 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// settings ([`failures_of`]).
 ///
 /// It fails where `app.security.csp` is no object, lacks `default-src` with the value `'none'`
-/// or `script-src` with the value `'self'`, holds a directive that is no text, or holds, in any
-/// directive, a source that is not one of [`SOURCES`], such as a host, a scheme like `https:`,
-/// `*`, or one with `unsafe` in it. It fails, too, on each of its keys that is no directive's
-/// name, as [`is_directive`] reads one, such as `img-src https://x.example` or
+/// or `script-src` with the value `'self'`, holds a directive that is no text, or holds, in a
+/// directive, a source that [`allows`] doesn't let it hold, such as a host, a scheme like `https:`
+/// or `data:`, `blob:` outside `img-src`, `*`, or one with `unsafe` in it. It fails, too, on each
+/// of its keys that is no directive's name, as [`is_directive`] reads one, such as `img-src https://x.example` or
 /// `font-src;img-src`: Tauri's `Csp` writes each key into the policy's text as it stands,
 /// followed by the key's sources, so that what follows the key's first name is read there as
 /// sources and directives.
@@ -184,7 +195,7 @@ fn failures_of(settings: &Value) -> Vec<String> {
                     continue;
                 };
                 for source in sources.split_whitespace() {
-                    if !SOURCES.contains(&source) {
+                    if !allows(directive, source) {
                         fail(format!(
                             "the content policy's `{directive}` allows `{source}` (SEC-03)"
                         ));

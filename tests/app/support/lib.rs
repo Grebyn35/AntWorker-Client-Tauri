@@ -10,7 +10,7 @@ mod http;
 mod installed;
 mod press;
 
-pub use app::{App, Running, identifier, product_name, updates_port, wait_for};
+pub use app::{App, Running, api_port, identifier, product_name, updates_port, wait_for};
 pub use dev::{Dev, dev_server_port};
 pub use driver::Driver;
 pub use installed::{Builds, Installed, Release, end_all};

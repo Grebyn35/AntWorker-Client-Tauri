@@ -65,6 +65,20 @@ pub fn updates_port() -> u16 {
         .expect("the tests' settings ask a loopback port for updates")
 }
 
+/// The loopback port at which a build of the tests asks the API.
+///
+/// # Panics
+///
+/// Panics where the tests' settings give no such address.
+#[must_use]
+pub fn api_port() -> u16 {
+    test_settings()["plugins"]["shell"]["api"]
+        .as_str()
+        .and_then(|address| address.strip_prefix("http://127.0.0.1:"))
+        .and_then(|port| port.parse().ok())
+        .expect("the tests' settings name a loopback port as the API's")
+}
+
 /// The repository's directory.
 pub(crate) fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

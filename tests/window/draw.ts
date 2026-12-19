@@ -67,6 +67,51 @@ Element.prototype.getAnimations ??= () => [];
 // accessibility check asks of one, where the page's own would print that it can't.
 HTMLCanvasElement.prototype.getContext = () => null;
 
+// The page of a window test makes no address of a `Blob` and draws no image. Its stand-in gives
+// each `Blob` an address of its own, `blob:test/<n>`, until the address is revoked, and an image
+// at such an address draws, and is whole at once, where the bytes of its `Blob` start as a picture
+// of the Portable Network Graphics (PNG) does, as the tests' pictures do (`tests/window/pictures.ts`).
+const blobs = new Map<string, Blob>();
+let blobsMade = 0;
+URL.createObjectURL = (blob: Blob): string => {
+  blobsMade += 1;
+  const address = `blob:test/${blobsMade}`;
+  blobs.set(address, blob);
+  return address;
+};
+URL.revokeObjectURL = (address: string): void => {
+  blobs.delete(address);
+};
+/** The first bytes of a picture of the Portable Network Graphics (PNG). */
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+HTMLImageElement.prototype.decode = async function decode(this: HTMLImageElement): Promise<void> {
+  const blob = blobs.get(this.src);
+  const bytes = new Uint8Array(blob === undefined ? new ArrayBuffer(0) : await blob.arrayBuffer());
+  if (!PNG.every((byte, at) => bytes[at] === byte)) {
+    throw new DOMException('the picture draws no image', 'EncodingError');
+  }
+};
+Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+  get(this: HTMLImageElement): boolean {
+    return blobs.has(this.src);
+  },
+});
+Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', {
+  get(this: HTMLImageElement): number {
+    return blobs.has(this.src) ? 1 : 0;
+  },
+});
+
+/** Whether the page holds the address `address` of a `Blob`, which wasn't revoked. */
+export function isHeld(address: string): boolean {
+  return blobs.has(address);
+}
+
+/** The address of each `Blob` that the page holds, which wasn't revoked. */
+export function heldBlobs(): string[] {
+  return [...blobs.keys()];
+}
+
 let drawn: Root | null = null;
 
 afterEach(endTheTest);

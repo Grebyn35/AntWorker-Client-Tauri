@@ -109,6 +109,17 @@ export function version(): Promise<string> {
   return invoke<string>('plugin:shell|version');
 }
 
+/**
+ * Asks the shell for the picture of `path`, the path that an answer gave the window, such as a
+ * person's `avatar_url` (SHELL-086). Resolves with its bytes, as they came in an answer that the
+ * shell read as a picture (SHELL-087). Rejects with a {@link SendFailure} where the request ends
+ * otherwise (ARCH-05), and with a text of Tauri's own where `path` is no path of a picture, of
+ * which the shell then sends nothing.
+ */
+export function picture(path: string): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>('plugin:shell|picture', { path });
+}
+
 /** A field error of a refusal: the JSON Pointer of the field that the API refused, and why. */
 interface FieldError {
   readonly field: string;
