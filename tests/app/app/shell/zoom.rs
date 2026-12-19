@@ -3,9 +3,9 @@
 use app_support::{App, Driver, wait_for};
 use serde_json::{Value, json};
 
-/// Whether the window's composition file has drawn the window, which it does once the shell has
-/// answered what the person chose (NAVIGATION-001).
-const DRAWN: &str = "return document.querySelector('#app > div').childElementCount > 0";
+/// Whether the window's composition file has drawn the window in the page's element `app`, which
+/// holds nothing until it does, once the shell has answered what the person chose (NAVIGATION-001).
+const DRAWN: &str = "return document.getElementById('app').childElementCount > 0";
 
 /// Waits until the window's composition file has drawn the window of `driver`.
 fn drawn(driver: &Driver) {
@@ -16,7 +16,7 @@ fn drawn(driver: &Driver) {
 
 /// The size of the page that the window draws, in the page's own pixels, once the window's
 /// composition file has drawn the window, and `null` before.
-const INNER_SIZE_ONCE_DRAWN: &str = "return document.querySelector('#app > div').childElementCount > 0 \
+const INNER_SIZE_ONCE_DRAWN: &str = "return document.getElementById('app').childElementCount > 0 \
      ? [window.innerWidth, window.innerHeight] : null";
 
 /// Waits until the window's composition file has drawn the window of `driver`, and gives the size
