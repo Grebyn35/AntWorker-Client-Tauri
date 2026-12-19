@@ -71,7 +71,8 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
         r#"{"installation_id":"one","theme":"system"}"#.to_owned(),
         r#"{"installation_id":"one","zoom":100}"#.to_owned(),
         r#"{"installation_id":"one","zoom":125.0}"#.to_owned(),
-        r#"{"installation_id":"one","theme":"dark","sidebar_folded":true,"zoom":125,"colour":"dark"}"#
+        r#"{"installation_id":"one","workspace_id":"one"}"#.to_owned(),
+        r#"{"installation_id":"one","theme":"dark","sidebar_folded":true,"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","zoom":125,"colour":"dark"}"#
             .to_owned(),
         r#"["one"]"#.to_owned(),
         r#"{"installation_id":"one""#.to_owned(),
@@ -130,10 +131,10 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
 }
 
 #[test]
-fn shell_033_a_store_of_the_four_fields_keeps_its_id() {
+fn shell_033_a_store_of_the_five_fields_keeps_its_id() {
     let started = started();
     started.device.keep_device_store(
-        br#"{"installation_id":"k","theme":"dark","sidebar_folded":true,"zoom":125}"#,
+        br#"{"installation_id":"k","theme":"dark","sidebar_folded":true,"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","zoom":125}"#,
     );
 
     assert_eq!(sign_in_body(&started)["device_id"], "k");

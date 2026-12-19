@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the workspace that opens as the window's frame is drawn, which is the first of the person's workspaces, the workspace's control at the top of the frame's sidebar, which shows it, the switcher that the control opens, whose list of the person's workspaces opens another, a page at a time, with a search, and No workspace, which the frame's column shows where the person is in none.
+Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the workspace that opens as the window's frame is drawn, which is the one that was open last on the device, or else the first of the person's workspaces, the workspace's control at the top of the frame's sidebar, which shows it, the switcher that the control opens, whose list of the person's workspaces opens another, a page at a time, with a search, and No workspace, which the frame's column shows where the person is in none.
 
 ## Contract
 
@@ -14,7 +14,7 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 
 | Board | Behaviors |
 |---|---|
-| `Flow-02-Sign-in.dc.html` | WORKSPACES-001: "The app", which opens "the first in the list, else No workspace", with `GET /v1/workspaces`. Its "workspace last open on this device" is not built yet |
+| `Flow-02-Sign-in.dc.html` | WORKSPACES-001: "The app", which opens "The workspace last open on this device, else the first in the list, else No workspace", with `GET /v1/workspaces`. WORKSPACES-011: the workspace last open, which the device keeps |
 | `Nav-03-Sidebar.dc.html` | WORKSPACES-002: the workspace's control at the top of the sidebar, named `Acme, switch workspace`, where "The workspace's mark still opens the switcher" on the rail, and "No workspace", where "The workspace list is empty", with the control's placeholder |
 | `Nav-04-Menus.dc.html` | WORKSPACES-004: the "Workspace switcher", at the "Top of the sidebar", which "Lists the user's workspaces, the current one ticked, a page at a time": the search field `Search workspaces`, the label `Workspaces`, and each row's tile and name. WORKSPACES-007: `Load more`. Its Create workspace is not built yet |
 | `Desk-03-Built-from.dc.html` | WORKSPACES-004: "The workspace switcher", a "Popover from the sidebar's workspace control, holding SearchField and a ListBox", with "The search, the tick on the current one, Load more" |
@@ -33,7 +33,8 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| WORKSPACES-001 | As the window's frame is drawn, which waits for this read (STARTUP-032), the area reads the person's workspaces, `GET /v1/workspaces` with `limit` 1, and opens the first workspace of the answer of 200, the one that the person joined last, or, where the answer holds none, holds that the person is in no workspace. It holds the read's failure, of any kind that ARCH-05 names, where the read ends with one, and sends it again where `Try again` asks (STARTUP-032) | ARCH-05, ARCH-13 | `workspaces_001_` |
+| WORKSPACES-001 | As the window's frame is drawn, which waits for this read (STARTUP-032), the area reads the person's workspaces, `GET /v1/workspaces` with `limit` 100, and opens, of the answer of 200, the workspace whose ID the window holds as the device's (WORKSPACES-011), whatever the case of the ID's letters, where the answer holds it, and otherwise the first, the one that the person joined last, or, where the answer holds none, holds that the person is in no workspace. It holds the read's failure, of any kind that ARCH-05 names, where the read ends with one, and sends it again where `Try again` asks (STARTUP-032) | ARCH-05, ARCH-13 | `workspaces_001_` |
+| WORKSPACES-011 | The window holds the ID of the workspace that the device keeps, which the window's composition file gives `workspaces` from the shell's answer of what the person chose (NAVIGATION-001, SHELL-073), or none where it answered none or the ask failed. The window holds each workspace that opens, as the window's frame is drawn (WORKSPACES-001) or by the switcher (WORKSPACES-005), in its place, as the next frame shows after a sign-out and a sign-in, and asks the shell to keep it (SHELL-074), where it held another, whatever the case of the IDs' letters. Where that ask fails, the log gets the line `choose.unanswered`, at `error`, and the window holds it all the same. Where no workspace opens, the window holds the one that it held | ARCH-13, SEC-19, CODE-14, CODE-21 | `workspaces_011_` |
 
 ### The window's frame
 
@@ -56,7 +57,7 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 
 ## Design
 
-**What the area holds** is in `src/workspaces/open.tsx`: `HeldWorkspace`, which the window's composition file draws around the window's frame, reads the workspace that opens as it is drawn, and holds it, or that the person is in none, or the read's failure, for what it draws, while it is drawn (ARCH-13). It holds each workspace that the switcher opens in its place. It is drawn while the window shows the frame, so a sign-out, a session that ends, and a step that the account comes to owe drop what it holds, and the next frame reads it again. The read asks for one workspace, since the frame shows the first alone.
+**What the area holds** is in `src/workspaces/open.tsx`: `HeldWorkspace`, which the window's composition file draws around the window's frame, reads the workspace that opens as it is drawn, and holds it, or that the person is in none, or the read's failure, for what it draws, while it is drawn (ARCH-13). It holds each workspace that the switcher opens in its place. It is drawn while the window shows the frame, so a sign-out, a session that ends, and a step that the account comes to owe drop what it holds, and the next frame reads it again. The read asks for 100 workspaces, the most that the contract's `limit` takes, so that it finds the workspace that the device keeps among as many as one read gives: where the answer doesn't hold it, as where the person joined 100 others since it was open, the first opens. `src/workspaces/kept.ts` holds the ID that the device keeps, for each frame that the window draws (WORKSPACES-011), as `navigation` holds the theme, and reads it with no regard to the case of its letters, as those of a universally unique identifier (UUID) have none, since the store keeps it as it was given. The device keeps it whichever account signs in, as it keeps the theme, so the account that signs in next opens it where the answer of its read holds it.
 
 **The switcher** is in `src/workspaces/switcher.tsx`, with the reads of its list in `src/workspaces/list.ts`. It holds the pages of the list that it read while it is open, and drops them as it closes, so that each opening reads them anew, since the person's workspaces change by what happens elsewhere. Each read of the list holds the number of the read of the first page that it is or follows, and its answer is dropped where a later read of the first page was sent, which is how an older search's answer, and a next page of an older search, never show. The page of 50 is the contract's default for `limit`, which the switcher sends.
 

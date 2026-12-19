@@ -61,6 +61,8 @@ export interface Chosen {
   readonly theme: Theme;
   /** Whether the sidebar is folded to its rail. */
   readonly sidebar_folded: boolean;
+  /** The ID of the workspace that was open last, where the store keeps one. */
+  readonly workspace_id?: string;
 }
 
 /**
@@ -74,8 +76,11 @@ export function chosen(): Promise<Chosen> {
   return invoke<Chosen>('plugin:shell|chosen');
 }
 
-/** One choice that the person makes on this device: the theme, or whether the sidebar is folded. */
-export type Choice = { readonly theme: Theme } | { readonly sidebar_folded: boolean };
+/** One choice that the person makes on this device: the theme, whether the sidebar is folded, or the workspace that is open. */
+export type Choice =
+  | { readonly theme: Theme }
+  | { readonly sidebar_folded: boolean }
+  | { readonly workspace_id: string };
 
 /**
  * Asks the shell to keep `choice` in the device store, in place of what the person chose before of

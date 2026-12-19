@@ -30,7 +30,13 @@ import {
   VerifyEmail,
 } from './sign_in';
 import { Start, useCapabilities, useSession, Waits } from './startup';
-import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from './workspaces';
+import {
+  HeldWorkspace,
+  holdKeptWorkspace,
+  NoWorkspace,
+  useOpenWorkspace,
+  WorkspaceControl,
+} from './workspaces';
 
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
@@ -125,10 +131,12 @@ function Screens(): ReactNode {
 /**
  * Draws the window, whose dates and times follow `answer`, the device's region, and which holds
  * `kept`, what the person chose on this device, or nothing chosen where it is `null`, in its theme,
- * with every screen inside the update that the window holds (SHELL-080).
+ * and gives `workspaces` the workspace that the device keeps (WORKSPACES-011), with every screen
+ * inside the update that the window holds (SHELL-080).
  */
 const drawn = (answer: string | null, kept: Chosen | null): void => {
   showChosen(window, kept);
+  holdKeptWorkspace(kept?.workspace_id ?? null);
   followRegion(answer);
   createRoot(root).render(
     createElement(

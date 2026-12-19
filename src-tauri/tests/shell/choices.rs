@@ -60,6 +60,51 @@ fn shell_074_each_choice_is_kept_in_place_of_the_one_before_beside_the_id_and_th
 }
 
 #[test]
+fn shell_074_the_workspace_is_kept_in_place_of_the_one_before_as_it_was_given_beside_the_rest() {
+    let started = started();
+    started
+        .device
+        .keep_device_store(br#"{"installation_id":"k","theme":"dark","zoom":150}"#);
+
+    for workspace in [
+        "7c6b5a49-3827-4f16-8e5d-4c3b2a190807",
+        "1F2E3D4C-5B6A-4978-8695-A4B3C2D1E0F9",
+    ] {
+        assert_eq!(
+            choose(&started, json!({ "workspace_id": workspace })),
+            Ok(Value::Null),
+            "{workspace}"
+        );
+
+        assert_eq!(
+            chosen(&started),
+            json!({ "theme": "dark", "sidebar_folded": false, "workspace_id": workspace }),
+            "{workspace}"
+        );
+        assert_eq!(
+            started.device.device_stored(),
+            json!({ "installation_id": "k", "theme": "dark", "workspace_id": workspace, "zoom": 150 }),
+            "{workspace}"
+        );
+    }
+    assert_eq!(
+        choose(&started, json!({ "sidebar_folded": true })),
+        Ok(Value::Null)
+    );
+    assert_eq!(
+        started.device.device_stored(),
+        json!({
+            "installation_id": "k",
+            "theme": "dark",
+            "sidebar_folded": true,
+            "workspace_id": "1F2E3D4C-5B6A-4978-8695-A4B3C2D1E0F9",
+            "zoom": 150,
+        })
+    );
+    assert_eq!(store_failures(&started), Vec::<Value>::new());
+}
+
+#[test]
 fn shell_074_a_choice_where_the_store_holds_no_id_writes_none_and_the_first_sign_in_adds_one() {
     for held in [None, Some(&b"{\"theme\":\"dark\"\xff}"[..])] {
         let started = started();
@@ -101,6 +146,14 @@ fn shell_074_a_choice_in_another_form_is_refused_and_changes_nothing() {
         json!({ "choice": { "theme": { "system": null } } }),
         json!({ "choice": { "sidebar_folded": "false" } }),
         json!({ "choice": { "sidebar_folded": 0 } }),
+        json!({ "choice": { "workspace_id": "7c6b5a4938274f168e5d4c3b2a190807" } }),
+        json!({ "choice": { "workspace_id": "{7c6b5a49-3827-4f16-8e5d-4c3b2a190807}" } }),
+        json!({ "choice": { "workspace_id": "urn:uuid:7c6b5a49-3827-4f16-8e5d-4c3b2a190807" } }),
+        json!({ "choice": { "workspace_id": "7c6b5a49-3827-4f16-8e5d-4c3b2a19080g" } }),
+        json!({ "choice": { "workspace_id": " 7c6b5a49-3827-4f16-8e5d-4c3b2a190807" } }),
+        json!({ "choice": { "workspace_id": 7 } }),
+        json!({ "choice": { "workspace_id": null } }),
+        json!({ "choice": { "theme": "light", "workspace_id": "7c6b5a49-3827-4f16-8e5d-4c3b2a190807" } }),
         json!({ "choice": { "zoom": 125 } }),
         json!({ "choice": { "width": 2 } }),
         json!({ "choice": {} }),

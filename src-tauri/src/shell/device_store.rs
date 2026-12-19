@@ -1,5 +1,6 @@
 //! The device store: the one file in which the shell keeps the installation's ID, which the sender
-//! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device,
+//! adds to a sign-in and a registration (SHELL-033), and what the person chose on this device, the
+//! workspace that was open last among it,
 //! which the window reads through the command `chosen` (SHELL-073) and changes through the command
 //! `choose` (SHELL-074), with the zoom of the window, which the command `zoom` steps (SHELL-078),
 //! and which the main thread sets as the window asks for what the person chose (SHELL-079).
@@ -60,18 +61,52 @@ impl TryFrom<String> for Theme {
     }
 }
 
-/// What the person chose on this device, as the command `chosen` answers it.
-#[derive(Clone, Copy, Default, Serialize)]
+/// The ID of the workspace that was open last on this device: a UUID as text of hexadecimal digits
+/// in groups of 8, 4, 4, 4 and 12 between hyphens, the form in which the API gives a workspace's
+/// ID, which the store keeps as it was given. The command `choose` takes it as such a text, and
+/// nothing else, such as a UUID in braces (SHELL-074).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(try_from = "String")]
+pub struct KeptWorkspace(String);
+
+impl TryFrom<String> for KeptWorkspace {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if is_uuid_text(&text) {
+            Ok(Self(text))
+        } else {
+            Err("a workspace's ID is a UUID as text of 36 characters")
+        }
+    }
+}
+
+/// Whether `text` is a UUID as text of 36 characters: hexadecimal digits, of either case, in groups
+/// of 8, 4, 4, 4 and 12, with a hyphen between each two.
+fn is_uuid_text(text: &str) -> bool {
+    text.len() == 36
+        && text.char_indices().all(|(at, letter)| match at {
+            8 | 13 | 18 | 23 => letter == '-',
+            _ => letter.is_ascii_hexdigit(),
+        })
+}
+
+/// What the person chose on this device, as the command `chosen` answers it: a `workspace_id` only
+/// where the store keeps one.
+#[derive(Clone, Default, Serialize)]
 pub struct Chosen {
     /// The theme.
     pub theme: Theme,
     /// Whether the sidebar is folded to its rail.
     pub sidebar_folded: bool,
+    /// The workspace that was open last, where one was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<KeptWorkspace>,
 }
 
 /// One choice that the person made on this device, as the command `choose` takes it (SEC-09): an
-/// object of one field, `theme`, of `system`, `light` or `dark`, or `sidebar_folded`, of `true` or
-/// `false`.
+/// object of one field, `theme`, of `system`, `light` or `dark`, `sidebar_folded`, of `true` or
+/// `false`, or `workspace_id`, of a [`KeptWorkspace`].
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Choice {
@@ -79,6 +114,8 @@ pub enum Choice {
     Theme(Theme),
     /// Whether the sidebar is folded to its rail.
     SidebarFolded(bool),
+    /// The workspace that is open.
+    WorkspaceId(KeptWorkspace),
 }
 
 /// What the device store keeps.
@@ -144,7 +181,7 @@ impl DeviceStore {
         show: impl FnOnce(Zoom) -> Shown,
     ) -> (Chosen, Shown) {
         let kept = self.kept(log).await.lock().held();
-        (kept.chosen, show(kept.zoom))
+        (kept.chosen.clone(), show(kept.zoom))
     }
 
     /// Keeps `choice` in place of what the person chose before of its kind, and writes the store
@@ -155,6 +192,7 @@ impl DeviceStore {
             match choice {
                 Choice::Theme(theme) => kept.chosen.theme = theme,
                 Choice::SidebarFolded(folded) => kept.chosen.sidebar_folded = folded,
+                Choice::WorkspaceId(workspace) => kept.chosen.workspace_id = Some(workspace),
             }
         }
         self.write(log).await;
@@ -278,13 +316,14 @@ fn made() -> String {
 /// # Errors
 ///
 /// Fails, with the kind of the failure, where the file can't be read, or holds what is no object
-/// whose fields are among these four, each of its form, which is of the kind `Unreadable`, as
+/// whose fields are among these five, each of its form, which is of the kind `Unreadable`, as
 /// bytes that are no UTF-8 are:
 ///
 /// - `installation_id`: 1 to 64 letters and digits of ASCII, `_` and `-`, the form of the copy's
 ///   `DeviceId`;
 /// - `theme`: `light` or `dark`, where the person chose one of the two;
 /// - `sidebar_folded`: `true` or `false`;
+/// - `workspace_id`: a [`KeptWorkspace`];
 /// - `zoom`: one of the window's zooms but 100%, in percent, as a whole number, such as `125`.
 #[expect(
     clippy::disallowed_methods,
@@ -317,6 +356,9 @@ fn read(dir: &Path) -> Result<Kept, FailureKind> {
                 kept.chosen.theme = Theme::Dark;
             }
             ("sidebar_folded", Value::Bool(folded)) => kept.chosen.sidebar_folded = folded,
+            ("workspace_id", Value::String(id)) if is_uuid_text(&id) => {
+                kept.chosen.workspace_id = Some(KeptWorkspace(id));
+            }
             ("zoom", Value::Number(percent)) => {
                 kept.zoom = percent
                     .as_u64()
@@ -356,6 +398,9 @@ fn write(dir: &Path, kept: &Kept) -> io::Result<()> {
     }
     if kept.chosen.sidebar_folded {
         store.insert("sidebar_folded".to_owned(), Value::Bool(true));
+    }
+    if let Some(KeptWorkspace(id)) = &kept.chosen.workspace_id {
+        store.insert("workspace_id".to_owned(), Value::String(id.clone()));
     }
     if kept.zoom != Zoom::default() {
         store.insert("zoom".to_owned(), Value::from(kept.zoom.percent()));

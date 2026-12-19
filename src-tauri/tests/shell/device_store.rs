@@ -55,8 +55,21 @@ fn shell_033_a_store_with_no_id_keeps_what_the_person_chose_beside_the_id_that_t
 }
 
 #[test]
-fn shell_073_the_window_reads_the_theme_and_the_folded_sidebar_that_the_store_keeps() {
+fn shell_073_the_window_reads_the_theme_the_folded_sidebar_and_the_workspace_that_the_store_keeps()
+{
     for (held, answer) in [
+        (
+            Some(
+                r#"{"installation_id":"k","workspace_id":"7c6b5a49-3827-4F16-8e5d-4C3B2A190807"}"#,
+            ),
+            json!({ "theme": "system", "sidebar_folded": false, "workspace_id": "7c6b5a49-3827-4F16-8e5d-4C3B2A190807" }),
+        ),
+        (
+            Some(
+                r#"{"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","theme":"dark","sidebar_folded":true}"#,
+            ),
+            json!({ "theme": "dark", "sidebar_folded": true, "workspace_id": "7c6b5a49-3827-4f16-8e5d-4c3b2a190807" }),
+        ),
         (
             Some(r#"{"installation_id":"k","theme":"dark","sidebar_folded":true}"#),
             json!({ "theme": "dark", "sidebar_folded": true }),
@@ -100,6 +113,15 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
         r#"{"installation_id":"k","zoom":"125"}"#,
         r#"{"installation_id":"k","zoom":null}"#,
         r#"{"installation_id":"k","zoom":125,"zoom":150}"#,
+        r#"{"installation_id":"k","workspace_id":"7c6b5a4938274f168e5d4c3b2a190807"}"#,
+        r#"{"installation_id":"k","workspace_id":"{7c6b5a49-3827-4f16-8e5d-4c3b2a190807}"}"#,
+        r#"{"installation_id":"k","workspace_id":"urn:uuid:7c6b5a49-3827-4f16-8e5d-4c3b2a190807"}"#,
+        r#"{"installation_id":"k","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a19080g"}"#,
+        r#"{"installation_id":"k","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a1908077"}"#,
+        r#"{"installation_id":"k","workspace_id":"7c6b5a49+3827-4f16-8e5d-4c3b2a190807"}"#,
+        r#"{"installation_id":"k","workspace_id":7}"#,
+        r#"{"installation_id":"k","workspace_id":null}"#,
+        r#"{"installation_id":"k","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807"}"#,
         r#"{"installation_id":"k","theme":"dark""#,
     ] {
         let started = started();

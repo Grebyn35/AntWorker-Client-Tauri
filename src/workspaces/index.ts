@@ -5,5 +5,6 @@
 // This is the area's index file (ARCH-10).
 
 export { WorkspaceControl } from './control';
+export { holdKeptWorkspace } from './kept';
 export { NoWorkspace } from './no_workspace';
 export { HeldWorkspace, type OpenRead, useOpenWorkspace } from './open';

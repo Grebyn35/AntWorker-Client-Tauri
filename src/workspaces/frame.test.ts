@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { ACME, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
+import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
 import { tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 
 afterEach(removeStandInShell);
 
@@ -22,6 +24,11 @@ async function sidebar(): Promise<HTMLElement> {
 /** Has `shell` answer that the person folded the sidebar on this device. */
 function folded(shell: StandInShell): void {
   shell.answer('chosen', () => ({ theme: 'system', sidebar_folded: true }));
+}
+
+/** The workspaces that the window asked the shell to keep, in turn. */
+function kept(shell: StandInShell): unknown[] {
+  return shell.inputsOf('choose').filter((input) => 'workspace_id' in (input as { choice: object }).choice);
 }
 
 /** Gives `control` keyboard focus, as a person who walks the sidebar with Tab does. */
@@ -136,3 +143,69 @@ test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace'
 
   expect(screen.queryByRole('heading', { name: "You're not in a workspace" })).toBeNull();
 });
+
+test(
+  'workspaces_011_the_window_opens_the_workspace_that_the_shell_answered_that_the_device_keeps',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: SIDE_PROJECT.id }));
+    shell.replies('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT));
+
+    await startTheWindow();
+
+    expect(
+      await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
+    ).toBeDefined();
+    expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
+      { operation: 'GET /v1/workspaces', query: { limit: 100 } },
+    ]);
+    expect(kept(shell)).toEqual([]);
+  },
+);
+
+test(
+  'workspaces_011_where_the_ask_of_what_the_person_chose_fails_the_first_opens_and_the_device_keeps_it',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.refuse('plugin:shell|chosen');
+    shell.replies('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT));
+
+    await startTheWindow();
+
+    expect(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' })).toBeDefined();
+    await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
+  },
+);
+
+test(
+  'workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_frame_after_a_sign_out_and_a_sign_in',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
+    shell.replies('GET /v1/workspaces', workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+    await startTheWindow();
+    await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
+    const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });
+    await userEvent.click(await within(switcher).findByRole('option', { name: 'Side Project' }));
+    await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' });
+    await waitFor(() =>
+      expect(kept(shell)).toEqual([
+        { choice: { workspace_id: ACME.id } },
+        { choice: { workspace_id: SIDE_PROJECT.id } },
+      ]),
+    );
+
+    await act(async () => shell.send('session_ended', null));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    shell.replies('POST /v1/sessions', created);
+    await signInAs(userEvent);
+
+    // The first of the answer is Acme, and the shell answered Acme Labs as the window started.
+    expect(
+      await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
+    ).toBeDefined();
+  },
+);
