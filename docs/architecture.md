@@ -109,7 +109,7 @@ An area is used from outside its directory through its index file alone, but by 
 
 The screens of `members`, `invitations` and `workspace_files` are of a workspace, and `workspaces` holds the open workspace. The composition file of a half may use each area of that half.
 
-An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is (UI-06) reaches the bridge, through which the window sends each operation that it names, in the same way (ADR-0041). ARCH-12 says what goes that way.
+An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is, and `workspaces`' answer to a refusal of a permission (UI-06), reach the bridge, through which the window sends each operation that it names, in the same way (ADR-0041, ADR-0054). ARCH-12 says what goes that way.
 
 The area `shell` is not the half of that name: it is one of the areas that [the plan](plan.md#the-areas) lists, with a part in each half.
 

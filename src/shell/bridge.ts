@@ -9,6 +9,7 @@ import {
   type Operation,
   type OperationRequest,
   operations,
+  type Permission,
   type Session,
 } from '../contract';
 
@@ -147,9 +148,13 @@ export type SessionRead =
 /** The code of the refusal that asks for a proof of who the person is, which `sign_in` answers (UI-06). */
 const PROOF = 'request.reauthentication_required';
 
+/** The code of the refusal of a permission in a workspace, which `workspaces` answers (UI-06). */
+const DENIED = 'request.permission_denied';
+
 /**
  * What the window's areas answer of the general refusals that UI-06 gives them, which the window's
- * composition file gives the bridge (ADR-0041).
+ * composition file gives the bridge, each where an area answers that refusal (ADR-0041,
+ * ADR-0054).
  */
 export interface Answers {
   /**
@@ -157,13 +162,19 @@ export interface Answers {
    * `request.reauthentication_required`: resolves `true` once the proof passed, and `false` where
    * it was given up (SHELL-067).
    */
-  readonly reauthentication: () => Promise<boolean>;
+  readonly reauthentication?: () => Promise<boolean>;
+  /**
+   * Asks whether `permission` went from the workspace whose ID is `workspace`, where a request of
+   * an operation that names it as its `x-permission` was refused with `request.permission_denied`:
+   * resolves `true` where it went, and `false` where it didn't (SHELL-082).
+   */
+  readonly permissionDenied?: (workspace: string, permission: Permission) => Promise<boolean>;
 }
 
-/** The answers that the window's composition file gave the bridge, or `null` before it gives them. */
-let answers: Answers | null = null;
+/** The answers that the window's composition file gave the bridge, or none before it gives them. */
+let answers: Answers = {};
 
-/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067). */
+/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067, SHELL-082). */
 export function answerWith(given: Answers): void {
   answers = given;
 }
@@ -177,15 +188,59 @@ export function answerWith(given: Answers): void {
  * `request.reauthentication_required` that the copy documents for the operation, and
  * {@link answerWith} has given an answer to it, the request waits for that answer, and is sent
  * again, once, where the proof passed, or ends as `answered` where it was given up (SHELL-067).
+ * Where the shell gives back a refusal of `request.permission_denied` that the copy documents for
+ * an operation that names an `x-permission`, of the request or of the one sent again, and
+ * {@link answerWith} has given an answer to it, the request waits for that answer, and ends as
+ * `answered` where the permission went, and with the refusal where it didn't (SHELL-082).
  */
 export async function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
+  const operation: Operation = operations[request.operation];
+  try {
+    return await proven(request, operation);
+  } catch (failure) {
+    const { permissionDenied } = answers;
+    const workspace = workspaceOf(request);
+    if (
+      permissionDenied === undefined ||
+      operation.permission === null ||
+      workspace === null ||
+      !documented(operation, failure, DENIED)
+    ) {
+      throw failure;
+    }
+    if (await permissionDenied(workspace, operation.permission)) {
+      throw { kind: 'answered', code: DENIED } satisfies SendFailure;
+    }
+    throw failure;
+  }
+}
+
+/**
+ * Asks the shell to send `request`, as {@link send} does, and asks for none of the answers that
+ * {@link answerWith} gave: a refusal that one of them answers ends the request as it is
+ * (SHELL-083). `workspaces` reads the open workspace again so, since a refusal of that read asked
+ * for its answer would wait for the read that it ends (ADR-0054).
+ */
+export function sendAsIs<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
+  return sent(request);
+}
+
+/**
+ * Sends `request`, of `operation`, as {@link send} says of a refusal of
+ * `request.reauthentication_required` (SHELL-067).
+ */
+async function proven<R extends OperationRequest>(
+  request: R,
+  operation: Operation,
+): Promise<AnswerTo<R['operation']>> {
   try {
     return await sent(request);
   } catch (failure) {
-    if (answers === null || !asksForProof(operations[request.operation], failure)) {
+    const { reauthentication } = answers;
+    if (reauthentication === undefined || !documented(operation, failure, PROOF)) {
       throw failure;
     }
-    if (!(await answers.reauthentication())) {
+    if (!(await reauthentication())) {
       throw { kind: 'answered', code: PROOF } satisfies SendFailure;
     }
     return sent(request);
@@ -197,20 +252,24 @@ function sent<R extends OperationRequest>(request: R): Promise<AnswerTo<R['opera
   return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });
 }
 
+/** The ID of the workspace that `request` names in its path, or `null` where it names none. */
+function workspaceOf(request: OperationRequest): string | null {
+  return 'path' in request && 'workspace_id' in request.path ? request.path.workspace_id : null;
+}
+
 /**
- * Whether `failure`, which a request of `operation` was rejected with, is a refusal of
- * `request.reauthentication_required` whose status the copy documents for that code of the
- * operation.
+ * Whether `failure`, which a request of `operation` was rejected with, is a refusal of `code` whose
+ * status the copy documents for that code of the operation.
  */
-function asksForProof(operation: Operation, failure: unknown): boolean {
+function documented(operation: Operation, failure: unknown, code: string): boolean {
   if (typeof failure !== 'object' || failure === null) {
     return false;
   }
-  const { kind, status, code } = failure as { kind?: unknown; status?: unknown; code?: unknown };
+  const refused = failure as { kind?: unknown; status?: unknown; code?: unknown };
   return (
-    kind === 'refusal' &&
-    code === PROOF &&
-    operation.refusals.some(([documented, of]) => documented === status && of === PROOF)
+    refused.kind === 'refusal' &&
+    refused.code === code &&
+    operation.refusals.some(([status, of]) => status === refused.status && of === code)
   );
 }
 

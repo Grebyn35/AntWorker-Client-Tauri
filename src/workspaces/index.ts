@@ -7,4 +7,4 @@
 export { WorkspaceControl } from './control';
 export { holdKeptWorkspace } from './kept';
 export { NoWorkspace } from './no_workspace';
-export { HeldWorkspace, type OpenRead, useOpenWorkspace } from './open';
+export { HeldWorkspace, type OpenRead, readPermissionsAgain, useOpenWorkspace } from './open';

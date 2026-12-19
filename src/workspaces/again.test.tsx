@@ -5,82 +5,19 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
-  drawInStart,
   SIDE_PROJECT,
   workspaceRead,
   workspacesRead,
   workspaceTransferred,
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
-import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { WorkspaceControl } from './control';
+import { acmeOpen, BY_ID, drawn, PICTURE, readOf } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
-import { HeldWorkspace, useOpenWorkspace } from './open';
-
-/** The operation by which the area reads a workspace by its ID. */
-const BY_ID = 'GET /v1/workspaces/{workspace_id}';
-
-/** The path of a picture of a workspace. */
-const PICTURE = '/v1/public/workspace-pictures/5b4a3928-1706-4f5e-8d4c-3b2a19080706';
 
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
-
-/**
- * What the test reads of the open workspace: where the read of the workspace that opens is, the
- * open workspace's name, its role, its permissions and its picture, the workspace's control that
- * shows it, and a button that opens Side Project, as the switcher does.
- */
-function Shows() {
-  const read = useOpenWorkspace();
-  const open = read.state === 'read' ? read.open : null;
-  return (
-    <>
-      <p>{read.state}</p>
-      {open === null ? null : (
-        <>
-          <p>{`open: ${open.name}`}</p>
-          <p>{`role: ${open.role}; may: ${open.permissions.join(' ')}`}</p>
-          <p>{`picture: ${open.picture_url ?? 'none'}`}</p>
-        </>
-      )}
-      {read.state === 'read' ? <WorkspaceControl open={open} folded={false} onOpen={read.choose} /> : null}
-      <button type="button" onClick={() => read.choose(SIDE_PROJECT)}>
-        Open Side Project
-      </button>
-    </>
-  );
-}
-
-/**
- * Draws the area where it takes frames, on a stand-in for the shell whose read of the workspaces
- * answers `opening`, and whose reads of a workspace by its ID answer `again`, in turn, and gives
- * the stand-in.
- */
-function drawn(opening: Reply, ...again: Reply[]): StandInShell {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', opening);
-  shell.replies(BY_ID, ...again);
-  shell.answer('choose', () => null);
-  drawInStart(
-    shell,
-    <HeldWorkspace>
-      <Shows />
-    </HeldWorkspace>,
-  );
-  return shell;
-}
-
-/** Draws the area as {@link drawn} does with Acme open, and waits until it shows. */
-async function acmeOpen(...again: Reply[]): Promise<StandInShell> {
-  const shell = drawn(workspacesRead(ACME, SIDE_PROJECT), ...again);
-  await screen.findByText('open: Acme');
-  return shell;
-}
-
-/** The read of the workspace `id` by its ID, as the stand-in takes it. */
-const readOf = (id: string) => ({ operation: BY_ID, path: { workspace_id: id } });
 
 test('workspaces_012_a_frame_workspace_updated_that_names_the_open_workspace_has_it_read_again_and_its_control_shows_the_name', async () => {
   const shell = await acmeOpen({ kind: 'waits' });

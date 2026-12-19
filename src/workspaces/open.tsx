@@ -4,8 +4,17 @@
 // since (WORKSPACES-005), each of which the device keeps (WORKSPACES-011), and which the area reads
 // again where a frame says that it changed (WORKSPACES-012).
 
-import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
-import type { WorkspaceItem } from '../contract';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { Permission, WorkspaceItem } from '../contract';
 import { send } from '../shell';
 import { useFrames } from '../startup';
 import { type Holds, ReadsAgain } from './again';
@@ -45,6 +54,22 @@ function holdsOf(state: OpenState): Holds {
 
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */
 const Held = createContext<OpenRead | null>(null);
+
+/**
+ * The reads again of the `HeldWorkspace` drawn last, or `null` before one is drawn. Those of one
+ * that isn't drawn read nothing, and answer at once.
+ */
+let drawnReads: ReadsAgain | null = null;
+
+/**
+ * The area's answer to a refusal of `request.permission_denied`, which the window's composition
+ * file gives the bridge (SHELL-082, ADR-0054): whether `permission` went from the workspace
+ * `workspace`, which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at
+ * once where none is drawn (WORKSPACES-014).
+ */
+export function readPermissionsAgain(workspace: string, permission: Permission): Promise<boolean> {
+  return drawnReads === null ? Promise.resolve(false) : drawnReads.permissionDenied(workspace, permission);
+}
 
 /**
  * Reads the person's workspaces, `GET /v1/workspaces` with `limit` 100, as it is drawn, and holds
@@ -110,6 +135,10 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
     },
     [show],
   );
+  // Held in the commit that draws the area, so that a request refused once it shows finds it.
+  useLayoutEffect(() => {
+    drawnReads = readsAgain;
+  }, [readsAgain]);
   useFrames('workspace.updated', readsAgain.frame);
   useFrames('workspace.transferred', readsAgain.frame);
   useFrames('stream.opened', readsAgain.frame);

@@ -34,6 +34,7 @@ export {
   reconnecting,
   region,
   send,
+  sendAsIs,
   session,
   version,
 } from './bridge';
