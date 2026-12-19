@@ -1,7 +1,8 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
-//! test's app apart from the others', the stand-in for the device, what the device store's tests
-//! read and make of it, the lines that the shell gave its log by a point of a test, and what the tests of the requests to the API, of the session's
-//! tokens, of the stream and of the telemetry share.
+//! test's app apart from the others', the stand-in for the device, which holds the device store's
+//! file, more of the device store for its tests, the lines that the shell gave its log by a point
+//! of a test, and what the tests of the requests to the API, of the session's tokens, of the
+//! stream and of the telemetry share.
 
 mod apart;
 mod app;

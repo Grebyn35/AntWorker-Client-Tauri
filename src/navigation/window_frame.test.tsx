@@ -134,8 +134,8 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
 test('navigation_004_the_window_s_frame_opens_on_the_first_page_of_the_sidebar', () => {
   windowFrameShell();
   for (const [pages, first] of [
-    [pagesWith({ own: [PROJECTS, REPORTS] }), 'Projects'],
-    [pagesWith(), 'Members'],
+    [pagesWith({ own: [PROJECTS, REPORTS], everyWorkspace: [ALL_WORKSPACES] }), 'Projects'],
+    [pagesWith({ everyWorkspace: [ALL_WORKSPACES] }), 'Members'],
     [pagesWith({ workspace: [], everyWorkspace: [ALL_WORKSPACES] }), 'All workspaces'],
   ] as const) {
     draw(windowFrame(pages));
@@ -198,16 +198,27 @@ test('navigation_004_a_first_page_that_is_given_no_more_doesn_t_open_again_where
   expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
-test('navigation_004_where_the_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', async () => {
+test('navigation_004_a_first_page_that_is_given_no_more_opens_again_where_it_is_given_again_as_the_open_page_is_given_no_more', () => {
   windowFrameShell();
   const { redraw } = draw(windowFrame());
-  await userEvent.click(entry('Files'));
-  redraw(windowFrame(pagesWith({ workspace: [] })));
+  redraw(windowFrame(pagesWith({ workspace: [FILES] })));
+  expect(openTitle()).toBe('Files');
 
-  redraw(windowFrame());
+  redraw(windowFrame(pagesWith({ workspace: [MEMBERS] })));
 
   expect(openTitle()).toBe('Members');
   expect(entry('Members').getAttribute('aria-current')).toBe('page');
+});
+
+test('navigation_004_where_the_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrame());
+  redraw(windowFrame(pagesWith({ workspace: [] })));
+
+  redraw(windowFrame(pagesWith({ workspace: [FILES, MEMBERS] })));
+
+  expect(openTitle()).toBe('Files');
+  expect(entry('Files').getAttribute('aria-current')).toBe('page');
 });
 
 /** Opens the Account sidebar from the account menu. */

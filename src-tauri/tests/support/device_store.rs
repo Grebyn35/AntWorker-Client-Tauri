@@ -1,6 +1,6 @@
-//! What the shell tests read of the device store and make of it: what the command `chosen`
-//! answers, the lines that the store's failures give the log, and a store that the system can't
-//! read as a file.
+//! Of the device store, for the shell tests, beside its file, which the stand-in for the device
+//! holds: what the command `chosen` answers, the lines that the store's failures give the log, and
+//! a store that the system can't read as a file.
 
 use serde_json::{Value, json};
 

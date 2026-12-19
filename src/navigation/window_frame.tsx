@@ -44,6 +44,7 @@ export interface Pages {
 
 /** What the window's composition file gives the window's frame. */
 export interface WindowFrameProps {
+  /** The pages, in the window's frame's four places. */
   readonly pages: Pages;
   /** The workspace's control, which the sidebar's top holds before the collapse button. */
   readonly workspace: ReactNode;
@@ -84,12 +85,12 @@ function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
  * page: the first page of the sidebar as the window's frame opens, the page whose entry the person pressed,
  * and the first page again where the open page is given no more, or, where the sidebar is given no
  * page then, the first page that it is given after, and the page given no more doesn't open where
- * it is given again while another page is open (NAVIGATION-004). The sidebar starts folded as the
- * window holds it, and asks the shell to keep each fold on the device (NAVIGATION-005). `Account` in
- * the account menu shows the Account sidebar in its place, on its first page, unfolded, which opens
- * a page as the sidebar does where its pages change, and its way back shows the sidebar again, on
- * the page that was open before, where it is given then, and otherwise the first page, with focus
- * on that page's entry (NAVIGATION-009).
+ * it is given again while the page that is open is still given (NAVIGATION-004). The sidebar
+ * starts folded as the window holds it, and asks the shell to keep each fold on the device
+ * (NAVIGATION-005). `Account` in the account menu shows the Account sidebar in its place, on its
+ * first page, unfolded, which opens a page as the sidebar does where its pages change, and its way
+ * back shows the sidebar again, on the page that was open before, where it is given then, and
+ * otherwise the first page, with focus on that page's entry (NAVIGATION-009).
  */
 export function WindowFrame({ pages, workspace, workspaceName, account, signOut, action }: WindowFrameProps) {
   const [shown, setShown] = useState<Shown>('workspace');
@@ -116,8 +117,8 @@ export function WindowFrame({ pages, workspace, workspaceName, account, signOut,
   const ofWorkspace = [...pages.own, ...pages.workspace, ...pages.everyWorkspace];
   // The key of a page of the sidebar that shows is held no more where the page is given no more, and
   // the key of each page that opens by itself is held, so that a page given no more doesn't open where
-  // it is given again while another page is open, and the first page opens where pages come after
-  // none (NAVIGATION-004). The workspace's page stays held while the Account sidebar shows, so that
+  // it is given again while the page that is open is still given, and the first page opens where
+  // pages come after none (NAVIGATION-004). The workspace's page stays held while the Account sidebar shows, so that
   // `Back to` shows it where it is given then (NAVIGATION-009).
   if (shown === 'workspace' && openKey !== null && !ofWorkspace.some((page) => page.key === openKey)) {
     setOpenKey(null);

@@ -331,15 +331,34 @@ test('navigation_009_a_first_page_of_the_account_sidebar_that_is_given_no_more_d
   expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
 });
 
+test('navigation_009_a_first_page_of_the_account_sidebar_that_is_given_no_more_opens_again_where_it_is_given_again_as_the_open_page_is_given_no_more', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOf());
+  await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
+  const [profile, security] = THE_PAGES.account;
+  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: security === undefined ? [] : [security] } }));
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+
+  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: profile === undefined ? [] : [profile] } }));
+
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+});
+
 test('navigation_009_where_the_account_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrameOf());
   await userEvent.click(within(await openMenu()).getByRole('button', { name: 'Account' }));
-  const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
-  await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
+  const [profile, security] = THE_PAGES.account;
   redraw(windowFrameOf({ pages: { ...THE_PAGES, account: [] } }));
 
-  redraw(windowFrameOf());
+  redraw(
+    windowFrameOf({
+      pages: {
+        ...THE_PAGES,
+        account: profile === undefined || security === undefined ? [] : [security, profile],
+      },
+    }),
+  );
 
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
 });
