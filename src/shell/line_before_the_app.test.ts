@@ -198,3 +198,26 @@ test(
     expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
   },
 );
+
+test(
+  'shell_081_a_restart_asked_for_in_the_window_s_frame_leaves_the_link_under_sign_in_no_press_after_a_sign_out',
+  IMPORT_BOUND,
+  async () => {
+    const shell = updateReady(shellOfTheWindow(read(), signedIn, { kind: 'none' }));
+    shell.replies(SIGN_OUT, signOutAnswered);
+    await startTheWindow();
+    const sidebar = await screen.findByRole('complementary');
+    await userEvent.click(await within(sidebar).findByRole('button', { name: 'Restart' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' }),
+    );
+    await screen.findByRole('heading', { name: 'Sign in' });
+
+    const link = await restartLink();
+    expect(link.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(link);
+    expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+  },
+);
