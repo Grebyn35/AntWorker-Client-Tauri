@@ -256,7 +256,11 @@ export function tooltip(): string | null {
  * the page's timers wait until `moveClock` moves them. A reply that a test gives the stand-in for
  * the shell before the request settles in a turn of the event loop that the person's actions don't
  * run while the clock is moved, so such a test gives the request `waits`, and answers it with
- * `answerWaiting` in an `act` that awaits it.
+ * `answerWaiting` in an `act` that awaits it. It fakes the frames of animation too, which React
+ * Aria waits for to give focus back as a popover closes: in the account menu's test of the wait of
+ * `Sign out`, which faked them while the menu was open, focus didn't come back as the menu closed,
+ * once the real clock was back too, in that test and in the next, so that test fakes the timers
+ * and `Date` alone.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();
