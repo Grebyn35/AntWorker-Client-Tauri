@@ -151,10 +151,13 @@ const PROOF = 'request.reauthentication_required';
 /** The code of the refusal of a permission in a workspace, which `workspaces` answers (UI-06). */
 const DENIED = 'request.permission_denied';
 
+/** The code of the refusal of a workspace of which the person is no member, which `workspaces` answers (UI-06). */
+const NOT_FOUND = 'request.not_found';
+
 /**
  * What the window's areas answer of the general refusals that UI-06 gives them, which the window's
  * composition file gives the bridge, each where an area answers that refusal (ADR-0041,
- * ADR-0054).
+ * ADR-0054, ADR-0056).
  */
 export interface Answers {
   /**
@@ -169,12 +172,18 @@ export interface Answers {
    * resolves `true` where it went, and `false` where it didn't (SHELL-082).
    */
   readonly permissionDenied?: (workspace: string, permission: Permission) => Promise<boolean>;
+  /**
+   * Asks whether the person is no member of the workspace whose ID is `workspace`, where a
+   * request of an operation whose path names it was refused with `request.not_found`: resolves
+   * `true` where they aren't, and `false` where they are, or where the area can't tell (SHELL-085).
+   */
+  readonly notFound?: (workspace: string) => Promise<boolean>;
 }
 
 /** The answers that the window's composition file gave the bridge, or none before it gives them. */
 let answers: Answers = {};
 
-/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067, SHELL-082). */
+/** Gives the bridge the answers of the window's areas, which {@link send} asks for (SHELL-067, SHELL-082, SHELL-085). */
 export function answerWith(given: Answers): void {
   answers = given;
 }
@@ -191,35 +200,55 @@ export function answerWith(given: Answers): void {
  * Where the shell gives back a refusal of `request.permission_denied` that the copy documents for
  * an operation that names an `x-permission`, of the request or of the one sent again, and
  * {@link answerWith} has given an answer to it, the request waits for that answer, and ends as
- * `answered` where the permission went, and with the refusal where it didn't (SHELL-082).
+ * `answered` where the permission went, and with the refusal where it didn't (SHELL-082). So it
+ * does with a refusal of `request.not_found` of an operation whose path names a workspace, where
+ * the answer says that the person is no member of it (SHELL-085).
  */
 export async function send<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
   const operation: Operation = operations[request.operation];
   try {
     return await proven(request, operation);
   } catch (failure) {
-    const { permissionDenied } = answers;
-    const workspace = workspaceOf(request);
-    if (
-      permissionDenied === undefined ||
-      operation.permission === null ||
-      workspace === null ||
-      !documented(operation, failure, DENIED)
-    ) {
-      throw failure;
-    }
-    if (await permissionDenied(workspace, operation.permission)) {
-      throw { kind: 'answered', code: DENIED } satisfies SendFailure;
-    }
-    throw failure;
+    const code = await answered(request, operation, failure);
+    throw code === null ? failure : ({ kind: 'answered', code } satisfies SendFailure);
   }
+}
+
+/**
+ * Asks the answer that {@link answerWith} gave to `failure`, with which a request of `operation`,
+ * `request`, was rejected, where it is a refusal of `request.permission_denied` or of
+ * `request.not_found` that the bridge asks one for, and gives the refusal's code where the answer
+ * says that the person lost what the request needs, or `null` where the failure ends the request
+ * as it is (SHELL-082, SHELL-085).
+ */
+async function answered(
+  request: OperationRequest,
+  operation: Operation,
+  failure: unknown,
+): Promise<string | null> {
+  const { permissionDenied, notFound } = answers;
+  const workspace = workspaceOf(request);
+  if (workspace === null) {
+    return null;
+  }
+  if (
+    permissionDenied !== undefined &&
+    operation.permission !== null &&
+    documented(operation, failure, DENIED)
+  ) {
+    return (await permissionDenied(workspace, operation.permission)) ? DENIED : null;
+  }
+  if (notFound !== undefined && documented(operation, failure, NOT_FOUND)) {
+    return (await notFound(workspace)) ? NOT_FOUND : null;
+  }
+  return null;
 }
 
 /**
  * Asks the shell to send `request`, as {@link send} does, and asks for none of the answers that
  * {@link answerWith} gave: a refusal that one of them answers ends the request as it is
  * (SHELL-083). `workspaces` reads the open workspace again so, since a refusal of that read asked
- * for its answer would wait for the read that it ends (ADR-0054).
+ * for its answer would wait for the read that it ends (ADR-0054, ADR-0056).
  */
 export function sendAsIs<R extends OperationRequest>(request: R): Promise<AnswerTo<R['operation']>> {
   return sent(request);

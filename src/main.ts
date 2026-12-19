@@ -35,6 +35,7 @@ import {
   holdKeptWorkspace,
   NoWorkspace,
   readPermissionsAgain,
+  readWorkspaceAgain,
   useOpenWorkspace,
   WorkspaceControl,
 } from './workspaces';
@@ -42,9 +43,14 @@ import {
 // The `shell` area starts first, so that an error from here on is a line of the log (SHELL-010).
 start(window);
 // A request that the API refuses for a fresh proof of who the person is waits for `sign_in`'s
-// Confirm it's you (SHELL-067, SIGN_IN-032), and one that it refuses for a permission in a workspace
-// for `workspaces`' read of the workspace again (SHELL-082, WORKSPACES-014).
-answerWith({ reauthentication: proveWhoYouAre, permissionDenied: readPermissionsAgain });
+// Confirm it's you (SHELL-067, SIGN_IN-032), and one that it refuses for a permission in a workspace,
+// or for a workspace that it doesn't find, for `workspaces`' read of the workspace again (SHELL-082,
+// WORKSPACES-014, SHELL-085, WORKSPACES-020).
+answerWith({
+  reauthentication: proveWhoYouAre,
+  permissionDenied: readPermissionsAgain,
+  notFound: readWorkspaceAgain,
+});
 const root = document.getElementById('app');
 if (root === null) {
   throw new Error('the page has no element for the app');

@@ -2,9 +2,9 @@
 // opens the one that the device keeps, else the first, else none, as the window's frame is drawn
 // (WORKSPACES-001), after the open one went (WORKSPACES-015), and while the person is in none
 // (WORKSPACES-017), and the reads of the open workspace again by its ID, where a frame says that it
-// changed or a refusal of a permission in it asks (WORKSPACES-012 to WORKSPACES-014), one of each
-// at a time, with what each answer that waits for them is told (WORKSPACES-018, ADR-0054,
-// ADR-0055).
+// changed or a refusal of a permission or of the workspace asks (WORKSPACES-012 to
+// WORKSPACES-014, WORKSPACES-020), one of each at a time, with what each answer that waits for them
+// is told (WORKSPACES-018, ADR-0054 to ADR-0056).
 
 import type { Frame, Permission, Workspace, WorkspaceItem } from '../contract';
 import { type SendFailure, send, sendAsIs, toastNews } from '../shell';
@@ -172,6 +172,15 @@ export class Reads {
           sameWorkspace(ended.workspace.id, workspace) &&
           !ended.workspace.permissions.includes(permission)),
     );
+
+  /**
+   * Answers whether the person is no member of the workspace `workspace`, where the bridge
+   * asks after a refusal of `request.not_found` (SHELL-085): `true` where the first read of it again
+   * that begins after the ask was refused so, or where it went while the person's workspaces are
+   * read after it, once the window shows what opened, and otherwise `false` (WORKSPACES-020).
+   */
+  readonly notFound = (workspace: string): Promise<boolean> =>
+    this.ask(workspace).then((ended) => ended.kind === 'gone');
 
   /** The open workspace, where the area is drawn, holds one, and reads none of the person's workspaces. */
   private openOne(): WorkspaceItem | null {

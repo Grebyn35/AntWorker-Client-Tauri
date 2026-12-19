@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { ACME, ACME_LABS, SIDE_PROJECT, streamClosed, workspacesRead } from '../../tests/window/frame_reads';
+import {
+  ACME,
+  ACME_LABS,
+  SIDE_PROJECT,
+  streamClosed,
+  workspaceRead,
+  workspacesRead,
+} from '../../tests/window/frame_reads';
 import { toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
@@ -189,6 +196,34 @@ test(
     const sentence = await within(column).findByText('You no longer have access to Acme.');
     const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
     expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+);
+
+test(
+  'workspaces_021_the_window_gives_the_bridge_the_areas_answers_to_a_refused_permission_and_to_a_workspace_not_found',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    const members = 'GET /v1/workspaces/{workspace_id}/members';
+    await startTheWindow();
+    await sidebar();
+    const areaOfTheWindow = await import('../shell');
+    const sendMembers = () =>
+      areaOfTheWindow
+        .send({ operation: members, path: { workspace_id: ACME.id } })
+        .catch((failure: unknown) => failure);
+    shell.replies(members, { kind: 'refusal', status: 403, code: 'request.permission_denied' });
+    shell.replies(
+      'GET /v1/workspaces/{workspace_id}',
+      workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }),
+      { kind: 'refusal', status: 404, code: 'request.not_found' },
+    );
+    shell.replies('GET /v1/workspaces', workspacesRead(SIDE_PROJECT));
+
+    expect(await act(sendMembers)).toEqual({ kind: 'answered', code: 'request.permission_denied' });
+    shell.replies(members, { kind: 'refusal', status: 404, code: 'request.not_found' });
+    expect(await act(sendMembers)).toEqual({ kind: 'answered', code: 'request.not_found' });
+    expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
   },
 );
 

@@ -39,6 +39,16 @@ export function readPermissionsAgain(workspace: string, permission: Permission):
 }
 
 /**
+ * The area's answer to a refusal of `request.not_found`, which the window's composition file gives
+ * the bridge (SHELL-085, ADR-0056): whether the person is no member of the workspace `workspace`
+ *, which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at
+ * once where none is drawn (WORKSPACES-020).
+ */
+export function readWorkspaceAgain(workspace: string): Promise<boolean> {
+  return drawnReads === null ? Promise.resolve(false) : drawnReads.notFound(workspace);
+}
+
+/**
  * Reads the person's workspaces, `GET /v1/workspaces` with `limit` 100, as it is drawn, and holds
  * the one of them that the device keeps, or else the first, which the person joined last, as the
  * workspace that is open, or that the person is in none where it answers none, or that it failed,
