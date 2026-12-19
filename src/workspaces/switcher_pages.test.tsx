@@ -180,6 +180,8 @@ test('workspaces_008_another_failure_shows_couldnt_load_more_whose_try_again_rea
 
     const line = await within(switcher).findByRole('alert');
     expect(line.textContent).toBe("Couldn't load more.");
+    // In `Load more`'s place: the foot that holds the line and `Try again` stands right under the rows.
+    expectRightUnder(line.closest('div') as Element, screen.getByRole('listbox', { name: 'Workspaces' }));
     expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(await rowsShown(1)).toEqual(['Acme']);
     await expectAccessible(switcher);
