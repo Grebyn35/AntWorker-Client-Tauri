@@ -319,6 +319,7 @@ It covers the requests that the window sends to the API through the shell, with 
 
 ## Open design questions
 
+- Whether the webviews of macOS and Windows draw a picture at the address of a `Blob` under the content policy, as Linux's did ([Design](#design), The pictures that the screens show): SHELL-090's test reads the window through a driver, which ADR-0021 keeps to Linux. A run on each of the two systems of a page that draws a picture that the shell gave it settles it, before the fifth step ends, and before a sentence says what those webviews do.
 - What a webview that takes no zoom does, and how a test shows it: the shell's code answers a failure of Tauri's `set_zoom`, or of its ask of the main thread, as [Design](#design), The zoom, says, but no run has shown a system's webview refuse a zoom, and Tauri's mock runtime, on which the shell tests run, takes every zoom. A run that shows such a failure on a system, or a stand-in of the webview's zoom that a shell test can make fail, settles it, and the behavior then comes with its test.
 - What the sender's connections, and the updater's, do where a system names a proxy: a run through a proxy on each system settles it, before a sentence says it (ADR-0025).
 - What a right-click on a field shows on macOS on Intel's chips, where CI's runner showed no menu, with SHELL-063's code and without it ([Design](#design), The right-click menus): a run on such a machine with no window of another program in front of the app settles whether the field's menu shows there, before a sentence says it.
