@@ -25,7 +25,7 @@ const PICTURES = ['GET /v1/public/avatars/{avatar_id}', 'GET /v1/public/workspac
  * schema of the parameter in the copy describes, a text of the format `uuid`. Throws where `path`
  * is the path of neither.
  */
-export function pictureOperation(path: string): string {
+function pictureOperation(path: string): string {
   for (const operation of PICTURES) {
     const [, template = ''] = operation.split(' ');
     const [before = '', name = '', after = ''] = template.split(/\{([a-z_]+)\}/);

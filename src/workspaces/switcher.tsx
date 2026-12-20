@@ -104,7 +104,7 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
  */
 function Foot({ list }: { readonly list: List }) {
   const { shown, more, waitsUntil } = list;
-  if (shown.kind !== 'rows' || shown.next === null) {
+  if (shown.kind !== 'rows' || shown.next_cursor === null) {
     return null;
   }
   const button =

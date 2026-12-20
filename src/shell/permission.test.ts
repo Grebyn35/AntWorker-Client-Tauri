@@ -8,6 +8,9 @@ import {
   expectTheRequestWaitsForItsAnswer,
   PROOF,
   SUPERADMIN_DELETE,
+  TRANSFER,
+  TRANSFERRED,
+  transfer,
   WORKSPACE,
 } from '../../tests/window/answers';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
@@ -103,18 +106,18 @@ test('shell_082_where_the_composition_file_gave_no_answer_to_it_the_refusal_ends
 
 test('shell_083_send_as_is_asks_for_none_of_the_answers', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, DENIED, PROOF, DELETED);
+  shell.replies(TRANSFER, DENIED, PROOF, TRANSFERRED);
   const asked = answering(true);
 
-  await expect(sendAsIs(deletion)).rejects.toMatchObject({
+  await expect(sendAsIs(transfer)).rejects.toMatchObject({
     kind: 'refusal',
     code: 'request.permission_denied',
   });
-  await expect(sendAsIs(deletion)).rejects.toMatchObject({
+  await expect(sendAsIs(transfer)).rejects.toMatchObject({
     kind: 'refusal',
     code: 'request.reauthentication_required',
   });
-  await expect(sendAsIs(deletion)).resolves.toEqual({ operation: DELETE, status: 204, body: null });
+  await expect(sendAsIs(transfer)).resolves.toEqual({ operation: TRANSFER, status: 204, body: null });
   expect(asked).toEqual({ permissions: [], workspaces: [], proofs: 0 });
-  expect(shell.requestsOf(DELETE)).toHaveLength(3);
+  expect(shell.requestsOf(TRANSFER)).toEqual([transfer, transfer, transfer]);
 });

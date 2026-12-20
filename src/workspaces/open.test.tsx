@@ -19,6 +19,7 @@ import {
   shellKeeping,
   shellReplying,
 } from '../../tests/window/workspace_again';
+import { NORTHWIND } from '../../tests/window/workspaces';
 import { holdKeptWorkspace } from './kept';
 
 // The window holds the workspace that the device keeps across the drawings of `HeldWorkspace`, as
@@ -126,7 +127,7 @@ test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_tha
 });
 
 test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_and_the_window_holds_it', async () => {
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(SIDE_PROJECT, ACME));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(NORTHWIND, ACME));
   shell.refuse('plugin:shell|choose');
   drawTheArea(shell);
   await screen.findByText('open: Acme');
@@ -158,7 +159,7 @@ test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_h
 test('workspaces_011_a_workspace_that_opens_while_the_person_is_in_none_is_held_and_kept', async () => {
   const shell = shellKeeping(
     workspacesRead(),
-    workspacesRead(SIDE_PROJECT, ACME),
+    workspacesRead(SIDE_PROJECT, ACME_LABS),
     workspacesRead(ACME, SIDE_PROJECT),
   );
   drawTheArea(shell);

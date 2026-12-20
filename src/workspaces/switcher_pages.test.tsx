@@ -6,13 +6,14 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoBars,
+  expectNoPressTaken,
   expectRightBeside,
   expectRightUnder,
   holderOf,
   moveClock,
   personWithTimers,
 } from '../../tests/window/page';
-import type { Reply, StandInShell } from '../../tests/window/shell';
+import type { Reply } from '../../tests/window/shell';
 import {
   changeTheSearch,
   drawControl,
@@ -122,25 +123,6 @@ test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_
   vi.useRealTimers();
 });
 
-/**
- * Has `person` press `more`, the switcher's `Load more`, with the pointer, and then with Enter once
- * the test has given `more` focus, and fails unless the reads that `shell` took after each press are
- * still the list's first page and its next page alone, and `more` took no focus: Enter reaches what
- * holds focus.
- */
-async function expectNoReadOnPresses(
-  person: ReturnType<typeof userEvent.setup>,
-  more: HTMLElement,
-  shell: StandInShell,
-): Promise<void> {
-  await person.click(more);
-  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE]);
-  more.focus();
-  expect(document.activeElement).not.toBe(more);
-  await person.keyboard('{Enter}');
-  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE]);
-}
-
 test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_under_it', async () => {
   const { shell, switcher } = await switcherWithNextPage(
     [ACME],
@@ -166,16 +148,16 @@ test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_
   expect(more.hasAttribute('disabled') || more.getAttribute('aria-disabled') === 'true').toBe(true);
   expect(within(switcher).queryByText("Couldn't load more.")).toBeNull();
   await expectAccessible(switcher);
-  await expectNoReadOnPresses(person, more, shell);
+  const reads = () => shell.requestsOf(LIST);
+  await expectNoPressTaken(person, more, reads, [FIRST_PAGE, NEXT_PAGE]);
   moveClock(719_999);
+  expectRightUnder(within(switcher).getByText('Too many tries. You can try again in 1 minute.'), more);
   expect(more.hasAttribute('disabled') || more.getAttribute('aria-disabled') === 'true').toBe(true);
-  await expectNoReadOnPresses(person, more, shell);
+  await expectNoPressTaken(person, more, reads, [FIRST_PAGE, NEXT_PAGE]);
   moveClock(1);
   expect(within(switcher).queryByText(/Too many tries/)).toBeNull();
   vi.useRealTimers();
-  // A pointer that comes onto the button presses it: React Aria holds the press that the person's
-  // pointer began on it while it waited, and a press by that pointer, still on it, runs nothing
-  // (`tests/window/page.ts`).
+  // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
   expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE, NEXT_PAGE]);

@@ -19,6 +19,7 @@ import {
   BY_ID,
   drawn,
   FAILURES,
+  firstReadUnderWay,
   LIST,
   LIST_READ,
   OTHER_REASONS,
@@ -114,8 +115,7 @@ test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspa
 
 test('workspaces_017_each_frame_that_comes_while_the_persons_workspaces_are_read_reads_once_that_read_has_ended', async () => {
   for (const frame of WHILE_IN_NONE) {
-    const shell = drawn({ kind: 'waits' });
-    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+    const shell = await firstReadUnderWay();
 
     await act(() => shell.frame(frame));
     expect(shell.requestsOf(LIST)).toHaveLength(1);
@@ -129,8 +129,7 @@ test('workspaces_017_each_frame_that_comes_while_the_persons_workspaces_are_read
 });
 
 test('workspaces_017_membership_created_while_a_read_of_the_persons_workspaces_that_opens_one_is_under_way_reads_nothing_once_it_opened', async () => {
-  const shell = drawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay();
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
@@ -142,8 +141,7 @@ test('workspaces_017_membership_created_while_a_read_of_the_persons_workspaces_t
 });
 
 test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_it_again_once_it_opened', async () => {
-  const shell = drawn({ kind: 'waits' }, WITHOUT);
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay(WITHOUT);
 
   await act(() => shell.frame(ACCESS_CHANGED));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));

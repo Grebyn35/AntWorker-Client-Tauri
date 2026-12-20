@@ -1,23 +1,16 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/window_frame_reads';
-import {
-  acmeOpen,
-  acmeReadAgainUnderWay,
-  acmeWent,
-  BY_ID,
-  LIST,
-  MEMBERS,
-  members,
-  readOf,
-} from '../../tests/window/workspace_again';
+import { acmeReadAgainUnderWay, BY_ID, LIST, MEMBERS, members } from '../../tests/window/workspace_again';
 import {
   answeredOf,
+  expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
+  expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
@@ -25,16 +18,14 @@ import {
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain,
+  expectTheRefusalBackWhereTheReadAnswersTheWorkspace,
+  expectTheRefusalBackWhereTheReadFails,
   expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
   expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
-  refusedOf,
 } from '../../tests/window/workspace_answers';
 import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
 import { readWorkspaceAgain } from './open';
-
-/** The refusal of a workspace of which the person is no member, as the code that sent the request gets it back. */
-const REFUSED = refusedOf(GONE);
 
 /** The request ended as answered, as the code that sent it gets it. */
 const ANSWERED = answeredOf(GONE);
@@ -45,44 +36,16 @@ beforeEach(() => {
 });
 afterEach(undrawAndRemoveStandInShell);
 
-test('workspaces_018_where_the_read_of_a_refusal_of_not_found_in_the_open_workspace_is_refused_so_the_request_ends_as_answered_once_the_next_shows', async () => {
-  const shell = await acmeOpen(GONE);
-  shell.replies(MEMBERS, GONE);
-  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
-  let shownAsItEnded: boolean | null = null;
-
-  const ended = await act(() =>
-    members().then((end) => {
-      shownAsItEnded = screen.queryByText('open: Side Project') !== null;
-      return end;
-    }),
-  );
-
-  expect(ended).toEqual(ANSWERED);
-  expect(shownAsItEnded).toBe(true);
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
+test('workspaces_018_where_the_read_of_a_refusal_of_not_found_in_the_open_workspace_is_refused_so_the_request_ends_as_answered_once_what_opened_shows', async () => {
+  await expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent(GONE);
 });
 
 test('workspaces_020_where_the_read_answers_the_workspace_the_refusal_comes_back', async () => {
-  const shell = await acmeOpen(workspaceRead(ACME));
-  shell.replies(MEMBERS, GONE);
-
-  const ended = await act(() => members());
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
-  expect(shell.requestsOf(LIST)).toHaveLength(1);
-  expect(screen.getByText('open: Acme')).toBeDefined();
+  await expectTheRefusalBackWhereTheReadAnswersTheWorkspace(GONE);
 });
 
 test('workspaces_020_where_the_read_fails_in_another_way_the_refusal_comes_back', async () => {
-  const shell = await acmeOpen({ kind: 'no_answer' });
-  shell.replies(MEMBERS, GONE);
-
-  const ended = await act(() => members());
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(LIST)).toHaveLength(1);
+  await expectTheRefusalBackWhereTheReadFails(GONE);
 });
 
 test('workspaces_020_the_open_workspace_is_the_one_that_the_request_names_whatever_the_case_of_the_ids_letters', async () => {
@@ -115,12 +78,7 @@ test('workspaces_018_an_ask_of_not_found_about_the_workspace_that_went_while_the
 });
 
 test('workspaces_018_an_ask_of_not_found_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {
-  const shell = await acmeWent();
-  shell.replies(MEMBERS, GONE);
-
-  const ended = await act(() => members(SIDE_PROJECT.id));
-
-  expect(ended).toEqual(REFUSED);
+  await expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(GONE);
 });
 
 test('workspaces_020_where_the_switcher_opened_another_before_a_read_begins_after_the_ask_the_refusal_comes_back_whatever_that_ones_read_finds', async () => {

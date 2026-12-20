@@ -4,7 +4,13 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectRightUnder, moveClock, personWithClock } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectNoPressTaken,
+  expectRightUnder,
+  moveClock,
+  personWithClock,
+} from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
 import {
   boxesOf,
@@ -270,11 +276,15 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   expectRightUnder(screen.getByRole('status'), verify);
   expect(verify.hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
+  const proofs = () => shell.requestsOf('POST /v1/sessions/second-factor').length;
+  await expectNoPressTaken(person, verify, proofs, 1);
 
   moveClock(89_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(verify.hasAttribute('disabled')).toBe(true);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
+  await expectNoPressTaken(person, verify, proofs, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   expect(verify.hasAttribute('disabled')).toBe(false);

@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
+import { type Drawn, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
 import {
   AVATAR_PATH,
   BROKEN_PICTURE,
@@ -11,7 +11,7 @@ import {
   picturesOfPaths,
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
   deferred,
   drawHeld,
@@ -26,6 +26,54 @@ afterEach(removeStandInShell);
 
 /** The most bytes of the pictures that no part shows that the window keeps, 20 MiB (SHELL-089). */
 const KEPT = 20 * 1024 * 1024;
+
+/**
+ * Draws, in the pictures that the window holds, a paragraph that shows no picture, then in its
+ * place, in turn, the part `part <number>` of each of `numbers`, which shows the picture of the
+ * path of its number ({@link picturePath}), each once the one before showed its own, and then the
+ * paragraph again, once the last showed its own, and waits a turn of the event loop. Gives the
+ * address of the picture that each part showed, in turn, and how the test draws another node there.
+ */
+async function shownInTurn(numbers: readonly number[]): Promise<{
+  readonly addresses: string[];
+  readonly redraw: Drawn['redraw'];
+}> {
+  const { redraw } = drawHeld(<p>Nothing</p>);
+  const addresses: string[] = [];
+  for (const number of numbers) {
+    redraw(<Shows name={`part ${number}`} path={picturePath(number)} />);
+    addresses.push(await pictureOf(`part ${number}`));
+  }
+  redraw(<p>Nothing</p>);
+  await settled();
+  return { addresses, redraw };
+}
+
+/**
+ * Draws, in the pictures that the window holds, the part `first`, which shows the picture of
+ * {@link AVATAR_PATH}, whose ask `shell` fails with no answer, and fails unless the part shows none
+ * once the failure came. Gives how the test draws another node there.
+ */
+async function drawnWithItsReadFailed(shell: StandInShell): Promise<Drawn['redraw']> {
+  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
+  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await settled();
+  await settled();
+  expect(shownBy('first')).toBe('none');
+  return redraw;
+}
+
+/**
+ * Has `shell` answer each ask for a picture with bytes that draw, and draws, in the place of what
+ * `redraw` drew, a part that shows the picture of {@link AVATAR_PATH}, and fails unless the part
+ * shows a picture once the window has asked the shell for that path a second time.
+ */
+async function expectAskedAgain(shell: StandInShell, redraw: Drawn['redraw']): Promise<void> {
+  shell.answer('picture', () => pictureBytes('Olivia'));
+  redraw(<Shows name="again" path={AVATAR_PATH} />);
+  expect(await pictureOf('again')).toMatch(/^blob:/);
+  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: AVATAR_PATH }]);
+}
 
 test('shell_089_a_picture_that_no_drawn_part_shows_is_kept_and_a_part_that_shows_it_again_shows_it_as_it_is_drawn_with_no_read', async () => {
   const shell = shellTakingLines();
@@ -99,11 +147,8 @@ test('shell_089_a_picture_whose_read_fails_after_no_part_shows_it_is_asked_for_a
 
   answer.reject({ kind: 'no_answer' });
   await settled();
-  shell.answer('picture', () => pictureBytes('Olivia'));
-  redraw(<Shows name="again" path={AVATAR_PATH} />);
 
-  expect(await pictureOf('again')).toMatch(/^blob:/);
-  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: AVATAR_PATH }]);
+  await expectAskedAgain(shell, redraw);
 });
 
 test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_taken_last_longest_ago_past_the_bound', async () => {
@@ -130,19 +175,12 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_t
 
 test('shell_089_a_picture_whose_read_failed_is_asked_for_again_once_a_part_shows_it_after_none_did', async () => {
   const shell = shellTakingLines();
-  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
-  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await settled();
-  await settled();
-  expect(shownBy('first')).toBe('none');
+  const redraw = await drawnWithItsReadFailed(shell);
 
   redraw(<p>Nothing</p>);
   await settled();
-  shell.answer('picture', () => pictureBytes('Olivia'));
-  redraw(<Shows name="again" path={AVATAR_PATH} />);
 
-  expect(await pictureOf('again')).toMatch(/^blob:/);
-  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: AVATAR_PATH }]);
+  await expectAskedAgain(shell, redraw);
 });
 
 test('shell_089_a_picture_whose_bytes_drew_no_image_is_asked_for_again_once_a_part_shows_it_after_none_did', async () => {
@@ -158,20 +196,13 @@ test('shell_089_a_picture_whose_bytes_drew_no_image_is_asked_for_again_once_a_pa
 
   redraw(<p>Nothing</p>);
   await settled();
-  shell.answer('picture', () => pictureBytes('Olivia'));
-  redraw(<Shows name="again" path={AVATAR_PATH} />);
 
-  expect(await pictureOf('again')).toMatch(/^blob:/);
-  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: AVATAR_PATH }]);
+  await expectAskedAgain(shell, redraw);
 });
 
 test('shell_089_a_picture_whose_read_failed_is_kept_while_a_part_shows_it_so_a_part_drawn_beside_it_asks_for_none', async () => {
   const shell = shellTakingLines();
-  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
-  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await settled();
-  await settled();
-  expect(shownBy('first')).toBe('none');
+  const redraw = await drawnWithItsReadFailed(shell);
 
   redraw(
     <>
@@ -188,15 +219,8 @@ test('shell_089_a_picture_whose_read_failed_is_kept_while_a_part_shows_it_so_a_p
 test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_one_shown_first_goes_first', async () => {
   const shell = shellTakingLines();
   picturesOfLength(shell, () => 8 * 1024 * 1024);
-  const { redraw } = drawHeld(<p>Nothing</p>);
-  const addresses: string[] = [];
-  for (const number of [1, 2, 3]) {
-    redraw(<Shows name={`part ${number}`} path={picturePath(number)} />);
-    addresses.push(await pictureOf(`part ${number}`));
-  }
 
-  redraw(<p>Nothing</p>);
-  await settled();
+  const { addresses, redraw } = await shownInTurn([1, 2, 3]);
 
   expect(addresses.map(isHeld)).toEqual([false, true, true]);
   redraw(<Shows name="second" path={picturePath(2)} />);
@@ -209,21 +233,12 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_on
 test('shell_089_past_the_bound_the_picture_that_a_part_took_last_longest_ago_goes_first', async () => {
   const shell = shellTakingLines();
   picturesOfLength(shell, () => 8 * 1024 * 1024);
-  const { redraw } = drawHeld(<p>Nothing</p>);
-  const addresses: string[] = [];
-  for (const number of [1, 2]) {
-    redraw(<Shows name={`part ${number}`} path={picturePath(number)} />);
-    addresses.push(await pictureOf(`part ${number}`));
-  }
-  redraw(<Shows name="again" path={picturePath(1)} />);
-  expect(shownBy('again')).toBe(addresses[0]);
-  redraw(<Shows name="part 3" path={picturePath(3)} />);
-  addresses.push(await pictureOf('part 3'));
 
-  redraw(<p>Nothing</p>);
-  await settled();
+  // The picture of the path of 1 is taken again after the one of 2, from what the window holds.
+  const { addresses } = await shownInTurn([1, 2, 1, 3]);
 
-  expect(addresses.map(isHeld)).toEqual([true, false, true]);
+  expect(addresses[2]).toBe(addresses[0]);
+  expect(addresses.map(isHeld)).toEqual([true, false, true, true]);
   expect(shell.inputsOf('picture')).toEqual([1, 2, 3].map((number) => ({ path: picturePath(number) })));
 });
 
@@ -233,14 +248,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_at_20_mib_and_one_goes_
   for (const past of [0, 1]) {
     const shell = shellTakingLines();
     picturesOfLength(shell, (path) => KEPT / 2 + (path === picturePath(1) ? past : 0));
-    const { redraw } = drawHeld(<p>Nothing</p>);
-    const addresses: string[] = [];
-    for (const number of [1, 2]) {
-      redraw(<Shows name={`part ${number}`} path={picturePath(number)} />);
-      addresses.push(await pictureOf(`part ${number}`));
-    }
-    redraw(<p>Nothing</p>);
-    await settled();
+    const { addresses } = await shownInTurn([1, 2]);
     kept.push(addresses.map(isHeld));
     undraw();
     removeStandInShell();

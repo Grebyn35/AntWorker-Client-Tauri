@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   codesShownInTheWindow,
   READ_TERMS,
@@ -25,6 +25,7 @@ import {
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, accountMenuOf } from '../../tests/window/window_frame';
 import { ACME, accountRead, workspacesRead } from '../../tests/window/window_frame_reads';
+import type { OperationName } from '../contract';
 
 afterEach(removeStandInShell);
 
@@ -248,24 +249,45 @@ test(
   },
 );
 
+/**
+ * Starts the window on `shell`, whose first session owes the setup of a second factor, until the
+ * recovery codes show ({@link codesShownInTheWindow}), and gives it the stream's frame of a new
+ * connection, after which the window reads the session again, which `shell` answers with its next.
+ * Fails unless the recovery codes show still, `shown` finds nothing, and the window sent no request
+ * of each of `unsent`, and unless, once `I have saved them` is pressed, `shown` finds what shows in
+ * the codes' place.
+ */
+async function expectShownOnceTheCodesMovedOn(
+  shell: StandInShell,
+  shown: () => HTMLElement | null,
+  unsent: readonly OperationName[] = [],
+): Promise<void> {
+  await codesShownInTheWindow(shell);
+
+  await act(() => shell.frame(opened(true)));
+  await shell.sentTimes('session', 2);
+  await act(async () => undefined);
+
+  expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+  expect(shown()).toBeNull();
+  expect(unsent.flatMap((operation) => shell.requestsOf(operation))).toEqual([]);
+  await userEvent.click(savedButton());
+  await waitFor(() => expect(shown()).not.toBeNull());
+  expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+}
+
 test(
   'startup_025_the_window_shows_accept_terms_once_the_recovery_codes_moved_on_and_not_while_they_show',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(withTerms), owingTheSetup, owingTheTerms);
     shell.replies(READ_TERMS, termsRead());
-    await codesShownInTheWindow(shell);
 
-    await act(() => shell.frame(opened(true)));
-    await shell.sentTimes('session', 2);
-    await act(async () => undefined);
-
-    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
-    expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull();
-    expect(shell.requestsOf(READ_TERMS)).toEqual([]);
-    await userEvent.click(savedButton());
-    expect(await screen.findByRole('heading', { name: 'Updated terms' })).toBeDefined();
-    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+    await expectShownOnceTheCodesMovedOn(
+      shell,
+      () => screen.queryByRole('heading', { name: 'Updated terms' }),
+      [READ_TERMS],
+    );
   },
 );
 
@@ -291,17 +313,10 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), owingTheSetup, owingTheProof);
-    await codesShownInTheWindow(shell);
 
-    await act(() => shell.frame(opened(true)));
-    await shell.sentTimes('session', 2);
-    await act(async () => undefined);
-
-    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
-    expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
-    await userEvent.click(savedButton());
-    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeDefined();
-    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+    await expectShownOnceTheCodesMovedOn(shell, () =>
+      screen.queryByRole('heading', { name: 'Verify your email' }),
+    );
   },
 );
 
@@ -310,17 +325,11 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), owingTheSetup, signedIn);
-    await codesShownInTheWindow(shell);
 
-    await act(() => shell.frame(opened(true)));
-    await shell.sentTimes('session', 2);
-    await act(async () => undefined);
-
-    expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
-    expect(screen.queryByRole('button', { name: accountMenuOf() })).toBeNull();
-    expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
-    await userEvent.click(savedButton());
-    expect(await accountControlShown()).toBeDefined();
-    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
+    await expectShownOnceTheCodesMovedOn(
+      shell,
+      () => screen.queryByRole('button', { name: accountMenuOf() }),
+      ['GET /v1/users/me'],
+    );
   },
 );

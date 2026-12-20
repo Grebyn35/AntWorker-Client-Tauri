@@ -86,7 +86,7 @@ export const dialogShown = () => screen.findByRole('dialog', { name: "Confirm it
 export const dialog = () => screen.getByRole('dialog', { name: "Confirm it's you" });
 
 /** The input that `name` labels in the dialog. */
-export function fieldOf(name: string): HTMLInputElement {
+function fieldOf(name: string): HTMLInputElement {
   const input = within(dialog()).getByLabelText(name, { selector: 'input' });
   if (!(input instanceof HTMLInputElement)) {
     throw new Error(`${name} names no input`);

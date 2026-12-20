@@ -7,6 +7,7 @@ import { expectAccessible, expectInOrder, focusByKeyboard, toastOf, tooltip } fr
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
+import { chooseInTheSwitcher } from '../../tests/window/switcher';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown } from '../../tests/window/window_frame';
 import {
@@ -124,9 +125,8 @@ test(
     shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
 
     await startTheWindow();
-    await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
-    const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });
-    await userEvent.click(await within(switcher).findByRole('option', { name: 'Side Project' }));
+    await sidebar();
+    await chooseInTheSwitcher(SIDE_PROJECT.name);
 
     const control = await within(await sidebar()).findByRole('button', {
       name: 'Side Project, switch workspace',
@@ -290,9 +290,8 @@ test(
     shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
     shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
     await startTheWindow();
-    await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
-    const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });
-    await userEvent.click(await within(switcher).findByRole('option', { name: 'Side Project' }));
+    await sidebar();
+    await chooseInTheSwitcher(SIDE_PROJECT.name);
     await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' });
     await waitFor(() =>
       expect(kept(shell)).toEqual([

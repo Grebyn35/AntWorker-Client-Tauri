@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoBars,
+  expectNoPressTaken,
   expectRightUnder,
   expectStillBars,
   moveClock,
@@ -85,11 +86,17 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   expect(document.activeElement).toBe(startAgainButton());
   await person.keyboard('{Enter}');
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
+  const starts = () => shell.requestsOf(START_SETUP).length;
+  await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(startAgainButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
-  await person.click(startAgainButton());
+  vi.useRealTimers();
+  // A pointer that comes onto the button, as `tests/window/page.ts` says.
+  await userEvent.click(startAgainButton());
   expect(shell.requestsOf(START_SETUP)).toHaveLength(3);
 
   await act(async () => shell.answerWaiting(START_SETUP, UNAVAILABLE));

@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   moveClock,
   personWithClock,
@@ -228,13 +229,19 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   expectRightUnder(screen.getByRole('status'), acceptButton());
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   await expectAccessible(root);
+  const accepts = () => shell.requestsOf(ACCEPT_TERMS).length;
+  await expectNoPressTaken(person, acceptButton(), accepts, 1);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(acceptButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, acceptButton(), accepts, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   expect(acceptButton().hasAttribute('disabled')).toBe(false);
+  vi.useRealTimers();
 
-  await person.click(acceptButton());
+  // A pointer that comes onto the button, as `tests/window/page.ts` says.
+  await userEvent.click(acceptButton());
   await act(async () => shell.answerWaiting(ACCEPT_TERMS, UNAVAILABLE));
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(2);
   expect(within(root).queryByRole('status')).toBeNull();

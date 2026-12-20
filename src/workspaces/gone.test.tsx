@@ -16,7 +16,7 @@ import {
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
 import {
-  acmeOpen,
+  acmeReadAgain,
   acmeReadAgainUnderWay,
   acmeWent,
   BY_ID,
@@ -26,6 +26,7 @@ import {
   LIST_READ,
   readOf,
 } from '../../tests/window/workspace_again';
+import { NORTHWIND } from '../../tests/window/workspaces';
 import { holdKeptWorkspace } from './kept';
 
 /** The title of the toast that says that Acme went. */
@@ -62,7 +63,7 @@ test('workspaces_015_of_the_answer_the_first_opens_and_the_device_keeps_it_where
 test('workspaces_015_where_the_answer_holds_the_workspace_that_went_that_one_opens_again', async () => {
   const shell = await acmeWent();
 
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(NORTHWIND, ACME)));
 
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
   expect(screen.getByText('open: Acme')).toBeDefined();
@@ -113,10 +114,8 @@ test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_re
     { kind: 'refusal', status: 410, code: 'request.not_found', checked: false },
   ];
   for (const refusal of refusals) {
-    const shell = await acmeOpen(refusal);
+    const shell = await acmeReadAgain(refusal);
 
-    await act(() => shell.frame(workspaceUpdated(ACME.id)));
-    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
     await act(async () => undefined);
 
     expect(shell.requestsOf(LIST)).toHaveLength(1);
@@ -198,7 +197,7 @@ test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_hea
 test('workspaces_016_where_the_workspace_that_went_opens_again_nothing_is_said', async () => {
   const shell = await acmeWent();
 
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(NORTHWIND, ACME)));
 
   expect(screen.getByText('open: Acme')).toBeDefined();
   expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -209,7 +208,7 @@ test('workspaces_016_the_workspace_that_went_is_the_one_that_opens_again_whateve
   const shell = await acmeWent();
 
   await act(async () =>
-    shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, { ...ACME, id: ACME.id.toUpperCase() })),
+    shell.answerWaiting(LIST, workspacesRead(NORTHWIND, { ...ACME, id: ACME.id.toUpperCase() })),
   );
 
   expect(await screen.findByText('open: Acme')).toBeDefined();

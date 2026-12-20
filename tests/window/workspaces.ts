@@ -1,7 +1,7 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
-// `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too. This
-// file imports no area's code, so that support that names a workspace, such as `answers.ts`,
-// reaches none through it.
+// `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too,
+// and Northwind, which the person joined last. This file imports no area's code, so that support
+// that names a workspace, such as `answers.ts`, reaches none through it.
 
 import type { WorkspaceItem } from '../../src/contract';
 
@@ -33,4 +33,12 @@ export const ACME_LABS: WorkspaceItem = {
   role: 'member',
   permissions: ['workspace.read'],
   joined_at: '2026-10-01T10:00:00Z',
+};
+
+/** The workspace Northwind, which the person joined as a member after Acme. */
+export const NORTHWIND: WorkspaceItem = {
+  ...ACME_LABS,
+  id: '4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8',
+  name: 'Northwind',
+  joined_at: '2026-12-15T10:00:00Z',
 };

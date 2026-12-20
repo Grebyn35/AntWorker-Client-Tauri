@@ -4,7 +4,10 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { cn } from './cn';
 
-/** What a segmented control takes: its options, the one chosen, what it calls, and its classes. */
+/**
+ * What a segmented control takes: its options, the one chosen, what it calls, its classes, and
+ * whether it takes focus.
+ */
 export interface SegmentedControlProps<T extends string = string> {
   readonly options: readonly T[];
   readonly value: T;

@@ -1,11 +1,11 @@
 // What the window tests of the general refusals that the bridge asks the window's areas to answer
 // share (TEST-07): the operations and the workspace that their requests name, the deletion of the
-// workspace and the request of `OTHERS`, each with its answer of 204, the refusals of a permission,
-// of a workspace of which the person is no member and of a request that needs a fresh proof,
-// `DENIED`, `GONE` and `PROOF`, the answers that a test gives the bridge, which keep what each was
-// asked, and how a test reads that a request waits for its answer; and a failure of each kind that
-// ARCH-05 names, `failuresOfEachKind`, which other tests share too. Of the window's code, this file
-// imports `shell`'s alone.
+// workspace, its transfer, whose request has a path and a body, and the request of `OTHERS`, each
+// with its answer of 204, the refusals of a permission, of a workspace of which the person is no
+// member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, the answers that
+// a test gives the bridge, which keep what each was asked, and how a test reads that a request
+// waits for its answer; and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which
+// other tests share too. Of the window's code, this file imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
@@ -48,6 +48,23 @@ export const deletion = { operation: DELETE, path: { workspace_id: WORKSPACE } }
 
 /** The answer of 204 to {@link DELETE}. */
 export const DELETED = { kind: 'success', status: 204, body: null } as const;
+
+/**
+ * An operation of a workspace whose request has a path and a body, whose `x-permission` is
+ * `workspace.transfer`, for which the copy documents `request.permission_denied` and
+ * `request.reauthentication_required` with 403, and `request.not_found` with 404.
+ */
+export const TRANSFER = 'POST /v1/workspaces/{workspace_id}/transfer';
+
+/** The request of {@link TRANSFER} of {@link WORKSPACE}, to the member whose ID its body names. */
+export const transfer = {
+  operation: TRANSFER,
+  path: { workspace_id: WORKSPACE },
+  body: { user_id: '5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716' },
+} as const;
+
+/** The answer of 204 to {@link TRANSFER}. */
+export const TRANSFERRED = { kind: 'success', status: 204, body: null } as const;
 
 /** The refusal of a permission, `request.permission_denied` of 403, as the stand-in gives it. */
 export const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_denied' } as const;

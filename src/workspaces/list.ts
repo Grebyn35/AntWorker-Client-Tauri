@@ -20,10 +20,10 @@ export const SEARCH_WAIT = 300;
  * What the list's place shows: the bars, while the read of the first page that the opening or the
  * note's `Try again` sent is under way, the note of a failure of a read of the first page, as
  * {@link afterFailure} says where, or the rows that the reads
- * of the first page and of each next page read, with the cursor of the next page, or `null` where
- * there is none, the words of the search that they were read with, and the number of the read of
- * the first page that they were read from, or, where a frame's read failed and they stayed, the
- * number of that read.
+ * of the first page and of each next page read, with the `next_cursor` of the last page's answer,
+ * the cursor of the next page, or `null` where there is none, the words of the search that they
+ * were read with, and the number of the read of the first page that they were read from, or, where
+ * a frame's read failed and they stayed, the number of that read.
  */
 export type Shown =
   | { readonly kind: 'bars' }
@@ -31,7 +31,7 @@ export type Shown =
   | {
       readonly kind: 'rows';
       readonly rows: readonly WorkspaceItem[];
-      readonly next: string | null;
+      readonly next_cursor: string | null;
       readonly search: string;
       readonly first: number;
     };
@@ -108,7 +108,7 @@ function rowsOf(
   search: string,
   first: number,
 ): Shown {
-  return { kind: 'rows', rows: [...rows, ...page.items], next: page.next_cursor, search, first };
+  return { kind: 'rows', rows: [...rows, ...page.items], next_cursor: page.next_cursor, search, first };
 }
 
 /**
@@ -196,12 +196,12 @@ export function useList(): List {
   }, [readFirst]);
 
   const loadMore = (): void => {
-    if (shown.kind !== 'rows' || shown.next === null) {
+    if (shown.kind !== 'rows' || shown.next_cursor === null) {
       return;
     }
-    const { rows, next, search, first } = shown;
+    const { rows, search, first } = shown;
     setMore('reading');
-    send({ operation: 'GET /v1/workspaces', query: queryOf(search, next) }).then(
+    send({ operation: 'GET /v1/workspaces', query: queryOf(search, shown.next_cursor) }).then(
       (answer) => {
         if (drawn.current && first === last.current) {
           setShown(rowsOf(rows, answer.body, search, first));

@@ -7,6 +7,7 @@ import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy'
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   expectStillBars,
   moveClock,
@@ -229,8 +230,12 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
   await expectAccessible(root);
   await person.keyboard('{Enter}');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
+  const turnsOn = () => shell.requestsOf(TURN_ON).length;
+  await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   expect(turnOnButton().hasAttribute('disabled')).toBe(false);

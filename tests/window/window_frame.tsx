@@ -56,7 +56,7 @@ export function pagesWith(pages: Partial<Pages> = {}): Pages {
 }
 
 /** The workspace's pages Members and Files, Superadmin's All workspaces, and the account's Profile and Security. */
-export const THE_PAGES: Pages = pagesWith({ everyWorkspace: [ALL_WORKSPACES] });
+const THE_PAGES: Pages = pagesWith({ everyWorkspace: [ALL_WORKSPACES] });
 
 /** What {@link windowFrameOf} draws the window's frame with, where the test gives it. */
 export interface WindowFrameOf {

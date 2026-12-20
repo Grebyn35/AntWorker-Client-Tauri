@@ -8,6 +8,8 @@ import {
   GONE,
   PROOF,
   SUPERADMIN_DELETE,
+  TRANSFER,
+  transfer,
   WORKSPACE,
 } from '../../tests/window/answers';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
@@ -110,9 +112,10 @@ test('shell_085_where_the_composition_file_gave_no_answer_to_it_the_refusal_ends
 
 test('shell_083_send_as_is_asks_no_answer_to_a_refusal_of_not_found', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, GONE);
+  shell.replies(TRANSFER, GONE);
   const asked = answering(true);
 
-  await expect(sendAsIs(deletion)).rejects.toMatchObject({ kind: 'refusal', code: 'request.not_found' });
+  await expect(sendAsIs(transfer)).rejects.toMatchObject({ kind: 'refusal', code: 'request.not_found' });
   expect(asked.workspaces).toEqual([]);
+  expect(shell.requestsOf(TRANSFER)).toEqual([transfer]);
 });

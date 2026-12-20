@@ -1,9 +1,9 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
-// page by its keys, gives a control keyboard focus, reads the theme that the page shows, finds the
-// tooltip and the toast that show, closes a toast and reads it gone, and the person whose clock the
-// test moves (TEST-05).
+// page by its keys, presses a button that waits and reads that it took no press, gives a control
+// keyboard focus, reads the theme that the page shows, finds the tooltip and the toast that show,
+// closes a toast and reads it gone, and the person whose clock the test moves (TEST-05).
 //
 // This page holds no stylesheet, so a press of a button that is disabled, by its attribute
 // `disabled`, reaches the button, where the window's stylesheet gives the components' button no
@@ -17,8 +17,8 @@
 // button presses it, as `userEvent`'s own does, or the person's once it has left the button. A
 // press of a form's submit button still sends the form, by the click's default action, as the
 // press of `Sign in` that follows its press while it waits does in `sign_in_006_`. So a test that
-// presses another button while it waits, and again once it waits no more, makes the second press
-// with a pointer that comes onto the button, as `workspaces_008_` does.
+// presses another button while it waits, as `expectNoPressTaken` does, and again once it waits no
+// more, makes the second press with a pointer that comes onto the button, as `workspaces_008_` does.
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
@@ -236,6 +236,29 @@ export async function tabTo(control: HTMLElement): Promise<void> {
     await userEvent.tab();
   }
   expect(document.activeElement).toBe(control);
+}
+
+/**
+ * Has `person` press `button`, which waits, with the pointer, and then with Enter: on `button`,
+ * where it held focus as it turned disabled, and otherwise where focus is once the test has given
+ * `button` focus, which fails where `button` takes it. Fails unless what `sent` reads after each
+ * press, such as the requests that the stand-in for the shell took, equals `unchanged`.
+ */
+export async function expectNoPressTaken(
+  person: ReturnType<typeof userEvent.setup>,
+  button: HTMLElement,
+  sent: () => unknown,
+  unchanged: unknown,
+): Promise<void> {
+  await person.click(button);
+  expect(sent()).toEqual(unchanged);
+  // The page of a test leaves focus on a button that held it as it turned disabled.
+  if (document.activeElement !== button) {
+    button.focus();
+    expect(document.activeElement).not.toBe(button);
+  }
+  await person.keyboard('{Enter}');
+  expect(sent()).toEqual(unchanged);
 }
 
 /**

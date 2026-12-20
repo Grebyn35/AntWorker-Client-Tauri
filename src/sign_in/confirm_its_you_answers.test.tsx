@@ -5,6 +5,7 @@ import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   holderOf,
   moveClock,
@@ -186,12 +187,16 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   await expectAccessible(dialog());
   await person.click(link);
   expect(within(dialog()).queryByRole('textbox', { name: 'Recovery code' })).toBeNull();
+  const proofs = () => shell.requestsOf(PROVE).length;
+  await expectNoPressTaken(person, continueButton(), proofs, 2);
 
-  moveClock(719_000);
+  moveClock(719_999);
   expect(within(dialog()).getByRole('status').textContent).toBe(
     'Too many tries. You can try again in 1 minute.',
   );
-  moveClock(1_000);
+  expect(continueButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, continueButton(), proofs, 2);
+  moveClock(1);
   expect(within(dialog()).queryByRole('status')).toBeNull();
   expect(passwordOf().disabled).toBe(false);
   expect(codeBoxes().disabled).toBe(false);

@@ -1,6 +1,6 @@
 // What the window tests of the window's frame that the composition file draws share (TEST-07): the
 // account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, with
-// the other workspaces of `workspaces.ts`, the frames that say that either changed, or that the
+// Side Project and acme labs of `workspaces.ts`, the frames that say that either changed, or that the
 // person's access did, a stand-in for the shell that answers those reads, and the window's frame's
 // areas drawn where they take frames.
 
@@ -110,9 +110,12 @@ export function workspacesRead(...items: WorkspaceItem[]): Success {
   return workspacesPage(null, ...items);
 }
 
-/** The answer of 200 to `GET /v1/workspaces` with `items`, and `next`, the cursor of the next page, or `null` on the last. */
-export function workspacesPage(next: string | null, ...items: WorkspaceItem[]): Success {
-  return { kind: 'success', status: 200, body: { items, next_cursor: next } };
+/**
+ * The answer of 200 to `GET /v1/workspaces` with `items`, and `nextCursor`, its `next_cursor`, the
+ * cursor of the next page, or `null` on the last.
+ */
+export function workspacesPage(nextCursor: string | null, ...items: WorkspaceItem[]): Success {
+  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
 }
 
 /**

@@ -55,6 +55,9 @@ test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_
   expect(first).toMatch(/^blob:/);
   expect(isHeld(first)).toBe(true);
   expect(blobAt(first)?.type).toBe('');
+  expect(new Uint8Array((await blobAt(first)?.arrayBuffer()) ?? [])).toEqual(
+    new Uint8Array(pictureBytes('Olivia')),
+  );
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
 });
 

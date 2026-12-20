@@ -1,12 +1,10 @@
-/* The template's changes to the kit's look, over the kit's rules, outside the layers so that they win
-   over the components' own. `just kit-check` gives the kit's page this file too, so that the
-   comparison holds every other pixel to the kit's. The rules that fade the ends of a row of tabs
-   are HeroUI's, from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0). */
+/* The template's changes to the kit's look, as the components' spec says in its Design, "The
+   template's changes to the kit's look". The rules that fade the ends of a row of tabs are
+   HeroUI's, from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0). */
 
-/* HeroUI's rules of its parts' layout set one of Tailwind's `--tw-translate-x` and
-   `--tw-translate-y` and read both, which Tailwind registers only in a stylesheet that one of its
-   classes that move a part uses, as HeroUI's and the kit's stylesheets do: registered here, with
-   no move where a rule sets none, so that such a rule moves its part. */
+/* Tailwind's `--tw-translate-x` and `--tw-translate-y`, which HeroUI's rules of its parts' layout
+   read, registered with no move where a rule sets none, as the components' spec says in its
+   Design, "The template's changes to the kit's look". */
 @property --tw-translate-x {
   syntax: "*";
   inherits: false;
@@ -25,17 +23,17 @@
   overscroll-behavior: contain;
 }
 
-/* Each part of a date field that a pointer presses is at least 24 by 24 pixels, as WCAG 2.5.8
-   asks (UI-11), where the kit's parts are as narrow and as low as their text. */
+/* Each part of a date field that a pointer presses, at least 24 by 24 pixels, as the components'
+   spec says in its Design, "The template's changes to the kit's look". */
 .date-input-group__segment:not([data-type="literal"]) {
   min-width: 24px;
   line-height: 22px;
   text-align: center;
 }
 
-/* The handle that resizes a column spans its header's height and is 24 pixels wide, as HeroUI's
-   rule of it has it, with its line in the middle, where the kit's stylesheet leaves its height out
-   and makes it 8 pixels wide, so that a pointer reaches it (UI-11, WCAG 2.5.8). */
+/* The handle that resizes a column, at its header's height and 24 pixels wide, with its line in
+   the middle, as the components' spec says in its Design, "The template's changes to the kit's
+   look". */
 .table__column-resizer {
   top: 0;
   bottom: 0;
@@ -45,9 +43,9 @@
   left: 11px;
 }
 
-/* A tab, a column's header and the handle that resizes a column, which the keys reach, show the
-   ring of keyboard focus inside their edges, as UI-10 asks, where the kit's stylesheet takes the
-   ring away. */
+/* The ring of keyboard focus of a tab, a column's header and the handle that resizes a column,
+   inside their edges, as the components' spec says in its Design, "The template's changes to the
+   kit's look". */
 .tabs__tab[data-focus-visible="true"],
 .table__column:is(:focus-visible, [data-focus-visible="true"]),
 .table__column-resizer:is(:focus-visible, [data-focus-visible="true"]) {
@@ -55,9 +53,9 @@
   outline-offset: -2px;
 }
 
-/* Words, and the edges and the marks that show a control and its state, stand at the contrast
-   that the bar asks, with the values of `tokens.css` that ADR-0030 gives, as the components' spec
-   says in its Design, "Words and edges stand at the contrast that the bar asks". */
+/* Words, and the edges and the marks that show a control and its state, stand at the contrast that
+   the bar asks, with the values of `tokens.css` that ADR-0030 gives, as the components' spec says
+   in its Design, "Words and edges stand at the contrast that the bar asks". */
 [data-theme="dark"]
   :is(
     .badge--primary:is(.badge--accent, .badge--success, .badge--danger),
@@ -87,9 +85,8 @@
 ) {
   box-shadow: 0 0 0 1px var(--edge);
 }
-/* A field of the variant `secondary` shows the ring of keyboard focus and that of an error, as the
-   other fields do (UI-10), where the kit's rule of the variant, which comes after theirs, takes
-   both away. */
+/* The rings of keyboard focus and of an error of a field of the variant `secondary`, as the
+   components' spec says in its Design, "The template's changes to the kit's look". */
 .input--secondary:is(:focus, [data-focused="true"]),
 :is(.input-group--secondary, .date-input-group--secondary):is(:focus-within, [data-focus-within="true"]),
 .search-field--secondary .search-field__group:is(:focus-within, [data-focus-within="true"]) {
@@ -115,17 +112,16 @@
   background-position: right;
 }
 
-/* A row of a menu or of a list of choices that the keys are on shows the ring of keyboard focus
-   inside its edges, as UI-10 asks, where the kit's stylesheet shows it by the row's background
-   alone. */
+/* The ring of keyboard focus of a row of a menu or of a list of choices, inside its edges, as the
+   components' spec says in its Design, "The template's changes to the kit's look". */
 :is(.list-box-item, .menu-item):is(:focus-visible, [data-focus-visible="true"]) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-/* The row of tabs fades its edges where there is more to scroll, as HeroUI's box draws it: the
-   kit's stylesheet leaves out HeroUI's size of the scrollbar and offset of the fade, the two
-   lengths that the box's scroll drives, and their keyframes, without which no fade draws. */
+/* The lengths and the keyframes of the fade of a row of tabs' edges, which the kit's stylesheet
+   leaves out, as the components' spec says in its Design where it says how the row of tabs fades
+   its edges. */
 @property --scroll-shadow-start-fade {
   syntax: "<length>";
   inherits: false;

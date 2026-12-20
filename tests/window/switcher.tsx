@@ -1,9 +1,10 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
 // the queries of its first and its second page, and of a read with a search, the workspace's
 // control drawn alone where the start draws the areas of the window's frame, which ask it for
-// frames, how a test opens the switcher and reads its field, its rows and where focus comes back
-// to, the switcher, open, of Acme and Side Project, or of a first page that has a next page, and
-// the person whose timers the test moves, who changes the search.
+// frames, how a test opens the switcher, opens a workspace from it, and reads its field, its rows
+// and where focus comes back to, the switcher, open, of the workspaces that the test gives, of Acme
+// and Side Project, of a first page that has a next page, or with a search for `zoe` that finds
+// none, and the person whose timers the test moves, who changes the search.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -70,10 +71,19 @@ export function control(name: string = ACME.name): HTMLElement {
   return screen.getByRole('button', { name: `${name}, switch workspace`, hidden: true });
 }
 
-/** Opens the switcher with a press of the control of Acme, and gives it. */
-export async function openSwitcher(): Promise<HTMLElement> {
-  await userEvent.click(control());
+/** Opens the switcher with a press of `pressed`, the control of Acme where none is given, and gives it. */
+export async function openSwitcher(pressed: HTMLElement = control()): Promise<HTMLElement> {
+  await userEvent.click(pressed);
   return screen.findByRole('dialog', { name: 'Switch workspace' });
+}
+
+/**
+ * Opens the switcher with a press of the control of Acme, as {@link openSwitcher} does, and presses
+ * the row of the workspace named `name`, once the list shows it.
+ */
+export async function chooseInTheSwitcher(name: string): Promise<void> {
+  const switcher = await openSwitcher();
+  await userEvent.click(await within(switcher).findByRole('option', { name }));
 }
 
 /** The switcher's search field. */
@@ -100,8 +110,8 @@ export async function rowsShown(count: number): Promise<string[]> {
   });
 }
 
-/** The switcher, open, as {@link switcherOfTwo} and {@link switcherWithNextPage} give it. */
-export interface OpenSwitcher {
+/** The switcher, open, as {@link switcherOf}, {@link switcherWithNextPage} and {@link searchThatFindsNone} give it. */
+interface OpenSwitcher {
   /** The stand-in for the shell. */
   readonly shell: StandInShell;
   /** The switcher, the dialog. */
@@ -112,31 +122,56 @@ export interface OpenSwitcher {
 
 /**
  * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose first read of the
- * list answers Acme and Side Project, with no next page, and whose reads after it give `replies`,
- * in turn, and opens the switcher, once it shows those two rows.
+ * list gives `first.answer`, a page whose items are `first.items`, and whose reads after it give
+ * `replies`, in turn, and opens the switcher, once it shows the rows of those items.
  */
-export async function switcherOfTwo(...replies: Reply[]): Promise<OpenSwitcher> {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), ...replies);
+async function switcherShowing(
+  first: { readonly answer: Reply; readonly items: readonly WorkspaceItem[] },
+  replies: readonly Reply[],
+): Promise<OpenSwitcher> {
+  const shell = shellReplying(first.answer, ...replies);
   const opened = await drawControl(shell);
   const switcher = await openSwitcher();
-  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(await rowsShown(first.items.length)).toEqual(first.items.map((workspace) => workspace.name));
   return { shell, switcher, opened };
 }
 
 /**
  * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose first read of the
- * list answers `first`, with the cursor of its next page, {@link SECOND}, and whose reads after it
- * give `replies`, in turn, and opens the switcher, once it shows the rows of `first`.
+ * list answers `first`, with no next page, and whose reads after it give `replies`, in turn, and
+ * opens the switcher, once it shows the rows of `first`.
  */
-export async function switcherWithNextPage(
+export function switcherOf(first: readonly WorkspaceItem[], ...replies: Reply[]): Promise<OpenSwitcher> {
+  return switcherShowing({ answer: workspacesRead(...first), items: first }, replies);
+}
+
+/** Opens the switcher of Acme and Side Project, as {@link switcherOf} does, whose reads after the first give `replies`, in turn. */
+export function switcherOfTwo(...replies: Reply[]): Promise<OpenSwitcher> {
+  return switcherOf([ACME, SIDE_PROJECT], ...replies);
+}
+
+/**
+ * Opens the switcher of `first`, as {@link switcherOf} does, where the first read's answer holds
+ * the cursor of its next page, {@link SECOND}.
+ */
+export function switcherWithNextPage(
   first: readonly WorkspaceItem[],
   ...replies: Reply[]
 ): Promise<OpenSwitcher> {
-  const shell = shellReplying(workspacesPage(SECOND, ...first), ...replies);
-  const opened = await drawControl(shell);
-  const switcher = await openSwitcher();
-  expect(await rowsShown(first.length)).toEqual(first.map((workspace) => workspace.name));
-  return { shell, switcher, opened };
+  return switcherShowing({ answer: workspacesPage(SECOND, ...first), items: first }, replies);
+}
+
+/**
+ * Opens the switcher of Acme, as {@link switcherOf} does, whose next read of the list answers no
+ * workspace, and whose reads after it give `replies`, in turn, and pastes `zoe` in the search
+ * field, as {@link changeTheSearch} changes it: one change of its words, so that the next read,
+ * which answers none, is sent with the whole search.
+ */
+export async function searchThatFindsNone(...replies: Reply[]): Promise<OpenSwitcher> {
+  const open = await switcherOf([ACME], workspacesRead(), ...replies);
+  field().focus();
+  await changeTheSearch((person) => person.paste('zoe'));
+  return open;
 }
 
 /** The row of the workspace named `name`. */

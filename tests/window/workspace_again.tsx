@@ -6,7 +6,8 @@
 // that answers the reads of the person's workspaces, and one that keeps each choice too, what a
 // test reads of the open workspace, the workspaces that the window asked the shell to keep, and the
 // area drawn where it takes frames, with the region of the toasts, on a stand-in that the test
-// gives, or on one that answers its reads, with Acme open, with its read again under way, or gone.
+// gives, or on one that answers its reads, with its first read under way, with Acme open, with its
+// read again sent, or under way, or gone.
 // What the tests of the area's answers to a refused permission and to a workspace not found share
 // is in `workspace_answers.tsx`.
 import { screen, waitFor } from '@testing-library/dom';
@@ -160,6 +161,17 @@ export function drawn(opening: Reply, ...again: Reply[]): StandInShell {
   return shell;
 }
 
+/**
+ * Draws the area as {@link drawn} does, whose first read of the person's workspaces waits, and
+ * whose reads of a workspace by its ID answer `again`, in turn, and waits until that first read is
+ * sent: gives the stand-in.
+ */
+export async function firstReadUnderWay(...again: Reply[]): Promise<StandInShell> {
+  const shell = drawn({ kind: 'waits' }, ...again);
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  return shell;
+}
+
 /** Draws the area as {@link drawn} does with Acme open, and waits until it shows. */
 export async function acmeOpen(...again: Reply[]): Promise<StandInShell> {
   const shell = drawn(workspacesRead(ACME, SIDE_PROJECT), ...again);
@@ -193,15 +205,24 @@ export function kept(shell: StandInShell): unknown[] {
 }
 
 /**
- * Draws the area with Acme open, as {@link acmeOpen} does, whose first read again waits, and whose
- * reads of a workspace by its ID after it answer `again`, in turn, and sends the frame that has it
- * read Acme again: gives the stand-in once that read is sent.
+ * Draws the area with Acme open, as {@link acmeOpen} does, whose first read again answers `first`,
+ * and whose reads of a workspace by its ID after it answer `again`, in turn, and sends the frame
+ * that has it read Acme again: gives the stand-in once that read is sent.
  */
-export async function acmeReadAgainUnderWay(...again: Reply[]): Promise<StandInShell> {
-  const shell = await acmeOpen({ kind: 'waits' }, ...again);
+export async function acmeReadAgain(first: Reply, ...again: Reply[]): Promise<StandInShell> {
+  const shell = await acmeOpen(first, ...again);
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
   return shell;
+}
+
+/**
+ * Draws the area with Acme open, as {@link acmeReadAgain} does, whose first read again waits, and
+ * whose reads of a workspace by its ID after it answer `again`, in turn: gives the stand-in once
+ * that read is sent.
+ */
+export function acmeReadAgainUnderWay(...again: Reply[]): Promise<StandInShell> {
+  return acmeReadAgain({ kind: 'waits' }, ...again);
 }
 
 /**

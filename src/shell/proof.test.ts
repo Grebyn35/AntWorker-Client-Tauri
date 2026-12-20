@@ -6,6 +6,9 @@ import {
   OTHERS,
   PROOF,
   SIGN_OUT,
+  TRANSFER,
+  TRANSFERRED,
+  transfer,
 } from '../../tests/window/answers';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { send } from './index';
@@ -14,14 +17,14 @@ afterEach(removeStandInShell);
 
 test('shell_067_a_refusal_of_the_proof_asks_the_answer_and_where_it_passed_the_request_is_sent_again_once', async () => {
   const shell = shellTakingLines();
-  shell.replies(OTHERS, PROOF, ENDED);
+  shell.replies(TRANSFER, PROOF, TRANSFERRED);
   const asked = answering(true);
 
-  const answer = await send({ operation: OTHERS });
+  const answer = await send(transfer);
 
-  expect(answer).toEqual({ operation: OTHERS, status: 204, body: null });
+  expect(answer).toEqual({ operation: TRANSFER, status: 204, body: null });
   expect(asked.proofs).toBe(1);
-  expect(shell.requestsOf(OTHERS)).toEqual([{ operation: OTHERS }, { operation: OTHERS }]);
+  expect(shell.requestsOf(TRANSFER)).toEqual([transfer, transfer]);
 });
 
 test('shell_067_the_request_waits_while_the_answer_is_asked', async () => {

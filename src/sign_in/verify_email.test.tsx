@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   moveClock,
   personWithClock,
@@ -230,9 +231,13 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
+  const confirms = () => shell.requestsOf(CONFIRM).length;
+  await expectNoPressTaken(person, verifyButton(), confirms, 1);
 
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(verifyButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, verifyButton(), confirms, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   await person.click(verifyButton());
@@ -258,15 +263,21 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   expect(sendButton().hasAttribute('disabled')).toBe(true);
   expect(verifyButton().hasAttribute('disabled')).toBe(false);
   await expectAccessible(root);
+  const sends = () => shell.requestsOf(SEND).length;
+  await expectNoPressTaken(person, sendButton(), sends, 1);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
 
   await act(async () => shell.answerWaiting(CONFIRM, refusal(422, 'auth.wrong_code')));
   moveClock(539_999);
   expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 1 minute.');
+  expect(sendButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(person, sendButton(), sends, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
-  await person.click(sendButton());
+  vi.useRealTimers();
+  // A pointer that comes onto the button, as `tests/window/page.ts` says.
+  await userEvent.click(sendButton());
   expect(shell.requestsOf(SEND)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(SEND, UNAVAILABLE));

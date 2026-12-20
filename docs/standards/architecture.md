@@ -71,7 +71,7 @@ Code of the halves outside an area's directory, and a test of the window or of t
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-11 Uses between areas follow the list
-An area uses another area only as the list in [The code, by area](../architecture.md#the-code-by-area) allows. A use that the list lacks comes with a change of the list.
+An area uses another area only as the list in [The code, by area](../architecture.md#the-code-by-area) allows. A use that the list lacks comes with a change of the list. A window test that starts the window's composition file tests what the file joins, and so may use each area of the window, as the file does: through it, and through the support of the tests that answers and drives what it draws, such as `sign_in`'s screens and the window's frame ([Tests](../architecture.md#tests)).
 - Why: the areas that every screen stands on use no screen's area, so that one of those can be deleted or added without them (ADR-0010, ADR-0013).
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout/uses.rs` says what it reads, and `review`.
 

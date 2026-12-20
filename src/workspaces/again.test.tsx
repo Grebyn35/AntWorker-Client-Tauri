@@ -15,10 +15,12 @@ import {
 } from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
+  acmeReadAgain,
   acmeReadAgainUnderWay,
   BY_ID,
   drawn,
   FAILURES,
+  firstReadUnderWay,
   LIST,
   PICTURE,
   readOf,
@@ -116,10 +118,8 @@ test('workspaces_012_a_frame_that_names_a_workspace_while_no_workspace_is_open_r
 
 test('workspaces_012_a_read_again_that_ends_with_a_failure_but_a_refusal_of_not_found_keeps_what_the_area_holds', async () => {
   for (const failure of FAILURES) {
-    const shell = await acmeOpen(failure);
+    await acmeReadAgain(failure);
 
-    await act(() => shell.frame(workspaceUpdated(ACME.id)));
-    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
     await act(async () => undefined);
 
     expect(screen.getByText('read')).toBeDefined();
@@ -156,8 +156,7 @@ test('workspaces_013_frames_that_come_while_a_read_again_is_under_way_make_one_r
 });
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_it_is_read_has_it_read_again_once_it_opened', async () => {
-  const shell = drawn({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay(workspaceRead(ACME, { name: 'Acme Corp' }));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id.toUpperCase())));
   await act(async () => undefined);
@@ -169,8 +168,7 @@ test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_it_is_rea
 });
 
 test('workspaces_013_a_replay_cut_short_while_the_workspace_that_opens_is_read_has_it_read_again_once_it_opened', async () => {
-  const shell = drawn({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay(workspaceRead(ACME, { name: 'Acme Corp' }));
 
   await act(() => shell.frame(opened(true)));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT)));
@@ -180,8 +178,7 @@ test('workspaces_013_a_replay_cut_short_while_the_workspace_that_opens_is_read_h
 });
 
 test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_opens_is_read_reads_nothing_once_it_opened', async () => {
-  const shell = drawn({ kind: 'waits' }, workspaceRead(ACME));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay(workspaceRead(ACME));
 
   await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
   await act(() => shell.frame(opened(false)));
@@ -231,8 +228,7 @@ test('workspaces_013_where_the_read_again_under_way_is_refused_with_not_found_on
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_in_small_letters_where_its_read_gives_capitals_has_it_read_again_once_it_opened', async () => {
   const capitals = { ...ACME, id: ACME.id.toUpperCase() };
-  const shell = drawn({ kind: 'waits' }, workspaceRead(capitals, { name: 'Acme Corp' }));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await firstReadUnderWay(workspaceRead(capitals, { name: 'Acme Corp' }));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(capitals, SIDE_PROJECT)));

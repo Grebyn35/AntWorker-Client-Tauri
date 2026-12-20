@@ -6,6 +6,7 @@ import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   moveClock,
   personWithClock,
@@ -290,13 +291,16 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   expect(button.hasAttribute('disabled')).toBe(true);
   expect(passwordField().value).toBe('');
   await expectAccessible(root);
+  const signIns = () => shell.requestsOf('POST /v1/sessions').length;
+  await expectNoPressTaken(person, button, signIns, 1);
 
   await person.type(passwordField(), PASSWORD);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(button.hasAttribute('disabled')).toBe(true);
   await person.keyboard('{Enter}');
-  await person.click(button);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
+  await expectNoPressTaken(person, button, signIns, 1);
 
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
