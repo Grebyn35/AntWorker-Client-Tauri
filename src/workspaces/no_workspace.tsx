@@ -14,10 +14,7 @@ export function NoWorkspace({ went }: { readonly went: string | null }) {
   return (
     <div className="flex flex-1 items-center justify-center py-6">
       <div className="flex w-[440px] max-w-full flex-col items-center gap-5 text-center">
-        <span
-          aria-hidden={true}
-          className="inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline"
-        >
+        <span className="inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
           <Icons.Building />
         </span>
         <div className="flex flex-col gap-1.5">

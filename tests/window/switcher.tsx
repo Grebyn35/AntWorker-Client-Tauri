@@ -46,7 +46,8 @@ export function searchOf(words: string, cursor?: string) {
  * Draws the workspace's control of `open`, Acme where none is given, off the rail, on `shell`, in
  * what the start draws once it has read a session and in the pictures that the window holds, as
  * the window's frame is (STARTUP-030, SHELL-091), and
- * once it shows, gives each workspace that a press of the switcher asks to open, in turn.
+ * once it shows, by the name that a screen reader hears, in which the workspace's name has no space
+ * at either end, gives each workspace that a press of the switcher asks to open, in turn.
  */
 export async function drawControl(
   shell: StandInShell,
@@ -60,7 +61,7 @@ export async function drawControl(
     </HeldPictures>,
   );
   await screen.findByRole('button', {
-    name: open === null ? 'No workspace' : `${open.name}, switch workspace`,
+    name: open === null ? 'No workspace' : `${open.name.trim()}, switch workspace`,
   });
   return opened;
 }
@@ -113,13 +114,16 @@ export async function rowsShown(count: number): Promise<string[]> {
 }
 
 /**
- * The tiles of the rows of `switcher`, in their order, each of which shows its workspace's picture
- * or the first letter of its name, hidden from a screen reader.
+ * The tile of `holder`, the workspace's control, its placeholder too, or a row of the switcher, by
+ * the components' class of a tile, `sidebar__tile`, which a screen reader doesn't hear.
  */
+export function tileOf(holder: Element): Element | null {
+  return holder.querySelector('.sidebar__tile');
+}
+
+/** The tiles of the rows of `switcher`, in their order, as {@link tileOf} gives each. */
 export function rowTiles(switcher: HTMLElement): (Element | null)[] {
-  return within(switcher)
-    .getAllByRole('option')
-    .map((row) => row.querySelector('.sidebar__tile'));
+  return within(switcher).getAllByRole('option').map(tileOf);
 }
 
 /**

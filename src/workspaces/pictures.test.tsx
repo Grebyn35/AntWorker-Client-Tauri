@@ -11,7 +11,7 @@ import {
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
 import { read, signedIn } from '../../tests/window/start';
-import { control, drawControl, openSwitcher, rowsShown, rowTiles } from '../../tests/window/switcher';
+import { control, drawControl, openSwitcher, rowsShown, rowTiles, tileOf } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import {
   ACME,
@@ -40,7 +40,7 @@ const LABS_PICTURED: WorkspaceItem = { ...ACME_LABS, picture_url: LABS_PICTURE_P
 
 /** The tile of the workspace's control of the workspace named `name`, Acme where none is given. */
 function controlTile(name?: string): Element | null {
-  return control(name).querySelector('.sidebar__tile');
+  return tileOf(control(name));
 }
 
 test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_the_window_holds_it', async () => {
@@ -68,6 +68,17 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_in_capitals_while_
   expect(pictureShownIn(controlTile(ACME_LABS.name))).toBeUndefined();
   expect(controlTile(ACME_LABS.name)?.textContent).toBe('A');
   expect(plain.inputsOf('picture')).toEqual([]);
+});
+
+test('workspaces_022_the_controls_tile_and_a_rows_tile_show_the_first_letter_of_a_name_that_starts_with_spaces', async () => {
+  // The copy of the contract's `WorkspaceName` is any text of 1 to 255 characters.
+  const spaced: WorkspaceItem = { ...SIDE_PROJECT, name: '  side project' };
+  await drawControl(shellReplying(workspacesRead(ACME, spaced)), spaced);
+
+  expect(controlTile('side project')?.textContent).toBe('S');
+  const switcher = await openSwitcher(control('side project'));
+  await waitFor(() => expect(within(switcher).getAllByRole('option')).toHaveLength(2));
+  expect(rowTiles(switcher).map((tile) => tile?.textContent)).toEqual(['A', 'S']);
 });
 
 test('workspaces_022_the_controls_tile_shows_the_first_letter_where_the_window_couldnt_draw_the_picture', async () => {

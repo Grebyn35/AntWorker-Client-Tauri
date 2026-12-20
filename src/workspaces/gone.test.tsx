@@ -89,7 +89,7 @@ test('workspaces_015_a_failure_of_any_kind_of_that_read_is_held', async () => {
     const shell = await acmeWent();
 
     // Each of the failures is a reply that `answerWaiting` takes: none is `waits`.
-    await act(async () => shell.answerWaiting(LIST, failure as Exclude<Reply, { kind: 'waits' }>));
+    await act(async () => shell.answerWaiting(LIST, failure));
 
     expect(await screen.findByText('failed')).toBeDefined();
     expect(screen.queryByText('open: Acme')).toBeNull();

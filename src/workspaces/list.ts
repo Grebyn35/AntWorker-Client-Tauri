@@ -139,7 +139,7 @@ function usePause(): { readonly start: (then: () => void) => void; readonly end:
 
 /**
  * The list of the person's workspaces, whose first page it reads as it is drawn, with no search.
- * The answer of a read is dropped where the search changed, or another read of the first page was
+ * The answer or the failure of a read is dropped where the search changed, or another read of the first page was
  * sent, after the read of the first page that it is, or, for a next page, after the one whose number
  * the rows carried as it was sent: the one that they were read from, or the frame's read after
  * whose failure they stayed (WORKSPACES-009, WORKSPACES-019). It is dropped too where the list is
@@ -162,9 +162,7 @@ export function useList(): List {
     last.current += 1;
     const first = last.current;
     words.current = search;
-    if (shows === 'searching') {
-      setSearching(true);
-    } else if (shows === 'bars') {
+    if (shows === 'bars') {
       setShown({ kind: 'bars' });
       setSearching(false);
       setMore('idle');

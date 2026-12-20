@@ -178,10 +178,7 @@ export function Switcher(props: SwitcherProps) {
   } else {
     place = (
       <EmptyState>
-        <span
-          aria-hidden={true}
-          className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline"
-        >
+        <span className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
           <Icons.Search />
         </span>
         <span className="type-label-strong text-ink">{say.noneMatch(shown.search)}</span>

@@ -10,6 +10,7 @@ import {
   expectNoBars,
   expectRightUnder,
   expectStillBars,
+  focusComesBackTo,
   moveClock,
 } from '../../tests/window/page';
 import {
@@ -77,6 +78,13 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
   expect(
     rows.map((option) => option.querySelector('.list-box-item__indicator')?.hasAttribute('data-visible')),
   ).toEqual([false, true, false, false]);
+});
+
+test('workspaces_004_a_screen_reader_hears_the_lists_name_and_not_the_label_workspaces', async () => {
+  const { switcher } = await switcherOfTwo();
+
+  expect(within(switcher).getByRole('listbox', { name: 'Workspaces' })).toBeDefined();
+  expect(within(switcher).getByText('Workspaces').closest('[aria-hidden="true"]')).not.toBeNull();
 });
 
 test('workspaces_004_the_rows_stand_in_the_answers_order', async () => {
@@ -154,6 +162,19 @@ test('workspaces_005_enter_and_space_on_a_row_open_its_workspace', async () => {
     expect(opened).toEqual([NORTHWIND]);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_005_where_the_person_is_in_no_workspace_a_press_of_a_row_opens_its_workspace', async () => {
+  const opened = await drawControl(shellReplying(workspacesRead(ACME)), null);
+  const placeholder = () => screen.getByRole('button', { name: 'No workspace', hidden: true });
+  const switcher = await openSwitcher(placeholder());
+  expect(await rowsShown(1)).toEqual(['Acme']);
+  expect(within(switcher).getByRole('option').getAttribute('aria-selected')).toBe('false');
+
+  await userEvent.click(row('Acme'));
+
+  await focusComesBackTo(placeholder);
+  expect(opened).toEqual([ACME]);
 });
 
 test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_opens_nothing', async () => {

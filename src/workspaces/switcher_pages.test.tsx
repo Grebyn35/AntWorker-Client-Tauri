@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoBars,
@@ -28,6 +29,7 @@ import {
   searchUnderWay,
   switcherOf,
   switcherOfTwo,
+  switcherOpened,
   switcherWithNextPage,
   THIRD,
   typeWhileTheSearchWaits,
@@ -72,6 +74,16 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
 test('workspaces_007_where_the_first_page_holds_no_next_cursor_no_load_more_shows', async () => {
   const { switcher } = await switcherOf([ACME]);
 
+  expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
+});
+
+test('workspaces_007_while_the_first_page_is_read_and_where_its_read_failed_no_load_more_shows', async () => {
+  const { shell, switcher } = await switcherOpened({ kind: 'waits' });
+  await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
+
+  expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
+  await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+  expect(await within(switcher).findByText("Couldn't load your workspaces")).toBeDefined();
   expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
@@ -274,6 +286,38 @@ test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_d
   vi.useRealTimers();
 });
 
+test('workspaces_009_a_change_of_the_search_reads_nothing_where_the_switcher_closes_before_300_milliseconds_pass', async () => {
+  const { shell } = await switcherOfTwo();
+  const person = await typeWhileTheSearchWaits('S');
+
+  // Esc empties the field, which is a change of its words too, and closes the switcher once it is
+  // empty (WORKSPACES-004).
+  await person.keyboard('{Escape}');
+  await person.keyboard('{Escape}');
+  moveClock(300);
+  vi.useRealTimers();
+  await focusComesBack();
+  await settled();
+
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]);
+});
+
+test('workspaces_009_a_failure_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
+  for (const failure of FAILURES) {
+    const { shell, switcher } = await searchUnderWay('S');
+    await typeWhileTheSearchWaits('x');
+
+    await act(async () => shell.answerWaiting(LIST, failure));
+
+    expect(within(switcher).queryByText("Couldn't load your workspaces")).toBeNull();
+    expect(within(switcher).getByText('Searching')).toBeDefined();
+    expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
+    vi.useRealTimers();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_status', async () => {
   const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   expect(within(switcher).queryByText('Searching')).toBeNull();
@@ -285,6 +329,8 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
   const status = searching.closest('[role="status"]') as HTMLElement;
   expect(status).not.toBeNull();
   expect(within(status).queryByRole('status', { hidden: true })).not.toBeNull();
+  // The spinner's own status, which a screen reader doesn't hear beside `Searching`.
+  expect(within(status).queryByRole('status')).toBeNull();
   expectRightBeside(within(switcher).getByText('Workspaces'), status);
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
   expectNoBars(switcher);
@@ -345,4 +391,24 @@ test('workspaces_009_the_answer_of_a_next_page_that_follows_a_first_page_read_be
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
 
   expect(await rowsShown(1)).toEqual(['Side Project']);
+});
+
+test('workspaces_009_a_failure_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
+  for (const failure of FAILURES) {
+    const { shell, switcher } = await switcherWithNextPage([ACME], { kind: 'waits' });
+    await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
+    await changeTheSearch((person) => person.type(field(), 'S'));
+    expect(shell.requestsOf(LIST)).toHaveLength(3);
+    await act(async () => shell.answerNewestWaiting(LIST, workspacesPage(SECOND, SIDE_PROJECT)));
+    expect(await rowsShown(1)).toEqual(['Side Project']);
+
+    await act(async () => shell.answerWaiting(LIST, failure));
+
+    expect(within(switcher).queryByRole('alert')).toBeNull();
+    expect(
+      within(switcher).getByRole('button', { name: 'Load more' }).getAttribute('aria-disabled'),
+    ).toBeNull();
+    expect(await rowsShown(1)).toEqual(['Side Project']);
+    undrawAndRemoveStandInShell();
+  }
 });

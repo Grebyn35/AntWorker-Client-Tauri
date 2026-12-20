@@ -14,7 +14,7 @@ import {
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
-import { chooseInTheSwitcher } from '../../tests/window/switcher';
+import { chooseInTheSwitcher, tileOf } from '../../tests/window/switcher';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown } from '../../tests/window/window_frame';
 import {
@@ -86,6 +86,7 @@ test(
     const control = within(await sidebar()).getByRole('button', { name: 'No workspace' });
     expect(within(control).getByText('No workspace')).toBeDefined();
     expect(control.dataset.placeholder).toBe('true');
+    expect(tileOf(control)?.textContent).toBe('');
     expect(control.getAttribute('aria-haspopup')).toBe('dialog');
     await expectTheWindowAccessible();
   },

@@ -309,7 +309,9 @@ export const INTERNAL_ERROR: Extract<Reply, { kind: 'refusal' }> = {
  * general refusal that an area answered, by `answered`, the code of a refusal that the copy
  * documents for the test's operation.
  */
-export function failuresOfEachKind(answered: string): readonly Reply[] {
+export function failuresOfEachKind(
+  answered: string,
+): readonly Exclude<Reply, { kind: 'waits' | 'success' }>[] {
   return [
     INTERNAL_ERROR,
     { kind: 'no_answer' },
