@@ -21,3 +21,18 @@ export const AVATAR_PATH = '/v1/public/avatars/7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9
 
 /** The path of a workspace's picture, as an answer gives it in `picture_url`. */
 export const WORKSPACE_PICTURE_PATH = '/v1/public/workspace-pictures/1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a';
+
+/**
+ * The bytes of a picture that the page of a test draws, of `length` bytes: the first bytes of a
+ * picture of the Portable Network Graphics (PNG), the bytes of `name`, and zeros after them.
+ */
+export function pictureOfLength(name: string, length: number): ArrayBuffer {
+  const bytes = new Uint8Array(length);
+  bytes.set(new Uint8Array(pictureBytes(name)));
+  return bytes.buffer;
+}
+
+/** The path of the picture of the workspace numbered `number`, as an answer gives it in `picture_url`. */
+export function picturePath(number: number): string {
+  return `/v1/public/workspace-pictures/0a1b2c3d-4e5f-4a6b-8c7d-${String(number).padStart(12, '0')}`;
+}

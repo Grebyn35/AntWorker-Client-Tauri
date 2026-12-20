@@ -1,4 +1,4 @@
-# ADR-0057: A picture comes to the window as its bytes, which the shell fetches by the path that an answer gave, and the window holds at the address of a `Blob` while a part shows it
+# ADR-0057: A picture comes to the window as its bytes, which the shell fetches by the path that an answer gave, and the window keeps at the address of a `Blob` while the window's frame is drawn
 
 ## Context
 
@@ -18,7 +18,7 @@ Four points are open: how the window names the picture that it asks for, how the
 - **The window asks for a picture by the path that the answer gave it,** through the command `plugin:shell|picture`. The shell reads the path as the path of one of the two operations with a universally unique identifier (UUID) in the form of RFC 9562's text in its parameter's place, and sends nothing of a path that it doesn't read so (SHELL-086). ARCH-04 says so.
 - **The shell gives the window the picture's bytes as they came,** as the raw answer of Tauri's way between the halves, which the page got as an `ArrayBuffer` on Linux (SHELL-090). It does so where the answer is of 200, its `Content-Type` names once one of the four media types, which the copy documents for the operation, and its bytes start as a picture of that kind does. Any other answer ends as SHELL-022 and SHELL-023 say (SHELL-087).
 - **The window makes a `Blob` of the bytes, which names no media type, and draws it into an image of the page at the `blob:` address that the page gives it,** before a part shows it at that address. The policy's `img-src` takes `blob:`, and `xtask/src/settings.rs` lets that source stand in `img-src` alone. Until a picture is drawn, and where its read or its drawing fails, the part shows what stands in for it, as the two boards draw where there is none: the initials of the person's name, and the first letter of the workspace's.
-- **The window holds a picture once, by its path, while a part that shows it is drawn** (SHELL-088), and drops it, with its address, once none is, after the drawing under way (SHELL-089), so that a part that the same drawing draws in the place of the last one that showed it keeps it. A part that shows the picture after the window dropped it reads it again.
+- **The window keeps each picture once, by its path, in `HeldPictures`, which its composition file draws around the window's frame** (SHELL-088, SHELL-089, SHELL-091). It reads a picture once while it keeps it, with at most 6 reads under way at once. It keeps a picture that no part shows any more, within 20 MiB of the bytes of those that no part shows, past which it drops the one that a part showed first. It drops a picture whose read failed once no part shows it, so that the next part that shows it reads it again, and every picture as the frame goes, as at a sign-out. The bytes behind a picture's path never change, so a picture that it keeps is never out of date: a new picture comes at a new path.
 
 The other designs:
 
@@ -26,14 +26,16 @@ The other designs:
 - **A `data:` address.** The policy would let the page load a picture from any text that its code writes, and the bytes would pass between the halves as text, a third longer. `components`' spec keeps `data:` out of the policy, for the checkbox's mark.
 - **The bytes as text in base64, in JSON beside their media type,** of which the `Blob` would name the media type. That is a dependency more for the shell, and a third more bytes. The page's image tells a picture's kind by its bytes, as the sniffing of an image of the HyperText Markup Language (HTML) standard does, and SHELL-090's app test showed a picture of a `Blob` that names no media type drawn, on Linux.
 - **Requests of the two operations, of types that `xtask/src/types.rs` makes,** by which the window would name an operation and an ID. The window would read the path that the answer gave into them, where the shell reads it once, with the copy's paths of the two operations.
-- **The pictures held until the session ends, since their bytes never change.** A switcher opened again would show its rows' pictures at once. But the window would hold each picture that it showed in the session, with no bound but the session's end, and a member's avatar after another workspace opened (ARCH-13).
+- **A picture held only while a part shows it.** The window would hold the least. But the switcher would ask for its rows' pictures again each time it opened, up to 50 at once, and a person who opened and closed it again and again would send as many requests each time, which a deployment's limits may refuse with `request.rate_limited`.
+- **The pictures held until the frame goes, with no bound.** The window would hold each picture that it showed while the frame is drawn, however many and however large.
 
 ## Consequences
 
-- The `shell` spec states the command (SHELL-086, SHELL-087), the pictures that the window holds (SHELL-088, SHELL-089), and the drawing of a picture at a `blob:` address under the policy, which an app test shows on Linux (SHELL-090).
+- The `shell` spec states the command (SHELL-086, SHELL-087), the pictures that the window holds and keeps (SHELL-088, SHELL-089), the drawing of a picture at a `blob:` address under the policy, which an app test shows on Linux (SHELL-090), and the pictures that go with the frame (SHELL-091).
 - `profile` gives the window's frame the path of the person's picture (PROFILE-004), and `navigation`'s account's control shows it (NAVIGATION-019). The tile of `workspaces`' control shows the open workspace's picture, and the tile of each row of the switcher its workspace's (WORKSPACES-022).
-- The switcher asks for the picture of each of its rows each time it opens, since the window dropped them as it closed.
-- A picture whose read failed shows what stands in for it while a part that shows it stays drawn: the account's control, which stays while the window's frame does, shows the initials until the frame is drawn again or the person's picture changes. The shell's tries (SHELL-036) come before such a failure.
+- The switcher asks for a row's picture the first time that it shows the row, 6 at a time, and shows it at once each time that it opens after that, while the window keeps it.
+- The avatars that `members`' list of a workspace shows are of that workspace, whose pictures ARCH-13 drops when another workspace opens, which a `HeldPictures` around the frame alone doesn't.
+- A picture whose read failed shows what stands in for it while a part that shows it stays drawn: the account's control, which stays while the window's frame does, shows the initials until the frame is drawn anew, as after a sign-in, or the person's picture changes. The shell's tries (SHELL-036) come before such a failure.
 
 ## Status
 

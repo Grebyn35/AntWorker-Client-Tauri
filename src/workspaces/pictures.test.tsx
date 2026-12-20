@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -100,6 +101,24 @@ test('workspaces_022_each_row_of_the_switcher_shows_its_workspaces_picture_or_it
   expect([pictureOf(tiles[1]), tiles[1]?.textContent]).toEqual([undefined, 'S']);
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
   await expectAccessible(switcher);
+});
+
+test('workspaces_022_the_switcher_opened_again_shows_its_rows_pictures_with_no_read_again', async () => {
+  const labs: WorkspaceItem = { ...ACME_LABS, picture_url: LABS_PICTURE_PATH };
+  const shell = shellReplying(workspacesRead(ACME_PICTURED, labs));
+  picturesOfPaths(shell);
+  await drawControl(shell, ACME_PICTURED);
+  const first = await openSwitcher();
+  await waitFor(() => expect(pictureOf(within(first).getAllByRole('option')[1])).toMatch(/^blob:/));
+  const shown = pictureOf(within(first).getAllByRole('option')[1]);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  const again = await openSwitcher();
+  expect(await rowsShown(2)).toEqual([ACME.name, ACME_LABS.name]);
+
+  expect(pictureOf(within(again).getAllByRole('option')[1])).toBe(shown);
+  expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
 });
 
 test(

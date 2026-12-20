@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
-import { HeldUpdate, type SendFailure } from '../../src/shell';
+import { HeldPictures, HeldUpdate, type SendFailure } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 
@@ -78,13 +78,15 @@ export function windowFrameProps({
 
 /**
  * The window's frame of the workspace Acme, or of the name that `of` gives, and the account of
- * Olivia Owner, with what `of` gives, inside the update that the window holds, as the window's
- * composition file draws it (SHELL-080).
+ * Olivia Owner, with what `of` gives, inside the update that the window holds and the pictures
+ * that it holds, as the window's composition file draws it (SHELL-080, SHELL-091).
  */
 export function windowFrameOf(of: WindowFrameOf = {}) {
   return (
     <HeldUpdate>
-      <WindowFrame {...windowFrameProps(of)} />
+      <HeldPictures>
+        <WindowFrame {...windowFrameProps(of)} />
+      </HeldPictures>
     </HeldUpdate>
   );
 }

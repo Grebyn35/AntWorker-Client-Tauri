@@ -7,6 +7,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
+import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
 import { ACME, drawInStart } from './frame_reads';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
@@ -29,7 +30,8 @@ export function shellReplying(...replies: Reply[]): StandInShell {
 
 /**
  * Draws the workspace's control of `open`, Acme where none is given, off the rail, on `shell`, in
- * what the start draws once it has read a session, as the window's frame is (STARTUP-030), and
+ * what the start draws once it has read a session and in the pictures that the window holds, as
+ * the window's frame is (STARTUP-030, SHELL-091), and
  * once it shows, gives each workspace that a press of the switcher asks to open, in turn.
  */
 export async function drawControl(
@@ -39,7 +41,9 @@ export async function drawControl(
   const opened: WorkspaceItem[] = [];
   drawInStart(
     shell,
-    <WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />,
+    <HeldPictures>
+      <WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />
+    </HeldPictures>,
   );
   await screen.findByRole('button', {
     name: open === null ? 'No workspace' : `${open.name}, switch workspace`,

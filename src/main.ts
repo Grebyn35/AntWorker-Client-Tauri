@@ -13,6 +13,7 @@ import {
   answerWith,
   type Chosen,
   chosen,
+  HeldPictures,
   HeldUpdate,
   region,
   type SendFailure,
@@ -122,7 +123,8 @@ function Frame(): ReactNode {
  * email, where the account owes the proof of the address that it names and the capabilities have
  * the feature `email` on, Accept terms, where the account owes their acceptance and neither the
  * proof nor the setup, while the capabilities name terms of service, and the window's frame,
- * whose areas read what it shows as it is drawn, where the account owes none of the three.
+ * whose areas read what it shows as it is drawn, in the pictures that the window holds while it is
+ * drawn (SHELL-091), where the account owes none of the three.
  */
 function Screens(): ReactNode {
   const held = useSession();
@@ -139,7 +141,11 @@ function Screens(): ReactNode {
   } else if (due && !owed && !setup && terms !== null) {
     next = createElement(AcceptTerms, null);
   } else if (!owed && !setup && !due) {
-    next = createElement(HeldAccount, null, createElement(HeldWorkspace, null, createElement(Frame, null)));
+    next = createElement(
+      HeldPictures,
+      null,
+      createElement(HeldAccount, null, createElement(HeldWorkspace, null, createElement(Frame, null))),
+    );
   }
   return createElement(SetUpAuthenticator, { owed: setup && !owed, next });
 }
