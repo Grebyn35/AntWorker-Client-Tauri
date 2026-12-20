@@ -1,9 +1,11 @@
 // What the window tests of the update that the window holds share (TEST-07): what the stand-in for
 // the shell answers its asks, a screen before the app inside it, the line's link and its status
-// that a screen reader hears, and a restart that fails when the test says.
+// that a screen reader hears, how a test reads that the line stands under what a screen before the
+// app shows, and a restart that fails when the test says.
 
 import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
+import { expect } from 'vitest';
 import { HeldUpdate, Panel, Toasts } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 
@@ -38,6 +40,18 @@ export function updateShell(ready: { version: string } | null): StandInShell {
 /** The link `Restart to update` of the line under a screen before the app, once it shows. */
 export function restartLink(): Promise<HTMLElement> {
   return screen.findByRole('link', { name: 'Restart to update' });
+}
+
+/**
+ * Fails unless the line that says an update is ready shows under the panel, or the spinner, that
+ * holds `shown`: the line, which holds {@link restartLink}'s link, is the last of the column whose
+ * first holds `shown`.
+ */
+export async function expectLineUnder(shown: HTMLElement): Promise<void> {
+  const line = (await restartLink()).closest('p');
+  const column = line?.parentElement;
+  expect(column?.lastElementChild).toBe(line);
+  expect(column?.firstElementChild?.contains(shown)).toBe(true);
 }
 
 /**

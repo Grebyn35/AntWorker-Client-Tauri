@@ -43,7 +43,7 @@ function controlTile(name?: string): Element | null {
 function rowTiles(switcher: HTMLElement): (Element | null)[] {
   return within(switcher)
     .getAllByRole('option')
-    .map((row) => row.querySelector('[aria-hidden="true"]'));
+    .map((row) => row.querySelector('.sidebar__tile'));
 }
 
 test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_the_window_holds_it', async () => {

@@ -19,7 +19,7 @@ import { write } from './logger';
  * The most bytes of the pictures that no part shows, which the window keeps for a part that shows
  * one again: 20 MiB.
  */
-export const KEPT_BYTES = 20 * 1024 * 1024;
+const KEPT_BYTES = 20 * 1024 * 1024;
 
 /** The most reads of pictures that the window asks the shell for at once. */
 export const READS_AT_ONCE = 6;

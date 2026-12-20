@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, expectInOrder } from '../../tests/window/page';
 import {
   ALL_WORKSPACES,
+  accountControl,
+  accountMenuOf,
   FILES,
   MEMBERS,
   PROFILE,
@@ -78,18 +80,14 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
   expect(workspace.textContent?.startsWith('Workspace')).toBe(true);
   expect(every.textContent?.startsWith('Superadmin')).toBe(true);
   expect(own.textContent?.startsWith('Projects')).toBe(true);
-  const order = [
+  expectInOrder(
     within(sidebar).getByRole('button', { name: 'Acme, switch workspace' }),
     within(sidebar).getByRole('button', { name: 'Collapse sidebar' }),
     own,
     workspace,
     every,
-    within(sidebar).getByRole('button', { name: 'Olivia Owner, account menu' }),
-  ];
-  for (const [index, element] of order.slice(1).entries()) {
-    const before = order[index] as HTMLElement;
-    expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+    within(sidebar).getByRole('button', { name: accountMenuOf() }),
+  );
   for (const page of [PROJECTS, MEMBERS, AUDIT_LOG, ALL_WORKSPACES]) {
     const Icon = Icons[page.icon];
     const drawn = Array.from(entry(page.words).querySelectorAll('svg path'), (path) =>
@@ -100,8 +98,7 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
       expect(renderToStaticMarkup(<Icon />)).toContain(`d="${line}"`);
     }
   }
-  const main = screen.getByRole('main');
-  expect(sidebar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expectInOrder(sidebar, screen.getByRole('main'));
   await expectAccessible(root);
 });
 
@@ -126,11 +123,11 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
       windowFrame(pagesWith(), given ? <Sidebar.Action icon="Bell" aria-label="Notifications" /> : undefined),
     );
 
-    const account = screen.getByRole('button', { name: 'Olivia Owner, account menu' });
+    const account = accountControl();
     const bell = screen.queryByRole('button', { name: 'Notifications' });
     expect(bell !== null).toBe(given);
     if (bell !== null) {
-      expect(account.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expectInOrder(account, bell);
       expect(account.parentElement).toBe(bell.parentElement);
     }
     expect(account.querySelector('.sidebar__chevron') !== null).toBe(!given);
@@ -337,7 +334,7 @@ function windowFrameOfWorkspace(workspaceKey: string, workspaceName: string) {
   return windowFrameOf({ pages: pagesWith(), workspaceKey, workspaceName });
 }
 
-test('navigation_018_where_the_frame_is_given_another_workspace_s_key_the_sidebar_opens_its_first_page', async () => {
+test('navigation_018_where_the_window_s_frame_is_given_another_workspace_s_key_the_sidebar_opens_its_first_page', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
   await userEvent.click(entry('Files'));
@@ -350,7 +347,7 @@ test('navigation_018_where_the_frame_is_given_another_workspace_s_key_the_sideba
   expect(entry('Files').getAttribute('aria-current')).toBeNull();
 });
 
-test('navigation_018_where_the_frame_is_given_the_same_key_with_another_name_the_open_page_stays', async () => {
+test('navigation_018_where_the_window_s_frame_is_given_the_same_key_with_another_name_the_open_page_stays', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
   await userEvent.click(entry('Files'));
@@ -438,7 +435,7 @@ test('navigation_009_back_shows_the_first_page_with_focus_on_its_entry_or_where_
     expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull();
     if (everyWorkspace.length === 0) {
       expect(openTitle()).toBe('No workspace');
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
+      expect(document.activeElement).toBe(accountControl());
     } else {
       expect(openTitle()).toBe('All workspaces');
       expect(document.activeElement).toBe(entry('All workspaces'));

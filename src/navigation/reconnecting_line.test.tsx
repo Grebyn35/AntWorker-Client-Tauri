@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, expectInOrder } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
+  accountMenuOf,
   heardOf,
   ofTheLine,
   startWindowFrameTest,
@@ -63,16 +64,12 @@ test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_
   expect(line.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   expect(within(line).getByRole('status', { hidden: true })).toBe(line.firstElementChild);
   const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
-  const order = [
+  expectInOrder(
     within(sidebar).getByRole('navigation', { name: 'Every workspace' }),
     words,
     await screen.findByText('Update ready'),
-    within(sidebar).getByRole('button', { name: 'Olivia Owner, account menu' }),
-  ];
-  for (const [index, element] of order.slice(1).entries()) {
-    const before = order[index] as HTMLElement;
-    expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+    within(sidebar).getByRole('button', { name: accountMenuOf() }),
+  );
   expect(words.closest('.motion-fade-in')).not.toBeNull();
   await expectAccessible(root);
 });
@@ -152,8 +149,7 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
   const account = within(sidebar).getByRole('navigation', { name: 'Account' });
   const words = within(sidebar).getByText('Reconnecting', { selector: '[aria-hidden="true"]' });
   const update = within(sidebar).getByText('Update ready');
-  expect(account.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(words.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expectInOrder(account, words, update);
   expect(heardOf('reconnecting').textContent).toBe('Reconnecting');
 });
 

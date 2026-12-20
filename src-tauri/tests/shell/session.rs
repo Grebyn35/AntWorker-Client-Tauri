@@ -5,11 +5,11 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER, WORKSPACE,
-    answer, app, authorization, authorization_of_a_users_request, kept, plain, refreshed_by,
-    refreshes, refused, remove, renewed, reset, session, session_with, sign_in, signed_in,
-    signed_in_again, signed_in_with, signed_out, started, started_with_a_session, wait_for,
-    wait_until_kept,
+    AVATAR, AVATAR_PATH, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall,
+    USER, WORKSPACE, answer, app, authorization, authorization_of_a_users_request, kept,
+    picture_at, picture_of, plain, refreshed_by, refreshes, refused, remove, renewed, reset,
+    session, session_with, sign_in, signed_in, signed_in_again, signed_in_with, signed_out,
+    started, started_with_a_session, wait_for, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
@@ -154,6 +154,22 @@ fn shell_030_a_refresh_after_the_start_carries_the_refresh_token_that_the_store_
         .expect_err("the refused refresh ends the session");
 
     assert_eq!(refreshes(&started), [json!({ "refresh_token": "R0" })]);
+}
+
+#[test]
+fn shell_030_a_picture_that_is_the_first_request_after_the_start_reads_the_store_first() {
+    let started = started();
+    started
+        .device
+        .keep_secret(&app(&started), SESSION, r#"["A0","R0"]"#);
+    let bytes = picture_of("image/png");
+    started
+        .api
+        .reply(AVATAR, Reply::bytes(200, "image/png", bytes.clone()));
+
+    assert_eq!(picture_at(&started, AVATAR_PATH), Ok(bytes));
+    let line = started.wait_for_line("secrets.failed");
+    assert_eq!(line["secret"], SESSION);
 }
 
 #[test]

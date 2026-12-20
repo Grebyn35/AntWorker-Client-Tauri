@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { failuresOfEachKind } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   accountRead,
@@ -11,7 +12,6 @@ import {
   userUpdated,
 } from '../../tests/window/frame_reads';
 import { AVATAR_PATH } from '../../tests/window/pictures';
-import { failuresOfEachKind } from '../../tests/window/answers';
 import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import { HeldAccount, useAccountRead } from './account';

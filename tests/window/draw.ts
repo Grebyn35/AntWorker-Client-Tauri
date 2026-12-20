@@ -162,13 +162,13 @@ interface LeavingToasts {
 }
 
 /**
- * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it:
- * what the test drew goes, in `act`, once the clock is the real one again where the test moved it
- * itself, and then a hold of the decodes ({@link holdDecodes}), the toasts that it showed, and a
- * hold of their time. A commit that React made outside `act`, as for an event that no action of
- * the test sent, queues in React's own scheduler a flush of its effects, which reads the page's
- * `window` first: the turn of the event loop in which that scheduler runs comes before the test
- * ends, while the page is there.
+ * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it: on
+ * a clock of its own, which takes the place of the one that the test moved where it moved one, what
+ * the test drew goes, in `act`, and then a hold of the decodes ({@link holdDecodes}), the toasts
+ * that it showed, and a hold of their time, and then the real clock is back. A commit that React
+ * made outside `act`, as for an event that no action of the test sent, queues in React's own
+ * scheduler a flush of its effects, which reads the page's `window` first: the turn of the event
+ * loop in which that scheduler runs comes before the test ends, while the page is there.
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { DENIED, GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
@@ -12,14 +13,14 @@ import {
   workspacesRead,
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
-import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
   acmeOpen,
+  acmeReadAgainUnderWay,
   acmeWent,
   BY_ID,
   FAILURES,
-  GONE,
   kept,
   LIST,
   readOf,
@@ -28,6 +29,9 @@ import { holdKeptWorkspace } from './kept';
 
 /** The title of the toast that says that Acme went. */
 const ACME_WENT = 'You no longer have access to Acme';
+
+/** The title of the toast that says that Side Project went. */
+const SIDE_PROJECT_WENT = 'You no longer have access to Side Project';
 
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
@@ -105,7 +109,7 @@ test('workspaces_015_where_the_read_fails_the_area_holds_the_failure_and_try_aga
 
 test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_reads_no_workspaces_and_keeps_what_the_area_holds', async () => {
   const refusals: Reply[] = [
-    { kind: 'refusal', status: 403, code: 'request.permission_denied' },
+    DENIED,
     // TEST-04's exception: the copy documents `request.not_found` for the read with the status 404
     // alone, and the stand-in gives it with 410, to show that the area reads the status too.
     { kind: 'refusal', status: 410, code: 'request.not_found', checked: false },
@@ -124,9 +128,7 @@ test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_re
 });
 
 test('workspaces_015_a_refusal_of_not_found_of_a_read_of_a_workspace_that_the_switcher_replaced_reads_no_workspaces', async () => {
-  const shell = await acmeOpen({ kind: 'waits' });
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const shell = await acmeReadAgainUnderWay();
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
   await act(async () => shell.answerWaiting(BY_ID, GONE));
@@ -165,16 +167,22 @@ test('workspaces_016_where_another_workspace_opens_a_toast_says_which_went_and_w
   expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
 });
 
-test('workspaces_016_the_toast_that_says_which_went_goes_once_the_area_stops_being_drawn', async () => {
+test('workspaces_016_each_toast_that_says_which_went_goes_once_the_area_stops_being_drawn', async () => {
+  // Each read again of a workspace by its ID is refused as of one that the person is in no more.
   const shell = await acmeWent();
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  shell.replies(LIST, workspacesRead(ACME_LABS));
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  expect(await screen.findByText('open: acme labs')).toBeDefined();
   expect(toastOf(ACME_WENT)).toBeDefined();
+  expect(toastOf(SIDE_PROJECT_WENT)).toBeDefined();
   const person = personWithClock();
 
   await person.click(screen.getByRole('button', { name: 'Sign out' }));
   moveClock(1_000);
 
   expect(screen.queryByText(ACME_WENT)).toBeNull();
+  expect(screen.queryByText(SIDE_PROJECT_WENT)).toBeNull();
 });
 
 test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_heading_as_a_status', async () => {
@@ -185,7 +193,7 @@ test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_hea
   const sentence = await screen.findByText('You no longer have access to Acme.');
   expect(sentence.getAttribute('role')).toBe('status');
   const heading = screen.getByRole('heading', { name: "You're not in a workspace" });
-  expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expectInOrder(sentence, heading);
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 

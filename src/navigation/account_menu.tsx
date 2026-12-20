@@ -9,13 +9,13 @@ import { heldChoices, makeChoice } from './chosen';
 import { say } from './words';
 
 /**
- * The person whose account the window's frame shows: their name, their email address, and the path
- * of their picture, as an answer gives it in `avatar_url`, where they have one.
+ * The person whose account the window's frame shows: their name, their email address, and
+ * `avatar_url`, the path of their picture, as an answer gives it, where they have one.
  */
 export interface Account {
   readonly name: string;
   readonly email: string;
-  readonly picture?: string;
+  readonly avatar_url?: string;
 }
 
 /** The themes that the menu offers, in its order, each with its words. */
@@ -84,7 +84,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
     };
   }, []);
   const name = say.accountMenu(account.name);
-  const picture = usePicture(account.picture);
+  const picture = usePicture(account.avatar_url);
   const choose = (words: string): void => {
     const chosen = themeOf(words);
     setTheme(chosen);

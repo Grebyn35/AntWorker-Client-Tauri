@@ -5,6 +5,7 @@ import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/d
 import { expectAccessible, tabTo, toastOf } from '../../tests/window/page';
 import {
   columnOf,
+  expectLineUnder,
   heardUnder,
   restartLink,
   restartThatFails,
@@ -34,13 +35,10 @@ test('shell_015_an_update_that_is_ready_shows_the_line_and_its_link_under_the_pa
 
   const link = await restartLink();
 
-  const line = link.closest('p');
-  const column = columnOf();
-  const panel = screen.getByRole('heading', { name: 'Sign in' }).parentElement;
-  expect(column.firstElementChild).toBe(panel);
-  expect(column.lastElementChild).toBe(line);
-  expect(screen.getByText('A new version is ready.').closest('p')).toBe(line);
-  expect(panel?.contains(link)).toBe(false);
+  const heading = screen.getByRole('heading', { name: 'Sign in' });
+  await expectLineUnder(heading);
+  expect(screen.getByText('A new version is ready.').closest('p')).toBe(link.closest('p'));
+  expect(heading.parentElement?.contains(link)).toBe(false);
   await expectAccessible(root);
 });
 
@@ -54,12 +52,7 @@ test('shell_015_the_line_shows_under_what_the_column_before_the_app_holds_such_a
     </HeldUpdate>,
   );
 
-  const link = await restartLink();
-
-  const spinner = screen.getByRole('status', { name: 'Starting' });
-  const column = link.closest('p')?.parentElement;
-  expect(column?.firstElementChild?.contains(spinner)).toBe(true);
-  expect(column?.lastElementChild).toBe(link.closest('p'));
+  await expectLineUnder(screen.getByRole('status', { name: 'Starting' }));
   await expectAccessible(root);
 });
 

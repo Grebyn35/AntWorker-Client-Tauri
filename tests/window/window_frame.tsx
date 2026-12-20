@@ -1,8 +1,9 @@
 // What the window tests of the window's frame share (TEST-07): the start of each of `navigation`'s
 // tests of it, the pages that the window's composition file gives the window's frame, the window's
 // frame of the workspace Acme and of the account of Olivia Owner, a stand-in for the shell that
-// answers what the window's frame asks it, how a test opens the account menu and the Account
-// sidebar, and the statuses of the sidebar's lines that a screen reader hears.
+// answers what the window's frame asks it, how a test finds the account's control, opens the
+// account menu and the Account sidebar, and the statuses of the sidebar's lines that a screen
+// reader hears.
 
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -62,8 +63,8 @@ export interface WindowFrameOf {
   readonly workspaceKey?: string | null;
   /** The page of the column where the sidebar is given no page, none where none is given. */
   readonly noPage?: ReactNode;
-  /** The path of the account's picture, none where none is given. */
-  readonly picture?: string;
+  /** The account's `avatar_url`, the path of its picture, none where none is given. */
+  readonly avatar_url?: string;
   /** The account's name, `Olivia Owner` where none is given. */
   readonly accountName?: string;
 }
@@ -71,8 +72,8 @@ export interface WindowFrameOf {
 /**
  * What the window's frame of the workspace Acme, whose name the way back says, or the name that the
  * test gives, and the account of Olivia Owner, or of the name that the test gives, is drawn with,
- * with the pages, the sign-out, the action, the page of no page and the path of the account's
- * picture that the test gives.
+ * with the pages, the sign-out, the action, the page of no page and the account's `avatar_url` that
+ * the test gives.
  */
 export function windowFrameProps({
   pages = THE_PAGES,
@@ -81,7 +82,7 @@ export function windowFrameProps({
   workspaceName = 'Acme',
   workspaceKey = workspaceName === null ? null : 'acme',
   noPage,
-  picture,
+  avatar_url,
   accountName = 'Olivia Owner',
 }: WindowFrameOf = {}): WindowFrameProps {
   return {
@@ -92,7 +93,7 @@ export function windowFrameProps({
     account: {
       name: accountName,
       email: 'owner@example.com',
-      ...(picture === undefined ? {} : { picture }),
+      ...(avatar_url === undefined ? {} : { avatar_url }),
     },
     signOut,
     ...(action === undefined ? {} : { action }),
@@ -152,12 +153,33 @@ export function windowFrameShell(answers: WindowFrameShell = {}): StandInShell {
 }
 
 /**
+ * The name of the account's control of the account named `name`, Olivia Owner where none is given,
+ * `<name>, account menu`, which the account menu that the control opens has too (NAVIGATION-006).
+ */
+export function accountMenuOf(name = 'Olivia Owner'): string {
+  return `${name}, account menu`;
+}
+
+/**
+ * The account's control of the account named `name`, Olivia Owner where none is given, which its
+ * name ({@link accountMenuOf}) finds. Throws where the page shows none.
+ */
+export function accountControl(name = 'Olivia Owner'): HTMLElement {
+  return screen.getByRole('button', { name: accountMenuOf(name) });
+}
+
+/** The account's control of the account named `name`, as {@link accountControl} finds it, once the page shows it. */
+export function accountControlShown(name = 'Olivia Owner'): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: accountMenuOf(name) });
+}
+
+/**
  * Opens the account menu of the account named `name`, Olivia Owner where none is given, with a
  * press of its control, once the window's frame shows the control, and gives the menu.
  */
 export async function openAccountMenu(name = 'Olivia Owner'): Promise<HTMLElement> {
-  await userEvent.click(await screen.findByRole('button', { name: `${name}, account menu` }));
-  return screen.findByRole('dialog', { name: `${name}, account menu` });
+  await userEvent.click(await accountControlShown(name));
+  return screen.findByRole('dialog', { name: accountMenuOf(name) });
 }
 
 /** Opens the Account sidebar with a press of `Account` in the account menu of Olivia Owner, which this opens. */

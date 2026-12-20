@@ -1,5 +1,5 @@
 // The workspace that is open, which the area reads as the window's frame is drawn, and holds while
-// the frame is drawn (ARCH-13): the one that the device keeps, or else the first of the person's
+// the window's frame is drawn (ARCH-13): the one that the device keeps, or else the first of the person's
 // workspaces, `GET /v1/workspaces`, or none (WORKSPACES-001), or the one that the switcher opened
 // since (WORKSPACES-005), each of which the device keeps (WORKSPACES-011), and which the area reads
 // again where a frame says that it changed (WORKSPACES-012), and in whose place the next opens
@@ -34,8 +34,9 @@ let drawnReads = UNDRAWN;
 /**
  * The area's answer to a refusal of `request.permission_denied`, which the window's composition
  * file gives the bridge (SHELL-082, ADR-0054): whether `permission` went from the workspace
- * `workspace`, which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at
- * once where none is drawn (WORKSPACES-014, WORKSPACES-018).
+ * `workspace`, which the drawn `HeldWorkspace` reads again where it is the open one, `false` at once
+ * where none is drawn (WORKSPACES-014, WORKSPACES-018), and `false` once the read ends where it
+ * stopped being drawn before (WORKSPACES-023).
  */
 export function readPermissionsAgain(workspace: string, permission: Permission): Promise<boolean> {
   return drawnReads.permissionDenied(workspace, permission);
@@ -44,8 +45,9 @@ export function readPermissionsAgain(workspace: string, permission: Permission):
 /**
  * The area's answer to a refusal of `request.not_found`, which the window's composition file gives
  * the bridge (SHELL-085, ADR-0056): whether the person is no member of the workspace `workspace`,
- * which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at once where
- * none is drawn (WORKSPACES-020).
+ * which the drawn `HeldWorkspace` reads again where it is the open one, `false` at once where none
+ * is drawn (WORKSPACES-020), and `false` once the read ends where it stopped being drawn before
+ * (WORKSPACES-023).
  */
 export function readWorkspaceAgain(workspace: string): Promise<boolean> {
   return drawnReads.notFound(workspace);

@@ -4,7 +4,14 @@ import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
-import { barsOf, expectAccessible, expectNoBars, expectRightUnder, moveClock } from '../../tests/window/page';
+import {
+  barsOf,
+  expectAccessible,
+  expectNoBars,
+  expectRightUnder,
+  moveClock,
+  personWithTimers,
+} from '../../tests/window/page';
 import {
   changeTheSearch,
   control,
@@ -13,10 +20,10 @@ import {
   field,
   focusComesBack,
   openSwitcher,
-  personWithTimers,
   row,
   rowsShown,
   shellReplying,
+  switcherOfTwo,
 } from '../../tests/window/switcher';
 import { FAILURES } from '../../tests/window/workspace_again';
 
@@ -32,7 +39,7 @@ test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_
   expect(field().value).toBe('');
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
   const label = within(switcher).getByText('Workspaces').parentElement as Element;
-  expectRightUnder(label, field().closest('[data-slot="search-field"]') as Element);
+  expectRightUnder(label, field().closest('.search-field') as Element);
   expectRightUnder(screen.getByRole('listbox', { name: 'Workspaces' }), label);
   expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE]);
   expect(control().getAttribute('aria-expanded')).toBe('true');
@@ -59,17 +66,15 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
 
   expect(await rowsShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
   expect(
-    screen.getAllByRole('option').map((option) => option.querySelector('[aria-hidden="true"]')?.textContent),
+    screen.getAllByRole('option').map((option) => option.querySelector('.sidebar__tile')?.textContent),
   ).toEqual(['A', 'S', 'A']);
   expect(row('Acme').getAttribute('aria-selected')).toBe('true');
   expect(row('Side Project').getAttribute('aria-selected')).toBe('false');
   expect(row('acme labs').getAttribute('aria-selected')).toBe('false');
-  expect(
-    row('Acme').querySelector('[data-slot="list-box-item-indicator"]')?.hasAttribute('data-visible'),
-  ).toBe(true);
-  expect(
-    row('Side Project').querySelector('[data-slot="list-box-item-indicator"]')?.hasAttribute('data-visible'),
-  ).toBe(false);
+  expect(row('Acme').querySelector('.list-box-item__indicator')?.hasAttribute('data-visible')).toBe(true);
+  expect(row('Side Project').querySelector('.list-box-item__indicator')?.hasAttribute('data-visible')).toBe(
+    false,
+  );
 });
 
 test('workspaces_004_the_rows_stand_in_the_answers_order', async () => {
@@ -94,14 +99,7 @@ test('workspaces_002_the_control_says_that_the_switcher_is_open_while_it_is', as
 });
 
 test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_search_field_empty', async () => {
-  const shell = shellReplying(
-    workspacesRead(ACME, SIDE_PROJECT),
-    workspacesRead(ACME),
-    workspacesRead(SIDE_PROJECT),
-  );
-  await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell } = await switcherOfTwo(workspacesRead(ACME), workspacesRead(SIDE_PROJECT));
   await changeTheSearch((person) => person.type(field(), 'A'));
   await rowsShown(1);
 
@@ -115,14 +113,7 @@ test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_sea
 });
 
 test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_one_with_words_empties_it', async () => {
-  const shell = shellReplying(
-    workspacesRead(ACME, SIDE_PROJECT),
-    workspacesRead(ACME),
-    workspacesRead(ACME, SIDE_PROJECT),
-  );
-  await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell } = await switcherOfTwo(workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
   await changeTheSearch((person) => person.type(field(), 'A'));
   await rowsShown(1);
 
@@ -140,10 +131,7 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
 });
 
 test('workspaces_005_a_press_of_another_workspaces_row_opens_it_and_closes_the_switcher', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  const opened = await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { opened } = await switcherOfTwo();
 
   await userEvent.click(row('Side Project'));
 
@@ -153,10 +141,7 @@ test('workspaces_005_a_press_of_another_workspaces_row_opens_it_and_closes_the_s
 
 test('workspaces_005_enter_and_space_on_a_row_open_its_workspace', async () => {
   for (const key of ['{Enter}', ' ']) {
-    const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-    const opened = await drawControl(shell);
-    await openSwitcher();
-    await rowsShown(2);
+    const { opened } = await switcherOfTwo();
 
     // Tab goes from the search field to the list's chosen row, and ↓ to the next.
     await userEvent.tab();
@@ -172,10 +157,7 @@ test('workspaces_005_enter_and_space_on_a_row_open_its_workspace', async () => {
 });
 
 test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_opens_nothing', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  const opened = await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell, opened } = await switcherOfTwo();
 
   await userEvent.click(row('Acme'));
 

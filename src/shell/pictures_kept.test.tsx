@@ -11,9 +11,12 @@ import {
 } from '../../tests/window/pictures';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { deferred, drawHeld, Shows, ShowsElsewhere, shownBy } from '../../tests/window/shows_picture';
-import { HeldPictures, KEPT_BYTES } from './pictures';
+import { HeldPictures } from './pictures';
 
 afterEach(removeStandInShell);
+
+/** The most bytes of the pictures that no part shows that the window keeps, 20 MiB (SHELL-089). */
+const KEPT = 20 * 1024 * 1024;
 
 /** Waits until the part `name` shows a picture, and gives its address. */
 async function pictureOf(name: string): Promise<string> {
@@ -39,7 +42,7 @@ test('shell_089_a_picture_that_no_drawn_part_shows_is_kept_and_a_part_that_shows
 test('shell_089_a_part_drawn_in_the_place_of_the_last_that_showed_a_picture_keeps_it', async () => {
   const shell = shellTakingLines();
   // A picture past the bound, which goes once no part shows it after a drawing.
-  shell.answer('picture', () => pictureOfLength('Acme', KEPT_BYTES + 1));
+  shell.answer('picture', () => pictureOfLength('Acme', KEPT + 1));
   const { redraw } = drawHeld(<Shows name="first" path={WORKSPACE_PICTURE_PATH} />);
   const first = await pictureOf('first');
 
@@ -182,7 +185,6 @@ test('shell_089_a_picture_whose_read_failed_is_kept_while_a_part_shows_it_so_a_p
 });
 
 test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_one_shown_first_goes_first', async () => {
-  expect(KEPT_BYTES).toBe(20 * 1024 * 1024);
   const shell = shellTakingLines();
   const length = 8 * 1024 * 1024;
   shell.answer('picture', (input) => pictureOfLength((input as { path: string }).path, length));
@@ -233,7 +235,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_at_20_mib_and_one_goes_
     const shell = shellTakingLines();
     shell.answer('picture', (input) => {
       const { path } = input as { path: string };
-      return pictureOfLength(path, KEPT_BYTES / 2 + (path === picturePath(1) ? past : 0));
+      return pictureOfLength(path, KEPT / 2 + (path === picturePath(1) ? past : 0));
     });
     const { redraw } = drawHeld(<p>Nothing</p>);
     const addresses: string[] = [];
@@ -298,6 +300,27 @@ test('shell_091_the_pictures_that_the_window_holds_go_with_what_holds_them', asy
   await settled();
 
   expect(isHeld(first)).toBe(false);
+  expect(heldBlobs()).toEqual([]);
+});
+
+test('shell_091_every_picture_that_the_window_holds_goes_with_its_address_as_what_holds_them_goes', async () => {
+  const shell = shellTakingLines();
+  shell.answer('picture', (input) =>
+    pictureBytes((input as { path: string }).path === AVATAR_PATH ? 'Olivia' : 'Acme'),
+  );
+  const { redraw } = draw(
+    <HeldPictures>
+      <Shows name="first" path={AVATAR_PATH} />
+      <Shows name="second" path={WORKSPACE_PICTURE_PATH} />
+    </HeldPictures>,
+  );
+  const addresses = [await pictureOf('first'), await pictureOf('second')];
+  expect(addresses.map(isHeld)).toEqual([true, true]);
+
+  redraw(<p>Nothing</p>);
+  await settled();
+
+  expect(addresses.map(isHeld)).toEqual([false, false]);
   expect(heldBlobs()).toEqual([]);
 });
 

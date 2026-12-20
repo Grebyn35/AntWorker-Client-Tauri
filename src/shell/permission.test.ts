@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import {
+  answering,
   DELETE,
   DELETED,
+  DENIED,
   deletion,
   expectTheRequestWaitsForItsAnswer,
   SUPERADMIN_DELETE,
@@ -12,28 +14,6 @@ import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/wind
 import { answerWith, send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
-
-/** The refusal of a permission. */
-const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_denied' } as const;
-
-/**
- * Gives the bridge an answer to a refusal of a permission that says `went`, and an answer to a
- * refusal of the proof that says it passed, and gives what each was asked, in turn.
- */
-function answering(went: boolean) {
-  const asked: { permissions: [string, string][]; proofs: number } = { permissions: [], proofs: 0 };
-  answerWith({
-    reauthentication: () => {
-      asked.proofs += 1;
-      return Promise.resolve(true);
-    },
-    permissionDenied: (workspace, permission) => {
-      asked.permissions.push([workspace, permission]);
-      return Promise.resolve(went);
-    },
-  });
-  return asked;
-}
 
 test('shell_082_a_refusal_of_a_permission_asks_the_answer_with_the_workspace_and_the_permission_and_where_it_went_the_request_ends_as_answered', async () => {
   const shell = shellTakingLines();
@@ -133,6 +113,6 @@ test('shell_083_send_as_is_asks_for_none_of_the_answers', async () => {
     code: 'request.reauthentication_required',
   });
   await expect(sendAsIs(deletion)).resolves.toEqual({ operation: DELETE, status: 204, body: null });
-  expect(asked).toEqual({ permissions: [], proofs: 0 });
+  expect(asked).toEqual({ permissions: [], workspaces: [], proofs: 0 });
   expect(shell.requestsOf(DELETE)).toHaveLength(3);
 });

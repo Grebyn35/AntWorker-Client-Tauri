@@ -87,7 +87,7 @@ function Drawn({
     account: {
       name: account.name,
       email: account.email,
-      ...(account.avatar_url === undefined ? {} : { picture: account.avatar_url }),
+      ...(account.avatar_url === undefined ? {} : { avatar_url: account.avatar_url }),
     },
     signOut,
     ...(open === null ? { noPage: createElement(NoWorkspace, { went }) } : {}),
@@ -98,7 +98,7 @@ function Drawn({
  * The window's frame once `profile`'s read of the account and `workspaces`' read of the workspace
  * that opens have ended with what it shows, and the start-up screen until then (STARTUP-032).
  */
-function Frame(): ReactNode {
+function WindowFrameOnceRead(): ReactNode {
   const account = useAccountRead();
   const workspace = useOpenWorkspace();
   const signOut = useSignOut();
@@ -144,7 +144,11 @@ function Screens(): ReactNode {
     next = createElement(
       HeldPictures,
       null,
-      createElement(HeldAccount, null, createElement(HeldWorkspace, null, createElement(Frame, null))),
+      createElement(
+        HeldAccount,
+        null,
+        createElement(HeldWorkspace, null, createElement(WindowFrameOnceRead, null)),
+      ),
     );
   }
   return createElement(SetUpAuthenticator, { owed: setup && !owed, next });

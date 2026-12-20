@@ -270,7 +270,7 @@ test('test_04_a_refusal_s_field_errors_are_refused_where_the_copy_s_schema_of_a_
 async function pictureChecked(path: string, answer: () => unknown): Promise<string | null> {
   const shell = new StandInShell();
   shell.answer('picture', answer);
-  await picture(path).catch(() => undefined);
+  await Promise.allSettled([picture(path)]);
   await new Promise((turned) => setTimeout(turned));
   try {
     removeStandInShell();

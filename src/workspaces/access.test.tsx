@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
@@ -9,11 +10,20 @@ import {
   streamClosed,
   workspaceRead,
   workspacesRead,
+  workspaceUpdated,
 } from '../../tests/window/frame_reads';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { acmeOpen, BY_ID, drawn, FAILURES, GONE, LIST, readOf } from '../../tests/window/workspace_again';
-import type { CloseReason, Frame } from '../contract';
+import {
+  acmeOpen,
+  BY_ID,
+  drawn,
+  FAILURES,
+  LIST,
+  OTHER_REASONS,
+  readOf,
+} from '../../tests/window/workspace_again';
+import type { Frame } from '../contract';
 import { holdKeptWorkspace } from './kept';
 
 /** The frame that says that the person's access changed. */
@@ -146,6 +156,21 @@ test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_r
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 });
 
+test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_the_persons_workspaces_are_read_where_they_are_in_none_has_it_read_again_once_it_opened', async () => {
+  const shell = await inNone({ kind: 'waits' });
+  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
+  await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await act(async () => undefined);
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
+});
+
 test('workspaces_017_several_frames_during_one_read_of_the_persons_workspaces_make_one_read', async () => {
   const shell = await inNone({ kind: 'waits' });
   await act(() => shell.frame(ACCESS_CHANGED));
@@ -162,8 +187,7 @@ test('workspaces_017_several_frames_during_one_read_of_the_persons_workspaces_ma
 });
 
 test('workspaces_017_stream_closed_of_another_reason_reads_nothing_with_a_workspace_open_or_none', async () => {
-  const others: readonly CloseReason[] = ['session_ended', 'lagging', 'shutdown', 'interrupted'];
-  for (const reason of others) {
+  for (const reason of OTHER_REASONS) {
     const open = await acmeOpen(workspaceRead(ACME));
     await act(() => open.frame(streamClosed(reason)));
     await act(async () => undefined);

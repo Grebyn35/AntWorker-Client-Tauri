@@ -110,6 +110,9 @@ impl Sender {
             key: None,
             read: picture,
         };
+        // The store's session is read before the shell's first request, which a picture may be
+        // (SHELL-030), though a picture's operation carries no token.
+        self.session.read(device, log).await;
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, _) = self.answered(&sent, attempted, device, log).await;
         ended

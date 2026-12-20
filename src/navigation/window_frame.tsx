@@ -143,12 +143,12 @@ function useToEntry(): [RefObject<HTMLDivElement | null>, () => void] {
  * holds no page (NAVIGATION-004), and the first page where it is given another workspace's key
  * (NAVIGATION-018). The sidebar starts folded as the window holds it, and asks the
  * shell to keep each fold on the device (NAVIGATION-005). `Account` in the account menu, which
- * shows where the frame is given an account page (NAVIGATION-006), shows the Account sidebar in its
- * place, on its first page, unfolded, which opens a page as the sidebar does where its pages
- * change, and its way back, `Back to <workspace>`, or `Back` where the frame is given no
- * workspace's name, shows the sidebar again, on the page that was open before, where it is given
- * then, and otherwise the first page, with focus on that page's entry, or, where the sidebar holds
- * no page, `noPage`, with focus on the account's control (NAVIGATION-009).
+ * shows where the window's frame is given an account page (NAVIGATION-006), shows the Account
+ * sidebar in its place, on its first page, unfolded, which opens a page as the sidebar does where
+ * its pages change, and its way back, `Back to <workspace>`, or `Back` where the window's frame is
+ * given no workspace's name, shows the sidebar again, on the page that was open before, where it is
+ * given then, and otherwise the first page, with focus on that page's entry, or, where the sidebar
+ * holds no page, `noPage`, with focus on the account's control (NAVIGATION-009).
  */
 export function WindowFrame({
   pages,

@@ -3,20 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { accountRead } from '../../tests/window/frame_reads';
+import { expectInOrder } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
-  CODE,
   challenged,
+  codesShownInTheWindow,
   READ_TERMS,
   SAVE,
   SIGN_OUT,
   START_SETUP,
-  setupCodeBoxes,
-  setupStarted,
   signInAs,
   signOutAnswered,
-  TURN_ON,
-  turnedOn,
 } from '../../tests/window/sign_in';
 import {
   owingTheProof,
@@ -26,7 +23,7 @@ import {
   signedIn,
   withTerms,
 } from '../../tests/window/start';
-import { holdingRestarts, restartLink } from '../../tests/window/update';
+import { expectLineUnder, holdingRestarts, restartLink } from '../../tests/window/update';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { openAccountMenu } from '../../tests/window/window_frame';
 
@@ -35,17 +32,6 @@ afterEach(removeStandInShell);
 /** Has `shell` answer that the update 1.5.0 is ready, and hold each restart under way (`holdingRestarts`). */
 function updateReady(shell: StandInShell): StandInShell {
   return holdingRestarts(shell, { version: '1.5.0' });
-}
-
-/**
- * Fails unless the line that says an update is ready shows under the panel, or the spinner, that
- * holds `shown`: the last of the column whose first holds `shown`.
- */
-async function expectLineUnder(shown: HTMLElement): Promise<void> {
-  const line = (await restartLink()).closest('p');
-  const column = line?.parentElement;
-  expect(column?.lastElementChild).toBe(line);
-  expect(column?.firstElementChild?.contains(shown)).toBe(true);
 }
 
 test(
@@ -71,7 +57,7 @@ function heardUnderTheSpinner(spinner: HTMLElement): HTMLElement {
   if (heard === undefined || more.length > 0) {
     throw new Error("the spinner's column holds no one status of the update");
   }
-  expect(spinner.compareDocumentPosition(heard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expectInOrder(spinner, heard);
   return heard;
 }
 
@@ -142,13 +128,10 @@ test('shell_015_the_line_shows_under_set_up_authenticator', IMPORT_BOUND, async 
 
 test('shell_015_the_line_shows_under_the_recovery_codes', IMPORT_BOUND, async () => {
   const shell = updateReady(shellOfTheWindow(read(), owingTheSetup));
-  shell.replies(START_SETUP, setupStarted);
-  shell.replies(TURN_ON, turnedOn);
-  await startTheWindow();
 
-  await userEvent.type(await waitFor(setupCodeBoxes), `${CODE}{Enter}`);
+  await codesShownInTheWindow(shell);
 
-  await expectLineUnder(await screen.findByRole('heading', { name: SAVE }));
+  await expectLineUnder(screen.getByRole('heading', { name: SAVE }));
 });
 
 test('shell_015_the_line_shows_under_accept_terms', IMPORT_BOUND, async () => {

@@ -4,9 +4,10 @@
 // of the API that they take, the codes that a person types, the lines and the controls of the
 // screens that tests of more than one file read, where the note of a failure stands under a
 // screen's heading, how a person fills the sign-in's form in, types into six code boxes, types into
-// a field and then presses a button, and turns an authenticator app on.
+// a field and then presses a button, and turns an authenticator app on, on these screens and in the
+// window that the composition file starts.
 
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { answerWith, Toasts } from '../../src/shell';
@@ -20,7 +21,7 @@ import {
 } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
 import { barsOf, expectRightUnder, holderOf } from './page';
-import { type Reply, type SessionReply, shellTakingLines, TRACE_ID } from './shell';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
 import {
   aSession,
   Next,
@@ -34,6 +35,7 @@ import {
   TERMS_VERSION,
   withTerms,
 } from './start';
+import { startTheWindow } from './window';
 
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
 // composition file has it (SIGN_IN-032).
@@ -283,6 +285,21 @@ export const turnedOn: Extract<Reply, { kind: 'success' }> = {
 
 /** The button of the recovery codes that moves on. */
 export const savedButton = () => screen.getByRole('button', { name: 'I have saved them' });
+
+/**
+ * Starts the window's composition file on `shell`, as `startTheWindow` does, where the first session
+ * that `shell` gives owes the setup of a second factor, types {@link CODE} into the setup's code
+ * boxes once they show, and presses Enter, which the start of the setup and `Turn on` answer with
+ * {@link setupStarted} and {@link turnedOn}, and waits until the recovery codes show.
+ */
+export async function codesShownInTheWindow(shell: StandInShell): Promise<void> {
+  shell.replies(START_SETUP, setupStarted);
+  shell.replies(TURN_ON, turnedOn);
+
+  await startTheWindow();
+  await userEvent.type(await waitFor(setupCodeBoxes), `${CODE}{Enter}`);
+  await screen.findByRole('heading', { name: SAVE });
+}
 
 export const READ_TERMS = 'GET /v1/users/me/terms';
 export const ACCEPT_TERMS = 'POST /v1/users/me/terms/accept';

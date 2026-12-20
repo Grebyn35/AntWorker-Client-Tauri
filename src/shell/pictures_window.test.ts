@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/dom';
+import { waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { isHeld, settled } from '../../tests/window/draw';
@@ -9,7 +9,7 @@ import { SIGN_OUT, signOutAnswered } from '../../tests/window/sign_in';
 import { expectSignInWithNoLine } from '../../tests/window/sign_out';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { openAccountMenu } from '../../tests/window/window_frame';
+import { accountControlShown, openAccountMenu } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -21,7 +21,7 @@ test(
     shell.replies('GET /v1/users/me', accountReadWith({ avatar_url: AVATAR_PATH }));
     shell.answer('picture', () => pictureBytes('Olivia'));
     await startTheWindow();
-    const control = await screen.findByRole('button', { name: 'Olivia Owner, account menu' });
+    const control = await accountControlShown();
     await waitFor(() => expect(control.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/));
     const address = control.querySelector('img')?.getAttribute('src') ?? '';
     shell.replies(SIGN_OUT, signOutAnswered);

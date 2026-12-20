@@ -54,9 +54,9 @@ export function pictureOperation(path: string): string {
  * Checks `given`, the answer that a test gave the command `picture` of `input`, once it settles,
  * against the copy of the contract (TEST-04). Bytes, and a failure that is an object, are of a path
  * of `GET /v1/public/avatars/{avatar_id}` or of `GET /v1/public/workspace-pictures/{picture_id}`,
- * as `pictureOperation` in `contract.ts` says, since the shell sends a request of no other path
- * (SHELL-086), and a refusal is one that the copy documents for that operation, with its wait and
- * its field errors, as `checkRefusal` there says. A refusal that holds `checked: false` is checked
+ * as {@link pictureOperation} says, since the shell sends a request of no other path (SHELL-086),
+ * and a refusal is one that the copy documents for that operation, with its wait and its field
+ * errors, as `checkRefusal` in `contract.ts` says. A refusal that holds `checked: false` is checked
  * of its path alone: only a test of what the client does with an answer that the contract doesn't
  * document, TEST-04's exception, gives one, and says so. A text, with which Tauri refuses a path
  * that is no path of a picture (SHELL-086), is checked of nothing. The window takes `given` as it

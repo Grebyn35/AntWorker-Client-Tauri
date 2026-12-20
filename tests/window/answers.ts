@@ -1,6 +1,9 @@
 // What the window tests of the general refusals that the bridge asks the window's areas to answer
 // share (TEST-07): the operations and the workspace that their requests name, the deletion of the
-// workspace and its answer of 204, and how a test reads that a request waits for its answer.
+// workspace and its answer of 204, the refusals of a permission and of a workspace of which the
+// person is no member, `DENIED` and `GONE`, the answers that a test gives the bridge, which keep
+// what each was asked, and how a test reads that a request waits for its answer; and a failure of
+// each kind that ARCH-05 names, `failuresOfEachKind`, which other tests share too.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
@@ -29,8 +32,51 @@ export const deletion = { operation: DELETE, path: { workspace_id: WORKSPACE } }
 /** The answer of 204 to {@link DELETE}. */
 export const DELETED = { kind: 'success', status: 204, body: null } as const;
 
+/** The refusal of a permission, `request.permission_denied` of 403, as the stand-in gives it. */
+export const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_denied' } as const;
+
+/**
+ * The refusal of a workspace of which the person is no member, `request.not_found` of 404, as the
+ * stand-in gives it.
+ */
+export const GONE = { kind: 'refusal', status: 404, code: 'request.not_found' } as const;
+
 /** The answers that the window's composition file gives the bridge. */
 type Answers = Parameters<typeof answerWith>[0];
+
+/** What the answers that {@link answering} gives the bridge were asked, in turn. */
+interface Asked {
+  /** The workspace and the permission of each refusal of a permission that the answer was asked of. */
+  readonly permissions: [string, string][];
+  /** The workspace of each refusal of `request.not_found` that the answer was asked of. */
+  readonly workspaces: string[];
+  /** How many times the answer to a refusal of the proof was asked. */
+  proofs: number;
+}
+
+/**
+ * Gives the bridge an answer to a refusal of a permission and an answer to a refusal of
+ * `request.not_found`, each of which says `went`, and an answer to a refusal of the proof that says
+ * it passed, and gives what each was asked, in turn.
+ */
+export function answering(went: boolean): Asked {
+  const asked: Asked = { permissions: [], workspaces: [], proofs: 0 };
+  answerWith({
+    reauthentication: () => {
+      asked.proofs += 1;
+      return Promise.resolve(true);
+    },
+    permissionDenied: (workspace, permission) => {
+      asked.permissions.push([workspace, permission]);
+      return Promise.resolve(went);
+    },
+    notFound: (workspace) => {
+      asked.workspaces.push(workspace);
+      return Promise.resolve(went);
+    },
+  });
+  return asked;
+}
 
 /**
  * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, waits while the bridge

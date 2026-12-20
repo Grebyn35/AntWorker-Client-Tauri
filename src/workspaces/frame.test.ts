@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { DENIED, GONE } from '../../tests/window/answers';
 import {
   ACME,
   ACME_LABS,
@@ -10,17 +11,17 @@ import {
   workspaceRead,
   workspacesRead,
 } from '../../tests/window/frame_reads';
-import { expectAccessible, toastOf, tooltip } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, focusByKeyboard, toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { kept } from '../../tests/window/workspace_again';
+import { answeredOf, BY_ID, kept, MEMBERS } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
 
-/** The sidebar of the window's frame, once the frame shows. */
+/** The sidebar of the window's frame, once the window's frame shows. */
 async function sidebar(): Promise<HTMLElement> {
   await screen.findByRole('button', { name: 'Olivia Owner, account menu' });
   return screen.findByRole('complementary', { name: 'Sidebar' });
@@ -29,14 +30,6 @@ async function sidebar(): Promise<HTMLElement> {
 /** Has `shell` answer that the person folded the sidebar on this device. */
 function folded(shell: StandInShell): void {
   shell.answer('chosen', () => ({ theme: 'system', sidebar_folded: true }));
-}
-
-/** Gives `control` keyboard focus, as a person who walks the sidebar with Tab does. */
-async function focusByKeyboard(control: HTMLElement): Promise<void> {
-  control.focus();
-  await userEvent.tab();
-  await userEvent.tab({ shift: true });
-  expect(document.activeElement).toBe(control);
 }
 
 test(
@@ -152,25 +145,21 @@ test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace'
  * read of Acme is refused as of a workspace that the person is in no more, and whose read of the
  * person's workspaces after it answers `next`.
  */
-async function acmeWentInTheFrame(shell: StandInShell, next: WorkspaceItem[]): Promise<void> {
+async function acmeWentInTheWindowFrame(shell: StandInShell, next: WorkspaceItem[]): Promise<void> {
   await startTheWindow();
   await sidebar();
-  shell.replies('GET /v1/workspaces/{workspace_id}', {
-    kind: 'refusal',
-    status: 404,
-    code: 'request.not_found',
-  });
+  shell.replies(BY_ID, GONE);
   shell.replies('GET /v1/workspaces', workspacesRead(...next));
   await act(() => shell.frame(streamClosed('access_changed')));
 }
 
 test(
-  'workspaces_016_the_windows_frame_shows_the_toast_that_says_which_workspace_went_and_which_opened',
+  'workspaces_016_the_window_s_frame_shows_the_toast_that_says_which_workspace_went_and_which_opened',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
 
-    await acmeWentInTheFrame(shell, [SIDE_PROJECT]);
+    await acmeWentInTheWindowFrame(shell, [SIDE_PROJECT]);
 
     expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
     expect(
@@ -185,12 +174,12 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
 
-    await acmeWentInTheFrame(shell, []);
+    await acmeWentInTheWindowFrame(shell, []);
 
     const column = screen.getByRole('main');
     const sentence = await within(column).findByText('You no longer have access to Acme.');
     const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
-    expect(sentence.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expectInOrder(sentence, heading);
     await expectAccessible(column);
   },
 );
@@ -200,25 +189,20 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
-    const members = 'GET /v1/workspaces/{workspace_id}/members';
     await startTheWindow();
     await sidebar();
     const areaOfTheWindow = await import('../shell');
     const sendMembers = () =>
       areaOfTheWindow
-        .send({ operation: members, path: { workspace_id: ACME.id } })
+        .send({ operation: MEMBERS, path: { workspace_id: ACME.id } })
         .catch((failure: unknown) => failure);
-    shell.replies(members, { kind: 'refusal', status: 403, code: 'request.permission_denied' });
-    shell.replies(
-      'GET /v1/workspaces/{workspace_id}',
-      workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }),
-      { kind: 'refusal', status: 404, code: 'request.not_found' },
-    );
+    shell.replies(MEMBERS, DENIED);
+    shell.replies(BY_ID, workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }), GONE);
     shell.replies('GET /v1/workspaces', workspacesRead(SIDE_PROJECT));
 
-    expect(await act(sendMembers)).toEqual({ kind: 'answered', code: 'request.permission_denied' });
-    shell.replies(members, { kind: 'refusal', status: 404, code: 'request.not_found' });
-    expect(await act(sendMembers)).toEqual({ kind: 'answered', code: 'request.not_found' });
+    expect(await act(sendMembers)).toEqual(answeredOf(DENIED));
+    shell.replies(MEMBERS, GONE);
+    expect(await act(sendMembers)).toEqual(answeredOf(GONE));
     expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
   },
 );
@@ -259,7 +243,7 @@ test(
 );
 
 test(
-  'workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_frame_after_a_sign_out_and_a_sign_in',
+  'workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_window_s_frame_after_a_sign_out_and_a_sign_in',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);

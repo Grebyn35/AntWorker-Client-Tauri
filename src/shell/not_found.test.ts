@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import {
+  answering,
   DELETE,
   DELETED,
   deletion,
   expectTheRequestWaitsForItsAnswer,
+  GONE,
   SUPERADMIN_DELETE,
   WORKSPACE,
 } from '../../tests/window/answers';
@@ -13,51 +15,19 @@ import { answerWith, send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
 
-/** The refusal of a workspace of which the person is no member. */
-const NOT_FOUND = { kind: 'refusal', status: 404, code: 'request.not_found' } as const;
-
-/**
- * Gives the bridge an answer to a refusal of `request.not_found` that says `went`, an answer to a
- * refusal of a permission that says the same, and an answer to a refusal of the proof that says it
- * passed, and gives the workspaces that the first was asked of, in turn, and how many times each
- * other was asked.
- */
-function answering(went: boolean) {
-  const asked: { workspaces: string[]; permissions: number; proofs: number } = {
-    workspaces: [],
-    permissions: 0,
-    proofs: 0,
-  };
-  answerWith({
-    reauthentication: () => {
-      asked.proofs += 1;
-      return Promise.resolve(true);
-    },
-    permissionDenied: () => {
-      asked.permissions += 1;
-      return Promise.resolve(went);
-    },
-    notFound: (workspace) => {
-      asked.workspaces.push(workspace);
-      return Promise.resolve(went);
-    },
-  });
-  return asked;
-}
-
 test('shell_085_a_refusal_of_not_found_asks_the_answer_with_the_workspace_and_where_it_went_the_request_ends_as_answered', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, NOT_FOUND, DELETED);
+  shell.replies(DELETE, GONE, DELETED);
   const asked = answering(true);
 
   await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
-  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: 0, proofs: 0 });
+  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: [], proofs: 0 });
   expect(shell.requestsOf(DELETE)).toHaveLength(1);
 });
 
 test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_ends_the_request', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, NOT_FOUND, DELETED);
+  shell.replies(DELETE, GONE, DELETED);
   const asked = answering(false);
 
   await expect(send(deletion)).rejects.toEqual({
@@ -71,16 +41,16 @@ test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_en
 });
 
 test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
-  await expectTheRequestWaitsForItsAnswer(NOT_FOUND, (asked) => ({ notFound: asked }));
+  await expectTheRequestWaitsForItsAnswer(GONE, (asked) => ({ notFound: asked }));
 });
 
 test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, PROOF, NOT_FOUND);
+  shell.replies(DELETE, PROOF, GONE);
   const asked = answering(true);
 
   await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
-  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: 0, proofs: 1 });
+  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: [], proofs: 1 });
   expect(shell.requestsOf(DELETE)).toHaveLength(2);
 });
 
@@ -90,8 +60,8 @@ test('shell_085_a_refusal_of_not_found_that_the_copy_doesnt_document_for_the_ope
   // deletion, and for none but 404 of the other, so the test shows that the bridge asks for no
   // answer to a refusal that the copy doesn't document for the operation with its status.
   const shell = shellTakingLines();
-  shell.replies(SUPERADMIN_DELETE, { ...NOT_FOUND, checked: false });
-  shell.replies(DELETE, { ...NOT_FOUND, status: 410, checked: false });
+  shell.replies(SUPERADMIN_DELETE, { ...GONE, checked: false });
+  shell.replies(DELETE, { ...GONE, status: 410, checked: false });
   const asked = answering(true);
 
   await expect(
@@ -106,7 +76,7 @@ test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_works
   // no workspace, and the test gives it as the refusal of the read of the person's account, to show
   // that the bridge asks for no answer to a refusal of an operation whose path names none.
   const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { ...NOT_FOUND, checked: false });
+  shell.replies('GET /v1/users/me', { ...GONE, checked: false });
   const asked = answering(true);
 
   await expect(send({ operation: 'GET /v1/users/me' })).rejects.toEqual({
@@ -115,7 +85,7 @@ test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_works
     code: 'request.not_found',
     trace_id: TRACE_ID,
   });
-  expect(asked).toEqual({ workspaces: [], permissions: 0, proofs: 0 });
+  expect(asked).toEqual({ workspaces: [], permissions: [], proofs: 0 });
 });
 
 test('shell_085_a_refusal_of_another_code_asks_no_answer', async () => {
@@ -129,7 +99,7 @@ test('shell_085_a_refusal_of_another_code_asks_no_answer', async () => {
 
 test('shell_085_where_the_composition_file_gave_no_answer_to_it_the_refusal_ends_the_request', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, NOT_FOUND);
+  shell.replies(DELETE, GONE);
   answerWith({ permissionDenied: () => Promise.resolve(true) });
 
   await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', code: 'request.not_found' });
@@ -138,7 +108,7 @@ test('shell_085_where_the_composition_file_gave_no_answer_to_it_the_refusal_ends
 
 test('shell_083_send_as_is_asks_no_answer_to_a_refusal_of_not_found', async () => {
   const shell = shellTakingLines();
-  shell.replies(DELETE, NOT_FOUND);
+  shell.replies(DELETE, GONE);
   const asked = answering(true);
 
   await expect(sendAsIs(deletion)).rejects.toMatchObject({ kind: 'refusal', code: 'request.not_found' });

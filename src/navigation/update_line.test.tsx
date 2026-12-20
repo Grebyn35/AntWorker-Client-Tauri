@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, tabTo, toastOf, tooltip } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, tabTo, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { holdingRestarts, restartLink, restartThatFails } from '../../tests/window/update';
 import {
+  accountMenuOf,
   heardOf,
   ofTheLine,
   startWindowFrameTest,
@@ -65,16 +66,12 @@ test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_se
 
   const line = screen.getByText('Update ready');
   const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
-  const order = [
+  expectInOrder(
     within(sidebar).getByRole('navigation', { name: 'Every workspace' }),
     line,
     restart,
-    within(sidebar).getByRole('button', { name: 'Olivia Owner, account menu' }),
-  ];
-  for (const [index, element] of order.slice(1).entries()) {
-    const before = order[index] as HTMLElement;
-    expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+    within(sidebar).getByRole('button', { name: accountMenuOf() }),
+  );
   expect(line.closest('.sidebar__line')?.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
   expect(line.closest('.motion-fade-in')).not.toBeNull();
   await expectAccessible(root);
@@ -102,9 +99,7 @@ test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', asyn
   const sidebar = await screen.findByRole('complementary', { name: 'Account sidebar' });
   const restart = within(sidebar).getByRole('button', { name: 'Restart' });
   const account = within(sidebar).getByRole('navigation', { name: 'Account' });
-  const control = within(sidebar).getByRole('button', { name: 'Olivia Owner, account menu' });
-  expect(account.compareDocumentPosition(restart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(restart.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expectInOrder(account, restart, within(sidebar).getByRole('button', { name: accountMenuOf() }));
   expect(within(sidebar).getByText('Update ready')).toBeDefined();
 });
 

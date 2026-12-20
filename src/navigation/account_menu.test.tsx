@@ -3,10 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectRightUnder, moveClock, tabTo, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectInOrder,
+  expectRightUnder,
+  focusByKeyboard,
+  moveClock,
+  personWithTimers,
+  shownTheme,
+  tabTo,
+  tooltip,
+} from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import {
+  accountControl,
   openAccountMenu,
   startWindowFrameTest,
   THE_PAGES,
@@ -19,11 +30,6 @@ import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
-
-/** The account's control. */
-function accountControl(): HTMLElement {
-  return screen.getByRole('button', { name: 'Olivia Owner, account menu' });
-}
 
 /**
  * Waits until focus is back on the account's control after the menu closed: React Aria's
@@ -41,11 +47,6 @@ async function focusComesBack(): Promise<void> {
 function expectWorking(button: HTMLElement, working: boolean): void {
   expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
   expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
-}
-
-/** The theme that the page shows. */
-function shown(): string | undefined {
-  return document.documentElement.dataset.theme;
 }
 
 test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_theme_sign_out_and_the_version', async () => {
@@ -71,11 +72,7 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
       .map((tab) => tab.textContent),
   ).toEqual(['System', 'Light', 'Dark']);
   expect(version.closest('button')).toBeNull();
-  const order = [name, email, account, theme, signOut, version];
-  for (const [index, element] of order.slice(1).entries()) {
-    const before = order[index] as HTMLElement;
-    expect(before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+  expectInOrder(name, email, account, theme, signOut, version);
   await waitFor(() => expect(document.activeElement).toBe(account));
   await expectAccessible(root.ownerDocument.body);
 
@@ -115,7 +112,7 @@ test('navigation_006_the_menu_of_a_person_in_no_workspace_offers_account_where_t
 test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {
   const shell = windowFrameShell();
   shell.refuse('plugin:shell|version');
-  draw(windowFrameOf());
+  const { root } = draw(windowFrameOf());
 
   const menu = await openAccountMenu();
 
@@ -126,19 +123,22 @@ test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_n
   );
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   expect(within(menu).queryByText(/^Version/)).toBeNull();
+  await expectAccessible(root.ownerDocument.body);
 });
 
 test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_tooltip', async () => {
   windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  draw(windowFrameOf());
+  const { root } = draw(windowFrameOf());
 
-  accountControl().focus();
-  await userEvent.tab();
-  await userEvent.tab({ shift: true });
+  await focusByKeyboard(accountControl());
 
-  expect(document.activeElement).toBe(accountControl());
   await waitFor(() => expect(tooltip()).toBe('Olivia Owner'));
+  // With no dialog open, nothing hides the `iframe` that `testPage` puts in the body, which a check
+  // of the body would read and the accessibility check can't in a window test: the root, and the
+  // tooltip, which stands outside it, are checked each.
+  await expectAccessible(root);
+  await expectAccessible(screen.getByRole('tooltip'));
 });
 
 test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async () => {
@@ -155,27 +155,27 @@ test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the
   giveSystemTheme(window, true);
   showChosen(window, null);
   draw(windowFrameOf());
-  expect(shown()).toBe('dark');
+  expect(shownTheme()).toBe('dark');
   const theme = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
 
   await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
-  expect(shown()).toBe('light');
+  expect(shownTheme()).toBe('light');
   act(() => changeSystemTheme(false));
   act(() => changeSystemTheme(true));
-  expect(shown()).toBe('light');
+  expect(shownTheme()).toBe('light');
 
   await userEvent.keyboard('{ArrowRight}');
-  expect(shown()).toBe('dark');
+  expect(shownTheme()).toBe('dark');
   expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
   await userEvent.keyboard('{ArrowLeft}');
-  expect(shown()).toBe('light');
+  expect(shownTheme()).toBe('light');
   await userEvent.keyboard('{ArrowRight}');
-  expect(shown()).toBe('dark');
+  expect(shownTheme()).toBe('dark');
 
   await userEvent.click(within(theme).getByRole('tab', { name: 'System' }));
-  expect(shown()).toBe('dark');
+  expect(shownTheme()).toBe('dark');
   act(() => changeSystemTheme(false));
-  expect(shown()).toBe('light');
+  expect(shownTheme()).toBe('light');
   expect(shell.inputsOf('choose')).toEqual([
     { choice: { theme: 'light' } },
     { choice: { theme: 'dark' } },
@@ -208,7 +208,7 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
   const theme = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
   await userEvent.click(within(theme).getByRole('tab', { name: 'Dark' }));
 
-  expect(shown()).toBe('dark');
+  expect(shownTheme()).toBe('dark');
   await waitFor(() =>
     expect(shell.inputsOf('log')).toContainEqual({
       line: { level: 'error', event: 'choose.unanswered', values: {} },
@@ -229,7 +229,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
         ended = () => settled(null);
       }),
   );
-  draw(windowFrameOf({ signOut }));
+  const { root } = draw(windowFrameOf({ signOut }));
   const menu = await openAccountMenu();
   const button = within(menu).getByRole('button', { name: 'Sign out' });
 
@@ -238,6 +238,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
 
   expect(signOut).toHaveBeenCalledTimes(1);
   expectWorking(button, true);
+  await expectAccessible(root.ownerDocument.body);
   await act(async () => ended());
   expectWorking(button, false);
   await userEvent.click(button);
@@ -276,8 +277,7 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   const { root } = draw(windowFrameOf({ signOut }));
   const button = within(await openAccountMenu()).getByRole('button', { name: 'Sign out' });
   // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const person = personWithTimers();
 
   await person.click(button);
   await act(async () => settle(rateLimited));
@@ -337,11 +337,7 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
   expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
   await focusComesBack();
   // Off the rail, an entry that keyboard focus reaches shows no tooltip (COMPONENTS-024).
-  const profile = within(account).getByRole('button', { name: 'Profile' });
-  profile.focus();
-  await userEvent.tab();
-  await userEvent.tab({ shift: true });
-  expect(document.activeElement).toBe(profile);
+  await focusByKeyboard(within(account).getByRole('button', { name: 'Profile' }));
   expect(tooltip()).toBeNull();
   await expectAccessible(root);
 });

@@ -18,6 +18,7 @@ import {
   expectRightBeside,
   expectRightUnder,
   moveClock,
+  personWithTimers,
 } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
@@ -26,12 +27,13 @@ import {
   FIRST_PAGE,
   field,
   focusComesBack,
+  NEXT_PAGE,
   openSwitcher,
-  personWithTimers,
   row,
   rowsShown,
   SECOND,
   shellReplying,
+  switcherOfTwo,
   THIRD,
 } from '../../tests/window/switcher';
 
@@ -46,6 +48,7 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(1);
+  await expectAccessible(switcher);
 
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
@@ -57,7 +60,7 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
   expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
   expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
     FIRST_PAGE,
-    { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: SECOND } },
+    NEXT_PAGE,
     { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: THIRD } },
   ]);
   await expectAccessible(switcher);
@@ -111,10 +114,7 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
 });
 
 test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_first_page_was_read', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  const switcher = await openSwitcher();
-  await rowsShown(2);
+  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   await changeTheSearch((person) => person.type(field(), 'Ac'));
   expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesPage(SECOND, ACME)));
@@ -189,10 +189,7 @@ test('workspaces_008_another_failure_shows_couldnt_load_more_whose_try_again_rea
     await expectAccessible(switcher);
     await userEvent.click(within(switcher).getByRole('button', { name: 'Try again' }));
     expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
-    expect(shell.requestsOf('GET /v1/workspaces').slice(1)).toEqual([
-      { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: SECOND } },
-      { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: SECOND } },
-    ]);
+    expect(shell.requestsOf('GET /v1/workspaces').slice(1)).toEqual([NEXT_PAGE, NEXT_PAGE]);
     undrawAndRemoveStandInShell();
   }
 });
@@ -220,14 +217,7 @@ test('workspaces_008_an_answered_failure_shows_load_more_again_and_says_nothing'
 });
 
 test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_without_it_once_empty', async () => {
-  const shell = shellReplying(
-    workspacesRead(ACME, SIDE_PROJECT),
-    workspacesRead(SIDE_PROJECT),
-    workspacesRead(ACME, SIDE_PROJECT),
-  );
-  await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell } = await switcherOfTwo(workspacesRead(SIDE_PROJECT), workspacesRead(ACME, SIDE_PROJECT));
 
   await changeTheSearch((person) => person.type(field(), 'S'));
   expect(await rowsShown(1)).toEqual(['Side Project']);
@@ -242,10 +232,7 @@ test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_wit
 });
 
 test('workspaces_009_a_search_reads_once_300_milliseconds_after_the_last_change_of_the_field', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(ACME));
-  await drawControl(shell);
-  const switcher = await openSwitcher();
-  await rowsShown(2);
+  const { shell, switcher } = await switcherOfTwo(workspacesRead(ACME));
   const person = personWithTimers();
 
   await person.type(field(), 'acm');
@@ -265,10 +252,7 @@ test('workspaces_009_a_search_reads_once_300_milliseconds_after_the_last_change_
 });
 
 test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  const switcher = await openSwitcher();
-  await rowsShown(2);
+  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   await changeTheSearch((person) => person.type(field(), 'S'));
   expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   const person = personWithTimers();
@@ -283,10 +267,7 @@ test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_d
 });
 
 test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_status', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  const switcher = await openSwitcher();
-  await rowsShown(2);
+  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   expect(within(switcher).queryByText('Searching')).toBeNull();
 
   await changeTheSearch((person) => person.type(field(), 'S'));
@@ -307,10 +288,7 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
 });
 
 test('workspaces_009_searching_goes_once_the_read_of_a_search_ends_with_a_failure', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  const switcher = await openSwitcher();
-  await rowsShown(2);
+  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   await changeTheSearch((person) => person.type(field(), 'S'));
   expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   expect(within(switcher).getByText('Searching')).toBeDefined();
@@ -322,10 +300,7 @@ test('workspaces_009_searching_goes_once_the_read_of_a_search_ends_with_a_failur
 });
 
 test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell } = await switcherOfTwo({ kind: 'waits' });
   await changeTheSearch((person) => person.type(field(), 'a'));
   expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   await changeTheSearch((person) => person.type(field(), 'c'));
@@ -341,10 +316,7 @@ test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropp
 });
 
 test('workspaces_009_the_answer_of_a_first_page_read_before_another_read_of_it_with_the_same_words_is_dropped', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
-  await drawControl(shell);
-  await openSwitcher();
-  await rowsShown(2);
+  const { shell } = await switcherOfTwo({ kind: 'waits' });
   // A frame that may change the person's workspaces reads the first page again with the field's
   // words, which stay as they were (WORKSPACES-019).
   await act(() => shell.frame(workspaceUpdated(ACME.id)));

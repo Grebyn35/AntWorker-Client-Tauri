@@ -35,10 +35,10 @@ export function signOut(
 
 /**
  * The sign-out of the window's frame's account menu (NAVIGATION-008), which the window's
- * composition file gives the frame: it sends the sign-out as `signOut` does, and settles once the
- * sign-out has ended, with its refusal of `request.rate_limited` that holds a `Retry-After`, which
- * the account menu's `Sign out` waits after, and so with no toast, and otherwise with `null`,
- * whether it ended the session or failed (SIGN_IN-056).
+ * composition file gives the window's frame: it sends the sign-out as `signOut` does, and settles
+ * once the sign-out has ended, with its refusal of `request.rate_limited` that holds a
+ * `Retry-After`, which the account menu's `Sign out` waits after, and so with no toast, and
+ * otherwise with `null`, whether it ended the session or failed (SIGN_IN-056).
  */
 export function useSignOut(): () => Promise<SendFailure | null> {
   const hold = useHoldSession();

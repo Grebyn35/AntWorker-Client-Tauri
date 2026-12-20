@@ -10,8 +10,8 @@ import { waitFor } from '@testing-library/dom';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
-import { checkPicture, undocumentedPictures } from './picture_answers';
 import { testPage } from './page';
+import { checkPicture, undocumentedPictures } from './picture_answers';
 import { undrawTheWindow } from './window';
 
 /** A command that the window sent. */

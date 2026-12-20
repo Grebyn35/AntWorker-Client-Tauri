@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import { act, createElement } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
@@ -9,11 +10,6 @@ import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '..
 import { answerTheWindowFrame, openAccountMenu, windowFrameProps } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
-
-/** The theme that the page shows, by the attribute `data-theme` of its root, or `null` where it shows none. */
-function shown(): string | null {
-  return document.documentElement.getAttribute('data-theme');
-}
 
 /**
  * Draws the window's frame of the window's code as the window's composition file started it, of the
@@ -51,10 +47,10 @@ test(
 
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
-    expect(shown()).toBeNull();
+    expect(shownTheme()).toBeNull();
     answerChosen({ theme: 'dark', sidebar_folded: false });
     await screen.findByRole('status', { name: 'Starting' });
-    expect(shown()).toBe('dark');
+    expect(shownTheme()).toBe('dark');
     await startListens(shell);
     expect(unanswered(shell)).toEqual([]);
   },
@@ -72,7 +68,7 @@ test(
       await startTheWindow({ systemDark });
 
       await screen.findByRole('status', { name: 'Starting' });
-      expect(shown()).toBe(systemDark ? 'dark' : 'light');
+      expect(shownTheme()).toBe(systemDark ? 'dark' : 'light');
       await startListens(shell);
       expect(unanswered(shell)).toEqual([
         { line: { level: 'error', event: 'chosen.unanswered', values: {} } },
@@ -108,6 +104,24 @@ test(
   },
 );
 
+/**
+ * Starts the window's composition file on `shell`, whose read of the capabilities waits, on a system
+ * whose setting is dark where `systemDark` holds, and gives the start-up screen's spinner once it
+ * shows.
+ */
+async function startUpScreen(shell: StandInShell, systemDark: boolean): Promise<HTMLElement> {
+  await startTheWindow({ systemDark });
+  const spinner = await screen.findByRole('status', { name: 'Starting' });
+  await startListens(shell);
+  return spinner;
+}
+
+/** Answers the waiting read of the capabilities on `shell`, and gives Sign in's heading once it shows. */
+async function signInScreen(shell: StandInShell): Promise<HTMLElement> {
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+  return screen.findByRole('heading', { name: 'Sign in' });
+}
+
 test(
   'navigation_002_the_window_shows_the_light_or_the_dark_theme_that_it_holds_whatever_the_system_says',
   IMPORT_BOUND,
@@ -116,17 +130,19 @@ test(
       ['light', true],
       ['dark', false],
     ] as const) {
-      const shell = shellOfTheWindow(read());
+      const shell = shellOfTheWindow({ kind: 'waits' });
       shell.answer('chosen', () => ({ theme, sidebar_folded: false }));
 
-      await startTheWindow({ systemDark });
+      const spinner = await startUpScreen(shell, systemDark);
 
-      await screen.findByRole('heading', { name: 'Sign in' });
-      expect(shown()).toBe(theme);
+      expect(shownTheme(spinner)).toBe(theme);
       act(() => changeSystemTheme(!systemDark));
-      expect(shown()).toBe(theme);
+      expect(shownTheme(spinner)).toBe(theme);
+      const signIn = await signInScreen(shell);
+      expect(shownTheme(signIn)).toBe(theme);
+      act(() => changeSystemTheme(systemDark));
+      expect(shownTheme(signIn)).toBe(theme);
       expect(systemThemeListeners()).toBe(0);
-      await startListens(shell);
       removeStandInShell();
     }
   },
@@ -137,17 +153,18 @@ test(
   IMPORT_BOUND,
   async () => {
     for (const systemDark of [true, false]) {
-      const shell = shellOfTheWindow(read());
+      const [setting, other] = systemDark ? (['dark', 'light'] as const) : (['light', 'dark'] as const);
+      const shell = shellOfTheWindow({ kind: 'waits' });
 
-      await startTheWindow({ systemDark });
+      const spinner = await startUpScreen(shell, systemDark);
 
-      await screen.findByRole('heading', { name: 'Sign in' });
-      expect(shown()).toBe(systemDark ? 'dark' : 'light');
+      expect(shownTheme(spinner)).toBe(setting);
       act(() => changeSystemTheme(!systemDark));
-      await waitFor(() => expect(shown()).toBe(systemDark ? 'light' : 'dark'));
+      await waitFor(() => expect(shownTheme(spinner)).toBe(other));
+      const signIn = await signInScreen(shell);
+      expect(shownTheme(signIn)).toBe(other);
       act(() => changeSystemTheme(systemDark));
-      await waitFor(() => expect(shown()).toBe(systemDark ? 'dark' : 'light'));
-      await startListens(shell);
+      await waitFor(() => expect(shownTheme(signIn)).toBe(setting));
       removeStandInShell();
     }
   },

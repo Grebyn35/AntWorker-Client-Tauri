@@ -36,7 +36,7 @@ enum StoreFailure {
 /// The theme that the person chose on this device: the system's light or dark, or one of the two.
 /// The command `choose` takes it as the text `system`, `light` or `dark`, and nothing else, such as
 /// an object that names one of them (SHELL-074).
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "String")]
 pub enum Theme {
     /// The system's light or dark, which the store keeps as no `theme`.

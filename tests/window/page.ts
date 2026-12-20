@@ -1,8 +1,9 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
-// reads that an element stands right under another, walks the page by its keys, finds the tooltip
-// and the toast that show, closes a toast and reads it gone, and the person whose clock the test
-// moves (TEST-05).
+// reads that an element stands right under another, or that elements come in an order, walks the
+// page by its keys, gives a control keyboard focus, reads the theme that the page shows, finds the
+// tooltip and the toast that show, closes a toast and reads it gone, and the person whose clock the
+// test moves (TEST-05).
 //
 // This page holds no stylesheet, so a press of a button that is disabled, by its attribute
 // `disabled`, reaches the button, where the window's stylesheet gives the components' button no
@@ -188,6 +189,21 @@ export function expectRightBeside(one: Element, other: Element): void {
   }
 }
 
+/**
+ * Fails unless each of `elements` comes after the one before it, by the order of the page's
+ * elements, as an element that another holds comes after it. The page of a window test lays
+ * nothing out, so this reads no element's box.
+ */
+export function expectInOrder(...elements: Element[]): void {
+  for (const [index, element] of elements.slice(1).entries()) {
+    const before = elements[index] as Element;
+    expect(
+      before.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      `element ${index + 1} comes after element ${index}`,
+    ).not.toBe(0);
+  }
+}
+
 /** The node that comes after `node` and all that it holds, in the page's order, or `null` where none does. */
 function nextOutside(node: Node): Node | null {
   for (let at: Node | null = node; at !== null; at = at.parentNode) {
@@ -218,6 +234,26 @@ export async function tabTo(control: HTMLElement): Promise<void> {
     await userEvent.tab();
   }
   expect(document.activeElement).toBe(control);
+}
+
+/**
+ * Gives `control` keyboard focus, as a person who walks the page with Tab does: focuses it, presses
+ * Tab and then Shift+Tab, and fails unless `control` then has focus.
+ */
+export async function focusByKeyboard(control: HTMLElement): Promise<void> {
+  control.focus();
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+  expect(document.activeElement).toBe(control);
+}
+
+/**
+ * The theme that the page shows on `element`, the page's root where none is given: the attribute
+ * `data-theme` of the nearest element that is `element` or holds it and has that attribute, which
+ * gives what it holds the tokens of the light or the dark theme, or `null` where none has it.
+ */
+export function shownTheme(element: Element = document.documentElement): string | null {
+  return element.closest('[data-theme]')?.getAttribute('data-theme') ?? null;
 }
 
 /**
@@ -254,6 +290,19 @@ export function tooltip(): string | null {
 }
 
 /**
+ * A person at the page whose timers the test moves, as TEST-05 asks where the code counts time: the
+ * page's `setTimeout`, `clearTimeout` and `Date` wait until `moveClock` moves them, while the frames
+ * of animation, which React Aria waits for to give focus back as a popover or a menu closes, run as
+ * they do. A test that moves the clock while a popover or a menu is open, or closes, takes this
+ * person in place of {@link personWithClock}'s. The test gives the real clock back, by
+ * `vi.useRealTimers()`, once it has moved the clock, or its end does.
+ */
+export function personWithTimers(): ReturnType<typeof userEvent.setup> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/**
  * A person at the page, whose clock the test moves, as TEST-05 asks where the code counts time:
  * the page's timers wait until `moveClock` moves them. A reply that a test gives the stand-in for
  * the shell before the request settles in a turn of the event loop that the person's actions don't
@@ -261,7 +310,7 @@ export function tooltip(): string | null {
  * `answerWaiting` in an `act` that awaits it. It fakes the frames of animation too, which React
  * Aria waits for to give focus back as a popover closes: where they are faked while a menu is open,
  * focus doesn't come back as the menu closes, in that test and in the next, once the real clock is
- * back too, so the account menu's test of the wait of `Sign out` fakes the timers and `Date` alone.
+ * back too, so such a test takes {@link personWithTimers}' person.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();

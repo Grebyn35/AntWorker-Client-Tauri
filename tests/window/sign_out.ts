@@ -1,6 +1,7 @@
-// What the window tests of the sign-out of Verify your email, Set up authenticator and Accept terms
-// share: the answers of the sign-out after which the window holds no session, and its failures, with
-// what a test reads after each.
+// What the window tests of the sign-out share, of Verify your email, Set up authenticator and
+// Accept terms, and of the window's frame's account menu: the answers of the sign-out after which
+// the window holds no session, and its failures, with the lines of their toasts and what a test
+// reads after each.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -24,59 +25,100 @@ export async function expectSignInWithNoLine(): Promise<void> {
   expect(screen.queryByRole('alert', { hidden: true })).toBeNull();
 }
 
+/** What gives the `Sign out` that a test presses, once it shows. */
+type SignOutControl = () => HTMLElement | Promise<HTMLElement>;
+
+/** What a test of the sign-out gives {@link expectSignOutShowsSignInWithNoLine}, where it gives it. */
+export interface SignOutEnds {
+  /** What gives the `Sign out` that the test presses: the screen's link where none is given. */
+  readonly press?: SignOutControl;
+  /** What gives what goes once Sign in shows, `null` once it went: nothing is read where none is given. */
+  readonly gone?: () => Element | null;
+}
+
 /**
  * For the sign-out's 204, and then for {@link signOutEndedOnItsWay}, draws a screen as `shown` does,
- * presses its `Sign out`, which the stand-in answers so, and fails unless Sign in shows with no line,
- * as {@link expectSignInWithNoLine} reads it, and the screen sent one sign-out (SIGN_IN-022).
+ * presses the `Sign out` that `press` gives, which the stand-in answers so, and fails unless Sign in
+ * shows with no line, as {@link expectSignInWithNoLine} reads it, what `gone` gives has gone, and
+ * the screen sent one sign-out (SIGN_IN-022, SIGN_IN-056).
  */
 export async function expectSignOutShowsSignInWithNoLine(
   shown: () => Promise<{ readonly shell: StandInShell }>,
+  { press = signOutLink, gone }: SignOutEnds = {},
 ): Promise<void> {
   for (const reply of [signOutAnswered, signOutEndedOnItsWay]) {
     const { shell } = await shown();
     shell.replies(SIGN_OUT, reply);
 
-    await userEvent.click(signOutLink());
+    await userEvent.click(await press());
 
     await expectSignInWithNoLine();
     expect(shell.requestsOf(SIGN_OUT)).toEqual([{ operation: SIGN_OUT }]);
+    if (gone !== undefined) {
+      expect(gone()).toBeNull();
+    }
     undrawAndRemoveStandInShell();
   }
 }
 
+/** The line of the toast of a failure of the sign-out that changed nothing, which quotes {@link REFERENCE}. */
+export const NOTHING_CHANGED = `Nothing was changed. Try again, or quote reference ${REFERENCE}.`;
+
+/** A failure of the sign-out that a test gives, with the line of its toast. */
+type Failure = readonly [Reply, string];
+
+/** The sign-out's refusal of 500, with the line of its toast. */
+export const REFUSED_WITH_500: Failure = [refusal(500, 'request.internal_error'), NOTHING_CHANGED];
+
+/** No answer to the sign-out, with the line of its toast. */
+export const NO_ANSWER: Failure = [{ kind: 'no_answer' }, 'No connection'];
+
 /**
- * The failures of the sign-out that {@link expectSignOutFails} gives, in their order, each with the
- * line of its toast: a refusal of 500, a refusal of `request.rate_limited` with a `Retry-After` of
- * 720 seconds, and no answer.
+ * The failures of the sign-out that {@link expectSignOutFails} gives where it is given none, in
+ * their order, each with the line of its toast: {@link REFUSED_WITH_500}, a refusal of
+ * `request.rate_limited` with a `Retry-After` of 720 seconds, and {@link NO_ANSWER}.
  */
-const FAILURES: readonly (readonly [Reply, string])[] = [
-  [
-    refusal(500, 'request.internal_error'),
-    `Nothing was changed. Try again, or quote reference ${REFERENCE}.`,
-  ],
+const FAILURES: readonly Failure[] = [
+  REFUSED_WITH_500,
   [
     refusal(429, 'request.rate_limited', { retry_after: 720 }),
     'Too many tries. You can try again in 12 minutes.',
   ],
-  [{ kind: 'no_answer' }, 'No connection'],
+  NO_ANSWER,
 ];
 
-/**
- * Gives the sign-out of the screen whose heading is `heading` the failures of {@link FAILURES}, one
- * at each press of `Sign out`, and fails unless each shows the line of its toast and `Sign out` then
- * takes a press again, the toasts of the two refusals have the title `Couldn't sign out`, and the
- * screen stays (SIGN_IN-022).
- */
-export async function expectSignOutFails(shell: StandInShell, heading: string): Promise<void> {
-  shell.replies(SIGN_OUT, ...FAILURES.map(([reply]) => reply));
+/** What a test of the sign-out gives {@link expectSignOutFails}, where it gives it. */
+export interface SignOutFails {
+  /** What gives the `Sign out` that the test presses: the screen's link where none is given. */
+  readonly press?: SignOutControl;
+  /** The failures, in their order, each with the line of its toast: {@link FAILURES} where none are given. */
+  readonly failures?: readonly Failure[];
+  /** How many of their toasts have the title `Couldn't sign out`: 2 where none is given, those of {@link FAILURES}' refusals. */
+  readonly titled?: number;
+}
 
-  for (const [, line] of FAILURES) {
-    await userEvent.click(signOutLink());
+/**
+ * Gives the sign-out `failures`, one at each press of the `Sign out` that `press` gives, and fails
+ * unless each shows the line of its toast and that `Sign out` then takes a press again, `titled` of
+ * the toasts have the title `Couldn't sign out`, the screen sent a sign-out for each failure, and,
+ * where `heading` isn't `null`, the screen whose heading it is stays (SIGN_IN-022, SIGN_IN-056).
+ */
+export async function expectSignOutFails(
+  shell: StandInShell,
+  heading: string | null,
+  { press = signOutLink, failures = FAILURES, titled = 2 }: SignOutFails = {},
+): Promise<void> {
+  shell.replies(SIGN_OUT, ...failures.map(([reply]) => reply));
+
+  for (const [, line] of failures) {
+    await userEvent.click(await press());
     expect(await within(await screen.findByRole('region')).findByText(line)).toBeDefined();
-    await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).toBeNull());
+    await waitFor(async () => expect((await press()).getAttribute('aria-disabled')).toBeNull());
   }
 
-  expect(within(screen.getByRole('region')).getAllByText("Couldn't sign out")).toHaveLength(2);
-  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(FAILURES.length);
-  expect(screen.getByRole('heading', { name: heading })).toBeDefined();
+  expect(within(screen.getByRole('region')).getAllByText("Couldn't sign out")).toHaveLength(titled);
+  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(failures.length);
+  if (heading !== null) {
+    expect(screen.getByRole('heading', { name: heading })).toBeDefined();
+  }
 }

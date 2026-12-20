@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
@@ -12,7 +13,15 @@ import {
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
 import { opened } from '../../tests/window/start';
-import { acmeOpen, BY_ID, drawn, FAILURES, GONE, PICTURE, readOf } from '../../tests/window/workspace_again';
+import {
+  acmeOpen,
+  acmeReadAgainUnderWay,
+  BY_ID,
+  drawn,
+  FAILURES,
+  PICTURE,
+  readOf,
+} from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
 
 beforeEach(() => holdKeptWorkspace(null));
@@ -120,9 +129,7 @@ test('workspaces_012_a_read_again_that_ends_with_a_failure_but_a_refusal_of_not_
 });
 
 test('workspaces_012_the_answer_of_a_workspace_that_another_replaced_as_the_open_one_is_dropped', async () => {
-  const shell = await acmeOpen({ kind: 'waits' });
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const shell = await acmeReadAgainUnderWay();
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME, { name: 'Acme Corp' })));
@@ -132,9 +139,7 @@ test('workspaces_012_the_answer_of_a_workspace_that_another_replaced_as_the_open
 });
 
 test('workspaces_013_frames_that_come_while_a_read_again_is_under_way_make_one_read_again_once_it_has_ended', async () => {
-  const shell = await acmeOpen({ kind: 'waits' });
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const shell = await acmeReadAgainUnderWay();
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(() => shell.frame(opened(true)));
@@ -187,9 +192,7 @@ test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_ope
 });
 
 test('workspaces_013_a_frame_that_comes_while_a_read_again_that_fails_is_under_way_has_the_open_workspace_read_again_once_it_has_ended', async () => {
-  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const shell = await acmeReadAgainUnderWay(workspaceRead(ACME, { name: 'Acme Corp' }));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(async () => shell.answerWaiting(BY_ID, { kind: 'no_answer' }));
@@ -199,10 +202,8 @@ test('workspaces_013_a_frame_that_comes_while_a_read_again_that_fails_is_under_w
 });
 
 test('workspaces_013_a_frame_that_comes_while_a_read_again_that_is_refused_with_not_found_is_under_way_reads_no_workspace_again', async () => {
-  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(SIDE_PROJECT));
+  const shell = await acmeReadAgainUnderWay(workspaceRead(SIDE_PROJECT));
   shell.replies('GET /v1/workspaces', workspacesRead(SIDE_PROJECT));
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(async () => shell.answerWaiting(BY_ID, GONE));
   await screen.findByText('open: Side Project');
@@ -216,9 +217,7 @@ test('workspaces_013_a_frame_that_comes_while_a_read_again_that_is_refused_with_
 });
 
 test('workspaces_013_where_the_read_again_under_way_is_refused_with_not_found_once_the_switcher_opened_another_a_frame_that_came_during_it_has_the_open_one_read_again', async () => {
-  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const shell = await acmeReadAgainUnderWay(workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
 

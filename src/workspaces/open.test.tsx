@@ -11,7 +11,8 @@ import {
   SIDE_PROJECT,
   workspacesRead,
 } from '../../tests/window/frame_reads';
-import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { shellReplying } from '../../tests/window/switcher';
 import { keepEachChoice } from '../../tests/window/window_frame';
 import { FAILURES, kept } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
@@ -53,17 +54,15 @@ function drawHeld(shell: StandInShell): void {
   );
 }
 
-/** A stand-in for the shell that gives the reads of the workspaces `replies`, in turn, and keeps each choice. */
-function shellReplying(...replies: Reply[]): StandInShell {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', ...replies);
+/** A stand-in for the shell that gives the reads of the workspaces `replies`, in turn, as {@link shellReplying} does, and keeps each choice. */
+function shellKeeping(...replies: Reply[]): StandInShell {
+  const shell = shellReplying(...replies);
   keepEachChoice(shell);
   return shell;
 }
 
 test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_opens_the_first_where_the_device_keeps_none', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', { kind: 'waits' });
+  const shell = shellReplying({ kind: 'waits' });
 
   drawHeld(shell);
 
@@ -79,8 +78,7 @@ test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_open
 });
 
 test('workspaces_001_where_the_read_answers_no_workspace_none_is_open', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', workspacesRead());
+  const shell = shellReplying(workspacesRead());
 
   drawHeld(shell);
 
@@ -89,8 +87,7 @@ test('workspaces_001_where_the_read_answers_no_workspace_none_is_open', async ()
 
 test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_and_is_sent_again_where_asked', async () => {
   for (const failure of FAILURES) {
-    const shell = shellTakingLines();
-    shell.replies('GET /v1/workspaces', failure, workspacesRead(ACME));
+    const shell = shellReplying(failure, workspacesRead(ACME));
 
     drawHeld(shell);
 
@@ -104,7 +101,7 @@ test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failu
 
 test('workspaces_001_where_the_answer_holds_the_workspace_that_the_device_keeps_that_one_opens', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id);
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
   drawHeld(shell);
 
@@ -113,7 +110,7 @@ test('workspaces_001_where_the_answer_holds_the_workspace_that_the_device_keeps_
 
 test('workspaces_001_the_workspace_that_the_device_keeps_is_found_whatever_the_case_of_its_ids_letters', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
   drawHeld(shell);
 
@@ -123,7 +120,7 @@ test('workspaces_001_the_workspace_that_the_device_keeps_is_found_whatever_the_c
 
 test('workspaces_001_where_the_answer_doesnt_hold_the_workspace_that_the_device_keeps_the_first_opens', async () => {
   holdKeptWorkspace(ACME_LABS.id);
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
   drawHeld(shell);
 
@@ -131,7 +128,7 @@ test('workspaces_001_where_the_answer_doesnt_hold_the_workspace_that_the_device_
 });
 
 test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window_held_another', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
   drawHeld(shell);
   await screen.findByText('open: Acme');
   await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
@@ -154,7 +151,7 @@ test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window
 
 test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_that_it_holds_in_capitals', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
   drawHeld(shell);
   await screen.findByText('open: Side Project');
 
@@ -168,7 +165,7 @@ test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_tha
 });
 
 test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_and_the_window_holds_it', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(SIDE_PROJECT, ACME));
+  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(SIDE_PROJECT, ACME));
   shell.refuse('plugin:shell|choose');
   drawHeld(shell);
   await screen.findByText('open: Acme');
@@ -186,7 +183,7 @@ test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_an
 
 test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_held', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id);
-  const shell = shellReplying(workspacesRead(), workspacesRead(ACME, SIDE_PROJECT));
+  const shell = shellKeeping(workspacesRead(), workspacesRead(ACME, SIDE_PROJECT));
   drawHeld(shell);
   await screen.findByText('open: none');
 
@@ -198,7 +195,7 @@ test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_h
 });
 
 test('workspaces_011_a_workspace_that_opens_while_the_person_is_in_none_is_held_and_kept', async () => {
-  const shell = shellReplying(
+  const shell = shellKeeping(
     workspacesRead(),
     workspacesRead(SIDE_PROJECT, ACME),
     workspacesRead(ACME, SIDE_PROJECT),

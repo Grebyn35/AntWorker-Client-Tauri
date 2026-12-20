@@ -1,8 +1,9 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
-// the query of its first page, a stand-in for the shell that answers its reads, the workspace's
-// control drawn alone where the start draws the areas of the window's frame, which ask it for
-// frames, how a test opens the switcher and reads its field, its rows and where focus comes back
-// to, and the person whose timers the test moves, who changes the search.
+// the queries of its first and its second page, a stand-in for the shell that answers its reads,
+// the workspace's control drawn alone where the start draws the areas of the window's frame, which
+// ask it for frames, how a test opens the switcher and reads its field, its rows and where focus
+// comes back to, the switcher of Acme and Side Project, open, and the person whose timers the test
+// moves, who changes the search.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -10,8 +11,8 @@ import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
-import { ACME, drawInStart } from './frame_reads';
-import { moveClock } from './page';
+import { ACME, drawInStart, SIDE_PROJECT, workspacesRead } from './frame_reads';
+import { moveClock, personWithTimers } from './page';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 
 /** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
@@ -22,6 +23,9 @@ export const THIRD = 'cursor_of_the_third_page_of_the_list12';
 
 /** The query of a read of the list's first page with no search. */
 export const FIRST_PAGE = { operation: 'GET /v1/workspaces', query: { limit: 50 } };
+
+/** The query of a read of the list's second page with no search. */
+export const NEXT_PAGE = { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: SECOND } };
 
 /** A stand-in for the shell that gives the reads of the list `replies`, in turn. */
 export function shellReplying(...replies: Reply[]): StandInShell {
@@ -91,6 +95,29 @@ export async function rowsShown(count: number): Promise<string[]> {
   });
 }
 
+/** The switcher of Acme and Side Project, open, as {@link switcherOfTwo} gives it. */
+export interface SwitcherOfTwo {
+  /** The stand-in for the shell. */
+  readonly shell: StandInShell;
+  /** The switcher, the dialog. */
+  readonly switcher: HTMLElement;
+  /** Each workspace that a press of the switcher asks to open, in turn, as {@link drawControl} gives them. */
+  readonly opened: WorkspaceItem[];
+}
+
+/**
+ * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose first read of the
+ * list answers Acme and Side Project, with no next page, and whose reads after it give `replies`,
+ * in turn, and opens the switcher, once it shows those two rows.
+ */
+export async function switcherOfTwo(...replies: Reply[]): Promise<SwitcherOfTwo> {
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), ...replies);
+  const opened = await drawControl(shell);
+  const switcher = await openSwitcher();
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  return { shell, switcher, opened };
+}
+
 /** The row of the workspace named `name`. */
 export function row(name: string): HTMLElement {
   return screen.getByRole('option', { name });
@@ -100,18 +127,6 @@ export function row(name: string): HTMLElement {
 export async function focusComesBack(): Promise<void> {
   await waitFor(() => expect(document.activeElement).toBe(control()));
   expect(screen.queryByRole('dialog')).toBeNull();
-}
-
-/**
- * A person at the page whose timers the test moves, as TEST-05 asks where the code counts time: the
- * page's `setTimeout`, `clearTimeout` and `Date` wait until `moveClock` moves them, as the wait of
- * the search (WORKSPACES-009) and that of `Load more` (WORKSPACES-008) read them, while the frames of
- * animation, which React Aria waits for to give focus back as the switcher closes, run as they do.
- * The test gives the real clock back, by `vi.useRealTimers()`, once it has moved the clock.
- */
-export function personWithTimers(): ReturnType<typeof userEvent.setup> {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
 /**

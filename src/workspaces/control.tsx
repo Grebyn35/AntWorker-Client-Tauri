@@ -1,6 +1,6 @@
 // The workspace's control at the top of the window's frame's sidebar, which the window's
-// composition file gives the frame (NAVIGATION-003, WORKSPACES-002), and which opens the switcher
-// (WORKSPACES-004).
+// composition file gives the window's frame (NAVIGATION-003, WORKSPACES-002), and which opens the
+// switcher (WORKSPACES-004).
 
 import { useState } from 'react';
 import { Popover, Sidebar, Tooltip } from '../components';

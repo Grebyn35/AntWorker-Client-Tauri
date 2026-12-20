@@ -7,7 +7,7 @@ ADR-0049 has the window's composition file give the window's frame the workspace
 Building the switcher showed two things that the window's frame doesn't give the control or take from it:
 
 - **The fold.** `Nav-03-Sidebar.dc.html` draws the control on the rail as its tile alone, with "The workspace's mark still opens the switcher", and `Desk-02-Keyboard.dc.html` gives every icon-only control a tooltip. The components' `Sidebar.Workspace` reads the fold from the sidebar itself and shows the tooltip on the rail, but the switcher's control is HeroUI's trigger of a popover, which holds the label of the components' control, as the kit's README of the sidebar says. The screen gives such a trigger its name and its tooltip (the `components` spec's Design, The sidebar's footer and a screen's own triggers), and the window's frame gives the account's control the fold for the same reason.
-- **Which workspace is open.** `Nav-03-Sidebar.dc.html` says that "a workspace opens on the first" page, and `Flow-03-Workspace.dc.html` that "The chosen workspace opens on Members", the first page of `Nav-05-Screens.dc.html`. The frame holds the page that is open, and is given the workspace's name, which another workspace can share, and which a rename changes.
+- **Which workspace is open.** `Nav-03-Sidebar.dc.html` says that "a workspace opens on the first" page, and `Flow-03-Workspace.dc.html` that "The chosen workspace opens on Members", the first page of `Nav-05-Screens.dc.html`. The window's frame holds the page that is open, and is given the workspace's name, which another workspace can share, and which a rename changes.
 
 ## Decision
 
@@ -19,8 +19,8 @@ This changes one point of ADR-0049: the workspace's control is given as a functi
 The other designs:
 
 - **`components` gives a screen's own trigger the fold,** by a hook that reads the sidebar's context, as `Sidebar.Workspace` reads it. The components would hold a part for the screens' triggers alone, and the account's control, which the window's frame draws, would read the fold one way while the window's frame reads it another.
-- **The composition file draws a new window's frame for each workspace,** by React's `key`. The frame would drop what it holds of its own, such as the Account sidebar where it shows, and focus would leave the workspace's control that the switcher gave it back to.
-- **The frame opens its first page where the workspace's name changes.** Two workspaces of one name would keep the page, and a rename would open the first page.
+- **The composition file draws a new window's frame for each workspace,** by React's `key`. The window's frame would drop what it holds of its own, such as the Account sidebar where it shows, and focus would leave the workspace's control that the switcher gave it back to.
+- **The window's frame opens its first page where the workspace's name changes.** Two workspaces of one name would keep the page, and a rename would open the first page.
 
 ## Consequences
 
