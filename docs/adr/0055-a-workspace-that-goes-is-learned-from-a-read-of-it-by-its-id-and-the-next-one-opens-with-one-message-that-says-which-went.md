@@ -38,4 +38,4 @@ The other designs:
 
 ## Status
 
-Proposed.
+Accepted.
