@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   ACME_LABS,
@@ -40,9 +40,16 @@ function pictureOf(tile: Element | null | undefined): string | undefined {
   return tile?.querySelector('img')?.getAttribute('src') ?? undefined;
 }
 
-/** The tile of the workspace's control. */
-function controlTile(): Element | null {
-  return control().querySelector('.sidebar__tile');
+/** The tile of the workspace's control of the workspace named `name`, Acme where none is given. */
+function controlTile(name?: string): Element | null {
+  return control(name).querySelector('.sidebar__tile');
+}
+
+/** The tiles of the switcher's rows, in their order. */
+function rowTiles(switcher: HTMLElement): (Element | null)[] {
+  return within(switcher)
+    .getAllByRole('option')
+    .map((row) => row.querySelector('[aria-hidden="true"]'));
 }
 
 test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_the_window_holds_it', async () => {
@@ -56,7 +63,7 @@ test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_th
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }]);
 });
 
-test('workspaces_022_the_controls_tile_shows_the_first_letter_while_the_picture_is_read_and_where_there_is_none', async () => {
+test('workspaces_022_the_controls_tile_shows_the_first_letter_in_capitals_while_the_picture_is_read_and_where_there_is_none', async () => {
   const shell = shellReplying(workspacesRead(ACME_PICTURED));
   shell.answer('picture', () => new Promise(() => undefined));
   await drawControl(shell, ACME_PICTURED);
@@ -64,11 +71,11 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_while_the_picture_
   expect(pictureOf(controlTile())).toBeUndefined();
   expect(controlTile()?.textContent).toBe('A');
   undrawAndRemoveStandInShell();
-  const plain = shellReplying(workspacesRead(ACME));
+  const plain = shellReplying(workspacesRead(ACME_LABS));
   plain.answer('picture', () => pictureBytes('Acme'));
-  await drawControl(plain, ACME);
-  expect(pictureOf(controlTile())).toBeUndefined();
-  expect(controlTile()?.textContent).toBe('A');
+  await drawControl(plain, ACME_LABS);
+  expect(pictureOf(controlTile(ACME_LABS.name))).toBeUndefined();
+  expect(controlTile(ACME_LABS.name)?.textContent).toBe('A');
   expect(plain.inputsOf('picture')).toEqual([]);
 });
 
@@ -92,15 +99,35 @@ test('workspaces_022_each_row_of_the_switcher_shows_its_workspaces_picture_or_it
 
   const switcher = await openSwitcher();
   expect(await rowsShown(3)).toEqual([ACME.name, SIDE_PROJECT.name, ACME_LABS.name]);
-  const tiles = within(switcher)
-    .getAllByRole('option')
-    .map((row) => row.querySelector('[aria-hidden="true"]'));
+  const tiles = rowTiles(switcher);
   await waitFor(() => expect(pictureOf(tiles[2])).toMatch(/^blob:/));
 
   expect(pictureOf(tiles[0])).toBe(pictureOf(controlTile()));
   expect([pictureOf(tiles[1]), tiles[1]?.textContent]).toEqual([undefined, 'S']);
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
   await expectAccessible(switcher);
+});
+
+test('workspaces_022_a_rows_tile_shows_the_first_letter_in_capitals_while_its_picture_is_read_where_the_window_couldnt_draw_it_and_where_it_has_none', async () => {
+  const labs: WorkspaceItem = { ...ACME_LABS, picture_url: LABS_PICTURE_PATH };
+  const side: WorkspaceItem = { ...SIDE_PROJECT, name: 'side project' };
+  const asks = [() => new Promise(() => undefined), () => Promise.reject({ kind: 'undocumented' })];
+  for (const ask of asks) {
+    const shell = shellReplying(workspacesRead(labs, side));
+    shell.answer('picture', ask);
+    await drawControl(shell);
+    const switcher = await openSwitcher();
+    expect(await rowsShown(2)).toEqual([ACME_LABS.name, 'side project']);
+    await waitFor(() => expect(shell.inputsOf('picture')).toEqual([{ path: LABS_PICTURE_PATH }]));
+    await settled();
+
+    const tiles = rowTiles(switcher);
+    expect(tiles.map((tile) => [pictureOf(tile), tile?.textContent])).toEqual([
+      [undefined, 'A'],
+      [undefined, 'S'],
+    ]);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_022_the_switcher_opened_again_shows_its_rows_pictures_with_no_read_again', async () => {

@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { THE_ACCOUNT, userUpdated } from '../../tests/window/frame_reads';
+import { accountRead, THE_ACCOUNT, userUpdated } from '../../tests/window/frame_reads';
 import { AVATAR_PATH, pictureBytes } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
@@ -18,10 +19,49 @@ async function pictureShown(): Promise<string | null | undefined> {
   return control.querySelector('img')?.getAttribute('src');
 }
 
+/** The account menu of the account named `name`, which a press of its control opens, once the window's frame shows. */
+async function accountMenu(name: string): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('button', { name: `${name}, account menu` }));
+  return screen.findByRole('dialog', { name: `${name}, account menu` });
+}
+
 /** Has `shell` answer each ask for a picture with bytes of its own path. */
 function picturesOfPaths(shell: StandInShell): void {
   shell.answer('picture', (input) => pictureBytes((input as { path: string }).path));
 }
+
+test(
+  'profile_001_the_windows_frame_shows_the_name_and_the_address_that_the_read_of_the_account_holds',
+  IMPORT_BOUND,
+  async () => {
+    shellOfTheWindow(read(), signedIn);
+
+    await startTheWindow();
+
+    const menu = await accountMenu(THE_ACCOUNT.name);
+    expect(within(menu).getByText(THE_ACCOUNT.name)).toBeDefined();
+    expect(within(menu).getByText(THE_ACCOUNT.email)).toBeDefined();
+  },
+);
+
+test(
+  'profile_002_after_a_read_again_the_windows_frame_shows_the_name_and_the_address_of_its_answer',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    const changed = { ...THE_ACCOUNT, name: 'Olivia Smith', email: 'olivia.smith@example.com' };
+    shell.replies('GET /v1/users/me', accountRead, { kind: 'success', status: 200, body: changed });
+    await startTheWindow();
+    await screen.findByRole('button', { name: `${THE_ACCOUNT.name}, account menu` });
+
+    await act(() => shell.frame(userUpdated));
+
+    const menu = await accountMenu('Olivia Smith');
+    expect(within(menu).getByText('Olivia Smith')).toBeDefined();
+    expect(within(menu).getByText('olivia.smith@example.com')).toBeDefined();
+    expect(within(menu).queryByText(THE_ACCOUNT.email)).toBeNull();
+  },
+);
 
 test('profile_004_the_windows_frame_shows_the_picture_of_the_accounts_avatar_url', IMPORT_BOUND, async () => {
   const shell = shellOfTheWindow(read(), signedIn);

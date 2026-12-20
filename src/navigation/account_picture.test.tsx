@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
@@ -8,9 +8,9 @@ import { startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tes
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
-/** The account's control. */
-function accountControl(): HTMLElement {
-  return screen.getByRole('button', { name: 'Olivia Owner, account menu' });
+/** The account's control of the account named `name`, Olivia Owner where none is given. */
+function accountControl(name = 'Olivia Owner'): HTMLElement {
+  return screen.getByRole('button', { name: `${name}, account menu` });
 }
 
 test('navigation_019_the_accounts_control_shows_the_picture_of_the_path_that_it_is_given_once_the_window_holds_it', async () => {
@@ -34,7 +34,7 @@ test('navigation_019_the_accounts_control_shows_the_initials_where_the_window_co
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
   expect(accountControl().querySelector('img')).toBeNull();
-  expect(accountControl().textContent).toContain('OO');
+  expect(within(accountControl()).getByText('OO')).toBeDefined();
 });
 
 test('navigation_019_the_accounts_control_shows_the_initials_while_the_picture_is_read_and_where_it_is_given_none', async () => {
@@ -44,10 +44,19 @@ test('navigation_019_the_accounts_control_shows_the_initials_while_the_picture_i
   await settled();
 
   expect(accountControl().querySelector('img')).toBeNull();
-  expect(accountControl().textContent).toContain('OO');
+  expect(within(accountControl()).getByText('OO')).toBeDefined();
   redraw(windowFrameOf());
   await settled();
   expect(accountControl().querySelector('img')).toBeNull();
-  expect(accountControl().textContent).toContain('OO');
+  expect(within(accountControl()).getByText('OO')).toBeDefined();
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
+});
+
+test('navigation_019_the_initials_are_the_first_letters_of_the_names_first_two_words_in_capitals', async () => {
+  windowFrameShell();
+
+  draw(windowFrameOf({ accountName: 'olivia ann owner' }));
+  await settled();
+
+  expect(within(accountControl('olivia ann owner')).getByText('OA')).toBeDefined();
 });

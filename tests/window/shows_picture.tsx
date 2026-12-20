@@ -27,11 +27,15 @@ export function shownBy(name: string): string {
 
 /**
  * Draws `node` in the pictures that the window holds, as `draw` does, and gives how the test draws
- * another node there, in the same pictures.
+ * another node there, in the same pictures, by `redraw` or `redrawAndRead`.
  */
 export function drawHeld(node: ReactNode): Drawn {
   const drawn = draw(<HeldPictures>{node}</HeldPictures>);
-  return { root: drawn.root, redraw: (next) => drawn.redraw(<HeldPictures>{next}</HeldPictures>) };
+  return {
+    root: drawn.root,
+    redraw: (next) => drawn.redraw(<HeldPictures>{next}</HeldPictures>),
+    redrawAndRead: (next, read) => drawn.redrawAndRead(<HeldPictures>{next}</HeldPictures>, read),
+  };
 }
 
 /** A promise, with what resolves it and what rejects it. */

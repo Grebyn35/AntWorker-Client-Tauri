@@ -185,6 +185,19 @@ test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_bo
   await waitFor(() => expect(document.activeElement).toBe(link));
 });
 
+test('shell_016_where_no_restart_failed_focus_stays_on_the_page_s_body_as_another_screen_draws_the_line', async () => {
+  updateShell({ version: '1.5.0' });
+  const { redraw } = draw(screenBeforeTheApp('Sign in'));
+  await restartLink();
+  expect(document.activeElement).toBe(document.body);
+
+  redraw(screenBeforeTheApp('Verify your email'));
+
+  expect(await restartLink()).toBe(within(columnOf('Verify your email')).getByRole('link'));
+  await settled();
+  expect(document.activeElement).toBe(document.body);
+});
+
 test('shell_016_once_a_restart_failed_focus_that_is_on_another_control_stays_there', async () => {
   const shell = updateShell({ version: '1.5.0' });
   const fail = restartThatFails(shell);

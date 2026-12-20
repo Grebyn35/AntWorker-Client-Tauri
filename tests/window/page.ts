@@ -144,7 +144,7 @@ export function barsOf(root: Element): Element {
  * `upper` and the start of `lower` holds `lower`, is a `noscript`, which a page that runs scripts
  * doesn't show, is a `template`, whose content no page shows, as the one in which React Aria builds
  * a list box's items, or has the attribute `hidden`, which no page shows, as the marks of the focus
- * scope that React Aria's list box stands in, and each text between them is white space alone.
+ * scope that React Aria's list box stands in, and each text between them outside such elements is white space alone.
  * The page of a window test lays nothing out, so this reads no element's box: a test gives as
  * `upper` and `lower` the whole of what stands there, such as the row of a field that holds the
  * button beside its input ({@link holderOf}).
@@ -259,10 +259,9 @@ export function tooltip(): string | null {
  * the shell before the request settles in a turn of the event loop that the person's actions don't
  * run while the clock is moved, so such a test gives the request `waits`, and answers it with
  * `answerWaiting` in an `act` that awaits it. It fakes the frames of animation too, which React
- * Aria waits for to give focus back as a popover closes: in the account menu's test of the wait of
- * `Sign out`, which faked them while the menu was open, focus didn't come back as the menu closed,
- * once the real clock was back too, in that test and in the next, so that test fakes the timers
- * and `Date` alone.
+ * Aria waits for to give focus back as a popover closes: where they are faked while a menu is open,
+ * focus doesn't come back as the menu closes, in that test and in the next, once the real clock is
+ * back too, so the account menu's test of the wait of `Sign out` fakes the timers and `Date` alone.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();

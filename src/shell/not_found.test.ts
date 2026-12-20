@@ -8,6 +8,9 @@ afterEach(removeStandInShell);
 /** An operation of a workspace, for which the copy documents `request.not_found` and the refusal of the proof. */
 const DELETE = 'DELETE /v1/workspaces/{workspace_id}';
 
+/** An operation of a superadmin whose path names a workspace, for which the copy documents no `request.not_found`. */
+const SUPERADMIN_DELETE = 'DELETE /v1/superadmin/workspaces/{workspace_id}';
+
 /** The workspace that the requests name. */
 const WORKSPACE = '7c6b5a49-3827-4f16-8e5d-4c3b2a190807';
 
@@ -23,7 +26,8 @@ const DELETED = { kind: 'success', status: 204, body: null } as const;
 /**
  * Gives the bridge an answer to a refusal of `request.not_found` that says `went`, an answer to a
  * refusal of a permission that says the same, and an answer to a refusal of the proof that says it
- * passed, and gives what each was asked, in turn.
+ * passed, and gives the workspaces that the first was asked of, in turn, and how many times each
+ * other was asked.
  */
 function answering(went: boolean) {
   const asked: { workspaces: string[]; permissions: number; proofs: number } = {
@@ -103,17 +107,18 @@ test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_i
 });
 
 test('shell_085_a_refusal_of_not_found_that_the_copy_doesnt_document_for_the_operation_or_its_status_asks_no_answer', async () => {
-  // TEST-04's exception: the copy documents neither refusal, which the test gives to show that the
-  // bridge asks for no answer to a refusal that the copy doesn't document.
+  // TEST-04's exception: the copy documents neither refusal. The path of each request names the
+  // workspace, and the copy documents `request.not_found` for no status of the superadmin's
+  // deletion, and for none but 404 of the other, so the test shows that the bridge asks for no
+  // answer to a refusal that the copy doesn't document for the operation with its status.
   const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', { ...NOT_FOUND, checked: false });
+  shell.replies(SUPERADMIN_DELETE, { ...NOT_FOUND, checked: false });
   shell.replies(DELETE, { ...NOT_FOUND, status: 410, checked: false });
   const asked = answering(true);
 
-  await expect(send({ operation: 'GET /v1/workspaces', query: {} })).rejects.toMatchObject({
-    kind: 'refusal',
-    status: 404,
-  });
+  await expect(
+    send({ operation: SUPERADMIN_DELETE, path: { workspace_id: WORKSPACE } }),
+  ).rejects.toMatchObject({ kind: 'refusal', status: 404 });
   await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', status: 410 });
   expect(asked.workspaces).toEqual([]);
 });

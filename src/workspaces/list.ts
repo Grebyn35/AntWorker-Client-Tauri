@@ -18,7 +18,8 @@ export const SEARCH_WAIT = 300;
 
 /**
  * What the list's place shows: the bars, while the read of the first page that the opening or the
- * note's `Try again` sent is under way, the note of that read's failure, or the rows that the reads
+ * note's `Try again` sent is under way, the note of a failure of a read of the first page, as
+ * {@link afterFailure} says where, or the rows that the reads
  * of the first page and of each next page read, with the cursor of the next page, or `null` where
  * there is none, the words of the search that they were read with, and the number of the read of
  * the first page that they were read from.
@@ -83,12 +84,15 @@ type Shows = 'bars' | 'searching' | 'shown';
 
 /**
  * What the list's place shows once a read of the first page that showed as `shows` says failed with
- * `failure`, where it showed `showing`: the rows that showed, after a frame's read (WORKSPACES-019),
- * whose next page `Load more` reads again where the read of it was dropped, and otherwise the note
- * of the failure (WORKSPACES-006).
+ * `failure`, where it showed `showing`: the rows that showed, after a frame's read, where at least
+ * one row showed (WORKSPACES-019), whose next page `Load more` reads again where the read of it was
+ * dropped, and otherwise the note of the failure (WORKSPACES-006), in the place of an answer that
+ * held no workspace too (WORKSPACES-010).
  */
 function afterFailure(shows: Shows, showing: Shown, failure: SendFailure): Shown {
-  return shows === 'shown' && showing.kind === 'rows' ? showing : { kind: 'failed', failure };
+  return shows === 'shown' && showing.kind === 'rows' && showing.rows.length > 0
+    ? showing
+    : { kind: 'failed', failure };
 }
 
 /**

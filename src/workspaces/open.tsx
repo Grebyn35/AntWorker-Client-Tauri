@@ -23,10 +23,10 @@ export type OpenRead = OpenState & {
 const Held = createContext<OpenRead | null>(null);
 
 /**
- * The reads of the `HeldWorkspace` drawn last, or `null` before one is drawn. Those of one that
- * isn't drawn read nothing, and answer at once.
+ * The reads of the `HeldWorkspace` drawn last, or, before one is drawn, reads that no area draws.
+ * Those of an area that isn't drawn read nothing, and answer at once.
  */
-let drawnReads: Reads | null = null;
+let drawnReads = new Reads({ draw: () => undefined, drawNow: () => undefined });
 
 /**
  * The area's answer to a refusal of `request.permission_denied`, which the window's composition
@@ -35,17 +35,17 @@ let drawnReads: Reads | null = null;
  * once where none is drawn (WORKSPACES-014, WORKSPACES-018).
  */
 export function readPermissionsAgain(workspace: string, permission: Permission): Promise<boolean> {
-  return drawnReads === null ? Promise.resolve(false) : drawnReads.permissionDenied(workspace, permission);
+  return drawnReads.permissionDenied(workspace, permission);
 }
 
 /**
  * The area's answer to a refusal of `request.not_found`, which the window's composition file gives
- * the bridge (SHELL-085, ADR-0056): whether the person is no member of the workspace `workspace`
- *, which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at
- * once where none is drawn (WORKSPACES-020).
+ * the bridge (SHELL-085, ADR-0056): whether the person is no member of the workspace `workspace`,
+ * which the drawn `HeldWorkspace` reads again where it is the open one, and `false` at once where
+ * none is drawn (WORKSPACES-020).
  */
 export function readWorkspaceAgain(workspace: string): Promise<boolean> {
-  return drawnReads === null ? Promise.resolve(false) : drawnReads.notFound(workspace);
+  return drawnReads.notFound(workspace);
 }
 
 /**
@@ -56,7 +56,7 @@ export function readWorkspaceAgain(workspace: string): Promise<boolean> {
  * the switcher opens in the open one's place (WORKSPACES-005). It reads the open workspace again
  * where a frame says that it changed (WORKSPACES-012, WORKSPACES-013), the next where it went
  * (WORKSPACES-015, WORKSPACES-016), and the person's workspaces where they are in none and a frame
- * says that their access changed (WORKSPACES-017).
+ * asks for them (WORKSPACES-017).
  */
 export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   const [read, setRead] = useState<OpenState>({ state: 'reading' });

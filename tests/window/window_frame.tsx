@@ -44,12 +44,15 @@ export interface WindowFrameOf {
   readonly noPage?: ReactNode;
   /** The path of the account's picture, none where none is given. */
   readonly picture?: string;
+  /** The account's name, `Olivia Owner` where none is given. */
+  readonly accountName?: string;
 }
 
 /**
- * What the window's frame of the workspace Acme, or of the name that the test gives, and the account
- * of Olivia Owner is drawn with, with the pages, the sign-out, the action, the page of no page and
- * the path of the account's picture that the test gives.
+ * What the window's frame of the workspace Acme, whose name the way back says, or the name that the
+ * test gives, and the account of Olivia Owner, or of the name that the test gives, is drawn with,
+ * with the pages, the sign-out, the action, the page of no page and the path of the account's
+ * picture that the test gives.
  */
 export function windowFrameProps({
   pages = THE_PAGES,
@@ -59,6 +62,7 @@ export function windowFrameProps({
   workspaceKey = workspaceName === null ? null : 'acme',
   noPage,
   picture,
+  accountName = 'Olivia Owner',
 }: WindowFrameOf = {}): WindowFrameProps {
   return {
     pages,
@@ -66,7 +70,7 @@ export function windowFrameProps({
     workspaceKey,
     workspaceName,
     account: {
-      name: 'Olivia Owner',
+      name: accountName,
       email: 'owner@example.com',
       ...(picture === undefined ? {} : { picture }),
     },
@@ -78,8 +82,9 @@ export function windowFrameProps({
 
 /**
  * The window's frame of the workspace Acme, or of the name that `of` gives, and the account of
- * Olivia Owner, with what `of` gives, inside the update that the window holds and the pictures
- * that it holds, as the window's composition file draws it (SHELL-080, SHELL-091).
+ * Olivia Owner, or of the name that `of` gives, with what `of` gives, inside the update that the
+ * window holds and the pictures that it holds, as the window's composition file draws it
+ * (SHELL-080, SHELL-091).
  */
 export function windowFrameOf(of: WindowFrameOf = {}) {
   return (

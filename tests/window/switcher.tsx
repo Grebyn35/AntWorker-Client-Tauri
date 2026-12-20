@@ -51,9 +51,12 @@ export async function drawControl(
   return opened;
 }
 
-/** The workspace's control of Acme, which React Aria hides from a screen reader while the switcher is open. */
-export function control(): HTMLElement {
-  return screen.getByRole('button', { name: 'Acme, switch workspace', hidden: true });
+/**
+ * The workspace's control of the workspace named `name`, Acme where none is given, which React Aria
+ * hides from a screen reader while the switcher is open.
+ */
+export function control(name: string = ACME.name): HTMLElement {
+  return screen.getByRole('button', { name: `${name}, switch workspace`, hidden: true });
 }
 
 /** Opens the switcher with a press of the control of Acme, and gives it. */

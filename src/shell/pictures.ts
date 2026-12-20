@@ -1,6 +1,7 @@
 // The pictures that the screens show, such as a person's avatar: `HeldPictures` holds each once,
-// by the path that an answer gave it, from the bytes that the shell fetched, and keeps it after
-// the last part that showed it goes, within a bound, until it goes itself (ARCH-13, ADR-0057).
+// by the path that an answer gave it, from the bytes that the shell fetched, and keeps each that it
+// drew after the last part that showed it goes, within a bound, until it goes itself (ARCH-13,
+// ADR-0057).
 
 import {
   createContext,
@@ -42,7 +43,7 @@ interface Held {
 
 /** The pictures that one `HeldPictures` holds, and its reads. */
 class Pictures {
-  /** Each picture, by its path, from the one that a part took first to the one that it took last. */
+  /** Each picture, by its path, in the order in which a part last took each, the one taken the longest ago first. */
   private readonly held = new Map<string, Held>();
   /** How many reads are under way. */
   private underWay = 0;
@@ -87,8 +88,8 @@ class Pictures {
 
   /**
    * Drops `taken`, the picture of `path`, where no part shows it and it failed, so that a part that
-   * shows it again reads it again, and then the pictures that no part shows, the one taken first
-   * first, until those that the window keeps hold no more than {@link KEPT_BYTES}.
+   * shows it again reads it again, and then the pictures that no part shows, the one that a part
+   * last took the longest ago first, until those that the window keeps hold no more than {@link KEPT_BYTES}.
    */
   private settle(path: string, taken: Held): void {
     if (taken.shows === 0 && taken.failed) {

@@ -186,3 +186,17 @@ test('profile_003_a_frame_during_a_first_read_that_fails_reads_nothing_once_it_h
 
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
 });
+
+test('profile_003_a_frame_during_a_read_again_that_fails_reads_the_account_again_once_that_read_has_ended', async () => {
+  const shell = await accountHeld(accountRead, { kind: 'waits' });
+  await act(() => shell.frame(userUpdated));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
+
+  await act(() => shell.frame(userUpdated));
+  await act(async () => shell.answerWaiting('GET /v1/users/me', { kind: 'no_answer' }));
+
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3));
+  expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
+  await act(async () => shell.answerWaiting('GET /v1/users/me', renamed('Olivia Smith')));
+  expect(await screen.findByText(`Olivia Smith ${THE_ACCOUNT.email}`)).toBeDefined();
+});

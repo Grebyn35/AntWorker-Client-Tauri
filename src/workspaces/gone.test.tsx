@@ -14,7 +14,7 @@ import {
 } from '../../tests/window/frame_reads';
 import { toastOf } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { acmeOpen, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
+import { acmeOpen, acmeWent, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
 
 /** The operation that reads the person's workspaces. */
@@ -25,19 +25,6 @@ const ACME_WENT = 'You no longer have access to Acme';
 
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
-
-/**
- * Draws the area with Acme open, whose read again is refused as of a workspace that the person is
- * in no more, has the person's workspaces that are read after it wait, and sends the frame that
- * has it read Acme again: gives the stand-in once the read of the person's workspaces is sent.
- */
-async function acmeWent(): Promise<StandInShell> {
-  const shell = await acmeOpen(GONE);
-  shell.replies(LIST, { kind: 'waits' });
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
-  return shell;
-}
 
 /** The workspaces that the window asked the shell to keep, in turn. */
 function kept(shell: StandInShell): unknown[] {
@@ -120,15 +107,24 @@ test('workspaces_015_where_the_read_fails_the_area_holds_the_failure_and_try_aga
   expect(shell.requestsOf(LIST)).toHaveLength(3);
 });
 
-test('workspaces_015_a_read_again_refused_with_another_code_reads_no_workspaces_and_keeps_what_the_area_holds', async () => {
-  const shell = await acmeOpen({ kind: 'refusal', status: 403, code: 'request.permission_denied' });
+test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_reads_no_workspaces_and_keeps_what_the_area_holds', async () => {
+  const refusals: Reply[] = [
+    { kind: 'refusal', status: 403, code: 'request.permission_denied' },
+    // TEST-04's exception: the copy documents `request.not_found` for the read with the status 404
+    // alone, and the stand-in gives it with 410, to show that the area reads the status too.
+    { kind: 'refusal', status: 410, code: 'request.not_found', checked: false },
+  ];
+  for (const refusal of refusals) {
+    const shell = await acmeOpen(refusal);
 
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
-  await act(async () => undefined);
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+    await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+    await act(async () => undefined);
 
-  expect(shell.requestsOf(LIST)).toHaveLength(1);
-  expect(screen.getByText('open: Acme')).toBeDefined();
+    expect(shell.requestsOf(LIST)).toHaveLength(1);
+    expect(screen.getByText('open: Acme')).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_015_a_refusal_of_not_found_of_a_read_of_a_workspace_that_the_switcher_replaced_reads_no_workspaces', async () => {
@@ -152,6 +148,16 @@ test('workspaces_015_where_the_switcher_opens_another_while_the_read_is_under_wa
 
   expect(screen.getByText('open: Side Project')).toBeDefined();
   expect(screen.queryByText('open: acme labs')).toBeNull();
+});
+
+test('workspaces_015_where_the_switcher_opens_another_while_the_read_is_under_way_its_failure_holds_nothing', async () => {
+  const shell = await acmeWent();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+
+  expect(screen.getByText('open: Side Project')).toBeDefined();
+  expect(screen.queryByText('failed')).toBeNull();
 });
 
 test('workspaces_016_where_another_workspace_opens_a_toast_says_which_went_and_which_opened', async () => {

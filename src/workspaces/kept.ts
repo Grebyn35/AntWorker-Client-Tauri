@@ -1,7 +1,7 @@
 // The workspace that the device keeps, which was open last on it (WORKSPACES-011): the window
 // holds it for each window's frame that it draws, from what the shell answered as the window
 // started (NAVIGATION-001), and each workspace that opens since, which it asks the shell to keep in
-// the device store (SHELL-074).
+// the device store where it held another (SHELL-074).
 
 import { choose, write } from '../shell';
 
@@ -33,8 +33,9 @@ export function isKept(id: string): boolean {
 
 /**
  * Holds `id`, of the workspace that opened, in place of the one before, and asks the shell to keep
- * it in the device store, where the window held another, as {@link isKept} reads it (SHELL-074). Where the ask fails, the log
- * gets the line `choose.unanswered`, at `error`, and the window holds it all the same.
+ * it in the device store, where the window held another, as {@link isKept} reads it (SHELL-074).
+ * Where the ask fails, the log gets the line `choose.unanswered`, at `error`, and the window holds
+ * it all the same.
  */
 export function keep(id: string): void {
   if (isKept(id)) {

@@ -2,7 +2,7 @@
 
 ## Context
 
-ADR-0049 has the window's composition file give the window's frame the workspace's control, as it is drawn, and the open workspace's name, which `Back to` names. The control is `workspaces`', since its switcher reads the person's workspaces (`Nav-04-Menus.dc.html`), and `navigation` names no area whose part it shows (ARCH-12).
+ADR-0049 has the window's composition file give the window's frame the workspace's control, as it is drawn, and the open workspace's name, which `Back to` names. The control is `workspaces`', since its switcher reads the person's workspaces (`Nav-04-Menus.dc.html`), which the list of ARCH-11 doesn't let `navigation` use, so it reaches `navigation` through the window's composition file (ARCH-12).
 
 Building the switcher showed two things that the frame doesn't give the control or take from it:
 

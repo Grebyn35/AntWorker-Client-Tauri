@@ -6,7 +6,7 @@
 
 ADR-0049 has the window's frame ask the shell itself for the update that is ready, and for the restart that installs it. The frame's line held its own restart, which the frame started and ended.
 
-The screens before the app are `startup`'s start-up screen, its spinner and its panel `Can't reach the server`, which stands in the window's frame's place too while the frame's reads are under way (STARTUP-032), and `sign_in`'s screens. Each area drew its own column and panel, of the same elements.
+The screens before the app are `startup`'s start-up screen, its spinner and its panel `Can't reach the server`, which stand in the window's frame's place too, the spinner while the frame's reads are under way and the panel where one failed (STARTUP-032), and `sign_in`'s screens. Each area drew its own column and panel, of the same elements.
 
 Two things were open:
 

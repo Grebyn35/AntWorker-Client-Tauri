@@ -4,6 +4,7 @@
 import { DEFAULT_EXIT_DURATION } from '@heroui/react';
 import { configure } from '@testing-library/dom';
 import { act, createElement, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
 import { toast, WindowLocale } from '../../src/components';
@@ -68,9 +69,11 @@ Element.prototype.getAnimations ??= () => [];
 HTMLCanvasElement.prototype.getContext = () => null;
 
 // The page of a window test makes no address of a `Blob` and draws no image. Its stand-in gives
-// each `Blob` an address of its own, `blob:test/<n>`, until the address is revoked, and an image
-// at such an address draws, and is whole at once, where the bytes of its `Blob` start as a picture
-// of the Portable Network Graphics (PNG) does, as the tests' pictures do (`tests/window/pictures.ts`).
+// each `Blob` an address of its own, `blob:test/<n>`, until the address is revoked. The decode of an
+// image at such an address draws it where the bytes of its `Blob` start as a picture of the
+// Portable Network Graphics (PNG) does, as the tests' pictures do (`tests/window/pictures.ts`), and
+// fails otherwise, at once, but while a test holds the decodes (`holdDecodes`). Such an image is
+// whole, with a width, whatever its `Blob` holds.
 const blobs = new Map<string, Blob>();
 let blobsMade = 0;
 URL.createObjectURL = (blob: Blob): string => {
@@ -84,8 +87,17 @@ URL.revokeObjectURL = (address: string): void => {
 };
 /** The first bytes of a picture of the Portable Network Graphics (PNG). */
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/**
+ * What lets each decode that waits go, in the order in which they started, while a test holds the
+ * decodes, and `null` otherwise.
+ */
+let heldDecodes: (() => void)[] | null = null;
 HTMLImageElement.prototype.decode = async function decode(this: HTMLImageElement): Promise<void> {
   const blob = blobs.get(this.src);
+  const held = heldDecodes;
+  if (held !== null) {
+    await new Promise<void>((go) => held.push(go));
+  }
   const bytes = new Uint8Array(blob === undefined ? new ArrayBuffer(0) : await blob.arrayBuffer());
   if (!PNG.every((byte, at) => bytes[at] === byte)) {
     throw new DOMException('the picture draws no image', 'EncodingError');
@@ -112,6 +124,30 @@ export function heldBlobs(): string[] {
   return [...blobs.keys()];
 }
 
+/** The `Blob` that the page holds at the address `address`, which wasn't revoked, or `undefined`. */
+export function blobAt(address: string): Blob | undefined {
+  return blobs.get(address);
+}
+
+/**
+ * Holds each decode of an image that starts from now on until the test calls the function that
+ * this gives, which lets each go, in the order in which they started, and holds none after it, as
+ * the test's end does too.
+ */
+export function holdDecodes(): () => void {
+  heldDecodes = [];
+  return letDecodesGo;
+}
+
+/** Lets each decode that waits go, in the order in which they started, and holds none after it. */
+function letDecodesGo(): void {
+  const held = heldDecodes ?? [];
+  heldDecodes = null;
+  for (const go of held) {
+    go();
+  }
+}
+
 let drawn: Root | null = null;
 
 afterEach(endTheTest);
@@ -119,14 +155,16 @@ afterEach(endTheTest);
 /**
  * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it:
  * what the test drew goes, in `act`, once the clock is the real one again where the test moved it
- * itself, and then the toasts that it showed, and a hold of their time. A commit that React made
- * outside `act`, as for an event that no action of the test sent, queues in React's own scheduler a
- * flush of its effects, which reads the page's `window` first: the turn of the event loop in which
- * that scheduler runs comes before the test ends, while the page is there.
+ * itself, and then a hold of the decodes ({@link holdDecodes}), the toasts that it showed, and a
+ * hold of their time. A commit that React made outside `act`, as for an event that no action of
+ * the test sent, queues in React's own scheduler a flush of its effects, which reads the page's
+ * `window` first: the turn of the event loop in which that scheduler runs comes before the test
+ * ends, while the page is there.
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
   undraw();
+  letDecodesGo();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05). A toast that closes stays in the
   // queue while it leaves, for the queue's `DEFAULT_EXIT_DURATION`, which the clock moves past.
@@ -178,6 +216,13 @@ export interface Drawn {
   readonly root: HTMLElement;
   /** Draws `node` in the place of what is drawn, as a component's new properties do. */
   redraw(node: ReactNode): void;
+  /**
+   * Draws `node` in the place of what is drawn, as {@link redraw} does, at once, by React's
+   * `flushSync`, and gives what `read` reads of the page as that drawing leaves it: with what an
+   * update that a layout effect asked for drew, and before React draws what an update that an
+   * effect of `useEffect` asked for, which it draws before this ends.
+   */
+  redrawAndRead<T>(node: ReactNode, read: () => T): T;
 }
 
 /**
@@ -191,6 +236,17 @@ export function draw(node: ReactNode): Drawn {
   drawn = created;
   const redraw = (next: ReactNode): void =>
     act(() => created.render(createElement(WindowLocale, null, next)));
+  const redrawAndRead = <T>(next: ReactNode, read: () => T): T => {
+    let seen = (): T => {
+      throw new Error('the drawing ended before the page was read');
+    };
+    act(() => {
+      flushSync(() => created.render(createElement(WindowLocale, null, next)));
+      const value = read();
+      seen = () => value;
+    });
+    return seen();
+  };
   redraw(node);
-  return { root, redraw };
+  return { root, redraw, redrawAndRead };
 }

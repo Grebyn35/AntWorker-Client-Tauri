@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { draw, isHeld, settled, undraw } from '../../tests/window/draw';
+import { blobAt, draw, isHeld, settled, undraw } from '../../tests/window/draw';
 import { AVATAR_PATH, BROKEN_PICTURE, pictureBytes, picturePath } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { deferred, drawHeld, Shows, shownBy } from '../../tests/window/shows_picture';
@@ -27,6 +27,7 @@ test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_
   expect(shownBy('second')).toBe(shownBy('first'));
   expect(shownBy('first')).toMatch(/^blob:/);
   expect(isHeld(shownBy('first'))).toBe(true);
+  expect(blobAt(shownBy('first'))?.type).toBe('');
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
 });
 

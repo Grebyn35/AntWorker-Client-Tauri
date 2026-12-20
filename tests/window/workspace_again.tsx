@@ -3,10 +3,12 @@
 // reads of the open workspace, and the area drawn where it takes frames, with the region of the
 // toasts, on a stand-in for the shell that answers its reads.
 
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
+import { act } from 'react';
+import { expect } from 'vitest';
 import { Toasts } from '../../src/shell';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
-import { ACME, drawInStart, SIDE_PROJECT, workspacesRead } from './frame_reads';
+import { ACME, drawInStart, SIDE_PROJECT, workspacesRead, workspaceUpdated } from './frame_reads';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 
 /** The operation by which the area reads a workspace by its ID. */
@@ -82,3 +84,16 @@ export async function acmeOpen(...again: Reply[]): Promise<StandInShell> {
 
 /** The read of the workspace `id` by its ID, as the stand-in takes it. */
 export const readOf = (id: string) => ({ operation: BY_ID, path: { workspace_id: id } });
+
+/**
+ * Draws the area with Acme open, whose read again is refused as of a workspace that the person is
+ * in no more, and whose read of the person's workspaces after it waits, and sends the frame that
+ * has it read Acme again: gives the stand-in once that read is sent.
+ */
+export async function acmeWent(): Promise<StandInShell> {
+  const shell = await acmeOpen(GONE);
+  shell.replies('GET /v1/workspaces', { kind: 'waits' });
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
+  return shell;
+}

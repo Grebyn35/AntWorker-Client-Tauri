@@ -42,7 +42,8 @@ impl Pressing {
     ///
     /// # Panics
     ///
-    /// Panics where the window shows no such link within the bound.
+    /// Panics where the window shows no such link within the bound, and where the link takes no
+    /// press.
     pub fn press_link(&self, words: &str) {
         #[cfg(target_os = "linux")]
         self.driver.press_link(words);
@@ -50,15 +51,15 @@ impl Pressing {
         through_accessibility::press_link(self.running.id(), words);
     }
 
-    /// Presses the link that reads `words` until the log of `app` holds a line of `event`,
-    /// which the press makes: again where no such line comes within 10 seconds of a press, and 3
-    /// times at most. On Windows, a press that the accessibility interface answers as
+    /// Presses the link that reads `words` until the log of `app` holds a line of `event`, as a
+    /// press makes one: again where the log holds none within 10 seconds of a press, and 3 times
+    /// at most. On Windows, a press that the accessibility interface answers as
     /// made sometimes reaches no control of the page, whose click handler then doesn't run.
     ///
     /// # Panics
     ///
-    /// Panics where the window shows no such link within the bound, and where no press makes
-    /// the line.
+    /// Panics where the window shows no such link within the bound, where the link takes no
+    /// press, and where the log holds no such line after the last press.
     pub fn press_link_until(&self, words: &str, app: &App, event: &str) {
         for _ in 0..PRESSES {
             self.press_link(words);

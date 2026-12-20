@@ -27,8 +27,8 @@ export type OpenState =
 
 /**
  * How the read of the open workspace again that an answer waits for ended: with the workspace that
- * it read, with a refusal of `request.not_found`, after which the answer waits for the window to
- * show what opened in its place (WORKSPACES-018), or with another failure.
+ * it read, with a refusal of `request.not_found` (WORKSPACES-018), or with another failure. Where
+ * no read of the workspace that the ask named begins, the answer learns it as a failure.
  */
 type Ended =
   | { readonly kind: 'read'; readonly workspace: Workspace }
@@ -37,6 +37,12 @@ type Ended =
 
 /** An answer to a refusal that waits for a read of the open workspace again. */
 type Answer = (ended: Ended) => void;
+
+/** An answer that waits for a read again, with the workspace that its ask named. */
+interface Waiting {
+  readonly workspace: string;
+  readonly answer: Answer;
+}
 
 /**
  * How the window draws what the area holds: as React draws an update, or at once, before the
@@ -79,6 +85,16 @@ function give(answers: readonly Answer[], ended: Ended): void {
   }
 }
 
+/**
+ * Splits `waiting` into the answers whose ask named the workspace `id`, which the read of it
+ * answers, and the others, which learn at once that no read of theirs began.
+ */
+function ofWorkspace(waiting: readonly Waiting[], id: string): Answer[] {
+  const others = waiting.filter((one) => !sameWorkspace(one.workspace, id)).map((one) => one.answer);
+  give(others, { kind: 'failed' });
+  return waiting.filter((one) => sameWorkspace(one.workspace, id)).map((one) => one.answer);
+}
+
 /** The reads of the workspace that is open, and what the area holds of them, which `draws` draws. */
 export class Reads {
   private held: OpenState = { state: 'reading' };
@@ -100,8 +116,8 @@ export class Reads {
   private reading = false;
   /** Whether a frame or an answer asked for a read again while one was under way. */
   private more = false;
-  /** The answers that wait for the next read again that begins. */
-  private waiting: Answer[] = [];
+  /** The answers that wait for the next read again that begins, each with the workspace that its ask named. */
+  private waiting: Waiting[] = [];
   /** The answers that the read again under way gives how it ended. */
   private answering: Answer[] = [];
   /** The answers that wait for the read of the person's workspaces after the open one went. */
@@ -161,9 +177,10 @@ export class Reads {
 
   /**
    * Answers whether `permission` went from the workspace `workspace`, where the bridge asks after a
-   * refusal of `request.permission_denied` (SHELL-082): `true` where the first read of it again
-   * that begins after the ask answered it with permissions that don't hold `permission`
-   * (WORKSPACES-014), or where it went (WORKSPACES-018), and otherwise `false`.
+   * refusal of `request.permission_denied` (SHELL-082): `true` where the read of it again that
+   * the ask waits for answered permissions that don't hold `permission` (WORKSPACES-014), or where
+   * that read, or the read under way as it asks, found that it went (WORKSPACES-018), and otherwise
+   * `false`.
    */
   readonly permissionDenied = (workspace: string, permission: Permission): Promise<boolean> =>
     this.ask(workspace).then(
@@ -176,9 +193,9 @@ export class Reads {
 
   /**
    * Answers whether the person is no member of the workspace `workspace`, where the bridge
-   * asks after a refusal of `request.not_found` (SHELL-085): `true` where the first read of it again
-   * that begins after the ask was refused so, or where it went while the person's workspaces are
-   * read after it, once the window shows what opened, and otherwise `false` (WORKSPACES-020).
+   * asks after a refusal of `request.not_found` (SHELL-085): `true` where the read of it again that
+   * the ask waits for, or the read under way as it asks, was refused so, or where it went while the
+   * person's workspaces are read after it, and otherwise `false` (WORKSPACES-020).
    */
   readonly notFound = (workspace: string): Promise<boolean> =>
     this.ask(workspace).then((ended) => ended.kind === 'gone');
@@ -233,11 +250,16 @@ export class Reads {
   }
 
   /**
-   * The read of the open workspace again that answers an ask of the workspace `workspace`: where it
-   * is the open one, the first read that begins after the ask, and where it went and the person's
-   * workspaces are read after it, that read, and otherwise none, of which the ask learns at once.
+   * How the read that answers an ask of the workspace `workspace` ended. Where the area isn't
+   * drawn, there is none, of which the ask learns at once. Where `workspace` went and the person's
+   * workspaces are read after it, that read answers. Where `workspace` is the open one, the first
+   * read of it again that begins after the ask answers, or the read of the person's workspaces where
+   * the read again under way finds that it went (`readEnded`). Otherwise there is none.
    */
   private ask(workspace: string): Promise<Ended> {
+    if (!this.drawn) {
+      return Promise.resolve({ kind: 'failed' });
+    }
     if (this.listing && this.went !== null && sameWorkspace(this.went.id, workspace)) {
       return new Promise((answer) => this.going.push(answer));
     }
@@ -246,7 +268,7 @@ export class Reads {
       return Promise.resolve({ kind: 'failed' });
     }
     return new Promise((answer) => {
-      this.waiting.push(answer);
+      this.waiting.push({ workspace, answer });
       this.readAgain();
     });
   }
@@ -273,8 +295,9 @@ export class Reads {
    * workspaces answered, `items`, or `null` where it failed, where the area is still drawn and the
    * switcher opened none since: the workspace that the device keeps, else the first, else none, and
    * the failure where the window waited for the read or the open workspace went before it
-   * (WORKSPACES-015). Says which workspace went where one did (WORKSPACES-016), gives the answers
-   * that waited for it, and reads what the frames that came during it ask for.
+   * (WORKSPACES-015). Says which workspace went, where one went before it and another opens or
+   * none does (WORKSPACES-016), gives the answers that waited for it, and reads what the frames that
+   * came during it ask for.
    */
   private listed(chosen: number, items: readonly WorkspaceItem[] | null): void {
     this.listing = false;
@@ -328,10 +351,11 @@ export class Reads {
   }
 
   /**
-   * Reads the open workspace again, `GET /v1/workspaces/{workspace_id}`, where one is open and no
+   * Reads the workspace that `openOne` gives again, `GET /v1/workspaces/{workspace_id}`, where no
    * read again is under way, and once the read under way has ended where one is (WORKSPACES-013).
    * Its read asks the bridge for no answer to its refusal, since it is the answers' own (ADR-0054).
-   * Where no workspace is open, the answers that wait learn that no read began.
+   * The answers that wait whose ask named another workspace, and every one where `openOne` gives
+   * none, learn that no read of theirs began.
    */
   private readAgain(): void {
     if (this.reading) {
@@ -339,16 +363,18 @@ export class Reads {
       return;
     }
     const open = this.openOne();
+    const waiting = this.waiting;
+    this.waiting = [];
     if (open === null) {
-      const waiting = this.waiting;
-      this.waiting = [];
-      give(waiting, { kind: 'failed' });
+      give(
+        waiting.map((one) => one.answer),
+        { kind: 'failed' },
+      );
       return;
     }
     this.reading = true;
-    this.answering = this.waiting;
-    this.waiting = [];
     const { id } = open;
+    this.answering = ofWorkspace(waiting, id);
     sendAsIs({ operation: 'GET /v1/workspaces/{workspace_id}', path: { workspace_id: id } }).then(
       (answer) => this.readEnded(id, { kind: 'read', workspace: answer.body }),
       (failure: SendFailure) => this.readEnded(id, isGone(failure) ? { kind: 'gone' } : { kind: 'failed' }),
@@ -358,9 +384,10 @@ export class Reads {
   /**
    * Holds how the read again of the workspace `id` ended, `ended`, where that workspace is still
    * the open one: what it read in the open one's place, or, where it went, the read of the person's
-   * workspaces, for which the answers that wait then wait (WORKSPACES-015). A failure of another
-   * kind leaves the area what it holds (WORKSPACES-012). Gives the other answers how the read
-   * ended, and reads the open workspace again where a frame or an answer asked for it meanwhile.
+   * workspaces, for which the answers of that read and those that wait for the next one of that
+   * workspace then wait (WORKSPACES-015). A failure of another kind leaves the area what it holds
+   * (WORKSPACES-012). Otherwise gives the read's answers how it ended, and reads the open
+   * workspace again where a frame or an answer asked for it meanwhile.
    */
   private readEnded(id: string, ended: Ended): void {
     this.reading = false;
@@ -369,7 +396,7 @@ export class Reads {
     const open = this.openOne();
     if (open !== null && open.id === id && ended.kind === 'gone') {
       this.went = open;
-      this.going = [...answering, ...this.waiting];
+      this.going = [...answering, ...ofWorkspace(this.waiting, id)];
       this.waiting = [];
       this.more = false;
       this.readWorkspaces(false);

@@ -141,6 +141,8 @@ test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', 
   const column = screen.getByRole('main');
   expect(within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" })).toBeDefined();
   expect(within(column).getByText('Ask the person who runs this to add you to a workspace.')).toBeDefined();
+  // No workspace went, so no sentence says which (WORKSPACES-016).
+  expect(within(column).queryByText(/You no longer have access/)).toBeNull();
   await expectAccessible(column);
 });
 

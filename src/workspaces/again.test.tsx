@@ -13,7 +13,7 @@ import {
 } from '../../tests/window/frame_reads';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { acmeOpen, BY_ID, drawn, PICTURE, readOf } from '../../tests/window/workspace_again';
+import { acmeOpen, BY_ID, drawn, GONE, PICTURE, readOf } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
 
 beforeEach(() => holdKeptWorkspace(null));
@@ -191,4 +191,45 @@ test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_ope
   await act(async () => undefined);
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
+});
+
+test('workspaces_013_a_frame_that_comes_while_a_read_again_that_fails_is_under_way_has_the_open_workspace_read_again_once_it_has_ended', async () => {
+  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(ACME, { name: 'Acme Corp' }));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await act(async () => shell.answerWaiting(BY_ID, { kind: 'no_answer' }));
+
+  expect(await screen.findByText('open: Acme Corp')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(ACME.id)]);
+});
+
+test('workspaces_013_a_frame_that_comes_while_a_read_again_that_is_refused_with_not_found_is_under_way_reads_no_workspace_again', async () => {
+  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(SIDE_PROJECT));
+  shell.replies('GET /v1/workspaces', workspacesRead(SIDE_PROJECT));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+  await screen.findByText('open: Side Project');
+
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
+  await act(async () => undefined);
+  await act(async () => undefined);
+
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+});
+
+test('workspaces_013_a_frame_that_names_the_workspace_that_opens_in_small_letters_where_its_read_gives_capitals_has_it_read_again_once_it_opened', async () => {
+  const capitals = { ...ACME, id: ACME.id.toUpperCase() };
+  const shell = drawn({ kind: 'waits' }, workspaceRead(capitals, { name: 'Acme Corp' }));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(capitals, SIDE_PROJECT)));
+
+  expect(await screen.findByText('open: Acme Corp')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(capitals.id)]);
 });

@@ -111,18 +111,14 @@ test('shell_082_a_refusal_of_a_permission_of_an_operation_of_a_superadmin_asks_n
   expect(asked.permissions).toEqual([]);
 });
 
-test('shell_082_a_refusal_of_a_permission_that_the_copy_doesnt_document_for_the_operation_or_its_status_asks_no_answer', async () => {
-  // TEST-04's exception: the copy documents neither refusal, which the test gives to show that the
-  // bridge asks for no answer to a refusal that the copy doesn't document.
+test('shell_082_a_refusal_of_a_permission_of_a_status_that_the_copy_doesnt_document_for_it_asks_no_answer', async () => {
+  // TEST-04's exception: the copy documents `request.permission_denied` of the deletion with 403
+  // alone, and the test gives it with 404 to show that the bridge asks for no answer to a refusal
+  // that the copy doesn't document for the operation with its status.
   const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', { ...DENIED, checked: false });
   shell.replies(DELETE, { ...DENIED, status: 404, checked: false });
   const asked = answering(true);
 
-  await expect(send({ operation: 'GET /v1/workspaces', query: {} })).rejects.toMatchObject({
-    kind: 'refusal',
-    status: 403,
-  });
   await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', status: 404 });
   expect(asked.permissions).toEqual([]);
 });

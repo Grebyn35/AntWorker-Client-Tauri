@@ -178,6 +178,21 @@ test(
 );
 
 test(
+  'shell_080_the_window_s_composition_file_draws_each_screen_inside_the_one_update_that_the_window_holds',
+  IMPORT_BOUND,
+  async () => {
+    const shell = updateReady(shellOfTheWindow({ kind: 'waits' }));
+    await startTheWindow();
+    await expectLineUnder(await screen.findByRole('status', { name: 'Starting' }));
+
+    await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+
+    await expectLineUnder(await screen.findByRole('heading', { name: 'Sign in' }));
+    expect(shell.inputsOf('update_status')).toHaveLength(1);
+  },
+);
+
+test(
   'shell_081_a_restart_asked_for_under_can_t_reach_the_server_leaves_the_window_s_frame_no_press_while_it_is_under_way',
   IMPORT_BOUND,
   async () => {

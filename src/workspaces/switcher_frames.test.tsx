@@ -31,7 +31,7 @@ import type { CloseReason, Frame } from '../contract';
 /** The operation that reads the person's workspaces. */
 const LIST = 'GET /v1/workspaces';
 
-/** The frames that have the open switcher read its first page again, each of a workspace that it doesn't show. */
+/** The frames that have the open switcher read its first page again, three of which name a workspace that it doesn't show as it opens. */
 const FRAMES: readonly Frame[] = [
   workspaceUpdated(ACME_LABS.id),
   workspaceTransferred(ACME_LABS.id),
@@ -52,9 +52,9 @@ async function switcherOfTwo(...replies: Reply[]): Promise<StandInShell> {
 }
 
 test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the_first_page_again', async () => {
-  // One switcher takes the five frames: drawn again for each, the test ran past vitest's 5 seconds
-  // on a loaded machine, and vitest leaves a test's code running after its time, which then sent
-  // requests to the next test's stand-in.
+  // One switcher takes the five frames: a switcher drawn again for each takes the test past
+  // vitest's 5 seconds on a loaded machine, and vitest leaves a test's code running after its
+  // time, which then sends requests to the next test's stand-in.
   const shell = await switcherOfTwo();
 
   for (const [index, frame] of FRAMES.entries()) {
@@ -203,6 +203,26 @@ test('workspaces_019_where_that_read_fails_where_no_rows_showed_the_list_shows_t
   await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
 
   expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
+});
+
+test('workspaces_019_where_that_read_fails_after_an_answer_that_held_no_workspace_the_list_shows_the_note', async () => {
+  const failed: Reply = { kind: 'no_answer' };
+  const shell = shellReplying(workspacesRead(), failed, workspacesRead(), failed);
+  await drawControl(shell);
+  await openSwitcher();
+  expect(await screen.findByText("You're not in a workspace")).toBeDefined();
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+
+  expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
+  expect(screen.queryByText("You're not in a workspace")).toBeNull();
+  field().focus();
+  await userEvent.paste('zoe');
+  expect(await screen.findByText('No workspaces match “zoe”')).toBeDefined();
+  await act(() => shell.frame(streamClosed('access_changed')));
+  expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
+  expect(screen.queryByText('No workspaces match “zoe”')).toBeNull();
+  expect(shell.requestsOf(LIST)).toHaveLength(4);
 });
 
 test('workspaces_019_stream_closed_of_another_reason_and_a_replay_that_wasnt_cut_short_read_nothing', async () => {

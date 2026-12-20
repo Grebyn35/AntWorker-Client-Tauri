@@ -256,7 +256,8 @@ impl Driver {
     ///
     /// # Panics
     ///
-    /// Panics where the window shows no such link within the bound.
+    /// Panics where the window shows no such link within the bound, and where the driver answers
+    /// its click with a failure.
     pub fn press_link(&self, words: &str) {
         let xpath = format!("//*[self::a or @role='link'][normalize-space()='{words}']");
         let link = wait_for(&format!("the window shows the link {words}"), || {

@@ -47,8 +47,7 @@ pub fn picture_of(media: &str) -> Vec<u8> {
 ///
 /// # Panics
 ///
-/// Panics where the shell doesn't answer within the bound, and where an answer is JSON or a
-/// failure is no JSON.
+/// Panics where the shell doesn't answer within the bound, and where an answer is JSON.
 pub fn picture(started: &Started, input: Value) -> Result<Vec<u8>, Value> {
     let request = InvokeRequest {
         cmd: "plugin:shell|picture".to_owned(),

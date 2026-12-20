@@ -112,17 +112,20 @@ test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspa
   }
 });
 
-test('workspaces_017_a_frame_that_comes_while_the_persons_workspaces_are_read_reads_once_that_read_has_ended', async () => {
-  const shell = drawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
+test('workspaces_017_each_frame_that_comes_while_the_persons_workspaces_are_read_reads_once_that_read_has_ended', async () => {
+  for (const frame of WHILE_IN_NONE) {
+    const shell = drawn({ kind: 'waits' });
+    await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
 
-  await act(() => shell.frame(ACCESS_CHANGED));
-  expect(shell.requestsOf(LIST)).toHaveLength(1);
-  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
-  await act(async () => shell.answerWaiting(LIST, workspacesRead()));
+    await act(() => shell.frame(frame));
+    expect(shell.requestsOf(LIST)).toHaveLength(1);
+    shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+    await act(async () => shell.answerWaiting(LIST, workspacesRead()));
 
-  expect(await screen.findByText('open: Side Project')).toBeDefined();
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+    expect(await screen.findByText('open: Side Project')).toBeDefined();
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_it_again_once_it_opened', async () => {

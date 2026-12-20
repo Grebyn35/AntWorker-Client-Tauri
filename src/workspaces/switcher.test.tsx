@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
-import { barsOf, expectAccessible, expectNoBars, expectRightUnder } from '../../tests/window/page';
+import { barsOf, expectAccessible, expectNoBars, expectRightUnder, moveClock } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
   control,
@@ -251,6 +251,29 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
   });
 });
 
+test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_reads_at_once_in_the_place_of_the_waits_read', async () => {
+  const shell = shellReplying(
+    { kind: 'refusal', status: 500, code: 'request.internal_error' },
+    { kind: 'waits' },
+  );
+  await drawControl(shell);
+  const switcher = await openSwitcher();
+  await within(switcher).findByText("Couldn't load your workspaces");
+  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await person.type(field(), 'S');
+  moveClock(100);
+
+  await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
+
+  const typed = { operation: 'GET /v1/workspaces', query: { limit: 50, search: 'S' } };
+  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE, typed]);
+  moveClock(300);
+  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE, typed]);
+  vi.useRealTimers();
+});
+
 test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_clear_search_empties_the_field', async () => {
   const shell = shellReplying(workspacesRead(ACME), workspacesRead(), workspacesRead(ACME));
   await drawControl(shell);
@@ -271,6 +294,24 @@ test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_cle
   expect(document.activeElement).toBe(field());
   expect(await rowsShown(1)).toEqual(['Acme']);
   expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
+});
+
+test('workspaces_010_the_words_that_it_says_are_those_of_the_search_that_the_read_was_sent_with', async () => {
+  const shell = shellReplying(workspacesRead(ACME), workspacesRead(), { kind: 'waits' });
+  await drawControl(shell);
+  const switcher = await openSwitcher();
+  await rowsShown(1);
+  field().focus();
+  await userEvent.paste('zoe');
+  await within(switcher).findByText('No workspaces match “zoe”');
+
+  // The field then holds words whose read is under way.
+  await userEvent.type(field(), 'y');
+
+  expect(field().value).toBe('zoey');
+  expect(within(switcher).getByText('Searching')).toBeDefined();
+  expect(within(switcher).getByText('No workspaces match “zoe”')).toBeDefined();
+  expect(within(switcher).queryByText('No workspaces match “zoey”')).toBeNull();
 });
 
 test('workspaces_010_a_list_read_with_no_search_that_holds_none_says_youre_not_in_a_workspace', async () => {
