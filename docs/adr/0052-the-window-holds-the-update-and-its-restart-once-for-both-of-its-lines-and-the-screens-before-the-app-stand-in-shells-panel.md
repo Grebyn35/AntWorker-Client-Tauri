@@ -4,7 +4,7 @@
 
 `Desk-04-Update.dc.html` draws two lines that say an update is ready: the sidebar's, with `Restart`, and the line before the app, which "sits under the panel, on every screen before the app", with the link `Restart to update`. Once `Restart` is pressed, "The line waits in its place", and where installing fails, a toast says so and "The line stays too". Until the fifth step, a plain line of elements at the window's foot stood for the line before the app, which the window's composition file hid while it drew the window's frame.
 
-ADR-0049 has the window's frame ask the shell itself for the update that is ready, and for the restart that installs it. The frame's line held its own restart, which the window's frame started and ended.
+ADR-0049 has the window's frame ask the shell itself for the update that is ready, and for the restart that installs it. The window's frame's line held its own restart, which the window's frame started and ended.
 
 The screens before the app are `startup`'s start-up screen, its spinner and its panel `Can't reach the server`, which stand in the window's frame's place too, the spinner while the window's frame's reads are under way and the panel where one failed (STARTUP-032), and `sign_in`'s screens. Each area drew its own column and panel, of the same elements.
 

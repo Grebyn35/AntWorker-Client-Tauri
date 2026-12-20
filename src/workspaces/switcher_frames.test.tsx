@@ -9,7 +9,6 @@ import {
   membershipCreated,
   SIDE_PROJECT,
   streamClosed,
-  workspacesPage,
   workspacesRead,
   workspaceTransferred,
   workspaceUpdated,
@@ -26,9 +25,10 @@ import {
   NEXT_PAGE,
   openSwitcher,
   rowsShown,
-  SECOND,
+  searchOf,
   shellReplying,
   switcherOfTwo,
+  switcherWithNextPage,
 } from '../../tests/window/switcher';
 import { FAILURES, LIST, OTHER_REASONS } from '../../tests/window/workspace_again';
 import type { Frame } from '../contract';
@@ -69,7 +69,7 @@ test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () 
   await act(() => shell.frame(streamClosed('access_changed')));
 
   expect(await rowsShown(2)).toEqual(['Acme', 'acme labs']);
-  expect(shell.requestsOf(LIST).at(-1)).toEqual({ operation: LIST, query: { limit: 50, search: 'ac' } });
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(searchOf('ac'));
   expect(shell.requestsOf(LIST)).toHaveLength(3);
 });
 
@@ -81,10 +81,7 @@ test('workspaces_019_a_frame_during_the_wait_after_a_change_of_the_search_reads_
 
   await act(() => shell.frame(streamClosed('access_changed')));
 
-  expect(shell.requestsOf(LIST)).toEqual([
-    FIRST_PAGE,
-    { operation: LIST, query: { limit: 50, search: 'ac' } },
-  ]);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('ac')]);
   moveClock(300);
   expect(shell.requestsOf(LIST)).toHaveLength(2);
   vi.useRealTimers();
@@ -102,13 +99,11 @@ test('workspaces_019_while_that_read_is_under_way_the_switcher_shows_what_it_sho
 });
 
 test('workspaces_019_its_rows_take_the_place_of_every_row_that_showed_those_that_load_more_added_among_them', async () => {
-  const shell = shellReplying(
-    workspacesPage(SECOND, ACME),
+  const { shell } = await switcherWithNextPage(
+    [ACME],
     workspacesRead(SIDE_PROJECT),
     workspacesRead(ACME_LABS),
   );
-  await drawControl(shell);
-  await openSwitcher();
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
 
@@ -147,9 +142,7 @@ test('workspaces_019_where_that_read_fails_of_any_kind_the_rows_that_showed_stay
 });
 
 test('workspaces_019_where_that_read_fails_while_load_more_read_load_more_takes_a_press_again', async () => {
-  const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'waits' });
-  await drawControl(shell);
-  await openSwitcher();
+  const { shell } = await switcherWithNextPage([ACME], { kind: 'waits' });
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
@@ -167,14 +160,7 @@ test('workspaces_019_where_that_read_fails_while_load_more_read_load_more_takes_
 });
 
 test('workspaces_019_where_that_read_fails_load_more_pressed_after_it_adds_the_next_pages_rows', async () => {
-  const shell = shellReplying(
-    workspacesPage(SECOND, ACME),
-    { kind: 'no_answer' },
-    workspacesRead(SIDE_PROJECT),
-  );
-  await drawControl(shell);
-  await openSwitcher();
-  expect(await rowsShown(1)).toEqual(['Acme']);
+  const { shell } = await switcherWithNextPage([ACME], { kind: 'no_answer' }, workspacesRead(SIDE_PROJECT));
   await act(() => shell.frame(streamClosed('access_changed')));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
   await act(async () => undefined);
@@ -187,9 +173,7 @@ test('workspaces_019_where_that_read_fails_load_more_pressed_after_it_adds_the_n
 });
 
 test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load_more_stays_under_the_rows_and_its_try_again_adds_the_next_pages_rows', async () => {
-  const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'no_answer' });
-  await drawControl(shell);
-  await openSwitcher();
+  const { shell } = await switcherWithNextPage([ACME], { kind: 'no_answer' });
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
   expect(await screen.findByText("Couldn't load more.")).toBeDefined();
 

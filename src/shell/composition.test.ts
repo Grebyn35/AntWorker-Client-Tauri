@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-import { IMPORT_BOUND } from '../../tests/window/window';
+import { IMPORT_BOUND } from '../../tests/window/composition';
 
 afterEach(removeStandInShell);
 

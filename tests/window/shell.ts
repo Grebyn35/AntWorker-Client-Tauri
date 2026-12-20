@@ -12,7 +12,7 @@ import type { SendFailure, SessionRead } from '../../src/shell';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
-import { undrawTheWindow } from './window';
+import { undrawTheWindow } from './composition';
 
 /** A command that the window sent. */
 export interface Sent {

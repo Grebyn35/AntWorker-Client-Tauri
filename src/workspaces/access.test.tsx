@@ -20,8 +20,10 @@ import {
   drawn,
   FAILURES,
   LIST,
+  LIST_READ,
   OTHER_REASONS,
   readOf,
+  WITHOUT,
 } from '../../tests/window/workspace_again';
 import type { Frame } from '../contract';
 import { holdKeptWorkspace } from './kept';
@@ -44,7 +46,7 @@ async function inNone(...next: Reply[]): Promise<StandInShell> {
 }
 
 test('workspaces_017_access_changed_while_a_workspace_is_open_reads_it_again_and_holds_its_role', async () => {
-  const shell = await acmeOpen(workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }));
+  const shell = await acmeOpen(WITHOUT);
 
   await act(() => shell.frame(ACCESS_CHANGED));
 
@@ -69,10 +71,7 @@ test('workspaces_017_each_frame_of_a_change_of_access_while_the_person_is_in_non
     await act(() => shell.frame(frame));
 
     expect(await screen.findByText('open: Side Project')).toBeDefined();
-    expect(shell.requestsOf(LIST)).toEqual([
-      { operation: LIST, query: { limit: 100 } },
-      { operation: LIST, query: { limit: 100 } },
-    ]);
+    expect(shell.requestsOf(LIST)).toEqual([LIST_READ, LIST_READ]);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     undrawAndRemoveStandInShell();
   }
@@ -116,7 +115,7 @@ test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspa
 test('workspaces_017_each_frame_that_comes_while_the_persons_workspaces_are_read_reads_once_that_read_has_ended', async () => {
   for (const frame of WHILE_IN_NONE) {
     const shell = drawn({ kind: 'waits' });
-    await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
+    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
 
     await act(() => shell.frame(frame));
     expect(shell.requestsOf(LIST)).toHaveLength(1);
@@ -143,11 +142,8 @@ test('workspaces_017_membership_created_while_a_read_of_the_persons_workspaces_t
 });
 
 test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_it_again_once_it_opened', async () => {
-  const shell = drawn(
-    { kind: 'waits' },
-    workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }),
-  );
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1));
+  const shell = drawn({ kind: 'waits' }, WITHOUT);
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
 
   await act(() => shell.frame(ACCESS_CHANGED));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));

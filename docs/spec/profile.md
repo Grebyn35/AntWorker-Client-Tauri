@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Account: profile ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the person's own account, which the area reads as the window's frame is drawn, and again where a frame says that it changed, and whose name, email address and picture the window's frame shows.
+Account: profile ([the plan](../plan.md#the-areas)). This spec covers what is built of the area: the person's own account, which the area reads as the window's frame is drawn, and again, while it holds it, where a frame says that it may have changed, and whose name, email address and picture the window's frame shows.
 
 ## Contract
 
@@ -38,7 +38,7 @@ Account: profile ([the plan](../plan.md#the-areas)). This spec covers what is bu
 
 ## Design
 
-**What the area holds** is in `src/profile/account.tsx`: `HeldAccount`, which the window's composition file draws around the window's frame, reads the account as it is drawn, and holds it, or the read's failure, for what it draws, while it is drawn (ARCH-13). It reads the account again where a frame says that it changed, one read at a time, as `user.updated` names the user alone, and a name is personal data, which the frame doesn't carry (ARCH-13). It is drawn while the window shows the window's frame, so a sign-out, a session that ends, and a step that the account comes to owe drop what it holds, and the window's frame drawn next reads it again. The account's picture is at the path of its `avatar_url`, which the composition file gives `navigation`'s account's control with the name, and which the control asks `shell` for (ADR-0057).
+**What the area holds** is in `src/profile/account.tsx`: `HeldAccount`, which the window's composition file draws around the window's frame, reads the account as it is drawn, and holds it, or the read's failure, for what it draws, while it is drawn (ARCH-13). While it holds the account, it reads it again where `user.updated` comes, or `stream.opened` says that the stream's replay was cut short, one read at a time (PROFILE-002, PROFILE-003), as `user.updated` names the user alone, and a name is personal data, which the frame doesn't carry (ARCH-13). It is drawn while the window shows the window's frame, so a sign-out, a session that ends, and a step that the account comes to owe drop what it holds, and the window's frame drawn next reads it again. The account's picture is at the path of its `avatar_url`, which the composition file gives `navigation`'s account's control with the name, and which the control asks `shell` for (ADR-0057).
 
 ## Open design questions
 

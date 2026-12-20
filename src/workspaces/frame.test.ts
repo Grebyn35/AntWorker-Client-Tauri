@@ -3,20 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import {
-  ACME,
-  ACME_LABS,
-  SIDE_PROJECT,
-  streamClosed,
-  workspaceRead,
-  workspacesRead,
-} from '../../tests/window/frame_reads';
+import { ACME, ACME_LABS, SIDE_PROJECT, streamClosed, workspacesRead } from '../../tests/window/frame_reads';
 import { expectAccessible, expectInOrder, focusByKeyboard, toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { answeredOf, BY_ID, kept, MEMBERS } from '../../tests/window/workspace_again';
+import {
+  answeredOf,
+  BY_ID,
+  kept,
+  LIST,
+  LIST_READ,
+  MEMBERS,
+  WITHOUT,
+} from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
@@ -25,6 +26,22 @@ afterEach(removeStandInShell);
 async function sidebar(): Promise<HTMLElement> {
   await screen.findByRole('button', { name: 'Olivia Owner, account menu' });
   return screen.findByRole('complementary', { name: 'Sidebar' });
+}
+
+/**
+ * Fails where the window that the composition file drew, in the element of the ID `app` that
+ * `startTheWindow` makes, or the tooltip that shows, where one does, breaks a rule of the
+ * accessibility check. Each is checked alone: the tooltip stands outside the window, in React
+ * Aria's container of overlays, which no landmark holds, and a check of the body reads that
+ * container against the check's rule `region`, which the check tags as a best practice, and with
+ * no criterion of WCAG.
+ */
+async function expectTheWindowAccessible(): Promise<void> {
+  await expectAccessible(document.getElementById('app') as HTMLElement);
+  const shown = screen.queryByRole('tooltip');
+  if (shown !== null) {
+    await expectAccessible(shown);
+  }
 }
 
 /** Has `shell` answer that the person folded the sidebar on this device. */
@@ -46,6 +63,7 @@ test(
     expect(control.getAttribute('aria-haspopup')).toBe('dialog');
     expect(control.getAttribute('aria-expanded')).toBe('false');
     expect(within(await sidebar()).queryByRole('button', { name: 'No workspace' })).toBeNull();
+    await expectTheWindowAccessible();
   },
 );
 
@@ -54,7 +72,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies('GET /v1/workspaces', workspacesRead());
+    shell.replies(LIST, workspacesRead());
 
     await startTheWindow();
 
@@ -62,6 +80,7 @@ test(
     expect(within(control).getByText('No workspace')).toBeDefined();
     expect(control.dataset.placeholder).toBe('true');
     expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+    await expectTheWindowAccessible();
   },
 );
 
@@ -73,17 +92,19 @@ test('workspaces_002_on_the_rail_the_control_shows_the_name_in_a_tooltip', IMPOR
 
   await focusByKeyboard(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
   await waitFor(() => expect(tooltip()).toBe('Acme'));
+  await expectTheWindowAccessible();
 });
 
 test('workspaces_002_on_the_rail_the_placeholder_shows_no_workspace_in_a_tooltip', IMPORT_BOUND, async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   folded(shell);
-  shell.replies('GET /v1/workspaces', workspacesRead());
+  shell.replies(LIST, workspacesRead());
 
   await startTheWindow();
 
   await focusByKeyboard(within(await sidebar()).getByRole('button', { name: 'No workspace' }));
   await waitFor(() => expect(tooltip()).toBe('No workspace'));
+  await expectTheWindowAccessible();
 });
 
 test('workspaces_002_off_the_rail_the_control_shows_no_tooltip', IMPORT_BOUND, async () => {
@@ -100,7 +121,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies('GET /v1/workspaces', workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+    shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
 
     await startTheWindow();
     await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
@@ -118,7 +139,7 @@ test(
 
 test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', IMPORT_BOUND, async () => {
   const shell = shellOfTheWindow(read(), signedIn);
-  shell.replies('GET /v1/workspaces', workspacesRead());
+  shell.replies(LIST, workspacesRead());
 
   await startTheWindow();
   await sidebar();
@@ -149,7 +170,7 @@ async function acmeWentInTheWindowFrame(shell: StandInShell, next: WorkspaceItem
   await startTheWindow();
   await sidebar();
   shell.replies(BY_ID, GONE);
-  shell.replies('GET /v1/workspaces', workspacesRead(...next));
+  shell.replies(LIST, workspacesRead(...next));
   await act(() => shell.frame(streamClosed('access_changed')));
 }
 
@@ -197,8 +218,8 @@ test(
         .send({ operation: MEMBERS, path: { workspace_id: ACME.id } })
         .catch((failure: unknown) => failure);
     shell.replies(MEMBERS, DENIED);
-    shell.replies(BY_ID, workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] }), GONE);
-    shell.replies('GET /v1/workspaces', workspacesRead(SIDE_PROJECT));
+    shell.replies(BY_ID, WITHOUT, GONE);
+    shell.replies(LIST, workspacesRead(SIDE_PROJECT));
 
     expect(await act(sendMembers)).toEqual(answeredOf(DENIED));
     shell.replies(MEMBERS, GONE);
@@ -213,16 +234,14 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
     shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: SIDE_PROJECT.id }));
-    shell.replies('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT));
+    shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
 
     await startTheWindow();
 
     expect(
       await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
     ).toBeDefined();
-    expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
-      { operation: 'GET /v1/workspaces', query: { limit: 100 } },
-    ]);
+    expect(shell.requestsOf(LIST)).toEqual([LIST_READ]);
     expect(kept(shell)).toEqual([]);
   },
 );
@@ -233,7 +252,7 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
     shell.refuse('plugin:shell|chosen');
-    shell.replies('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT));
+    shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
 
     await startTheWindow();
 
@@ -248,7 +267,7 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
     shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
-    shell.replies('GET /v1/workspaces', workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+    shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
     await startTheWindow();
     await userEvent.click(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' }));
     const switcher = await screen.findByRole('dialog', { name: 'Switch workspace' });

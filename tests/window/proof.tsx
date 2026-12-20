@@ -1,28 +1,22 @@
-// What the window tests of Confirm it's you share, of which the shell's tests of the bridge's ask
-// for a proof take the request, its refusal and its answer: the request of an area's control that
-// the API refuses for a fresh proof, the answers of the proof that they give, a control that holds
-// focus as the dialog opens, the dialog's fields, buttons and lines, and the dialog shown on a
-// signed-in window, with or without the field of a code.
+// What the window tests of Confirm it's you share: the request of an area's control that the API
+// refuses for a fresh proof, with that refusal and the request's answer, which this file gives from
+// `answers.ts`, where the shell's tests of the bridge's ask for a proof take them, the answers of the
+// proof that they give, a control that holds focus as the dialog opens, the dialog's fields, buttons
+// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, onTestFinished } from 'vitest';
 import { send } from '../../src/shell';
+import { ENDED, OTHERS, PROOF } from './answers';
 import type { Reply } from './shell';
 import { PASSWORD, refusal, signedInShown } from './sign_in';
 import { aSession } from './start';
 
-/** The operation of an area's control, for which the copy documents `request.reauthentication_required`. */
-export const OTHERS = 'DELETE /v1/users/me/sessions/others';
+export { ENDED, OTHERS, PROOF } from './answers';
 
 /** The operation of the proof. */
 export const PROVE = 'POST /v1/users/me/sessions/current/reauthenticate';
-
-/** The refusal that asks for a fresh proof. */
-export const PROOF = refusal(403, 'request.reauthentication_required');
-
-/** The answer of 204 to {@link OTHERS}. */
-export const ENDED = { kind: 'success', status: 204, body: null } as const;
 
 /** The user whom the session that the proof answers signs in, which no other answer names. */
 export const PROVED_USER = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';

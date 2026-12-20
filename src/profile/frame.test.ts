@@ -2,7 +2,7 @@ import { waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { accountRead, accountReadWith, THE_ACCOUNT, userUpdated } from '../../tests/window/frame_reads';
-import { AVATAR_PATH, picturesOfPaths } from '../../tests/window/pictures';
+import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import { removeStandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -15,8 +15,7 @@ const NEW_AVATAR_PATH = '/v1/public/avatars/2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d
 
 /** The address of the picture that the account's control shows, once the window's frame shows. */
 async function pictureShown(): Promise<string | null | undefined> {
-  const control = await accountControlShown();
-  return control.querySelector('img')?.getAttribute('src');
+  return pictureShownIn(await accountControlShown());
 }
 
 test(

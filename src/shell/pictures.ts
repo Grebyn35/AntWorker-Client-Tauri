@@ -22,7 +22,7 @@ import { write } from './logger';
 const KEPT_BYTES = 20 * 1024 * 1024;
 
 /** The most reads of pictures that the window asks the shell for at once. */
-export const READS_AT_ONCE = 6;
+const READS_AT_ONCE = 6;
 
 /** A picture that the window holds. */
 interface Held {
@@ -210,7 +210,7 @@ const Holder = createContext<Pictures | null>(null);
 /**
  * Holds, for what it draws, the pictures that its parts show (SHELL-088, SHELL-089), and drops
  * them, with their addresses, as it goes. The window's composition file draws it around the
- * window's frame, so that the pictures go with the frame, as at a sign-out (SHELL-091).
+ * window's frame, so that the pictures go with it, as at a sign-out (SHELL-091).
  */
 export function HeldPictures({ children }: { readonly children: ReactNode }) {
   const [pictures] = useState(() => new Pictures());

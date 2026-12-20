@@ -38,12 +38,12 @@ export interface SwitcherProps {
 
 /**
  * The tile of a workspace's row, the components' tile of a workspace, as the workspace's control
- * shows it, at the size of a row's: the picture of `picture`, the workspace's `picture_url`, once
- * the window holds it (SHELL-088), and its name's first letter, in capitals, until then and where it
- * has none.
+ * shows it, at the size of a row's: the picture of `picture_url`, the workspace's field of that
+ * name in the contract, once the window holds it (SHELL-088), and its name's first letter, in
+ * capitals, until then and where it has none.
  */
-function Tile({ name, picture }: { readonly name: string; readonly picture: string | undefined }) {
-  const shown = usePicture(picture);
+function Tile({ name, picture_url }: { readonly name: string; readonly picture_url: string | undefined }) {
+  const shown = usePicture(picture_url);
   return (
     <span aria-hidden={true} className="sidebar__tile size-6">
       {shown === undefined ? name.trim().charAt(0).toUpperCase() : <img src={shown} alt="" />}
@@ -88,7 +88,7 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
     >
       {rows.map((row) => (
         <ListBox.Item key={row.id} id={row.id} textValue={row.name} className="h-10 gap-2 px-2">
-          <Tile name={row.name} picture={row.picture_url} />
+          <Tile name={row.name} picture_url={row.picture_url} />
           <span className="type-label-strong min-w-0 flex-1 truncate">{row.name}</span>
           <ListBox.ItemIndicator />
         </ListBox.Item>
@@ -138,9 +138,10 @@ function Foot({ list }: { readonly list: List }) {
 
 /**
  * What the switcher's dialog holds: the search field, whose focus it starts with, the label
- * `Workspaces`, with `Searching` while a search is read, and the list's place, with its foot. It
- * reads the list's first page as it is drawn, each time the switcher opens (WORKSPACES-004), and
- * again where a frame may have changed the person's workspaces (WORKSPACES-019).
+ * `Workspaces`, with `Searching` while `List.searching` is true, and the list's place, with its
+ * foot. It reads the list's first page as it is drawn, each time the switcher opens
+ * (WORKSPACES-004), and again where a frame may have changed the person's workspaces
+ * (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
   const list = useList();

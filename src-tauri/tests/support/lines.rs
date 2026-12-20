@@ -15,6 +15,19 @@ pub fn lines_so_far(started: &Started, event: &str) -> Vec<Value> {
     lines.filter(|line| line["event"] == event).collect()
 }
 
+/// The place among `lines` of the first line of `event` whose `field` is `value`, so that a test
+/// reads which of two lines the shell gave its log first.
+///
+/// # Panics
+///
+/// Panics where `lines` holds no such line.
+pub fn place_of(lines: &[Value], event: &str, field: &str, value: &str) -> usize {
+    lines
+        .iter()
+        .position(|line| line["event"] == event && line[field] == value)
+        .unwrap_or_else(|| panic!("no line {event} whose {field} is {value}"))
+}
+
 /// The lines that the log of `started` holds once the line [`MARK`] that this gives it is written.
 /// The log writes its lines in the order in which it was given them, so they hold each line that
 /// the shell gave it before this call.

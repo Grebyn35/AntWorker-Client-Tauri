@@ -144,7 +144,7 @@ impl DeviceTokens {
     }
 
     /// Reads the device tokens that the store held at the app's start, once, before the first
-    /// request takes one (SHELL-043). Where the store fails, or holds what is in no form that
+    /// request that the sender sends (SHELL-043). Where the store fails, or holds what is in no form that
     /// [`DeviceTokens::write`] writes, the log says so (SHELL-032), and the sender keeps none.
     pub async fn read(&self, device: &Arc<dyn Device>, log: &Arc<Log>) {
         self.read

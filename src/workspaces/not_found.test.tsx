@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
-import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/frame_reads';
 import {
   acmeOpen,
@@ -13,10 +13,14 @@ import {
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
+  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
+  expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
   expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk,
+  expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain,
+  expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
   LIST,
   MEMBERS,
   members,
@@ -80,35 +84,15 @@ test('workspaces_020_where_the_read_fails_in_another_way_the_refusal_comes_back'
 });
 
 test('workspaces_020_the_open_workspace_is_the_one_that_the_request_names_whatever_the_case_of_the_ids_letters', async () => {
-  const shell = await acmeOpen(GONE);
-  shell.replies(MEMBERS, GONE);
-  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
-
-  const ended = await act(() => members(ACME.id.toUpperCase()));
-
-  expect(ended).toEqual(ANSWERED);
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
+  await expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters(GONE);
 });
 
 test('workspaces_020_a_refusal_in_another_workspace_than_the_open_one_reads_nothing_and_comes_back', async () => {
-  const shell = await acmeOpen(GONE);
-  shell.replies(MEMBERS, GONE);
-
-  const ended = await act(() => members(SIDE_PROJECT.id));
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toEqual([]);
+  await expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack(GONE);
 });
 
 test('workspaces_020_where_the_area_isnt_drawn_the_refusal_comes_back_and_nothing_is_read', async () => {
-  const shell = await acmeOpen(GONE);
-  shell.replies(MEMBERS, GONE);
-  undraw();
-
-  const ended = await members();
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toEqual([]);
+  await expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn(GONE);
 });
 
 test('workspaces_020_an_ask_while_a_read_is_under_way_waits_for_the_read_that_begins_after_it', async () => {
@@ -145,6 +129,10 @@ test('workspaces_020_where_the_area_stops_being_drawn_while_the_persons_workspac
   await expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent(GONE);
 });
 
+test('workspaces_020_where_the_area_stops_being_drawn_before_a_read_begins_after_the_ask_the_refusal_comes_back', async () => {
+  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk(GONE);
+});
+
 test('workspaces_018_where_the_read_under_way_as_the_bridge_asks_of_not_found_is_refused_so_the_request_ends_as_answered_once_what_opened_shows', async () => {
   await expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent(GONE);
 });
@@ -154,7 +142,7 @@ test('workspaces_018_where_the_read_that_an_answer_to_not_found_waits_for_is_ref
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_read_again_that_an_answer_to_not_found_waits_for_is_under_way_the_refusal_comes_back_once_it_ends', async () => {
-  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(GONE, GONE);
+  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(GONE);
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_persons_workspaces_are_read_after_the_workspace_that_an_answer_to_not_found_asks_of_went_the_refusal_comes_back_once_that_read_ends', async () => {

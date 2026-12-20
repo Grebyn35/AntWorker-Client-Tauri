@@ -187,7 +187,7 @@ impl Session {
     }
 
     /// Reads the tokens that the store held at the app's start, once, before the first request
-    /// takes the tokens (SHELL-030). Where the store fails, or holds what is no object of the
+    /// that the sender sends (SHELL-030). Where the store fails, or holds what is no object of the
     /// two tokens' texts, the log says so (SHELL-032), and the sender keeps no tokens.
     pub async fn read(&self, device: &Arc<dyn Device>, log: &Arc<Log>) {
         self.read

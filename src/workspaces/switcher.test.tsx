@@ -22,10 +22,11 @@ import {
   openSwitcher,
   row,
   rowsShown,
+  searchOf,
   shellReplying,
   switcherOfTwo,
 } from '../../tests/window/switcher';
-import { FAILURES } from '../../tests/window/workspace_again';
+import { FAILURES, LIST } from '../../tests/window/workspace_again';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -41,7 +42,7 @@ test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_
   const label = within(switcher).getByText('Workspaces').parentElement as Element;
   expectRightUnder(label, field().closest('.search-field') as Element);
   expectRightUnder(screen.getByRole('listbox', { name: 'Workspaces' }), label);
-  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE]);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]);
   expect(control().getAttribute('aria-expanded')).toBe('true');
   await expectAccessible(switcher);
 });
@@ -109,7 +110,7 @@ test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_sea
 
   expect(field().value).toBe('');
   expect(await rowsShown(1)).toEqual(['Side Project']);
-  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(FIRST_PAGE);
 });
 
 test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_one_with_words_empties_it', async () => {
@@ -121,7 +122,7 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
 
   expect(field().value).toBe('');
   expect(screen.getByRole('dialog', { name: 'Switch workspace' })).toBeDefined();
-  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(FIRST_PAGE);
   await rowsShown(2);
 
   await userEvent.keyboard('{Escape}');
@@ -163,7 +164,7 @@ test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_
 
   await focusComesBack();
   expect(opened).toEqual([]);
-  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1);
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
 });
 
 test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand_in_the_lists_place', async () => {
@@ -183,7 +184,7 @@ test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand
   }
   expect(screen.queryByRole('listbox')).toBeNull();
   await expectAccessible(switcher);
-  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
   await rowsShown(1);
   expectNoBars(switcher);
 });
@@ -201,9 +202,9 @@ test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads
 
     expect(barsOf(switcher).children).toHaveLength(3);
     expect(within(switcher).queryByText("Couldn't load your workspaces")).toBeNull();
-    await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME)));
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
     expect(await rowsShown(1)).toEqual(['Acme']);
-    expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE, FIRST_PAGE]);
+    expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, FIRST_PAGE]);
     undrawAndRemoveStandInShell();
   }
 });
@@ -223,10 +224,7 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
   await userEvent.click(within(switcher).getByRole('button', { name: 'Try again' }));
 
   expect(await rowsShown(1)).toEqual(['Side Project']);
-  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual({
-    operation: 'GET /v1/workspaces',
-    query: { limit: 50, search: 'S' },
-  });
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(searchOf('S'));
 });
 
 /**
@@ -254,10 +252,9 @@ test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_read
 
   await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
 
-  const typed = { operation: 'GET /v1/workspaces', query: { limit: 50, search: 'S' } };
-  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE, typed]);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
   moveClock(300);
-  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE, typed]);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
   vi.useRealTimers();
 });
 
@@ -291,7 +288,7 @@ test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_cle
   expect(field().value).toBe('');
   expect(document.activeElement).toBe(field());
   expect(await rowsShown(1)).toEqual(['Acme']);
-  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(FIRST_PAGE);
 });
 
 test('workspaces_010_the_words_that_it_says_are_those_of_the_search_that_the_read_was_sent_with', async () => {

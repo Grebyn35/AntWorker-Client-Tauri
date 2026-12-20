@@ -2,7 +2,7 @@ import { waitFor, within } from '@testing-library/dom';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { AVATAR_PATH, pictureBytes } from '../../tests/window/pictures';
+import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import {
   accountControl,
   startWindowFrameTest,
@@ -18,7 +18,7 @@ test('navigation_019_the_accounts_control_shows_the_picture_of_the_path_that_it_
   shell.answer('picture', () => pictureBytes('Olivia'));
   const { root } = draw(windowFrameOf({ avatar_url: AVATAR_PATH }));
 
-  await waitFor(() => expect(accountControl().querySelector('img')?.getAttribute('src')).toMatch(/^blob:/));
+  await waitFor(() => expect(pictureShownIn(accountControl())).toMatch(/^blob:/));
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
   expect(accountControl().textContent).not.toContain('OO');
@@ -33,7 +33,7 @@ test('navigation_019_the_accounts_control_shows_the_initials_where_the_window_co
   await settled();
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
-  expect(accountControl().querySelector('img')).toBeNull();
+  expect(pictureShownIn(accountControl())).toBeUndefined();
   expect(within(accountControl()).getByText('OO')).toBeDefined();
 });
 
@@ -43,11 +43,11 @@ test('navigation_019_the_accounts_control_shows_the_initials_while_the_picture_i
   const { redraw } = draw(windowFrameOf({ avatar_url: AVATAR_PATH }));
   await settled();
 
-  expect(accountControl().querySelector('img')).toBeNull();
+  expect(pictureShownIn(accountControl())).toBeUndefined();
   expect(within(accountControl()).getByText('OO')).toBeDefined();
   redraw(windowFrameOf());
   await settled();
-  expect(accountControl().querySelector('img')).toBeNull();
+  expect(pictureShownIn(accountControl())).toBeUndefined();
   expect(within(accountControl()).getByText('OO')).toBeDefined();
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
 });

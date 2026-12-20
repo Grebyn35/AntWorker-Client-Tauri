@@ -18,6 +18,7 @@ import { REFUSED } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import {
   accountControl,
+  expectWorking,
   openAccountMenu,
   startWindowFrameTest,
   THE_PAGES,
@@ -38,15 +39,6 @@ afterEach(undrawAndRemoveStandInShell);
  */
 async function focusComesBack(): Promise<void> {
   await waitFor(() => expect(document.activeElement).toBe(accountControl()));
-}
-
-/**
- * Fails unless `button` shows the spinner and takes no press, where `working`, and shows none and
- * takes a press otherwise.
- */
-function expectWorking(button: HTMLElement, working: boolean): void {
-  expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
-  expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
 }
 
 test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_theme_sign_out_and_the_version', async () => {

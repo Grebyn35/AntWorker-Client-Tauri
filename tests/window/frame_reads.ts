@@ -1,12 +1,16 @@
 // What the window tests of the window's frame that the composition file draws share (TEST-07): the
-// account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, the
-// frames that say that either changed, or that the person's access did, a stand-in for the shell
-// that answers those reads, and the window's frame's areas drawn where they take frames.
+// account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, with
+// the other workspaces of `workspaces.ts`, the frames that say that either changed, or that the
+// person's access did, a stand-in for the shell that answers those reads, and the window's frame's
+// areas drawn where they take frames.
 
 import type { ReactNode } from 'react';
 import type { CloseReason, Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
 import type { Reply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
+import { ACME } from './workspaces';
+
+export { ACME, ACME_LABS, SIDE_PROJECT } from './workspaces';
 
 /** A reply of the stand-in that is a success. */
 type Success = Extract<Reply, { kind: 'success' }>;
@@ -17,33 +21,6 @@ export const THE_ACCOUNT: Profile = {
   email: 'owner@example.com',
   name: 'Olivia Owner',
   email_verified: true,
-};
-
-/** The workspace Acme, which its owner joined, as the copy of the contract documents an item of `GET /v1/workspaces`. */
-export const ACME: WorkspaceItem = {
-  id: '7c6b5a49-3827-4f16-8e5d-4c3b2a190807',
-  name: 'Acme',
-  role: 'owner',
-  permissions: ['workspace.read', 'members.read'],
-  joined_at: '2026-12-11T10:00:00Z',
-};
-
-/** The workspace Side Project, which its owner joined before Acme. */
-export const SIDE_PROJECT: WorkspaceItem = {
-  ...ACME,
-  id: '1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9',
-  name: 'Side Project',
-  joined_at: '2026-11-01T10:00:00Z',
-};
-
-/** The workspace acme labs, of a name in small letters, which its owner joined before Side Project. */
-export const ACME_LABS: WorkspaceItem = {
-  ...ACME,
-  id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d',
-  name: 'acme labs',
-  role: 'member',
-  permissions: ['workspace.read'],
-  joined_at: '2026-10-01T10:00:00Z',
 };
 
 /** The answer of 200 to `GET /v1/users/me` with {@link THE_ACCOUNT}, with `changed` in its place. */

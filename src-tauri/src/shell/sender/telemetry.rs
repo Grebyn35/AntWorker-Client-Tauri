@@ -59,7 +59,7 @@ impl Sender {
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
     ) -> Result<(), SendFailure> {
-        self.session.read(device, log).await;
+        self.read_secrets(device, log).await;
         let sent = Sent {
             operation,
             body: Body::Batch(&batch, stamp),

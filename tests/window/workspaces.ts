@@ -1,0 +1,33 @@
+// The workspaces that the window tests name, as the copy of the contract documents an item of
+// `GET /v1/workspaces`: Acme, Side Project and acme labs, which `frame_reads.ts` gives too. This
+// file imports no area's code, so that support that names a workspace, such as `answers.ts`,
+// reaches none through it.
+
+import type { WorkspaceItem } from '../../src/contract';
+
+/** The workspace Acme, which its owner joined, as the copy of the contract documents an item of `GET /v1/workspaces`. */
+export const ACME: WorkspaceItem = {
+  id: '7c6b5a49-3827-4f16-8e5d-4c3b2a190807',
+  name: 'Acme',
+  role: 'owner',
+  permissions: ['workspace.read', 'members.read'],
+  joined_at: '2026-12-11T10:00:00Z',
+};
+
+/** The workspace Side Project, which its owner joined before Acme. */
+export const SIDE_PROJECT: WorkspaceItem = {
+  ...ACME,
+  id: '1f2e3d4c-5b6a-4978-8695-a4b3c2d1e0f9',
+  name: 'Side Project',
+  joined_at: '2026-11-01T10:00:00Z',
+};
+
+/** The workspace acme labs, of a name in small letters, which its owner joined before Side Project. */
+export const ACME_LABS: WorkspaceItem = {
+  ...ACME,
+  id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d',
+  name: 'acme labs',
+  role: 'member',
+  permissions: ['workspace.read'],
+  joined_at: '2026-10-01T10:00:00Z',
+};

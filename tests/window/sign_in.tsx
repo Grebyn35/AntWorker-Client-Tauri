@@ -37,6 +37,8 @@ import {
 } from './start';
 import { startTheWindow } from './window';
 
+export { SIGN_OUT } from './answers';
+
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
 // composition file has it (SIGN_IN-032).
 answerWith({ reauthentication: proveWhoYouAre });
@@ -93,13 +95,12 @@ export const REFERENCE = TRACE_ID.slice(0, 6);
 export const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
 
 /**
- * The link `Sign out` of Verify your email, Set up authenticator and Accept terms, and the
- * operation that it sends.
+ * The link `Sign out` of Verify your email, Set up authenticator and Accept terms, which sends
+ * `SIGN_OUT` of `answers.ts`, which this file gives too.
  */
 export const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
-export const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
-/** The answer of 204 to {@link SIGN_OUT}. */
+/** The answer of 204 to `SIGN_OUT`. */
 export const signOutAnswered: Extract<Reply, { kind: 'success' }> = {
   kind: 'success',
   status: 204,

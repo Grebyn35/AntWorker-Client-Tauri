@@ -50,7 +50,8 @@ impl Success for Opened {
 impl Sender {
     /// Opens the stream through `device`, with `last_id` as its `Last-Event-ID` where it is
     /// given, through the tries and the answers of any request (SHELL-036, SHELL-044), once the
-    /// sender has read the store of secrets (SHELL-030). Its answer reads as [`opened`] says.
+    /// sender has read the store of secrets (SHELL-030, SHELL-043). Its answer reads as [`opened`]
+    /// says.
     ///
     /// # Errors
     ///
@@ -64,7 +65,7 @@ impl Sender {
         let Some(operation) = OPERATIONS.iter().find(|operation| operation.name == OPEN) else {
             return Err(SendFailure::Undocumented);
         };
-        self.session.read(device, log).await;
+        self.read_secrets(device, log).await;
         let parts = last_id.map_or_else(|| json!({}), |id| json!({ "last_event_id": id }));
         let sent = Sent {
             operation,

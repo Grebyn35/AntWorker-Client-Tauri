@@ -1,9 +1,10 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
-// picture, drawn in the pictures that the window holds, how a test reads what each shows, and a
-// promise that the test settles.
+// picture, drawn in the pictures that the window holds, how a test reads what each shows, and waits
+// until one shows a picture, and a promise that the test settles.
 
-import { screen } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
+import { expect } from 'vitest';
 import { HeldPictures, usePicture } from '../../src/shell';
 import { type Drawn, draw } from './draw';
 
@@ -23,6 +24,12 @@ export function ShowsElsewhere({ name, path }: { readonly name: string; readonly
 export function shownBy(name: string): string {
   const text = screen.getByText(new RegExp(`^${name}: `)).textContent ?? '';
   return text.slice(name.length + 2);
+}
+
+/** Waits until the part `name` shows a picture, and gives its address ({@link shownBy}). */
+export async function pictureOf(name: string): Promise<string> {
+  await waitFor(() => expect(shownBy(name)).not.toBe('none'));
+  return shownBy(name);
 }
 
 /**

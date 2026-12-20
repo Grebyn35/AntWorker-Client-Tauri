@@ -173,23 +173,24 @@ test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_i
   await expectAccessible(root);
 });
 
-test('navigation_012_enter_on_restart_asks_for_the_restart', async () => {
+/** Presses `key` on `Restart` of the line of an update that is ready, from the keyboard, and gives the stand-in. */
+async function restartKey(key: string): Promise<StandInShell> {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   draw(windowFrame());
   await tabTo(await restartButton());
+  await userEvent.keyboard(key);
+  return shell;
+}
 
-  await userEvent.keyboard('{Enter}');
+test('navigation_012_enter_on_restart_asks_for_the_restart', async () => {
+  const shell = await restartKey('{Enter}');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
   expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
 test('navigation_012_space_on_restart_asks_for_the_restart', async () => {
-  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  draw(windowFrame());
-  await tabTo(await restartButton());
-
-  await userEvent.keyboard(' ');
+  const shell = await restartKey(' ');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
   expect(heardOf('update').textContent).toBe('Restarting to update');

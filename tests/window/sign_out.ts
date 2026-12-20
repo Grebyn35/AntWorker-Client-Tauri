@@ -1,7 +1,7 @@
 // What the window tests of the sign-out share, of Verify your email, Set up authenticator and
 // Accept terms, and of the window's frame's account menu: the answers of the sign-out after which
-// the window holds no session, and its failures, with the lines of their toasts and what a test
-// reads after each.
+// the window holds no session, and its failures, with the words that their toasts show and what a
+// test reads after each.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -64,34 +64,43 @@ export async function expectSignOutShowsSignInWithNoLine(
 /** The line of the toast of a failure of the sign-out that changed nothing, which quotes {@link REFERENCE}. */
 export const NOTHING_CHANGED = `Nothing was changed. Try again, or quote reference ${REFERENCE}.`;
 
-/** A failure of the sign-out that a test gives, with the line of its toast. */
+/**
+ * A failure of the sign-out that a test gives, with words that its toast shows: the line of the
+ * toast of a refusal (SHELL-059, SHELL-064), or the title of the toast of no answer (SHELL-060).
+ */
 type Failure = readonly [Reply, string];
 
-/** The sign-out's refusal of 500, with the line of its toast. */
+/** The sign-out's refusal of 500, with the line of its toast (SHELL-059). */
 export const REFUSED_WITH_500: Failure = [refusal(500, 'request.internal_error'), NOTHING_CHANGED];
 
-/** No answer to the sign-out, with the line of its toast. */
+/**
+ * The sign-out's refusal of `request.rate_limited` with a `Retry-After` of 720 seconds, with the
+ * line of its toast (SHELL-064), whose words the window's frame shows under its `Sign out` in the
+ * toast's place (NAVIGATION-008).
+ */
+export const TOO_MANY_TRIES: Failure = [
+  refusal(429, 'request.rate_limited', { retry_after: 720 }),
+  'Too many tries. You can try again in 12 minutes.',
+];
+
+/** No answer to the sign-out, with the title of its toast, `No connection` (SHELL-060). */
 export const NO_ANSWER: Failure = [{ kind: 'no_answer' }, 'No connection'];
 
 /**
  * The failures of the sign-out that {@link expectSignOutFails} gives where it is given none, in
- * their order, each with the line of its toast: {@link REFUSED_WITH_500}, a refusal of
- * `request.rate_limited` with a `Retry-After` of 720 seconds, and {@link NO_ANSWER}.
+ * their order, each with words that its toast shows: {@link REFUSED_WITH_500},
+ * {@link TOO_MANY_TRIES} and {@link NO_ANSWER}.
  */
-const FAILURES: readonly Failure[] = [
-  REFUSED_WITH_500,
-  [
-    refusal(429, 'request.rate_limited', { retry_after: 720 }),
-    'Too many tries. You can try again in 12 minutes.',
-  ],
-  NO_ANSWER,
-];
+const FAILURES: readonly Failure[] = [REFUSED_WITH_500, TOO_MANY_TRIES, NO_ANSWER];
 
 /** What a test of the sign-out gives {@link expectSignOutFails}, where it gives it. */
 export interface SignOutFails {
   /** What gives the `Sign out` that the test presses: the screen's link where none is given. */
   readonly press?: SignOutControl;
-  /** The failures, in their order, each with the line of its toast: {@link FAILURES} where none are given. */
+  /**
+   * The failures, in their order, each with words that its toast shows: {@link FAILURES} where none
+   * are given.
+   */
   readonly failures?: readonly Failure[];
   /** How many of their toasts have the title `Couldn't sign out`: 2 where none is given, those of {@link FAILURES}' refusals. */
   readonly titled?: number;
@@ -99,9 +108,10 @@ export interface SignOutFails {
 
 /**
  * Gives the sign-out `failures`, one at each press of the `Sign out` that `press` gives, and fails
- * unless each shows the line of its toast and that `Sign out` then takes a press again, `titled` of
- * the toasts have the title `Couldn't sign out`, the screen sent a sign-out for each failure, and,
- * where `heading` isn't `null`, the screen whose heading it is stays (SIGN_IN-022, SIGN_IN-056).
+ * unless each shows a toast with the words that the failure holds and that `Sign out` then takes a
+ * press again, `titled` of the toasts have the title `Couldn't sign out`, the screen sent a sign-out
+ * for each failure, and, where `heading` isn't `null`, the screen whose heading it is stays
+ * (SIGN_IN-022, SIGN_IN-056).
  */
 export async function expectSignOutFails(
   shell: StandInShell,
@@ -110,9 +120,9 @@ export async function expectSignOutFails(
 ): Promise<void> {
   shell.replies(SIGN_OUT, ...failures.map(([reply]) => reply));
 
-  for (const [, line] of failures) {
+  for (const [, words] of failures) {
     await userEvent.click(await press());
-    expect(await within(await screen.findByRole('region')).findByText(line)).toBeDefined();
+    expect(await within(await screen.findByRole('region')).findByText(words)).toBeDefined();
     await waitFor(async () => expect((await press()).getAttribute('aria-disabled')).toBeNull());
   }
 

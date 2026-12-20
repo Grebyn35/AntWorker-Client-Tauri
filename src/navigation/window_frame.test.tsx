@@ -102,24 +102,26 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
   await expectAccessible(root);
 });
 
-test('navigation_003_a_place_that_is_given_no_page_shows_no_section', () => {
+test('navigation_003_a_place_that_is_given_no_page_shows_no_section', async () => {
   windowFrameShell();
-  draw(windowFrame());
+  const { root } = draw(windowFrame());
 
   expect(entriesOf('This workspace')).toEqual(['Members', 'Files']);
   expect(screen.queryByRole('navigation', { name: "The fork's own pages" })).toBeNull();
   expect(screen.queryByRole('navigation', { name: 'Every workspace' })).toBeNull();
+  await expectAccessible(root);
 
-  draw(windowFrame(pagesWith({ workspace: [], everyWorkspace: [ALL_WORKSPACES] })));
+  const again = draw(windowFrame(pagesWith({ workspace: [], everyWorkspace: [ALL_WORKSPACES] })));
 
   expect(screen.queryByRole('navigation', { name: 'This workspace' })).toBeNull();
   expect(entriesOf('Every workspace')).toEqual(['All workspaces']);
+  await expectAccessible(again.root);
 });
 
-test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control_which_then_shows_no_three_dots', () => {
+test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control_which_then_shows_no_three_dots', async () => {
   windowFrameShell();
   for (const given of [true, false]) {
-    draw(
+    const { root } = draw(
       windowFrame(pagesWith(), given ? <Sidebar.Action icon="Bell" aria-label="Notifications" /> : undefined),
     );
 
@@ -131,6 +133,7 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
       expect(account.parentElement).toBe(bell.parentElement);
     }
     expect(account.querySelector('.sidebar__chevron') !== null).toBe(!given);
+    await expectAccessible(root);
   }
 });
 
@@ -235,11 +238,12 @@ test('navigation_004_while_the_sidebar_holds_no_page_the_column_shows_the_page_g
   expect(openTitle()).toBe('Members');
 });
 
-test('navigation_004_where_the_sidebar_holds_no_page_and_is_given_none_in_its_place_the_column_is_empty', () => {
+test('navigation_004_where_the_sidebar_holds_no_page_and_is_given_none_in_its_place_the_column_is_empty', async () => {
   windowFrameShell();
-  draw(windowFrameOf({ pages: pagesWith({ workspace: [] }) }));
+  const { root } = draw(windowFrameOf({ pages: pagesWith({ workspace: [] }) }));
 
   expect(screen.getByRole('main').textContent).toBe('');
+  await expectAccessible(root);
 });
 
 test('navigation_009_back_shows_the_page_that_was_open_before_account_where_it_is_given_then', async () => {

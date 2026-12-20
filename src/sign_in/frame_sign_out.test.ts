@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { refusal, SIGN_OUT } from '../../tests/window/sign_in';
 import {
@@ -9,10 +10,16 @@ import {
   NO_ANSWER,
   NOTHING_CHANGED,
   REFUSED_WITH_500,
+  TOO_MANY_TRIES,
 } from '../../tests/window/sign_out';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { accountControlShown, accountMenuOf, openAccountMenu } from '../../tests/window/window_frame';
+import {
+  accountControlShown,
+  accountMenuOf,
+  expectWorking,
+  openAccountMenu,
+} from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -42,6 +49,25 @@ test(
 );
 
 test(
+  'sign_in_056_the_sign_out_of_the_account_menu_ends_once_its_request_has_ended',
+  IMPORT_BOUND,
+  async () => {
+    const { shell } = await windowFrameShown();
+    shell.replies(SIGN_OUT, { kind: 'waits' });
+
+    await userEvent.click(await menuSignOut());
+    await waitFor(() => expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1));
+    await settled();
+
+    expectWorking(await menuSignOut(), true);
+    shell.answerWaiting(SIGN_OUT, refusal(500, 'request.internal_error'));
+    expect(await within(await screen.findByRole('region')).findByText(NOTHING_CHANGED)).toBeDefined();
+    await waitFor(async () => expectWorking(await menuSignOut(), false));
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  },
+);
+
+test(
   'sign_in_056_a_sign_out_of_the_account_menu_that_fails_shows_its_toast_and_the_window_s_frame_stays',
   IMPORT_BOUND,
   async () => {
@@ -64,16 +90,14 @@ test(
   IMPORT_BOUND,
   async () => {
     const { shell } = await windowFrameShown();
-    shell.replies(SIGN_OUT, refusal(429, 'request.rate_limited'));
 
-    await userEvent.click(await menuSignOut());
+    await expectSignOutFails(shell, null, {
+      press: menuSignOut,
+      failures: [[refusal(429, 'request.rate_limited'), NOTHING_CHANGED]],
+      titled: 1,
+    });
 
-    const toasts = await screen.findByRole('region');
-    expect(await within(toasts).findByText("Couldn't sign out")).toBeDefined();
-    expect(within(toasts).getByText(NOTHING_CHANGED)).toBeDefined();
     expect(screen.queryByText(/^Too many tries/)).toBeNull();
-    await waitFor(async () => expect((await menuSignOut()).getAttribute('aria-disabled')).toBeNull());
-    expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
   },
 );
@@ -83,11 +107,12 @@ test(
   IMPORT_BOUND,
   async () => {
     const { shell } = await windowFrameShown();
-    shell.replies(SIGN_OUT, refusal(429, 'request.rate_limited', { retry_after: 720 }));
+    const [tooManyTries, words] = TOO_MANY_TRIES;
+    shell.replies(SIGN_OUT, tooManyTries);
 
     await userEvent.click(await menuSignOut());
 
-    expect(await screen.findByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
+    expect(await screen.findByText(words)).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByText("Couldn't sign out")).toBeNull();
     expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);

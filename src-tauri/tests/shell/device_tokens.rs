@@ -5,12 +5,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    PROVIDER, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, register, session_with,
-    sign_in, started, wait_for,
+    DEVICE_TOKENS, PROVIDER, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, register,
+    session_with, sign_in, started, wait_for,
 };
-
-/// The name under which the store of secrets holds the device tokens.
-const DEVICE_TOKENS: &str = "device_tokens";
 
 const SECOND_FACTOR: &str = "POST /v1/sessions/second-factor";
 

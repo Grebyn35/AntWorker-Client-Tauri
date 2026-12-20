@@ -1,8 +1,9 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
-//! test's app apart from the others', the stand-in for the device, which holds the device store's
-//! file, more of the device store for its tests, the lines that the shell gave its log by a point
-//! of a test, and what the tests of the requests to the API, of the session's tokens, of the
-//! stream and of the telemetry share.
+//! test's app apart from the others', the commands that a test sends as the window's code would,
+//! the stand-in for the device, which holds the device store's file, more of the device store for
+//! its tests, the lines that the shell gave its log by a point of a test, and what the tests of the
+//! requests to the API, of the pictures, of the session's tokens, of the stream and of the
+//! telemetry share.
 
 mod apart;
 mod app;
@@ -26,7 +27,7 @@ pub use device::{
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
 pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
-pub use lines::{lines_so_far, log_so_far};
+pub use lines::{lines_so_far, log_so_far, place_of};
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_at, picture_of,
 };
@@ -38,7 +39,7 @@ pub use requests::{
     sent_refused, session, session_with, sign_in, sign_in_body, workspace,
 };
 pub use session::{
-    CURRENT, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
+    CURRENT, DEVICE_TOKENS, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
     authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
     kept_with_no_end, refreshed_by, refreshes, renew, renewed, send_aside, sent,

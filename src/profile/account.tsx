@@ -1,8 +1,8 @@
 // The person's own account, `GET /v1/users/me`, which the area reads as the window's frame is
 // drawn, and holds while the window's frame is drawn (ARCH-13): the name, the email address and the
 // `avatar_url` of the picture that the window's frame shows (PROFILE-001, PROFILE-004). It reads
-// the account again where a frame says that it changed, one read at a time (PROFILE-002,
-// PROFILE-003).
+// the account again where a frame `user.updated` comes, or a frame `stream.opened` whose `truncated`
+// is `true`, while it holds the account, one read at a time (PROFILE-002, PROFILE-003).
 
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import type { Frame, Profile } from '../contract';
@@ -26,9 +26,12 @@ const Held = createContext<AccountRead | null>(null);
 
 /**
  * Reads the account, `GET /v1/users/me`, as it is drawn, and holds what the read answers, or that
- * it failed, for what it draws, `children`, until it reads again (PROFILE-001). Where a frame says
- * that the account changed, it reads it again, and holds what that read answers, or keeps what it
- * holds where that read fails (PROFILE-002), one read at a time (PROFILE-003).
+ * it failed, for what it draws, `children`, until it reads again (PROFILE-001). Where a frame
+ * `user.updated` comes, or a frame `stream.opened` whose `truncated` is `true`, while it holds the
+ * account, it reads the account again, and holds what that read answers, or keeps what it holds
+ * where that read fails (PROFILE-002). One read is under way at a time: such a frame that comes
+ * during a read has it read again once that read has ended, where it is still drawn and then holds
+ * the account (PROFILE-003).
  */
 export function HeldAccount({ children }: { readonly children: ReactNode }) {
   const [read, setRead] = useState<AccountState>({ state: 'reading' });

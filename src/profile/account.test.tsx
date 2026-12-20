@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { failuresOfEachKind } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   accountRead,
   accountReadWith,
@@ -208,4 +208,18 @@ test('profile_003_a_frame_during_a_read_again_that_fails_reads_the_account_again
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Smith' })));
   expect(await screen.findByText(`Olivia Smith ${THE_ACCOUNT.email}`)).toBeDefined();
+});
+
+test('profile_003_a_frame_during_a_read_that_ends_once_the_area_went_reads_nothing_again', async () => {
+  const shell = shellTakingLines();
+  shell.replies('GET /v1/users/me', { kind: 'waits' });
+  drawHeld(shell);
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+  await act(() => shell.frame(userUpdated));
+
+  undraw();
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
+  await settled();
+
+  expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
 });

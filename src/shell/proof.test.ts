@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { ENDED, OTHERS, PROOF } from '../../tests/window/proof';
+import { ENDED, OTHERS, PROOF, SIGN_OUT } from '../../tests/window/answers';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
-import { SIGN_OUT } from '../../tests/window/sign_in';
 import { answerWith, send } from './index';
 
 afterEach(removeStandInShell);

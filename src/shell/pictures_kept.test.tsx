@@ -7,22 +7,25 @@ import {
   pictureBytes,
   pictureOfLength,
   picturePath,
+  picturesOfLength,
+  picturesOfPaths,
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-import { deferred, drawHeld, Shows, ShowsElsewhere, shownBy } from '../../tests/window/shows_picture';
+import {
+  deferred,
+  drawHeld,
+  pictureOf,
+  Shows,
+  ShowsElsewhere,
+  shownBy,
+} from '../../tests/window/shows_picture';
 import { HeldPictures } from './pictures';
 
 afterEach(removeStandInShell);
 
 /** The most bytes of the pictures that no part shows that the window keeps, 20 MiB (SHELL-089). */
 const KEPT = 20 * 1024 * 1024;
-
-/** Waits until the part `name` shows a picture, and gives its address. */
-async function pictureOf(name: string): Promise<string> {
-  await waitFor(() => expect(shownBy(name)).not.toBe('none'));
-  return shownBy(name);
-}
 
 test('shell_089_a_picture_that_no_drawn_part_shows_is_kept_and_a_part_that_shows_it_again_shows_it_as_it_is_drawn_with_no_read', async () => {
   const shell = shellTakingLines();
@@ -56,9 +59,7 @@ test('shell_089_a_part_drawn_in_the_place_of_the_last_that_showed_a_picture_keep
 
 test('shell_089_a_part_whose_path_changes_shows_no_picture_until_the_new_paths_is_drawn', async () => {
   const shell = shellTakingLines();
-  shell.answer('picture', (input) =>
-    pictureBytes((input as { path: string }).path === AVATAR_PATH ? 'Olivia' : 'Acme'),
-  );
+  picturesOfPaths(shell);
   const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   const old = await pictureOf('first');
 
@@ -186,8 +187,7 @@ test('shell_089_a_picture_whose_read_failed_is_kept_while_a_part_shows_it_so_a_p
 
 test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_one_shown_first_goes_first', async () => {
   const shell = shellTakingLines();
-  const length = 8 * 1024 * 1024;
-  shell.answer('picture', (input) => pictureOfLength((input as { path: string }).path, length));
+  picturesOfLength(shell, () => 8 * 1024 * 1024);
   const { redraw } = drawHeld(<p>Nothing</p>);
   const addresses: string[] = [];
   for (const number of [1, 2, 3]) {
@@ -208,8 +208,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_on
 
 test('shell_089_past_the_bound_the_picture_that_a_part_took_last_longest_ago_goes_first', async () => {
   const shell = shellTakingLines();
-  const length = 8 * 1024 * 1024;
-  shell.answer('picture', (input) => pictureOfLength((input as { path: string }).path, length));
+  picturesOfLength(shell, () => 8 * 1024 * 1024);
   const { redraw } = drawHeld(<p>Nothing</p>);
   const addresses: string[] = [];
   for (const number of [1, 2]) {
@@ -233,10 +232,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_at_20_mib_and_one_goes_
 
   for (const past of [0, 1]) {
     const shell = shellTakingLines();
-    shell.answer('picture', (input) => {
-      const { path } = input as { path: string };
-      return pictureOfLength(path, KEPT / 2 + (path === picturePath(1) ? past : 0));
-    });
+    picturesOfLength(shell, (path) => KEPT / 2 + (path === picturePath(1) ? past : 0));
     const { redraw } = drawHeld(<p>Nothing</p>);
     const addresses: string[] = [];
     for (const number of [1, 2]) {
@@ -258,8 +254,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_at_20_mib_and_one_goes_
 
 test('shell_089_a_picture_that_a_part_shows_stays_whatever_the_bytes_of_those_that_no_part_shows', async () => {
   const shell = shellTakingLines();
-  const length = 12 * 1024 * 1024;
-  shell.answer('picture', (input) => pictureOfLength((input as { path: string }).path, length));
+  picturesOfLength(shell, () => 12 * 1024 * 1024);
   const { redraw } = drawHeld(<Shows name="shown" path={picturePath(1)} />);
   const shown = await pictureOf('shown');
 
@@ -305,9 +300,7 @@ test('shell_091_the_pictures_that_the_window_holds_go_with_what_holds_them', asy
 
 test('shell_091_every_picture_that_the_window_holds_goes_with_its_address_as_what_holds_them_goes', async () => {
   const shell = shellTakingLines();
-  shell.answer('picture', (input) =>
-    pictureBytes((input as { path: string }).path === AVATAR_PATH ? 'Olivia' : 'Acme'),
-  );
+  picturesOfPaths(shell);
   const { redraw } = draw(
     <HeldPictures>
       <Shows name="first" path={AVATAR_PATH} />

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   SIDE_PROJECT,
@@ -16,19 +16,26 @@ import {
   acmeReadAgainUnderWay,
   acmeWent,
   answeredOf,
+  askAbout,
   BY_ID,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
+  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
+  expectNotEndedYet,
+  expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
   expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk,
+  expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain,
+  expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
   LIST,
   MEMBERS,
   members,
   readOf,
   refusedOf,
+  WITHOUT,
 } from '../../tests/window/workspace_again';
 import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
@@ -39,9 +46,6 @@ const REFUSED = refusedOf(DENIED);
 
 /** The request ended as answered, as the code that sent it gets it. */
 const ANSWERED = answeredOf(DENIED);
-
-/** The answer of 200 to a read of Acme by its ID, whose permissions don't hold `members.read`. */
-const WITHOUT = workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] });
 
 beforeEach(() => {
   holdKeptWorkspace(null);
@@ -95,34 +99,15 @@ test('workspaces_014_where_the_read_fails_the_refusal_comes_back', async () => {
 });
 
 test('workspaces_014_the_open_workspace_is_the_one_that_the_request_names_whatever_the_case_of_the_ids_letters', async () => {
-  const shell = await acmeOpen(WITHOUT);
-  shell.replies(MEMBERS, DENIED);
-
-  const ended = await act(() => members(ACME.id.toUpperCase()));
-
-  expect(ended).toEqual(ANSWERED);
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
+  await expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters(DENIED);
 });
 
 test('workspaces_014_a_refusal_in_another_workspace_than_the_open_one_reads_nothing_and_comes_back', async () => {
-  const shell = await acmeOpen(WITHOUT);
-  shell.replies(MEMBERS, DENIED);
-
-  const ended = await act(() => members(SIDE_PROJECT.id));
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toEqual([]);
+  await expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack(DENIED);
 });
 
 test('workspaces_014_where_the_area_isnt_drawn_the_refusal_comes_back_and_nothing_is_read', async () => {
-  const shell = await acmeOpen(WITHOUT);
-  shell.replies(MEMBERS, DENIED);
-  undraw();
-
-  const ended = await members();
-
-  expect(ended).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toEqual([]);
+  await expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn(DENIED);
 });
 
 test('workspaces_014_an_ask_while_a_read_is_under_way_waits_for_the_read_that_begins_after_it', async () => {
@@ -139,14 +124,15 @@ test('workspaces_014_an_ask_while_a_read_is_under_way_waits_for_the_read_that_be
 
 test('workspaces_014_where_the_read_after_the_ask_is_of_a_workspace_that_another_replaced_the_permission_didnt_go', async () => {
   const shell = await acmeReadAgainUnderWay(workspaceRead(SIDE_PROJECT, { permissions: ['workspace.read'] }));
-  shell.replies(MEMBERS, DENIED);
-  const ending = members();
+  const { end, ending } = askAbout(shell, DENIED);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await expectNotEndedYet(end);
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
+  await act(() => ending);
 
-  expect(await act(() => ending)).toEqual(REFUSED);
+  expect(end.ended).toEqual(REFUSED);
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
 });
 
@@ -166,16 +152,7 @@ test('workspaces_014_a_refusal_of_a_permission_of_the_areas_own_read_is_its_fail
 });
 
 test('workspaces_014_where_the_area_stops_being_drawn_before_a_read_begins_after_the_ask_the_refusal_comes_back', async () => {
-  const shell = await acmeReadAgainUnderWay(WITHOUT);
-  shell.replies(MEMBERS, DENIED);
-  const ending = members();
-  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-
-  undraw();
-  await act(async () => shell.answerWaiting(BY_ID, WITHOUT));
-
-  expect(await act(() => ending)).toEqual(REFUSED);
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk(DENIED);
 });
 
 test('workspaces_018_where_the_read_of_a_refused_permission_is_refused_with_not_found_the_request_ends_as_answered_once_what_opened_shows', async () => {
@@ -252,7 +229,7 @@ test('workspaces_018_where_the_read_that_the_answer_waits_for_is_refused_with_no
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_read_again_that_an_answer_to_a_refused_permission_waits_for_is_under_way_the_refusal_comes_back_once_it_ends', async () => {
-  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(DENIED, WITHOUT);
+  await expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(DENIED);
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_persons_workspaces_are_read_after_the_workspace_that_an_answer_to_a_refused_permission_asks_of_went_the_refusal_comes_back_once_that_read_ends', async () => {

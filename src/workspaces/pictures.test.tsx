@@ -12,7 +12,12 @@ import {
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
 import { expectAccessible } from '../../tests/window/page';
-import { pictureBytes, picturesOfPaths, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
+import {
+  pictureBytes,
+  pictureShownIn,
+  picturesOfPaths,
+  WORKSPACE_PICTURE_PATH,
+} from '../../tests/window/pictures';
 import { read, signedIn } from '../../tests/window/start';
 import { control, drawControl, openSwitcher, rowsShown, shellReplying } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -28,11 +33,6 @@ const NEW_PICTURE_PATH = '/v1/public/workspace-pictures/8e9f0a1b-2c3d-4e5f-9a6b-
 
 /** Acme, with its picture. */
 const ACME_PICTURED: WorkspaceItem = { ...ACME, picture_url: WORKSPACE_PICTURE_PATH };
-
-/** The picture's address that `tile` shows, or `undefined` where it shows none. */
-function pictureOf(tile: Element | null | undefined): string | undefined {
-  return tile?.querySelector('img')?.getAttribute('src') ?? undefined;
-}
 
 /** The tile of the workspace's control of the workspace named `name`, Acme where none is given. */
 function controlTile(name?: string): Element | null {
@@ -51,7 +51,7 @@ test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_th
   picturesOfPaths(shell);
   await drawControl(shell, ACME_PICTURED);
 
-  await waitFor(() => expect(pictureOf(controlTile())).toMatch(/^blob:/));
+  await waitFor(() => expect(pictureShownIn(controlTile())).toMatch(/^blob:/));
 
   expect(controlTile()?.textContent).toBe('');
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }]);
@@ -62,13 +62,13 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_in_capitals_while_
   shell.answer('picture', () => new Promise(() => undefined));
   await drawControl(shell, ACME_PICTURED);
 
-  expect(pictureOf(controlTile())).toBeUndefined();
+  expect(pictureShownIn(controlTile())).toBeUndefined();
   expect(controlTile()?.textContent).toBe('A');
   undrawAndRemoveStandInShell();
   const plain = shellReplying(workspacesRead(ACME_LABS));
   plain.answer('picture', () => pictureBytes('Acme'));
   await drawControl(plain, ACME_LABS);
-  expect(pictureOf(controlTile(ACME_LABS.name))).toBeUndefined();
+  expect(pictureShownIn(controlTile(ACME_LABS.name))).toBeUndefined();
   expect(controlTile(ACME_LABS.name)?.textContent).toBe('A');
   expect(plain.inputsOf('picture')).toEqual([]);
 });
@@ -80,7 +80,7 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_where_the_window_c
   await waitFor(() => expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }]));
   await settled();
 
-  expect(pictureOf(controlTile())).toBeUndefined();
+  expect(pictureShownIn(controlTile())).toBeUndefined();
   expect(controlTile()?.textContent).toBe('A');
 });
 
@@ -89,15 +89,15 @@ test('workspaces_022_each_row_of_the_switcher_shows_its_workspaces_picture_or_it
   const shell = shellReplying(workspacesRead(ACME_PICTURED, SIDE_PROJECT, labs));
   picturesOfPaths(shell);
   await drawControl(shell, ACME_PICTURED);
-  await waitFor(() => expect(pictureOf(controlTile())).toMatch(/^blob:/));
+  await waitFor(() => expect(pictureShownIn(controlTile())).toMatch(/^blob:/));
 
   const switcher = await openSwitcher();
   expect(await rowsShown(3)).toEqual([ACME.name, SIDE_PROJECT.name, ACME_LABS.name]);
   const tiles = rowTiles(switcher);
-  await waitFor(() => expect(pictureOf(tiles[2])).toMatch(/^blob:/));
+  await waitFor(() => expect(pictureShownIn(tiles[2])).toMatch(/^blob:/));
 
-  expect(pictureOf(tiles[0])).toBe(pictureOf(controlTile()));
-  expect([pictureOf(tiles[1]), tiles[1]?.textContent]).toEqual([undefined, 'S']);
+  expect(pictureShownIn(tiles[0])).toBe(pictureShownIn(controlTile()));
+  expect([pictureShownIn(tiles[1]), tiles[1]?.textContent]).toEqual([undefined, 'S']);
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
   await expectAccessible(switcher);
 });
@@ -116,7 +116,7 @@ test('workspaces_022_a_rows_tile_shows_the_first_letter_in_capitals_while_its_pi
     await settled();
 
     const tiles = rowTiles(switcher);
-    expect(tiles.map((tile) => [pictureOf(tile), tile?.textContent])).toEqual([
+    expect(tiles.map((tile) => [pictureShownIn(tile), tile?.textContent])).toEqual([
       [undefined, 'A'],
       [undefined, 'S'],
     ]);
@@ -130,15 +130,15 @@ test('workspaces_022_the_switcher_opened_again_shows_its_rows_pictures_with_no_r
   picturesOfPaths(shell);
   await drawControl(shell, ACME_PICTURED);
   const first = await openSwitcher();
-  await waitFor(() => expect(pictureOf(within(first).getAllByRole('option')[1])).toMatch(/^blob:/));
-  const shown = pictureOf(within(first).getAllByRole('option')[1]);
+  await waitFor(() => expect(pictureShownIn(within(first).getAllByRole('option')[1])).toMatch(/^blob:/));
+  const shown = pictureShownIn(within(first).getAllByRole('option')[1]);
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
   const again = await openSwitcher();
   expect(await rowsShown(2)).toEqual([ACME.name, ACME_LABS.name]);
 
-  expect(pictureOf(within(again).getAllByRole('option')[1])).toBe(shown);
+  expect(pictureShownIn(within(again).getAllByRole('option')[1])).toBe(shown);
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
 });
 
@@ -155,8 +155,8 @@ test(
     picturesOfPaths(shell);
     await startTheWindow();
     const button = await screen.findByRole('button', { name: 'Acme, switch workspace' });
-    await waitFor(() => expect(pictureOf(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/));
-    const first = pictureOf(button.querySelector('.sidebar__tile'));
+    await waitFor(() => expect(pictureShownIn(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/));
+    const first = pictureShownIn(button.querySelector('.sidebar__tile'));
 
     await act(() => shell.frame(workspaceUpdated(ACME.id)));
 
@@ -166,7 +166,7 @@ test(
         { path: NEW_PICTURE_PATH },
       ]),
     );
-    await waitFor(() => expect(pictureOf(button.querySelector('.sidebar__tile'))).not.toBe(first));
-    expect(pictureOf(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/);
+    await waitFor(() => expect(pictureShownIn(button.querySelector('.sidebar__tile'))).not.toBe(first));
+    expect(pictureShownIn(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/);
   },
 );

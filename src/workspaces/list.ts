@@ -43,8 +43,10 @@ export type More = 'idle' | 'reading' | 'failed';
 export interface List {
   readonly shown: Shown;
   /**
-   * Whether the list waits to read its first page after a change of the search, or a read of the
-   * first page that such a change sent is under way.
+   * Whether the switcher shows `Searching`: from a change of the search until the last read of the
+   * first page sent since, with its words, ends, whichever sent it, the wait after the change or a
+   * frame (WORKSPACES-009, WORKSPACES-019), but until the note's `Try again` sends one, whose bars
+   * show in its place (WORKSPACES-006).
    */
   readonly searching: boolean;
   readonly more: More;

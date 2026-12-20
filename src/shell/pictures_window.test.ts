@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { isHeld, settled } from '../../tests/window/draw';
 import { accountReadWith } from '../../tests/window/frame_reads';
-import { AVATAR_PATH, pictureBytes } from '../../tests/window/pictures';
+import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { removeStandInShell } from '../../tests/window/shell';
 import { SIGN_OUT, signOutAnswered } from '../../tests/window/sign_in';
 import { expectSignInWithNoLine } from '../../tests/window/sign_out';
@@ -22,8 +22,8 @@ test(
     shell.answer('picture', () => pictureBytes('Olivia'));
     await startTheWindow();
     const control = await accountControlShown();
-    await waitFor(() => expect(control.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/));
-    const address = control.querySelector('img')?.getAttribute('src') ?? '';
+    await waitFor(() => expect(pictureShownIn(control)).toMatch(/^blob:/));
+    const address = pictureShownIn(control) ?? '';
     shell.replies(SIGN_OUT, signOutAnswered);
 
     await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));

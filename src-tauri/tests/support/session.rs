@@ -17,6 +17,9 @@ use super::requests::{
 /// The name under which the store of secrets holds the session's tokens.
 pub const SESSION: &str = "session";
 
+/// The name under which the store of secrets holds the device tokens.
+pub const DEVICE_TOKENS: &str = "device_tokens";
+
 /// An operation whose `x-access` is `user`, which takes no parameter and no body, and answers 204.
 pub const SIGN_OUT_OTHERS: &str = "DELETE /v1/users/me/sessions/others";
 

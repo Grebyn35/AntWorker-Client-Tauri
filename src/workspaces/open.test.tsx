@@ -14,7 +14,7 @@ import {
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { shellReplying } from '../../tests/window/switcher';
 import { keepEachChoice } from '../../tests/window/window_frame';
-import { FAILURES, kept } from '../../tests/window/workspace_again';
+import { FAILURES, kept, LIST, LIST_READ } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
 import { HeldWorkspace, useOpenWorkspace } from './open';
 
@@ -68,12 +68,8 @@ test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_open
 
   expect(await screen.findByText('reading')).toBeDefined();
   // The area shows that it reads before its effect sends the read.
-  await waitFor(() =>
-    expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
-      { operation: 'GET /v1/workspaces', query: { limit: 100 } },
-    ]),
-  );
-  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(ACME, SIDE_PROJECT)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([LIST_READ]));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT)));
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
 
@@ -94,7 +90,7 @@ test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failu
     expect(await screen.findByText('failed')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Again' }));
     expect(await screen.findByText('open: Acme')).toBeDefined();
-    expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
     undrawAndRemoveStandInShell();
   }
 });

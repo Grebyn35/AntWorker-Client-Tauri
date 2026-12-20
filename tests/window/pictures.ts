@@ -1,11 +1,14 @@
 // The pictures that a window test gives the window in the shell's place (SHELL-086): the bytes of a
-// picture that the page of a test draws, and of one that it doesn't, and paths of pictures. A test
-// gives the bytes as the answer of the command `picture`, of which the stand-in checks the path and
-// a refusal against the copy of the contract, as `checkPicture` in `picture_answers.ts` says
-// (TEST-04). The copy describes the body of a picture's answer of 200 as any bytes: the shell's
-// tests show which of them the shell gives the window (SHELL-087).
+// picture that the page of a test draws, and of one that it doesn't, paths of pictures, and answers
+// of the command `picture` that give each path bytes of its own; and the read of the address of the
+// picture that a part of the window shows. A test gives the bytes as the answer of the command
+// `picture`, of which the stand-in checks the path and a refusal against the copy of the contract,
+// as `checkPicture` in `picture_answers.ts` says (TEST-04). The copy describes the body of a
+// picture's answer of 200 as any bytes: the shell's tests show which of them the shell gives the
+// window (SHELL-087).
 
 import type { StandInShell } from './shell';
+
 /**
  * The bytes of a picture that the page of a test draws: the first bytes of a picture of the
  * Portable Network Graphics (PNG), and the bytes of `name` after them, so that two pictures differ.
@@ -42,4 +45,25 @@ export function picturePath(number: number): string {
 /** Has `shell` answer each ask for a picture with bytes of its own path ({@link pictureBytes}). */
 export function picturesOfPaths(shell: StandInShell): void {
   shell.answer('picture', (input) => pictureBytes((input as { path: string }).path));
+}
+
+/**
+ * Has `shell` answer each ask for a picture with bytes of its own path of the length that `length`
+ * gives that path ({@link pictureOfLength}).
+ */
+export function picturesOfLength(shell: StandInShell, length: (path: string) => number): void {
+  shell.answer('picture', (input) => {
+    const { path } = input as { path: string };
+    return pictureOfLength(path, length(path));
+  });
+}
+
+/**
+ * The address of the picture that `part` shows: the `src` of the first `img` that it holds, which is
+ * `null` where that `img` has none, and `undefined` where it holds no `img`, or where `part` is
+ * `null` or `undefined`.
+ */
+export function pictureShownIn(part: Element | null | undefined): string | null | undefined {
+  const image = part?.querySelector('img');
+  return image === null || image === undefined ? undefined : image.getAttribute('src');
 }

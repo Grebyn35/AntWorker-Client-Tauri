@@ -6,10 +6,10 @@ import {
   DENIED,
   deletion,
   expectTheRequestWaitsForItsAnswer,
+  PROOF,
   SUPERADMIN_DELETE,
   WORKSPACE,
 } from '../../tests/window/answers';
-import { PROOF } from '../../tests/window/proof';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { answerWith, send, sendAsIs } from './index';
 

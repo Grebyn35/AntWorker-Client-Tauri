@@ -1,9 +1,10 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
-// the queries of its first and its second page, a stand-in for the shell that answers its reads,
-// the workspace's control drawn alone where the start draws the areas of the window's frame, which
-// ask it for frames, how a test opens the switcher and reads its field, its rows and where focus
-// comes back to, the switcher of Acme and Side Project, open, and the person whose timers the test
-// moves, who changes the search.
+// the queries of its first and its second page, and of a read with a search, a stand-in for the
+// shell that answers its reads, the workspace's control drawn alone where the start draws the areas
+// of the window's frame, which ask it for frames, how a test opens the switcher and reads its field,
+// its rows and where focus comes back to, the switcher, open, of Acme and Side Project, or of a
+// first page that has a next page, and the person whose timers the test moves, who changes the
+// search.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -11,9 +12,10 @@ import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
-import { ACME, drawInStart, SIDE_PROJECT, workspacesRead } from './frame_reads';
+import { ACME, drawInStart, SIDE_PROJECT, workspacesPage, workspacesRead } from './frame_reads';
 import { moveClock, personWithTimers } from './page';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
+import { LIST } from './workspace_again';
 
 /** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
 export const SECOND = 'cursor_of_the_second_page_of_the_list1';
@@ -22,15 +24,26 @@ export const SECOND = 'cursor_of_the_second_page_of_the_list1';
 export const THIRD = 'cursor_of_the_third_page_of_the_list12';
 
 /** The query of a read of the list's first page with no search. */
-export const FIRST_PAGE = { operation: 'GET /v1/workspaces', query: { limit: 50 } };
+export const FIRST_PAGE = { operation: LIST, query: { limit: 50 } };
 
 /** The query of a read of the list's second page with no search. */
-export const NEXT_PAGE = { operation: 'GET /v1/workspaces', query: { limit: 50, cursor: SECOND } };
+export const NEXT_PAGE = { operation: LIST, query: { ...FIRST_PAGE.query, cursor: SECOND } };
+
+/**
+ * The query of a read of the list's first page with the search `words`, or, where `cursor` is
+ * given, of the page that it names, with that search.
+ */
+export function searchOf(words: string, cursor?: string) {
+  return {
+    operation: LIST,
+    query: { ...FIRST_PAGE.query, search: words, ...(cursor === undefined ? {} : { cursor }) },
+  };
+}
 
 /** A stand-in for the shell that gives the reads of the list `replies`, in turn. */
 export function shellReplying(...replies: Reply[]): StandInShell {
   const shell = shellTakingLines();
-  shell.replies('GET /v1/workspaces', ...replies);
+  shell.replies(LIST, ...replies);
   return shell;
 }
 
@@ -95,8 +108,8 @@ export async function rowsShown(count: number): Promise<string[]> {
   });
 }
 
-/** The switcher of Acme and Side Project, open, as {@link switcherOfTwo} gives it. */
-export interface SwitcherOfTwo {
+/** The switcher, open, as {@link switcherOfTwo} and {@link switcherWithNextPage} give it. */
+export interface OpenSwitcher {
   /** The stand-in for the shell. */
   readonly shell: StandInShell;
   /** The switcher, the dialog. */
@@ -110,11 +123,27 @@ export interface SwitcherOfTwo {
  * list answers Acme and Side Project, with no next page, and whose reads after it give `replies`,
  * in turn, and opens the switcher, once it shows those two rows.
  */
-export async function switcherOfTwo(...replies: Reply[]): Promise<SwitcherOfTwo> {
+export async function switcherOfTwo(...replies: Reply[]): Promise<OpenSwitcher> {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), ...replies);
   const opened = await drawControl(shell);
   const switcher = await openSwitcher();
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  return { shell, switcher, opened };
+}
+
+/**
+ * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose first read of the
+ * list answers `first`, with the cursor of its next page, {@link SECOND}, and whose reads after it
+ * give `replies`, in turn, and opens the switcher, once it shows the rows of `first`.
+ */
+export async function switcherWithNextPage(
+  first: readonly WorkspaceItem[],
+  ...replies: Reply[]
+): Promise<OpenSwitcher> {
+  const shell = shellReplying(workspacesPage(SECOND, ...first), ...replies);
+  const opened = await drawControl(shell);
+  const switcher = await openSwitcher();
+  expect(await rowsShown(first.length)).toEqual(first.map((workspace) => workspace.name));
   return { shell, switcher, opened };
 }
 

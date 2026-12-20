@@ -300,6 +300,14 @@ impl Sender {
         ending
     }
 
+    /// Reads what the store of secrets held at the app's start, once, before the first request that
+    /// the sender sends, whichever it is: the session's tokens (SHELL-030) and the device tokens
+    /// (SHELL-043).
+    async fn read_secrets(&self, device: &Arc<dyn Device>, log: &Arc<Log>) {
+        self.session.read(device, log).await;
+        self.device_tokens.read(device, log).await;
+    }
+
     /// Sends `request`, and reads its answer, as [`Sender::attempt`] does, and where its last try
     /// was refused with a code of [`Asked`](super::Asked) or [`Told`](super::Told), goes on as
     /// [`Sender::answered`] says, all through `device`. The keys keep the key that [`Keys::keep`]
@@ -314,8 +322,7 @@ impl Sender {
         let Some((operation, parts)) = parts(request) else {
             return Err(SendFailure::Undocumented);
         };
-        self.session.read(device, log).await;
-        self.device_tokens.read(device, log).await;
+        self.read_secrets(device, log).await;
         let fields = match request {
             OperationRequest::PostV1Sessions { .. }
             | OperationRequest::PostV1SessionsProvider { .. }

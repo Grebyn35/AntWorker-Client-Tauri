@@ -23,6 +23,7 @@ import {
   FAILURES,
   kept,
   LIST,
+  LIST_READ,
   readOf,
 } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
@@ -40,10 +41,7 @@ test('workspaces_015_a_read_again_refused_with_not_found_reads_the_persons_works
   const shell = await acmeWent();
 
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
-  expect(shell.requestsOf(LIST)).toEqual([
-    { operation: LIST, query: { limit: 100 } },
-    { operation: LIST, query: { limit: 100 } },
-  ]);
+  expect(shell.requestsOf(LIST)).toEqual([LIST_READ, LIST_READ]);
   expect(screen.getByText('read')).toBeDefined();
   expect(screen.getByText('open: Acme')).toBeDefined();
 });

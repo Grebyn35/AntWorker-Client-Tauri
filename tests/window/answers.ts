@@ -1,14 +1,16 @@
 // What the window tests of the general refusals that the bridge asks the window's areas to answer
 // share (TEST-07): the operations and the workspace that their requests name, the deletion of the
-// workspace and its answer of 204, the refusals of a permission and of a workspace of which the
-// person is no member, `DENIED` and `GONE`, the answers that a test gives the bridge, which keep
-// what each was asked, and how a test reads that a request waits for its answer; and a failure of
-// each kind that ARCH-05 names, `failuresOfEachKind`, which other tests share too.
+// workspace and the request of `OTHERS`, each with its answer of 204, the refusals of a permission,
+// of a workspace of which the person is no member and of a request that needs a fresh proof,
+// `DENIED`, `GONE` and `PROOF`, the answers that a test gives the bridge, which keep what each was
+// asked, and how a test reads that a request waits for its answer; and a failure of each kind that
+// ARCH-05 names, `failuresOfEachKind`, which other tests share too. Of the window's code, this file
+// imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
-import { ACME } from './frame_reads';
 import { type Reply, shellTakingLines } from './shell';
+import { ACME } from './workspaces';
 
 /**
  * An operation of a workspace, whose `x-permission` is `workspace.delete`, for which the copy
@@ -22,6 +24,21 @@ export const DELETE = 'DELETE /v1/workspaces/{workspace_id}';
  * which the copy documents `request.permission_denied` with 403, and no `request.not_found`.
  */
 export const SUPERADMIN_DELETE = 'DELETE /v1/superadmin/workspaces/{workspace_id}';
+
+/**
+ * The operation of an area's control that names no workspace, for which the copy documents
+ * `request.reauthentication_required` with 403.
+ */
+export const OTHERS = 'DELETE /v1/users/me/sessions/others';
+
+/** The answer of 204 to {@link OTHERS}. */
+export const ENDED = { kind: 'success', status: 204, body: null } as const;
+
+/**
+ * The operation of the sign-out, for which the copy documents 403 with
+ * `request.origin_not_allowed` alone, and no `request.reauthentication_required`.
+ */
+export const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
 /** The workspace that the requests name, Acme. */
 export const WORKSPACE = ACME.id;
@@ -40,6 +57,12 @@ export const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_
  * stand-in gives it.
  */
 export const GONE = { kind: 'refusal', status: 404, code: 'request.not_found' } as const;
+
+/**
+ * The refusal of a request that needs a fresh proof of who the person is,
+ * `request.reauthentication_required` of 403, as the stand-in gives it.
+ */
+export const PROOF = { kind: 'refusal', status: 403, code: 'request.reauthentication_required' } as const;
 
 /** The answers that the window's composition file gives the bridge. */
 type Answers = Parameters<typeof answerWith>[0];

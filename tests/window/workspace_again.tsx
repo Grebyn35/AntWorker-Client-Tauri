@@ -1,11 +1,13 @@
 // What the window tests of what changes the open workspace share (TEST-07): the operations that
-// read the person's workspaces and a workspace again, a failure of each kind of those reads, the
-// reasons of `stream.closed` that change nothing of the person's access, a read of a workspace's
-// members, which a refusal can have the area answer, and how that request ends, what a test reads
-// of the open workspace, the workspaces that the window asked the shell to keep, the area drawn
-// where it takes frames, with the region of the toasts, on a stand-in for the shell that answers
-// its reads, with Acme open, with its read again under way, or gone, and the tests that the answer
-// to a refused permission and the answer to a workspace not found share, which take the refusal.
+// read the person's workspaces and a workspace again, and those reads as the stand-in takes them, a
+// failure of each kind of those reads, the reasons of `stream.closed` that change nothing of the
+// person's access, a read of a workspace's members, which a refusal can have the area answer, how
+// that request ends, and that it hasn't ended once a turn has passed, the answers of a read of Acme
+// again that have the area's answer end it as answered, what a test reads of the open workspace,
+// the workspaces that the window asked the shell to keep, the area drawn where it takes frames,
+// with the region of the toasts, on a stand-in for the shell that answers its reads, with Acme
+// open, with its read again under way, or gone, and the tests that the answer to a refused
+// permission and the answer to a workspace not found share, which take the refusal.
 
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -15,7 +17,7 @@ import type { CloseReason } from '../../src/contract';
 import { send, Toasts } from '../../src/shell';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
 import { type DENIED, failuresOfEachKind, GONE } from './answers';
-import { undraw } from './draw';
+import { settled, undraw } from './draw';
 import {
   ACME,
   drawInStart,
@@ -147,6 +149,12 @@ export async function acmeOpen(...again: Reply[]): Promise<StandInShell> {
 /** The read of the workspace `id` by its ID, as the stand-in takes it. */
 export const readOf = (id: string) => ({ operation: BY_ID, path: { workspace_id: id } });
 
+/** The read of the person's workspaces, `LIST` with `limit` 100, as the stand-in takes it. */
+export const LIST_READ = { operation: LIST, query: { limit: 100 } };
+
+/** The answer of 200 to a read of Acme by its ID, with the role `member`, whose permissions don't hold `members.read`. */
+export const WITHOUT = workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] });
+
 /**
  * Sends a read of the members of the workspace `workspace`, Acme where none is given, through the
  * bridge's `send`, and gives how it ends: the answer, or the failure that it was rejected with.
@@ -206,18 +214,44 @@ export function answeredOf(refusal: AskingRefusal) {
 }
 
 /**
- * Has `shell` refuse {@link members} with `refusal`, sends it of Acme, and gives how the request
- * ended, `null` until it has, with whether the window showed Side Project open as it ended, and the
- * promise of that end.
+ * The answer of a read of Acme again that has the area's answer to `refusal` of a request of Acme
+ * end the request as answered: {@link WITHOUT} for `DENIED` (WORKSPACES-014), and `GONE` for
+ * `GONE`, which has the area read the person's workspaces, and end the request once that read has
+ * ended (WORKSPACES-018).
  */
-function askAbout(shell: StandInShell, refusal: AskingRefusal) {
+export function answeringRead(refusal: AskingRefusal): Exclude<Reply, { kind: 'waits' }> {
+  return refusal.code === GONE.code ? GONE : WITHOUT;
+}
+
+/** How a request that {@link askAbout} sent ended, as it gives it. */
+export interface RequestEnd {
+  /** How the request ended, `null` until it has. */
+  ended: unknown;
+  /** Whether the window showed Side Project open as it ended, `null` until it has. */
+  shownAsItEnded: boolean | null;
+}
+
+/**
+ * Has `shell` refuse {@link members} with `refusal`, sends it of Acme, and gives how the request
+ * ended, as {@link RequestEnd} holds it, and the promise of that end.
+ */
+export function askAbout(shell: StandInShell, refusal: AskingRefusal) {
   shell.replies(MEMBERS, refusal);
-  const end = { ended: null as unknown, shownAsItEnded: null as boolean | null };
+  const end: RequestEnd = { ended: null, shownAsItEnded: null };
   const ending = members().then((ended) => {
     end.ended = ended;
     end.shownAsItEnded = screen.queryByText('open: Side Project') !== null;
   });
   return { end, ending };
+}
+
+/**
+ * Fails unless the request whose end `end` holds hasn't ended once a turn of the event loop has
+ * passed ({@link settled}), in which an answer given at once would have ended it.
+ */
+export async function expectNotEndedYet(end: RequestEnd): Promise<void> {
+  await settled();
+  expect(end.ended).toBeNull();
 }
 
 /**
@@ -230,8 +264,7 @@ export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(refus
   const shell = await acmeWent();
   const { end, ending } = askAbout(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-  await act(async () => undefined);
-  expect(end.ended).toBeNull();
+  await expectNotEndedYet(end);
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   await act(() => ending);
@@ -243,9 +276,9 @@ export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(refus
 
 /**
  * Fails unless `refusal` of a request of Acme, asked while Acme's read again is under way, comes
- * back where the switcher opens Side Project before that read ends, though the read of Side Project
- * that follows is refused as of a workspace that the person is in no more (WORKSPACES-014,
- * WORKSPACES-020).
+ * back once that read has ended, and not before, where the switcher opens Side Project before it
+ * ends, though the read of Side Project that follows is refused as of a workspace that the person
+ * is in no more (WORKSPACES-014, WORKSPACES-020).
  */
 export async function expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk(refusal: AskingRefusal) {
   const shell = await acmeReadAgainUnderWay(GONE);
@@ -254,6 +287,7 @@ export async function expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTh
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await expectNotEndedYet(end);
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
@@ -322,19 +356,20 @@ export async function expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpene
 
 /**
  * Fails unless `refusal` of a request of Acme, whose answer begins a read of Acme again, comes back
- * where the area stops being drawn before that read ends with `readEnds`, and unless nothing reads
- * the person's workspaces after it (WORKSPACES-023).
+ * once that read has ended, with the answer that {@link answeringRead} gives, and not before, where
+ * the area stops being drawn before it ends, and unless nothing reads the person's workspaces after
+ * it (WORKSPACES-023).
  */
 export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(
   refusal: AskingRefusal,
-  readEnds: Exclude<Reply, { kind: 'waits' }>,
 ) {
   const shell = await acmeOpen({ kind: 'waits' });
   const { end, ending } = askAbout(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
 
   undraw();
-  await act(async () => shell.answerWaiting(BY_ID, readEnds));
+  await expectNotEndedYet(end);
+  await act(async () => shell.answerWaiting(BY_ID, answeringRead(refusal)));
   await act(() => ending);
 
   expect(end.ended).toEqual(refusedOf(refusal));
@@ -343,9 +378,9 @@ export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheRe
 
 /**
  * Fails unless `refusal` of a request of Acme, whose answer waits for the read of the person's
- * workspaces after Acme went, comes back where the area stops being drawn before that read ends,
- * and unless the window holds none of the workspaces that the read answered, which it would ask the
- * shell to keep (WORKSPACES-023).
+ * workspaces after Acme went, comes back once that read has ended, and not before, where the area
+ * stops being drawn before it ends, and unless the window holds none of the workspaces that the
+ * read answered, which it would ask the shell to keep (WORKSPACES-023).
  */
 export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent(
   refusal: AskingRefusal,
@@ -353,14 +388,89 @@ export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheRe
   const shell = await acmeWent();
   const { end, ending } = askAbout(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-  await act(async () => undefined);
-  expect(end.ended).toBeNull();
+  await expectNotEndedYet(end);
 
   undraw();
+  await expectNotEndedYet(end);
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   await act(() => ending);
 
   expect(end.ended).toEqual(refusedOf(refusal));
   expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]);
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+}
+
+/**
+ * Fails unless `refusal` of a request of Acme, asked while Acme's read again is under way, comes
+ * back once that read has ended, and not before, where the area stops being drawn before it ends,
+ * with no read of a workspace after it, though each read of Acme answers as {@link answeringRead}
+ * gives (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk(
+  refusal: AskingRefusal,
+) {
+  const shell = await acmeReadAgainUnderWay(answeringRead(refusal));
+  const { end, ending } = askAbout(shell, refusal);
+  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
+
+  undraw();
+  await expectNotEndedYet(end);
+  await act(async () => shell.answerWaiting(BY_ID, answeringRead(refusal)));
+  await act(() => ending);
+
+  expect(end.ended).toEqual(refusedOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
+}
+
+/**
+ * Fails unless the area's answer to `refusal` of a request that names Acme's ID in capitals reads
+ * Acme again, by the ID that the area holds, and ends the request as answered, where that read
+ * answers as {@link answeringRead} gives, and the read of the person's workspaces after it, where
+ * one follows, answers Side Project (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters(
+  refusal: AskingRefusal,
+) {
+  const shell = await acmeOpen(answeringRead(refusal));
+  shell.replies(MEMBERS, refusal);
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+
+  const ended = await act(() => members(ACME.id.toUpperCase()));
+
+  expect(ended).toEqual(answeredOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
+}
+
+/**
+ * Fails unless `refusal` of a request of Side Project, while Acme is open, comes back with no read
+ * of a workspace, though a read of Acme would answer as {@link answeringRead} gives
+ * (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack(
+  refusal: AskingRefusal,
+) {
+  const shell = await acmeOpen(answeringRead(refusal));
+  shell.replies(MEMBERS, refusal);
+
+  const ended = await act(() => members(SIDE_PROJECT.id));
+
+  expect(ended).toEqual(refusedOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
+}
+
+/**
+ * Fails unless `refusal` of a request of Acme, sent once the area stopped being drawn, comes back
+ * with no read of a workspace, though a read of Acme would answer as {@link answeringRead} gives
+ * (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn(refusal: AskingRefusal) {
+  const shell = await acmeOpen(answeringRead(refusal));
+  shell.replies(MEMBERS, refusal);
+  undraw();
+
+  const ended = await members();
+
+  expect(ended).toEqual(refusedOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
 }
