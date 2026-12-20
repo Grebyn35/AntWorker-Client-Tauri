@@ -1,15 +1,17 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
 // the query of its first page, a stand-in for the shell that answers its reads, the workspace's
-// control drawn alone where the start draws the frame's areas, which ask it for frames, and how a
-// test opens the switcher and reads its field, its rows and where focus comes back to.
+// control drawn alone where the start draws the areas of the window's frame, which ask it for
+// frames, how a test opens the switcher and reads its field, its rows and where focus comes back
+// to, and the person whose timers the test moves, who changes the search.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
 import { ACME, drawInStart } from './frame_reads';
+import { moveClock } from './page';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 
 /** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
@@ -98,4 +100,34 @@ export function row(name: string): HTMLElement {
 export async function focusComesBack(): Promise<void> {
   await waitFor(() => expect(document.activeElement).toBe(control()));
   expect(screen.queryByRole('dialog')).toBeNull();
+}
+
+/**
+ * A person at the page whose timers the test moves, as TEST-05 asks where the code counts time: the
+ * page's `setTimeout`, `clearTimeout` and `Date` wait until `moveClock` moves them, as the wait of
+ * the search (WORKSPACES-009) and that of `Load more` (WORKSPACES-008) read them, while the frames of
+ * animation, which React Aria waits for to give focus back as the switcher closes, run as they do.
+ * The test gives the real clock back, by `vi.useRealTimers()`, once it has moved the clock.
+ */
+export function personWithTimers(): ReturnType<typeof userEvent.setup> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+}
+
+/**
+ * Has `change`, what a person whose timers the test moves ({@link personWithTimers}) does to the
+ * search field, such as typing in it, change its words, then moves the clock by the 300
+ * milliseconds that the search waits, so that the read of the field's words is sent
+ * (WORKSPACES-009), and gives the real clock back.
+ */
+export async function changeTheSearch(
+  change: (person: ReturnType<typeof userEvent.setup>) => Promise<void>,
+): Promise<void> {
+  const person = personWithTimers();
+  try {
+    await change(person);
+    moveClock(300);
+  } finally {
+    vi.useRealTimers();
+  }
 }

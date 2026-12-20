@@ -11,9 +11,8 @@ import {
   workspaceTransferred,
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
-import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { acmeOpen, BY_ID, drawn, GONE, PICTURE, readOf } from '../../tests/window/workspace_again';
+import { acmeOpen, BY_ID, drawn, FAILURES, GONE, PICTURE, readOf } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
 
 beforeEach(() => holdKeptWorkspace(null));
@@ -106,13 +105,7 @@ test('workspaces_012_a_frame_that_names_a_workspace_while_no_workspace_is_open_r
 });
 
 test('workspaces_012_a_read_again_that_ends_with_a_failure_but_a_refusal_of_not_found_keeps_what_the_area_holds', async () => {
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.second_factor_setup_required' },
-  ];
-  for (const failure of failures) {
+  for (const failure of FAILURES) {
     const shell = await acmeOpen(failure);
 
     await act(() => shell.frame(workspaceUpdated(ACME.id)));
@@ -220,6 +213,20 @@ test('workspaces_013_a_frame_that_comes_while_a_read_again_that_is_refused_with_
   await act(async () => undefined);
 
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+});
+
+test('workspaces_013_where_the_read_again_under_way_is_refused_with_not_found_once_the_switcher_opened_another_a_frame_that_came_during_it_has_the_open_one_read_again', async () => {
+  const shell = await acmeOpen({ kind: 'waits' }, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+
+  await act(async () => shell.answerWaiting(BY_ID, GONE));
+
+  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(1);
 });
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_in_small_letters_where_its_read_gives_capitals_has_it_read_again_once_it_opened', async () => {

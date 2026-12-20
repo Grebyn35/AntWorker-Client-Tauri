@@ -125,7 +125,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/os-info.mdx` | SHELL-034 of [the `shell` spec](spec/shell.md#the-device), whose Design says what each system gives as the device's name |
 | `plugin/process.mdx` | SHELL-014: the restart that installs an update |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |
-| `plugin/store.mdx` | [On the device](plan.md#on-the-device): What the person chose on this device. OPS-07 |
+| `plugin/store.mdx` | SHELL-033 and SHELL-073 of [the `shell` spec](spec/shell.md#behaviors), the device store. OPS-07 |
 | `plugin/stronghold.mdx` | SHELL-027 of [the `shell` spec](spec/shell.md#the-sessions-tokens) and SHELL-039 of [its device tokens](spec/shell.md#the-device-tokens): the system's own store, which the spec's Design names for each system. SEC-01 |
 | `plugin/updater.mdx` | ADR-0004, ADR-0009, SEC-10, [How an installed app updates](operations/updates.md). How much of a download the app holds in memory: step 8 |
 | `plugin/window-state.mdx` | SHELL-001, from `Desk-01-Window.dc.html`: the window opens at the size that the screens are drawn at |

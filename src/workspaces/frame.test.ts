@@ -15,6 +15,7 @@ import { removeStandInShell, type StandInShell } from '../../tests/window/shell'
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { kept } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
@@ -22,21 +23,12 @@ afterEach(removeStandInShell);
 /** The sidebar of the window's frame, once the frame shows. */
 async function sidebar(): Promise<HTMLElement> {
   await screen.findByRole('button', { name: 'Olivia Owner, account menu' });
-  const aside = document.querySelector('aside');
-  if (aside === null) {
-    throw new Error('the window shows no sidebar');
-  }
-  return aside;
+  return screen.findByRole('complementary', { name: 'Sidebar' });
 }
 
 /** Has `shell` answer that the person folded the sidebar on this device. */
 function folded(shell: StandInShell): void {
   shell.answer('chosen', () => ({ theme: 'system', sidebar_folded: true }));
-}
-
-/** The workspaces that the window asked the shell to keep, in turn. */
-function kept(shell: StandInShell): unknown[] {
-  return shell.inputsOf('choose').filter((input) => 'workspace_id' in (input as { choice: object }).choice);
 }
 
 /** Gives `control` keyboard focus, as a person who walks the sidebar with Tab does. */
@@ -56,7 +48,7 @@ test(
     await startTheWindow();
 
     const control = within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' });
-    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe(ACME.name);
+    expect(within(control).getByText(ACME.name)).toBeDefined();
     expect(control.dataset.placeholder).toBeUndefined();
     expect(control.getAttribute('aria-haspopup')).toBe('dialog');
     expect(control.getAttribute('aria-expanded')).toBe('false');
@@ -74,7 +66,7 @@ test(
     await startTheWindow();
 
     const control = within(await sidebar()).getByRole('button', { name: 'No workspace' });
-    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe('No workspace');
+    expect(within(control).getByText('No workspace')).toBeDefined();
     expect(control.dataset.placeholder).toBe('true');
     expect(control.getAttribute('aria-haspopup')).toBe('dialog');
   },
@@ -126,7 +118,7 @@ test(
       name: 'Side Project, switch workspace',
     });
     await waitFor(() => expect(document.activeElement).toBe(control));
-    expect(control.querySelector('.sidebar__workspace-name')?.textContent).toBe(SIDE_PROJECT.name);
+    expect(within(control).getByText(SIDE_PROJECT.name)).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
   },
 );

@@ -1,8 +1,7 @@
 // What the window tests of the window's frame that the composition file draws share (TEST-07): the
 // account of Olivia Owner, which `profile` reads, the workspace Acme, which `workspaces` reads, the
 // frames that say that either changed, or that the person's access did, a stand-in for the shell
-// that answers those reads and what the frame asks the shell, and the frame's areas drawn where
-// they take frames.
+// that answers those reads, and the window's frame's areas drawn where they take frames.
 
 import type { ReactNode } from 'react';
 import type { CloseReason, Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
@@ -47,8 +46,13 @@ export const ACME_LABS: WorkspaceItem = {
   joined_at: '2026-10-01T10:00:00Z',
 };
 
+/** The answer of 200 to `GET /v1/users/me` with {@link THE_ACCOUNT}, with `changed` in its place. */
+export function accountReadWith(changed: Partial<Profile>): Success {
+  return { kind: 'success', status: 200, body: { ...THE_ACCOUNT, ...changed } };
+}
+
 /** The answer of 200 to `GET /v1/users/me` with {@link THE_ACCOUNT}. */
-export const accountRead: Success = { kind: 'success', status: 200, body: THE_ACCOUNT };
+export const accountRead: Success = accountReadWith({});
 
 /**
  * The answer of 200 to `GET /v1/workspaces/{workspace_id}` with `workspace`, as a read of it gives
@@ -115,10 +119,10 @@ export const userUpdated: Frame = {
 
 /**
  * Draws `node` in what the start draws once it has read the capabilities and a session whose
- * account owes no step, on `shell`, as the window's composition file draws the frame's areas, which
- * ask the start for frames (STARTUP-030). An area shows that it reads before its effect sends its
- * first read, and takes no frame until then, so a test that sends a frame while that read is under
- * way first waits until `shell` holds the read.
+ * account owes no step, on `shell`, as the window's composition file draws the window's frame's
+ * areas, which ask the start for frames (STARTUP-030). An area shows that it reads before its
+ * effect sends its first read, and takes no frame until then, so a test that sends a frame while
+ * that read is under way first waits until `shell` holds the read.
  */
 export function drawInStart(shell: StandInShell, node: ReactNode): void {
   startedOn(shell, [read()], [signedIn], node);
@@ -135,17 +139,14 @@ export function workspacesPage(next: string | null, ...items: WorkspaceItem[]): 
 }
 
 /**
- * Has `shell` answer the frame's reads, `GET /v1/users/me` with `account` and `GET /v1/workspaces`
- * with `workspaces`, and what the frame asks the shell: no reconnection, the version `1.4.2`,
- * and each choice kept.
+ * Has `shell` answer the reads of the window's frame's areas: `GET /v1/users/me` with `account`,
+ * {@link accountRead} where none is given, and `GET /v1/workspaces` with `workspaces`, Acme's where
+ * none are given.
  */
-export function answerTheFrame(
+export function answerTheWindowFramesReads(
   shell: StandInShell,
   { account = accountRead, workspaces = workspacesRead(ACME) }: { account?: Reply; workspaces?: Reply } = {},
 ): void {
   shell.replies('GET /v1/users/me', account);
   shell.replies('GET /v1/workspaces', workspaces);
-  shell.answer('reconnecting', () => false);
-  shell.answer('version', () => '1.4.2');
-  shell.answer('choose', () => null);
 }

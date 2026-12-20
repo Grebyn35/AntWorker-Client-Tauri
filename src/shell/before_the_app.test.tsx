@@ -6,6 +6,7 @@ import { expectAccessible, tabTo, toastOf } from '../../tests/window/page';
 import {
   columnOf,
   heardUnder,
+  restartLink,
   restartThatFails,
   screenBeforeTheApp,
   updateShell,
@@ -14,9 +15,6 @@ import { Spinner } from '../components';
 import { BeforeTheApp, HeldUpdate } from './index';
 
 afterEach(undrawAndRemoveStandInShell);
-
-/** The link `Restart to update`, once it shows. */
-const restartLink = () => screen.findByRole('link', { name: 'Restart to update' });
 
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
   const shell = updateShell(null);

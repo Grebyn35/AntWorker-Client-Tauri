@@ -12,24 +12,25 @@ import {
   workspacesRead,
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
-import { toastOf } from '../../tests/window/page';
-import type { Reply, StandInShell } from '../../tests/window/shell';
-import { acmeOpen, acmeWent, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
+import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
+import {
+  acmeOpen,
+  acmeWent,
+  BY_ID,
+  FAILURES,
+  GONE,
+  kept,
+  LIST,
+  readOf,
+} from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
-
-/** The operation that reads the person's workspaces. */
-const LIST = 'GET /v1/workspaces';
 
 /** The title of the toast that says that Acme went. */
 const ACME_WENT = 'You no longer have access to Acme';
 
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
-
-/** The workspaces that the window asked the shell to keep, in turn. */
-function kept(shell: StandInShell): unknown[] {
-  return shell.inputsOf('choose').filter((input) => 'workspace_id' in (input as { choice: object }).choice);
-}
 
 test('workspaces_015_a_read_again_refused_with_not_found_reads_the_persons_workspaces_while_the_window_shows_what_it_holds', async () => {
   const shell = await acmeWent();
@@ -77,16 +78,11 @@ test('workspaces_015_where_the_answer_holds_none_the_person_is_in_no_workspace',
 });
 
 test('workspaces_015_a_failure_of_any_kind_of_that_read_is_held', async () => {
-  const failures: Exclude<Reply, { kind: 'waits' }>[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.second_factor_setup_required' },
-  ];
-  for (const failure of failures) {
+  for (const failure of FAILURES) {
     const shell = await acmeWent();
 
-    await act(async () => shell.answerWaiting(LIST, failure));
+    // Each of the failures is a reply that `answerWaiting` takes: none is `waits`.
+    await act(async () => shell.answerWaiting(LIST, failure as Exclude<Reply, { kind: 'waits' }>));
 
     expect(await screen.findByText('failed')).toBeDefined();
     expect(screen.queryByText('open: Acme')).toBeNull();
@@ -167,6 +163,18 @@ test('workspaces_016_where_another_workspace_opens_a_toast_says_which_went_and_w
 
   expect(within(toastOf(ACME_WENT)).getByText("You're now in Side Project.")).toBeDefined();
   expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+});
+
+test('workspaces_016_the_toast_that_says_which_went_goes_once_the_area_stops_being_drawn', async () => {
+  const shell = await acmeWent();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  expect(toastOf(ACME_WENT)).toBeDefined();
+  const person = personWithClock();
+
+  await person.click(screen.getByRole('button', { name: 'Sign out' }));
+  moveClock(1_000);
+
+  expect(screen.queryByText(ACME_WENT)).toBeNull();
 });
 
 test('workspaces_016_where_none_opens_no_workspace_says_which_went_above_its_heading_as_a_status', async () => {

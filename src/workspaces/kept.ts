@@ -13,11 +13,6 @@ export function holdKeptWorkspace(id: string | null): void {
   held = id;
 }
 
-/** The ID of the workspace that the device keeps, as the window holds it, or `null` for none. */
-export function keptWorkspace(): string | null {
-  return held;
-}
-
 /**
  * Whether `one` and `other` are the ID of one workspace: a UUID's letters are of no case, so this
  * reads them so, as the store keeps an ID as it was given (SHELL-073).

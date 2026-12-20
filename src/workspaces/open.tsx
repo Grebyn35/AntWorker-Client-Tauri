@@ -22,11 +22,14 @@ export type OpenRead = OpenState & {
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */
 const Held = createContext<OpenRead | null>(null);
 
+/** Reads that no area draws, which read nothing and answer at once. */
+const UNDRAWN = new Reads({ draw: () => undefined, drawNow: () => undefined });
+
 /**
- * The reads of the `HeldWorkspace` drawn last, or, before one is drawn, reads that no area draws.
- * Those of an area that isn't drawn read nothing, and answer at once.
+ * The reads of the `HeldWorkspace` that is drawn, or {@link UNDRAWN} while none is, so that nothing
+ * holds the reads of an area that went, with what they held (ARCH-13).
  */
-let drawnReads = new Reads({ draw: () => undefined, drawNow: () => undefined });
+let drawnReads = UNDRAWN;
 
 /**
  * The area's answer to a refusal of `request.permission_denied`, which the window's composition
@@ -76,6 +79,11 @@ export function HeldWorkspace({ children }: { readonly children: ReactNode }) {
   // Held in the commit that draws the area, so that a request refused once it shows finds it.
   useLayoutEffect(() => {
     drawnReads = reads;
+    return () => {
+      if (drawnReads === reads) {
+        drawnReads = UNDRAWN;
+      }
+    };
   }, [reads]);
   useFrames('workspace.updated', reads.frame);
   useFrames('workspace.transferred', reads.frame);

@@ -6,6 +6,7 @@
 
 mod apart;
 mod app;
+mod command;
 mod device;
 mod device_store;
 mod ended;

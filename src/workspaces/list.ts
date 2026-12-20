@@ -22,7 +22,8 @@ export const SEARCH_WAIT = 300;
  * {@link afterFailure} says where, or the rows that the reads
  * of the first page and of each next page read, with the cursor of the next page, or `null` where
  * there is none, the words of the search that they were read with, and the number of the read of
- * the first page that they were read from.
+ * the first page that they were read from, or, where a frame's read failed and they stayed, the
+ * number of that read.
  */
 export type Shown =
   | { readonly kind: 'bars' }
@@ -83,21 +84,21 @@ function queryOf(words: string, cursor: string | null) {
 type Shows = 'bars' | 'searching' | 'shown';
 
 /**
- * What the list's place shows once a read of the first page that showed as `shows` says failed with
- * `failure`, where it showed `showing`: the rows that showed, after a frame's read, where at least
- * one row showed (WORKSPACES-019), whose next page `Load more` reads again where the read of it was
- * dropped, and otherwise the note of the failure (WORKSPACES-006), in the place of an answer that
- * held no workspace too (WORKSPACES-010).
+ * What the list's place shows once the read of the first page numbered `first`, which showed as
+ * `shows` says, failed with `failure`, where it showed `showing`: the rows that showed, after a
+ * frame's read, where at least one row showed (WORKSPACES-019), with the number `first`, so that the
+ * answer of the next page that `Load more` reads after it is held, and otherwise the note of the
+ * failure (WORKSPACES-006), in the place of an answer that held no workspace too (WORKSPACES-010).
  */
-function afterFailure(shows: Shows, showing: Shown, failure: SendFailure): Shown {
+function afterFailure(shows: Shows, showing: Shown, failure: SendFailure, first: number): Shown {
   return shows === 'shown' && showing.kind === 'rows' && showing.rows.length > 0
-    ? showing
+    ? { ...showing, first }
     : { kind: 'failed', failure };
 }
 
 /**
- * The rows that show once `page`, a page of the list read with `search`, comes after `rows`, from
- * the read of the first page numbered `first`, with the cursor of the page after `page`.
+ * The rows that show once `page`, a page of the list read with `search`, comes after `rows`, which
+ * carry the number `first`, as {@link Shown} says, with the cursor of the page after `page`.
  */
 function rowsOf(
   rows: readonly WorkspaceItem[],
@@ -136,9 +137,11 @@ function usePause(): { readonly start: (then: () => void) => void; readonly end:
 
 /**
  * The list of the person's workspaces, whose first page it reads as it is drawn, with no search.
- * The answer of a read is dropped where the search changed, or a read of the first page was sent,
- * after the first page that it is or follows (WORKSPACES-009), and where the list is not drawn when
- * it ends.
+ * The answer of a read is dropped where the search changed, or another read of the first page was
+ * sent, after the read of the first page that it is, or, for a next page, after the one whose number
+ * the rows carried as it was sent: the one that they were read from, or the frame's read after
+ * whose failure they stayed (WORKSPACES-009, WORKSPACES-019). It is dropped too where the list is
+ * not drawn when it ends.
  */
 export function useList(): List {
   const [shown, setShown] = useState<Shown>({ kind: 'bars' });
@@ -174,7 +177,7 @@ export function useList(): List {
       },
       (failure: SendFailure) => {
         if (drawn.current && first === last.current) {
-          setShown((showing) => afterFailure(shows, showing, failure));
+          setShown((showing) => afterFailure(shows, showing, failure, first));
           setSearching(false);
           setMore((more) => (shows === 'shown' && more === 'failed' ? more : 'idle'));
         }

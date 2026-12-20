@@ -5,8 +5,14 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
-
-import { startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tests/window/window_frame';
+import {
+  heardOf,
+  ofTheLine,
+  startWindowFrameTest,
+  toAccount,
+  windowFrameOf,
+  windowFrameShell,
+} from '../../tests/window/window_frame';
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
@@ -29,23 +35,6 @@ function shellOfTheWindowFrame(
   return windowFrameShell({ reconnecting, ready });
 }
 
-/** The status that a screen reader hears of the stream, the sidebar's first, above that of the update. */
-function heard(): HTMLElement {
-  const [status] = within(screen.getByRole('complementary')).getAllByRole('status');
-  if (status === undefined) {
-    throw new Error('the sidebar holds no status');
-  }
-  return status;
-}
-
-/**
- * The first element of `selector` in the part of the window's frame whose status {@link heard} gives, which
- * holds the line, or `null` where it holds none.
- */
-function ofTheLine(selector: string): Element | null {
-  return heard().parentElement?.querySelector(selector) ?? null;
-}
-
 /** The words `Reconnecting` that the line shows, once they show. */
 function shownWords(): Promise<HTMLElement> {
   return screen.findByText('Reconnecting', { selector: '[aria-hidden="true"]' });
@@ -59,8 +48,8 @@ test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_lin
   await settled();
 
   expect(screen.queryByText('Reconnecting')).toBeNull();
-  expect(ofTheLine('.sidebar__line')).toBeNull();
-  expect(heard().textContent).toBe('');
+  expect(ofTheLine('reconnecting', '.sidebar__line')).toBeNull();
+  expect(heardOf('reconnecting').textContent).toBe('');
   await expectAccessible(root);
 });
 
@@ -92,13 +81,13 @@ test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_t
   const shell = shellOfTheWindowFrame(false);
   draw(windowFrame());
   await shell.sentTimes('reconnecting', 1);
-  const status = heard();
+  const status = heardOf('reconnecting');
   expect(status.textContent).toBe('');
 
   await shell.send('reconnecting', true);
   await shownWords();
 
-  expect(heard()).toBe(status);
+  expect(heardOf('reconnecting')).toBe(status);
   expect(status.textContent).toBe('Reconnecting');
   expect(screen.getByText('Reconnecting', { selector: '[aria-hidden="true"]' })).toBeDefined();
 });
@@ -113,8 +102,8 @@ test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_
   await settled();
 
   expect(screen.queryByText('Reconnecting')).toBeNull();
-  expect(ofTheLine('.motion-fade-in')).toBeNull();
-  expect(heard().textContent).toBe('');
+  expect(ofTheLine('reconnecting', '.motion-fade-in')).toBeNull();
+  expect(heardOf('reconnecting').textContent).toBe('');
   await shell.send('reconnecting', true);
   const again = (await shownWords()).closest('.motion-fade-in');
   expect(again).not.toBeNull();
@@ -126,9 +115,9 @@ test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
   showChosen(window, { theme: 'system', sidebar_folded: true });
   const { root } = draw(windowFrame());
 
-  await waitFor(() => expect(heard().textContent).toBe('Reconnecting'));
+  await waitFor(() => expect(heardOf('reconnecting').textContent).toBe('Reconnecting'));
 
-  const line = ofTheLine('.sidebar__line') as HTMLElement;
+  const line = ofTheLine('reconnecting', '.sidebar__line') as HTMLElement;
   expect(line.children).toHaveLength(1);
   expect(within(line).getByRole('status', { hidden: true })).toBe(line.firstElementChild);
   expect(line.textContent).toBe('');
@@ -145,9 +134,8 @@ test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
   await waitFor(() =>
     expect(screen.queryByText('Reconnecting', { selector: '[aria-hidden="true"]' })).toBeNull(),
   );
-  expect(ofTheLine('.motion-fade-in')).toBe(fading);
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  expect(ofTheLine('reconnecting', '.motion-fade-in')).toBe(fading);
+  await toAccount();
   await screen.findByRole('complementary', { name: 'Account sidebar' });
 
   expect((await shownWords()).closest('.motion-fade-in')).toBe(fading);
@@ -158,8 +146,7 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
   draw(windowFrame());
   await shownWords();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  await toAccount();
 
   const sidebar = await screen.findByRole('complementary', { name: 'Account sidebar' });
   const account = within(sidebar).getByRole('navigation', { name: 'Account' });
@@ -167,7 +154,7 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
   const update = within(sidebar).getByText('Update ready');
   expect(account.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(words.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(heard().textContent).toBe('Reconnecting');
+  expect(heardOf('reconnecting').textContent).toBe('Reconnecting');
 });
 
 test('navigation_016_the_window_s_frame_asks_once_it_listens_for_the_message', async () => {
@@ -198,7 +185,7 @@ test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays
     act(() => answer(!said));
     await settled();
 
-    expect(heard().textContent).toBe(said ? 'Reconnecting' : '');
+    expect(heardOf('reconnecting').textContent).toBe(said ? 'Reconnecting' : '');
     undrawAndRemoveStandInShell();
   }
 });

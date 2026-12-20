@@ -12,8 +12,7 @@ import {
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
 import { expectAccessible } from '../../tests/window/page';
-import { pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
-import type { StandInShell } from '../../tests/window/shell';
+import { pictureBytes, picturesOfPaths, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { read, signedIn } from '../../tests/window/start';
 import { control, drawControl, openSwitcher, rowsShown, shellReplying } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -29,11 +28,6 @@ const NEW_PICTURE_PATH = '/v1/public/workspace-pictures/8e9f0a1b-2c3d-4e5f-9a6b-
 
 /** Acme, with its picture. */
 const ACME_PICTURED: WorkspaceItem = { ...ACME, picture_url: WORKSPACE_PICTURE_PATH };
-
-/** Has `shell` answer each ask for a picture with bytes of its own path. */
-function picturesOfPaths(shell: StandInShell): void {
-  shell.answer('picture', (input) => pictureBytes((input as { path: string }).path));
-}
 
 /** The picture's address that `tile` shows, or `undefined` where it shows none. */
 function pictureOf(tile: Element | null | undefined): string | undefined {
@@ -84,7 +78,7 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_where_the_window_c
   shell.answer('picture', () => Promise.reject({ kind: 'undocumented' }));
   await drawControl(shell, ACME_PICTURED);
   await waitFor(() => expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }]));
-  await act(() => new Promise((turned) => setTimeout(turned, 0)));
+  await settled();
 
   expect(pictureOf(controlTile())).toBeUndefined();
   expect(controlTile()?.textContent).toBe('A');

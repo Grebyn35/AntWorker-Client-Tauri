@@ -1,6 +1,7 @@
-// What the person chose on this device, as the window holds it: what the shell answered as the
-// window started (NAVIGATION-001), and each choice that the window's frame made since, which it asks the
-// shell to keep in the device store (SHELL-074).
+// What the person chose on this device of the window's frame, the theme and the fold, as the window
+// holds it: what the shell answered of them as the window started (NAVIGATION-001), and each choice
+// that the window's frame made since, which it asks the shell to keep in the device store
+// (SHELL-074). The workspace that was open last is `workspaces`' (WORKSPACES-011).
 
 import { type Choice, type Chosen, choose, type Theme, write } from '../shell';
 import { showTheme } from './theme';
@@ -15,8 +16,8 @@ const NOTHING_CHOSEN: FrameChosen = { theme: 'system', sidebar_folded: false };
 let held: FrameChosen = NOTHING_CHOSEN;
 
 /**
- * Holds `kept`, what the shell answered that the person chose on this device, or nothing chosen
- * where it is `null`, and shows its theme on `page` (NAVIGATION-002).
+ * Holds the theme and the fold of `kept`, what the shell answered that the person chose on this
+ * device, or nothing chosen where it is `null`, and shows the theme on `page` (NAVIGATION-002).
  */
 export function showChosen(page: Window, kept: Chosen | null): void {
   held = kept === null ? NOTHING_CHOSEN : { theme: kept.theme, sidebar_folded: kept.sidebar_folded };

@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { accountRead } from '../../tests/window/frame_reads';
-import type { StandInShell } from '../../tests/window/shell';
-import { removeStandInShell } from '../../tests/window/shell';
+import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   CODE,
   challenged,
@@ -27,19 +26,16 @@ import {
   signedIn,
   withTerms,
 } from '../../tests/window/start';
+import { holdingRestarts, restartLink } from '../../tests/window/update';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { openAccountMenu } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
-/** Has `shell` answer that the update 1.5.0 is ready, and hold each restart under way. */
+/** Has `shell` answer that the update 1.5.0 is ready, and hold each restart under way (`holdingRestarts`). */
 function updateReady(shell: StandInShell): StandInShell {
-  shell.answer('update_status', () => ({ version: '1.5.0' }));
-  shell.answer('restart_to_update', () => new Promise(() => undefined));
-  return shell;
+  return holdingRestarts(shell, { version: '1.5.0' });
 }
-
-/** The link `Restart to update`, once it shows. */
-const restartLink = () => screen.findByRole('link', { name: 'Restart to update' });
 
 /**
  * Fails unless the line that says an update is ready shows under the panel, or the spinner, that
@@ -61,6 +57,42 @@ test(
     await startTheWindow();
 
     await expectLineUnder(await screen.findByRole('status', { name: 'Starting' }));
+  },
+);
+
+/**
+ * The status that a screen reader hears of the update under the start-up screen's spinner,
+ * `spinner`: the one other status of the spinner's column, after the spinner.
+ */
+function heardUnderTheSpinner(spinner: HTMLElement): HTMLElement {
+  const [heard, ...more] = screen
+    .getAllByRole('status')
+    .filter((status) => status !== spinner && status.parentElement?.contains(spinner));
+  if (heard === undefined || more.length > 0) {
+    throw new Error("the spinner's column holds no one status of the update");
+  }
+  expect(spinner.compareDocumentPosition(heard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  return heard;
+}
+
+test(
+  'shell_015_a_screen_reader_hears_the_version_as_a_status_under_the_start_up_screen_s_spinner_from_its_drawing_on',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow({ kind: 'waits' });
+    await startTheWindow();
+    const spinner = await screen.findByRole('status', { name: 'Starting' });
+    await shell.sentTimes('update_status', 1);
+    const status = heardUnderTheSpinner(spinner);
+    expect(status.textContent).toBe('');
+
+    await act(() => shell.send('update_ready', { version: '1.5.0' }));
+    const link = await restartLink();
+
+    expect(heardUnderTheSpinner(spinner)).toBe(status);
+    expect(status.textContent).toBe('Version 1.5.0 is ready');
+    expect(screen.getByText('A new version is ready.').getAttribute('aria-hidden')).toBe('true');
+    expect(status.contains(link)).toBe(false);
   },
 );
 
@@ -169,10 +201,7 @@ test(
     expect(screen.queryByRole('link', { name: 'Restart to update' })).toBeNull();
     expect(screen.queryByText('A new version is ready.')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-    await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
+    await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));
     await expectLineUnder(await screen.findByRole('heading', { name: 'Sign in' }));
   },
 );
@@ -224,10 +253,7 @@ test(
     const sidebar = await screen.findByRole('complementary');
     await userEvent.click(await within(sidebar).findByRole('button', { name: 'Restart' }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-    await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' }),
-    );
+    await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));
     await screen.findByRole('heading', { name: 'Sign in' });
 
     const link = await restartLink();

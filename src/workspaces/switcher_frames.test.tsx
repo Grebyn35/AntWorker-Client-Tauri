@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   ACME_LABS,
@@ -18,18 +18,22 @@ import { moveClock } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
+  changeTheSearch,
   drawControl,
   FIRST_PAGE,
   field,
+  focusComesBack,
   openSwitcher,
+  personWithTimers,
   rowsShown,
   SECOND,
   shellReplying,
 } from '../../tests/window/switcher';
+import { FAILURES, LIST } from '../../tests/window/workspace_again';
 import type { CloseReason, Frame } from '../contract';
 
-/** The operation that reads the person's workspaces. */
-const LIST = 'GET /v1/workspaces';
+/** The read of the list's second page with no search. */
+const NEXT_PAGE = { operation: LIST, query: { limit: 50, cursor: SECOND } };
 
 /** The frames that have the open switcher read its first page again, three of which name a workspace that it doesn't show as it opens. */
 const FRAMES: readonly Frame[] = [
@@ -69,8 +73,8 @@ test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the
 
 test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
   const shell = await switcherOfTwo();
-  await userEvent.type(field(), 'ac');
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await changeTheSearch((person) => person.type(field(), 'ac'));
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
   shell.replies(LIST, workspacesRead(ACME, ACME_LABS));
 
   await act(() => shell.frame(streamClosed('access_changed')));
@@ -82,9 +86,7 @@ test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () 
 
 test('workspaces_019_a_frame_during_the_wait_after_a_change_of_the_search_reads_with_the_fields_words_in_its_place', async () => {
   const shell = await switcherOfTwo();
-  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const person = personWithTimers();
   await person.type(field(), 'ac');
   moveClock(100);
 
@@ -129,8 +131,8 @@ test('workspaces_019_its_rows_take_the_place_of_every_row_that_showed_those_that
 
 test('workspaces_019_the_answer_of_a_search_sent_before_that_read_is_dropped', async () => {
   const shell = await switcherOfTwo({ kind: 'waits' });
-  await userEvent.type(field(), 'a');
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await changeTheSearch((person) => person.type(field(), 'a'));
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
 
   await act(() => shell.frame(streamClosed('access_changed')));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
@@ -143,14 +145,8 @@ test('workspaces_019_the_answer_of_a_search_sent_before_that_read_is_dropped', a
 
 test('workspaces_019_where_that_read_fails_of_any_kind_the_rows_that_showed_stay', async () => {
   const shell = await switcherOfTwo();
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.second_factor_setup_required' },
-  ];
 
-  for (const [index, failure] of failures.entries()) {
+  for (const [index, failure] of FAILURES.entries()) {
     shell.replies(LIST, failure);
     await act(() => shell.frame(streamClosed('access_changed')));
     await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(index + 2));
@@ -175,9 +171,33 @@ test('workspaces_019_where_that_read_fails_while_load_more_read_load_more_takes_
   const loadMore = await screen.findByRole('button', { name: 'Load more' });
   expect(loadMore.hasAttribute('disabled') || loadMore.getAttribute('aria-disabled') === 'true').toBe(false);
   expect(await rowsShown(1)).toEqual(['Acme']);
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+  await userEvent.click(loadMore);
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
 });
 
-test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load_more_stays_under_the_rows', async () => {
+test('workspaces_019_where_that_read_fails_load_more_pressed_after_it_adds_the_next_pages_rows', async () => {
+  const shell = shellReplying(
+    workspacesPage(SECOND, ACME),
+    { kind: 'no_answer' },
+    workspacesRead(SIDE_PROJECT),
+  );
+  await drawControl(shell);
+  await openSwitcher();
+  expect(await rowsShown(1)).toEqual(['Acme']);
+  await act(() => shell.frame(streamClosed('access_changed')));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await act(async () => undefined);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(screen.queryByRole('button', { name: 'Loading' })).toBeNull();
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
+});
+
+test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load_more_stays_under_the_rows_and_its_try_again_adds_the_next_pages_rows', async () => {
   const shell = shellReplying(workspacesPage(SECOND, ACME), { kind: 'no_answer' });
   await drawControl(shell);
   await openSwitcher();
@@ -189,8 +209,11 @@ test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load
   await act(async () => undefined);
 
   expect(screen.getByText("Couldn't load more.")).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
   expect(await rowsShown(1)).toEqual(['Acme']);
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
 });
 
 test('workspaces_019_where_that_read_fails_where_no_rows_showed_the_list_shows_the_note', async () => {
@@ -217,12 +240,25 @@ test('workspaces_019_where_that_read_fails_after_an_answer_that_held_no_workspac
   expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
   expect(screen.queryByText("You're not in a workspace")).toBeNull();
   field().focus();
-  await userEvent.paste('zoe');
+  await changeTheSearch((person) => person.paste('zoe'));
   expect(await screen.findByText('No workspaces match “zoe”')).toBeDefined();
   await act(() => shell.frame(streamClosed('access_changed')));
   expect(await screen.findByText("Couldn't load your workspaces")).toBeDefined();
   expect(screen.queryByText('No workspaces match “zoe”')).toBeNull();
   expect(shell.requestsOf(LIST)).toHaveLength(4);
+});
+
+test('workspaces_019_a_frame_once_the_switcher_closed_reads_nothing', async () => {
+  const shell = await switcherOfTwo();
+  await userEvent.keyboard('{Escape}');
+  await focusComesBack();
+
+  for (const frame of FRAMES) {
+    await act(() => shell.frame(frame));
+  }
+  await settled();
+
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
 });
 
 test('workspaces_019_stream_closed_of_another_reason_and_a_replay_that_wasnt_cut_short_read_nothing', async () => {

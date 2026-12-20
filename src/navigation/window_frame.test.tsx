@@ -5,7 +5,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { page, startWindowFrameTest, windowFrameOf, windowFrameShell } from '../../tests/window/window_frame';
+import {
+  ALL_WORKSPACES,
+  FILES,
+  MEMBERS,
+  PROFILE,
+  page,
+  SECURITY,
+  startWindowFrameTest,
+  toAccount,
+  windowFrameOf,
+  windowFrameShell,
+} from '../../tests/window/window_frame';
 import { Icons, Sidebar } from '../components';
 import { showChosen } from './chosen';
 import type { Pages } from './window_frame';
@@ -15,13 +26,8 @@ afterEach(undrawAndRemoveStandInShell);
 
 const PROJECTS = page('projects', 'KanbanBoard', 'Projects');
 const REPORTS = page('reports', 'Reports', 'Reports');
-const MEMBERS = page('members', 'Group', 'Members');
-const FILES = page('files', 'Folder', 'Files');
 const AUDIT_LOG = page('audit', 'ClipboardCheck', 'Audit log');
 const SETTINGS = page('settings', 'Settings', 'Settings');
-const ALL_WORKSPACES = page('all', 'Building', 'All workspaces');
-const PROFILE = page('profile', 'User', 'Profile');
-const SECURITY = page('security', 'Lock', 'Security');
 
 /** The pages of a workspace of the boards, with the account's two, and those of `pages`. */
 function pagesWith(pages: Partial<Pages> = {}): Pages {
@@ -239,12 +245,6 @@ test('navigation_004_where_the_sidebar_holds_no_page_and_is_given_none_in_its_pl
   expect(screen.getByRole('main').textContent).toBe('');
 });
 
-/** Opens the Account sidebar from the account menu. */
-async function toAccount(): Promise<void> {
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
-}
-
 test('navigation_009_back_shows_the_page_that_was_open_before_account_where_it_is_given_then', async () => {
   for (const pressed of [null, 'Files']) {
     windowFrameShell();
@@ -394,8 +394,7 @@ test('navigation_017_the_sections_fade_in_as_the_sidebar_changes_to_account_and_
   const named = (name: string): HTMLElement => screen.getByRole('navigation', { name });
   expect([named("The fork's own pages"), named('This workspace')].map(fades)).toEqual([false, false]);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  await toAccount();
   const back = screen.getByRole('button', { name: 'Back to Acme' });
   expect(back.closest('.motion-fade-in')).not.toBeNull();
   expect(fades(named('Account'))).toBe(true);

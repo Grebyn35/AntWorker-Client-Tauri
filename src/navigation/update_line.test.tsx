@@ -4,10 +4,12 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, tabTo, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
-
-import { restartThatFails } from '../../tests/window/update';
+import { holdingRestarts, restartLink, restartThatFails } from '../../tests/window/update';
 import {
+  heardOf,
+  ofTheLine,
   startWindowFrameTest,
+  toAccount,
   windowFrameOf,
   windowFrameProps,
   windowFrameShell,
@@ -30,30 +32,12 @@ function windowFrame() {
 }
 
 /**
- * A stand-in for the shell whose answer to the ask for the ready update of the update that the
- * window holds is `ready` (`windowFrameShell`), and which holds each restart under way.
+ * A stand-in for the shell that answers the window's frame (`windowFrameShell`), with `ready` as
+ * the ready update of the update that the window holds, and holds each restart under way
+ * (`holdingRestarts`).
  */
 function shellOfTheWindowFrame(ready: { version: string } | null): StandInShell {
-  const shell = windowFrameShell({ ready });
-  shell.answer('restart_to_update', () => new Promise(() => undefined));
-  return shell;
-}
-
-/** The status that a screen reader hears of the update, the sidebar's last, under that of `Reconnecting`. */
-function heard(): HTMLElement {
-  const status = within(screen.getByRole('complementary')).getAllByRole('status').at(-1);
-  if (status === undefined) {
-    throw new Error('the sidebar holds no status');
-  }
-  return status;
-}
-
-/**
- * The first element of `selector` in the part of the window's frame whose status {@link heard} gives, which
- * holds the line, or `null` where it holds none.
- */
-function ofTheLine(selector: string): Element | null {
-  return heard().parentElement?.querySelector(selector) ?? null;
+  return holdingRestarts(windowFrameShell(), ready);
 }
 
 /** The button `Restart`, once it shows. */
@@ -69,7 +53,7 @@ test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async 
 
   expect(screen.queryByText('Update ready')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
-  expect(heard().textContent).toBe('');
+  expect(heardOf('update').textContent).toBe('');
   await expectAccessible(root);
 });
 
@@ -105,7 +89,7 @@ test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line
 
   expect(await restartButton()).toBeDefined();
   expect(screen.getByText('Update ready')).toBeDefined();
-  expect(heard().textContent).toBe('Version 2.3.4 is ready');
+  expect(heardOf('update').textContent).toBe('Version 2.3.4 is ready');
 });
 
 test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', async () => {
@@ -113,8 +97,7 @@ test('navigation_010_the_account_sidebar_shows_the_line_above_the_account', asyn
   draw(windowFrame());
   await restartButton();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  await toAccount();
 
   const sidebar = await screen.findByRole('complementary', { name: 'Account sidebar' });
   const restart = within(sidebar).getByRole('button', { name: 'Restart' });
@@ -133,9 +116,8 @@ test('navigation_010_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
 
   await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
   await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' });
-  expect(ofTheLine('.motion-fade-in')).toBe(fading);
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  expect(ofTheLine('update', '.motion-fade-in')).toBe(fading);
+  await toAccount();
   await screen.findByRole('complementary', { name: 'Account sidebar' });
 
   expect((await restartButton()).closest('.motion-fade-in')).toBe(fading);
@@ -147,7 +129,7 @@ test('navigation_011_a_screen_reader_hears_the_version_as_a_status_and_not_the_l
 
   await restartButton();
 
-  expect(heard().textContent).toBe('Version 1.5.0 is ready');
+  expect(heardOf('update').textContent).toBe('Version 1.5.0 is ready');
   expect(screen.getByText('Update ready').closest('[aria-hidden="true"]')).not.toBeNull();
 });
 
@@ -155,12 +137,12 @@ test('navigation_011_the_status_is_in_the_window_s_frame_before_it_says_anything
   const shell = shellOfTheWindowFrame(null);
   draw(windowFrame());
   await shell.sentTimes('update_status', 1);
-  const status = heard();
+  const status = heardOf('update');
 
   await shell.send('update_ready', { version: '1.5.0' });
   await restartButton();
 
-  expect(heard()).toBe(status);
+  expect(heardOf('update')).toBe(status);
   expect(status.textContent).toBe('Version 1.5.0 is ready');
 });
 
@@ -174,7 +156,7 @@ test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_toolt
   expect(screen.queryByText('Update ready')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
   expect(button.querySelector('svg')).not.toBeNull();
-  expect(heard().textContent).toBe('Version 1.5.0 is ready');
+  expect(heardOf('update').textContent).toBe('Version 1.5.0 is ready');
   await tabTo(button);
   expect(tooltip()).toBe('Restart to update');
   await expectAccessible(root);
@@ -192,7 +174,7 @@ test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_i
   expect(within(line).getByRole('status', { hidden: true })).toBeDefined();
   expect(within(line).queryByRole('button')).toBeNull();
   expect(screen.queryByText('Update ready')).toBeNull();
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
   await expectAccessible(root);
 });
 
@@ -204,7 +186,7 @@ test('navigation_012_enter_on_restart_asks_for_the_restart', async () => {
   await userEvent.keyboard('{Enter}');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
 test('navigation_012_space_on_restart_asks_for_the_restart', async () => {
@@ -215,7 +197,7 @@ test('navigation_012_space_on_restart_asks_for_the_restart', async () => {
   await userEvent.keyboard(' ');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
 test('navigation_012_on_the_rail_a_press_asks_for_the_restart_and_the_rail_shows_the_spinner_alone', async () => {
@@ -226,8 +208,8 @@ test('navigation_012_on_the_rail_a_press_asks_for_the_restart_and_the_rail_shows
   await userEvent.click(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  await waitFor(() => expect(heard().textContent).toBe('Restarting to update'));
-  const line = ofTheLine('.sidebar__line') as HTMLElement;
+  await waitFor(() => expect(heardOf('update').textContent).toBe('Restarting to update'));
+  const line = ofTheLine('update', '.sidebar__line') as HTMLElement;
   expect(line.children).toHaveLength(1);
   expect(within(line).getByRole('status', { hidden: true })).toBeDefined();
   expect(line.textContent).toBe('');
@@ -248,14 +230,14 @@ test('navigation_012_enter_on_the_rail_s_button_asks_for_the_restart', async () 
   const shell = await railKey('{Enter}');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
 test('navigation_012_space_on_the_rail_s_button_asks_for_the_restart', async () => {
   const shell = await railKey(' ');
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
 test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_restarting_in_the_window_s_frame_with_no_button', async () => {
@@ -266,7 +248,7 @@ test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_rest
     </Panel>
   );
   const { redraw } = draw(<HeldUpdate>{before}</HeldUpdate>);
-  await userEvent.click(await screen.findByRole('link', { name: 'Restart to update' }));
+  await userEvent.click(await restartLink());
 
   redraw(
     <HeldUpdate>
@@ -276,7 +258,7 @@ test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_rest
 
   expect(await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
-  expect(heard().textContent).toBe('Restarting to update');
+  expect(heardOf('update').textContent).toBe('Restarting to update');
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
 });
 
@@ -296,7 +278,7 @@ test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_wh
   expect(await restartButton()).toBeDefined();
   expect(screen.getByText('Update ready')).toBeDefined();
   expect(screen.queryByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeNull();
-  expect(heard().textContent).toBe('Version 1.5.0 is ready');
+  expect(heardOf('update').textContent).toBe('Version 1.5.0 is ready');
   await userEvent.click(await restartButton());
   expect(screen.getByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
   expect(shell.inputsOf('restart_to_update')).toHaveLength(2);
@@ -325,7 +307,7 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_on_the_rail_failed_f
   draw(windowFrame());
   await tabTo(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
   await userEvent.keyboard('{Enter}');
-  await waitFor(() => expect(heard().textContent).toBe('Restarting to update'));
+  await waitFor(() => expect(heardOf('update').textContent).toBe('Restarting to update'));
   expect(document.activeElement).toBe(document.body);
 
   fail();

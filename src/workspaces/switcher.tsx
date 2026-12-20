@@ -4,7 +4,7 @@
 // WORKSPACES-019).
 
 import { useCallback, useRef, useState } from 'react';
-import { Button, EmptyState, Icons, ListBox, SearchField, Skeleton, Spinner } from '../components';
+import { Button, EmptyState, Header, Icons, ListBox, SearchField, Skeleton, Spinner } from '../components';
 import type { Frame, WorkspaceItem } from '../contract';
 import { FailureNote, usePicture, WaitLine } from '../shell';
 import { useFrames } from '../startup';
@@ -37,22 +37,16 @@ export interface SwitcherProps {
 }
 
 /**
- * The tile of a workspace's row: the picture of `picture`, the workspace's `picture_url`, once the
- * window holds it (SHELL-088), and its name's first letter, in capitals, until then and where it has
- * none.
+ * The tile of a workspace's row, the components' tile of a workspace, as the workspace's control
+ * shows it, at the size of a row's: the picture of `picture`, the workspace's `picture_url`, once
+ * the window holds it (SHELL-088), and its name's first letter, in capitals, until then and where it
+ * has none.
  */
 function Tile({ name, picture }: { readonly name: string; readonly picture: string | undefined }) {
   const shown = usePicture(picture);
   return (
-    <span
-      aria-hidden={true}
-      className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-ink font-semibold text-[11px] text-surface leading-none"
-    >
-      {shown === undefined ? (
-        name.trim().charAt(0).toUpperCase()
-      ) : (
-        <img src={shown} alt="" className="size-full object-cover" />
-      )}
+    <span aria-hidden={true} className="sidebar__tile size-6">
+      {shown === undefined ? name.trim().charAt(0).toUpperCase() : <img src={shown} alt="" />}
     </span>
   );
 }
@@ -63,7 +57,7 @@ function Bars() {
     <div className="flex flex-col gap-px">
       {[0, 1, 2].map((bar) => (
         <div key={bar} className="flex h-10 items-center gap-2 px-2">
-          <Skeleton animationType="none" className="size-6 shrink-0 rounded-[7px]" />
+          <Skeleton animationType="none" className="size-6 shrink-0 rounded-chip" />
           <Skeleton animationType="none" className="h-3.5 w-3/5 rounded-pill" />
         </div>
       ))}
@@ -222,9 +216,9 @@ export function Switcher(props: SwitcherProps) {
         </SearchField.Group>
       </SearchField>
       <div className="flex items-center justify-between gap-2 px-2 pt-1.5 pb-1">
-        <span aria-hidden={true} className="type-meta font-medium text-ink-2">
+        <Header aria-hidden={true} className="w-auto p-0">
           {say.workspaces}
-        </span>
+        </Header>
         <span role="status" className="type-meta flex items-center gap-2 text-ink-2">
           {list.searching ? (
             <>

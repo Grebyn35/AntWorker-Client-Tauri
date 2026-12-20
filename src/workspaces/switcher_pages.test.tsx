@@ -21,11 +21,13 @@ import {
 } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
+  changeTheSearch,
   drawControl,
   FIRST_PAGE,
   field,
   focusComesBack,
   openSwitcher,
+  personWithTimers,
   row,
   rowsShown,
   SECOND,
@@ -113,19 +115,21 @@ test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'Ac');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
+  await changeTheSearch((person) => person.type(field(), 'Ac'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesPage(SECOND, ACME)));
   await rowsShown(1);
   // A later search, which waits, so that the field holds words that the rows were not read with.
-  await userEvent.type(field(), 'x');
+  const person = personWithTimers();
+  await person.type(field(), 'x');
 
-  await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
+  await person.click(within(switcher).getByRole('button', { name: 'Load more' }));
 
   expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual({
     operation: 'GET /v1/workspaces',
     query: { limit: 50, search: 'Ac', cursor: SECOND },
   });
+  vi.useRealTimers();
 });
 
 test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_under_it', async () => {
@@ -134,9 +138,7 @@ test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_
   const switcher = await openSwitcher();
   await rowsShown(1);
   const more = within(switcher).getByRole('button', { name: 'Load more' });
-  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const person = personWithTimers();
 
   await person.click(more);
   await act(async () =>
@@ -227,9 +229,9 @@ test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_wit
   await openSwitcher();
   await rowsShown(2);
 
-  await userEvent.type(field(), 'S');
+  await changeTheSearch((person) => person.type(field(), 'S'));
   expect(await rowsShown(1)).toEqual(['Side Project']);
-  await userEvent.clear(field());
+  await changeTheSearch((person) => person.clear(field()));
 
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
   expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
@@ -244,9 +246,7 @@ test('workspaces_009_a_search_reads_once_300_milliseconds_after_the_last_change_
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
-  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const person = personWithTimers();
 
   await person.type(field(), 'acm');
   moveClock(250);
@@ -269,10 +269,9 @@ test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_d
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'S');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await changeTheSearch((person) => person.type(field(), 'S'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
+  const person = personWithTimers();
   await person.type(field(), 'x');
 
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(SIDE_PROJECT)));
@@ -290,8 +289,8 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
   await rowsShown(2);
   expect(within(switcher).queryByText('Searching')).toBeNull();
 
-  await userEvent.type(field(), 'S');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
+  await changeTheSearch((person) => person.type(field(), 'S'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
 
   const searching = within(switcher).getByText('Searching');
   const status = searching.closest('[role="status"]') as HTMLElement;
@@ -312,8 +311,8 @@ test('workspaces_009_searching_goes_once_the_read_of_a_search_ends_with_a_failur
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'S');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
+  await changeTheSearch((person) => person.type(field(), 'S'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
   expect(within(switcher).getByText('Searching')).toBeDefined();
 
   await act(async () => shell.answerWaiting('GET /v1/workspaces', { kind: 'no_answer' }));
@@ -327,10 +326,10 @@ test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropp
   await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'a');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
-  await userEvent.type(field(), 'c');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3));
+  await changeTheSearch((person) => person.type(field(), 'a'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
+  await changeTheSearch((person) => person.type(field(), 'c'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3);
 
   await act(async () => shell.answerNewestWaiting('GET /v1/workspaces', workspacesRead(ACME)));
   expect(await rowsShown(1)).toEqual(['Acme']);
@@ -367,8 +366,8 @@ test('workspaces_009_the_answer_of_a_next_page_that_follows_a_first_page_read_be
   const switcher = await openSwitcher();
   await rowsShown(1);
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
-  await userEvent.type(field(), 'S');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3));
+  await changeTheSearch((person) => person.type(field(), 'S'));
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3);
 
   await act(async () => shell.answerNewestWaiting('GET /v1/workspaces', workspacesRead(SIDE_PROJECT)));
   expect(await rowsShown(1)).toEqual(['Side Project']);

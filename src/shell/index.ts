@@ -1,18 +1,18 @@
 // The `shell` area's part of the window: the bridge, through which the other areas send the
-// operations of the contract, ask for the session, whether `startup` reconnects the stream, the
-// version that runs and a picture, change what the person chose on this device, and take the
-// shell's messages, and through which the window's composition file asks for the device's region
-// and for what the person chose on this device, and gives the areas' answers to the general
-// refusals that UI-06 gives them; the window's logger, through which they write the log; the
-// toasts, through which they show a failure, an action that is done, and something that happened
-// to the person, that UI-05 gives a toast, the line of a failure in a dialog, the button that
-// copies a value, and the note of what a screen couldn't read; what the shell holds and tells the
-// window of by a message, as the window's code reads it; the update that is ready and the restart
-// that installs it, which the window holds for every screen, with the toast where that fails; the
-// column and the panel of the screens before the app, with the line under them that says an update
-// is ready; the pictures that the screens show, which the window holds by their path; the wait of
-// a button after a refusal of `request.rate_limited`, with its line; where a right-click shows a
-// menu; and the keys of the window's zoom.
+// operations of the contract, ask for the session, whether `startup` reconnects the stream and the
+// version that runs, change what the person chose on this device, and take the shell's messages,
+// and through which the window's composition file asks for the device's region and for what the
+// person chose on this device, and gives the areas' answers to the general refusals that UI-06
+// gives them; the window's logger, through which they write the log; the toasts, through which they
+// show a failure, an action that is done, and something that happened to the person, that UI-05
+// gives a toast, the line of a failure in a dialog, the button that copies a value, and the note of
+// what a screen couldn't read; what the shell holds and tells the window of by a message, as the
+// window's code reads it; the update that is ready and the restart that installs it, which the
+// window holds for every screen, with the toast where that fails; the column and the panel of the
+// screens before the app, with the line under them that says an update is ready; the pictures that
+// the screens show, which the window holds by their path; the wait of a button after a refusal of
+// `request.rate_limited`, with its line; where a right-click shows a menu; and the keys of the
+// window's zoom.
 //
 // This is the area's index file (ARCH-10).
 
@@ -46,7 +46,7 @@ export { write } from './logger';
 export { HeldPictures, usePicture } from './pictures';
 export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { type Told, useToldOrAsked } from './told';
-export { HeldUpdate, installUpdate, type Update, useUpdate } from './update';
+export { HeldUpdate, useUpdate } from './update';
 export { asksToWait, useWait, WaitLine } from './wait';
 
 /**

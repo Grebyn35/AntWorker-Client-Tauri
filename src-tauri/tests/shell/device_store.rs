@@ -39,6 +39,10 @@ fn shell_033_a_store_with_no_id_keeps_what_the_person_chose_beside_the_id_that_t
             r#"{"zoom":67,"sidebar_folded":true}"#,
             json!({ "sidebar_folded": true, "zoom": 67 }),
         ),
+        (
+            r#"{"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807"}"#,
+            json!({ "workspace_id": "7c6b5a49-3827-4f16-8e5d-4c3b2a190807" }),
+        ),
         (r#"{"sidebar_folded":false}"#, json!({})),
         ("{}", json!({})),
     ] {

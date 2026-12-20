@@ -26,9 +26,11 @@ export type OpenState =
   | { readonly state: 'read'; readonly open: WorkspaceItem | null; readonly went: string | null };
 
 /**
- * How the read of the open workspace again that an answer waits for ended: with the workspace that
- * it read, with a refusal of `request.not_found` (WORKSPACES-018), or with another failure. Where
- * no read of the workspace that the ask named begins, the answer learns it as a failure.
+ * How the read that an answer waits for ended: a read of the open workspace again, with the
+ * workspace that it read, with a refusal of `request.not_found` (WORKSPACES-018), or with another
+ * failure, or, where the workspace that the ask named went, the read of the person's workspaces
+ * after it, as `gone`. Where neither read of the workspace that the ask named begins, the answer
+ * learns it as a failure.
  */
 type Ended =
   | { readonly kind: 'read'; readonly workspace: Workspace }
@@ -122,6 +124,8 @@ export class Reads {
   private answering: Answer[] = [];
   /** The answers that wait for the read of the person's workspaces after the open one went. */
   private going: Answer[] = [];
+  /** What closes the toast that says which workspace went, while it may show (WORKSPACES-016). */
+  private closeNews: () => void = () => undefined;
 
   constructor(private readonly draws: Draws) {}
 
@@ -131,9 +135,15 @@ export class Reads {
     this.readWorkspaces(true);
   }
 
-  /** Holds nothing more of a read that ends, as the area stops being drawn. */
+  /**
+   * Holds nothing more of a read that ends, as the area stops being drawn, and drops what it held,
+   * with the toast that says which workspace went (WORKSPACES-016, ARCH-13).
+   */
   stop(): void {
     this.drawn = false;
+    this.held = { state: 'reading' };
+    this.went = null;
+    this.closeNews();
   }
 
   /** Reads the person's workspaces again after their read failed, as `Try again` asks (STARTUP-032). */
@@ -179,8 +189,8 @@ export class Reads {
    * Answers whether `permission` went from the workspace `workspace`, where the bridge asks after a
    * refusal of `request.permission_denied` (SHELL-082): `true` where the read of it again that
    * the ask waits for answered permissions that don't hold `permission` (WORKSPACES-014), or where
-   * that read, or the read under way as it asks, found that it went (WORKSPACES-018), and otherwise
-   * `false`.
+   * that read, or the read under way as it asks, found that it went, or where it went and the
+   * person's workspaces are read after it as it asks (WORKSPACES-018), and otherwise `false`.
    */
   readonly permissionDenied = (workspace: string, permission: Permission): Promise<boolean> =>
     this.ask(workspace).then(
@@ -316,7 +326,7 @@ export class Reads {
         const before = this.held.state === 'read' ? this.held.went : null;
         this.hold({ state: 'read', open, went: open === null ? (went?.name ?? before) : null }, true);
         if (went !== null && open !== null && !sameWorkspace(open.id, went.id)) {
-          toastNews(say.noAccess(went.name), say.nowIn(open.name));
+          this.closeNews = toastNews(say.noAccess(went.name), say.nowIn(open.name));
         }
       }
     } else {

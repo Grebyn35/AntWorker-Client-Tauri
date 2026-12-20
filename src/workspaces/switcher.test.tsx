@@ -1,22 +1,24 @@
-import { screen, waitFor, within } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
 import { barsOf, expectAccessible, expectNoBars, expectRightUnder, moveClock } from '../../tests/window/page';
-import type { Reply } from '../../tests/window/shell';
 import {
+  changeTheSearch,
   control,
   drawControl,
   FIRST_PAGE,
   field,
   focusComesBack,
   openSwitcher,
+  personWithTimers,
   row,
   rowsShown,
   shellReplying,
 } from '../../tests/window/switcher';
+import { FAILURES } from '../../tests/window/workspace_again';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -100,7 +102,7 @@ test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_sea
   await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'A');
+  await changeTheSearch((person) => person.type(field(), 'A'));
   await rowsShown(1);
 
   await userEvent.click(row('Acme'));
@@ -121,14 +123,14 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
   await drawControl(shell);
   await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'A');
+  await changeTheSearch((person) => person.type(field(), 'A'));
   await rowsShown(1);
 
-  await userEvent.keyboard('{Escape}');
+  await changeTheSearch((person) => person.keyboard('{Escape}'));
 
   expect(field().value).toBe('');
   expect(screen.getByRole('dialog', { name: 'Switch workspace' })).toBeDefined();
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE));
+  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
   await rowsShown(2);
 
   await userEvent.keyboard('{Escape}');
@@ -205,13 +207,7 @@ test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand
 });
 
 test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_first_page_again_with_bars', async () => {
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.second_factor_setup_required' },
-  ];
-  for (const failure of failures) {
+  for (const failure of FAILURES) {
     const shell = shellReplying(failure, { kind: 'waits' });
     await drawControl(shell);
     const switcher = await openSwitcher();
@@ -239,7 +235,7 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
-  await userEvent.type(field(), 'S');
+  await changeTheSearch((person) => person.type(field(), 'S'));
   await within(switcher).findByText("Couldn't load your workspaces");
 
   await userEvent.click(within(switcher).getByRole('button', { name: 'Try again' }));
@@ -251,7 +247,13 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
   });
 });
 
-test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_reads_at_once_in_the_place_of_the_waits_read', async () => {
+/**
+ * Opens the switcher on a stand-in whose read of the list's first page is refused, so that the
+ * note shows, and whose next reads wait, and has a person whose timers the test moves type `S` in
+ * the search field 100 milliseconds before the test goes on, so that the search waits: gives the
+ * stand-in, the switcher and the person.
+ */
+async function noteWhileTheSearchWaits() {
   const shell = shellReplying(
     { kind: 'refusal', status: 500, code: 'request.internal_error' },
     { kind: 'waits' },
@@ -259,11 +261,14 @@ test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_read
   await drawControl(shell);
   const switcher = await openSwitcher();
   await within(switcher).findByText("Couldn't load your workspaces");
-  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const person = personWithTimers();
   await person.type(field(), 'S');
   moveClock(100);
+  return { shell, switcher, person };
+}
+
+test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_reads_at_once_in_the_place_of_the_waits_read', async () => {
+  const { shell, switcher, person } = await noteWhileTheSearchWaits();
 
   await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
 
@@ -274,6 +279,17 @@ test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_read
   vi.useRealTimers();
 });
 
+test('workspaces_009_where_try_again_sends_the_read_of_a_changed_search_the_bars_show_in_the_place_of_searching', async () => {
+  const { switcher, person } = await noteWhileTheSearchWaits();
+  expect(within(switcher).getByText('Searching')).toBeDefined();
+
+  await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
+
+  expect(barsOf(switcher).children).toHaveLength(3);
+  expect(within(switcher).queryByText('Searching')).toBeNull();
+  vi.useRealTimers();
+});
+
 test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_clear_search_empties_the_field', async () => {
   const shell = shellReplying(workspacesRead(ACME), workspacesRead(), workspacesRead(ACME));
   await drawControl(shell);
@@ -281,14 +297,14 @@ test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_cle
   await rowsShown(1);
   // One change of the field, so that one read sends the whole search.
   field().focus();
-  await userEvent.paste('zoe');
+  await changeTheSearch((person) => person.paste('zoe'));
 
   expect(await within(switcher).findByText('No workspaces match “zoe”')).toBeDefined();
   expect(within(switcher).getByText('Check the spelling, or clear the search.')).toBeDefined();
   expect(screen.queryByRole('listbox')).toBeNull();
   await expectAccessible(switcher);
   // By its words, since the search field's own button, which shows no words, has the same name.
-  await userEvent.click(within(switcher).getByText('Clear search'));
+  await changeTheSearch((person) => person.click(within(switcher).getByText('Clear search')));
 
   expect(field().value).toBe('');
   expect(document.activeElement).toBe(field());
@@ -302,11 +318,11 @@ test('workspaces_010_the_words_that_it_says_are_those_of_the_search_that_the_rea
   const switcher = await openSwitcher();
   await rowsShown(1);
   field().focus();
-  await userEvent.paste('zoe');
+  await changeTheSearch((person) => person.paste('zoe'));
   await within(switcher).findByText('No workspaces match “zoe”');
 
   // The field then holds words whose read is under way.
-  await userEvent.type(field(), 'y');
+  await changeTheSearch((person) => person.type(field(), 'y'));
 
   expect(field().value).toBe('zoey');
   expect(within(switcher).getByText('Searching')).toBeDefined();
@@ -326,7 +342,7 @@ test('workspaces_010_a_list_read_with_no_search_that_holds_none_says_youre_not_i
   expect(within(switcher).queryByText('Clear search')).toBeNull();
   await expectAccessible(switcher);
   // The field holds words while their read is under way: the answer shown was read with none.
-  await userEvent.type(field(), 'z');
+  await changeTheSearch((person) => person.type(field(), 'z'));
   expect(within(switcher).getByText('Searching')).toBeDefined();
   expect(within(switcher).getByText("You're not in a workspace")).toBeDefined();
   expect(within(switcher).queryByText(/No workspaces match/)).toBeNull();

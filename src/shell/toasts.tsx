@@ -80,10 +80,11 @@ export function toastFailed(title: string, line: string): void {
 /**
  * Shows a toast that stays until it is closed, of something that happened to the person (UI-05):
  * `title`, which says what happened, with `line` under it and the icon of information
- * (SHELL-084).
+ * (SHELL-084). Gives back what closes it, for the area that showed it.
  */
-export function toastNews(title: string, line: string): void {
-  toast(title, { description: line, timeout: 0 });
+export function toastNews(title: string, line: string): () => void {
+  const key = toast(title, { description: line, timeout: 0 });
+  return () => toast.close(key);
 }
 
 /**

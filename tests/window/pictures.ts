@@ -1,9 +1,11 @@
-// The pictures that a window test gives the window in the shell's place (SHELL-086): the bytes of
-// a picture that the page of a test draws, and of one that it doesn't. A test gives them as the
-// answer of the command `picture`, which the stand-in checks against no answer of the copy of the
-// contract (TEST-04): the shell's tests show which answers of the API the shell gives the window as
-// a picture's bytes (SHELL-087).
+// The pictures that a window test gives the window in the shell's place (SHELL-086): the bytes of a
+// picture that the page of a test draws, and of one that it doesn't, and paths of pictures. A test
+// gives the bytes as the answer of the command `picture`, of which the stand-in checks the path and
+// a refusal against the copy of the contract, as `checkPicture` in `picture_answers.ts` says
+// (TEST-04). The copy describes the body of a picture's answer of 200 as any bytes: the shell's
+// tests show which of them the shell gives the window (SHELL-087).
 
+import type { StandInShell } from './shell';
 /**
  * The bytes of a picture that the page of a test draws: the first bytes of a picture of the
  * Portable Network Graphics (PNG), and the bytes of `name` after them, so that two pictures differ.
@@ -35,4 +37,9 @@ export function pictureOfLength(name: string, length: number): ArrayBuffer {
 /** The path of the picture of the workspace numbered `number`, as an answer gives it in `picture_url`. */
 export function picturePath(number: number): string {
   return `/v1/public/workspace-pictures/0a1b2c3d-4e5f-4a6b-8c7d-${String(number).padStart(12, '0')}`;
+}
+
+/** Has `shell` answer each ask for a picture with bytes of its own path ({@link pictureBytes}). */
+export function picturesOfPaths(shell: StandInShell): void {
+  shell.answer('picture', (input) => pictureBytes((input as { path: string }).path));
 }

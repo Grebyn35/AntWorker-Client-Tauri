@@ -1,6 +1,6 @@
 // The person's own account, `GET /v1/users/me`, which the area reads as the window's frame is
-// drawn, and holds while the frame is drawn (ARCH-13): the name and the email address that the
-// frame shows (PROFILE-001). It reads the account again where a frame says that it changed, one
+// drawn, and holds while the frame is drawn (ARCH-13): the name, the email address and the
+// `avatar_url` of the picture that the frame shows (PROFILE-001, PROFILE-004). It reads the account again where a frame says that it changed, one
 // read at a time (PROFILE-002, PROFILE-003).
 
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';

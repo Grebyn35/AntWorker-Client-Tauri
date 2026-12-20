@@ -3,20 +3,32 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { accountRead, drawInStart, THE_ACCOUNT, userUpdated } from '../../tests/window/frame_reads';
+import {
+  accountRead,
+  accountReadWith,
+  drawInStart,
+  THE_ACCOUNT,
+  userUpdated,
+} from '../../tests/window/frame_reads';
+import { AVATAR_PATH } from '../../tests/window/pictures';
+import { failuresOfEachKind } from '../../tests/window/answers';
 import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import { HeldAccount, useAccountRead } from './account';
 
 afterEach(undrawAndRemoveStandInShell);
 
-/** What the test reads of the read of the account: where it is, the account's name and address, and a button that sends it again. */
+/**
+ * What the test reads of the read of the account: where it is, the account's name and address, its
+ * `avatar_url`, or `avatar: none` where it holds none, and a button that sends it again.
+ */
 function Shows() {
   const read = useAccountRead();
   return (
     <>
       <p>{read.state}</p>
       {read.state === 'read' ? <p>{`${read.account.name} ${read.account.email}`}</p> : null}
+      {read.state === 'read' ? <p>{`avatar: ${read.account.avatar_url ?? 'none'}`}</p> : null}
       <button type="button" onClick={read.again}>
         Again
       </button>
@@ -33,13 +45,6 @@ function drawHeld(shell: StandInShell): void {
     </HeldAccount>,
   );
 }
-
-/** The answer of 200 to `GET /v1/users/me` with the account renamed `name`. */
-const renamed = (name: string): Extract<Reply, { kind: 'success' }> => ({
-  kind: 'success',
-  status: 200,
-  body: { ...THE_ACCOUNT, name },
-});
 
 /** Draws the area on a stand-in whose reads of the account answer `replies`, in turn, and waits until it holds the first. */
 async function accountHeld(...replies: Reply[]): Promise<StandInShell> {
@@ -66,14 +71,24 @@ test('profile_001_the_area_reads_the_account_as_it_is_drawn_and_holds_its_name_a
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
 });
 
+test('profile_001_the_area_holds_the_avatar_url_of_the_answer_where_it_has_one_and_none_where_it_has_none', async () => {
+  for (const [reply, shown] of [
+    [accountReadWith({ avatar_url: AVATAR_PATH }), `avatar: ${AVATAR_PATH}`],
+    [accountRead, 'avatar: none'],
+  ] as const) {
+    const shell = shellTakingLines();
+    shell.replies('GET /v1/users/me', reply);
+
+    drawHeld(shell);
+
+    expect(await screen.findByText(shown)).toBeDefined();
+    expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('profile_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_and_is_sent_again_where_asked', async () => {
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.email_unverified' },
-  ];
-  for (const failure of failures) {
+  for (const failure of failuresOfEachKind('request.email_unverified')) {
     const shell = shellTakingLines();
     shell.replies('GET /v1/users/me', failure, accountRead);
 
@@ -95,12 +110,12 @@ test('profile_002_a_frame_user_updated_has_the_area_read_the_account_again_and_h
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
   expect(screen.getByText('read')).toBeDefined();
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
-  await act(async () => shell.answerWaiting('GET /v1/users/me', renamed('Olivia Smith')));
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Smith' })));
   expect(await screen.findByText(`Olivia Smith ${THE_ACCOUNT.email}`)).toBeDefined();
 });
 
 test('profile_002_a_frame_stream_opened_whose_replay_was_cut_short_has_the_area_read_the_account_again', async () => {
-  const shell = await accountHeld(accountRead, renamed('Olivia Smith'));
+  const shell = await accountHeld(accountRead, accountReadWith({ name: 'Olivia Smith' }));
 
   await act(() => shell.frame(opened(true)));
 
@@ -118,13 +133,7 @@ test('profile_002_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_nothi
 });
 
 test('profile_002_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_the_area_holds', async () => {
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.email_unverified' },
-  ];
-  for (const failure of failures) {
+  for (const failure of failuresOfEachKind('request.email_unverified')) {
     const shell = await accountHeld(accountRead, failure);
 
     await act(() => shell.frame(userUpdated));
@@ -164,10 +173,10 @@ test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
   await act(() => shell.frame(userUpdated));
   await act(() => shell.frame(userUpdated));
-  await act(async () => shell.answerWaiting('GET /v1/users/me', renamed('Olivia Smith')));
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Smith' })));
 
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3));
-  await act(async () => shell.answerWaiting('GET /v1/users/me', renamed('Olivia Jones')));
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Jones' })));
   expect(await screen.findByText(`Olivia Jones ${THE_ACCOUNT.email}`)).toBeDefined();
   await act(async () => undefined);
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3);
@@ -197,6 +206,6 @@ test('profile_003_a_frame_during_a_read_again_that_fails_reads_the_account_again
 
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3));
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
-  await act(async () => shell.answerWaiting('GET /v1/users/me', renamed('Olivia Smith')));
+  await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Smith' })));
   expect(await screen.findByText(`Olivia Smith ${THE_ACCOUNT.email}`)).toBeDefined();
 });

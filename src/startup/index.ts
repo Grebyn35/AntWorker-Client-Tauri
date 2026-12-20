@@ -17,4 +17,4 @@ export {
   useReadSessionAgain,
   useSession,
 } from './start';
-export { type WaitedRead, Waits } from './waits';
+export { Waits } from './waits';

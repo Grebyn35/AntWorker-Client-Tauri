@@ -8,24 +8,15 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tauri::ipc::{CallbackFn, InvokeBody};
-use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
-use tauri::webview::InvokeRequest;
+use tauri::test::{MockRuntime, mock_builder};
 use tauri::{App, Listener, Manager, WebviewWindow};
 use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 
 use super::TestDevice;
 use super::apart::Apart;
+use super::command::{command_in, send_in};
 use super::requests::ANSWER_WAIT;
 use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
-
-/// The address that the window's own page has on this system, which is where Tauri takes a
-/// command from as the window's.
-pub(super) const WINDOW_ADDRESS: &str = if cfg!(windows) {
-    "http://tauri.localhost"
-} else {
-    "tauri://localhost"
-};
 
 /// How long a test waits for what it expects before it fails (TEST-05).
 pub(super) const BOUND: Duration = Duration::from_secs(20);
@@ -408,39 +399,6 @@ impl Started {
     pub fn wait_for_line(&self, event: &str) -> Value {
         self.wait_for_lines(event, 1).remove(0)
     }
-}
-
-/// Sends the shell the command `name`, such as `plugin:shell|send`, from `window`, as the window's
-/// code would, and gives its answer, or its failure: a test that waits for the answer on a thread
-/// of its own sends it so, since the app itself stays on the test's thread.
-///
-/// # Panics
-///
-/// Panics where the shell doesn't answer within the bound, and where its answer is no JSON.
-pub fn command_in(
-    window: &WebviewWindow<MockRuntime>,
-    name: &str,
-    input: Value,
-) -> Result<Value, Value> {
-    let request = InvokeRequest {
-        cmd: name.to_owned(),
-        callback: CallbackFn(0),
-        error: CallbackFn(1),
-        url: WINDOW_ADDRESS.parse().expect("an address"),
-        body: InvokeBody::Json(input),
-        headers: Default::default(),
-        invoke_key: INVOKE_KEY.to_string(),
-    };
-    // Tauri gives the answer once the shell has given it, so a thread of its own waits for it.
-    let window = window.clone();
-    let answered = thread::spawn(move || get_ipc_response(&window, request));
-    joined(&format!("the shell answers `{name}`"), answered)
-        .map(|answer| answer.deserialize::<Value>().expect("an answer is JSON"))
-}
-
-/// Sends the shell `request`, a request of an operation, from `window`, as [`command_in`] does.
-pub fn send_in(window: &WebviewWindow<MockRuntime>, request: Value) -> Result<Value, Value> {
-    command_in(window, "plugin:shell|send", json!({ "request": request }))
 }
 
 /// The version that the tests' releases have, which is newer than any that the app has.

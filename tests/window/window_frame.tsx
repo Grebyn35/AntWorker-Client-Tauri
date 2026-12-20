@@ -1,13 +1,18 @@
-// What the window tests of `navigation`'s window's frame share (TEST-07): the start of each test,
-// a page that the window's composition file gives the window's frame, the window's frame of the workspace Acme and of
-// the account of Olivia Owner, and a stand-in for the shell that answers what the window's frame asks it.
+// What the window tests of the window's frame share (TEST-07): the start of each of `navigation`'s
+// tests of it, the pages that the window's composition file gives the window's frame, the window's
+// frame of the workspace Acme and of the account of Olivia Owner, a stand-in for the shell that
+// answers what the window's frame asks it, how a test opens the account menu and the Account
+// sidebar, and the statuses of the sidebar's lines that a screen reader hears.
 
+import { screen, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
 import { HeldPictures, HeldUpdate, type SendFailure } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
+import { answerTheUpdate } from './update';
 
 /** Starts a test of the window's frame on a system whose setting is light, with nothing chosen on the device. */
 export function startWindowFrameTest(): void {
@@ -20,12 +25,27 @@ export function page(key: string, icon: IconName, words: string): Page {
   return { key, icon, words, page: <h1>{words}</h1> };
 }
 
+/** The workspace's page Members. */
+export const MEMBERS = page('members', 'Group', 'Members');
+
+/** The workspace's page Files. */
+export const FILES = page('files', 'Folder', 'Files');
+
+/** Superadmin's page All workspaces. */
+export const ALL_WORKSPACES = page('all', 'Building', 'All workspaces');
+
+/** The account's page Profile. */
+export const PROFILE = page('profile', 'User', 'Profile');
+
+/** The account's page Security. */
+export const SECURITY = page('security', 'Lock', 'Security');
+
 /** The workspace's pages Members and Files, Superadmin's All workspaces, and the account's Profile and Security. */
 export const THE_PAGES: Pages = {
   own: [],
-  workspace: [page('members', 'Group', 'Members'), page('files', 'Folder', 'Files')],
-  everyWorkspace: [page('all', 'Building', 'All workspaces')],
-  account: [page('profile', 'User', 'Profile'), page('security', 'Lock', 'Security')],
+  workspace: [MEMBERS, FILES],
+  everyWorkspace: [ALL_WORKSPACES],
+  account: [PROFILE, SECURITY],
 };
 
 /** What {@link windowFrameOf} draws the window's frame with, where the test gives it. */
@@ -105,17 +125,22 @@ export interface WindowFrameShell {
 }
 
 /**
- * Has `shell` answer the ask for the ready update of the update that the window holds, which the
- * window's frame reads (SHELL-080), and the frame's ask of whether the stream reconnects, as the
- * test gives them, answer the version, `1.4.2`, and keep each choice.
+ * Has `shell` answer what the window's frame asks the shell: the ask for the ready update of the
+ * update that the window holds, which the window's frame reads (SHELL-080), and the version that
+ * runs, as `answerTheUpdate` does, with the update that the test gives, the window's frame's ask of
+ * whether the stream reconnects, as the test gives it, and each choice, which it keeps.
  */
 export function answerTheWindowFrame(
   shell: StandInShell,
   { ready = null, reconnecting = false }: WindowFrameShell = {},
 ): void {
-  shell.answer('update_status', () => ready);
+  answerTheUpdate(shell, ready);
   shell.answer('reconnecting', () => reconnecting);
-  shell.answer('version', () => '1.4.2');
+  keepEachChoice(shell);
+}
+
+/** Has `shell` answer each choice that the window asks it to keep, as kept (SHELL-074). */
+export function keepEachChoice(shell: StandInShell): void {
   shell.answer('choose', () => null);
 }
 
@@ -124,4 +149,42 @@ export function windowFrameShell(answers: WindowFrameShell = {}): StandInShell {
   const shell = shellTakingLines();
   answerTheWindowFrame(shell, answers);
   return shell;
+}
+
+/**
+ * Opens the account menu of the account named `name`, Olivia Owner where none is given, with a
+ * press of its control, once the window's frame shows the control, and gives the menu.
+ */
+export async function openAccountMenu(name = 'Olivia Owner'): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('button', { name: `${name}, account menu` }));
+  return screen.findByRole('dialog', { name: `${name}, account menu` });
+}
+
+/** Opens the Account sidebar with a press of `Account` in the account menu of Olivia Owner, which this opens. */
+export async function toAccount(): Promise<void> {
+  await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Account' }));
+}
+
+/** A line of the sidebar: that the stream reconnects (NAVIGATION-015), or that an update is ready (NAVIGATION-010). */
+export type SidebarLine = 'reconnecting' | 'update';
+
+/**
+ * The status that a screen reader hears of the sidebar's line `line`: the sidebar's first status
+ * for the stream's, above the update's, and its last for the update's.
+ */
+export function heardOf(line: SidebarLine): HTMLElement {
+  const statuses = within(screen.getByRole('complementary')).getAllByRole('status');
+  const status = line === 'reconnecting' ? statuses[0] : statuses.at(-1);
+  if (status === undefined) {
+    throw new Error('the sidebar holds no status');
+  }
+  return status;
+}
+
+/**
+ * The first element of `selector` in the part of the window's frame that holds the sidebar's line
+ * `line`, whose status {@link heardOf} gives, or `null` where it holds none.
+ */
+export function ofTheLine(line: SidebarLine, selector: string): Element | null {
+  return heardOf(line).parentElement?.querySelector(selector) ?? null;
 }

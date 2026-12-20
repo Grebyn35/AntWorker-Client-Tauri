@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act, createElement } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -7,7 +6,7 @@ import { removeStandInShell, type StandInShell } from '../../tests/window/shell'
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
-import { answerTheWindowFrame, windowFrameProps } from '../../tests/window/window_frame';
+import { answerTheWindowFrame, openAccountMenu, windowFrameProps } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -27,8 +26,7 @@ async function windowFrameStarts(): Promise<{ folded: boolean; theme: string | n
   // window's frame is that code's, and its workspace's control none of another copy of `components`.
   draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: () => null }));
   const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
-  await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  const menu = await screen.findByRole('dialog', { name: 'Olivia Owner, account menu' });
+  const menu = await openAccountMenu();
   const choice = within(menu).getByRole('group', { name: 'Theme' });
   return { folded, theme: within(choice).getByRole('tab', { selected: true }).textContent };
 }

@@ -1,7 +1,8 @@
 // The stand-in for the shell in a window test (TEST-03): it answers the bridge's commands with
 // what a test gives it, records what the window sent, and sends the shell's messages. It refuses
 // a command that the window's grants don't name, as the shell does (SHELL-004), and the test then
-// fails as the stand-in goes.
+// fails as the stand-in goes, as it does where a test gave the command `picture` an answer that
+// the copy of the contract doesn't document (TEST-04, `picture_answers.ts`).
 
 import { readFileSync } from 'node:fs';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
@@ -9,6 +10,7 @@ import { waitFor } from '@testing-library/dom';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
+import { checkPicture, undocumentedPictures } from './picture_answers';
 import { testPage } from './page';
 import { undrawTheWindow } from './window';
 
@@ -168,7 +170,11 @@ export class StandInShell {
         if (answer === undefined) {
           throw new Error(`the stand-in for the shell has no answer for ${name}`);
         }
-        return answer(input);
+        const given = answer(input);
+        if (command === 'picture') {
+          checkPicture(input, given);
+        }
+        return given;
       },
       { shouldMockEvents: true },
     );
@@ -176,6 +182,7 @@ export class StandInShell {
     const passOn = internals.invoke;
     this.passOn = passOn;
     ungranted = [];
+    undocumentedPictures();
     internals.invoke = (command, input, options) => {
       if (!granted(command)) {
         ungranted.push(command);
@@ -469,14 +476,19 @@ export function startOnStandIn(start: (page: Window, root: HTMLElement) => void)
 /**
  * Takes the stand-in away, after a test, once it has taken away the window that the test started
  * on it (`undrawTheWindow`). Throws where the window sent a command that its grants don't name,
- * since the stand-in was made.
+ * and where a test gave the command `picture` an answer that the copy of the contract doesn't
+ * document ({@link checkPicture}), since the stand-in was made.
  */
 export function removeStandInShell(): void {
   undrawTheWindow();
   clearMocks();
   const sent = ungranted;
+  const pictures = undocumentedPictures();
   ungranted = [];
   if (sent.length > 0) {
     throw new Error(`the window sent what ${GRANTS} doesn't grant it: ${sent.join(', ')}`);
+  }
+  if (pictures.length > 0) {
+    throw new Error(`the stand-in answered \`picture\` as the copy doesn't document: ${pictures.join('; ')}`);
   }
 }

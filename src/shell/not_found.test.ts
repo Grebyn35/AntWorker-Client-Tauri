@@ -1,27 +1,20 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
+import {
+  DELETE,
+  DELETED,
+  deletion,
+  expectTheRequestWaitsForItsAnswer,
+  SUPERADMIN_DELETE,
+  WORKSPACE,
+} from '../../tests/window/answers';
 import { PROOF } from '../../tests/window/proof';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { answerWith, send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
 
-/** An operation of a workspace, for which the copy documents `request.not_found` and the refusal of the proof. */
-const DELETE = 'DELETE /v1/workspaces/{workspace_id}';
-
-/** An operation of a superadmin whose path names a workspace, for which the copy documents no `request.not_found`. */
-const SUPERADMIN_DELETE = 'DELETE /v1/superadmin/workspaces/{workspace_id}';
-
-/** The workspace that the requests name. */
-const WORKSPACE = '7c6b5a49-3827-4f16-8e5d-4c3b2a190807';
-
-/** The request of {@link DELETE} of {@link WORKSPACE}. */
-const deletion = { operation: DELETE, path: { workspace_id: WORKSPACE } } as const;
-
 /** The refusal of a workspace of which the person is no member. */
 const NOT_FOUND = { kind: 'refusal', status: 404, code: 'request.not_found' } as const;
-
-/** The answer of 204 to {@link DELETE}. */
-const DELETED = { kind: 'success', status: 204, body: null } as const;
 
 /**
  * Gives the bridge an answer to a refusal of `request.not_found` that says `went`, an answer to a
@@ -78,22 +71,7 @@ test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_en
 });
 
 test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, NOT_FOUND);
-  let answer: (went: boolean) => void = () => undefined;
-  answerWith({ notFound: () => new Promise((given) => (answer = given)) });
-  let ended = false;
-
-  const sent = send(deletion).catch(() => {
-    ended = true;
-  });
-  await vi.waitFor(() => expect(shell.requestsOf(DELETE)).toHaveLength(1));
-  await new Promise((turned) => setTimeout(turned));
-
-  expect(ended).toBe(false);
-  answer(true);
-  await sent;
-  expect(ended).toBe(true);
+  await expectTheRequestWaitsForItsAnswer(NOT_FOUND, (asked) => ({ notFound: asked }));
 });
 
 test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {
@@ -121,6 +99,23 @@ test('shell_085_a_refusal_of_not_found_that_the_copy_doesnt_document_for_the_ope
   ).rejects.toMatchObject({ kind: 'refusal', status: 404 });
   await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', status: 410 });
   expect(asked.workspaces).toEqual([]);
+});
+
+test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_workspace_asks_no_answer', async () => {
+  // TEST-04's exception: the copy documents `request.not_found` of no operation whose path names
+  // no workspace, and the test gives it as the refusal of the read of the person's account, to show
+  // that the bridge asks for no answer to a refusal of an operation whose path names none.
+  const shell = shellTakingLines();
+  shell.replies('GET /v1/users/me', { ...NOT_FOUND, checked: false });
+  const asked = answering(true);
+
+  await expect(send({ operation: 'GET /v1/users/me' })).rejects.toEqual({
+    kind: 'refusal',
+    status: 404,
+    code: 'request.not_found',
+    trace_id: TRACE_ID,
+  });
+  expect(asked).toEqual({ workspaces: [], permissions: 0, proofs: 0 });
 });
 
 test('shell_085_a_refusal_of_another_code_asks_no_answer', async () => {

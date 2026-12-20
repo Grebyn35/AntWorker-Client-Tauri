@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { blobAt, draw, isHeld, settled, undraw } from '../../tests/window/draw';
+import { blobAt, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
 import { AVATAR_PATH, BROKEN_PICTURE, pictureBytes, picturePath } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { deferred, drawHeld, Shows, shownBy } from '../../tests/window/shows_picture';
@@ -29,6 +29,21 @@ test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_
   expect(isHeld(shownBy('first'))).toBe(true);
   expect(blobAt(shownBy('first'))?.type).toBe('');
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
+});
+
+test('shell_088_a_part_shows_no_picture_after_its_bytes_came_until_the_image_has_drawn_them', async () => {
+  const shell = shellTakingLines();
+  shell.answer('picture', () => pictureBytes('Olivia'));
+  const letDecodesGo = holdDecodes();
+  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  await settled();
+
+  expect(shownBy('first')).toBe('none');
+  letDecodesGo();
+
+  await waitFor(() => expect(shownBy('first')).not.toBe('none'));
+  expect(shownBy('first')).toBe(heldBlobs()[0]);
 });
 
 test('shell_088_a_part_that_is_given_no_path_asks_for_no_picture_and_shows_none', async () => {

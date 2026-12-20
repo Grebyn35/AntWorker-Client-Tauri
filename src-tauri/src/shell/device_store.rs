@@ -65,7 +65,7 @@ impl TryFrom<String> for Theme {
 /// in groups of 8, 4, 4, 4 and 12 between hyphens, the form in which the API gives a workspace's
 /// ID, which the store keeps as it was given. The command `choose` takes it as such a text, and
 /// nothing else, such as a UUID in braces (SHELL-074).
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct KeptWorkspace(String);
 

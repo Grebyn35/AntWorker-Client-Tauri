@@ -153,6 +153,15 @@ let drawn: Root | null = null;
 afterEach(endTheTest);
 
 /**
+ * HeroUI's queue of toasts as it runs, whose `destroy` ends the waits of the toasts that leave and
+ * keeps the queue usable: the queue that `toast.getQueue` gives is typed as React Stately's, which
+ * has no `destroy`.
+ */
+interface LeavingToasts {
+  readonly destroy: () => void;
+}
+
+/**
  * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it:
  * what the test drew goes, in `act`, once the clock is the real one again where the test moved it
  * itself, and then a hold of the decodes ({@link holdDecodes}), the toasts that it showed, and a
@@ -163,17 +172,21 @@ afterEach(endTheTest);
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
-  undraw();
-  letDecodesGo();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05). A toast that closes stays in the
-  // queue while it leaves, for the queue's `DEFAULT_EXIT_DURATION`, which the clock moves past.
+  // queue while it leaves, for the queue's `DEFAULT_EXIT_DURATION`, which the clock moves past, so
+  // the page is taken away on that clock too, since an area that goes may close a toast that it
+  // showed. A toast that such an area closed as a test's own end took the page away left on the
+  // real clock, whose wait the queue's `destroy` ends, so that `clear` closes it again on this one.
   // The region of the toasts calls the queue's `pauseAll` as the pointer or focus comes into it,
   // which holds the time of each toast, and `resumeAll` as it leaves: a test that ended with either
-  // in the region took the region away above, and left the hold, which the queue's `resumeAll`
-  // ends here.
+  // in the region took the region away below, and left the hold, which the queue's `resumeAll` ends
+  // here.
   vi.useFakeTimers();
+  undraw();
+  letDecodesGo();
   act(() => {
+    (toast.getQueue() as unknown as LeavingToasts).destroy();
     toast.clear();
     vi.advanceTimersByTime(DEFAULT_EXIT_DURATION);
     toast.resumeAll();

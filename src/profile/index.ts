@@ -3,4 +3,4 @@
 //
 // This is the area's index file (ARCH-10).
 
-export { type AccountRead, HeldAccount, useAccountRead } from './account';
+export { HeldAccount, useAccountRead } from './account';

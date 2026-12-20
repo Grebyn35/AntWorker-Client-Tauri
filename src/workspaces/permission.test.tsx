@@ -11,13 +11,19 @@ import {
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
 import { TRACE_ID } from '../../tests/window/shell';
-import { acmeOpen, acmeWent, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
-import { answerWith, send } from '../shell';
+import {
+  acmeOpen,
+  acmeWent,
+  BY_ID,
+  GONE,
+  LIST,
+  MEMBERS,
+  members,
+  readOf,
+} from '../../tests/window/workspace_again';
+import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
 import { readPermissionsAgain } from './open';
-
-/** The operation of a workspace whose `x-permission` is `members.read`, which Acme's permissions hold. */
-const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
 
 /** The refusal of a permission, as the stand-in gives it. */
 const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_denied' } as const;
@@ -28,9 +34,6 @@ const REFUSED = { ...DENIED, trace_id: TRACE_ID };
 /** The request ended as answered, as the code that sent it gets it. */
 const ANSWERED = { kind: 'answered', code: 'request.permission_denied' };
 
-/** The operation that reads the person's workspaces. */
-const LIST = 'GET /v1/workspaces';
-
 /** The answer of 200 to a read of Acme by its ID, whose permissions don't hold `members.read`. */
 const WITHOUT = workspaceRead(ACME, { role: 'member', permissions: ['workspace.read'] });
 
@@ -39,14 +42,6 @@ beforeEach(() => {
   answerWith({ permissionDenied: readPermissionsAgain });
 });
 afterEach(undrawAndRemoveStandInShell);
-
-/** Sends a read of the members of the workspace `workspace`, Acme where none is given, and gives how it ends. */
-function members(workspace: string = ACME.id): Promise<unknown> {
-  return send({ operation: MEMBERS, path: { workspace_id: workspace } }).then(
-    (answer) => answer,
-    (failure: unknown) => failure,
-  );
-}
 
 test('workspaces_014_a_refusal_of_a_permission_in_the_open_workspace_reads_it_again_and_where_the_permission_went_the_request_ends_as_answered', async () => {
   const shell = await acmeOpen(WITHOUT);

@@ -11,7 +11,7 @@ import { checkFormat, pattern } from './formats';
 export type Json = null | boolean | number | string | readonly Json[] | { readonly [name: string]: Json };
 
 /** An object of JSON. */
-type JsonObject = { readonly [name: string]: Json };
+export type JsonObject = { readonly [name: string]: Json };
 
 /** The keywords of a schema that `conforms` reads. */
 const READ = new Set([
@@ -52,7 +52,7 @@ export function copy(): JsonObject {
   return read;
 }
 
-function objectOf(value: Json | undefined): JsonObject | null {
+export function objectOf(value: Json | undefined): JsonObject | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as JsonObject) : null;
 }
 

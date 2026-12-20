@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   membershipCreated,
@@ -12,12 +12,9 @@ import {
 } from '../../tests/window/frame_reads';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
-import { acmeOpen, BY_ID, drawn, GONE, readOf } from '../../tests/window/workspace_again';
+import { acmeOpen, BY_ID, drawn, FAILURES, GONE, LIST, readOf } from '../../tests/window/workspace_again';
 import type { CloseReason, Frame } from '../contract';
 import { holdKeptWorkspace } from './kept';
-
-/** The operation that reads the person's workspaces. */
-const LIST = 'GET /v1/workspaces';
 
 /** The frame that says that the person's access changed. */
 const ACCESS_CHANGED = streamClosed('access_changed');
@@ -93,13 +90,7 @@ test('workspaces_017_where_that_read_answers_none_no_workspace_stays_with_nothin
 });
 
 test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspace', async () => {
-  const failures: Reply[] = [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'no_answer' },
-    { kind: 'undocumented' },
-    { kind: 'answered', code: 'request.second_factor_setup_required' },
-  ];
-  for (const failure of failures) {
+  for (const failure of FAILURES) {
     const shell = await inNone(failure);
 
     await act(() => shell.frame(ACCESS_CHANGED));
@@ -126,6 +117,19 @@ test('workspaces_017_each_frame_that_comes_while_the_persons_workspaces_are_read
     expect(shell.requestsOf(LIST)).toHaveLength(2);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_017_membership_created_while_a_read_of_the_persons_workspaces_that_opens_one_is_under_way_reads_nothing_once_it_opened', async () => {
+  const shell = drawn({ kind: 'waits' });
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+
+  expect(await screen.findByText('open: Acme')).toBeDefined();
+  await settled();
+  expect(shell.requestsOf(LIST)).toHaveLength(1);
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
 });
 
 test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_it_again_once_it_opened', async () => {

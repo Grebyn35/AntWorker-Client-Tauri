@@ -124,9 +124,10 @@ fn shell_086_the_shell_sends_nothing_of_a_path_that_is_no_pictures() {
         json!({ "path": { "avatar_id": AVATAR_ID } }),
     ]);
 
+    // Tauri refuses a command whose input its type doesn't read with a text of its own (ARCH-15).
     let ended: Vec<bool> = inputs
         .into_iter()
-        .map(|input| picture(&started, input).is_err())
+        .map(|input| matches!(picture(&started, input), Err(Value::String(_))))
         .collect();
 
     assert!(ended.iter().all(|failed| *failed), "{ended:?}");
@@ -205,6 +206,20 @@ fn shell_087_an_answer_of_200_whose_body_starts_as_no_picture_of_the_kind_that_i
     }
 
     assert_eq!(ended, vec![Err(json!({ "kind": "undocumented" })); count]);
+}
+
+#[test]
+fn shell_087_an_answer_of_200_whose_etag_is_no_entity_tag_is_the_picture() {
+    let started = started();
+    let bytes = picture_of("image/png");
+    started.api.reply(
+        AVATAR,
+        Reply::bytes(200, "image/png", bytes.clone()).header("ETag", "no entity tag"),
+    );
+
+    let ended = picture_at(&started, AVATAR_PATH);
+
+    assert_eq!(ended, Ok(bytes));
 }
 
 #[test]

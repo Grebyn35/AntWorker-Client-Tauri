@@ -1,27 +1,20 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
+import {
+  DELETE,
+  DELETED,
+  deletion,
+  expectTheRequestWaitsForItsAnswer,
+  SUPERADMIN_DELETE,
+  WORKSPACE,
+} from '../../tests/window/answers';
 import { PROOF } from '../../tests/window/proof';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
 import { answerWith, send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
 
-/** An operation of a workspace, whose `x-permission` is `workspace.delete`, for which the copy documents both refusals that the areas answer. */
-const DELETE = 'DELETE /v1/workspaces/{workspace_id}';
-
-/** An operation of a superadmin, for which the copy documents `request.permission_denied`. */
-const SUPERADMIN_DELETE = 'DELETE /v1/superadmin/workspaces/{workspace_id}';
-
-/** The workspace that the requests name. */
-const WORKSPACE = '7c6b5a49-3827-4f16-8e5d-4c3b2a190807';
-
-/** The request of {@link DELETE} of {@link WORKSPACE}. */
-const deletion = { operation: DELETE, path: { workspace_id: WORKSPACE } } as const;
-
 /** The refusal of a permission. */
 const DENIED = { kind: 'refusal', status: 403, code: 'request.permission_denied' } as const;
-
-/** The answer of 204 to {@link DELETE}. */
-const DELETED = { kind: 'success', status: 204, body: null } as const;
 
 /**
  * Gives the bridge an answer to a refusal of a permission that says `went`, and an answer to a
@@ -68,22 +61,7 @@ test('shell_082_where_the_answer_says_that_the_permission_didnt_go_the_refusal_e
 });
 
 test('shell_082_the_request_waits_while_the_answer_is_asked', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, DENIED);
-  let answer: (went: boolean) => void = () => undefined;
-  answerWith({ permissionDenied: () => new Promise((given) => (answer = given)) });
-  let ended = false;
-
-  const sent = send(deletion).catch(() => {
-    ended = true;
-  });
-  await vi.waitFor(() => expect(shell.requestsOf(DELETE)).toHaveLength(1));
-  await new Promise((turned) => setTimeout(turned));
-
-  expect(ended).toBe(false);
-  answer(true);
-  await sent;
-  expect(ended).toBe(true);
+  await expectTheRequestWaitsForItsAnswer(DENIED, (asked) => ({ permissionDenied: asked }));
 });
 
 test('shell_082_a_refusal_of_a_permission_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {

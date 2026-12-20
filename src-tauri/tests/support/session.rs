@@ -7,7 +7,8 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::app::{Started, joined, next_message, send_in, started, wait_for};
+use super::app::{Started, joined, next_message, started, wait_for};
+use super::command::send_in;
 use super::lines::lines_so_far;
 use super::requests::{
     REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,

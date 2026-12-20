@@ -12,16 +12,19 @@ import {
 } from '../../tests/window/frame_reads';
 import { toastOf } from '../../tests/window/page';
 import { TRACE_ID } from '../../tests/window/shell';
-import { acmeOpen, acmeWent, BY_ID, GONE, readOf } from '../../tests/window/workspace_again';
-import { answerWith, send } from '../shell';
+import {
+  acmeOpen,
+  acmeWent,
+  BY_ID,
+  GONE,
+  LIST,
+  MEMBERS,
+  members,
+  readOf,
+} from '../../tests/window/workspace_again';
+import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
 import { readWorkspaceAgain } from './open';
-
-/** An operation of a workspace for which the copy documents `request.not_found`. */
-const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
-
-/** The operation that reads the person's workspaces. */
-const LIST = 'GET /v1/workspaces';
 
 /** The refusal of a workspace of which the person is no member, as the code that sent the request gets it back. */
 const REFUSED = { ...GONE, trace_id: TRACE_ID };
@@ -34,14 +37,6 @@ beforeEach(() => {
   answerWith({ notFound: readWorkspaceAgain });
 });
 afterEach(undrawAndRemoveStandInShell);
-
-/** Sends a read of the members of the workspace `workspace`, Acme where none is given, and gives how it ends. */
-function members(workspace: string = ACME.id): Promise<unknown> {
-  return send({ operation: MEMBERS, path: { workspace_id: workspace } }).then(
-    (answer) => answer,
-    (failure: unknown) => failure,
-  );
-}
 
 test('workspaces_018_where_the_read_of_a_refusal_of_not_found_in_the_open_workspace_is_refused_so_the_request_ends_as_answered_once_the_next_shows', async () => {
   const shell = await acmeOpen(GONE);

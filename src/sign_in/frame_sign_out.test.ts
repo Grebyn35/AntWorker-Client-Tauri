@@ -6,6 +6,7 @@ import { REFERENCE, refusal, SIGN_OUT, signOutAnswered } from '../../tests/windo
 import { expectSignInWithNoLine, signOutEndedOnItsWay } from '../../tests/window/sign_out';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { openAccountMenu } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -17,12 +18,10 @@ async function frameShown(): Promise<StandInShell> {
   return shell;
 }
 
-/** The account menu's `Sign out`, once the menu is open, which this opens where it isn't. */
+/** The account menu's `Sign out`, once the menu is open, which this opens where it isn't (`openAccountMenu`). */
 async function menuSignOut(): Promise<HTMLElement> {
-  if (screen.queryByRole('dialog') === null) {
-    await userEvent.click(screen.getByRole('button', { name: 'Olivia Owner, account menu' }));
-  }
-  return within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out' });
+  const menu = screen.queryByRole('dialog') ?? (await openAccountMenu());
+  return within(menu).getByRole('button', { name: 'Sign out' });
 }
 
 test(
@@ -72,7 +71,28 @@ test(
 );
 
 test(
-  'sign_in_056_a_sign_out_of_the_account_menu_refused_with_a_wait_shows_no_toast_and_gives_the_frame_its_wait',
+  'sign_in_056_a_sign_out_of_the_account_menu_refused_with_too_many_tries_and_no_retry_after_shows_its_toast_and_the_window_s_frame_stays',
+  IMPORT_BOUND,
+  async () => {
+    const shell = await frameShown();
+    shell.replies(SIGN_OUT, refusal(429, 'request.rate_limited'));
+
+    await userEvent.click(await menuSignOut());
+
+    const toasts = await screen.findByRole('region');
+    expect(await within(toasts).findByText("Couldn't sign out")).toBeDefined();
+    expect(
+      within(toasts).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
+    ).toBeDefined();
+    expect(screen.queryByText(/^Too many tries/)).toBeNull();
+    await waitFor(async () => expect((await menuSignOut()).getAttribute('aria-disabled')).toBeNull());
+    expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();
+  },
+);
+
+test(
+  'sign_in_056_a_sign_out_of_the_account_menu_refused_with_a_wait_shows_no_toast_and_gives_the_window_s_frame_its_wait',
   IMPORT_BOUND,
   async () => {
     const shell = await frameShown();

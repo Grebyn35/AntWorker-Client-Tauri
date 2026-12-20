@@ -248,6 +248,21 @@ test('shell_084_the_toast_of_something_that_happened_to_the_person_goes_once_it_
   await expectToastToGoOnceClosed(person, NEWS);
 });
 
+test('shell_084_the_toast_of_something_that_happened_to_the_person_goes_once_the_area_closes_it', () => {
+  personWithClock();
+  draw(<Toasts />);
+  let close = (): void => undefined;
+  act(() => {
+    close = toastNews(NEWS, NEWS_LINE);
+  });
+  expect(toastOf(NEWS)).toBeDefined();
+
+  act(() => close());
+  moveClock(1_000);
+
+  expect(screen.queryByText(NEWS)).toBeNull();
+});
+
 test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {
   shellOfTheWindow({ kind: 'waits' });
 

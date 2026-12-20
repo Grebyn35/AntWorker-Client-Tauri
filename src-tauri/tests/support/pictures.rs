@@ -2,15 +2,11 @@
 //! command, whose answer is the picture's bytes, and a picture of each kind that the copy
 //! documents for their answers of 200.
 
-use std::thread;
-
 use serde_json::{Value, json};
-use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
-use tauri::test::{INVOKE_KEY, get_ipc_response};
-use tauri::webview::InvokeRequest;
+use tauri::ipc::InvokeResponseBody;
 
 use super::Started;
-use super::app::{WINDOW_ADDRESS, joined};
+use super::command::answer_of_command_in;
 
 /// The operation of a person's avatar.
 pub const AVATAR: &str = "GET /v1/public/avatars/{avatar_id}";
@@ -49,18 +45,7 @@ pub fn picture_of(media: &str) -> Vec<u8> {
 ///
 /// Panics where the shell doesn't answer within the bound, and where an answer is JSON.
 pub fn picture(started: &Started, input: Value) -> Result<Vec<u8>, Value> {
-    let request = InvokeRequest {
-        cmd: "plugin:shell|picture".to_owned(),
-        callback: CallbackFn(0),
-        error: CallbackFn(1),
-        url: WINDOW_ADDRESS.parse().expect("an address"),
-        body: InvokeBody::Json(input),
-        headers: Default::default(),
-        invoke_key: INVOKE_KEY.to_string(),
-    };
-    let window = started.window();
-    let answered = thread::spawn(move || get_ipc_response(&window, request));
-    match joined("the shell answers `picture`", answered) {
+    match answer_of_command_in(&started.window(), "plugin:shell|picture", input) {
         Ok(InvokeResponseBody::Raw(bytes)) => Ok(bytes),
         Ok(InvokeResponseBody::Json(json)) => {
             panic!("the shell answered a picture as JSON: {json}")

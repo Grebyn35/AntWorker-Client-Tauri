@@ -6,9 +6,10 @@ import { act } from 'react';
 import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
-import { answerTheFrame } from './frame_reads';
+import { answerTheWindowFramesReads } from './frame_reads';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
+import { answerTheWindowFrame } from './window_frame';
 
 /** The roots that the window's composition file drew the window in, since `undrawTheWindow` last took it away. */
 const roots: Root[] = [];
@@ -25,17 +26,18 @@ export const NOTHING_CHOSEN = { theme: 'system', sidebar_folded: false } as cons
 
 /**
  * A stand-in for the shell that the window's composition file starts on: it takes each line of the
- * log, answers that no update is ready, no region and nothing chosen on the device, gives each read
- * of the capabilities `reads`, and each ask for the session the next of `sessions`, or no session,
- * and answers the window's frame as `answerTheFrame` does, with the account of Olivia Owner and the
- * workspace Acme.
+ * log, answers no region and nothing chosen on the device, gives each read of the capabilities
+ * `reads`, and each ask for the session the next of `sessions`, or no session, answers what the
+ * window's frame asks the shell as `answerTheWindowFrame` does, with no update ready and a stream
+ * that doesn't reconnect, and answers the reads of the window's frame's areas as
+ * `answerTheWindowFramesReads` does, with the account of Olivia Owner and the workspace Acme.
  */
 export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): StandInShell {
   const shell = shellTakingLines();
-  shell.answer('update_status', () => null);
   shell.answer('region', () => null);
   shell.answer('chosen', () => NOTHING_CHOSEN);
-  answerTheFrame(shell);
+  answerTheWindowFrame(shell);
+  answerTheWindowFramesReads(shell);
   shell.replies('GET /v1/capabilities', reads);
   shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
   return shell;

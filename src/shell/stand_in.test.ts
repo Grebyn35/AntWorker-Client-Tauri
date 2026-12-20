@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { conforms, copy, type Json, ofTheCopy } from '../../tests/window/contract';
 import { checkFormat, pattern } from '../../tests/window/formats';
+import { AVATAR_PATH, pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { removeStandInShell, StandInShell } from '../../tests/window/shell';
+import { picture } from './bridge';
 
 afterEach(removeStandInShell);
 
@@ -259,4 +261,48 @@ test('test_04_a_refusal_s_field_errors_are_refused_where_the_copy_s_schema_of_a_
       'POST /v1/sessions 400/errors',
     );
   }
+});
+
+/**
+ * What `removeStandInShell` throws once a stand-in for the shell answered the command `picture` of
+ * `path`, which the window asked for, with what `answer` gives, or `null` where it throws nothing.
+ */
+async function pictureChecked(path: string, answer: () => unknown): Promise<string | null> {
+  const shell = new StandInShell();
+  shell.answer('picture', answer);
+  await picture(path).catch(() => undefined);
+  await new Promise((turned) => setTimeout(turned));
+  try {
+    removeStandInShell();
+    return null;
+  } catch (why) {
+    return why instanceof Error ? why.message : String(why);
+  }
+}
+
+test('test_04_a_picture_s_answer_is_refused_where_its_path_is_of_neither_operation_of_a_picture_or_its_refusal_is_one_the_copy_doesnt_document_for_it', async () => {
+  const notFound = { kind: 'refusal', status: 404, code: 'request.not_found' } as const;
+  const bytes = () => pictureBytes('Olivia');
+
+  const taken = [
+    await pictureChecked(AVATAR_PATH, bytes),
+    await pictureChecked(WORKSPACE_PICTURE_PATH, bytes),
+    await pictureChecked(AVATAR_PATH, () =>
+      Promise.reject({ kind: 'refusal', status: 404, code: 'files.not_found' }),
+    ),
+    await pictureChecked(AVATAR_PATH, () => Promise.reject({ ...notFound, checked: false })),
+    await pictureChecked(AVATAR_PATH, () => Promise.reject({ kind: 'no_answer' })),
+    await pictureChecked('/v1/users/me', () => Promise.reject('invalid args `path` for command `picture`')),
+  ];
+
+  expect(taken).toEqual([null, null, null, null, null, null]);
+  for (const path of ['/v1/users/me', AVATAR_PATH.replaceAll('-', ''), `${AVATAR_PATH}/`]) {
+    expect(await pictureChecked(path, bytes), path).toContain(`${path} is the path of neither`);
+  }
+  expect(await pictureChecked('/v1/users/me', () => Promise.reject({ kind: 'no_answer' }))).toContain(
+    '/v1/users/me is the path of neither',
+  );
+  expect(await pictureChecked(AVATAR_PATH, () => Promise.reject(notFound))).toContain(
+    'for 404 of GET /v1/public/avatars/{avatar_id}, and not request.not_found',
+  );
 });

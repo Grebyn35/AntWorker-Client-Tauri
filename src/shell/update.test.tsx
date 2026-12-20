@@ -5,8 +5,16 @@ import { afterEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, toastOf } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
-import { heardUnder, restartThatFails, screenBeforeTheApp, updateShell } from '../../tests/window/update';
-import { HeldUpdate, installUpdate, Toasts, useUpdate } from './index';
+import {
+  answerTheUpdate,
+  heardUnder,
+  restartLink,
+  restartThatFails,
+  screenBeforeTheApp,
+  updateShell,
+} from '../../tests/window/update';
+import { HeldUpdate, Toasts, useUpdate } from './index';
+import { installUpdate } from './update';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -22,7 +30,7 @@ function failingRestart(): StandInShell {
 
 test('shell_076_a_restart_that_failed_shows_a_toast_of_the_version_that_runs_once_it_is_asked_for', async () => {
   const shell = failingRestart();
-  shell.answer('version', () => '1.4.2');
+  answerTheUpdate(shell, null);
 
   await act(() => installUpdate());
 
@@ -48,9 +56,7 @@ test('shell_076_where_the_version_that_runs_can_t_be_asked_for_the_toast_says_to
 });
 
 test('shell_076_while_the_restart_is_under_way_no_toast_shows_and_the_ask_hasn_t_settled', async () => {
-  const shell = shellTakingLines();
-  shell.answer('restart_to_update', () => new Promise(() => undefined));
-  shell.answer('version', () => '1.4.2');
+  const shell = updateShell(null);
   draw(<Toasts />);
   let ended = false;
 
@@ -67,9 +73,6 @@ test('shell_076_while_the_restart_is_under_way_no_toast_shows_and_the_ask_hasn_t
   expect(screen.queryByText(FAILED)).toBeNull();
   expect(shell.inputsOf('version')).toHaveLength(0);
 });
-
-/** The link `Restart to update` under the screen before the app, once it shows. */
-const restartLink = () => screen.findByRole('link', { name: 'Restart to update' });
 
 test('shell_080_the_window_asks_which_update_is_ready_once_it_listens_for_the_message', async () => {
   const shell = updateShell({ version: '1.5.0' });

@@ -1,6 +1,6 @@
-// What the window tests of the update that the window holds share (TEST-07): a stand-in for the
-// shell that answers its ask, a screen before the app inside it, the line's status that a screen
-// reader hears, and a restart that fails when the test says.
+// What the window tests of the update that the window holds share (TEST-07): what the stand-in for
+// the shell answers its asks, a screen before the app inside it, the line's link and its status
+// that a screen reader hears, and a restart that fails when the test says.
 
 import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
@@ -8,15 +8,36 @@ import { HeldUpdate, Panel, Toasts } from '../../src/shell';
 import { type StandInShell, shellTakingLines } from './shell';
 
 /**
- * A stand-in for the shell that takes each line of the log, answers the ask for the ready update
- * with `ready`, and the version that runs with `1.4.2`, and holds each restart under way.
+ * Has `shell` answer the ask for the ready update of the update that the window holds with `ready`
+ * (SHELL-080), and the ask for the version that runs, which the toast of a restart that failed and
+ * the account menu show, with `1.4.2` (SHELL-075, SHELL-076).
  */
-export function updateShell(ready: { version: string } | null): StandInShell {
-  const shell = shellTakingLines();
+export function answerTheUpdate(shell: StandInShell, ready: { version: string } | null): void {
   shell.answer('update_status', () => ready);
   shell.answer('version', () => '1.4.2');
+}
+
+/**
+ * Has `shell` answer the update's asks as {@link answerTheUpdate} does with `ready`, and hold each
+ * restart under way, and gives `shell`.
+ */
+export function holdingRestarts(shell: StandInShell, ready: { version: string } | null): StandInShell {
+  answerTheUpdate(shell, ready);
   shell.answer('restart_to_update', () => new Promise(() => undefined));
   return shell;
+}
+
+/**
+ * A stand-in for the shell that takes each line of the log, and answers the update's asks, with
+ * `ready`, and holds each restart, as {@link holdingRestarts} has it.
+ */
+export function updateShell(ready: { version: string } | null): StandInShell {
+  return holdingRestarts(shellTakingLines(), ready);
+}
+
+/** The link `Restart to update` of the line under a screen before the app, once it shows. */
+export function restartLink(): Promise<HTMLElement> {
+  return screen.findByRole('link', { name: 'Restart to update' });
 }
 
 /**
