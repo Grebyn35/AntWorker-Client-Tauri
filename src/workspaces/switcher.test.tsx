@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
@@ -128,7 +128,7 @@ test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_on
 
   expect(field().value).toBe('');
   expect(screen.getByRole('dialog', { name: 'Switch workspace' })).toBeDefined();
-  expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE);
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces').at(-1)).toEqual(FIRST_PAGE));
   await rowsShown(2);
 
   await userEvent.keyboard('{Escape}');

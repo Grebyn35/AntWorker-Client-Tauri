@@ -107,14 +107,12 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
 });
 
 test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_first_page_was_read', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), workspacesPage(SECOND, ACME), {
-    kind: 'waits',
-  });
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
   await drawControl(shell);
   const switcher = await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'Ac');
-  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
   await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesPage(SECOND, ACME)));
   await rowsShown(1);
   // A later search, which waits, so that the field holds words that the rows were not read with.
@@ -239,6 +237,50 @@ test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_wit
   ]);
 });
 
+test('workspaces_009_a_search_reads_once_300_milliseconds_after_the_last_change_of_the_field', async () => {
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(ACME));
+  await drawControl(shell);
+  const switcher = await openSwitcher();
+  await rowsShown(2);
+  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+  await person.type(field(), 'acm');
+  moveClock(250);
+  await person.type(field(), 'e');
+  moveClock(299);
+
+  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([FIRST_PAGE]);
+  expect(within(switcher).getByText('Searching')).toBeDefined();
+  moveClock(1);
+  expect(shell.requestsOf('GET /v1/workspaces')).toEqual([
+    FIRST_PAGE,
+    { operation: 'GET /v1/workspaces', query: { limit: 50, search: 'acme' } },
+  ]);
+  vi.useRealTimers();
+  expect(await rowsShown(1)).toEqual(['Acme']);
+});
+
+test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
+  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
+  await drawControl(shell);
+  const switcher = await openSwitcher();
+  await rowsShown(2);
+  await userEvent.type(field(), 'S');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await person.type(field(), 'x');
+
+  await act(async () => shell.answerWaiting('GET /v1/workspaces', workspacesRead(SIDE_PROJECT)));
+
+  expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(within(switcher).getByText('Searching')).toBeDefined();
+  expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2);
+  vi.useRealTimers();
+});
+
 test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_status', async () => {
   const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT), { kind: 'waits' });
   await drawControl(shell);
@@ -247,6 +289,7 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
   expect(within(switcher).queryByText('Searching')).toBeNull();
 
   await userEvent.type(field(), 'S');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
 
   const searching = within(switcher).getByText('Searching');
   const status = searching.closest('[role="status"]') as Element;
@@ -266,6 +309,7 @@ test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropp
   await openSwitcher();
   await rowsShown(2);
   await userEvent.type(field(), 'a');
+  await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(2));
   await userEvent.type(field(), 'c');
   await waitFor(() => expect(shell.requestsOf('GET /v1/workspaces')).toHaveLength(3));
 

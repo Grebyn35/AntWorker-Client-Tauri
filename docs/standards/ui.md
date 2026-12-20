@@ -87,6 +87,11 @@ A page's read of its content is the request that the page sends to read it as it
 - Why: every page waits and fails alike, so a person reads the state at once (`Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html`). No board draws a page whose proof of who the person is was given up, and its words are the owner's (ADR-0007).
 - Check: `review`.
 
+### UI-13 A list's search asks the API, once the person stops typing
+A list whose operation takes the query's parameter `search` searches through it: a change of its search field's words reads the list's first page again with them, once 300 milliseconds have passed with no further change, and `Load more` reads each next page with the words that the first was read with. No list filters by the words the rows that it has read.
+- Why: a list comes a page at a time, so only the API reaches the rows that it hasn't read, as the boards say: "the search asks the API, as everywhere" (`Dlg-10-Filters.dc.html`), "so it reaches members not yet loaded" (`App-15-Transfer-ownership.dc.html`). The wait sends one read for the words that a person types, and not one for each letter.
+- Check: `review`.
+
 ## Motion, keys and the device
 
 ### UI-09 A screen moves only the listed moments, and reduce motion means none

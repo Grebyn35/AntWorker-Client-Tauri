@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
@@ -14,6 +14,7 @@ import {
   workspaceTransferred,
   workspaceUpdated,
 } from '../../tests/window/frame_reads';
+import { moveClock } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
@@ -69,14 +70,33 @@ test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the
 test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
   const shell = await switcherOfTwo();
   await userEvent.type(field(), 'ac');
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
   shell.replies(LIST, workspacesRead(ACME, ACME_LABS));
 
   await act(() => shell.frame(streamClosed('access_changed')));
 
   expect(await rowsShown(2)).toEqual(['Acme', 'acme labs']);
   expect(shell.requestsOf(LIST).at(-1)).toEqual({ operation: LIST, query: { limit: 50, search: 'ac' } });
-  expect(shell.requestsOf(LIST)).toHaveLength(4);
+  expect(shell.requestsOf(LIST)).toHaveLength(3);
+});
+
+test('workspaces_019_a_frame_during_the_wait_after_a_change_of_the_search_reads_with_the_fields_words_in_its_place', async () => {
+  const shell = await switcherOfTwo();
+  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const person = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await person.type(field(), 'ac');
+  moveClock(100);
+
+  await act(() => shell.frame(streamClosed('access_changed')));
+
+  expect(shell.requestsOf(LIST)).toEqual([
+    FIRST_PAGE,
+    { operation: LIST, query: { limit: 50, search: 'ac' } },
+  ]);
+  moveClock(300);
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  vi.useRealTimers();
 });
 
 test('workspaces_019_while_that_read_is_under_way_the_switcher_shows_what_it_showed', async () => {

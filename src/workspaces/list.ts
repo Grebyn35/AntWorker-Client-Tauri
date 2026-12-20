@@ -11,6 +11,12 @@ import { type SendFailure, send, useWait } from '../shell';
 const PAGE = 50;
 
 /**
+ * How many milliseconds the list waits, after a change of the search field's words, for no further
+ * change, before it reads its first page with them (WORKSPACES-009, UI-13).
+ */
+export const SEARCH_WAIT = 300;
+
+/**
  * What the list's place shows: the bars, while the read of the first page that the opening or the
  * note's `Try again` sent is under way, the note of that read's failure, or the rows that the reads
  * of the first page and of each next page read, with the cursor of the next page, or `null` where
@@ -34,12 +40,19 @@ export type More = 'idle' | 'reading' | 'failed';
 /** What the list holds, and what reads it. */
 export interface List {
   readonly shown: Shown;
-  /** Whether a read of the first page that a change of the search sent is under way. */
+  /**
+   * Whether the list waits to read its first page after a change of the search, or a read of the
+   * first page that such a change sent is under way.
+   */
   readonly searching: boolean;
   readonly more: More;
   /** The time until which `Load more` waits after a refusal of `request.rate_limited`, or `null`. */
   readonly waitsUntil: Date | null;
-  /** Reads the first page again with `words`, as a change of the search field does. */
+  /**
+   * Reads the first page again with `words`, as a change of the search field does, once
+   * {@link SEARCH_WAIT} has passed with no further change, and drops the answer of each read that
+   * was sent before.
+   */
   readonly search: (words: string) => void;
   /** Reads the first page again with the search that the field holds, as the note's `Try again` does. */
   readonly again: () => void;
@@ -79,9 +92,49 @@ function afterFailure(shows: Shows, showing: Shown, failure: SendFailure): Shown
 }
 
 /**
+ * The rows that show once `page`, a page of the list read with `search`, comes after `rows`, from
+ * the read of the first page numbered `first`, with the cursor of the page after `page`.
+ */
+function rowsOf(
+  rows: readonly WorkspaceItem[],
+  page: { readonly items: readonly WorkspaceItem[]; readonly next_cursor: string | null },
+  search: string,
+  first: number,
+): Shown {
+  return { kind: 'rows', rows: [...rows, ...page.items], next: page.next_cursor, search, first };
+}
+
+/**
+ * The wait after a change of the search: `start` runs `then` once {@link SEARCH_WAIT} has passed,
+ * in the place of a wait under way, and `end` ends a wait under way, as the list's going does.
+ */
+function usePause(): { readonly start: (then: () => void) => void; readonly end: () => void } {
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const end = useCallback((): void => {
+    if (pause.current !== null) {
+      clearTimeout(pause.current);
+      pause.current = null;
+    }
+  }, []);
+  const start = useCallback(
+    (then: () => void): void => {
+      end();
+      pause.current = setTimeout(() => {
+        pause.current = null;
+        then();
+      }, SEARCH_WAIT);
+    },
+    [end],
+  );
+  useEffect(() => end, [end]);
+  return { start, end };
+}
+
+/**
  * The list of the person's workspaces, whose first page it reads as it is drawn, with no search.
- * The answer of a read is dropped where a read of the first page was sent after the first page that
- * it is or follows (WORKSPACES-009), and where the list is not drawn when it ends.
+ * The answer of a read is dropped where the search changed, or a read of the first page was sent,
+ * after the first page that it is or follows (WORKSPACES-009), and where the list is not drawn when
+ * it ends.
  */
 export function useList(): List {
   const [shown, setShown] = useState<Shown>({ kind: 'bars' });
@@ -94,6 +147,7 @@ export function useList(): List {
   const words = useRef('');
   // Whether the list is drawn, so that a read that ends once it is gone holds nothing.
   const drawn = useRef(true);
+  const { start, end } = usePause();
 
   const readFirst = useCallback((search: string, shows: Shows) => {
     last.current += 1;
@@ -109,13 +163,7 @@ export function useList(): List {
     send({ operation: 'GET /v1/workspaces', query: queryOf(search, null) }).then(
       (answer) => {
         if (drawn.current && first === last.current) {
-          setShown({
-            kind: 'rows',
-            rows: answer.body.items,
-            next: answer.body.next_cursor,
-            search,
-            first,
-          });
+          setShown(rowsOf([], answer.body, search, first));
           setSearching(false);
           setMore('idle');
         }
@@ -147,13 +195,7 @@ export function useList(): List {
     send({ operation: 'GET /v1/workspaces', query: queryOf(search, next) }).then(
       (answer) => {
         if (drawn.current && first === last.current) {
-          setShown({
-            kind: 'rows',
-            rows: [...rows, ...answer.body.items],
-            next: answer.body.next_cursor,
-            search,
-            first,
-          });
+          setShown(rowsOf(rows, answer.body, search, first));
           setMore('idle');
         }
       },
@@ -167,15 +209,29 @@ export function useList(): List {
     );
   };
 
-  const follow = useCallback(() => readFirst(words.current, 'shown'), [readFirst]);
+  const follow = useCallback(() => {
+    end();
+    readFirst(words.current, 'shown');
+  }, [readFirst, end]);
+
+  const search = (search: string): void => {
+    words.current = search;
+    // A read sent before the change shows no answer, and neither does a next page that follows it.
+    last.current += 1;
+    setSearching(true);
+    start(() => readFirst(words.current, 'searching'));
+  };
 
   return {
     shown,
     searching,
     more,
     waitsUntil,
-    search: (search) => readFirst(search, 'searching'),
-    again: () => readFirst(words.current, 'bars'),
+    search,
+    again: () => {
+      end();
+      readFirst(words.current, 'bars');
+    },
     follow,
     loadMore,
   };
