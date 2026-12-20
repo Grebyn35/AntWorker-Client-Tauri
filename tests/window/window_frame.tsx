@@ -5,13 +5,12 @@
 // answers what the window's frame asks it, how a test finds the account's control, opens the
 // account menu and the Account sidebar, draws the window's frame with the Account sidebar open, and
 // finds the menu's `Theme` and `Sign out`, how it reads the theme chosen in the menu, the title of
-// the page that the column shows and whether the menu's `Sign out` is working, and the statuses of
-// the sidebar's lines that a screen reader hears.
+// the page that the column shows, and the statuses of the sidebar's lines that a screen reader
+// hears.
 
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { expect } from 'vitest';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
 import { HeldPictures, HeldUpdate, type SendFailure } from '../../src/shell';
@@ -189,15 +188,6 @@ export function accountControlShown(name = 'Olivia Owner'): Promise<HTMLElement>
 export async function openAccountMenu(name = 'Olivia Owner'): Promise<HTMLElement> {
   await userEvent.click(await accountControlShown(name));
   return screen.findByRole('dialog', { name: accountMenuOf(name) });
-}
-
-/**
- * Fails unless `button`, such as the account menu's `Sign out`, shows the spinner and takes no
- * press, where `working`, and shows none and takes a press otherwise (NAVIGATION-008).
- */
-export function expectWorking(button: HTMLElement, working: boolean): void {
-  expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
-  expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
 }
 
 /** Opens the Account sidebar with a press of `Account` in the account menu of Olivia Owner, which this opens. */

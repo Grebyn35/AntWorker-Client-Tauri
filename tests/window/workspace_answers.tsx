@@ -1,18 +1,20 @@
 // What the window tests of the area's answers to a refused permission and to a workspace not found
-// share (TEST-07): the refusals that have the bridge ask the area its answer, what the code that
-// sent a request gets back where the refusal comes back to it or the request ends as answered, the
-// answers of a read of Acme again that have the area's answer end it as answered, how a request
-// that a test sends ends, with what the window shows as it ends, and that it hasn't ended once a
-// turn has passed, and the tests that the two answers share, which take the refusal.
+// share (TEST-07): the answers of a read of Acme again that have the area's answer end a request as
+// answered, how a request that a test sends ends, with what the window shows as it ends, and that
+// it hasn't ended once a turn has passed, a request asked about while the switcher opens another
+// workspace before the read after the ask, and the tests that the two answers share, which take
+// the refusal. The refusals that have the bridge ask the area its answer, and what the code that
+// sent a request gets back where the refusal comes back to it or the request ends as answered, are
+// in `answers.ts`.
 
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect } from 'vitest';
 import { holdKeptWorkspace } from '../../src/workspaces';
-import { type DENIED, GONE } from './answers';
+import { type AskingRefusal, answeredOf, GONE, refusedOf } from './answers';
 import { settled, undraw, undrawAndRemoveStandInShell } from './draw';
-import { type Reply, type StandInShell, TRACE_ID } from './shell';
+import type { Reply, StandInShell } from './shell';
 import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from './window_frame_reads';
 import {
   acmeOpen,
@@ -27,23 +29,6 @@ import {
   readOf,
   WITHOUT,
 } from './workspace_again';
-
-/**
- * A refusal that has the bridge ask the area its answer, as the stand-in gives it: of a permission,
- * `DENIED`, which the area's answer to a refused permission answers, or of a workspace of which the
- * person is no member, `GONE`, which its answer to a workspace not found answers.
- */
-type AskingRefusal = typeof DENIED | typeof GONE;
-
-/** What the code that sent a request gets back where `refusal` comes back to it. */
-export function refusedOf(refusal: AskingRefusal) {
-  return { ...refusal, trace_id: TRACE_ID };
-}
-
-/** What the code that sent a request gets back where the area answered `refusal`: the request ended as answered. */
-export function answeredOf(refusal: AskingRefusal) {
-  return { kind: 'answered', code: refusal.code };
-}
 
 /**
  * The answer of a read of Acme again that has the area's answer to `refusal` of a request of Acme
@@ -205,6 +190,26 @@ export async function expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFail
 }
 
 /**
+ * Has `shell`, on which Acme's read again is under way, refuse a request of Acme with `refusal`,
+ * and sends it, as {@link askAbout} does, and, once it is sent, has the switcher open Side Project,
+ * fails unless the request hasn't ended then ({@link expectNotEndedYet}), and has Acme's read again
+ * answer Acme, whose permissions hold `members.read`: gives how the request ends, as `askAbout`
+ * gives it.
+ */
+export async function askedAsAnotherOpensBeforeTheReadAfterTheAsk(
+  shell: StandInShell,
+  refusal: AskingRefusal,
+) {
+  const asked = askAbout(shell, refusal);
+  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  await expectNotEndedYet(asked.end);
+  await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
+  return asked;
+}
+
+/**
  * Fails unless `refusal` of a request of Acme, asked while Acme's read again is under way, comes
  * back once that read has ended, and not before, where the switcher opens Side Project before it
  * ends, though the read of Side Project that follows is refused as of a workspace that the person
@@ -213,12 +218,7 @@ export async function expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFail
 export async function expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk(refusal: AskingRefusal) {
   const shell = await acmeReadAgainUnderWay(GONE);
   shell.replies(LIST, workspacesRead());
-  const { end, ending } = askAbout(shell, refusal);
-  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-
-  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
-  await expectNotEndedYet(end);
-  await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
+  const { end, ending } = await askedAsAnotherOpensBeforeTheReadAfterTheAsk(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
   await waitFor(() => expect(end.ended).toEqual(refusedOf(refusal)));

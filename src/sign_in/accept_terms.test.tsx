@@ -2,20 +2,22 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectRightUnder, expectStillBars, toastOf } from '../../tests/window/page';
 import {
   ACCEPT_TERMS,
   acceptButton,
   expectBarsInPlace,
+  expectBarsWhileTheFirstRequestWaits,
   expectTermsNoteInPlace,
   READ_TERMS,
   readLink,
-  refusal,
   SIGN_OUT,
   signedInShown,
   signOutLink,
   TERMS_LINE,
+  termsLineShown,
   termsRead,
   termsShown,
 } from '../../tests/window/sign_in';
@@ -25,16 +27,9 @@ import { owingTheTerms, signedIn, TERMS_VERSION, termsAccepted } from '../../tes
 afterEach(undrawAndRemoveStandInShell);
 
 test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
-  const { shell, root } = await termsShown([{ kind: 'waits' }]);
+  const drawn = await termsShown([{ kind: 'waits' }]);
 
-  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toEqual([{ operation: READ_TERMS }]));
-  expectStillBars(root);
-  expectBarsInPlace('Updated terms');
-  expect(screen.queryByRole('button')).toBeNull();
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  await userEvent.click(signOutLink());
-  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
-  await expectAccessible(root);
+  await expectBarsWhileTheFirstRequestWaits(drawn, READ_TERMS, 'Updated terms');
 });
 
 test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out', async () => {
@@ -61,8 +56,7 @@ test('sign_in_048_the_line_names_the_version_that_the_read_answers', async () =>
 });
 
 test('sign_in_048_terms_that_the_account_accepted_have_the_window_read_the_session_again_and_others_dont', async () => {
-  const unaccepted = await termsShown([termsRead()], [owingTheTerms, signedIn]);
-  await screen.findByText(TERMS_LINE);
+  const unaccepted = await termsLineShown([termsRead()], [owingTheTerms, signedIn]);
   await act(async () => undefined);
   expect(unaccepted.shell.inputsOf('session')).toHaveLength(1);
   undrawAndRemoveStandInShell();
@@ -100,7 +94,7 @@ test('sign_in_049_terms_that_the_shell_can_t_open_show_the_toast_that_names_it',
 });
 
 test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_again_reads_again', async () => {
-  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
+  const { shell, root } = await termsShown([INTERNAL_ERROR, termsRead()]);
 
   expect(await screen.findByText("Couldn't read the terms")).toBeDefined();
   expectTermsNoteInPlace();
@@ -113,7 +107,7 @@ test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_a
 });
 
 test('sign_in_053_while_the_read_of_try_again_is_under_way_its_bars_show_in_the_place_of_the_note', async () => {
-  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
+  const { shell, root } = await termsShown([INTERNAL_ERROR, { kind: 'waits' }]);
   await screen.findByText("Couldn't read the terms");
 
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -125,8 +119,7 @@ test('sign_in_053_while_the_read_of_try_again_is_under_way_its_bars_show_in_the_
 });
 
 test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_again_and_the_same_doesnt', async () => {
-  const same = await termsShown();
-  await screen.findByText(TERMS_LINE);
+  const same = await termsLineShown();
   await act(async () => undefined);
   expect(same.shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
   undrawAndRemoveStandInShell();
@@ -137,8 +130,7 @@ test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_
 });
 
 test('sign_in_055_a_frame_terms_accepted_while_the_screen_shows_has_the_window_read_the_session_again_and_says_nothing', async () => {
-  const { shell } = await termsShown([termsRead()], [owingTheTerms, signedIn]);
-  await screen.findByText(TERMS_LINE);
+  const { shell } = await termsLineShown([termsRead()], [owingTheTerms, signedIn]);
 
   await act(() => shell.frame(termsAccepted()));
 
@@ -158,17 +150,12 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_noth
 });
 
 test('sign_in_022_sign_out_of_accept_terms_ends_the_session_and_sign_in_shows_with_no_line', async () => {
-  await expectSignOutShowsSignInWithNoLine(async () => {
-    const drawn = await termsShown();
-    await screen.findByText(TERMS_LINE);
-    return drawn;
-  });
+  await expectSignOutShowsSignInWithNoLine(() => termsLineShown());
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_and_the_link_and_accept_and_continue_wait', async () => {
-  const { shell, root } = await termsShown();
+  const { shell, root } = await termsLineShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(signOutLink());
   await userEvent.click(signOutLink());
@@ -185,7 +172,7 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_waits', async () => {
-  const { shell, root } = await termsShown([refusal(500, 'request.internal_error'), termsRead()]);
+  const { shell, root } = await termsShown([INTERNAL_ERROR, termsRead()]);
   shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText("Couldn't read the terms");
 
@@ -199,8 +186,7 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_aga
 });
 
 test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {
-  const { shell } = await termsShown();
-  await screen.findByText(TERMS_LINE);
+  const { shell } = await termsLineShown();
 
   await expectSignOutFails(shell, 'Updated terms');
 });

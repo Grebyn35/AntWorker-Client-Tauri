@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
@@ -20,15 +21,16 @@ import {
   created,
   EMAIL,
   emailField,
+  NOTHING_CHANGED,
   PASSWORD,
   passwordField,
   passwordRow,
-  REFERENCE,
   refusal,
   SIGNED_OUT,
   signInAs,
   signInShown,
   twoStepShown,
+  typeAndPress,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
@@ -131,8 +133,7 @@ test('sign_in_003_the_screen_checks_nothing_first_and_sends_an_address_that_is_n
   shell.replies('POST /v1/sessions', { kind: 'waits' });
 
   await userEvent.type(emailField(), 'owner');
-  await userEvent.type(passwordField(), PASSWORD);
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
   expect(shell.requestsOf('POST /v1/sessions')).toEqual([
     { operation: 'POST /v1/sessions', body: { email: 'owner', password: PASSWORD } },
   ]);
@@ -254,8 +255,7 @@ test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_the_password
     await waitFor(() => expect(document.activeElement).toBe(first()));
     await expectAccessible(root);
 
-    await userEvent.type(passwordField(), PASSWORD);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
   }
 });
 
@@ -266,8 +266,7 @@ test('sign_in_005_the_next_sign_in_clears_what_the_api_refused', async () => {
     await signInAs(userEvent);
     await screen.findAllByRole('alert');
 
-    await userEvent.type(passwordField(), PASSWORD);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(emailField().getAttribute('aria-invalid')).toBeNull();
@@ -315,15 +314,11 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
 
 test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_its_trace_reference', async () => {
   const { shell } = await signInShown();
-  shell.replies('POST /v1/sessions', refusal(500, 'request.internal_error'));
+  shell.replies('POST /v1/sessions', INTERNAL_ERROR);
 
   await signInAs(userEvent);
 
-  expect(
-    within(toastOf("Couldn't sign in")).getByText(
-      `Nothing was changed. Try again, or quote reference ${REFERENCE}.`,
-    ),
-  ).toBeDefined();
+  expect(within(toastOf("Couldn't sign in")).getByText(NOTHING_CHANGED)).toBeDefined();
   expectPressedAgain(PASSWORD);
 });
 
@@ -370,8 +365,7 @@ test('sign_in_014_a_session_that_ended_has_sign_in_say_so_under_its_title_until_
     'Wrong email or password. Check both and try again.',
   ]);
 
-  await userEvent.type(passwordField(), PASSWORD);
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await typeAndPress(passwordField(), PASSWORD, () => screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
 });

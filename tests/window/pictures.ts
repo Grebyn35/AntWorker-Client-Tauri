@@ -1,5 +1,6 @@
-// The pictures that a window test gives the window in the shell's place (SHELL-086): the bytes of a
-// picture that the page of a test draws, and of one that it doesn't, paths of pictures, and answers
+// The pictures that a window test gives the window in the shell's place (SHELL-086): the first bytes
+// of a picture that the page of a test draws, the bytes of such a picture, and of one that it
+// doesn't, paths of pictures, and answers
 // of the command `picture` that give each path bytes of its own; and the read of the address of the
 // picture that a part of the window shows. A test gives the bytes as the answer of the command
 // `picture`, of which the stand-in checks the path and a refusal against the copy of the contract,
@@ -10,12 +11,17 @@
 import type { StandInShell } from './shell';
 
 /**
- * The bytes of a picture that the page of a test draws: the first bytes of a picture of the
- * Portable Network Graphics (PNG), and the bytes of `name` after them, so that two pictures differ.
+ * The first bytes of a picture of the Portable Network Graphics (PNG), with which the bytes of each
+ * picture that the page of a test draws start (`draw.ts`).
+ */
+export const PNG_START: readonly number[] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/**
+ * The bytes of a picture that the page of a test draws: {@link PNG_START}, and the bytes of `name`
+ * after them, so that two pictures differ.
  */
 export function pictureBytes(name: string): ArrayBuffer {
-  const start = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  return new Uint8Array([...start, ...new TextEncoder().encode(name)]).buffer;
+  return new Uint8Array([...PNG_START, ...new TextEncoder().encode(name)]).buffer;
 }
 
 /** The bytes of a picture that the page of a test draws no image of. */

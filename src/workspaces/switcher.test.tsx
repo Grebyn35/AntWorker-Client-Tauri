@@ -2,8 +2,16 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { barsOf, expectAccessible, expectNoBars, expectRightUnder, moveClock } from '../../tests/window/page';
+import {
+  barsOf,
+  expectAccessible,
+  expectNoBars,
+  expectRightUnder,
+  expectStillBars,
+  moveClock,
+} from '../../tests/window/page';
 import {
   changeTheSearch,
   control,
@@ -19,19 +27,17 @@ import {
   searchThatFindsNone,
   switcherOf,
   switcherOfTwo,
+  switcherOpened,
   typeWhileTheSearchWaits,
 } from '../../tests/window/switcher';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/window_frame_reads';
-import { FAILURES, INTERNAL_ERROR, LIST, shellReplying } from '../../tests/window/workspace_again';
+import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
 
 afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_search_field', async () => {
-  const shell = shellReplying(workspacesRead(ACME, SIDE_PROJECT));
-  await drawControl(shell);
-
-  const switcher = await openSwitcher();
+  const { shell, switcher } = await switcherOpened(workspacesRead(ACME, SIDE_PROJECT));
 
   expect(document.activeElement).toBe(field());
   expect(field().value).toBe('');
@@ -161,19 +167,13 @@ test('workspaces_005_a_press_of_the_open_workspaces_row_closes_the_switcher_and_
 });
 
 test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand_in_the_lists_place', async () => {
-  const shell = shellReplying({ kind: 'waits' });
-  await drawControl(shell);
-
-  const switcher = await openSwitcher();
+  const { shell, switcher } = await switcherOpened({ kind: 'waits' });
 
   const bars = barsOf(switcher);
   expect(bars.children).toHaveLength(3);
   for (const bar of bars.children) {
-    const parts = bar.querySelectorAll('.skeleton');
-    expect(parts).toHaveLength(2);
-    for (const part of parts) {
-      expect(part.classList.contains('skeleton--none')).toBe(true);
-    }
+    expect(bar.querySelectorAll('.skeleton')).toHaveLength(2);
+    expectStillBars(bar);
   }
   expect(screen.queryByRole('listbox')).toBeNull();
   await expectAccessible(switcher);
@@ -184,9 +184,7 @@ test('workspaces_006_while_the_first_page_is_read_three_rows_of_still_bars_stand
 
 test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_first_page_again_with_bars', async () => {
   for (const failure of FAILURES) {
-    const shell = shellReplying(failure, { kind: 'waits' });
-    await drawControl(shell);
-    const switcher = await openSwitcher();
+    const { shell, switcher } = await switcherOpened(failure, { kind: 'waits' });
 
     expect(await within(switcher).findByText("Couldn't load your workspaces")).toBeDefined();
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -220,9 +218,7 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
  * timers the test moves.
  */
 async function noteWhileTheSearchWaits() {
-  const shell = shellReplying(INTERNAL_ERROR, { kind: 'waits' });
-  await drawControl(shell);
-  const switcher = await openSwitcher();
+  const { shell, switcher } = await switcherOpened(INTERNAL_ERROR, { kind: 'waits' });
   await within(switcher).findByText("Couldn't load your workspaces");
   const person = await typeWhileTheSearchWaits('S');
   return { shell, switcher, person };

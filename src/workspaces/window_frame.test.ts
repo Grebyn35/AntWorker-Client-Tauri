@@ -2,8 +2,15 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { DENIED, GONE } from '../../tests/window/answers';
-import { expectAccessible, expectInOrder, focusByKeyboard, toastOf, tooltip } from '../../tests/window/page';
+import { answeredOf, DENIED, GONE } from '../../tests/window/answers';
+import {
+  expectAccessible,
+  expectInOrder,
+  focusByKeyboard,
+  focusComesBackTo,
+  toastOf,
+  tooltip,
+} from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
@@ -18,7 +25,6 @@ import {
   workspacesRead,
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, kept, LIST, LIST_READ, MEMBERS, WITHOUT } from '../../tests/window/workspace_again';
-import { answeredOf } from '../../tests/window/workspace_answers';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
@@ -131,9 +137,8 @@ test(
     const control = await within(await sidebar()).findByRole('button', {
       name: 'Side Project, switch workspace',
     });
-    await waitFor(() => expect(document.activeElement).toBe(control));
+    await focusComesBackTo(() => control);
     expect(within(control).getByText(SIDE_PROJECT.name)).toBeDefined();
-    expect(screen.queryByRole('dialog')).toBeNull();
   },
 );
 

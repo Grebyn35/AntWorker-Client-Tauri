@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import { act, createElement } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { shownTheme } from '../../tests/window/page';
+import { deferred, shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
@@ -37,8 +37,8 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow({ kind: 'waits' });
-    let answerChosen: (kept: unknown) => void = () => undefined;
-    shell.answer('chosen', () => new Promise((answered) => (answerChosen = answered)));
+    const chosen = deferred<unknown>();
+    shell.answer('chosen', () => chosen.promise);
 
     await startTheWindow();
     await shell.sentTimes('chosen', 1);
@@ -46,7 +46,7 @@ test(
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
     expect(shownTheme()).toBeNull();
-    answerChosen({ theme: 'dark', sidebar_folded: false });
+    chosen.resolve({ theme: 'dark', sidebar_folded: false });
     await screen.findByRole('status', { name: 'Starting' });
     expect(shownTheme()).toBe('dark');
     await startListens(shell);

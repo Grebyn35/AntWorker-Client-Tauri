@@ -1,6 +1,7 @@
 // What the window tests of the start share: the capabilities, the sessions and the frames
-// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, and the start drawn
-// on it, with what it draws once it has read them.
+// `stream.opened` and `terms.accepted` that the stand-in for the shell gives, a stand-in that
+// answers the start's reads of the capabilities and of the session, and the start drawn on it, with
+// what it draws once it has read them.
 
 import type { ReactNode } from 'react';
 import type { Capabilities, Frame, Session } from '../../src/contract';
@@ -65,6 +66,15 @@ export const owingTheProof: SignedIn = {
 export const owingTheSetup: SignedIn = {
   kind: 'signed_in',
   session: { ...aSession, second_factor_setup_required: true },
+};
+
+/**
+ * The session of {@link aSession} whose account owes the proof of its email address and the setup
+ * of a second factor, as the shell answers it.
+ */
+export const owingTheProofAndTheSetup: SignedIn = {
+  kind: 'signed_in',
+  session: { ...owingTheProof.session, second_factor_setup_required: true },
 };
 
 /** The session of {@link aSession} whose account owes the acceptance of the terms of service in force, as the shell answers it. */
@@ -139,6 +149,15 @@ export function startedOnPrepared(prepare: (shell: StandInShell) => void, replie
   return startedOn(shell, replies, []);
 }
 
+/**
+ * Has `shell` give the reads of the capabilities `replies`, in turn, and each ask for the session
+ * the next of `sessions`, or no session where none is given.
+ */
+export function answerTheStart(shell: StandInShell, replies: Reply[], sessions: SessionReply[]): void {
+  shell.replies('GET /v1/capabilities', ...replies);
+  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
+}
+
 /** Draws the start as {@link started} says, on `shell`, with `next` as what it draws once it has read. */
 export function startedOn(
   shell: StandInShell,
@@ -146,8 +165,7 @@ export function startedOn(
   sessions: SessionReply[],
   next: ReactNode = <Next />,
 ) {
-  shell.replies('GET /v1/capabilities', ...replies);
-  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
+  answerTheStart(shell, replies, sessions);
   const { root } = draw(<Start>{next}</Start>);
   return { shell, root };
 }

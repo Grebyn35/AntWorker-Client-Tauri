@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
 import { expectAccessible, expectRightBeside, moveClock, personWithClock } from '../../tests/window/page';
-import { expectCopyReferenceToCopy } from '../../tests/window/reference';
+import { expectCopyReferenceToCopy, REFERENCE } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { FailureNote, type SendFailure, Toasts } from './index';
 
@@ -33,7 +33,7 @@ test('shell_069_a_refusal_shows_the_title_and_the_line_with_the_trace_reference_
   const pressed = vi.fn();
   const { root } = shown(REFUSED, pressed);
 
-  expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
+  expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
   expect(within(alert()).getByText(TITLE)).toBeDefined();
   expectRightBeside(screen.getByRole('button', { name: 'Copy reference' }), tryAgain());
   await expectAccessible(root);
@@ -85,7 +85,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 11 minutes.`);
   moveClock(660_000);
 
-  expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
+  expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
   expect(tryAgain().hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
 });
@@ -97,7 +97,7 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
   ]) {
     shown(failure);
 
-    expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference 4bf92f.`);
+    expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
     expect(tryAgain().hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
     undraw();

@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { codeBoxesNamed, expectAccessible } from '../../tests/window/page';
 import {
   Button,
   Checkbox,
@@ -235,10 +235,7 @@ function codeBoxes() {
 
 /** The code that the boxes hold, and the box that the next character goes into. */
 function codeState(): { code: string; box: number | null } {
-  const input = screen.getByRole('textbox', { name: 'Two-step code' });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error('the code boxes take their characters in an input');
-  }
+  const input = codeBoxesNamed('Two-step code');
   return { code: input.value, box: input.selectionStart };
 }
 

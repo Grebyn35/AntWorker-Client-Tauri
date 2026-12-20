@@ -9,6 +9,7 @@ import {
   expectInOrder,
   expectNoPressTaken,
   expectRightUnder,
+  expectWorking,
   focusByKeyboard,
   focusComesBackTo,
   moveClock,
@@ -18,12 +19,12 @@ import {
   tooltip,
 } from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
+import { expectFolded } from '../../tests/window/sidebar';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import {
   accountControl,
   accountSidebarDrawn,
   chosenIn,
-  expectWorking,
   menuSignOut,
   menuTheme,
   openAccountMenu,
@@ -361,9 +362,7 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
   const files = within(workspace).getByRole('button', { name: 'Files' });
   expect(files.getAttribute('aria-current')).toBe('page');
   expect(openTitle()).toBe('Files');
-  expect(
-    within(workspace).getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded'),
-  ).toBe('false');
+  expectFolded(true, workspace);
   expect(document.activeElement).toBe(files);
 
   await toAccount();
@@ -378,9 +377,7 @@ test('navigation_009_back_shows_the_sidebar_unfolded_where_the_window_holds_it_u
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Acme' }));
 
   const workspace = screen.getByRole('complementary', { name: 'Sidebar' });
-  expect(
-    within(workspace).getByRole('button', { name: 'Collapse sidebar' }).getAttribute('aria-expanded'),
-  ).toBe('true');
+  expectFolded(false, workspace);
 });
 
 test('navigation_009_where_the_open_page_of_the_account_sidebar_is_given_no_more_its_first_page_opens', async () => {

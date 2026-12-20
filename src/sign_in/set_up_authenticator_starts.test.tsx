@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -18,6 +19,7 @@ import {
   expectBarsInPlace,
   expectNoteInPlace,
   expectStartAgainInPlace,
+  NOTHING_CHANGED,
   RAN_OUT,
   REFERENCE,
   ranOutShown,
@@ -106,16 +108,14 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
 
 test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_and_an_answered_one_says_nothing', async () => {
   const { shell } = await ranOutShown();
-  shell.replies(START_SETUP, refusal(500, 'request.internal_error'), {
+  shell.replies(START_SETUP, INTERNAL_ERROR, {
     kind: 'answered',
     code: 'request.reauthentication_required',
   });
 
   await userEvent.click(startAgainButton());
   const shown = await waitFor(() => toastOf(COULDNT_START));
-  expect(
-    within(shown).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-  ).toBeDefined();
+  expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
   await act(async () => within(shown).getByRole('button', { name: 'Close' }).click());
   await waitFor(() => expect(screen.queryByText(COULDNT_START)).toBeNull());
   await waitFor(() => expect(startAgainButton().getAttribute('aria-disabled')).not.toBe('true'));
@@ -140,7 +140,7 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
 });
 
 test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {
-  const { shell, root } = await setupShown([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
+  const { shell, root } = await setupShown([INTERNAL_ERROR, { kind: 'waits' }]);
 
   const note = await screen.findByRole('alert');
   expect(note.textContent).toBe(
@@ -202,7 +202,7 @@ test('sign_in_042_start_again_after_a_start_given_up_in_confirm_it_s_you_sends_t
 });
 
 test('sign_in_044_a_start_of_the_note_s_try_again_given_up_shows_the_line_and_start_again', async () => {
-  await setupShown([refusal(500, 'request.internal_error'), PROOF]);
+  await setupShown([INTERNAL_ERROR, PROOF]);
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
   await dialogShown();
@@ -232,7 +232,7 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
   expect(shell.requestsOf(TURN_ON)).toEqual([]);
   await expectAccessible(root);
 
-  for (const shown of [ranOutShown, () => setupShown([refusal(500, 'request.internal_error')])]) {
+  for (const shown of [ranOutShown, () => setupShown([INTERNAL_ERROR])]) {
     undrawAndRemoveStandInShell();
     const next = await shown();
     next.shell.replies(SIGN_OUT, { kind: 'waits' });

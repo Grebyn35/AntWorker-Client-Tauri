@@ -11,6 +11,8 @@ import {
   workspacesRead,
 } from '../../tests/window/window_frame_reads';
 import {
+  acmeOpen,
+  drawn,
   drawTheArea,
   FAILURES,
   inNone,
@@ -41,11 +43,7 @@ test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_open
 });
 
 test('workspaces_001_where_the_read_answers_no_workspace_none_is_open', async () => {
-  const shell = shellReplying(workspacesRead());
-
-  drawTheArea(shell);
-
-  expect(await screen.findByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
+  await inNone();
 });
 
 test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_and_is_sent_again_where_asked', async () => {
@@ -64,18 +62,16 @@ test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failu
 
 test('workspaces_001_where_the_answer_holds_the_workspace_that_the_device_keeps_that_one_opens', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id);
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawTheArea(shell);
+  drawn(workspacesRead(ACME, SIDE_PROJECT));
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
 });
 
 test('workspaces_001_the_workspace_that_the_device_keeps_is_found_whatever_the_case_of_its_ids_letters', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawTheArea(shell);
+  const shell = drawn(workspacesRead(ACME, SIDE_PROJECT));
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toEqual([]);
@@ -83,17 +79,14 @@ test('workspaces_001_the_workspace_that_the_device_keeps_is_found_whatever_the_c
 
 test('workspaces_001_where_the_answer_doesnt_hold_the_workspace_that_the_device_keeps_the_first_opens', async () => {
   holdKeptWorkspace(ACME_LABS.id);
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawTheArea(shell);
+  drawn(workspacesRead(ACME, SIDE_PROJECT));
 
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
 
 test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window_held_another', async () => {
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
-  drawTheArea(shell);
-  await screen.findByText('open: Acme');
+  const shell = await acmeOpen();
   await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
@@ -114,8 +107,7 @@ test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window
 
 test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_that_it_holds_in_capitals', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
-  const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
-  drawTheArea(shell);
+  const shell = drawn(workspacesRead(ACME, SIDE_PROJECT));
   await screen.findByText('open: Side Project');
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));

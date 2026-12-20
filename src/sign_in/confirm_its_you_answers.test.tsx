@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -251,7 +252,7 @@ test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_th
 });
 
 test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_reference_and_the_dialog_keeps_what_was_typed', async () => {
-  await proofAsked([refusal(500, 'request.internal_error'), { kind: 'waits' }]);
+  await proofAsked([INTERNAL_ERROR, { kind: 'waits' }]);
 
   await proveWith();
 

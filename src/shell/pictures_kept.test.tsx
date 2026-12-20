@@ -1,6 +1,14 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { type Drawn, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
+import {
+  type Drawn,
+  draw,
+  heldBlobs,
+  holdDecodes,
+  isHeld,
+  settled,
+  undrawAndRemoveStandInShell,
+} from '../../tests/window/draw';
 import { deferred } from '../../tests/window/page';
 import {
   AVATAR_PATH,
@@ -243,8 +251,7 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_at_20_mib_and_one_goes_
     picturesOfLength(shell, (path) => KEPT / 2 + (path === picturePath(1) ? past : 0));
     const { addresses } = await shownInTurn([1, 2]);
     kept.push(addresses.map(isHeld));
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 
   expect(kept).toEqual([

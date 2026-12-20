@@ -2,10 +2,11 @@
 // the queries of its first and its second page, and of a read with a search, the workspace's
 // control drawn alone where the start draws the areas of the window's frame, which ask it for
 // frames, how a test opens the switcher, opens a workspace from it, and reads its field, its rows
-// and where focus comes back to, the switcher, open, of the workspaces that the test gives, of Acme
-// and Side Project, of a first page that has a next page, or with a search for `zoe` that finds
-// none, the person whose timers the test moves, who changes the search, or types in it while the
-// search waits, and the tiles of the switcher's rows.
+// and where focus comes back to, the switcher, open, on a stand-in whose reads of the list the test
+// gives, of the workspaces that the test gives, of Acme and Side Project, of a first page that has a
+// next page, with a search for `zoe` that finds none, or with the read of a search under way, the
+// person whose timers the test moves, who changes the search, or types in it while the search
+// waits, and the tiles of the switcher's rows.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -121,7 +122,10 @@ export function rowTiles(switcher: HTMLElement): (Element | null)[] {
     .map((row) => row.querySelector('.sidebar__tile'));
 }
 
-/** The switcher, open, as {@link switcherOf}, {@link switcherWithNextPage} and {@link searchThatFindsNone} give it. */
+/**
+ * The switcher, open, as {@link switcherOpened}, {@link switcherOf}, {@link switcherWithNextPage},
+ * {@link searchThatFindsNone} and {@link searchUnderWay} give it.
+ */
 interface OpenSwitcher {
   /** The stand-in for the shell. */
   readonly shell: StandInShell;
@@ -132,19 +136,29 @@ interface OpenSwitcher {
 }
 
 /**
- * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose first read of the
- * list gives `first.answer`, a page whose items are `first.items`, and whose reads after it give
- * `replies`, in turn, and opens the switcher, once it shows the rows of those items.
+ * Draws the control of Acme, as {@link drawControl} does, on a stand-in whose reads of the list give
+ * `replies`, in turn, and opens the switcher, with a press of the control, as {@link openSwitcher}
+ * does, whatever its list shows.
+ */
+export async function switcherOpened(...replies: Reply[]): Promise<OpenSwitcher> {
+  const shell = shellReplying(...replies);
+  const opened = await drawControl(shell);
+  const switcher = await openSwitcher();
+  return { shell, switcher, opened };
+}
+
+/**
+ * Opens the switcher, as {@link switcherOpened} does, on a stand-in whose first read of the list
+ * gives `first.answer`, a page whose items are `first.items`, and whose reads after it give
+ * `replies`, in turn, once it shows the rows of those items.
  */
 async function switcherShowing(
   first: { readonly answer: Reply; readonly items: readonly WorkspaceItem[] },
   replies: readonly Reply[],
 ): Promise<OpenSwitcher> {
-  const shell = shellReplying(first.answer, ...replies);
-  const opened = await drawControl(shell);
-  const switcher = await openSwitcher();
+  const open = await switcherOpened(first.answer, ...replies);
   expect(await rowsShown(first.items.length)).toEqual(first.items.map((workspace) => workspace.name));
-  return { shell, switcher, opened };
+  return open;
 }
 
 /**
@@ -182,6 +196,18 @@ export async function searchThatFindsNone(...replies: Reply[]): Promise<OpenSwit
   const open = await switcherOf([ACME], workspacesRead(), ...replies);
   field().focus();
   await changeTheSearch((person) => person.paste('zoe'));
+  return open;
+}
+
+/**
+ * Opens the switcher of Acme and Side Project, as {@link switcherOfTwo} does, whose next read of the
+ * list waits, has a person type `words` in the search field, as {@link changeTheSearch} changes it,
+ * and fails unless the stand-in then holds two reads of the list.
+ */
+export async function searchUnderWay(words: string): Promise<OpenSwitcher> {
+  const open = await switcherOfTwo({ kind: 'waits' });
+  await changeTheSearch((person) => person.type(field(), words));
+  expect(open.shell.requestsOf(LIST)).toHaveLength(2);
   return open;
 }
 

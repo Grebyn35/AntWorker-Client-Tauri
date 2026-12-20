@@ -1,23 +1,24 @@
 // What the window tests of what changes the open workspace share (TEST-07): the operations that
 // read the person's workspaces and a workspace again, and those reads as the stand-in takes them, a
-// failure of each kind of those reads, and the refusal of 500 among them, the reasons of
-// `stream.closed` that change nothing of the person's access, a read of a workspace's members,
-// which a refusal can have the area answer, the answer of a read of Acme whose permissions don't
-// hold `members.read`, a stand-in for the shell that answers the reads of the person's workspaces,
-// and one that keeps each choice too, what a test reads of the open workspace, the workspaces that
-// the window asked the shell to keep, and the area drawn where it takes frames, with the region of
-// the toasts, on a stand-in that the test gives, or on one that answers its reads, with its first
-// read under way, with Acme open, with its read again sent, or under way, or gone, or where the
-// person is in none.
+// failure of each kind of those reads, the reasons of `stream.closed` that change nothing of the
+// person's access, a read of a workspace's members, which a refusal can have the area answer, the
+// answer of a read of Acme whose permissions don't hold `members.read`, a stand-in for the shell
+// that answers the reads of the person's workspaces, and one that keeps each choice too, what a
+// test reads of the open workspace, the workspaces that the window asked the shell to keep, the
+// area drawn where it takes frames, with the region of the toasts, on a stand-in that the test
+// gives, or on one that answers its reads, with its first read under way, with Acme open, with its
+// read again sent, or under way, or gone, or where the person is in none, and the tests of a frame
+// that comes while the person's workspaces are read, which that read's end decides.
 // What the tests of the area's answers to a refused permission and to a workspace not found share
 // is in `workspace_answers.tsx`.
 import { screen, waitFor } from '@testing-library/dom';
 import { act, type ReactNode, useState } from 'react';
 import { expect } from 'vitest';
-import type { CloseReason } from '../../src/contract';
+import type { CloseReason, Frame } from '../../src/contract';
 import { send, Toasts } from '../../src/shell';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
 import { failuresOfEachKind, GONE } from './answers';
+import { settled } from './draw';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { keepEachChoice } from './window_frame';
 import {
@@ -47,14 +48,6 @@ export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
  * `request.second_factor_setup_required` that an area answers.
  */
 export const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
-
-/**
- * The refusal of {@link FAILURES}, of the status 500 and the code `request.internal_error`, which
- * `failuresOfEachKind` gives.
- */
-export const INTERNAL_ERROR = FAILURES.find(
-  (failure) => failure.kind === 'refusal' && failure.status === 500,
-) as Reply;
 
 /** Each reason of `stream.closed`, as the contract's `CloseReason` lists them: the compiler fails on a record that lacks one. */
 const REASONS: Record<CloseReason, null> = {
@@ -258,4 +251,45 @@ export async function acmeWent(): Promise<StandInShell> {
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
   return shell;
+}
+
+/**
+ * Fails unless the area on `shell`, whose read of the person's workspaces is under way and took a
+ * frame then that names Side Project, or says that the replay was cut short or that the person's
+ * access changed, has read no workspace by its ID but `before` a turn of the event loop later, and
+ * reads Side Project again once that read answers Side Project and it opened: that read by its ID
+ * answers the name Side Project Ltd, which then shows (WORKSPACES-013, WORKSPACES-017).
+ */
+export async function expectSideProjectReadAgainOnceItOpens(
+  shell: StandInShell,
+  before: readonly unknown[],
+): Promise<void> {
+  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
+  await act(async () => undefined);
+  expect(shell.requestsOf(BY_ID)).toEqual(before);
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([...before, readOf(SIDE_PROJECT.id)]);
+}
+
+/**
+ * Sends `frame` to the area on `shell`, whose read of the person's workspaces is under way, and has
+ * that read end with no answer: fails unless the area shows that it failed, and, a turn of the
+ * event loop later, `shell` holds `reads` reads of the person's workspaces, so that the frame read
+ * nothing (WORKSPACES-017).
+ */
+export async function expectNothingReadWhereTheReadFails(
+  shell: StandInShell,
+  frame: Frame,
+  reads: number,
+): Promise<void> {
+  await act(() => shell.frame(frame));
+
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+
+  expect(await screen.findByText('failed')).toBeDefined();
+  await settled();
+  expect(shell.requestsOf(LIST)).toHaveLength(reads);
 }

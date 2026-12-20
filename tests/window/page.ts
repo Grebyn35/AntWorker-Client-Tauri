@@ -1,11 +1,12 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
-// page by its keys, presses a button that waits and reads that it took no press, gives a control
-// keyboard focus, waits until focus comes back to a control as the popover that it opened closes,
-// reads the theme that the page shows, finds the tooltip and the toast that show, closes a toast
-// and reads it gone, the person whose clock the test moves (TEST-05), and a promise that the test
-// settles.
+// page by its keys, presses a button that waits and reads that it took no press, reads that a
+// button shows its spinner and takes no press, gives a control keyboard focus, waits until focus
+// comes back to a control as the popover that it opened closes, reads the theme that the page
+// shows, finds the tooltip and the toast that show, closes a toast and reads it gone, finds the
+// input of six code boxes, the person whose clock the test moves (TEST-05), and a promise that the
+// test settles.
 //
 // This page holds no stylesheet, so a press of a button that is disabled, by its attribute
 // `disabled`, reaches the button, where the window's stylesheet gives the components' button no
@@ -265,6 +266,15 @@ export async function expectNoPressTaken(
 }
 
 /**
+ * Fails unless `button`, such as the account menu's `Sign out`, shows the spinner and takes no
+ * press, where `working`, and shows none and takes a press otherwise (NAVIGATION-008).
+ */
+export function expectWorking(button: HTMLElement, working: boolean): void {
+  expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
+  expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
+}
+
+/**
  * Gives `control` keyboard focus, as a person who walks the page with Tab does: focuses it, presses
  * Tab and then Shift+Tab, and fails unless `control` then has focus.
  */
@@ -318,6 +328,15 @@ export async function expectToastToGoOnceClosed(
   await person.click(within(toastOf(title)).getByRole('button', { name: 'Close' }));
   moveClock(1_000);
   expect(screen.queryByText(title)).toBeNull();
+}
+
+/** The input of the six code boxes that `name` names, which take the code in one input. */
+export function codeBoxesNamed(name: string): HTMLInputElement {
+  const input = screen.getByRole('textbox', { name });
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error('the code boxes take their characters in an input');
+  }
+  return input;
 }
 
 /**

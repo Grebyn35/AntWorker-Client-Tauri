@@ -1,14 +1,25 @@
-// What the window tests of the button `Copy reference` share: the steps that show that a press of
-// it copies the whole of a refusal's trace ID and says `Copied` for 2 seconds, and that a copy that
-// fails leaves the button as it was and shows the toast that says so, which stays until it is
-// closed, as SHELL-061 says of the button of a toast, and SHELL-066 and SHELL-069 say of the line's
-// and the note's by citing it, with the accessibility check of what holds the button while it says
-// `Copied`, and of the region of the toasts once a copy failed (UI-11).
+// What the window tests of the reference of a refusal's trace ID and of the button `Copy reference`
+// share: the reference that the window quotes, the line of the toast of a refusal that quotes it,
+// and the steps that show that a press of the button copies the whole of a refusal's trace ID and
+// says `Copied` for 2 seconds, and that a copy that fails leaves the button as it was and shows the
+// toast that says so, which stays until it is closed, as SHELL-061 says of the button of a toast,
+// and SHELL-066 and SHELL-069 say of the line's and the note's by citing it, with the
+// accessibility check of what holds the button while it says `Copied`, and of the region of the
+// toasts once a copy failed (UI-11).
 
 import { screen, within } from '@testing-library/dom';
 import { expect } from 'vitest';
 import { expectAccessible, expectToastToGoOnceClosed, moveClock, personWithClock, toastOf } from './page';
 import { shellTakingLines, TRACE_ID } from './shell';
+
+/** The first 6 characters of the stand-in's trace ID, as the window quotes them. */
+export const REFERENCE = TRACE_ID.slice(0, 6);
+
+/**
+ * The line of the toast of a request that the API refused, but for a refusal of SHELL-064, which
+ * quotes {@link REFERENCE} (SHELL-059).
+ */
+export const NOTHING_CHANGED = `Nothing was changed. Try again, or quote reference ${REFERENCE}.`;
 
 /**
  * Draws what `show` draws, on a stand-in for the shell that takes each copy, as a person whose

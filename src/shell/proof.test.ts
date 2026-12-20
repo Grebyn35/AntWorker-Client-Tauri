@@ -1,17 +1,19 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
+  answeredOf,
   answering,
   ENDED,
   expectNoAnswerAskedOfAnotherCode,
   expectTheRequestWaitsForItsAnswer,
   OTHERS,
   PROOF,
+  refusedOf,
   SIGN_OUT,
   TRANSFER,
   TRANSFERRED,
   transfer,
 } from '../../tests/window/answers';
-import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
+import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { send } from './index';
 
 afterEach(removeStandInShell);
@@ -44,12 +46,7 @@ test('shell_067_the_request_sent_again_ends_as_it_ends_also_where_it_is_refused_
   shell.replies(OTHERS, PROOF, PROOF);
   const asked = answering(true);
 
-  await expect(send({ operation: OTHERS })).rejects.toEqual({
-    kind: 'refusal',
-    status: 403,
-    code: 'request.reauthentication_required',
-    trace_id: TRACE_ID,
-  });
+  await expect(send({ operation: OTHERS })).rejects.toEqual(refusedOf(PROOF));
   expect(asked.proofs).toBe(1);
   expect(shell.requestsOf(OTHERS)).toHaveLength(2);
 });
@@ -59,10 +56,7 @@ test('shell_067_a_proof_that_was_given_up_ends_the_request_as_answered', async (
   shell.replies(OTHERS, PROOF, ENDED);
   const asked = answering(true, false);
 
-  await expect(send({ operation: OTHERS })).rejects.toEqual({
-    kind: 'answered',
-    code: 'request.reauthentication_required',
-  });
+  await expect(send({ operation: OTHERS })).rejects.toEqual(answeredOf(PROOF));
   expect(asked.proofs).toBe(1);
   expect(shell.requestsOf(OTHERS)).toHaveLength(1);
 });

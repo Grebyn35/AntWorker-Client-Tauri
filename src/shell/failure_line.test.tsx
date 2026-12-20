@@ -2,7 +2,11 @@ import { screen, within } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, expectRightUnder } from '../../tests/window/page';
-import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
+import {
+  expectCopyReferenceToCopy,
+  expectFailedCopyOfTheReference,
+  REFERENCE,
+} from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { Button, Modal } from '../components';
 import { FailureLine, type LineFailure, Toasts } from './index';
@@ -43,7 +47,7 @@ test('shell_066_a_refusal_shows_its_line_as_an_alert_with_the_trace_reference_an
   shown(REFUSED);
 
   const line = within(dialog()).getByRole('alert');
-  expect(line.textContent).toBe("Couldn't send the invitation. Try again, or quote reference 4bf92f.");
+  expect(line.textContent).toBe(`Couldn't send the invitation. Try again, or quote reference ${REFERENCE}.`);
   expectRightUnder(within(dialog()).getByRole('button', { name: 'Copy reference' }), line);
   await expectAccessible(dialog());
 });

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import {
+  answeredOf,
   answering,
   DELETE,
   deletion,
@@ -10,12 +11,13 @@ import {
   expectTheRefusalWhereTheAnswerSaysItDidntGo,
   expectTheRequestWaitsForItsAnswer,
   GONE,
+  refusedOf,
   SUPERADMIN_DELETE,
   TRANSFER,
   transfer,
   WORKSPACE,
 } from '../../tests/window/answers';
-import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
+import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
@@ -31,7 +33,7 @@ test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_en
 test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
   const { sent } = await expectTheRequestWaitsForItsAnswer(GONE, (asked) => ({ notFound: asked }));
 
-  await expect(sent).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
+  await expect(sent).rejects.toEqual(answeredOf(GONE));
 });
 
 test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {
@@ -63,12 +65,7 @@ test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_works
   shell.replies('GET /v1/users/me', { ...GONE, checked: false });
   const asked = answering(true);
 
-  await expect(send({ operation: 'GET /v1/users/me' })).rejects.toEqual({
-    kind: 'refusal',
-    status: 404,
-    code: 'request.not_found',
-    trace_id: TRACE_ID,
-  });
+  await expect(send({ operation: 'GET /v1/users/me' })).rejects.toEqual(refusedOf(GONE));
   expect(asked).toEqual({ workspaces: [], permissions: [], proofs: 0 });
 });
 

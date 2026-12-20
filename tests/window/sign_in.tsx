@@ -2,14 +2,17 @@
 // Accept terms and Confirm it's you drawn as the window's composition file shows them, beside the
 // region of the toasts, on a stand-in for the shell, the operations that they send and the answers
 // of the API that they take, the codes that a person types, the lines and the controls of the
-// screens that tests of more than one file read, where the note of a failure stands under a
-// screen's heading, how a person fills the sign-in's form in, types into six code boxes, types into
-// a field and then presses a button, and turns an authenticator app on, on these screens and in the
-// window that the composition file starts.
+// screens that tests of more than one file read, where the note of a failure and the still bars
+// stand under a screen's heading, the test of a screen whose first request waits, how a person
+// fills the sign-in's form in and types a code that the screen refuses as wrong, and how a person
+// turns an authenticator app on, on these screens and in the window that the composition file
+// starts. It gives `REFERENCE` and `NOTHING_CHANGED` of `reference.ts`, and what `typing.ts` holds,
+// too.
 
-import { screen, waitFor, within } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
+import type { OperationName } from '../../src/contract';
 import { answerWith, Toasts } from '../../src/shell';
 import {
   AcceptTerms,
@@ -20,8 +23,16 @@ import {
   VerifyEmail,
 } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
-import { barsOf, expectRightUnder, holderOf } from './page';
-import { type Reply, type SessionReply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
+import { SIGN_OUT } from './answers';
+import {
+  barsOf,
+  codeBoxesNamed,
+  expectAccessible,
+  expectRightUnder,
+  expectStillBars,
+  holderOf,
+} from './page';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 import {
   aSession,
   Next,
@@ -35,9 +46,21 @@ import {
   TERMS_VERSION,
   withTerms,
 } from './start';
+import { emailField, passwordField, typeAndPress, verifyButton } from './typing';
 import { startTheWindow } from './window';
 
 export { SIGN_OUT } from './answers';
+export { NOTHING_CHANGED, REFERENCE } from './reference';
+export {
+  boxesOf,
+  emailField,
+  expectSixBoxes,
+  labeledInput,
+  passwordField,
+  passwordRow,
+  typeAndPress,
+  verifyButton,
+} from './typing';
 
 // A request that the API refuses for a fresh proof waits for Confirm it's you, as the window's
 // composition file has it (SIGN_IN-032).
@@ -88,15 +111,12 @@ export const refusal = (status: number, code: string, more: Partial<Refusal> = {
  */
 export const UNAVAILABLE = refusal(503, 'request.unavailable', { retry_after: 720 });
 
-/** The first 6 characters of the stand-in's trace ID, as a toast quotes them. */
-export const REFERENCE = TRACE_ID.slice(0, 6);
-
 /** The line under the heading that Sign in shows after a session that ended. */
 export const SIGNED_OUT = 'You were signed out on this device. Sign in again to carry on.';
 
 /**
  * The link `Sign out` of Verify your email, Set up authenticator and Accept terms, which sends
- * `SIGN_OUT` of `answers.ts`, which this file gives too.
+ * {@link SIGN_OUT} of `answers.ts`, which this file gives too.
  */
 export const signOutLink = () => screen.getByRole('link', { name: 'Sign out' });
 
@@ -338,6 +358,17 @@ export async function termsShown(reads: Reply[] = [termsRead()], sessions: Sessi
 }
 
 /**
+ * Draws the start as {@link termsShown} does, whose reads of the terms answer `reads`, and whose
+ * asks for the session answer `sessions`, and waits until the line of the terms of
+ * {@link TERMS_VERSION} shows ({@link TERMS_LINE}).
+ */
+export async function termsLineShown(reads?: Reply[], sessions?: SessionReply[]) {
+  const drawn = await termsShown(reads, sessions);
+  await screen.findByText(TERMS_LINE);
+  return drawn;
+}
+
+/**
  * Fails unless the note of a failure, what holds its alert and its `Try again`, stands right under
  * the heading `heading`, with `Sign out` right under the note, as `expectRightUnder` reads each
  * (SIGN_IN-043, SIGN_IN-053).
@@ -357,6 +388,28 @@ export function expectBarsInPlace(heading: string): void {
   const bars = barsOf(document.body);
   expectRightUnder(bars, screen.getByRole('heading', { name: heading }));
   expectRightUnder(signOutLink(), bars);
+}
+
+/**
+ * Fails unless the screen that `drawn` drew, whose heading is `heading` and whose first request of
+ * `operation` waits, sends it once, shows still bars in their place under the heading, as
+ * {@link expectBarsInPlace} reads it, and no button, and its `Sign out` takes no press, which sends
+ * no {@link SIGN_OUT}, and unless the page passes the accessibility check then (SIGN_IN-033,
+ * SIGN_IN-047).
+ */
+export async function expectBarsWhileTheFirstRequestWaits(
+  { shell, root }: { readonly shell: StandInShell; readonly root: HTMLElement },
+  operation: OperationName,
+  heading: string,
+): Promise<void> {
+  await waitFor(() => expect(shell.requestsOf(operation)).toEqual([{ operation }]));
+  expectStillBars(root);
+  expectBarsInPlace(heading);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  await userEvent.click(signOutLink());
+  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
+  await expectAccessible(root);
 }
 
 /**
@@ -380,85 +433,19 @@ export async function signedInShown() {
 }
 
 /**
- * Types seven characters into the input of six code boxes that `boxes` gives, and fails unless the
- * input holds the first six, each of which a box shows, and no box shows the seventh.
+ * Types {@link CODE} into the code boxes that `boxes` gives and presses `Verify`, as
+ * {@link typeAndPress} does, and fails unless the alert that shows says `line` and stands right
+ * under the boxes, and the boxes are empty, marked invalid and described by the alert, and take
+ * focus (SIGN_IN-012, SIGN_IN-017).
  */
-export async function expectSixBoxes(boxes: () => HTMLInputElement): Promise<void> {
-  await userEvent.type(boxes(), '1234567');
-
-  expect(boxes().value).toBe('123456');
-  for (const typed of ['1', '2', '3', '4', '5', '6']) {
-    expect(screen.getByText(typed)).toBeDefined();
-  }
-  expect(screen.queryByText('7')).toBeNull();
-}
-
-/**
- * Types `typed` into `field`, and presses the button that `button` gives, which takes focus from
- * the field: a test that then reads where focus goes reads a move of it.
- */
-export async function typeAndPress(
-  field: HTMLInputElement,
-  typed: string,
-  button: () => HTMLElement,
-): Promise<void> {
-  await userEvent.type(field, typed);
-  await userEvent.click(button());
-}
-
-/** The input of the six code boxes that `name` names, which take the code in one input. */
-export function codeBoxesNamed(name: string): HTMLInputElement {
-  const input = screen.getByRole('textbox', { name });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error('the code boxes take their characters in an input');
-  }
-  return input;
-}
-
-/**
- * What draws the code boxes whose characters `input` takes: the boxes, which no screen reader hears,
- * and the input after them. A test finds it by the class that the components' `InputOTP` gives it,
- * `input-otp` (TEST-06).
- */
-export function boxesOf(input: HTMLInputElement): Element {
-  const boxes = input.closest('.input-otp');
-  if (boxes === null) {
-    throw new Error('no code boxes hold the input');
-  }
-  return boxes;
-}
-
-/** The button `Verify` of the two-step code and of Verify your email. */
-export const verifyButton = () => screen.getByRole('button', { name: 'Verify' });
-
-/** The field of the email address. */
-export function emailField(): HTMLInputElement {
-  return field('Email');
-}
-
-/** The field of the password, which is no textbox while it hides the password. */
-export function passwordField(): HTMLInputElement {
-  return field('Password');
-}
-
-/**
- * The row of the field `Password` in `scope`: what holds its input and the `Show password` beside
- * it, under which the field's line stands.
- */
-export function passwordRow(scope: HTMLElement = document.body): Element {
-  return holderOf(
-    within(scope).getByLabelText('Password', { selector: 'input' }),
-    within(scope).getByRole('button', { name: 'Show password' }),
-  );
-}
-
-/** The input that the label `name` names. */
-function field(name: string): HTMLInputElement {
-  const input = screen.getByLabelText(name, { selector: 'input' });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error(`${name} names no input`);
-  }
-  return input;
+export async function expectWrongCode(boxes: () => HTMLInputElement, line: string): Promise<void> {
+  await typeAndPress(boxes(), CODE, verifyButton);
+  expect((await screen.findByRole('alert')).textContent).toBe(line);
+  expectRightUnder(screen.getByRole('alert'), boxes());
+  expect(boxes().value).toBe('');
+  expect(boxes().getAttribute('aria-invalid')).toBe('true');
+  expect(boxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+  await waitFor(() => expect(document.activeElement).toBe(boxes()));
 }
 
 /** Types {@link EMAIL} and {@link PASSWORD}, or `password`, into the form's fields as `person`, and presses `Sign in`. */

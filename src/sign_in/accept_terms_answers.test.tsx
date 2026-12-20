@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -16,13 +17,14 @@ import {
   ACCEPT_TERMS,
   acceptButton,
   expectTermsNoteInPlace,
+  NOTHING_CHANGED,
   READ_TERMS,
-  REFERENCE,
   readLink,
   refusal,
   SIGN_OUT,
   signOutLink,
   TERMS_LINE,
+  termsLineShown,
   termsRead,
   termsShown,
   UNAVAILABLE,
@@ -45,14 +47,13 @@ const withNewer = read({ ...withTerms, terms_of_service: { version: NEWER, url: 
 const CAPABILITIES = 'GET /v1/capabilities';
 
 /**
- * Shows Accept terms as {@link termsShown} does, presses `Accept and continue`, which the API refuses
- * with `accounts.terms_version_not_current`, and waits until the note of the read that the refusal
- * sent shows, which fails: the reads after it answer `next`.
+ * Shows Accept terms and the line of its terms, as {@link termsLineShown} does, presses `Accept and
+ * continue`, which the API refuses with `accounts.terms_version_not_current`, and waits until the
+ * note of the read that the refusal sent shows, which fails: the reads after it answer `next`.
  */
 async function refusedReadFailed(...next: Reply[]) {
-  const drawn = await termsShown([termsRead(), refusal(500, 'request.internal_error'), ...next]);
+  const drawn = await termsLineShown([termsRead(), INTERNAL_ERROR, ...next]);
   drawn.shell.replies(ACCEPT_TERMS, notCurrent);
-  await screen.findByText(TERMS_LINE);
   await userEvent.click(acceptButton());
   await screen.findByText("Couldn't read the terms");
   return drawn;
@@ -71,9 +72,8 @@ test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', 
 });
 
 test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_wait', async () => {
-  const { shell, root } = await termsShown();
+  const { shell, root } = await termsLineShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await userEvent.click(acceptButton());
@@ -90,9 +90,8 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
 });
 
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
-  const { shell } = await termsShown([termsRead()], [owingTheTerms, { kind: 'waits' }]);
+  const { shell } = await termsLineShown([termsRead()], [owingTheTerms, { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
@@ -103,9 +102,8 @@ test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_end
 });
 
 test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the_button_takes_a_press', async () => {
-  const { shell } = await termsShown([termsRead()], [owingTheTerms]);
+  const { shell } = await termsLineShown([termsRead()], [owingTheTerms]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
@@ -115,9 +113,8 @@ test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the
 });
 
 test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_button_takes_a_press', async () => {
-  const { shell } = await termsShown([termsRead()], [owingTheTerms, { kind: 'unread' }]);
+  const { shell } = await termsLineShown([termsRead()], [owingTheTerms, { kind: 'unread' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 
@@ -130,9 +127,8 @@ test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_but
 });
 
 test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_next_press_accepts_the_new_one', async () => {
-  const { shell, root } = await termsShown([termsRead(), { kind: 'waits' }]);
+  const { shell, root } = await termsLineShown([termsRead(), { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, notCurrent);
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
   await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
@@ -191,13 +187,7 @@ test('sign_in_054_a_read_compares_its_version_with_the_capabilities_that_the_win
 
 test('sign_in_054_a_read_that_a_refusal_or_the_note_s_try_again_sent_has_the_capabilities_read_again_where_its_version_differs', async () => {
   const { shell } = await refusedReadFailed();
-  shell.replies(
-    READ_TERMS,
-    termsRead(TERMS_VERSION),
-    termsRead(NEWER),
-    refusal(500, 'request.internal_error'),
-    termsRead(NEWER),
-  );
+  shell.replies(READ_TERMS, termsRead(TERMS_VERSION), termsRead(NEWER), INTERNAL_ERROR, termsRead(NEWER));
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText(TERMS_LINE);
   await settled();
@@ -216,9 +206,8 @@ test('sign_in_054_a_read_that_a_refusal_or_the_note_s_try_again_sent_has_the_cap
 
 test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell, root } = await termsShown();
+  const { shell, root } = await termsLineShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
-  await screen.findByText(TERMS_LINE);
 
   await person.click(acceptButton());
   await act(async () =>
@@ -249,25 +238,21 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
 });
 
 test('sign_in_052_another_failure_shows_the_toast_that_names_it_and_the_button_takes_a_press', async () => {
-  const { shell } = await termsShown();
-  shell.replies(ACCEPT_TERMS, refusal(500, 'request.internal_error'));
-  await screen.findByText(TERMS_LINE);
+  const { shell } = await termsLineShown();
+  shell.replies(ACCEPT_TERMS, INTERNAL_ERROR);
 
   await userEvent.click(acceptButton());
 
   expect(
-    within(await waitFor(() => toastOf("Couldn't accept the terms"))).getByText(
-      `Nothing was changed. Try again, or quote reference ${REFERENCE}.`,
-    ),
+    within(await waitFor(() => toastOf("Couldn't accept the terms"))).getByText(NOTHING_CHANGED),
   ).toBeDefined();
   await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
   expect(screen.getByText(TERMS_LINE)).toBeDefined();
 });
 
 test('sign_in_052_no_answer_shows_the_toast_of_no_connection', async () => {
-  const { shell } = await termsShown();
+  const { shell } = await termsLineShown();
   shell.replies(ACCEPT_TERMS, { kind: 'no_answer' });
-  await screen.findByText(TERMS_LINE);
 
   await userEvent.click(acceptButton());
 

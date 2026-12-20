@@ -9,7 +9,11 @@ import {
   personWithClock,
   toastOf,
 } from '../../tests/window/page';
-import { expectCopyReferenceToCopy, expectFailedCopyOfTheReference } from '../../tests/window/reference';
+import {
+  expectCopyReferenceToCopy,
+  expectFailedCopyOfTheReference,
+  NOTHING_CHANGED,
+} from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
@@ -36,9 +40,7 @@ test('shell_059_a_refusal_shows_a_toast_that_stays_with_the_trace_reference_and_
   moveClock(60_000);
 
   const failed = toastOf(TITLE);
-  expect(
-    within(failed).getByText('Nothing was changed. Try again, or quote reference 4bf92f.'),
-  ).toBeDefined();
+  expect(within(failed).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Copy reference' })).toBeDefined();
   await expectAccessible(screen.getByRole('region'));
 });
@@ -121,9 +123,7 @@ test('shell_064_a_refusal_of_too_many_requests_that_doesnt_say_when_quotes_the_r
   shown({ ...REFUSED, status: 429, code: 'request.rate_limited' });
 
   const failed = toastOf(TITLE);
-  expect(
-    within(failed).getByText('Nothing was changed. Try again, or quote reference 4bf92f.'),
-  ).toBeDefined();
+  expect(within(failed).getByText(NOTHING_CHANGED)).toBeDefined();
 });
 
 test('shell_064_a_refusal_of_another_code_that_says_when_quotes_the_reference_with_the_button_that_copies_it', () => {
@@ -131,9 +131,7 @@ test('shell_064_a_refusal_of_another_code_that_says_when_quotes_the_reference_wi
   shown({ ...REFUSED, status: 503, code: 'request.unavailable', retry_after: 720 });
 
   const failed = toastOf(TITLE);
-  expect(
-    within(failed).getByText('Nothing was changed. Try again, or quote reference 4bf92f.'),
-  ).toBeDefined();
+  expect(within(failed).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Copy reference' })).toBeDefined();
 });
 

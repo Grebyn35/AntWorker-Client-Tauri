@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import type { StandInShell } from '../../tests/window/shell';
 import {
@@ -279,7 +280,7 @@ async function readAgainEndingWith(failed: Parameters<typeof started>[0][number]
 test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window_holds', async () => {
   for (const failed of [
     { kind: 'no_answer' as const },
-    { kind: 'refusal' as const, status: 500, code: 'request.internal_error' },
+    INTERNAL_ERROR,
     // An answer that the copy doesn't document (TEST-04).
     { kind: 'undocumented' as const },
   ]) {

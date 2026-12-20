@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { answeredOf } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectRightUnder, tabTo, tooltip } from '../../tests/window/page';
@@ -43,6 +44,7 @@ import {
   START_SETUP,
   signInAs,
   signInShown,
+  typeAndPress,
 } from '../../tests/window/sign_in';
 import { owingTheSetup, read, USER } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
@@ -149,15 +151,14 @@ test('sign_in_030_cancel_in_a_dialog_opened_after_one_closed_with_its_proof_unde
   await userEvent.click(cancelButton());
 
   await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('sign_in_024_continue_sends_the_password_as_it_was_typed', async () => {
   const { shell } = await proofAsked([{ kind: 'waits' }]);
 
-  await userEvent.type(passwordOf(), ' a ');
-  await userEvent.click(continueButton());
+  await typeAndPress(passwordOf(), ' a ', continueButton);
 
   expect(shell.requestsOf(PROVE)).toEqual([{ operation: PROVE, body: { password: ' a ' } }]);
 });
@@ -328,7 +329,7 @@ test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answ
   await userEvent.click(cancelButton());
 
   await waitFor(() => expect(allEnded(outcomes)).toBe(true));
-  const given = { kind: 'answered', code: 'request.reauthentication_required' };
+  const given = answeredOf(PROOF);
   expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(shell.requestsOf(PROVE)).toEqual([]);
@@ -355,7 +356,7 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   await userEvent.keyboard('{Escape}');
 
   await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(control));
 });
@@ -366,7 +367,7 @@ test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_eac
   await act(async () => shell.send('session_ended', null));
 
   await waitFor(() => expect(allEnded(outcomes)).toBe(true));
-  const given = { kind: 'answered', code: 'request.reauthentication_required' };
+  const given = answeredOf(PROOF);
   expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
@@ -380,7 +381,7 @@ test('sign_in_031_a_proof_whose_session_ended_on_its_way_closes_the_dialog_and_h
   await act(async () => shell.answerWaiting(PROVE, PROVED));
 
   await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText(`Signed in as ${PROVED_USER}`)).toBeNull();
   expect(shell.requestsOf(OTHERS)).toHaveLength(1);
@@ -393,7 +394,7 @@ test('sign_in_031_where_the_window_holds_no_session_the_request_ends_as_answered
   const outcome = sendOthers();
 
   await waitFor(() => expect(outcome.ended).toBe(true));
-  expect(outcome.failure).toEqual({ kind: 'answered', code: 'request.reauthentication_required' });
+  expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(shell.requestsOf(OTHERS)).toHaveLength(1);
 });

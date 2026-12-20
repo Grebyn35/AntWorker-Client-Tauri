@@ -2,12 +2,14 @@
 // share (TEST-07): the operations and the workspace that their requests name, the deletion of the
 // workspace, its transfer, whose request has a path and a body, and the request of `OTHERS`, each
 // with its answer of 204, the refusals of a permission, of a workspace of which the person is no
-// member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, the answers that
-// a test gives the bridge, which keep what each was asked, how a test reads that a request waits
-// for its answer, the tests that the bridge's answers to `DENIED` and to `GONE` share, which take
-// the refusal, and the test of a refusal of another code, which they share with the answer to
-// `PROOF`; and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which other tests
-// share too. Of the window's code, this file imports `shell`'s alone.
+// member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, what the code
+// that sent a request gets back where such a refusal comes back to it or the request ends as
+// answered, the answers that a test gives the bridge, which keep what each was asked, how a test
+// reads that a request waits for its answer, the tests that the bridge's answers to `DENIED` and to
+// `GONE` share, which take the refusal, and the test of a refusal of another code, which they share
+// with the answer to `PROOF`; and the refusal of 500, `INTERNAL_ERROR`, and a failure of each kind
+// that ARCH-05 names, `failuresOfEachKind`, which other tests share too. Of the window's code, this
+// file imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
@@ -83,6 +85,27 @@ export const GONE = { kind: 'refusal', status: 404, code: 'request.not_found' } 
  * `request.reauthentication_required` of 403, as the stand-in gives it.
  */
 export const PROOF = { kind: 'refusal', status: 403, code: 'request.reauthentication_required' } as const;
+
+/**
+ * A refusal that has the bridge ask the window's areas an answer, as the stand-in gives it: of a
+ * permission, {@link DENIED}, which the answer `permissionDenied` answers (SHELL-082), or of a
+ * workspace of which the person is no member, {@link GONE}, which the answer `notFound` answers
+ * (SHELL-085).
+ */
+export type AskingRefusal = typeof DENIED | typeof GONE;
+
+/** A refusal of {@link DENIED}, {@link GONE} or {@link PROOF}, each of which the bridge asks an answer of. */
+type AnsweredRefusal = AskingRefusal | typeof PROOF;
+
+/** What the code that sent a request gets back where `refusal` comes back to it. */
+export function refusedOf(refusal: AnsweredRefusal) {
+  return { ...refusal, trace_id: TRACE_ID };
+}
+
+/** What the code that sent a request gets back where an answer to `refusal` answered it: the request ended as answered. */
+export function answeredOf(refusal: AnsweredRefusal) {
+  return { kind: 'answered', code: refusal.code };
+}
 
 /** The answers that the window's composition file gives the bridge. */
 type Answers = Parameters<typeof answerWith>[0];
@@ -172,14 +195,6 @@ export async function expectTheRequestWaitsForItsAnswer(
 }
 
 /**
- * A refusal that has the bridge ask the window's areas an answer, as the stand-in gives it: of a
- * permission, {@link DENIED}, which the answer `permissionDenied` answers (SHELL-082), or of a
- * workspace of which the person is no member, {@link GONE}, which the answer `notFound` answers
- * (SHELL-085).
- */
-type AskingRefusal = typeof DENIED | typeof GONE;
-
-/**
  * What {@link answering} gives once the bridge has asked the answer to `refusal` of
  * {@link deletion} once, and the answer to a refusal of the proof `proofs` times, none where none is
  * given: the deletion's workspace and its permission, `workspace.delete`, where `refusal` is
@@ -205,7 +220,7 @@ export async function expectAnsweredWhereTheAnswerSaysItWent(refusal: AskingRefu
   shell.replies(DELETE, refusal, DELETED);
   const asked = answering(true);
 
-  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: refusal.code });
+  await expect(send(deletion)).rejects.toEqual(answeredOf(refusal));
   expect(asked).toEqual(askedOnce(refusal));
   expect(shell.requestsOf(DELETE)).toHaveLength(1);
 }
@@ -220,7 +235,7 @@ export async function expectTheRefusalWhereTheAnswerSaysItDidntGo(refusal: Askin
   shell.replies(DELETE, refusal, DELETED);
   const asked = answering(false);
 
-  await expect(send(deletion)).rejects.toEqual({ ...refusal, trace_id: TRACE_ID });
+  await expect(send(deletion)).rejects.toEqual(refusedOf(refusal));
   expect(asked).toEqual(askedOnce(refusal));
   expect(shell.requestsOf(DELETE)).toHaveLength(1);
 }
@@ -237,7 +252,7 @@ export async function expectAnsweredWhereSentAgainAfterTheProof(refusal: AskingR
   shell.replies(DELETE, PROOF, refusal);
   const asked = answering(true);
 
-  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: refusal.code });
+  await expect(send(deletion)).rejects.toEqual(answeredOf(refusal));
   expect(asked).toEqual(askedOnce(refusal, 1));
   expect(shell.requestsOf(DELETE)).toHaveLength(2);
 }
@@ -279,13 +294,24 @@ export async function expectTheRefusalWhereNoAnswerToItIsGiven(refusal: AskingRe
 }
 
 /**
+ * The refusal of 500, `request.internal_error`, as the stand-in gives it: a refusal that the copy
+ * of the contract documents for each operation.
+ */
+export const INTERNAL_ERROR: Extract<Reply, { kind: 'refusal' }> = {
+  kind: 'refusal',
+  status: 500,
+  code: 'request.internal_error',
+};
+
+/**
  * A failure of each kind that ARCH-05 names, as the stand-in gives them for a request: a refusal
- * of 500, no answer, an answer that the copy doesn't document, and a general refusal that an area
- * answered, by `answered`, the code of a refusal that the copy documents for the test's operation.
+ * of 500, {@link INTERNAL_ERROR}, no answer, an answer that the copy doesn't document, and a
+ * general refusal that an area answered, by `answered`, the code of a refusal that the copy
+ * documents for the test's operation.
  */
 export function failuresOfEachKind(answered: string): readonly Reply[] {
   return [
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
+    INTERNAL_ERROR,
     { kind: 'no_answer' },
     { kind: 'undocumented' },
     { kind: 'answered', code: answered },

@@ -18,6 +18,7 @@ import {
   termsAccepted,
   USER,
 } from '../../tests/window/start';
+import { drawInStart } from '../../tests/window/window_frame_reads';
 import type { Frame, Session } from '../contract';
 import {
   type ReadAgainEnd,
@@ -350,7 +351,8 @@ function Asking({ took }: { readonly took: (frame: string) => void }) {
 test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
   const taken: string[] = [];
   const took = (frame: string) => taken.push(frame);
-  const { shell } = startedOn(shellTakingLines(), [read()], [signedIn], <Asking took={took} />);
+  const shell = shellTakingLines();
+  drawInStart(shell, <Asking took={took} />);
   await screen.findByText('Asking');
 
   await act(() => shell.frame(termsAccepted('2026-11-01')));

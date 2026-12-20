@@ -2,9 +2,11 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  codeBoxesNamed,
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
@@ -16,14 +18,14 @@ import {
   boxesOf,
   CHALLENGE,
   CODE,
-  codeBoxesNamed,
   created,
   EMAIL,
   emailField,
   expectSixBoxes,
+  expectWrongCode,
+  NOTHING_CHANGED,
   passwordField,
   RECOVERY,
-  REFERENCE,
   refusal,
   twoStepShown,
   typeAndPress,
@@ -214,13 +216,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   );
 
   for (const _ of [1, 2]) {
-    await typeAndPress(codeBoxes(), CODE, verifyButton);
-    expect((await screen.findByRole('alert')).textContent).toBe(WRONG_CODE);
-    expectRightUnder(screen.getByRole('alert'), codeBoxes());
-    expect(codeBoxes().value).toBe('');
-    expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-    expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
-    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+    await expectWrongCode(codeBoxes, WRONG_CODE);
   }
   await expectAccessible(root);
 
@@ -300,16 +296,14 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
   const { shell } = await twoStepShown(userEvent);
   shell.replies(
     'POST /v1/sessions/second-factor',
-    refusal(500, 'request.internal_error'),
+    INTERNAL_ERROR,
     refusal(400, 'request.invalid_fields', { errors: [{ field: '/challenge', code: 'too_long' }] }),
     { kind: 'no_answer' },
   );
 
   await userEvent.keyboard(`${CODE}{Enter}`);
   const region = await screen.findByRole('region');
-  expect(
-    within(region).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-  ).toBeDefined();
+  expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);
 
   await userEvent.click(verifyButton());

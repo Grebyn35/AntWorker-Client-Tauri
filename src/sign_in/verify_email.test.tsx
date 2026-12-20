@@ -2,8 +2,10 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  codeBoxesNamed,
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
@@ -13,9 +15,9 @@ import {
 } from '../../tests/window/page';
 import {
   CODE,
-  codeBoxesNamed,
   expectSixBoxes,
-  REFERENCE,
+  expectWrongCode,
+  NOTHING_CHANGED,
   refusal,
   SIGN_OUT,
   signOutLink,
@@ -138,13 +140,7 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
   );
 
   for (const _ of [1, 2]) {
-    await typeAndPress(codeBoxes(), CODE, verifyButton);
-    expect((await screen.findByRole('alert')).textContent).toBe(WRONG);
-    expectRightUnder(screen.getByRole('alert'), codeBoxes());
-    expect(codeBoxes().value).toBe('');
-    expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-    expect(codeBoxes().getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
-    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+    await expectWrongCode(codeBoxes, WRONG);
   }
   await expectAccessible(root);
 });
@@ -324,7 +320,7 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
   const { shell } = await verifyShown();
   shell.replies(
     CONFIRM,
-    refusal(500, 'request.internal_error'),
+    INTERNAL_ERROR,
     refusal(400, 'request.invalid_fields', { errors: [{ field: '/other', code: 'unknown' }] }),
     refusal(429, 'request.rate_limited'),
     { kind: 'answered', code: 'request.feature_disabled' },
@@ -333,9 +329,7 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
 
   await userEvent.keyboard(`${CODE}{Enter}`);
   const region = await screen.findByRole('region');
-  expect(
-    within(region).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-  ).toBeDefined();
+  expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   for (const count of [2, 3, 4]) {
     await userEvent.click(verifyButton());
     expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
@@ -351,7 +345,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
   const { shell } = await verifyShown();
   shell.replies(
     SEND,
-    refusal(500, 'request.internal_error'),
+    INTERNAL_ERROR,
     { kind: 'answered', code: 'request.feature_disabled' },
     refusal(429, 'request.rate_limited'),
     { kind: 'no_answer' },
@@ -360,9 +354,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
   await userEvent.keyboard('42');
   await userEvent.click(sendButton());
   const region = await screen.findByRole('region');
-  expect(
-    within(region).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-  ).toBeDefined();
+  expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   await userEvent.click(sendButton());
   expect(within(region).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   await userEvent.click(sendButton());

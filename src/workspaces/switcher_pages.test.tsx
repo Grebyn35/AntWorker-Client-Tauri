@@ -9,6 +9,7 @@ import {
   expectNoPressTaken,
   expectRightBeside,
   expectRightUnder,
+  expectWorking,
   holderOf,
   moveClock,
   personWithTimers,
@@ -24,6 +25,7 @@ import {
   rowsShown,
   SECOND,
   searchOf,
+  searchUnderWay,
   switcherOf,
   switcherOfTwo,
   switcherWithNextPage,
@@ -93,8 +95,7 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
 
   const loading = within(switcher).getByRole('button', { name: 'Loading' });
   expect(loading).toBe(more);
-  expect(within(loading).queryByRole('status', { hidden: true })).not.toBeNull();
-  expect(loading.getAttribute('aria-disabled')).toBe('true');
+  expectWorking(loading, true);
   await expectAccessible(switcher);
   // Enter, since a pointer's press of a button that turned disabled within it stays held.
   loading.focus();
@@ -106,9 +107,7 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
 });
 
 test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_first_page_was_read', async () => {
-  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'Ac'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell, switcher } = await searchUnderWay('Ac');
   await act(async () => shell.answerWaiting(LIST, workspacesPage(SECOND, ACME)));
   await rowsShown(1);
   // A later search, which waits, so that the field holds words that the rows were not read with.
@@ -251,9 +250,7 @@ test('workspaces_009_where_a_frame_reads_the_first_page_with_the_changed_search_
 });
 
 test('workspaces_009_where_a_frame_reads_the_first_page_again_while_the_read_of_a_changed_search_is_under_way_searching_shows_until_the_frames_read_ends', async () => {
-  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'S'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell, switcher } = await searchUnderWay('S');
 
   await act(() => shell.frame(streamClosed('access_changed')));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
@@ -266,9 +263,7 @@ test('workspaces_009_where_a_frame_reads_the_first_page_again_while_the_read_of_
 });
 
 test('workspaces_009_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
-  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'S'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell, switcher } = await searchUnderWay('S');
   await typeWhileTheSearchWaits('x');
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
@@ -301,9 +296,7 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
 });
 
 test('workspaces_009_searching_goes_once_the_read_of_a_search_ends_with_a_failure', async () => {
-  const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'S'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell, switcher } = await searchUnderWay('S');
   expect(within(switcher).getByText('Searching')).toBeDefined();
 
   await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
@@ -313,9 +306,7 @@ test('workspaces_009_searching_goes_once_the_read_of_a_search_ends_with_a_failur
 });
 
 test('workspaces_009_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  const { shell } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'a'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell } = await searchUnderWay('a');
   await changeTheSearch((person) => person.type(field(), 'c'));
   expect(shell.requestsOf(LIST)).toHaveLength(3);
 

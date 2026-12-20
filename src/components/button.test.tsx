@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, expectWorking } from '../../tests/window/page';
 import { Button } from './index';
 
 test('components_001_a_click_presses_a_button_once', async () => {
@@ -59,11 +59,13 @@ test('components_002_a_button_disabled_while_it_has_focus_takes_no_enter_and_no_
   expect(pressed).not.toHaveBeenCalled();
 });
 
-/** Fails unless the page holds the button `name`, named by its words alone, which shows the spinner and takes no press. */
-function expectWorking(name: string): HTMLElement {
+/**
+ * Fails unless the page holds the button `name`, named by its words alone, which shows the spinner
+ * and takes no press, as `expectWorking` reads it: gives the button.
+ */
+function expectWorkingNamed(name: string): HTMLElement {
   const button = screen.getByRole('button', { name });
-  expect(within(button).getByRole('status', { hidden: true })).toBeDefined();
-  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expectWorking(button, true);
   return button;
 }
 
@@ -75,7 +77,7 @@ test('components_032_a_working_button_shows_the_spinner_is_named_by_its_words_an
     </Button>,
   );
 
-  await userEvent.click(expectWorking('Signing in'));
+  await userEvent.click(expectWorkingNamed('Signing in'));
 
   expect(pressed).not.toHaveBeenCalled();
   await expectAccessible(root);
@@ -95,7 +97,7 @@ test('components_032_a_button_that_starts_working_while_it_has_focus_keeps_it_an
   await userEvent.keyboard('{Enter}');
   await userEvent.keyboard(' ');
 
-  expect(document.activeElement).toBe(expectWorking('Signing in'));
+  expect(document.activeElement).toBe(expectWorkingNamed('Signing in'));
   expect(pressed).not.toHaveBeenCalled();
 });
 
@@ -107,12 +109,12 @@ test('components_032_a_working_button_that_tab_gives_focus_to_takes_no_enter_and
     </Button>,
   );
   await userEvent.tab();
-  expect(document.activeElement).toBe(expectWorking('Signing in'));
+  expect(document.activeElement).toBe(expectWorkingNamed('Signing in'));
 
   await userEvent.keyboard('{Enter}');
   await userEvent.keyboard(' ');
 
-  expect(document.activeElement).toBe(expectWorking('Signing in'));
+  expect(document.activeElement).toBe(expectWorkingNamed('Signing in'));
   expect(pressed).not.toHaveBeenCalled();
 });
 
@@ -123,13 +125,12 @@ test('components_032_a_button_whose_work_ended_shows_no_spinner_and_takes_a_pres
       Signing in
     </Button>,
   );
-  expectWorking('Signing in');
+  expectWorkingNamed('Signing in');
 
   redraw(<Button onPress={pressed}>Sign in</Button>);
   const button = screen.getByRole('button', { name: 'Sign in' });
   await userEvent.click(button);
 
-  expect(within(button).queryByRole('status', { hidden: true })).toBeNull();
-  expect(button.getAttribute('aria-disabled')).toBeNull();
+  expectWorking(button, false);
   expect(pressed).toHaveBeenCalledTimes(1);
 });

@@ -8,15 +8,15 @@ import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
   changeTheSearch,
-  drawControl,
   FIRST_PAGE,
   field,
   focusComesBack,
   NEXT_PAGE,
-  openSwitcher,
   rowsShown,
   searchOf,
+  searchUnderWay,
   switcherOfTwo,
+  switcherOpened,
   switcherWithNextPage,
   typeWhileTheSearchWaits,
 } from '../../tests/window/switcher';
@@ -30,7 +30,7 @@ import {
   workspaceTransferred,
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
-import { FAILURES, LIST, OTHER_REASONS, shellReplying } from '../../tests/window/workspace_again';
+import { FAILURES, LIST, OTHER_REASONS } from '../../tests/window/workspace_again';
 import type { Frame } from '../contract';
 
 /** The frames that have the open switcher read its first page again, three of which name a workspace that it doesn't show as it opens. */
@@ -112,9 +112,7 @@ test('workspaces_019_its_rows_take_the_place_of_every_row_that_showed_those_that
 });
 
 test('workspaces_019_the_answer_of_a_search_sent_before_that_read_is_dropped', async () => {
-  const { shell } = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), 'a'));
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  const { shell } = await searchUnderWay('a');
 
   await act(() => shell.frame(streamClosed('access_changed')));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
@@ -188,9 +186,7 @@ test('workspaces_019_where_that_read_fails_after_a_next_page_failed_couldnt_load
 });
 
 test('workspaces_019_where_that_read_fails_where_no_rows_showed_the_list_shows_the_note', async () => {
-  const shell = shellReplying({ kind: 'waits' });
-  await drawControl(shell);
-  await openSwitcher();
+  const { shell } = await switcherOpened({ kind: 'waits' });
 
   await act(() => shell.frame(streamClosed('access_changed')));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
@@ -201,9 +197,7 @@ test('workspaces_019_where_that_read_fails_where_no_rows_showed_the_list_shows_t
 
 test('workspaces_019_where_that_read_fails_after_an_answer_that_held_no_workspace_the_list_shows_the_note', async () => {
   const failed: Reply = { kind: 'no_answer' };
-  const shell = shellReplying(workspacesRead(), failed, workspacesRead(), failed);
-  await drawControl(shell);
-  await openSwitcher();
+  const { shell } = await switcherOpened(workspacesRead(), failed, workspacesRead(), failed);
   expect(await screen.findByText("You're not in a workspace")).toBeDefined();
 
   await act(() => shell.frame(streamClosed('access_changed')));

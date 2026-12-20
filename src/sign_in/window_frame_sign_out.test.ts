@@ -1,25 +1,21 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled } from '../../tests/window/draw';
+import { expectWorking } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
-import { refusal, SIGN_OUT } from '../../tests/window/sign_in';
+import { NOTHING_CHANGED, refusal, SIGN_OUT } from '../../tests/window/sign_in';
 import {
   expectSignOutFails,
   expectSignOutShowsSignInWithNoLine,
   NO_ANSWER,
-  NOTHING_CHANGED,
   REFUSED_WITH_500,
   TOO_MANY_TRIES,
 } from '../../tests/window/sign_out';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import {
-  accountControlShown,
-  accountMenuOf,
-  expectWorking,
-  menuSignOut,
-} from '../../tests/window/window_frame';
+import { accountControlShown, accountMenuOf, menuSignOut } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
 
@@ -54,7 +50,7 @@ test(
     await settled();
 
     expectWorking(await menuSignOut(), true);
-    shell.answerWaiting(SIGN_OUT, refusal(500, 'request.internal_error'));
+    shell.answerWaiting(SIGN_OUT, INTERNAL_ERROR);
     expect(await within(await screen.findByRole('region')).findByText(NOTHING_CHANGED)).toBeDefined();
     await waitFor(async () => expectWorking(await menuSignOut(), false));
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull();

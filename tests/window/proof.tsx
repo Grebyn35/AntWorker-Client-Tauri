@@ -10,7 +10,7 @@ import { expect, onTestFinished } from 'vitest';
 import { send } from '../../src/shell';
 import { ENDED, OTHERS, PROOF } from './answers';
 import type { Reply } from './shell';
-import { PASSWORD, refusal, signedInShown } from './sign_in';
+import { labeledInput, PASSWORD, refusal, signedInShown } from './sign_in';
 import { aSession } from './start';
 
 export { ENDED, OTHERS, PROOF } from './answers';
@@ -86,13 +86,7 @@ export const dialogShown = () => screen.findByRole('dialog', { name: "Confirm it
 export const dialog = () => screen.getByRole('dialog', { name: "Confirm it's you" });
 
 /** The input that `name` labels in the dialog. */
-function fieldOf(name: string): HTMLInputElement {
-  const input = within(dialog()).getByLabelText(name, { selector: 'input' });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error(`${name} names no input`);
-  }
-  return input;
-}
+const fieldOf = (name: string) => labeledInput(name, dialog());
 
 export const passwordOf = () => fieldOf('Password');
 export const codeBoxes = () => fieldOf('Code from your authenticator app');

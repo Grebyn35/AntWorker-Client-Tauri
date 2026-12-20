@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
-  expectStillBars,
   moveClock,
   personWithClock,
   toastOf,
@@ -18,11 +18,11 @@ import { WRONG_CODE } from '../../tests/window/proof';
 import {
   boxesOf,
   CODE,
-  expectBarsInPlace,
+  expectBarsWhileTheFirstRequestWaits,
   expectSixBoxes,
   expectStartAgainInPlace,
+  NOTHING_CHANGED,
   RAN_OUT,
-  REFERENCE,
   refusal,
   SCAN_LINE,
   SECRET,
@@ -54,19 +54,12 @@ const KEY = 'JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP';
 const HEADING = 'Set up two-step verification';
 
 test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
-  const { shell, root } = await setupShown([{ kind: 'waits' }]);
+  const drawn = await setupShown([{ kind: 'waits' }]);
 
   // The screen's effect sends the start once the heading has drawn, which can be in a later turn
   // of the event loop than the one in which the heading shows.
-  await waitFor(() => expect(shell.requestsOf(START_SETUP)).toEqual([{ operation: START_SETUP }]));
-  expectStillBars(root);
-  expectBarsInPlace(HEADING);
+  await expectBarsWhileTheFirstRequestWaits(drawn, START_SETUP, HEADING);
   expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.queryByRole('button')).toBeNull();
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  await userEvent.click(signOutLink());
-  expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_034_the_setup_shows_its_line_the_qr_code_of_its_uri_its_key_in_groups_of_4_the_boxes_turn_on_and_sign_out', async () => {
@@ -249,7 +242,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
 
 test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_keeps_the_code', async () => {
   const failures = [
-    refusal(500, 'request.internal_error'),
+    INTERNAL_ERROR,
     refusal(400, 'request.invalid_fields', { errors: [{ field: '/other', code: 'unknown' }] }),
     refusal(429, 'request.rate_limited'),
   ];
@@ -261,9 +254,7 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
     await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
 
     const shown = await waitFor(() => toastOf("Couldn't turn on two-step verification"));
-    expect(
-      within(shown).getByText(`Nothing was changed. Try again, or quote reference ${REFERENCE}.`),
-    ).toBeDefined();
+    expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
     expect(setupCodeBoxes().value).toBe(CODE);
     await act(async () => within(shown).getByRole('button', { name: 'Close' }).click());
     await waitFor(() => expect(screen.queryByText("Couldn't turn on two-step verification")).toBeNull());

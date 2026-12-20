@@ -9,6 +9,7 @@ import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
 import { keepTheWindowsRoot } from './composition';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
+import { answerTheStart } from './start';
 import { giveSystemTheme } from './system';
 import { answerTheWindowFrame } from './window_frame';
 import { answerTheWindowFramesReads } from './window_frame_reads';
@@ -32,8 +33,7 @@ export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): Sta
   shell.answer('chosen', () => NOTHING_CHOSEN);
   answerTheWindowFrame(shell);
   answerTheWindowFramesReads(shell);
-  shell.replies('GET /v1/capabilities', reads);
-  shell.sessions(...(sessions.length === 0 ? [{ kind: 'none' as const }] : sessions));
+  answerTheStart(shell, [reads], sessions);
   return shell;
 }
 

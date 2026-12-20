@@ -8,7 +8,8 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
 import { toast, WindowLocale } from '../../src/components';
-import { testPage } from './page';
+import { deferred, testPage } from './page';
+import { PNG_START } from './pictures';
 import { removeStandInShell } from './shell';
 
 /** Whether React waits, in a test, for what `act` holds to end before it hands the page back. */
@@ -71,9 +72,9 @@ HTMLCanvasElement.prototype.getContext = () => null;
 // The page of a window test makes no address of a `Blob` and draws no image. Its stand-in gives
 // each `Blob` an address of its own, `blob:test/<n>`, until the address is revoked. The decode of an
 // image at such an address draws it where the bytes of its `Blob` start as a picture of the
-// Portable Network Graphics (PNG) does, as the tests' pictures do (`tests/window/pictures.ts`), and
-// fails otherwise, at once, but while a test holds the decodes (`holdDecodes`). Such an image is
-// whole, with a width, whatever its `Blob` holds.
+// Portable Network Graphics (PNG) does, with `PNG_START` of `tests/window/pictures.ts`, as the tests'
+// pictures do, and fails otherwise, at once, but while a test holds the decodes (`holdDecodes`).
+// Such an image is whole, with a width, whatever its `Blob` holds.
 const blobs = new Map<string, Blob>();
 let blobsMade = 0;
 URL.createObjectURL = (blob: Blob): string => {
@@ -85,8 +86,6 @@ URL.createObjectURL = (blob: Blob): string => {
 URL.revokeObjectURL = (address: string): void => {
   blobs.delete(address);
 };
-/** The first bytes of a picture of the Portable Network Graphics (PNG). */
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /**
  * What lets each decode that waits go, in the order in which they started, while a test holds the
  * decodes, and `null` otherwise.
@@ -96,10 +95,12 @@ HTMLImageElement.prototype.decode = async function decode(this: HTMLImageElement
   const blob = blobs.get(this.src);
   const held = heldDecodes;
   if (held !== null) {
-    await new Promise<void>((go) => held.push(go));
+    const go = deferred<void>();
+    held.push(() => go.resolve());
+    await go.promise;
   }
   const bytes = new Uint8Array(blob === undefined ? new ArrayBuffer(0) : await blob.arrayBuffer());
-  if (!PNG.every((byte, at) => bytes[at] === byte)) {
+  if (!PNG_START.every((byte, at) => bytes[at] === byte)) {
     throw new DOMException('the picture draws no image', 'EncodingError');
   }
 };

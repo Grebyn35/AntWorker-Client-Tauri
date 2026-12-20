@@ -31,11 +31,9 @@ beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_012_a_frame_workspace_updated_that_names_the_open_workspace_has_it_read_again_and_its_control_shows_the_name', async () => {
-  const shell = await acmeOpen({ kind: 'waits' });
+  const shell = await acmeReadAgainUnderWay();
 
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
-
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]));
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
   expect(screen.getByText('open: Acme')).toBeDefined();
   expect(screen.getByText('read')).toBeDefined();
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME, { name: 'Acme Corp' })));

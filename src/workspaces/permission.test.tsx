@@ -1,8 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { DENIED, GONE } from '../../tests/window/answers';
+import { answeredOf, DENIED, GONE, refusedOf } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead } from '../../tests/window/window_frame_reads';
 import {
@@ -17,15 +16,14 @@ import {
   WITHOUT,
 } from '../../tests/window/workspace_again';
 import {
-  answeredOf,
   askAbout,
+  askedAsAnotherOpensBeforeTheReadAfterTheAsk,
   expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
-  expectNotEndedYet,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
   expectTheRefusalBackAtOnceWhileTheFirstReadIsUnderWay,
@@ -37,7 +35,6 @@ import {
   expectTheRefusalBackWhereTheReadFails,
   expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
   expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
-  refusedOf,
 } from '../../tests/window/workspace_answers';
 import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
@@ -113,12 +110,7 @@ test('workspaces_014_an_ask_while_a_read_is_under_way_waits_for_the_read_that_be
 
 test('workspaces_014_where_the_read_after_the_ask_is_of_a_workspace_that_another_replaced_the_permission_didnt_go', async () => {
   const shell = await acmeReadAgainUnderWay(workspaceRead(SIDE_PROJECT, { permissions: ['workspace.read'] }));
-  const { end, ending } = askAbout(shell, DENIED);
-  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-
-  await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
-  await expectNotEndedYet(end);
-  await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
+  const { end, ending } = await askedAsAnotherOpensBeforeTheReadAfterTheAsk(shell, DENIED);
   await act(() => ending);
 
   expect(end.ended).toEqual(REFUSED);

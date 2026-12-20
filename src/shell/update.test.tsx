@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, toastOf } from '../../tests/window/page';
+import { deferred, expectAccessible, toastOf } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
   answerTheUpdate,
   heardUnder,
@@ -90,14 +91,14 @@ test('shell_080_the_window_asks_which_update_is_ready_once_it_listens_for_the_me
 test('shell_080_a_version_that_the_shell_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
   for (const answered of [{ version: '1.9.0' }, null]) {
     const shell = updateShell(null);
-    let answer = (_ready: { version: string } | null): void => undefined;
-    shell.answer('update_status', () => new Promise((given) => (answer = given)));
+    const asked = deferred<{ version: string } | null>();
+    shell.answer('update_status', () => asked.promise);
     draw(screenBeforeTheApp());
     await shell.sentTimes('update_status', 1);
 
     await shell.send('update_ready', { version: '2.0.0' });
     await restartLink();
-    act(() => answer(answered));
+    act(() => asked.resolve(answered));
     await settled();
 
     expect(heardUnder().textContent).toBe('Version 2.0.0 is ready');
@@ -149,8 +150,7 @@ test('shell_080_once_undrawn_it_stops_listening_for_the_message', async () => {
 
   undraw();
 
-  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
+  await expectStoppedWithNoLine(shell, 'update_ready');
 });
 
 test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does', async () => {
@@ -161,8 +161,7 @@ test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does', asyn
 
   shell.releaseListens();
 
-  await waitFor(() => expect(shell.stopped).toContain('update_ready'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('update_ready'))).toEqual([]);
+  await expectStoppedWithNoLine(shell, 'update_ready');
 });
 
 test('shell_080_where_the_stop_fails_the_log_says_so', async () => {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import { expectFolded } from '../../tests/window/sidebar';
 import { Button, Popover, Sidebar } from './index';
 
 /** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */
@@ -54,12 +55,6 @@ function workspaceSidebar({ workspace, ownAction = false, ...held }: Held = {}) 
       </Sidebar.Footer>
     </Sidebar>
   );
-}
-
-/** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */
-function expectFolded(folded: boolean): void {
-  const button = screen.getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
-  expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
 }
 
 test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {

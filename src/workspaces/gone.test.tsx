@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
@@ -13,7 +13,6 @@ import {
   membershipCreated,
   SIDE_PROJECT,
   streamClosed,
-  workspaceRead,
   workspacesRead,
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
@@ -22,6 +21,8 @@ import {
   acmeReadAgainUnderWay,
   acmeWent,
   BY_ID,
+  expectNothingReadWhereTheReadFails,
+  expectSideProjectReadAgainOnceItOpens,
   FAILURES,
   kept,
   LIST,
@@ -265,14 +266,9 @@ test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_onc
  */
 async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(frame: Frame): Promise<void> {
   const shell = await acmeWent();
-  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
 
   await act(() => shell.frame(frame));
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-
-  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+  await expectSideProjectReadAgainOnceItOpens(shell, [readOf(ACME.id)]);
 }
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_after_one_went_while_it_is_read_has_it_read_again_once_it_opened', async () => {
@@ -300,12 +296,7 @@ test('workspaces_017_membership_created_after_one_went_while_the_persons_workspa
 
 test('workspaces_017_a_frame_after_one_went_while_the_persons_workspaces_are_read_reads_nothing_where_that_read_fails', async () => {
   const shell = await acmeWent();
-  await act(() => shell.frame(streamClosed('access_changed')));
 
-  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
-
-  expect(await screen.findByText('failed')).toBeDefined();
-  await settled();
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  await expectNothingReadWhereTheReadFails(shell, streamClosed('access_changed'), 2);
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
 });

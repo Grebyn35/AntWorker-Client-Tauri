@@ -16,6 +16,7 @@ import {
   emailOff,
   opened,
   owingTheProof,
+  owingTheProofAndTheSetup,
   owingTheSetup,
   owingTheTerms,
   read,
@@ -137,8 +138,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const owingAll = {
-      ...owingTheProof.session,
-      second_factor_setup_required: true,
+      ...owingTheProofAndTheSetup.session,
       terms_acceptance_due: true,
     };
     for (const session of [owingTheProof.session, owingAll]) {
@@ -194,8 +194,7 @@ test(
   'startup_025_the_window_shows_no_set_up_authenticator_where_the_session_owes_the_proof_too',
   IMPORT_BOUND,
   async () => {
-    const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
-    const shell = shellOfTheWindow(read(emailOff), { kind: 'signed_in', session: owingBoth });
+    const shell = shellOfTheWindow(read(emailOff), owingTheProofAndTheSetup);
 
     await startTheWindow();
     await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));

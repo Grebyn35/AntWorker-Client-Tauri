@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
@@ -9,7 +10,7 @@ import {
   emailOff,
   OWES_THE_PROOF,
   OWES_THE_SECOND_FACTOR,
-  owingTheProof,
+  owingTheProofAndTheSetup,
   read,
   signedIn,
   started,
@@ -97,7 +98,7 @@ test('startup_001_the_start_asks_for_no_session_where_the_read_of_the_capabiliti
 });
 
 test('startup_002_a_refusal_of_the_read_shows_the_panel_that_says_the_server_can_t_be_reached', async () => {
-  const { shell, root } = started([{ kind: 'refusal', status: 500, code: 'request.internal_error' }]);
+  const { shell, root } = started([INTERNAL_ERROR]);
 
   await expectUnreachable(root);
   expect(screen.queryByText('Email is on')).toBeNull();
@@ -205,9 +206,7 @@ test('startup_004_what_the_start_draws_reads_the_session_that_the_api_answered',
 });
 
 test('startup_004_what_the_start_draws_reads_the_steps_that_the_session_s_account_owes', async () => {
-  const owingBoth = { ...owingTheProof.session, second_factor_setup_required: true };
-
-  started([read()], { kind: 'signed_in', session: owingBoth });
+  started([read()], owingTheProofAndTheSetup);
 
   await screen.findByText(`Signed in as ${USER}`);
   expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();

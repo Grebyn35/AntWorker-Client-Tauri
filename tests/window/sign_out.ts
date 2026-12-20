@@ -6,9 +6,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
+import { INTERNAL_ERROR } from './answers';
 import { undrawAndRemoveStandInShell } from './draw';
+import { NOTHING_CHANGED } from './reference';
 import type { Reply, StandInShell } from './shell';
-import { REFERENCE, refusal, SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
+import { refusal, SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
 
 /** The sign-out's failure of the kind `answered`, as where the session ended on its way (STARTUP-007). */
 export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
@@ -61,17 +63,14 @@ export async function expectSignOutShowsSignInWithNoLine(
   }
 }
 
-/** The line of the toast of a failure of the sign-out that changed nothing, which quotes {@link REFERENCE}. */
-export const NOTHING_CHANGED = `Nothing was changed. Try again, or quote reference ${REFERENCE}.`;
-
 /**
  * A failure of the sign-out that a test gives, with words that its toast shows: the line of the
  * toast of a refusal (SHELL-059, SHELL-064), or the title of the toast of no answer (SHELL-060).
  */
 type Failure = readonly [Reply, string];
 
-/** The sign-out's refusal of 500, with the line of its toast (SHELL-059). */
-export const REFUSED_WITH_500: Failure = [refusal(500, 'request.internal_error'), NOTHING_CHANGED];
+/** The sign-out's refusal of 500, with the line of its toast, {@link NOTHING_CHANGED} (SHELL-059). */
+export const REFUSED_WITH_500: Failure = [INTERNAL_ERROR, NOTHING_CHANGED];
 
 /**
  * The sign-out's refusal of `request.rate_limited` with a `Retry-After` of 720 seconds, with the

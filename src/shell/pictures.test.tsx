@@ -1,6 +1,14 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { blobAt, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
+import {
+  blobAt,
+  draw,
+  heldBlobs,
+  holdDecodes,
+  isHeld,
+  settled,
+  undrawAndRemoveStandInShell,
+} from '../../tests/window/draw';
 import { deferred } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
@@ -159,8 +167,7 @@ test('shell_088_a_part_shows_no_picture_where_the_shell_gives_a_failure_and_the_
     expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
     expect(shownBy('first')).toBe('none');
     expect(shell.inputsOf('log')).toEqual([]);
-    undraw();
-    removeStandInShell();
+    undrawAndRemoveStandInShell();
   }
 });
 

@@ -7,6 +7,7 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { expect } from 'vitest';
 import { HeldUpdate, Panel, Toasts } from '../../src/shell';
+import { deferred } from './page';
 import { type StandInShell, shellTakingLines } from './shell';
 
 /**
@@ -90,12 +91,10 @@ export function heardUnder(heading = 'Sign in'): HTMLElement {
 /** Makes the shell's restart fail once the function that it gives is called. */
 export function restartThatFails(shell: StandInShell): () => void {
   let fail = (): void => undefined;
-  shell.answer(
-    'restart_to_update',
-    () =>
-      new Promise((_done, failed) => {
-        fail = () => failed(new Error('install_failed'));
-      }),
-  );
+  shell.answer('restart_to_update', () => {
+    const restart = deferred<never>();
+    fail = () => restart.reject(new Error('install_failed'));
+    return restart.promise;
+  });
   return () => act(() => fail());
 }

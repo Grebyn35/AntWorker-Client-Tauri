@@ -11,7 +11,7 @@ import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { undrawTheWindow } from './composition';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
-import { testPage } from './page';
+import { deferred, testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
 
 /** A command that the window sent. */
@@ -197,7 +197,9 @@ export class StandInShell {
       const held = this.heldListens;
       if (command === 'plugin:event|listen' && held !== null) {
         const answer = passOn(command, input, options);
-        return new Promise((given) => held.push(() => given(answer)));
+        const given = deferred<unknown>();
+        held.push(() => given.resolve(answer));
+        return given.promise;
       }
       return passOn(command, input, options);
     };
@@ -321,9 +323,9 @@ export class StandInShell {
       return Promise.reject(new Error('the stand-in for the shell has no session to answer'));
     }
     if (reply.kind === 'waits') {
-      return new Promise((answered, failed) => {
-        this.sessionsWaiting.push((given) => sessionSettled(given).then(answered, failed));
-      });
+      const answer = deferred<unknown>();
+      this.sessionsWaiting.push((given) => sessionSettled(given).then(answer.resolve, answer.reject));
+      return answer.promise;
     }
     return sessionSettled(reply);
   }
@@ -344,12 +346,12 @@ export class StandInShell {
       return Promise.reject(new Error(`the stand-in for the shell has no reply for ${operation}`));
     }
     if (reply.kind === 'waits') {
-      return new Promise((answered, failed) => {
-        this.waiting.push({
-          operation,
-          settle: (given) => settled(operation, given).then(answered, failed),
-        });
+      const answer = deferred<unknown>();
+      this.waiting.push({
+        operation,
+        settle: (given) => settled(operation, given).then(answer.resolve, answer.reject),
       });
+      return answer.promise;
     }
     return settled(operation, reply);
   }

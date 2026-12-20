@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder } from '../../tests/window/page';
+import { expectFolded } from '../../tests/window/sidebar';
 import {
   ALL_WORKSPACES,
   accountControl,
@@ -265,12 +266,6 @@ test('navigation_009_back_shows_the_first_page_where_the_page_that_was_open_befo
 
   expect(openTitle()).toBe('Files');
 });
-
-/** Fails unless the collapse button says that the sidebar is folded, where `folded`, or unfolded. */
-function expectFolded(folded: boolean): void {
-  const button = screen.getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
-  expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
-}
 
 test('navigation_005_the_sidebar_starts_folded_where_the_window_holds_it_folded', () => {
   windowFrameShell();

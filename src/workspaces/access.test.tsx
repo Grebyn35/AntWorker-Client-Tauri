@@ -17,6 +17,8 @@ import {
 import {
   acmeOpen,
   BY_ID,
+  expectNothingReadWhereTheReadFails,
+  expectSideProjectReadAgainOnceItOpens,
   FAILURES,
   firstReadUnderWay,
   inNone,
@@ -145,25 +147,19 @@ test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_r
 test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_nothing_where_that_read_fails', async () => {
   for (const frame of WHILE_IN_NONE) {
     const shell = await firstReadUnderWay();
-    await act(() => shell.frame(frame));
 
-    await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
-
-    expect(await screen.findByText('failed')).toBeDefined();
-    await settled();
-    expect(shell.requestsOf(LIST)).toHaveLength(1);
+    await expectNothingReadWhereTheReadFails(shell, frame, 1);
     undrawAndRemoveStandInShell();
   }
 });
 
 /**
- * Draws the area where the person is in no workspace, as `inNone` does, whose read of Side Project
- * by its ID answers the name Side Project Ltd, has a frame `membership.created` read their
- * workspaces, and sends `frame` while that read is under way: gives the stand-in.
+ * Draws the area where the person is in no workspace, as `inNone` does, has a frame
+ * `membership.created` read their workspaces, and sends `frame` while that read is under way: gives
+ * the stand-in.
  */
 async function frameWhileReadInNone(frame: Frame): Promise<StandInShell> {
   const shell = await inNone({ kind: 'waits' });
-  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
   await act(() => shell.frame(frame));
@@ -176,14 +172,7 @@ async function frameWhileReadInNone(frame: Frame): Promise<StandInShell> {
  * answered Side Project and it opened (WORKSPACES-013, WORKSPACES-017).
  */
 async function expectSideProjectReadAgainOnceItOpenedInNone(frame: Frame): Promise<void> {
-  const shell = await frameWhileReadInNone(frame);
-  await act(async () => undefined);
-  expect(shell.requestsOf(BY_ID)).toEqual([]);
-
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-
-  expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
-  expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
+  await expectSideProjectReadAgainOnceItOpens(await frameWhileReadInNone(frame), []);
 }
 
 test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_the_persons_workspaces_are_read_where_they_are_in_none_has_it_read_again_once_it_opened', async () => {

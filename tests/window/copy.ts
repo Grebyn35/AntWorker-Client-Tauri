@@ -10,11 +10,8 @@ import { expect } from 'vitest';
  * names the field's state in the failure's message.
  */
 export function expectNoCopyAndNoCut(field: HTMLInputElement, state = ''): void {
-  const copy = createEvent.copy(field);
-  fireEvent(field, copy);
-  const cut = createEvent.cut(field);
-  fireEvent(field, cut);
-  expect([copy.defaultPrevented, cut.defaultPrevented], state).toEqual([true, true]);
+  const { copy, cut } = copyAndCutAt(field);
+  expect([copy, cut], state).toEqual([true, true]);
 }
 
 /** Whether the page canceled a copy and a cut of a selection, as {@link copyAndCut} gives them. */
@@ -39,11 +36,17 @@ export function copyAndCut(selected: Range): Canceled {
   if (at === null) {
     throw new Error('a selection of the page starts in an element');
   }
-  const copy = createEvent.copy(at);
-  fireEvent(at, copy);
-  const cut = createEvent.cut(at);
-  fireEvent(at, cut);
+  const canceled = copyAndCutAt(at);
   selection.removeAllRanges();
+  return canceled;
+}
+
+/** Fires a copy and then a cut at `element`, and gives whether the page canceled each. */
+function copyAndCutAt(element: Element): Canceled {
+  const copy = createEvent.copy(element);
+  fireEvent(element, copy);
+  const cut = createEvent.cut(element);
+  fireEvent(element, cut);
   return { copy: copy.defaultPrevented, cut: cut.defaultPrevented };
 }
 

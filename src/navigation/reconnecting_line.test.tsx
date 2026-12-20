@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder } from '../../tests/window/page';
+import { deferred, expectAccessible, expectInOrder } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
+import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
   accountMenuOf,
   heardOf,
@@ -18,11 +19,6 @@ import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
-
-/** The window's frame of the workspace Acme and the account of Olivia Owner. */
-function windowFrame() {
-  return windowFrameOf();
-}
 
 /**
  * A stand-in for the shell whose answer to the window's frame's ask of whether the stream reconnects is
@@ -43,7 +39,7 @@ function shownWords(): Promise<HTMLElement> {
 
 test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_line', async () => {
   const shell = shellOfTheWindowFrame(false);
-  const { root } = draw(windowFrame());
+  const { root } = draw(windowFrameOf());
 
   await shell.sentTimes('reconnecting', 1);
   await settled();
@@ -56,7 +52,7 @@ test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_lin
 
 test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_reconnecting_above_the_update_s_line', async () => {
   shellOfTheWindowFrame(true, { version: '1.5.0' });
-  const { root } = draw(windowFrame());
+  const { root } = draw(windowFrameOf());
 
   const words = await shownWords();
 
@@ -76,7 +72,7 @@ test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_
 
 test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_the_window_s_frame_from_its_drawing', async () => {
   const shell = shellOfTheWindowFrame(false);
-  draw(windowFrame());
+  draw(windowFrameOf());
   await shell.sentTimes('reconnecting', 1);
   const status = heardOf('reconnecting');
   expect(status.textContent).toBe('');
@@ -91,7 +87,7 @@ test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_t
 
 test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_and_fades_in_again_as_it_does_again', async () => {
   const shell = shellOfTheWindowFrame(true);
-  draw(windowFrame());
+  draw(windowFrameOf());
   const first = (await shownWords()).closest('.motion-fade-in');
   expect(first).not.toBeNull();
 
@@ -110,7 +106,7 @@ test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_
 test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
   shellOfTheWindowFrame(true);
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(windowFrame());
+  const { root } = draw(windowFrameOf());
 
   await waitFor(() => expect(heardOf('reconnecting').textContent).toBe('Reconnecting'));
 
@@ -123,7 +119,7 @@ test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
 
 test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_or_shows_account', async () => {
   shellOfTheWindowFrame(true);
-  draw(windowFrame());
+  draw(windowFrameOf());
   const fading = (await shownWords()).closest('.motion-fade-in');
   expect(fading).not.toBeNull();
 
@@ -140,7 +136,7 @@ test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_o
 
 test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line', async () => {
   shellOfTheWindowFrame(true, { version: '1.5.0' });
-  draw(windowFrame());
+  draw(windowFrameOf());
   await shownWords();
 
   await toAccount();
@@ -156,7 +152,7 @@ test('navigation_015_the_account_sidebar_shows_the_line_above_the_update_s_line'
 test('navigation_016_the_window_s_frame_asks_once_it_listens_for_the_message', async () => {
   const shell = shellOfTheWindowFrame(true);
   shell.holdListens();
-  draw(windowFrame());
+  draw(windowFrameOf());
   await settled();
 
   expect(shell.inputsOf('reconnecting')).toHaveLength(0);
@@ -169,16 +165,16 @@ test('navigation_016_the_window_s_frame_asks_once_it_listens_for_the_message', a
 test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays_whatever_the_ask_answers', async () => {
   for (const said of [true, false]) {
     const shell = shellOfTheWindowFrame(false);
-    let answer = (_reconnecting: boolean): void => undefined;
-    shell.answer('reconnecting', () => new Promise((given) => (answer = given)));
-    draw(windowFrame());
+    const asked = deferred<boolean>();
+    shell.answer('reconnecting', () => asked.promise);
+    draw(windowFrameOf());
     await shell.sentTimes('reconnecting', 1);
 
     await shell.send('reconnecting', !said);
     await settled();
     await shell.send('reconnecting', said);
     await settled();
-    act(() => answer(!said));
+    act(() => asked.resolve(!said));
     await settled();
 
     expect(heardOf('reconnecting').textContent).toBe(said ? 'Reconnecting' : '');
@@ -189,7 +185,7 @@ test('navigation_016_what_the_last_message_says_while_the_ask_is_under_way_stays
 test('navigation_016_where_the_window_s_frame_can_t_listen_for_the_message_the_log_says_so_and_it_asks_all_the_same', async () => {
   const shell = shellOfTheWindowFrame(true);
   shell.refuse('plugin:event|listen');
-  draw(windowFrame());
+  draw(windowFrameOf());
 
   expect(await shownWords()).toBeDefined();
   expect(shell.inputsOf('log')).toContainEqual({
@@ -200,7 +196,7 @@ test('navigation_016_where_the_window_s_frame_can_t_listen_for_the_message_the_l
 test('navigation_016_where_the_ask_fails_the_log_says_so', async () => {
   const shell = shellOfTheWindowFrame(true);
   shell.refuse('plugin:startup|reconnecting');
-  draw(windowFrame());
+  draw(windowFrameOf());
 
   await waitFor(() =>
     expect(shell.inputsOf('log')).toContainEqual({
@@ -212,30 +208,28 @@ test('navigation_016_where_the_ask_fails_the_log_says_so', async () => {
 
 test('navigation_016_once_the_window_s_frame_is_undrawn_it_stops_listening_for_the_message', async () => {
   const shell = shellOfTheWindowFrame(false);
-  draw(windowFrame());
+  draw(windowFrameOf());
   await shell.sentTimes('reconnecting', 1);
 
   undraw();
 
-  await waitFor(() => expect(shell.stopped).toContain('reconnecting'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('reconnecting'))).toEqual([]);
+  await expectStoppedWithNoLine(shell, 'reconnecting');
 });
 
 test('navigation_016_a_window_s_frame_undrawn_before_it_listens_stops_listening_once_it_does', async () => {
   const shell = shellOfTheWindowFrame(false);
   shell.holdListens();
-  draw(windowFrame());
+  draw(windowFrameOf());
   undraw();
 
   shell.releaseListens();
 
-  await waitFor(() => expect(shell.stopped).toContain('reconnecting'));
-  expect(shell.inputsOf('log').filter((input) => JSON.stringify(input).includes('reconnecting'))).toEqual([]);
+  await expectStoppedWithNoLine(shell, 'reconnecting');
 });
 
 test('navigation_016_where_the_stop_fails_the_log_says_so', async () => {
   const shell = shellOfTheWindowFrame(false);
-  draw(windowFrame());
+  draw(windowFrameOf());
   await shell.sentTimes('reconnecting', 1);
   shell.refuse('plugin:event|unlisten');
 

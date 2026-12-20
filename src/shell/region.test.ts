@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
+import { deferred } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import type { formatDate } from '../components';
@@ -29,15 +30,15 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow({ kind: 'waits' });
-    let answerRegion: (region: string | null) => void = () => undefined;
-    shell.answer('region', () => new Promise((answered) => (answerRegion = answered)));
+    const region = deferred<string | null>();
+    shell.answer('region', () => region.promise);
 
     const formatDate = await startTheWindow();
     await shell.sentTimes('region', 1);
 
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
-    answerRegion('SE');
+    region.resolve('SE');
     expect(await drawn(shell, formatDate)).toEqual({ date: '3 Dec 2026', unanswered: [] });
   },
 );
