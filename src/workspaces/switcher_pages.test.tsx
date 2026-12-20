@@ -4,23 +4,15 @@ import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
-  ACME,
-  ACME_LABS,
-  membershipCreated,
-  SIDE_PROJECT,
-  workspacesPage,
-  workspacesRead,
-  workspaceUpdated,
-} from '../../tests/window/frame_reads';
-import {
   expectAccessible,
   expectNoBars,
   expectRightBeside,
   expectRightUnder,
+  holderOf,
   moveClock,
   personWithTimers,
 } from '../../tests/window/page';
-import type { Reply } from '../../tests/window/shell';
+import type { Reply, StandInShell } from '../../tests/window/shell';
 import {
   changeTheSearch,
   drawControl,
@@ -33,12 +25,20 @@ import {
   rowsShown,
   SECOND,
   searchOf,
-  shellReplying,
   switcherOfTwo,
   switcherWithNextPage,
   THIRD,
 } from '../../tests/window/switcher';
-import { LIST } from '../../tests/window/workspace_again';
+import {
+  ACME,
+  ACME_LABS,
+  membershipCreated,
+  SIDE_PROJECT,
+  workspacesPage,
+  workspacesRead,
+  workspaceUpdated,
+} from '../../tests/window/window_frame_reads';
+import { LIST, shellReplying } from '../../tests/window/workspace_again';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -52,8 +52,7 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
 
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
-  const foot = within(switcher).getByRole('button', { name: 'Load more' }).parentElement as Element;
-  expectRightUnder(foot, screen.getByRole('listbox'));
+  expectRightUnder(within(switcher).getByRole('button', { name: 'Load more' }), screen.getByRole('listbox'));
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
 
   expect(await rowsShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
@@ -123,6 +122,25 @@ test('workspaces_007_load_more_reads_with_the_search_that_the_field_held_as_the_
   vi.useRealTimers();
 });
 
+/**
+ * Has `person` press `more`, the switcher's `Load more`, with the pointer, and then with Enter once
+ * the test has given `more` focus, and fails unless the reads that `shell` took after each press are
+ * still the list's first page and its next page alone, and `more` took no focus: Enter reaches what
+ * holds focus.
+ */
+async function expectNoReadOnPresses(
+  person: ReturnType<typeof userEvent.setup>,
+  more: HTMLElement,
+  shell: StandInShell,
+): Promise<void> {
+  await person.click(more);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE]);
+  more.focus();
+  expect(document.activeElement).not.toBe(more);
+  await person.keyboard('{Enter}');
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE]);
+}
+
 test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_under_it', async () => {
   const { shell, switcher } = await switcherWithNextPage(
     [ACME],
@@ -148,13 +166,19 @@ test('workspaces_008_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_
   expect(more.hasAttribute('disabled') || more.getAttribute('aria-disabled') === 'true').toBe(true);
   expect(within(switcher).queryByText("Couldn't load more.")).toBeNull();
   await expectAccessible(switcher);
+  await expectNoReadOnPresses(person, more, shell);
   moveClock(719_999);
   expect(more.hasAttribute('disabled') || more.getAttribute('aria-disabled') === 'true').toBe(true);
+  await expectNoReadOnPresses(person, more, shell);
   moveClock(1);
   expect(within(switcher).queryByText(/Too many tries/)).toBeNull();
   vi.useRealTimers();
+  // A pointer that comes onto the button presses it: React Aria holds the press that the person's
+  // pointer began on it while it waited, and a press by that pointer, still on it, runs nothing
+  // (`tests/window/page.ts`).
   await userEvent.click(within(switcher).getByRole('button', { name: 'Load more' }));
   expect(await rowsShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE, NEXT_PAGE]);
 });
 
 test('workspaces_008_another_failure_shows_couldnt_load_more_whose_try_again_reads_the_next_page_again', async () => {
@@ -171,8 +195,9 @@ test('workspaces_008_another_failure_shows_couldnt_load_more_whose_try_again_rea
 
     const line = await within(switcher).findByRole('alert');
     expect(line.textContent).toBe("Couldn't load more.");
-    // In `Load more`'s place: the foot that holds the line and `Try again` stands right under the rows.
-    expectRightUnder(line.closest('div') as Element, screen.getByRole('listbox', { name: 'Workspaces' }));
+    // In `Load more`'s place: what holds the line and `Try again` stands right under the rows.
+    const foot = holderOf(line, within(switcher).getByRole('button', { name: 'Try again' }));
+    expectRightUnder(foot, screen.getByRole('listbox', { name: 'Workspaces' }));
     expect(within(switcher).queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(await rowsShown(1)).toEqual(['Acme']);
     await expectAccessible(switcher);

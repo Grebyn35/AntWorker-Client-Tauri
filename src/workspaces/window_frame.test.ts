@@ -3,28 +3,28 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import { ACME, ACME_LABS, SIDE_PROJECT, streamClosed, workspacesRead } from '../../tests/window/frame_reads';
 import { expectAccessible, expectInOrder, focusByKeyboard, toastOf, tooltip } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { accountControlShown } from '../../tests/window/window_frame';
 import {
-  answeredOf,
-  BY_ID,
-  kept,
-  LIST,
-  LIST_READ,
-  MEMBERS,
-  WITHOUT,
-} from '../../tests/window/workspace_again';
+  ACME,
+  ACME_LABS,
+  SIDE_PROJECT,
+  streamClosed,
+  workspacesRead,
+} from '../../tests/window/window_frame_reads';
+import { BY_ID, kept, LIST, LIST_READ, MEMBERS, WITHOUT } from '../../tests/window/workspace_again';
+import { answeredOf } from '../../tests/window/workspace_answers';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
 
 /** The sidebar of the window's frame, once the window's frame shows. */
 async function sidebar(): Promise<HTMLElement> {
-  await screen.findByRole('button', { name: 'Olivia Owner, account menu' });
+  await accountControlShown();
   return screen.findByRole('complementary', { name: 'Sidebar' });
 }
 
@@ -246,18 +246,39 @@ test(
   },
 );
 
+/**
+ * Has `shell` answer the read of the person's workspaces with Acme and Side Project, starts the
+ * window on it, and fails unless Acme, the first, opens in the window's frame, and the window asks
+ * the shell to keep it.
+ */
+async function expectTheFirstToOpenAndBeKept(shell: StandInShell): Promise<void> {
+  shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
+
+  await startTheWindow();
+
+  expect(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' })).toBeDefined();
+  await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
+}
+
 test(
   'workspaces_011_where_the_ask_of_what_the_person_chose_fails_the_first_opens_and_the_device_keeps_it',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
     shell.refuse('plugin:shell|chosen');
-    shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
 
-    await startTheWindow();
+    await expectTheFirstToOpenAndBeKept(shell);
+  },
+);
 
-    expect(within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' })).toBeDefined();
-    await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
+test(
+  'workspaces_011_where_what_the_person_chose_names_no_workspace_the_first_opens_and_the_device_keeps_it',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.answer('chosen', () => NOTHING_CHOSEN);
+
+    await expectTheFirstToOpenAndBeKept(shell);
   },
 );
 

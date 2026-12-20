@@ -9,11 +9,12 @@ import {
   ALL_WORKSPACES,
   accountControl,
   accountMenuOf,
+  accountSidebarDrawn,
   FILES,
   MEMBERS,
-  PROFILE,
+  openTitle,
   page,
-  SECURITY,
+  pagesWith,
   startWindowFrameTest,
   toAccount,
   windowFrameOf,
@@ -31,11 +32,6 @@ const REPORTS = page('reports', 'Reports', 'Reports');
 const AUDIT_LOG = page('audit', 'ClipboardCheck', 'Audit log');
 const SETTINGS = page('settings', 'Settings', 'Settings');
 
-/** The pages of a workspace of the boards, with the account's two, and those of `pages`. */
-function pagesWith(pages: Partial<Pages> = {}): Pages {
-  return { own: [], workspace: [MEMBERS, FILES], everyWorkspace: [], account: [PROFILE, SECURITY], ...pages };
-}
-
 /** The window's frame of the workspace Acme and the account of Olivia Owner, with `pages`, and `action` where it is given. */
 function windowFrame(pages: Pages = pagesWith(), action?: ReactNode) {
   return windowFrameOf({ pages, action });
@@ -46,11 +42,6 @@ function entriesOf(name: string): string[] {
   return within(screen.getByRole('navigation', { name }))
     .getAllByRole('button')
     .map((entry) => entry.textContent ?? '');
-}
-
-/** The title of the page that the column shows. */
-function openTitle(): string {
-  return within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent ?? '';
 }
 
 /** The entry of the sidebar whose words are `words`. */
@@ -267,10 +258,8 @@ test('navigation_009_back_shows_the_page_that_was_open_before_account_where_it_i
 });
 
 test('navigation_009_back_shows_the_first_page_where_the_page_that_was_open_before_account_is_given_no_more', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrame());
-  await toAccount();
-  redraw(windowFrame(pagesWith({ workspace: [FILES] })));
+  const redraw = await accountSidebarDrawn();
+  redraw({ pages: { workspace: [FILES] } });
 
   await userEvent.click(screen.getByRole('button', { name: 'Back to Acme' }));
 
@@ -408,17 +397,15 @@ test('navigation_017_the_sections_fade_in_as_the_sidebar_changes_to_account_and_
 });
 
 test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_or_another_the_way_back_says_so_and_the_account_sidebar_stays', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrame());
-  await toAccount();
+  const redraw = await accountSidebarDrawn();
   const sidebar = await screen.findByRole('complementary', { name: 'Account sidebar' });
 
-  redraw(windowFrameOf({ pages: pagesWith(), workspaceName: null }));
+  redraw({ workspaceName: null });
   expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBe(sidebar);
   expect(within(sidebar).getByRole('button', { name: 'Back' })).toBeTruthy();
   expect(openTitle()).toBe('Profile');
 
-  redraw(windowFrameOf({ pages: pagesWith(), workspaceName: 'Globex' }));
+  redraw({ workspaceName: 'Globex' });
   expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBe(sidebar);
   expect(within(sidebar).queryByRole('button', { name: 'Back' })).toBeNull();
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Globex' }));

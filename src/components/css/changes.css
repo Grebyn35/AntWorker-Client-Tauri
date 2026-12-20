@@ -18,9 +18,8 @@
   initial-value: 0;
 }
 
-/* A popover scrolls inside itself where what it holds is taller than the room that the window
-   leaves it, which React Aria gives it as its `max-height`, as `Desk-01-Window.dc.html` has "A menu
-   or popover" do: HeroUI's rules give its menu's popover these two, and its popover neither. */
+/* A popover scrolls inside itself, with the two properties that HeroUI's rule gives a menu's
+   popover, as the components' spec says in its Design, "How the overlays scroll". */
 .popover {
   overflow-y: auto;
   overscroll-behavior: contain;

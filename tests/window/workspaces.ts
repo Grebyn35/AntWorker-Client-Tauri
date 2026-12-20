@@ -1,5 +1,5 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
-// `GET /v1/workspaces`: Acme, Side Project and acme labs, which `frame_reads.ts` gives too. This
+// `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too. This
 // file imports no area's code, so that support that names a workspace, such as `answers.ts`,
 // reaches none through it.
 
@@ -22,7 +22,10 @@ export const SIDE_PROJECT: WorkspaceItem = {
   joined_at: '2026-11-01T10:00:00Z',
 };
 
-/** The workspace acme labs, of a name in small letters, which its owner joined before Side Project. */
+/**
+ * The workspace acme labs, of a name in small letters, which the person joined as a member before
+ * Side Project.
+ */
 export const ACME_LABS: WorkspaceItem = {
   ...ACME,
   id: '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d',

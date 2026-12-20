@@ -2,8 +2,8 @@
 //! test's app apart from the others', the commands that a test sends as the window's code would,
 //! the stand-in for the device, which holds the device store's file, more of the device store for
 //! its tests, the lines that the shell gave its log by a point of a test, and what the tests of the
-//! requests to the API, of the pictures, of the session's tokens, of the stream and of the
-//! telemetry share.
+//! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
+//! stream and of the telemetry share.
 
 mod apart;
 mod app;
@@ -27,9 +27,10 @@ pub use device::{
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
 pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
-pub use lines::{lines_so_far, log_so_far, place_of};
+pub use lines::{lines_so_far, log_so_far};
 pub use pictures::{
-    AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_at, picture_of,
+    AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
+    picture_of,
 };
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,

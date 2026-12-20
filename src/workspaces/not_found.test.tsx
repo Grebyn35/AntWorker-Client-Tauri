@@ -3,17 +3,22 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/frame_reads';
+import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
   acmeReadAgainUnderWay,
   acmeWent,
-  answeredOf,
   BY_ID,
+  LIST,
+  MEMBERS,
+  members,
+  readOf,
+} from '../../tests/window/workspace_again';
+import {
+  answeredOf,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
-  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
   expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk,
@@ -21,12 +26,9 @@ import {
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain,
   expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
-  LIST,
-  MEMBERS,
-  members,
-  readOf,
+  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
   refusedOf,
-} from '../../tests/window/workspace_again';
+} from '../../tests/window/workspace_answers';
 import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
 import { readWorkspaceAgain } from './open';

@@ -1,10 +1,9 @@
 // What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
-// the queries of its first and its second page, and of a read with a search, a stand-in for the
-// shell that answers its reads, the workspace's control drawn alone where the start draws the areas
-// of the window's frame, which ask it for frames, how a test opens the switcher and reads its field,
-// its rows and where focus comes back to, the switcher, open, of Acme and Side Project, or of a
-// first page that has a next page, and the person whose timers the test moves, who changes the
-// search.
+// the queries of its first and its second page, and of a read with a search, the workspace's
+// control drawn alone where the start draws the areas of the window's frame, which ask it for
+// frames, how a test opens the switcher and reads its field, its rows and where focus comes back
+// to, the switcher, open, of Acme and Side Project, or of a first page that has a next page, and
+// the person whose timers the test moves, who changes the search.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -12,10 +11,10 @@ import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
-import { ACME, drawInStart, SIDE_PROJECT, workspacesPage, workspacesRead } from './frame_reads';
 import { moveClock, personWithTimers } from './page';
-import { type Reply, type StandInShell, shellTakingLines } from './shell';
-import { LIST } from './workspace_again';
+import type { Reply, StandInShell } from './shell';
+import { ACME, drawInStart, SIDE_PROJECT, workspacesPage, workspacesRead } from './window_frame_reads';
+import { LIST, shellReplying } from './workspace_again';
 
 /** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
 export const SECOND = 'cursor_of_the_second_page_of_the_list1';
@@ -38,13 +37,6 @@ export function searchOf(words: string, cursor?: string) {
     operation: LIST,
     query: { ...FIRST_PAGE.query, search: words, ...(cursor === undefined ? {} : { cursor }) },
   };
-}
-
-/** A stand-in for the shell that gives the reads of the list `replies`, in turn. */
-export function shellReplying(...replies: Reply[]): StandInShell {
-  const shell = shellTakingLines();
-  shell.replies(LIST, ...replies);
-  return shell;
 }
 
 /**

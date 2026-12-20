@@ -170,7 +170,8 @@ enum Body<'a> {
     /// A batch of the shell's telemetry, as the bytes of its body, which the telemetry sent for the
     /// tokens of the stamp.
     Batch(&'a [u8], Stamp),
-    /// No body, of a request that the shell sends of itself, such as the stream's open.
+    /// No body, as the stream's open, which the shell sends of itself, and a picture's request
+    /// have.
     Empty,
 }
 

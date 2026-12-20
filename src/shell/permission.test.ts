@@ -41,7 +41,9 @@ test('shell_082_where_the_answer_says_that_the_permission_didnt_go_the_refusal_e
 });
 
 test('shell_082_the_request_waits_while_the_answer_is_asked', async () => {
-  await expectTheRequestWaitsForItsAnswer(DENIED, (asked) => ({ permissionDenied: asked }));
+  const { sent } = await expectTheRequestWaitsForItsAnswer(DENIED, (asked) => ({ permissionDenied: asked }));
+
+  await expect(sent).rejects.toEqual({ kind: 'answered', code: 'request.permission_denied' });
 });
 
 test('shell_082_a_refusal_of_a_permission_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {

@@ -133,7 +133,7 @@ ci: checks advisories app-test dev-check update-check check-rename kit-check
 [group('check')]
 fmt-check:
     cargo fmt --all --check
-    npx --no biome format .
+    npx --no biome check --linter-enabled=false .
 
 # Runs the lints of both halves, and fails on a warning (CODE-04).
 [group('check')]

@@ -1,15 +1,16 @@
-import { waitFor, within } from '@testing-library/dom';
+import { waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
+import { SIGN_OUT } from '../../tests/window/answers';
 import { isHeld, settled } from '../../tests/window/draw';
-import { accountReadWith } from '../../tests/window/frame_reads';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { removeStandInShell } from '../../tests/window/shell';
-import { SIGN_OUT, signOutAnswered } from '../../tests/window/sign_in';
+import { signOutAnswered } from '../../tests/window/sign_in';
 import { expectSignInWithNoLine } from '../../tests/window/sign_out';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { accountControlShown, openAccountMenu } from '../../tests/window/window_frame';
+import { accountControlShown, menuSignOut } from '../../tests/window/window_frame';
+import { accountReadWith } from '../../tests/window/window_frame_reads';
 
 afterEach(removeStandInShell);
 
@@ -26,7 +27,7 @@ test(
     const address = pictureShownIn(control) ?? '';
     shell.replies(SIGN_OUT, signOutAnswered);
 
-    await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));
+    await userEvent.click(await menuSignOut());
 
     await expectSignInWithNoLine();
     await settled();

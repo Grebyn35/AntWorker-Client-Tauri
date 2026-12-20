@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { accountRead } from '../../tests/window/frame_reads';
+import { SIGN_OUT } from '../../tests/window/answers';
 import { expectInOrder } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
@@ -10,7 +10,6 @@ import {
   codesShownInTheWindow,
   READ_TERMS,
   SAVE,
-  SIGN_OUT,
   START_SETUP,
   signInAs,
   signOutAnswered,
@@ -25,7 +24,8 @@ import {
 } from '../../tests/window/start';
 import { expectLineUnder, holdingRestarts, restartLink } from '../../tests/window/update';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { openAccountMenu } from '../../tests/window/window_frame';
+import { menuSignOut } from '../../tests/window/window_frame';
+import { accountRead } from '../../tests/window/window_frame_reads';
 
 afterEach(removeStandInShell);
 
@@ -184,7 +184,7 @@ test(
     expect(screen.queryByRole('link', { name: 'Restart to update' })).toBeNull();
     expect(screen.queryByText('A new version is ready.')).toBeNull();
 
-    await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));
+    await userEvent.click(await menuSignOut());
     await expectLineUnder(await screen.findByRole('heading', { name: 'Sign in' }));
   },
 );
@@ -236,7 +236,7 @@ test(
     const sidebar = await screen.findByRole('complementary');
     await userEvent.click(await within(sidebar).findByRole('button', { name: 'Restart' }));
 
-    await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Sign out' }));
+    await userEvent.click(await menuSignOut());
     await screen.findByRole('heading', { name: 'Sign in' });
 
     const link = await restartLink();

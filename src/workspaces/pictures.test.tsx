@@ -3,14 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  ACME,
-  ACME_LABS,
-  SIDE_PROJECT,
-  workspaceRead,
-  workspacesRead,
-  workspaceUpdated,
-} from '../../tests/window/frame_reads';
 import { expectAccessible } from '../../tests/window/page';
 import {
   pictureBytes,
@@ -19,8 +11,17 @@ import {
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
 import { read, signedIn } from '../../tests/window/start';
-import { control, drawControl, openSwitcher, rowsShown, shellReplying } from '../../tests/window/switcher';
+import { control, drawControl, openSwitcher, rowsShown } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import {
+  ACME,
+  ACME_LABS,
+  SIDE_PROJECT,
+  workspaceRead,
+  workspacesRead,
+  workspaceUpdated,
+} from '../../tests/window/window_frame_reads';
+import { BY_ID, LIST, shellReplying } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -147,16 +148,12 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies('GET /v1/workspaces', workspacesRead(ACME_PICTURED));
-    shell.replies(
-      'GET /v1/workspaces/{workspace_id}',
-      workspaceRead(ACME, { picture_url: NEW_PICTURE_PATH }),
-    );
+    shell.replies(LIST, workspacesRead(ACME_PICTURED));
+    shell.replies(BY_ID, workspaceRead(ACME, { picture_url: NEW_PICTURE_PATH }));
     picturesOfPaths(shell);
     await startTheWindow();
-    const button = await screen.findByRole('button', { name: 'Acme, switch workspace' });
-    await waitFor(() => expect(pictureShownIn(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/));
-    const first = pictureShownIn(button.querySelector('.sidebar__tile'));
+    await waitFor(() => expect(pictureShownIn(controlTile())).toMatch(/^blob:/));
+    const first = pictureShownIn(controlTile());
 
     await act(() => shell.frame(workspaceUpdated(ACME.id)));
 
@@ -166,7 +163,7 @@ test(
         { path: NEW_PICTURE_PATH },
       ]),
     );
-    await waitFor(() => expect(pictureShownIn(button.querySelector('.sidebar__tile'))).not.toBe(first));
-    expect(pictureShownIn(button.querySelector('.sidebar__tile'))).toMatch(/^blob:/);
+    await waitFor(() => expect(pictureShownIn(controlTile())).not.toBe(first));
+    expect(pictureShownIn(controlTile())).toMatch(/^blob:/);
   },
 );

@@ -18,7 +18,7 @@ import {
   accountControlShown,
   accountMenuOf,
   expectWorking,
-  openAccountMenu,
+  menuSignOut,
 } from '../../tests/window/window_frame';
 
 afterEach(removeStandInShell);
@@ -29,12 +29,6 @@ async function windowFrameShown(): Promise<{ readonly shell: StandInShell }> {
   await startTheWindow();
   await accountControlShown();
   return { shell };
-}
-
-/** The account menu's `Sign out`, once the menu is open, which this opens where it isn't (`openAccountMenu`). */
-async function menuSignOut(): Promise<HTMLElement> {
-  const menu = screen.queryByRole('dialog') ?? (await openAccountMenu());
-  return within(menu).getByRole('button', { name: 'Sign out' });
 }
 
 test(

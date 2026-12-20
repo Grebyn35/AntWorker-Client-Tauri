@@ -10,18 +10,24 @@ import {
   workspaceRead,
   workspacesRead,
   workspaceUpdated,
-} from '../../tests/window/frame_reads';
+} from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
   acmeReadAgainUnderWay,
   acmeWent,
+  BY_ID,
+  LIST,
+  MEMBERS,
+  members,
+  readOf,
+  WITHOUT,
+} from '../../tests/window/workspace_again';
+import {
   answeredOf,
   askAbout,
-  BY_ID,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
-  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
   expectNotEndedYet,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
@@ -30,13 +36,9 @@ import {
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain,
   expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn,
-  LIST,
-  MEMBERS,
-  members,
-  readOf,
+  expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNothingAndComeBack,
   refusedOf,
-  WITHOUT,
-} from '../../tests/window/workspace_again';
+} from '../../tests/window/workspace_answers';
 import { answerWith } from '../shell';
 import { holdKeptWorkspace } from './kept';
 import { readPermissionsAgain } from './open';

@@ -9,10 +9,10 @@ import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
+import { undrawTheWindow } from './composition';
 import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
 import { testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
-import { undrawTheWindow } from './composition';
 
 /** A command that the window sent. */
 export interface Sent {

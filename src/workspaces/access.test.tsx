@@ -3,6 +3,8 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import type { Reply, StandInShell } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
 import {
   ACME,
   membershipCreated,
@@ -11,9 +13,7 @@ import {
   workspaceRead,
   workspacesRead,
   workspaceUpdated,
-} from '../../tests/window/frame_reads';
-import type { Reply, StandInShell } from '../../tests/window/shell';
-import { opened } from '../../tests/window/start';
+} from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
   BY_ID,

@@ -1,9 +1,12 @@
 // What the window tests of the window's frame share (TEST-07): the start of each of `navigation`'s
-// tests of it, the pages that the window's composition file gives the window's frame, the window's
+// tests of it, the pages that the window's composition file gives the window's frame, and those of
+// a workspace of the boards with the places that a test gives in place of theirs, the window's
 // frame of the workspace Acme and of the account of Olivia Owner, a stand-in for the shell that
 // answers what the window's frame asks it, how a test finds the account's control, opens the
-// account menu and the Account sidebar, and reads whether the menu's `Sign out` is working, and the
-// statuses of the sidebar's lines that a screen reader hears.
+// account menu and the Account sidebar, draws the window's frame with the Account sidebar open, and
+// finds the menu's `Theme` and `Sign out`, how it reads the theme chosen in the menu, the title of
+// the page that the column shows and whether the menu's `Sign out` is working, and the statuses of
+// the sidebar's lines that a screen reader hears.
 
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +15,7 @@ import { expect } from 'vitest';
 import { type IconName, Sidebar } from '../../src/components';
 import { type Page, type Pages, showChosen, WindowFrame, type WindowFrameProps } from '../../src/navigation';
 import { HeldPictures, HeldUpdate, type SendFailure } from '../../src/shell';
+import { draw } from './draw';
 import { type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 import { answerTheUpdate } from './update';
@@ -42,13 +46,17 @@ export const PROFILE = page('profile', 'User', 'Profile');
 /** The account's page Security. */
 export const SECURITY = page('security', 'Lock', 'Security');
 
+/**
+ * The pages of a workspace of the boards, Members and Files, and the account's Profile and Security,
+ * with no page of the fork's own or of Superadmin's, and, in place of each of these places, the one
+ * that `pages` gives.
+ */
+export function pagesWith(pages: Partial<Pages> = {}): Pages {
+  return { own: [], workspace: [MEMBERS, FILES], everyWorkspace: [], account: [PROFILE, SECURITY], ...pages };
+}
+
 /** The workspace's pages Members and Files, Superadmin's All workspaces, and the account's Profile and Security. */
-export const THE_PAGES: Pages = {
-  own: [],
-  workspace: [MEMBERS, FILES],
-  everyWorkspace: [ALL_WORKSPACES],
-  account: [PROFILE, SECURITY],
-};
+export const THE_PAGES: Pages = pagesWith({ everyWorkspace: [ALL_WORKSPACES] });
 
 /** What {@link windowFrameOf} draws the window's frame with, where the test gives it. */
 export interface WindowFrameOf {
@@ -195,6 +203,54 @@ export function expectWorking(button: HTMLElement, working: boolean): void {
 /** Opens the Account sidebar with a press of `Account` in the account menu of Olivia Owner, which this opens. */
 export async function toAccount(): Promise<void> {
   await userEvent.click(within(await openAccountMenu()).getByRole('button', { name: 'Account' }));
+}
+
+/**
+ * What the function that {@link accountSidebarDrawn} gives draws the window's frame with: what
+ * {@link windowFrameOf} takes, but for the pages, which are those of {@link pagesWith}, with the
+ * places that `pages` gives in place of theirs.
+ */
+type DrawnAgainWith = Omit<WindowFrameOf, 'pages'> & { readonly pages?: Partial<Pages> };
+
+/**
+ * Draws the window's frame with the pages of {@link pagesWith}, on a stand-in that answers it
+ * ({@link windowFrameShell}), opens the Account sidebar ({@link toAccount}), and gives a function
+ * that draws the window's frame again, with what it is given ({@link DrawnAgainWith}).
+ */
+export async function accountSidebarDrawn(): Promise<(again?: DrawnAgainWith) => void> {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOf({ pages: pagesWith() }));
+  await toAccount();
+  return ({ pages, ...of } = {}) => redraw(windowFrameOf({ ...of, pages: pagesWith(pages) }));
+}
+
+/**
+ * The `Sign out` of the account menu of Olivia Owner, once the menu is open, which this opens where
+ * it isn't ({@link openAccountMenu}).
+ */
+export async function menuSignOut(): Promise<HTMLElement> {
+  const menu = screen.queryByRole('dialog', { name: accountMenuOf() }) ?? (await openAccountMenu());
+  return within(menu).getByRole('button', { name: 'Sign out' });
+}
+
+/** The group `Theme` of `menu`, the account menu. */
+export function themeIn(menu: HTMLElement): HTMLElement {
+  return within(menu).getByRole('group', { name: 'Theme' });
+}
+
+/** The group `Theme` of the account menu of Olivia Owner, which this opens ({@link openAccountMenu}). */
+export async function menuTheme(): Promise<HTMLElement> {
+  return themeIn(await openAccountMenu());
+}
+
+/** The words of the tab that is chosen in `theme`, the account menu's group `Theme`. */
+export function chosenIn(theme: HTMLElement): string | null {
+  return within(theme).getByRole('tab', { selected: true }).textContent;
+}
+
+/** The title of the page that the column shows. */
+export function openTitle(): string {
+  return within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent ?? '';
 }
 
 /** A line of the sidebar: that the stream reconnects (NAVIGATION-015), or that an update is ready (NAVIGATION-010). */

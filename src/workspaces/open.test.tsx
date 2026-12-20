@@ -6,65 +6,30 @@ import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   ACME_LABS,
-  drawInStart,
   membershipCreated,
   SIDE_PROJECT,
   workspacesRead,
-} from '../../tests/window/frame_reads';
-import type { Reply, StandInShell } from '../../tests/window/shell';
-import { shellReplying } from '../../tests/window/switcher';
-import { keepEachChoice } from '../../tests/window/window_frame';
-import { FAILURES, kept, LIST, LIST_READ } from '../../tests/window/workspace_again';
+} from '../../tests/window/window_frame_reads';
+import {
+  drawTheArea,
+  FAILURES,
+  kept,
+  LIST,
+  LIST_READ,
+  shellKeeping,
+  shellReplying,
+} from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
-import { HeldWorkspace, useOpenWorkspace } from './open';
 
 // The window holds the workspace that the device keeps across the drawings of `HeldWorkspace`, as
 // across the window's frames, so each test starts from none.
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
 
-/**
- * What the test reads of the read of the workspace that opens: where it is, the open workspace's
- * name or `none`, a button that sends it again, and one that opens Side Project, as the switcher
- * does.
- */
-function Shows() {
-  const read = useOpenWorkspace();
-  return (
-    <>
-      <p>{read.state}</p>
-      {read.state === 'read' ? <p>{`open: ${read.open?.name ?? 'none'}`}</p> : null}
-      <button type="button" onClick={read.again}>
-        Again
-      </button>
-      <button type="button" onClick={() => read.choose(SIDE_PROJECT)}>
-        Open Side Project
-      </button>
-    </>
-  );
-}
-
-/** Draws `HeldWorkspace` with what the test reads of it, on `shell`, where it takes frames. */
-function drawHeld(shell: StandInShell): void {
-  drawInStart(
-    shell,
-    <HeldWorkspace>
-      <Shows />
-    </HeldWorkspace>,
-  );
-}
-
-/** A stand-in for the shell that gives the reads of the workspaces `replies`, in turn, as {@link shellReplying} does, and keeps each choice. */
-function shellKeeping(...replies: Reply[]): StandInShell {
-  const shell = shellReplying(...replies);
-  keepEachChoice(shell);
-  return shell;
-}
-
 test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_opens_the_first_where_the_device_keeps_none', async () => {
   const shell = shellReplying({ kind: 'waits' });
 
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('reading')).toBeDefined();
   // The area shows that it reads before its effect sends the read.
@@ -76,19 +41,19 @@ test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_open
 test('workspaces_001_where_the_read_answers_no_workspace_none_is_open', async () => {
   const shell = shellReplying(workspacesRead());
 
-  drawHeld(shell);
+  drawTheArea(shell);
 
-  expect(await screen.findByText('open: none')).toBeDefined();
+  expect(await screen.findByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
 });
 
 test('workspaces_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_and_is_sent_again_where_asked', async () => {
   for (const failure of FAILURES) {
     const shell = shellReplying(failure, workspacesRead(ACME));
 
-    drawHeld(shell);
+    drawTheArea(shell);
 
     expect(await screen.findByText('failed')).toBeDefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('open: Acme')).toBeDefined();
     expect(shell.requestsOf(LIST)).toHaveLength(2);
     undrawAndRemoveStandInShell();
@@ -99,7 +64,7 @@ test('workspaces_001_where_the_answer_holds_the_workspace_that_the_device_keeps_
   holdKeptWorkspace(SIDE_PROJECT.id);
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
 });
@@ -108,7 +73,7 @@ test('workspaces_001_the_workspace_that_the_device_keeps_is_found_whatever_the_c
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toEqual([]);
@@ -118,14 +83,14 @@ test('workspaces_001_where_the_answer_doesnt_hold_the_workspace_that_the_device_
   holdKeptWorkspace(ACME_LABS.id);
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
 
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
 
 test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window_held_another', async () => {
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
-  drawHeld(shell);
+  drawTheArea(shell);
   await screen.findByText('open: Acme');
   await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
 
@@ -138,7 +103,7 @@ test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window
     ]),
   );
   undraw();
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
@@ -148,14 +113,14 @@ test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window
 test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_that_it_holds_in_capitals', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT));
-  drawHeld(shell);
+  drawTheArea(shell);
   await screen.findByText('open: Side Project');
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
 
   expect(kept(shell)).toEqual([]);
   undraw();
-  drawHeld(shell);
+  drawTheArea(shell);
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toEqual([]);
 });
@@ -163,7 +128,7 @@ test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_tha
 test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_and_the_window_holds_it', async () => {
   const shell = shellKeeping(workspacesRead(ACME, SIDE_PROJECT), workspacesRead(SIDE_PROJECT, ACME));
   shell.refuse('plugin:shell|choose');
-  drawHeld(shell);
+  drawTheArea(shell);
   await screen.findByText('open: Acme');
 
   await waitFor(() =>
@@ -172,7 +137,7 @@ test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_an
     }),
   );
   undraw();
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Acme')).toBeDefined();
 });
@@ -180,11 +145,11 @@ test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_an
 test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_held', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id);
   const shell = shellKeeping(workspacesRead(), workspacesRead(ACME, SIDE_PROJECT));
-  drawHeld(shell);
-  await screen.findByText('open: none');
+  drawTheArea(shell);
+  await screen.findByRole('heading', { name: "You're not in a workspace" });
 
   undraw();
-  drawHeld(shell);
+  drawTheArea(shell);
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toEqual([]);
@@ -196,15 +161,15 @@ test('workspaces_011_a_workspace_that_opens_while_the_person_is_in_none_is_held_
     workspacesRead(SIDE_PROJECT, ACME),
     workspacesRead(ACME, SIDE_PROJECT),
   );
-  drawHeld(shell);
-  await screen.findByText('open: none');
+  drawTheArea(shell);
+  await screen.findByRole('heading', { name: "You're not in a workspace" });
 
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: SIDE_PROJECT.id } }]));
   undraw();
-  drawHeld(shell);
+  drawTheArea(shell);
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toHaveLength(1);
 });

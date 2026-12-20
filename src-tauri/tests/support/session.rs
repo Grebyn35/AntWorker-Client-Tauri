@@ -1,4 +1,5 @@
-//! What the tests of the session's tokens share: the shell's and `startup`'s (TEST-07).
+//! What the tests of the session's tokens share, the shell's and `startup`'s, with the name under
+//! which the store of secrets holds the device tokens, which their tests share too (TEST-07).
 
 use std::sync::mpsc::Receiver;
 use std::thread::{self, JoinHandle};

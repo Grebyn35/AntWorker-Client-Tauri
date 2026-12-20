@@ -18,10 +18,18 @@ import { REFUSED } from '../../tests/window/shell';
 import { changeSystemTheme, giveSystemTheme } from '../../tests/window/system';
 import {
   accountControl,
+  accountSidebarDrawn,
+  chosenIn,
   expectWorking,
+  menuSignOut,
+  menuTheme,
   openAccountMenu,
+  openTitle,
+  PROFILE,
+  pagesWith,
+  SECURITY,
   startWindowFrameTest,
-  THE_PAGES,
+  themeIn,
   toAccount,
   windowFrameOf,
   windowFrameShell,
@@ -41,6 +49,16 @@ async function focusComesBack(): Promise<void> {
   await waitFor(() => expect(document.activeElement).toBe(accountControl()));
 }
 
+/**
+ * Fails unless the account menu, once `Escape` closed it and the window's frame is drawn again,
+ * shows `theme` chosen in its group `Theme`.
+ */
+async function expectChosenOnceDrawnAgain(theme: string): Promise<void> {
+  await userEvent.keyboard('{Escape}');
+  draw(windowFrameOf());
+  expect(chosenIn(await menuTheme())).toBe(theme);
+}
+
 test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_theme_sign_out_and_the_version', async () => {
   const shell = windowFrameShell();
   const { root } = draw(windowFrameOf());
@@ -55,7 +73,7 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   const name = within(menu).getByText('Olivia Owner');
   const email = within(menu).getByText('owner@example.com');
   const account = within(menu).getByRole('button', { name: 'Account' });
-  const theme = within(menu).getByRole('group', { name: 'Theme' });
+  const theme = themeIn(menu);
   const signOut = within(menu).getByRole('button', { name: 'Sign out' });
   const version = within(menu).getByText('Version 1.4.2');
   expect(
@@ -78,14 +96,12 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
 test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
   windowFrameShell();
   showChosen(window, { theme: 'dark', sidebar_folded: false });
-  const { root } = draw(windowFrameOf({ pages: { ...THE_PAGES, account: [] } }));
+  const { root } = draw(windowFrameOf({ pages: pagesWith({ account: [] }) }));
 
   const menu = await openAccountMenu();
 
   expect(within(menu).queryByRole('button', { name: 'Account' })).toBeNull();
-  const dark = within(within(menu).getByRole('group', { name: 'Theme' })).getByRole('tab', {
-    name: 'Dark',
-  });
+  const dark = within(themeIn(menu)).getByRole('tab', { name: 'Dark' });
   await waitFor(() => expect(document.activeElement).toBe(dark));
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
   await expectAccessible(root.ownerDocument.body);
@@ -148,7 +164,7 @@ test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the
   showChosen(window, null);
   draw(windowFrameOf());
   expect(shownTheme()).toBe('dark');
-  const theme = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
+  const theme = await menuTheme();
 
   await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
   expect(shownTheme()).toBe('light');
@@ -158,7 +174,7 @@ test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the
 
   await userEvent.keyboard('{ArrowRight}');
   expect(shownTheme()).toBe('dark');
-  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+  expect(chosenIn(theme)).toBe('Dark');
   await userEvent.keyboard('{ArrowLeft}');
   expect(shownTheme()).toBe('light');
   await userEvent.keyboard('{ArrowRight}');
@@ -182,14 +198,11 @@ test('navigation_007_the_menu_shows_the_theme_that_the_window_holds', async () =
   showChosen(window, { theme: 'dark', sidebar_folded: false });
   draw(windowFrameOf());
 
-  const theme = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
-  expect(within(theme).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+  const theme = await menuTheme();
+  expect(chosenIn(theme)).toBe('Dark');
   await userEvent.click(within(theme).getByRole('tab', { name: 'Light' }));
-  await userEvent.keyboard('{Escape}');
 
-  draw(windowFrameOf());
-  const drawnAgain = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
-  expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Light');
+  await expectChosenOnceDrawnAgain('Light');
 });
 
 test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_shows_and_holds_it_and_the_log_says_so', async () => {
@@ -197,8 +210,7 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
   shell.refuse('plugin:shell|choose');
   draw(windowFrameOf());
 
-  const theme = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
-  await userEvent.click(within(theme).getByRole('tab', { name: 'Dark' }));
+  await userEvent.click(within(await menuTheme()).getByRole('tab', { name: 'Dark' }));
 
   expect(shownTheme()).toBe('dark');
   await waitFor(() =>
@@ -206,10 +218,7 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
       line: { level: 'error', event: 'choose.unanswered', values: {} },
     }),
   );
-  await userEvent.keyboard('{Escape}');
-  draw(windowFrameOf());
-  const drawnAgain = within(await openAccountMenu()).getByRole('group', { name: 'Theme' });
-  expect(within(drawnAgain).getByRole('tab', { selected: true }).textContent).toBe('Dark');
+  await expectChosenOnceDrawnAgain('Dark');
 });
 
 test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended', async () => {
@@ -222,8 +231,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
       }),
   );
   const { root } = draw(windowFrameOf({ signOut }));
-  const menu = await openAccountMenu();
-  const button = within(menu).getByRole('button', { name: 'Sign out' });
+  const button = await menuSignOut();
 
   await userEvent.click(button);
   await userEvent.click(button);
@@ -242,7 +250,7 @@ test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async (
   let failed: (why: unknown) => void = () => undefined;
   const signOut = vi.fn(() => new Promise<SendFailure | null>((_, rejected) => (failed = rejected)));
   draw(windowFrameOf({ signOut }));
-  const button = within(await openAccountMenu()).getByRole('button', { name: 'Sign out' });
+  const button = await menuSignOut();
 
   await userEvent.click(button);
   expectWorking(button, true);
@@ -267,7 +275,7 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
       }),
   );
   const { root } = draw(windowFrameOf({ signOut }));
-  const button = within(await openAccountMenu()).getByRole('button', { name: 'Sign out' });
+  const button = await menuSignOut();
   // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
   const person = personWithTimers();
 
@@ -297,7 +305,7 @@ test('navigation_008_a_sign_out_that_ends_with_null_leaves_sign_out_waiting_for_
   windowFrameShell();
   const signOut = vi.fn(() => Promise.resolve<SendFailure | null>(null));
   draw(windowFrameOf({ signOut }));
-  const button = within(await openAccountMenu()).getByRole('button', { name: 'Sign out' });
+  const button = await menuSignOut();
 
   await userEvent.click(button);
   await waitFor(() => expectWorking(button, false));
@@ -324,7 +332,7 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
       .map((entry) => entry.textContent),
   ).toEqual(['Profile', 'Security']);
   expect(within(account).getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page');
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(openTitle()).toBe('Profile');
   expect(within(sidebar).queryByRole('button', { name: /sidebar$/ })).toBeNull();
   expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
   await focusComesBack();
@@ -342,7 +350,7 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
   await toAccount();
   const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+  expect(openTitle()).toBe('Security');
   expect(document.activeElement).toBe(within(sidebar).getByRole('button', { name: 'Security' }));
 
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Acme' }));
@@ -350,7 +358,7 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
   const workspace = screen.getByRole('complementary', { name: 'Sidebar' });
   const files = within(workspace).getByRole('button', { name: 'Files' });
   expect(files.getAttribute('aria-current')).toBe('page');
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Files');
+  expect(openTitle()).toBe('Files');
   expect(
     within(workspace).getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded'),
   ).toBe('false');
@@ -362,9 +370,7 @@ test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_
 });
 
 test('navigation_009_back_shows_the_sidebar_unfolded_where_the_window_holds_it_unfolded', async () => {
-  windowFrameShell();
-  draw(windowFrameOf());
-  await toAccount();
+  await accountSidebarDrawn();
   const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
 
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Back to Acme' }));
@@ -376,63 +382,44 @@ test('navigation_009_back_shows_the_sidebar_unfolded_where_the_window_holds_it_u
 });
 
 test('navigation_009_where_the_open_page_of_the_account_sidebar_is_given_no_more_its_first_page_opens', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrameOf());
-  await toAccount();
+  const redraw = await accountSidebarDrawn();
   const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
   await userEvent.click(within(sidebar).getByRole('button', { name: 'Security' }));
-  const [profile] = THE_PAGES.account;
 
-  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: profile === undefined ? [] : [profile] } }));
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
-  redraw(windowFrameOf());
+  redraw({ pages: { account: [PROFILE] } });
+  expect(openTitle()).toBe('Profile');
+  redraw();
 
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(openTitle()).toBe('Profile');
   expect(within(sidebar).getByRole('button', { name: 'Security' }).getAttribute('aria-current')).toBeNull();
 });
 
 test('navigation_009_a_first_page_of_the_account_sidebar_that_is_given_no_more_doesn_t_open_again_where_it_is_given_again_first', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrameOf());
-  await toAccount();
-  const [, security] = THE_PAGES.account;
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  const redraw = await accountSidebarDrawn();
+  expect(openTitle()).toBe('Profile');
 
-  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: security === undefined ? [] : [security] } }));
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
-  redraw(windowFrameOf());
+  redraw({ pages: { account: [SECURITY] } });
+  expect(openTitle()).toBe('Security');
+  redraw();
 
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+  expect(openTitle()).toBe('Security');
 });
 
 test('navigation_009_a_first_page_of_the_account_sidebar_that_is_given_no_more_opens_again_where_it_is_given_again_as_the_open_page_is_given_no_more', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrameOf());
-  await toAccount();
-  const [profile, security] = THE_PAGES.account;
-  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: security === undefined ? [] : [security] } }));
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+  const redraw = await accountSidebarDrawn();
+  redraw({ pages: { account: [SECURITY] } });
+  expect(openTitle()).toBe('Security');
 
-  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: profile === undefined ? [] : [profile] } }));
+  redraw({ pages: { account: [PROFILE] } });
 
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Profile');
+  expect(openTitle()).toBe('Profile');
 });
 
 test('navigation_009_where_the_account_sidebar_is_given_no_page_the_first_page_that_it_is_given_after_opens', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrameOf());
-  await toAccount();
-  const [profile, security] = THE_PAGES.account;
-  redraw(windowFrameOf({ pages: { ...THE_PAGES, account: [] } }));
+  const redraw = await accountSidebarDrawn();
+  redraw({ pages: { account: [] } });
 
-  redraw(
-    windowFrameOf({
-      pages: {
-        ...THE_PAGES,
-        account: profile === undefined || security === undefined ? [] : [security, profile],
-      },
-    }),
-  );
+  redraw({ pages: { account: [SECURITY, PROFILE] } });
 
-  expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 }).textContent).toBe('Security');
+  expect(openTitle()).toBe('Security');
 });

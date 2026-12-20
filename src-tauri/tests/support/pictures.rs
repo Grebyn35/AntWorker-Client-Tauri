@@ -2,6 +2,8 @@
 //! command, whose answer is the picture's bytes, and a picture of each kind that the copy
 //! documents for their answers of 200.
 
+use std::thread::{self, JoinHandle};
+
 use serde_json::{Value, json};
 use tauri::ipc::InvokeResponseBody;
 
@@ -45,7 +47,28 @@ pub fn picture_of(media: &str) -> Vec<u8> {
 ///
 /// Panics where the shell doesn't answer within the bound, and where an answer is JSON.
 pub fn picture(started: &Started, input: Value) -> Result<Vec<u8>, Value> {
-    match answer_of_command_in(&started.window(), "plugin:shell|picture", input) {
+    bytes_of(answer_of_command_in(
+        &started.window(),
+        "plugin:shell|picture",
+        input,
+    ))
+}
+
+/// Sends the shell the command `picture` with `path` on a thread of its own, as [`picture_at`]
+/// does, and gives the thread, which ends with the bytes of the answer, or its failure.
+pub fn picture_aside(started: &Started, path: &str) -> JoinHandle<Result<Vec<u8>, Value>> {
+    let window = started.window();
+    let input = json!({ "path": path });
+    thread::spawn(move || bytes_of(answer_of_command_in(&window, "plugin:shell|picture", input)))
+}
+
+/// The bytes of `answered`, an answer of the command `picture`, or its failure.
+///
+/// # Panics
+///
+/// Panics where the answer is JSON.
+fn bytes_of(answered: Result<InvokeResponseBody, Value>) -> Result<Vec<u8>, Value> {
+    match answered {
         Ok(InvokeResponseBody::Raw(bytes)) => Ok(bytes),
         Ok(InvokeResponseBody::Json(json)) => {
             panic!("the shell answered a picture as JSON: {json}")

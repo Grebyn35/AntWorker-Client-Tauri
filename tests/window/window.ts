@@ -8,10 +8,10 @@ import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
 import { keepTheWindowsRoot } from './composition';
-import { answerTheWindowFramesReads } from './frame_reads';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 import { giveSystemTheme } from './system';
 import { answerTheWindowFrame } from './window_frame';
+import { answerTheWindowFramesReads } from './window_frame_reads';
 
 export { IMPORT_BOUND } from './composition';
 

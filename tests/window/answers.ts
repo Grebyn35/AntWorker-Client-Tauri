@@ -9,7 +9,7 @@
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
-import { type Reply, shellTakingLines } from './shell';
+import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { ACME } from './workspaces';
 
 /**
@@ -80,14 +80,14 @@ interface Asked {
 /**
  * Gives the bridge an answer to a refusal of a permission and an answer to a refusal of
  * `request.not_found`, each of which says `went`, and an answer to a refusal of the proof that says
- * it passed, and gives what each was asked, in turn.
+ * `proved`, that the proof passed where nothing is given, and gives what each was asked, in turn.
  */
-export function answering(went: boolean): Asked {
+export function answering(went: boolean, proved = true): Asked {
   const asked: Asked = { permissions: [], workspaces: [], proofs: 0 };
   answerWith({
     reauthentication: () => {
       asked.proofs += 1;
-      return Promise.resolve(true);
+      return Promise.resolve(proved);
     },
     permissionDenied: (workspace, permission) => {
       asked.permissions.push([workspace, permission]);
@@ -101,31 +101,54 @@ export function answering(went: boolean): Asked {
   return asked;
 }
 
+/** What {@link expectTheRequestWaitsForItsAnswer} sends, and what the stand-in answers it after its refusal. */
+interface Waiting {
+  /** The request that the bridge's `send` sends, {@link deletion} where none is given. */
+  readonly request?: Parameters<typeof send>[0];
+  /** What the stand-in answers each request of its operation after the refusal, in turn, none where none is given. */
+  readonly after?: readonly Reply[];
+}
+
+/** The request of {@link expectTheRequestWaitsForItsAnswer}, once it ended, and the stand-in that it was sent to. */
+interface Waited {
+  /** The stand-in, which keeps each request that it took. */
+  readonly shell: StandInShell;
+  /** What the bridge's `send` gave for the request, settled. */
+  readonly sent: Promise<unknown>;
+}
+
 /**
- * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, waits while the bridge
- * asks the answer that `answers` gives with `asked` as the answer to that refusal, and ends once
- * `asked` says that the person lost what the request needs.
+ * Fails unless `request`, {@link deletion} where none is given, which the stand-in refuses with
+ * `refusal` and answers after it with each of `after`, in turn, waits, and isn't sent again, while
+ * the bridge asks the answer that `answers` gives with `asked` as the answer to that refusal, and
+ * ends, with an answer or a failure, once `asked` gives `true`. Gives what the bridge's `send` gave
+ * for it, settled, and the stand-in.
  */
 export async function expectTheRequestWaitsForItsAnswer(
   refusal: Reply,
   answers: (asked: () => Promise<boolean>) => Answers,
-): Promise<void> {
+  { request = deletion, after = [] }: Waiting = {},
+): Promise<Waited> {
   const shell = shellTakingLines();
-  shell.replies(DELETE, refusal);
-  let answer: (went: boolean) => void = () => undefined;
+  shell.replies(request.operation, refusal, ...after);
+  let answer: (given: boolean) => void = () => undefined;
   answerWith(answers(() => new Promise((given) => (answer = given))));
   let ended = false;
-
-  const sent = send(deletion).catch(() => {
+  const end = () => {
     ended = true;
-  });
-  await vi.waitFor(() => expect(shell.requestsOf(DELETE)).toHaveLength(1));
+  };
+
+  const sent = send(request);
+  const settled = sent.then(end, end);
+  await vi.waitFor(() => expect(shell.requestsOf(request.operation)).toHaveLength(1));
   await new Promise((turned) => setTimeout(turned));
 
   expect(ended).toBe(false);
+  expect(shell.requestsOf(request.operation)).toHaveLength(1);
   answer(true);
-  await sent;
+  await settled;
   expect(ended).toBe(true);
+  return { shell, sent };
 }
 
 /**

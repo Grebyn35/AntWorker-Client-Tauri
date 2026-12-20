@@ -4,6 +4,8 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
@@ -12,9 +14,7 @@ import {
   workspaceRead,
   workspacesRead,
   workspaceUpdated,
-} from '../../tests/window/frame_reads';
-import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
-import type { Reply } from '../../tests/window/shell';
+} from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
   acmeReadAgainUnderWay,

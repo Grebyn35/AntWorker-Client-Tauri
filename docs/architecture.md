@@ -108,7 +108,7 @@ An area is used from outside its directory through its index file alone, but by 
 | `members`, `invitations`, `workspace_files` | `shell`, `startup`, `navigation`, `components`, `workspaces` |
 | Each other area | `shell`, `startup`, `navigation`, `components` |
 
-The screens of `members`, `invitations` and `workspace_files` are of a workspace, and `workspaces` holds the open workspace. The composition file of a half may use each area of that half.
+The screens of `members`, `invitations` and `workspace_files` are of a workspace, and `workspaces` holds the open workspace. The composition file of a half may use each area of that half, and so may a window test that starts the window's composition file, which tests what the file joins: through the file, and through the support of the tests that answers and drives what it draws, such as `sign_in`'s screens and the window's frame.
 
 An area's pages reach `navigation` through a composition file, and `sign_in`'s answer to a refusal that asks for proof of who the person is, and `workspaces`' answers to a refusal of a permission and of a workspace that isn't found (UI-06), reach the bridge, through which the window sends each operation that it names, in the same way (ADR-0041, ADR-0054, ADR-0056). ARCH-12 says what goes that way.
 
@@ -204,7 +204,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Path | Holds |
 |---|---|
 | `src-tauri/tests/<area>/` | The area's shell tests |
-| `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests, and, in `src/shell/`, the tests of the stand-in for the shell, which TEST-04 names, of what the window tests' support in `tests/window/` takes away as a test ends, so that a test depends on no other (TEST-05), and of the window's composition file's ask for the region (SHELL-057), since the window tests are read from `src/` alone |
+| `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests, and, in `src/shell/`, the tests of the stand-in for the shell, which TEST-04 names, of what the window tests' support in `tests/window/` takes away as a test ends, so that a test depends on no other (TEST-05), and of the window's composition file's ask for the region (SHELL-057), since the window tests are read from `src/` alone. A test that starts the window's composition file stands in the directory of the area whose behavior it proves, and uses each area, as [The code, by area](#the-code-by-area) says |
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |

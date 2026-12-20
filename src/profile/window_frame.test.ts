@@ -1,12 +1,17 @@
 import { waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { accountRead, accountReadWith, THE_ACCOUNT, userUpdated } from '../../tests/window/frame_reads';
 import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import { removeStandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, openAccountMenu } from '../../tests/window/window_frame';
+import {
+  accountRead,
+  accountReadWith,
+  THE_ACCOUNT,
+  userUpdated,
+} from '../../tests/window/window_frame_reads';
 
 afterEach(removeStandInShell);
 

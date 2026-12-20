@@ -3,16 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  ACME,
-  ACME_LABS,
-  membershipCreated,
-  SIDE_PROJECT,
-  streamClosed,
-  workspacesRead,
-  workspaceTransferred,
-  workspaceUpdated,
-} from '../../tests/window/frame_reads';
 import { moveClock, personWithTimers } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
@@ -26,11 +16,20 @@ import {
   openSwitcher,
   rowsShown,
   searchOf,
-  shellReplying,
   switcherOfTwo,
   switcherWithNextPage,
 } from '../../tests/window/switcher';
-import { FAILURES, LIST, OTHER_REASONS } from '../../tests/window/workspace_again';
+import {
+  ACME,
+  ACME_LABS,
+  membershipCreated,
+  SIDE_PROJECT,
+  streamClosed,
+  workspacesRead,
+  workspaceTransferred,
+  workspaceUpdated,
+} from '../../tests/window/window_frame_reads';
+import { FAILURES, LIST, OTHER_REASONS, shellReplying } from '../../tests/window/workspace_again';
 import type { Frame } from '../contract';
 
 /** The frames that have the open switcher read its first page again, three of which name a workspace that it doesn't show as it opens. */

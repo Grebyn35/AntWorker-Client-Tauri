@@ -4,16 +4,16 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { failuresOfEachKind } from '../../tests/window/answers';
 import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { AVATAR_PATH } from '../../tests/window/pictures';
+import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
 import {
   accountRead,
   accountReadWith,
   drawInStart,
   THE_ACCOUNT,
   userUpdated,
-} from '../../tests/window/frame_reads';
-import { AVATAR_PATH } from '../../tests/window/pictures';
-import { type Reply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
-import { opened } from '../../tests/window/start';
+} from '../../tests/window/window_frame_reads';
 import { HeldAccount, useAccountRead } from './account';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -36,30 +36,38 @@ function Shows() {
   );
 }
 
-/** Draws `HeldAccount` with what the test reads of it, on `shell`, where it takes frames. */
-function drawHeld(shell: StandInShell): void {
+/**
+ * Draws `HeldAccount` with what the test reads of it, where it takes frames (`drawInStart`), on a
+ * stand-in whose reads of the account answer `replies`, in turn, and gives the stand-in.
+ */
+function accountDrawn(...replies: Reply[]): StandInShell {
+  const shell = shellTakingLines();
+  shell.replies('GET /v1/users/me', ...replies);
   drawInStart(
     shell,
     <HeldAccount>
       <Shows />
     </HeldAccount>,
   );
+  return shell;
 }
 
-/** Draws the area on a stand-in whose reads of the account answer `replies`, in turn, and waits until it holds the first. */
+/** Draws the area as {@link accountDrawn} does, and waits until it has sent its first read. */
+async function firstReadSent(...replies: Reply[]): Promise<StandInShell> {
+  const shell = accountDrawn(...replies);
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+  return shell;
+}
+
+/** Draws the area as {@link accountDrawn} does, and waits until it holds the answer of its first read. */
 async function accountHeld(...replies: Reply[]): Promise<StandInShell> {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', ...replies);
-  drawHeld(shell);
+  const shell = accountDrawn(...replies);
   await screen.findByText('read');
   return shell;
 }
 
 test('profile_001_the_area_reads_the_account_as_it_is_drawn_and_holds_its_name_and_address', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { kind: 'waits' });
-
-  drawHeld(shell);
+  const shell = accountDrawn({ kind: 'waits' });
 
   expect(await screen.findByText('reading')).toBeDefined();
   // The area shows that it reads before its effect sends the read.
@@ -76,10 +84,7 @@ test('profile_001_the_area_holds_the_avatar_url_of_the_answer_where_it_has_one_a
     [accountReadWith({ avatar_url: AVATAR_PATH }), `avatar: ${AVATAR_PATH}`],
     [accountRead, 'avatar: none'],
   ] as const) {
-    const shell = shellTakingLines();
-    shell.replies('GET /v1/users/me', reply);
-
-    drawHeld(shell);
+    accountDrawn(reply);
 
     expect(await screen.findByText(shown)).toBeDefined();
     expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
@@ -89,10 +94,7 @@ test('profile_001_the_area_holds_the_avatar_url_of_the_answer_where_it_has_one_a
 
 test('profile_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_and_is_sent_again_where_asked', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
-    const shell = shellTakingLines();
-    shell.replies('GET /v1/users/me', failure, accountRead);
-
-    drawHeld(shell);
+    const shell = accountDrawn(failure, accountRead);
 
     expect(await screen.findByText('failed')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Again' }));
@@ -147,9 +149,7 @@ test('profile_002_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_t
 });
 
 test('profile_002_a_frame_while_the_area_holds_no_account_reads_nothing', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { kind: 'no_answer' });
-  drawHeld(shell);
+  const shell = accountDrawn({ kind: 'no_answer' });
   await screen.findByText('failed');
 
   await act(() => shell.frame(userUpdated));
@@ -160,10 +160,7 @@ test('profile_002_a_frame_while_the_area_holds_no_account_reads_nothing', async 
 });
 
 test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again_once_it_has_ended', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { kind: 'waits' });
-  drawHeld(shell);
-  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+  const shell = await firstReadSent({ kind: 'waits' });
 
   await act(() => shell.frame(userUpdated));
   await act(() => shell.frame(opened(true)));
@@ -183,10 +180,7 @@ test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again
 });
 
 test('profile_003_a_frame_during_a_first_read_that_fails_reads_nothing_once_it_has_ended', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { kind: 'waits' });
-  drawHeld(shell);
-  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+  const shell = await firstReadSent({ kind: 'waits' });
 
   await act(() => shell.frame(userUpdated));
   await act(async () => shell.answerWaiting('GET /v1/users/me', { kind: 'no_answer' }));
@@ -211,10 +205,7 @@ test('profile_003_a_frame_during_a_read_again_that_fails_reads_the_account_again
 });
 
 test('profile_003_a_frame_during_a_read_that_ends_once_the_area_went_reads_nothing_again', async () => {
-  const shell = shellTakingLines();
-  shell.replies('GET /v1/users/me', { kind: 'waits' });
-  drawHeld(shell);
-  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1));
+  const shell = await firstReadSent({ kind: 'waits' });
   await act(() => shell.frame(userUpdated));
 
   undraw();

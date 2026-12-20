@@ -2,7 +2,6 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { ACME, accountRead, workspacesRead } from '../../tests/window/frame_reads';
 import { removeStandInShell } from '../../tests/window/shell';
 import {
   codesShownInTheWindow,
@@ -25,6 +24,7 @@ import {
 } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, accountMenuOf } from '../../tests/window/window_frame';
+import { ACME, accountRead, workspacesRead } from '../../tests/window/window_frame_reads';
 
 afterEach(removeStandInShell);
 
@@ -261,8 +261,11 @@ test(
     await act(async () => undefined);
 
     expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull();
+    expect(shell.requestsOf(READ_TERMS)).toEqual([]);
     await userEvent.click(savedButton());
     expect(await screen.findByRole('heading', { name: 'Updated terms' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
   },
 );
 

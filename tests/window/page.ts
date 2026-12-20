@@ -12,11 +12,13 @@
 // milliseconds and then clicks the button itself, which runs none of the button's action: the click
 // ends the hold where the button takes presses again by then, and does nothing where the button is
 // still disabled.
-// While React Aria holds the press, the button's next press does no more than end the hold: its
-// action doesn't run. A press of a form's submit button still sends the form, by the click's
-// default action, as the press of `Sign in` that follows its press while it waits does in
-// `sign_in_006_`. So a test that presses another button once it waits no more presses it not while
-// it waits: it reads the button's `disabled`.
+// While React Aria holds the press, the next press by the pointer that began it, which stayed on
+// the button, does no more than end the hold: its action doesn't run. A pointer that comes onto the
+// button presses it, as `userEvent`'s own does, or the person's once it has left the button. A
+// press of a form's submit button still sends the form, by the click's default action, as the
+// press of `Sign in` that follows its press while it waits does in `sign_in_006_`. So a test that
+// presses another button while it waits, and again once it waits no more, makes the second press
+// with a pointer that comes onto the button, as `workspaces_008_` does.
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens

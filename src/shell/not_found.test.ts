@@ -41,7 +41,9 @@ test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_en
 });
 
 test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
-  await expectTheRequestWaitsForItsAnswer(GONE, (asked) => ({ notFound: asked }));
+  const { sent } = await expectTheRequestWaitsForItsAnswer(GONE, (asked) => ({ notFound: asked }));
+
+  await expect(sent).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
 });
 
 test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {

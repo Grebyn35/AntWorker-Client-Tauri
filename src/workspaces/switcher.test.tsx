@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/frame_reads';
 import {
   barsOf,
   expectAccessible,
@@ -23,10 +22,10 @@ import {
   row,
   rowsShown,
   searchOf,
-  shellReplying,
   switcherOfTwo,
 } from '../../tests/window/switcher';
-import { FAILURES, LIST } from '../../tests/window/workspace_again';
+import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/window_frame_reads';
+import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
 
 afterEach(undrawAndRemoveStandInShell);
 

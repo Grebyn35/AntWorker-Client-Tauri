@@ -1,8 +1,8 @@
-// What a window test that starts the window's composition file shares with the stand-in for the
-// shell: the bound of such a test, and the roots that the composition file drew the window in, as
-// `startTheWindow` of `window.ts` keeps them, with their taking away, which the stand-in does before
-// it goes. This file imports no area's code, so that the stand-in, which `draw.ts` imports, reaches
-// none through it.
+// What the window tests that start the window's composition file share: the bound of such a test,
+// and the roots that the composition file drew the window in, as `startTheWindow` of `window.ts`
+// keeps them, with their taking away, which the stand-in for the shell does before it goes. This
+// file imports no area's code, so that the stand-in, which `draw.ts` imports, reaches none through
+// it.
 
 import { act } from 'react';
 import type { Root } from 'react-dom/client';

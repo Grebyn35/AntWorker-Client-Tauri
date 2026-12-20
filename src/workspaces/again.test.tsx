@@ -4,6 +4,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { opened } from '../../tests/window/start';
 import {
   ACME,
   SIDE_PROJECT,
@@ -11,8 +12,7 @@ import {
   workspacesRead,
   workspaceTransferred,
   workspaceUpdated,
-} from '../../tests/window/frame_reads';
-import { opened } from '../../tests/window/start';
+} from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
   acmeReadAgainUnderWay,
