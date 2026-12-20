@@ -3,14 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
 import {
   ACME,
   ACME_LABS,
   membershipCreated,
   SIDE_PROJECT,
+  streamClosed,
   workspaceRead,
   workspacesRead,
   workspaceUpdated,
@@ -27,6 +29,7 @@ import {
   readOf,
 } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
+import type { Frame } from '../contract';
 import { holdKeptWorkspace } from './kept';
 
 /** The title of the toast that says that Acme went. */
@@ -253,14 +256,54 @@ test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_onc
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
-test('workspaces_013_a_frame_that_names_the_workspace_that_opens_after_one_went_while_it_is_read_has_it_read_again_once_it_opened', async () => {
+/**
+ * Fails unless `frame`, sent while the person's workspaces are read after Acme went, reads nothing
+ * while that read is under way, and has the area read Side Project again once that read answered
+ * Side Project and it opened (WORKSPACES-013, WORKSPACES-017).
+ */
+async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(frame: Frame): Promise<void> {
   const shell = await acmeWent();
   shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
 
-  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await act(() => shell.frame(frame));
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
 
   expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
+}
+
+test('workspaces_013_a_frame_that_names_the_workspace_that_opens_after_one_went_while_it_is_read_has_it_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(workspaceUpdated(SIDE_PROJECT.id));
+});
+
+test('workspaces_013_a_replay_cut_short_after_one_went_while_the_persons_workspaces_are_read_has_the_workspace_that_opens_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(opened(true));
+});
+
+test('workspaces_017_access_changed_after_one_went_while_the_persons_workspaces_are_read_has_the_workspace_that_opens_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(streamClosed('access_changed'));
+});
+
+test('workspaces_017_membership_created_after_one_went_while_the_persons_workspaces_are_read_has_them_read_again_where_that_read_answers_none', async () => {
+  const shell = await acmeWent();
+  await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead()));
+
+  expect(await screen.findByText('open: Side Project')).toBeDefined();
+  expect(shell.requestsOf(LIST)).toEqual([LIST_READ, LIST_READ, LIST_READ]);
+});
+
+test('workspaces_017_a_frame_after_one_went_while_the_persons_workspaces_are_read_reads_nothing_where_that_read_fails', async () => {
+  const shell = await acmeWent();
+  await act(() => shell.frame(streamClosed('access_changed')));
+
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+
+  expect(await screen.findByText('failed')).toBeDefined();
+  await settled();
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
 });

@@ -1,9 +1,9 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { type Drawn, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
+import { deferred } from '../../tests/window/page';
 import {
   AVATAR_PATH,
-  BROKEN_PICTURE,
   pictureBytes,
   pictureOfLength,
   picturePath,
@@ -13,8 +13,8 @@ import {
 } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
-  deferred,
   drawHeld,
+  expectNoPictureWhereTheBytesDrawNoImage,
   pictureOf,
   Shows,
   ShowsElsewhere,
@@ -185,14 +185,7 @@ test('shell_089_a_picture_whose_read_failed_is_asked_for_again_once_a_part_shows
 
 test('shell_089_a_picture_whose_bytes_drew_no_image_is_asked_for_again_once_a_part_shows_it_after_none_did', async () => {
   const shell = shellTakingLines();
-  shell.answer('picture', () => BROKEN_PICTURE);
-  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await waitFor(() =>
-    expect(shell.inputsOf('log')).toContainEqual({
-      line: { level: 'warn', event: 'picture.undrawn', values: {} },
-    }),
-  );
-  expect(shownBy('first')).toBe('none');
+  const redraw = await expectNoPictureWhereTheBytesDrawNoImage(shell);
 
   redraw(<p>Nothing</p>);
   await settled();

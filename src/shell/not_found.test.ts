@@ -2,44 +2,30 @@ import { afterEach, expect, test } from 'vitest';
 import {
   answering,
   DELETE,
-  DELETED,
   deletion,
+  expectAnsweredWhereSentAgainAfterTheProof,
+  expectAnsweredWhereTheAnswerSaysItWent,
+  expectNoAnswerAskedOfAnotherCode,
+  expectTheRefusalWhereNoAnswerToItIsGiven,
+  expectTheRefusalWhereTheAnswerSaysItDidntGo,
   expectTheRequestWaitsForItsAnswer,
   GONE,
-  PROOF,
   SUPERADMIN_DELETE,
   TRANSFER,
   transfer,
   WORKSPACE,
 } from '../../tests/window/answers';
 import { removeStandInShell, shellTakingLines, TRACE_ID } from '../../tests/window/shell';
-import { answerWith, send, sendAsIs } from './index';
+import { send, sendAsIs } from './index';
 
 afterEach(removeStandInShell);
 
 test('shell_085_a_refusal_of_not_found_asks_the_answer_with_the_workspace_and_where_it_went_the_request_ends_as_answered', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, GONE, DELETED);
-  const asked = answering(true);
-
-  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
-  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: [], proofs: 0 });
-  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+  await expectAnsweredWhereTheAnswerSaysItWent(GONE);
 });
 
 test('shell_085_where_the_answer_says_that_the_person_is_a_member_the_refusal_ends_the_request', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, GONE, DELETED);
-  const asked = answering(false);
-
-  await expect(send(deletion)).rejects.toEqual({
-    kind: 'refusal',
-    status: 404,
-    code: 'request.not_found',
-    trace_id: TRACE_ID,
-  });
-  expect(asked.workspaces).toHaveLength(1);
-  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+  await expectTheRefusalWhereTheAnswerSaysItDidntGo(GONE);
 });
 
 test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
@@ -49,13 +35,7 @@ test('shell_085_the_request_waits_while_the_answer_is_asked', async () => {
 });
 
 test('shell_085_a_refusal_of_not_found_of_the_request_sent_again_after_a_proof_is_answered_so_too', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, PROOF, GONE);
-  const asked = answering(true);
-
-  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: 'request.not_found' });
-  expect(asked).toEqual({ workspaces: [WORKSPACE], permissions: [], proofs: 1 });
-  expect(shell.requestsOf(DELETE)).toHaveLength(2);
+  await expectAnsweredWhereSentAgainAfterTheProof(GONE);
 });
 
 test('shell_085_a_refusal_of_not_found_that_the_copy_doesnt_document_for_the_operation_or_its_status_asks_no_answer', async () => {
@@ -93,21 +73,11 @@ test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_works
 });
 
 test('shell_085_a_refusal_of_another_code_asks_no_answer', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, { kind: 'refusal', status: 403, code: 'request.origin_not_allowed' });
-  const asked = answering(true);
-
-  await expect(send(deletion)).rejects.toMatchObject({ code: 'request.origin_not_allowed' });
-  expect(asked.workspaces).toEqual([]);
+  await expectNoAnswerAskedOfAnotherCode();
 });
 
 test('shell_085_where_the_composition_file_gave_no_answer_to_it_the_refusal_ends_the_request', async () => {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, GONE);
-  answerWith({ permissionDenied: () => Promise.resolve(true) });
-
-  await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', code: 'request.not_found' });
-  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+  await expectTheRefusalWhereNoAnswerToItIsGiven(GONE);
 });
 
 test('shell_083_send_as_is_asks_no_answer_to_a_refusal_of_not_found', async () => {

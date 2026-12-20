@@ -251,8 +251,9 @@ test(
 
 /**
  * Starts the window on `shell`, whose first session owes the setup of a second factor, until the
- * recovery codes show ({@link codesShownInTheWindow}), and gives it the stream's frame of a new
- * connection, after which the window reads the session again, which `shell` answers with its next.
+ * recovery codes show ({@link codesShownInTheWindow}), and gives it the frame `stream.opened` that
+ * says that the stream's replay was cut short, after which the window reads the session again
+ * (STARTUP-018), which `shell` answers with its next.
  * Fails unless the recovery codes show still, `shown` finds nothing, and the window sent no request
  * of each of `unsent`, and unless, once `I have saved them` is pressed, `shown` finds what shows in
  * the codes' place.

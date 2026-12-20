@@ -50,7 +50,7 @@ interface Waiting {
  * How the window draws what the area holds: as React draws an update, or at once, before the
  * answers that wait for the read that changed it are given (WORKSPACES-014).
  */
-export interface Draws {
+interface Draws {
   readonly draw: (state: OpenState) => void;
   readonly drawNow: (state: OpenState) => void;
 }

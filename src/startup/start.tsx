@@ -119,12 +119,11 @@ export function useFrames(event: Frame['event'], handler: (frame: Frame) => void
  * the server can't be reached where a read fails, whose button reads again what failed
  * (STARTUP-001 to STARTUP-003). Draws `children` once both reads have succeeded, with the
  * capabilities and the session that they gave (STARTUP-004). From its first drawing, it takes
- * the frames of the stream (STARTUP-018). While it holds a session that the API answered, it
- * holds a session that ended in its place once the shell says so (STARTUP-009), and a frame that
- * says that the stream's replay was cut short has it read the session again, where it reads none
- * (STARTUP-018), as the shell's message that the account owes a step does (STARTUP-021); and the
- * shell's message that a feature is off has it read the capabilities again, where it reads none
- * (STARTUP-022).
+ * the frames of the stream and the shell's messages, each where and when its behavior says: the
+ * shell's message that the session ended has it hold a session that ended (STARTUP-009), a frame
+ * that says that the stream's replay was cut short has it read the session again (STARTUP-018), as
+ * the shell's message that the account owes a step does (STARTUP-021), and the shell's message
+ * that a feature is off has it read the capabilities again (STARTUP-022).
  */
 export function Start({ children }: { readonly children: ReactNode }) {
   const [read, show] = useState<Read>({ kind: 'reading' });

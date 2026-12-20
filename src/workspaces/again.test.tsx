@@ -18,9 +18,9 @@ import {
   acmeReadAgain,
   acmeReadAgainUnderWay,
   BY_ID,
-  drawn,
   FAILURES,
   firstReadUnderWay,
+  inNone,
   LIST,
   PICTURE,
   readOf,
@@ -105,8 +105,8 @@ test('workspaces_012_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_no
 });
 
 test('workspaces_012_a_frame_that_names_a_workspace_while_no_workspace_is_open_reads_nothing', async () => {
-  const shell = drawn(workspacesRead(), workspaceRead(ACME));
-  await screen.findByText('read');
+  const shell = await inNone();
+  shell.replies(BY_ID, workspaceRead(ACME));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(() => shell.frame(workspaceTransferred(ACME.id)));

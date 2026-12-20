@@ -183,6 +183,27 @@ export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(refus
 }
 
 /**
+ * Fails unless `refusal` of a request of Acme, asked once the read of the person's workspaces after
+ * Acme went ended with no answer, comes back at once, with no read of a workspace after the ask
+ * (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce(
+  refusal: AskingRefusal,
+) {
+  const shell = await acmeWent();
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+  await screen.findByText('failed');
+
+  const { end, ending } = askAbout(shell, refusal);
+  await settled();
+
+  expect(end.ended).toEqual(refusedOf(refusal));
+  await act(() => ending);
+  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+}
+
+/**
  * Fails unless `refusal` of a request of Acme, asked while Acme's read again is under way, comes
  * back once that read has ended, and not before, where the switcher opens Side Project before it
  * ends, though the read of Side Project that follows is refused as of a workspace that the person

@@ -170,7 +170,7 @@ const NOT_FOUND = 'request.not_found';
  * composition file gives the bridge, each where an area answers that refusal (ADR-0041,
  * ADR-0054, ADR-0056).
  */
-export interface Answers {
+interface Answers {
   /**
    * Asks the person to prove who they are, where a request was refused with
    * `request.reauthentication_required`: resolves `true` once the proof passed, and `false` where

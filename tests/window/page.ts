@@ -2,8 +2,10 @@
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
 // page by its keys, presses a button that waits and reads that it took no press, gives a control
-// keyboard focus, reads the theme that the page shows, finds the tooltip and the toast that show,
-// closes a toast and reads it gone, and the person whose clock the test moves (TEST-05).
+// keyboard focus, waits until focus comes back to a control as the popover that it opened closes,
+// reads the theme that the page shows, finds the tooltip and the toast that show, closes a toast
+// and reads it gone, the person whose clock the test moves (TEST-05), and a promise that the test
+// settles.
 //
 // This page holds no stylesheet, so a press of a button that is disabled, by its attribute
 // `disabled`, reaches the button, where the window's stylesheet gives the components' button no
@@ -22,9 +24,10 @@
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
-// a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does.
+// a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does, or
+// gives the real clock back before it ends, as the tests of the person of `personWithTimers` do.
 
-import { screen, within } from '@testing-library/dom';
+import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { act } from 'react';
@@ -273,6 +276,18 @@ export async function focusByKeyboard(control: HTMLElement): Promise<void> {
 }
 
 /**
+ * Waits until focus is on the control that `control` finds, as a popover that the control opened
+ * closes, and fails unless no dialog shows then. React Aria's `FocusScope` gives focus back in the
+ * next animation frame after the popover leaves the page, and the page's body holds focus until
+ * then. `control` is called on each try of the wait, since a control that a role and a name find
+ * may be hidden from a screen reader while the popover is open.
+ */
+export async function focusComesBackTo(control: () => HTMLElement): Promise<void> {
+  await waitFor(() => expect(document.activeElement).toBe(control()));
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
+/**
  * The theme that the page shows on `element`, the page's root where none is given: the attribute
  * `data-theme` of the nearest element that is `element` or holds it and has that attribute, which
  * gives what it holds the tokens of the light or the dark theme, or `null` where none has it.
@@ -357,4 +372,19 @@ export function moveClock(milliseconds: number): void {
   act(() => {
     vi.advanceTimersByTime(milliseconds);
   });
+}
+
+/** A promise, with what resolves it and what rejects it. */
+export function deferred<T>(): {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+  readonly reject: (why: unknown) => void;
+} {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (why: unknown) => void = () => undefined;
+  const promise = new Promise<T>((resolved, rejected) => {
+    resolve = resolved;
+    reject = rejected;
+  });
+  return { promise, resolve, reject };
 }

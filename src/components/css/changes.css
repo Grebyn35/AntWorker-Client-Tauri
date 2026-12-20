@@ -3,8 +3,7 @@
    HeroUI's, from HeroUI's styles (`@heroui/styles` 3.2.9, Apache-2.0). */
 
 /* Tailwind's `--tw-translate-x` and `--tw-translate-y`, which HeroUI's rules of its parts' layout
-   read, registered with no move where a rule sets none, as the components' spec says in its
-   Design, "The template's changes to the kit's look". */
+   read, as the components' spec says in its Design, "The template's changes to the kit's look". */
 @property --tw-translate-x {
   syntax: "*";
   inherits: false;
@@ -31,9 +30,8 @@
   text-align: center;
 }
 
-/* The handle that resizes a column, at its header's height and 24 pixels wide, with its line in
-   the middle, as the components' spec says in its Design, "The template's changes to the kit's
-   look". */
+/* The handle that resizes a column, at its header's height and 24 pixels wide, as the components'
+   spec says in its Design, "The template's changes to the kit's look". */
 .table__column-resizer {
   top: 0;
   bottom: 0;
@@ -100,6 +98,9 @@
   :is(.input--secondary, .input-group--secondary, .date-input-group--secondary) {
   box-shadow: 0 0 0 1px var(--red);
 }
+/* The edge of the raised segment of a chosen tab, and the line of a chosen row of a table, as the
+   components' spec says in its Design, "Words and edges stand at the contrast that the bar
+   asks". */
 .tabs:not(.tabs--secondary) .tabs__indicator {
   --shadow-hairline: 0 0 0 1px var(--edge);
 }

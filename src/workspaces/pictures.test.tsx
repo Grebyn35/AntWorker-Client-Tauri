@@ -11,7 +11,7 @@ import {
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
 import { read, signedIn } from '../../tests/window/start';
-import { control, drawControl, openSwitcher, rowsShown } from '../../tests/window/switcher';
+import { control, drawControl, openSwitcher, rowsShown, rowTiles } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import {
   ACME,
@@ -41,13 +41,6 @@ const LABS_PICTURED: WorkspaceItem = { ...ACME_LABS, picture_url: LABS_PICTURE_P
 /** The tile of the workspace's control of the workspace named `name`, Acme where none is given. */
 function controlTile(name?: string): Element | null {
   return control(name).querySelector('.sidebar__tile');
-}
-
-/** The tiles of the switcher's rows, in their order. */
-function rowTiles(switcher: HTMLElement): (Element | null)[] {
-  return within(switcher)
-    .getAllByRole('option')
-    .map((row) => row.querySelector('.sidebar__tile'));
 }
 
 test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_the_window_holds_it', async () => {

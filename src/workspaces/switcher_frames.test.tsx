@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { moveClock, personWithTimers } from '../../tests/window/page';
+import { moveClock } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
@@ -18,6 +18,7 @@ import {
   searchOf,
   switcherOfTwo,
   switcherWithNextPage,
+  typeWhileTheSearchWaits,
 } from '../../tests/window/switcher';
 import {
   ACME,
@@ -74,9 +75,7 @@ test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () 
 
 test('workspaces_019_a_frame_during_the_wait_after_a_change_of_the_search_reads_with_the_fields_words_in_its_place', async () => {
   const { shell } = await switcherOfTwo();
-  const person = personWithTimers();
-  await person.type(field(), 'ac');
-  moveClock(100);
+  await typeWhileTheSearchWaits('ac');
 
   await act(() => shell.frame(streamClosed('access_changed')));
 

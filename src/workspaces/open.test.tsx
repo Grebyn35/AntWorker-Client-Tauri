@@ -13,6 +13,7 @@ import {
 import {
   drawTheArea,
   FAILURES,
+  inNone,
   kept,
   LIST,
   LIST_READ,
@@ -145,9 +146,7 @@ test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_an
 
 test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_held', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id);
-  const shell = shellKeeping(workspacesRead(), workspacesRead(ACME, SIDE_PROJECT));
-  drawTheArea(shell);
-  await screen.findByRole('heading', { name: "You're not in a workspace" });
+  const shell = await inNone(workspacesRead(ACME, SIDE_PROJECT));
 
   undraw();
   drawTheArea(shell);
@@ -157,13 +156,7 @@ test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_h
 });
 
 test('workspaces_011_a_workspace_that_opens_while_the_person_is_in_none_is_held_and_kept', async () => {
-  const shell = shellKeeping(
-    workspacesRead(),
-    workspacesRead(SIDE_PROJECT, ACME_LABS),
-    workspacesRead(ACME, SIDE_PROJECT),
-  );
-  drawTheArea(shell);
-  await screen.findByRole('heading', { name: "You're not in a workspace" });
+  const shell = await inNone(workspacesRead(SIDE_PROJECT, ACME_LABS), workspacesRead(ACME, SIDE_PROJECT));
 
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
 

@@ -1,13 +1,14 @@
 // What the window tests of what changes the open workspace share (TEST-07): the operations that
 // read the person's workspaces and a workspace again, and those reads as the stand-in takes them, a
-// failure of each kind of those reads, the reasons of `stream.closed` that change nothing of the
-// person's access, a read of a workspace's members, which a refusal can have the area answer, the
-// answer of a read of Acme whose permissions don't hold `members.read`, a stand-in for the shell
-// that answers the reads of the person's workspaces, and one that keeps each choice too, what a
-// test reads of the open workspace, the workspaces that the window asked the shell to keep, and the
-// area drawn where it takes frames, with the region of the toasts, on a stand-in that the test
-// gives, or on one that answers its reads, with its first read under way, with Acme open, with its
-// read again sent, or under way, or gone.
+// failure of each kind of those reads, and the refusal of 500 among them, the reasons of
+// `stream.closed` that change nothing of the person's access, a read of a workspace's members,
+// which a refusal can have the area answer, the answer of a read of Acme whose permissions don't
+// hold `members.read`, a stand-in for the shell that answers the reads of the person's workspaces,
+// and one that keeps each choice too, what a test reads of the open workspace, the workspaces that
+// the window asked the shell to keep, and the area drawn where it takes frames, with the region of
+// the toasts, on a stand-in that the test gives, or on one that answers its reads, with its first
+// read under way, with Acme open, with its read again sent, or under way, or gone, or where the
+// person is in none.
 // What the tests of the area's answers to a refused permission and to a workspace not found share
 // is in `workspace_answers.tsx`.
 import { screen, waitFor } from '@testing-library/dom';
@@ -46,6 +47,14 @@ export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
  * `request.second_factor_setup_required` that an area answers.
  */
 export const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
+
+/**
+ * The refusal of {@link FAILURES}, of the status 500 and the code `request.internal_error`, which
+ * `failuresOfEachKind` gives.
+ */
+export const INTERNAL_ERROR = FAILURES.find(
+  (failure) => failure.kind === 'refusal' && failure.status === 500,
+) as Reply;
 
 /** Each reason of `stream.closed`, as the contract's `CloseReason` lists them: the compiler fails on a record that lacks one. */
 const REASONS: Record<CloseReason, null> = {
@@ -169,6 +178,19 @@ export function drawn(opening: Reply, ...again: Reply[]): StandInShell {
 export async function firstReadUnderWay(...again: Reply[]): Promise<StandInShell> {
   const shell = drawn({ kind: 'waits' }, ...again);
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  return shell;
+}
+
+/**
+ * Draws the area as {@link drawTheArea} does, on a stand-in for the shell that keeps each choice,
+ * whose first read of the person's workspaces answers no workspace, and whose reads of them after it
+ * answer `next`, in turn, or no workspace where none is given, and waits until it shows No
+ * workspace: gives the stand-in.
+ */
+export async function inNone(...next: Reply[]): Promise<StandInShell> {
+  const shell = shellKeeping(workspacesRead(), ...next);
+  drawTheArea(shell);
+  await screen.findByRole('heading', { name: "You're not in a workspace" });
   return shell;
 }
 

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import type { Reply, StandInShell } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
   ACME,
@@ -17,9 +17,9 @@ import {
 import {
   acmeOpen,
   BY_ID,
-  drawn,
   FAILURES,
   firstReadUnderWay,
+  inNone,
   LIST,
   LIST_READ,
   OTHER_REASONS,
@@ -37,14 +37,6 @@ const WHILE_IN_NONE: readonly Frame[] = [ACCESS_CHANGED, membershipCreated(SIDE_
 
 beforeEach(() => holdKeptWorkspace(null));
 afterEach(undrawAndRemoveStandInShell);
-
-/** Draws the area where the person is in no workspace, whose next reads of their workspaces answer `next`, in turn. */
-async function inNone(...next: Reply[]): Promise<StandInShell> {
-  const shell = drawn(workspacesRead());
-  await screen.findByText('read');
-  shell.replies(LIST, ...next);
-  return shell;
-}
 
 test('workspaces_017_access_changed_while_a_workspace_is_open_reads_it_again_and_holds_its_role', async () => {
   const shell = await acmeOpen(WITHOUT);
@@ -150,19 +142,69 @@ test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_r
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 });
 
-test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_the_persons_workspaces_are_read_where_they_are_in_none_has_it_read_again_once_it_opened', async () => {
+test('workspaces_017_a_frame_that_comes_while_the_workspace_that_opens_is_read_reads_nothing_where_that_read_fails', async () => {
+  for (const frame of WHILE_IN_NONE) {
+    const shell = await firstReadUnderWay();
+    await act(() => shell.frame(frame));
+
+    await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+
+    expect(await screen.findByText('failed')).toBeDefined();
+    await settled();
+    expect(shell.requestsOf(LIST)).toHaveLength(1);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+/**
+ * Draws the area where the person is in no workspace, as `inNone` does, whose read of Side Project
+ * by its ID answers the name Side Project Ltd, has a frame `membership.created` read their
+ * workspaces, and sends `frame` while that read is under way: gives the stand-in.
+ */
+async function frameWhileReadInNone(frame: Frame): Promise<StandInShell> {
   const shell = await inNone({ kind: 'waits' });
   shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await act(() => shell.frame(frame));
+  return shell;
+}
 
-  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+/**
+ * Fails unless `frame`, sent while the person's workspaces are read where they are in none, reads
+ * nothing while that read is under way, and has the area read Side Project again once that read
+ * answered Side Project and it opened (WORKSPACES-013, WORKSPACES-017).
+ */
+async function expectSideProjectReadAgainOnceItOpenedInNone(frame: Frame): Promise<void> {
+  const shell = await frameWhileReadInNone(frame);
   await act(async () => undefined);
   expect(shell.requestsOf(BY_ID)).toEqual([]);
+
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
 
   expect(await screen.findByText('open: Side Project Ltd')).toBeDefined();
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
+}
+
+test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_the_persons_workspaces_are_read_where_they_are_in_none_has_it_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedInNone(workspaceUpdated(SIDE_PROJECT.id));
+});
+
+test('workspaces_013_a_replay_cut_short_while_the_persons_workspaces_are_read_where_they_are_in_none_has_the_workspace_that_opens_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedInNone(opened(true));
+});
+
+test('workspaces_017_access_changed_while_the_persons_workspaces_are_read_where_they_are_in_none_has_the_workspace_that_opens_read_again_once_it_opened', async () => {
+  await expectSideProjectReadAgainOnceItOpenedInNone(ACCESS_CHANGED);
+});
+
+test('workspaces_017_a_frame_while_the_persons_workspaces_are_read_where_they_are_in_none_has_them_read_again_where_that_read_fails', async () => {
+  const shell = await frameWhileReadInNone(ACCESS_CHANGED);
+
+  await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
+
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
+  expect(screen.getByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
 });
 
 test('workspaces_017_several_frames_during_one_read_of_the_persons_workspaces_make_one_read', async () => {

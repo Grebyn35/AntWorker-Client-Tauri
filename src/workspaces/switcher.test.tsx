@@ -3,14 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  barsOf,
-  expectAccessible,
-  expectNoBars,
-  expectRightUnder,
-  moveClock,
-  personWithTimers,
-} from '../../tests/window/page';
+import { barsOf, expectAccessible, expectNoBars, expectRightUnder, moveClock } from '../../tests/window/page';
 import {
   changeTheSearch,
   control,
@@ -21,13 +14,15 @@ import {
   openSwitcher,
   row,
   rowsShown,
+  rowTiles,
   searchOf,
   searchThatFindsNone,
   switcherOf,
   switcherOfTwo,
+  typeWhileTheSearchWaits,
 } from '../../tests/window/switcher';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/window_frame_reads';
-import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
+import { FAILURES, INTERNAL_ERROR, LIST, shellReplying } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -66,12 +61,7 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
   const { switcher } = await switcherOf([NORTHWIND, ACME, SIDE_PROJECT, ACME_LABS]);
 
   const rows = within(switcher).getAllByRole('option');
-  expect(rows.map((option) => option.querySelector('.sidebar__tile')?.textContent)).toEqual([
-    'N',
-    'A',
-    'S',
-    'A',
-  ]);
+  expect(rowTiles(switcher).map((tile) => tile?.textContent)).toEqual(['N', 'A', 'S', 'A']);
   expect(rows.map((option) => option.getAttribute('aria-selected'))).toEqual([
     'false',
     'true',
@@ -84,9 +74,7 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
 });
 
 test('workspaces_004_the_rows_stand_in_the_answers_order', async () => {
-  const shell = shellReplying(workspacesRead(NORTHWIND, ACME, ACME_LABS));
-  await drawControl(shell);
-  await openSwitcher();
+  await switcherOf([NORTHWIND, ACME, ACME_LABS]);
 
   expect(await rowsShown(3)).toEqual(['Northwind', 'Acme', 'acme labs']);
 });
@@ -215,10 +203,7 @@ test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads
 });
 
 test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_field_holds', async () => {
-  const { shell, switcher } = await switcherOfTwo(
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    workspacesRead(SIDE_PROJECT),
-  );
+  const { shell, switcher } = await switcherOfTwo(INTERNAL_ERROR, workspacesRead(SIDE_PROJECT));
   await changeTheSearch((person) => person.type(field(), 'S'));
   await within(switcher).findByText("Couldn't load your workspaces");
 
@@ -230,21 +215,16 @@ test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_fie
 
 /**
  * Opens the switcher on a stand-in whose read of the list's first page is refused, so that the
- * note shows, and whose next reads wait, and has a person whose timers the test moves type `S` in
- * the search field 100 milliseconds before the test goes on, so that the search waits: gives the
- * stand-in, the switcher and the person.
+ * note shows, and whose next reads wait, and types `S` in the search field while the search waits,
+ * as {@link typeWhileTheSearchWaits} does: gives the stand-in, the switcher and the person, whose
+ * timers the test moves.
  */
 async function noteWhileTheSearchWaits() {
-  const shell = shellReplying(
-    { kind: 'refusal', status: 500, code: 'request.internal_error' },
-    { kind: 'waits' },
-  );
+  const shell = shellReplying(INTERNAL_ERROR, { kind: 'waits' });
   await drawControl(shell);
   const switcher = await openSwitcher();
   await within(switcher).findByText("Couldn't load your workspaces");
-  const person = personWithTimers();
-  await person.type(field(), 'S');
-  moveClock(100);
+  const person = await typeWhileTheSearchWaits('S');
   return { shell, switcher, person };
 }
 

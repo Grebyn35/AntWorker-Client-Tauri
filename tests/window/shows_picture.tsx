@@ -1,12 +1,15 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
 // picture, drawn in the pictures that the window holds, how a test reads what each shows, and waits
-// until one shows a picture, and a promise that the test settles.
+// until one shows a picture, and how a test reads that a part whose picture's bytes draw no image
+// shows none, and that the log says so.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { HeldPictures, usePicture } from '../../src/shell';
 import { type Drawn, draw } from './draw';
+import { AVATAR_PATH, BROKEN_PICTURE } from './pictures';
+import type { StandInShell } from './shell';
 
 /** A part that shows the picture of `path`, as `<name>: <address>`, or `<name>: none` while it has none. */
 export function Shows({ name, path }: { readonly name: string; readonly path?: string }) {
@@ -45,17 +48,20 @@ export function drawHeld(node: ReactNode): Drawn {
   };
 }
 
-/** A promise, with what resolves it and what rejects it. */
-export function deferred<T>(): {
-  readonly promise: Promise<T>;
-  readonly resolve: (value: T) => void;
-  readonly reject: (why: unknown) => void;
-} {
-  let resolve: (value: T) => void = () => undefined;
-  let reject: (why: unknown) => void = () => undefined;
-  const promise = new Promise<T>((resolved, rejected) => {
-    resolve = resolved;
-    reject = rejected;
-  });
-  return { promise, resolve, reject };
+/**
+ * Draws, in the pictures that the window holds, the part `first`, which shows the picture of
+ * {@link AVATAR_PATH}, whose ask `shell` answers with bytes that draw no image, and fails unless the
+ * log says so, with the warning `picture.undrawn`, and the part shows none. Gives how the test draws
+ * another node there.
+ */
+export async function expectNoPictureWhereTheBytesDrawNoImage(shell: StandInShell): Promise<Drawn['redraw']> {
+  shell.answer('picture', () => BROKEN_PICTURE);
+  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await waitFor(() =>
+    expect(shell.inputsOf('log')).toContainEqual({
+      line: { level: 'warn', event: 'picture.undrawn', values: {} },
+    }),
+  );
+  expect(shownBy('first')).toBe('none');
+  return redraw;
 }

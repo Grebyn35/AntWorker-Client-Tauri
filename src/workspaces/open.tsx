@@ -12,7 +12,7 @@ import { useFrames } from '../startup';
 import { type OpenState, Reads } from './reads';
 
 /** Where the read of the workspace that opens is, what sends it again, and what opens another. */
-export type OpenRead = OpenState & {
+type OpenRead = OpenState & {
   /** Sends the read again, as where it failed. */
   readonly again: () => void;
   /** Holds `workspace` as the workspace that is open, in the place of the one that was. */

@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   answering,
   ENDED,
+  expectNoAnswerAskedOfAnotherCode,
   expectTheRequestWaitsForItsAnswer,
   OTHERS,
   PROOF,
@@ -83,13 +84,7 @@ test('shell_067_a_refusal_of_the_proof_that_the_copy_doesnt_document_for_the_ope
 });
 
 test('shell_067_a_refusal_of_another_code_asks_no_answer', async () => {
-  const shell = shellTakingLines();
-  shell.replies(OTHERS, { kind: 'refusal', status: 403, code: 'request.origin_not_allowed' }, ENDED);
-  const asked = answering(true);
-
-  await expect(send({ operation: OTHERS })).rejects.toMatchObject({ code: 'request.origin_not_allowed' });
-  expect(asked.proofs).toBe(0);
-  expect(shell.requestsOf(OTHERS)).toHaveLength(1);
+  await expectNoAnswerAskedOfAnotherCode();
 });
 
 test('shell_067_before_the_composition_file_gives_an_answer_the_refusal_ends_the_request', async () => {

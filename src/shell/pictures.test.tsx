@@ -1,15 +1,16 @@
 import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { blobAt, draw, heldBlobs, holdDecodes, isHeld, settled, undraw } from '../../tests/window/draw';
-import {
-  AVATAR_PATH,
-  BROKEN_PICTURE,
-  pictureBytes,
-  picturePath,
-  picturesOfPaths,
-} from '../../tests/window/pictures';
+import { deferred } from '../../tests/window/page';
+import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
-import { deferred, drawHeld, pictureOf, Shows, shownBy } from '../../tests/window/shows_picture';
+import {
+  drawHeld,
+  expectNoPictureWhereTheBytesDrawNoImage,
+  pictureOf,
+  Shows,
+  shownBy,
+} from '../../tests/window/shows_picture';
 
 afterEach(removeStandInShell);
 
@@ -177,14 +178,5 @@ test('shell_088_a_part_shows_no_picture_where_the_shell_refuses_the_path_and_the
 });
 
 test('shell_088_a_part_shows_no_picture_where_its_bytes_draw_no_image_and_the_log_says_so', async () => {
-  const shell = shellTakingLines();
-  shell.answer('picture', () => BROKEN_PICTURE);
-  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-
-  await waitFor(() =>
-    expect(shell.inputsOf('log')).toContainEqual({
-      line: { level: 'warn', event: 'picture.undrawn', values: {} },
-    }),
-  );
-  expect(shownBy('first')).toBe('none');
+  await expectNoPictureWhereTheBytesDrawNoImage(shellTakingLines());
 });

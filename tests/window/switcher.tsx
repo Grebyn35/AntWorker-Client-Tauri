@@ -4,7 +4,8 @@
 // frames, how a test opens the switcher, opens a workspace from it, and reads its field, its rows
 // and where focus comes back to, the switcher, open, of the workspaces that the test gives, of Acme
 // and Side Project, of a first page that has a next page, or with a search for `zoe` that finds
-// none, and the person whose timers the test moves, who changes the search.
+// none, the person whose timers the test moves, who changes the search, or types in it while the
+// search waits, and the tiles of the switcher's rows.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -12,7 +13,7 @@ import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
-import { moveClock, personWithTimers } from './page';
+import { focusComesBackTo, moveClock, personWithTimers } from './page';
 import type { Reply, StandInShell } from './shell';
 import { ACME, drawInStart, SIDE_PROJECT, workspacesPage, workspacesRead } from './window_frame_reads';
 import { LIST, shellReplying } from './workspace_again';
@@ -110,6 +111,16 @@ export async function rowsShown(count: number): Promise<string[]> {
   });
 }
 
+/**
+ * The tiles of the rows of `switcher`, in their order, each of which shows its workspace's picture
+ * or the first letter of its name, hidden from a screen reader.
+ */
+export function rowTiles(switcher: HTMLElement): (Element | null)[] {
+  return within(switcher)
+    .getAllByRole('option')
+    .map((row) => row.querySelector('.sidebar__tile'));
+}
+
 /** The switcher, open, as {@link switcherOf}, {@link switcherWithNextPage} and {@link searchThatFindsNone} give it. */
 interface OpenSwitcher {
   /** The stand-in for the shell. */
@@ -174,15 +185,27 @@ export async function searchThatFindsNone(...replies: Reply[]): Promise<OpenSwit
   return open;
 }
 
+/**
+ * Has a person whose timers the test moves ({@link personWithTimers}) type `words` in the search
+ * field, then moves the clock by 100 milliseconds, less than the 300 that the search waits after a
+ * change (WORKSPACES-009), so that the read of the field's words is not sent yet: gives the person.
+ * The test gives the real clock back.
+ */
+export async function typeWhileTheSearchWaits(words: string): Promise<ReturnType<typeof userEvent.setup>> {
+  const person = personWithTimers();
+  await person.type(field(), words);
+  moveClock(100);
+  return person;
+}
+
 /** The row of the workspace named `name`. */
 export function row(name: string): HTMLElement {
   return screen.getByRole('option', { name });
 }
 
-/** Waits until focus is back on the control after the switcher closed, which React Aria gives back in the next animation frame. */
-export async function focusComesBack(): Promise<void> {
-  await waitFor(() => expect(document.activeElement).toBe(control()));
-  expect(screen.queryByRole('dialog')).toBeNull();
+/** Waits until focus is back on the control of Acme as the switcher closes, as {@link focusComesBackTo} does. */
+export function focusComesBack(): Promise<void> {
+  return focusComesBackTo(control);
 }
 
 /**

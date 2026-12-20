@@ -59,7 +59,9 @@ export interface AccountMenuProps {
  * that the window holds: `Account` closes it and opens the Account sidebar, the theme
  * shows the theme that the person chooses, which the window holds and asks the shell to keep
  * (NAVIGATION-007, SHELL-074), `Sign out` is
- * working until the sign-out that it asks for has ended, and the version that runs is the last
+ * working until the sign-out that it asks for has ended, and takes no press, with a line under it,
+ * until the time that a refusal of the sign-out with a `Retry-After` names (NAVIGATION-008), and
+ * the version that runs is the last
  * row, where the shell answered it, of which the log gets the line `version.unanswered`, at
  * `error`, where it didn't.
  */

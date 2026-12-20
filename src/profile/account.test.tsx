@@ -66,6 +66,18 @@ async function accountHeld(...replies: Reply[]): Promise<StandInShell> {
   return shell;
 }
 
+/**
+ * Draws the area as {@link accountHeld} does, on a stand-in whose first read of the account answers
+ * `accountRead`, and whose read again gives `again`, sends the frame `user.updated`, and waits until
+ * the area has sent its read again.
+ */
+async function readAgainSent(again: Reply): Promise<StandInShell> {
+  const shell = await accountHeld(accountRead, again);
+  await act(() => shell.frame(userUpdated));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
+  return shell;
+}
+
 test('profile_001_the_area_reads_the_account_as_it_is_drawn_and_holds_its_name_and_address', async () => {
   const shell = accountDrawn({ kind: 'waits' });
 
@@ -105,11 +117,8 @@ test('profile_001_a_read_that_ends_with_a_failure_of_any_kind_holds_the_failure_
 });
 
 test('profile_002_a_frame_user_updated_has_the_area_read_the_account_again_and_hold_its_answer', async () => {
-  const shell = await accountHeld(accountRead, { kind: 'waits' });
+  const shell = await readAgainSent({ kind: 'waits' });
 
-  await act(() => shell.frame(userUpdated));
-
-  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
   expect(screen.getByText('read')).toBeDefined();
   expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Smith' })));
@@ -136,10 +145,8 @@ test('profile_002_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_nothi
 
 test('profile_002_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_the_area_holds', async () => {
   for (const failure of failuresOfEachKind('request.email_unverified')) {
-    const shell = await accountHeld(accountRead, failure);
+    await readAgainSent(failure);
 
-    await act(() => shell.frame(userUpdated));
-    await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
     await act(async () => undefined);
 
     expect(screen.getByText('read')).toBeDefined();
@@ -191,9 +198,7 @@ test('profile_003_a_frame_during_a_first_read_that_fails_reads_nothing_once_it_h
 });
 
 test('profile_003_a_frame_during_a_read_again_that_fails_reads_the_account_again_once_that_read_has_ended', async () => {
-  const shell = await accountHeld(accountRead, { kind: 'waits' });
-  await act(() => shell.frame(userUpdated));
-  await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
+  const shell = await readAgainSent({ kind: 'waits' });
 
   await act(() => shell.frame(userUpdated));
   await act(async () => shell.answerWaiting('GET /v1/users/me', { kind: 'no_answer' }));

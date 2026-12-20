@@ -4,11 +4,13 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  deferred,
   expectAccessible,
   expectInOrder,
   expectNoPressTaken,
   expectRightUnder,
   focusByKeyboard,
+  focusComesBackTo,
   moveClock,
   personWithTimers,
   shownTheme,
@@ -42,12 +44,20 @@ beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
 
 /**
- * Waits until focus is back on the account's control after the menu closed: React Aria's
- * `FocusScope` gives it back in the next animation frame after the popover leaves the page, while the page's
- * body holds focus until then.
+ * A sign-out each of whose calls gives a promise of its own ({@link deferred}), with what settles
+ * the latest call's: `end`, with what the sign-out ended with, and `fail`, with a failure.
  */
-async function focusComesBack(): Promise<void> {
-  await waitFor(() => expect(document.activeElement).toBe(accountControl()));
+function heldSignOut() {
+  let latest = deferred<SendFailure | null>();
+  const signOut = vi.fn(() => {
+    latest = deferred<SendFailure | null>();
+    return latest.promise;
+  });
+  return {
+    signOut,
+    end: (ended: SendFailure | null) => latest.resolve(ended),
+    fail: (why: unknown) => latest.reject(why),
+  };
 }
 
 /**
@@ -89,7 +99,7 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
 
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await focusComesBack();
+  await focusComesBackTo(accountControl);
   expect(accountControl().getAttribute('aria-expanded')).toBe('false');
   expect(shell.inputsOf('version')).toHaveLength(1);
 });
@@ -224,13 +234,7 @@ test('navigation_007_where_the_device_can_t_be_asked_to_keep_a_theme_the_window_
 
 test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended', async () => {
   windowFrameShell();
-  let ended: () => void = () => undefined;
-  const signOut = vi.fn(
-    () =>
-      new Promise<SendFailure | null>((settled) => {
-        ended = () => settled(null);
-      }),
-  );
+  const { signOut, end } = heldSignOut();
   const { root } = draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();
 
@@ -240,7 +244,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
   expect(signOut).toHaveBeenCalledTimes(1);
   expectWorking(button, true);
   await expectAccessible(root.ownerDocument.body);
-  await act(async () => ended());
+  await act(async () => end(null));
   expectWorking(button, false);
   await userEvent.click(button);
   expect(signOut).toHaveBeenCalledTimes(2);
@@ -248,14 +252,13 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
 
 test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async () => {
   windowFrameShell();
-  let failed: (why: unknown) => void = () => undefined;
-  const signOut = vi.fn(() => new Promise<SendFailure | null>((_, rejected) => (failed = rejected)));
+  const { signOut, fail } = heldSignOut();
   draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();
 
   await userEvent.click(button);
   expectWorking(button, true);
-  await act(async () => failed(new Error('not signed out')));
+  await act(async () => fail(new Error('not signed out')));
 
   expectWorking(button, false);
 });
@@ -268,20 +271,14 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
     code: 'request.rate_limited',
     retry_after: 720,
   };
-  let settle: (failure: SendFailure | null) => void = () => undefined;
-  const signOut = vi.fn(
-    () =>
-      new Promise<SendFailure | null>((settled) => {
-        settle = settled;
-      }),
-  );
+  const { signOut, end } = heldSignOut();
   const { root } = draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();
   // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
   const person = personWithTimers();
 
   await person.click(button);
-  await act(async () => settle(rateLimited));
+  await act(async () => end(rateLimited));
 
   const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
   expectRightUnder(line, button);
@@ -301,9 +298,9 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(button);
   expect(signOut).toHaveBeenCalledTimes(2);
-  await act(async () => settle(null));
+  await act(async () => end(null));
   await userEvent.keyboard('{Escape}');
-  await focusComesBack();
+  await focusComesBackTo(accountControl);
 });
 
 test('navigation_008_a_sign_out_that_ends_with_null_leaves_sign_out_waiting_for_nothing', async () => {
@@ -340,7 +337,7 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
   expect(openTitle()).toBe('Profile');
   expect(within(sidebar).queryByRole('button', { name: /sidebar$/ })).toBeNull();
   expect(within(sidebar).queryByRole('button', { name: 'Acme, switch workspace' })).toBeNull();
-  await focusComesBack();
+  await focusComesBackTo(accountControl);
   // Off the rail, an entry that keyboard focus reaches shows no tooltip (COMPONENTS-024).
   await focusByKeyboard(within(account).getByRole('button', { name: 'Profile' }));
   expect(tooltip()).toBeNull();

@@ -23,6 +23,7 @@ import {
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
   expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
+  expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
   expectNotEndedYet,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
@@ -157,6 +158,10 @@ test('workspaces_018_an_ask_about_the_workspace_that_went_while_the_persons_work
 
 test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {
   await expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(DENIED);
+});
+
+test('workspaces_014_an_ask_about_the_workspace_that_went_once_the_read_of_the_persons_workspaces_after_it_failed_comes_back_at_once', async () => {
+  await expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce(DENIED);
 });
 
 test('workspaces_014_where_the_switcher_opened_another_before_a_read_begins_after_the_ask_the_refusal_comes_back_whatever_that_ones_read_finds', async () => {

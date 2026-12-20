@@ -3,13 +3,16 @@
 // workspace, its transfer, whose request has a path and a body, and the request of `OTHERS`, each
 // with its answer of 204, the refusals of a permission, of a workspace of which the person is no
 // member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, the answers that
-// a test gives the bridge, which keep what each was asked, and how a test reads that a request
-// waits for its answer; and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which
-// other tests share too. Of the window's code, this file imports `shell`'s alone.
+// a test gives the bridge, which keep what each was asked, how a test reads that a request waits
+// for its answer, the tests that the bridge's answers to `DENIED` and to `GONE` share, which take
+// the refusal, and the test of a refusal of another code, which they share with the answer to
+// `PROOF`; and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which other tests
+// share too. Of the window's code, this file imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
-import { type Reply, type StandInShell, shellTakingLines } from './shell';
+import { deferred } from './page';
+import { type Reply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
 import { ACME } from './workspaces';
 
 /**
@@ -148,8 +151,8 @@ export async function expectTheRequestWaitsForItsAnswer(
 ): Promise<Waited> {
   const shell = shellTakingLines();
   shell.replies(request.operation, refusal, ...after);
-  let answer: (given: boolean) => void = () => undefined;
-  answerWith(answers(() => new Promise((given) => (answer = given))));
+  const answer = deferred<boolean>();
+  answerWith(answers(() => answer.promise));
   let ended = false;
   const end = () => {
     ended = true;
@@ -162,10 +165,117 @@ export async function expectTheRequestWaitsForItsAnswer(
 
   expect(ended).toBe(false);
   expect(shell.requestsOf(request.operation)).toHaveLength(1);
-  answer(true);
+  answer.resolve(true);
   await settled;
   expect(ended).toBe(true);
   return { shell, sent };
+}
+
+/**
+ * A refusal that has the bridge ask the window's areas an answer, as the stand-in gives it: of a
+ * permission, {@link DENIED}, which the answer `permissionDenied` answers (SHELL-082), or of a
+ * workspace of which the person is no member, {@link GONE}, which the answer `notFound` answers
+ * (SHELL-085).
+ */
+type AskingRefusal = typeof DENIED | typeof GONE;
+
+/**
+ * What {@link answering} gives once the bridge has asked the answer to `refusal` of
+ * {@link deletion} once, and the answer to a refusal of the proof `proofs` times, none where none is
+ * given: the deletion's workspace and its permission, `workspace.delete`, where `refusal` is
+ * {@link DENIED}, and its workspace where it is {@link GONE}.
+ */
+function askedOnce(refusal: AskingRefusal, proofs = 0): Asked {
+  const denied = refusal.code === DENIED.code;
+  return {
+    permissions: denied ? [[WORKSPACE, 'workspace.delete']] : [],
+    workspaces: denied ? [] : [WORKSPACE],
+    proofs,
+  };
+}
+
+/**
+ * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, ends as answered, with
+ * the refusal's code, where the answer to it says that what the request needs went, once the
+ * bridge has asked the answer as {@link askedOnce} says, with the deletion sent once (SHELL-082,
+ * SHELL-085).
+ */
+export async function expectAnsweredWhereTheAnswerSaysItWent(refusal: AskingRefusal): Promise<void> {
+  const shell = shellTakingLines();
+  shell.replies(DELETE, refusal, DELETED);
+  const asked = answering(true);
+
+  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: refusal.code });
+  expect(asked).toEqual(askedOnce(refusal));
+  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+}
+
+/**
+ * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, ends with that refusal,
+ * where the answer to it says that what the request needs didn't go, once the bridge has asked the
+ * answer as {@link askedOnce} says, with the deletion sent once (SHELL-082, SHELL-085).
+ */
+export async function expectTheRefusalWhereTheAnswerSaysItDidntGo(refusal: AskingRefusal): Promise<void> {
+  const shell = shellTakingLines();
+  shell.replies(DELETE, refusal, DELETED);
+  const asked = answering(false);
+
+  await expect(send(deletion)).rejects.toEqual({ ...refusal, trace_id: TRACE_ID });
+  expect(asked).toEqual(askedOnce(refusal));
+  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+}
+
+/**
+ * Fails unless {@link deletion}, which the stand-in refuses with {@link PROOF}, and with `refusal`
+ * once the bridge has sent it again after the proof passed, ends as answered, with the refusal's
+ * code, where the answer to it says that what the request needs went, once the bridge has asked
+ * the answers as {@link askedOnce} says, of one proof, with the deletion sent twice (SHELL-082,
+ * SHELL-085).
+ */
+export async function expectAnsweredWhereSentAgainAfterTheProof(refusal: AskingRefusal): Promise<void> {
+  const shell = shellTakingLines();
+  shell.replies(DELETE, PROOF, refusal);
+  const asked = answering(true);
+
+  await expect(send(deletion)).rejects.toEqual({ kind: 'answered', code: refusal.code });
+  expect(asked).toEqual(askedOnce(refusal, 1));
+  expect(shell.requestsOf(DELETE)).toHaveLength(2);
+}
+
+/**
+ * Fails unless {@link deletion}, which the stand-in refuses with `request.origin_not_allowed` of
+ * 403, and would answer with {@link DELETED} after it, ends with that refusal, with none of the
+ * answers that {@link answering} gives asked, and the deletion sent once (SHELL-067, SHELL-082,
+ * SHELL-085).
+ */
+export async function expectNoAnswerAskedOfAnotherCode(): Promise<void> {
+  const shell = shellTakingLines();
+  shell.replies(DELETE, { kind: 'refusal', status: 403, code: 'request.origin_not_allowed' }, DELETED);
+  const asked = answering(true);
+
+  await expect(send(deletion)).rejects.toMatchObject({ code: 'request.origin_not_allowed' });
+  expect(asked).toEqual({ permissions: [], workspaces: [], proofs: 0 });
+  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+}
+
+/**
+ * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, ends with that refusal,
+ * with the deletion sent once, where the window's composition file gave the bridge each answer but
+ * the one to `refusal`, each of which says that what it is asked of went, or that the proof passed
+ * (SHELL-082, SHELL-085).
+ */
+export async function expectTheRefusalWhereNoAnswerToItIsGiven(refusal: AskingRefusal): Promise<void> {
+  const shell = shellTakingLines();
+  shell.replies(DELETE, refusal);
+  const yes = () => Promise.resolve(true);
+  answerWith(
+    refusal.code === DENIED.code
+      ? { reauthentication: yes, notFound: yes }
+      : { reauthentication: yes, permissionDenied: yes },
+  );
+
+  await expect(send(deletion)).rejects.toMatchObject({ kind: 'refusal', code: refusal.code });
+  expect(shell.requestsOf(DELETE)).toHaveLength(1);
 }
 
 /**

@@ -15,7 +15,7 @@ import { testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
 
 /** A command that the window sent. */
-export interface Sent {
+interface Sent {
   /** The command's name, without its area's prefix, `plugin:<area>|`. */
   readonly command: string;
   readonly input: unknown;
@@ -447,7 +447,7 @@ function failure(reply: Exclude<Reply, { kind: 'waits' | 'success' }>): SendFail
 }
 
 /** The window's code, started on a stand-in for the shell, in a page of the test's own. */
-export interface Started {
+interface Started {
   readonly shell: StandInShell;
   /** The page whose uncaught errors are the test's own. */
   readonly page: Window;
