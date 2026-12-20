@@ -352,7 +352,7 @@ export class Reads {
    * are in none, and one of those or `membership.created` came (WORKSPACES-013, WORKSPACES-017).
    */
   private readFramesHeld(): void {
-    const named = this.named.size > 0 ? [...this.named] : [];
+    const named = [...this.named];
     const { changed, joined } = this;
     this.named.clear();
     this.changed = false;

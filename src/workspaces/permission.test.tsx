@@ -28,6 +28,7 @@ import {
   expectNotEndedYet,
   expectTheOpenWorkspaceToBeTheOneThatTheRequestNamesWhateverTheCaseOfTheIdsLetters,
   expectTheRefusalBackAtOnceOnceTheAreaStoppedBeingDrawnAfterAcmeWent,
+  expectTheRefusalBackAtOnceWhileTheFirstReadIsUnderWay,
   expectTheRefusalBackWhereAnotherOpenedBeforeTheReadAfterTheAsk,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheReadAfterTheAsk,
   expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAfterAcmeWent,
@@ -92,6 +93,10 @@ test('workspaces_014_a_refusal_in_another_workspace_than_the_open_one_reads_noth
 
 test('workspaces_014_where_the_area_isnt_drawn_the_refusal_comes_back_and_nothing_is_read', async () => {
   await expectTheRefusalBackWithNothingReadWhereTheAreaIsntDrawn(DENIED);
+});
+
+test('workspaces_014_an_ask_while_the_first_read_of_the_persons_workspaces_is_under_way_comes_back_at_once_and_reads_nothing', async () => {
+  await expectTheRefusalBackAtOnceWhileTheFirstReadIsUnderWay(DENIED);
 });
 
 test('workspaces_014_an_ask_while_a_read_is_under_way_waits_for_the_read_that_begins_after_it', async () => {

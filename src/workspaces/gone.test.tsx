@@ -113,8 +113,10 @@ test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_re
   const refusals: Reply[] = [
     DENIED,
     // TEST-04's exception: the copy documents `request.not_found` for the read with the status 404
-    // alone, and the stand-in gives it with 410, to show that the area reads the status too.
+    // alone, and the stand-in gives it with 410, and gives 404 with another code, to show that the
+    // area reads both.
     { kind: 'refusal', status: 410, code: 'request.not_found', checked: false },
+    { kind: 'refusal', status: 404, code: 'request.permission_denied', checked: false },
   ];
   for (const refusal of refusals) {
     const shell = await acmeReadAgain(refusal);

@@ -19,6 +19,7 @@ import {
   acmeReadAgainUnderWay,
   acmeWent,
   BY_ID,
+  firstReadUnderWay,
   kept,
   LIST,
   MEMBERS,
@@ -383,6 +384,21 @@ export async function expectTheRefusalInAnotherWorkspaceThanTheOpenOneToReadNoth
   shell.replies(MEMBERS, refusal);
 
   const ended = await act(() => members(SIDE_PROJECT.id));
+
+  expect(ended).toEqual(refusedOf(refusal));
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
+}
+
+/**
+ * Fails unless `refusal` of a request of Acme, sent while the first read of the person's workspaces
+ * is under way, where no workspace is open and none went, comes back at once, with no read of a
+ * workspace by its ID (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheRefusalBackAtOnceWhileTheFirstReadIsUnderWay(refusal: AskingRefusal) {
+  const shell = await firstReadUnderWay(workspaceRead(ACME));
+  shell.replies(MEMBERS, refusal);
+
+  const ended = await act(() => members());
 
   expect(ended).toEqual(refusedOf(refusal));
   expect(shell.requestsOf(BY_ID)).toEqual([]);

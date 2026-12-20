@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { opened } from '../../tests/window/start';
 import {
   ACME,
@@ -177,16 +177,24 @@ test('workspaces_013_a_replay_cut_short_while_the_workspace_that_opens_is_read_h
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 });
 
-test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_opens_is_read_reads_nothing_once_it_opened', async () => {
-  const shell = await firstReadUnderWay(workspaceRead(ACME));
+test('workspaces_013_a_frame_that_names_another_workspace_while_the_one_that_opens_is_read_reads_nothing_once_it_opened_nor_once_a_later_read_opens_that_one', async () => {
+  const shell = await firstReadUnderWay(GONE);
 
   await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
   await act(() => shell.frame(opened(false)));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT)));
   await screen.findByText('open: Acme');
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
+
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  await screen.findByText('open: Side Project');
+  await settled();
+
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id)]);
 });
 
 test('workspaces_013_a_frame_that_comes_while_a_read_again_that_fails_is_under_way_has_the_open_workspace_read_again_once_it_has_ended', async () => {
