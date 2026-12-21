@@ -23,6 +23,7 @@ import { removeStandInShell, type StandInShell, shellTakingLines } from '../../t
 import {
   drawHeld,
   expectNoPictureWhereTheBytesDrawNoImage,
+  LARGE_PICTURE_BOUND,
   pictureOf,
   Shows,
   ShowsElsewhere,
@@ -195,7 +196,7 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_t
 
   late.resolve(pictureOfLength(picturePath(2), length));
 
-  await waitFor(() => expect(isHeld(first)).toBe(false));
+  await waitFor(() => expect(isHeld(first)).toBe(false), LARGE_PICTURE_BOUND);
   expect(heldBlobs()).toHaveLength(1);
 });
 

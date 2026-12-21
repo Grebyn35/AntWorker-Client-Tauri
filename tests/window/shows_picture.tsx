@@ -1,7 +1,7 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
 // picture, drawn in the pictures that the window holds, how a test reads what each shows, and waits
-// until one shows a picture, and how a test reads that a part whose picture's bytes draw no image
-// shows none, and that the log says so.
+// until one shows a picture, the bound of a wait for a picture of several MiB, and how a test reads
+// that a part whose picture's bytes draw no image shows none, and that the log says so.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
@@ -29,9 +29,20 @@ export function shownBy(name: string): string {
   return text.slice(name.length + 2);
 }
 
-/** Waits until the part `name` shows a picture, and gives its address ({@link shownBy}). */
+/**
+ * The bound of a wait for the way of a picture of several MiB from the shell's bytes to a part, as
+ * past the 20 MiB that the window keeps: on CI's macOS on Intel's chips, the way of one of 20 MiB and
+ * 1 byte took longer than `waitFor`'s 1 second. It stays below vitest's 5 seconds of a test, so that
+ * a wait that fails prints the page.
+ */
+export const LARGE_PICTURE_BOUND = { timeout: 4_000 };
+
+/**
+ * Waits until the part `name` shows a picture, within {@link LARGE_PICTURE_BOUND}, since its picture
+ * may be of several MiB, and gives its address ({@link shownBy}).
+ */
 export async function pictureOf(name: string): Promise<string> {
-  await waitFor(() => expect(shownBy(name)).not.toBe('none'));
+  await waitFor(() => expect(shownBy(name)).not.toBe('none'), LARGE_PICTURE_BOUND);
   return shownBy(name);
 }
 
