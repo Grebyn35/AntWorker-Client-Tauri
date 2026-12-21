@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   deferred,
   expectAccessible,
@@ -105,6 +105,15 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   expect(shell.inputsOf('version')).toHaveLength(1);
 });
 
+test('navigation_006_a_screen_reader_hears_the_group_s_name_and_not_the_label_theme', async () => {
+  windowFrameShell();
+  draw(windowFrameOf());
+
+  const theme = await menuTheme();
+
+  expect(within(theme).getByText('Theme').closest('[aria-hidden="true"]')).not.toBeNull();
+});
+
 test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
   windowFrameShell();
   showChosen(window, { theme: 'dark', sidebar_folded: false });
@@ -166,6 +175,18 @@ test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async
   draw(windowFrameOf());
 
   await tabTo(accountControl());
+
+  expect(tooltip()).toBeNull();
+});
+
+test('navigation_006_in_the_account_sidebar_the_account_s_control_shows_no_tooltip_where_the_person_folded_the_sidebar', async () => {
+  windowFrameShell();
+  showChosen(window, { theme: 'system', sidebar_folded: true });
+  draw(windowFrameOf());
+  await toAccount();
+
+  await focusByKeyboard(accountControl());
+  await settled();
 
   expect(tooltip()).toBeNull();
 });

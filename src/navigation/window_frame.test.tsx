@@ -360,6 +360,25 @@ test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_w
   expect(entry('Members').getAttribute('aria-current')).toBe('page');
 });
 
+test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_way_back_shows_the_first_page_given_then', async () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
+  await toAccount();
+  redraw(windowFrameOfWorkspace('side', 'Side Project'));
+
+  redraw(
+    windowFrameOf({
+      pages: pagesWith({ workspace: [FILES, MEMBERS] }),
+      workspaceKey: 'side',
+      workspaceName: 'Side Project',
+    }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Back to Side Project' }));
+
+  expect(openTitle()).toBe('Files');
+  expect(entry('Files').getAttribute('aria-current')).toBe('page');
+});
+
 test('navigation_005_a_press_of_account_or_of_back_asks_the_shell_to_keep_no_fold', async () => {
   const shell = windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
@@ -407,6 +426,18 @@ test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_or_an
   expect(openTitle()).toBe('Members');
 });
 
+test('navigation_009_while_the_account_sidebar_holds_no_page_the_column_is_empty', async () => {
+  windowFrameShell();
+  const noPage = <h1>No workspace</h1>;
+  const { redraw } = draw(windowFrameOf({ pages: pagesWith(), noPage }));
+  await toAccount();
+
+  redraw(windowFrameOf({ pages: pagesWith({ account: [] }), noPage }));
+
+  expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBeDefined();
+  expect(screen.getByRole('main').textContent).toBe('');
+});
+
 test('navigation_009_back_shows_the_first_page_with_focus_on_its_entry_or_where_the_sidebar_holds_none_the_page_in_its_place_with_focus_on_the_account_s_control', async () => {
   const noPage = <h1>No workspace</h1>;
   for (const everyWorkspace of [[ALL_WORKSPACES], []]) {
@@ -414,17 +445,20 @@ test('navigation_009_back_shows_the_first_page_with_focus_on_its_entry_or_where_
     const { root } = draw(
       windowFrameOf({ pages: pagesWith({ workspace: [], everyWorkspace }), workspaceName: null, noPage }),
     );
-    await toAccount();
+    // Each press moves focus, the second as the first.
+    for (let pressed = 0; pressed < 2; pressed += 1) {
+      await toAccount();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull();
-    if (everyWorkspace.length === 0) {
-      expect(openTitle()).toBe('No workspace');
-      expect(document.activeElement).toBe(accountControl());
-    } else {
-      expect(openTitle()).toBe('All workspaces');
-      expect(document.activeElement).toBe(entry('All workspaces'));
+      expect(screen.queryByRole('complementary', { name: 'Account sidebar' })).toBeNull();
+      if (everyWorkspace.length === 0) {
+        expect(openTitle()).toBe('No workspace');
+        expect(document.activeElement).toBe(accountControl());
+      } else {
+        expect(openTitle()).toBe('All workspaces');
+        expect(document.activeElement).toBe(entry('All workspaces'));
+      }
     }
     await expectAccessible(root);
     undrawAndRemoveStandInShell();

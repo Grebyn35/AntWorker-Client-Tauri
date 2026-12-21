@@ -122,7 +122,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
             <span className="type-label-strong text-ink">{account.name}</span>
             <span className="type-meta text-ink-2">{account.email}</span>
           </div>
-          <div className="mx-2 border-line border-t" aria-hidden={true} />
+          <div className="mx-2 border-line border-t" />
           {onAccount === undefined ? null : (
             <>
               <Button
@@ -138,7 +138,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
                 <Icons.UserCircle width={15} height={15} />
                 {say.account}
               </Button>
-              <div className="mx-2 border-line border-t" aria-hidden={true} />
+              <div className="mx-2 border-line border-t" />
             </>
           )}
           <fieldset aria-label={say.theme} className="m-0 flex min-w-0 flex-col gap-2 border-0 px-2 py-1.5">
@@ -154,7 +154,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
               className="w-full"
             />
           </fieldset>
-          <div className="mx-2 border-line border-t" aria-hidden={true} />
+          <div className="mx-2 border-line border-t" />
           <Button
             variant="quiet"
             size="sm"
@@ -173,7 +173,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
           )}
           {running === null ? null : (
             <>
-              <div className="mx-2 border-line border-t" aria-hidden={true} />
+              <div className="mx-2 border-line border-t" />
               <p className="type-meta m-0 px-2 py-1.5 text-ink-2 tabular-nums">{say.version(running)}</p>
             </>
           )}

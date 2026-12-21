@@ -1,13 +1,13 @@
 // The system's setting of light or dark in a window test, as the webview gives it to the page: the
-// media query `(prefers-color-scheme: dark)`, whose match a test sets, and whose listeners hear
-// each change (TEST-03). jsdom gives the page no `matchMedia`, so a test that draws the window
-// gives it this one, in which every other query matches nothing: a test of code that reads another
-// query, such as `prefers-reduced-motion`, gives that query here.
+// media query `(prefers-color-scheme: dark)`, whose match a test sets, and whose listeners of the
+// event `change` hear each change (TEST-03). jsdom gives the page no `matchMedia`, so a test that
+// draws the window gives it this one, in which every other query matches nothing: a test of code
+// that reads another query, such as `prefers-reduced-motion`, gives that query here.
 
 /** Whether the system's setting is dark. */
 let dark = false;
 
-/** The listeners of the changes of the query `(prefers-color-scheme: dark)`. */
+/** The listeners of the event `change` of the query `(prefers-color-scheme: dark)`. */
 const listeners = new Set<EventListenerOrEventListenerObject>();
 
 /** The query whose match the stand-in sets. */
@@ -27,13 +27,15 @@ export function giveSystemTheme(page: Window, isDark: boolean): void {
       get matches(): boolean {
         return query === SYSTEM_DARK && dark;
       },
-      addEventListener: (_type: string, listener: EventListenerOrEventListenerObject): void => {
-        if (query === SYSTEM_DARK) {
+      addEventListener: (type: string, listener: EventListenerOrEventListenerObject): void => {
+        if (query === SYSTEM_DARK && type === 'change') {
           listeners.add(listener);
         }
       },
-      removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject): void => {
-        listeners.delete(listener);
+      removeEventListener: (type: string, listener: EventListenerOrEventListenerObject): void => {
+        if (type === 'change') {
+          listeners.delete(listener);
+        }
       },
       addListener: (): void => undefined,
       removeListener: (): void => undefined,

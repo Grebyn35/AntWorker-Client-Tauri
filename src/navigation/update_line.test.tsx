@@ -77,14 +77,15 @@ test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_se
   await expectAccessible(root);
 });
 
-test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line', async () => {
+test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line_which_fades_in', async () => {
   const shell = shellOfTheWindowFrame(null);
   draw(windowFrame());
   await shell.sentTimes('update_status', 1);
+  expect(ofTheLine('update', '.motion-fade-in')).toBeNull();
 
   await shell.send('update_ready', { version: '2.3.4' });
 
-  expect(await restartButton()).toBeDefined();
+  expect((await restartButton()).closest('.motion-fade-in')).not.toBeNull();
   expect(screen.getByText('Update ready')).toBeDefined();
   expect(heardOf('update').textContent).toBe('Version 2.3.4 is ready');
 });
@@ -236,26 +237,48 @@ test('navigation_012_space_on_the_rail_s_button_asks_for_the_restart', async () 
   expect(heardOf('update').textContent).toBe('Restarting to update');
 });
 
-test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_restarting_in_the_window_s_frame_with_no_button', async () => {
-  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  const before = (
-    <Panel>
-      <h1>Can't reach the server</h1>
-    </Panel>
-  );
-  const { redraw } = draw(<HeldUpdate>{before}</HeldUpdate>);
-  await userEvent.click(await restartLink());
-
-  redraw(
+/**
+ * Draws a screen before the app inside the update that the window holds, and gives what draws the
+ * window's frame in its place, inside the same update.
+ */
+function drawBeforeTheApp(): () => void {
+  const { redraw } = draw(
     <HeldUpdate>
-      <WindowFrame {...windowFrameProps()} />
+      <Panel>
+        <h1>Can't reach the server</h1>
+      </Panel>
     </HeldUpdate>,
   );
+  return () =>
+    redraw(
+      <HeldUpdate>
+        <WindowFrame {...windowFrameProps()} />
+      </HeldUpdate>,
+    );
+}
+
+test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_restarting_in_the_window_s_frame_with_no_button', async () => {
+  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
+  const drawWindowFrame = drawBeforeTheApp();
+  await userEvent.click(await restartLink());
+
+  drawWindowFrame();
 
   expect(await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
   expect(heardOf('update').textContent).toBe('Restarting to update');
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+});
+
+test('navigation_013_a_line_drawn_where_no_restart_failed_takes_no_focus', async () => {
+  shellOfTheWindowFrame({ version: '1.5.0' });
+  const drawWindowFrame = drawBeforeTheApp();
+  await restartLink();
+
+  drawWindowFrame();
+
+  await restartButton();
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_whose_button_takes_a_press', async () => {
