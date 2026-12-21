@@ -38,6 +38,7 @@ test('shell_015_an_update_that_is_ready_shows_the_line_and_its_link_under_the_pa
   const heading = screen.getByRole('heading', { name: 'Sign in' });
   await expectLineUnder(heading);
   expect(screen.getByText('A new version is ready.').closest('p')).toBe(link.closest('p'));
+  expect(link.closest('p')?.textContent).toBe('A new version is ready. Restart to update');
   expect(heading.parentElement?.contains(link)).toBe(false);
   await expectAccessible(root);
 });

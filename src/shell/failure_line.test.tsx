@@ -5,6 +5,8 @@ import { expectAccessible, expectRightUnder } from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
   expectFailedCopyOfTheReference,
+  expectTheValueDrawnLastToBeCopied,
+  OTHER_TRACE_ID,
   REFERENCE,
 } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
@@ -16,9 +18,9 @@ afterEach(removeStandInShell);
 /** What a control of a dialog tried, in its words, as `Dlg-12-Failures-and-answers.dc.html`'s line says it. */
 const TITLE = "Couldn't send the invitation";
 
-/** Draws an open dialog that holds the line of `failure` above its buttons, beside the region of the toasts. */
-function shown(failure: LineFailure) {
-  return draw(
+/** An open dialog that holds the line of `failure` above its buttons, beside the region of the toasts. */
+function lineIn(failure: LineFailure) {
+  return (
     <>
       <Modal.Backdrop isOpen>
         <Modal.Container>
@@ -36,8 +38,13 @@ function shown(failure: LineFailure) {
         </Modal.Container>
       </Modal.Backdrop>
       <Toasts />
-    </>,
+    </>
   );
+}
+
+/** Draws {@link lineIn} of `failure`. */
+function shown(failure: LineFailure) {
+  return draw(lineIn(failure));
 }
 
 /** The dialog that holds the line. */
@@ -79,6 +86,16 @@ test('shell_066_a_request_answered_with_another_code_shows_no_line', () => {
 
 test('shell_066_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_seconds', async () => {
   await expectCopyReferenceToCopy(() => shown(REFUSED), dialog);
+});
+
+test('shell_066_a_line_drawn_again_with_another_refusal_copies_that_refusals_trace_id', async () => {
+  await expectTheValueDrawnLastToBeCopied(
+    lineIn,
+    REFUSED,
+    { ...REFUSED, trace_id: OTHER_TRACE_ID },
+    'Copy reference',
+    OTHER_TRACE_ID,
+  );
 });
 
 test('shell_066_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_a_toast_that_says_so', async () => {

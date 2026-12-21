@@ -1,13 +1,12 @@
-import { screen, within } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
+import { expectAccessible, personWithClock } from '../../tests/window/page';
 import {
-  expectAccessible,
-  expectToastToGoOnceClosed,
-  moveClock,
-  personWithClock,
-  toastOf,
-} from '../../tests/window/page';
+  expectFailedCopy,
+  expectPressToCopy,
+  expectTheValueDrawnLastToBeCopied,
+} from '../../tests/window/reference';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import { CopyButton, Toasts } from './index';
 
@@ -19,34 +18,37 @@ const VALUE = 'JBSWY3DPEHPK3PXP';
 /** The title of the toast of a copy of {@link VALUE} that failed, in the words of the button. */
 const FAILED = "Couldn't copy the key";
 
-/** Draws the button that copies {@link VALUE} as `Copy key`, beside the region of the toasts. */
-function shown() {
-  return draw(
+/** The button that copies `value` as `Copy key`, beside the region of the toasts. */
+function button(value: string) {
+  return (
     <>
-      <CopyButton value={VALUE} failedTitle={FAILED} size="sm">
+      <CopyButton value={value} failedTitle={FAILED} size="sm">
         Copy key
       </CopyButton>
       <Toasts />
-    </>,
+    </>
   );
 }
 
+/** Draws {@link button} of {@link VALUE}. */
+function shown() {
+  return draw(button(VALUE));
+}
+
 test('shell_068_a_press_copies_the_value_and_the_button_says_copied_for_2_seconds', async () => {
-  const shell = shellTakingLines();
-  shell.answer('copy', () => null);
-  const person = personWithClock();
-  const { root } = shown();
+  // The element that the button is drawn in, once the helper has drawn it, before it reads the button.
+  let root = document.body;
 
-  await person.click(screen.getByRole('button', { name: 'Copy key' }));
+  const shell = await expectPressToCopy(
+    () => {
+      root = shown().root;
+    },
+    () => root,
+    'Copy key',
+    VALUE,
+  );
 
-  expect(shell.inputsOf('copy')).toEqual([{ text: VALUE }]);
   expect(shell.inputsOf('copy_secret')).toEqual([]);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  await expectAccessible(root);
-  moveClock(1_999);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  moveClock(1);
-  expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
 });
 
 test('shell_068_a_button_of_a_secret_asks_the_shell_to_copy_it_as_a_secret', async () => {
@@ -69,16 +71,9 @@ test('shell_068_a_button_of_a_secret_asks_the_shell_to_copy_it_as_a_secret', asy
 });
 
 test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toast_of_its_title', async () => {
-  const shell = shellTakingLines();
-  shell.refuse('plugin:shell|copy');
-  const person = personWithClock();
-  shown();
+  await expectFailedCopy(shown, () => document.body, 'Copy key', FAILED);
+});
 
-  await person.click(screen.getByRole('button', { name: 'Copy key' }));
-  moveClock(60_000);
-
-  expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
-  expect(within(toastOf(FAILED)).getByText('Nothing was changed. Try again.')).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
-  await expectToastToGoOnceClosed(person, FAILED);
+test('shell_068_a_button_drawn_again_with_another_value_copies_that_value', async () => {
+  await expectTheValueDrawnLastToBeCopied(button, VALUE, 'KRSXG5DSNFXGOZLS', 'Copy key', 'KRSXG5DSNFXGOZLS');
 });

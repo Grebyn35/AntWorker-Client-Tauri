@@ -127,6 +127,24 @@ test('shell_089_a_part_whose_path_changes_shows_no_picture_until_the_new_paths_i
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: WORKSPACE_PICTURE_PATH }]);
 });
 
+test('shell_089_a_part_whose_path_changed_keeps_the_new_paths_picture_once_the_old_paths_bytes_come', async () => {
+  const shell = shellTakingLines();
+  const late = deferred<ArrayBuffer>();
+  shell.answer('picture', (input) =>
+    (input as { path: string }).path === AVATAR_PATH ? late.promise : pictureBytes('Acme'),
+  );
+  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await settled();
+  redraw(<Shows name="first" path={WORKSPACE_PICTURE_PATH} />);
+  const shown = await pictureOf('first');
+
+  late.resolve(pictureBytes('Olivia'));
+  await waitFor(() => expect(heldBlobs()).toHaveLength(2));
+  await settled();
+
+  expect(shownBy('first')).toBe(shown);
+});
+
 test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_shows_as_it_is_drawn_with_no_read_again', async () => {
   const shell = shellTakingLines();
   const answer = deferred<ArrayBuffer>();
@@ -179,6 +197,29 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_t
 
   await waitFor(() => expect(isHeld(first)).toBe(false));
   expect(heldBlobs()).toHaveLength(1);
+});
+
+test('shell_089_bytes_that_come_after_no_part_shows_their_picture_are_kept_where_the_bound_dropped_another_while_they_were_read', async () => {
+  const shell = shellTakingLines();
+  const late = deferred<ArrayBuffer>();
+  shell.answer('picture', (input) => {
+    const { path } = input as { path: string };
+    return path === AVATAR_PATH ? late.promise : pictureOfLength(path, KEPT + 1);
+  });
+  const { redraw, redrawAndRead } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await settled();
+  redraw(<Shows name="large" path={WORKSPACE_PICTURE_PATH} />);
+  const large = await pictureOf('large');
+  redraw(<p>Nothing</p>);
+  await settled();
+  expect(isHeld(large)).toBe(false);
+
+  late.resolve(pictureBytes('Olivia'));
+  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
+
+  expect(shown).toBe(heldBlobs()[0]);
+  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: WORKSPACE_PICTURE_PATH }]);
 });
 
 test('shell_089_a_picture_whose_read_failed_is_asked_for_again_once_a_part_shows_it_after_none_did', async () => {

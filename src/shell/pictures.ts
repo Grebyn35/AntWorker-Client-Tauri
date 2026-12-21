@@ -169,7 +169,8 @@ class Pictures {
 
   /**
    * The address in the page of `bytes`, of a `Blob` that names no media type, once an image of the
-   * page has drawn them, or `null` where they drew none, which the log then says.
+   * page has drawn them, or `null` where they drew none, which the log then says, and the page then
+   * holds no address of them.
    */
   private async drawn(bytes: ArrayBuffer): Promise<string | null> {
     const address = URL.createObjectURL(new Blob([bytes]));

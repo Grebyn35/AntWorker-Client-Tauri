@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
 import { expectAccessible, expectRightBeside, moveClock, personWithClock } from '../../tests/window/page';
-import { expectCopyReferenceToCopy, REFERENCE } from '../../tests/window/reference';
+import {
+  expectCopyReferenceToCopy,
+  expectTheValueDrawnLastToBeCopied,
+  OTHER_TRACE_ID,
+  REFERENCE,
+} from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
 import { FailureNote, type SendFailure, Toasts } from './index';
 
@@ -13,16 +18,21 @@ afterEach(removeStandInShell);
 const TITLE = "Couldn't load the members";
 
 /**
- * Draws the note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so,
- * beside the region of the toasts.
+ * The note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so, beside
+ * the region of the toasts.
  */
-function shown(failure: SendFailure, tryAgain = () => undefined, waits = false) {
-  return draw(
+function note(failure: SendFailure, tryAgain = () => undefined, waits = false) {
+  return (
     <>
       <FailureNote title={TITLE} failure={failure} onTryAgain={tryAgain} isDisabled={waits} />
       <Toasts />
-    </>,
+    </>
   );
+}
+
+/** Draws {@link note} of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so. */
+function shown(failure: SendFailure, tryAgain = () => undefined, waits = false) {
+  return draw(note(failure, tryAgain, waits));
 }
 
 /** The note's title and line, which a screen reader hears as an alert. */
@@ -49,6 +59,16 @@ test('shell_069_copy_reference_copies_the_whole_trace_id_and_says_copied_for_2_s
       note = shown(REFUSED).root;
     },
     () => note,
+  );
+});
+
+test('shell_069_a_note_drawn_again_with_another_refusal_copies_that_refusals_trace_id', async () => {
+  await expectTheValueDrawnLastToBeCopied(
+    note,
+    REFUSED,
+    { ...REFUSED, trace_id: OTHER_TRACE_ID },
+    'Copy reference',
+    OTHER_TRACE_ID,
   );
 });
 
@@ -88,6 +108,32 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
   expect(tryAgain().hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
+});
+
+test('shell_069_a_note_drawn_again_with_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_again_waits', () => {
+  personWithClock();
+  vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
+  const { redraw } = shown(REFUSED);
+
+  redraw(note({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 }));
+
+  expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 12 minutes.`);
+  expect(tryAgain().hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
+});
+
+test('shell_069_the_notes_line_sets_a_timer_only_while_try_again_waits', () => {
+  personWithClock();
+  vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
+  const { redraw } = shown({ ...REFUSED, status: 429, code: 'request.rate_limited' });
+  expect(vi.getTimerCount()).toBe(0);
+
+  redraw(note({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 60 }));
+  expect(vi.getTimerCount()).toBe(1);
+  moveClock(60_000);
+
+  expect(tryAgain().hasAttribute('disabled')).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests_that_doesnt_shows_the_refusal_s_line_and_try_again_waits_not', () => {

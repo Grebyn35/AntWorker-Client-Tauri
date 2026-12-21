@@ -1,5 +1,5 @@
-import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell, startOnStandIn } from '../../tests/window/shell';
+import { afterEach, expect, test, vi } from 'vitest';
+import { removeStandInShell, shellTakingLines, startOnStandIn } from '../../tests/window/shell';
 import { start } from './index';
 import { write } from './logger';
 
@@ -96,4 +96,15 @@ test('shell_009_the_windows_logger_keeps_a_value_of_256_characters_whole', async
   expect(shell.inputsOf('log')[1]).toEqual({
     line: { level: 'info', event: 'window.long', values: { text: 'x'.repeat(256) } },
   });
+});
+
+test('shell_009_a_line_that_the_shell_refuses_is_said_on_the_webviews_console_by_its_event_alone', async () => {
+  const shell = shellTakingLines();
+  shell.refuse('plugin:shell|log');
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  write('info', 'window.refused', { text: 'what a person typed' });
+
+  await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(1));
+  expect(said).toHaveBeenCalledWith('the log took no line for window.refused');
 });

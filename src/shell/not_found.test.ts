@@ -59,8 +59,9 @@ test('shell_085_a_refusal_of_not_found_that_the_copy_doesnt_document_for_the_ope
 
 test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_workspace_asks_no_answer', async () => {
   // TEST-04's exception: the copy documents `request.not_found` of no operation whose path names
-  // no workspace, and the test gives it as the refusal of the read of the person's account, to show
-  // that the bridge asks for no answer to a refusal of an operation whose path names none.
+  // no workspace, so the test gives it as a refusal of the read of the person's account that the
+  // copy doesn't document, which the bridge answers as it answers each such refusal: it asks for no
+  // answer. No answer of the copy reaches the bridge's check of the path.
   const shell = shellTakingLines();
   shell.replies('GET /v1/users/me', { ...GONE, checked: false });
   const asked = answering(true);

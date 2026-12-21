@@ -19,6 +19,7 @@ import {
   Shows,
   shownBy,
 } from '../../tests/window/shows_picture';
+import { HeldPictures } from './pictures';
 
 afterEach(removeStandInShell);
 
@@ -156,6 +157,20 @@ test('shell_088_an_ask_that_waited_takes_the_place_of_the_one_that_ended_and_six
   expect(shell.inputsOf('picture')[8]).toEqual({ path: picturePath(9) });
 });
 
+test('shell_091_an_ask_that_waited_for_its_place_as_what_holds_the_pictures_went_is_never_sent', async () => {
+  const shell = shellTakingLines();
+  const answers = answersHeld(shell);
+  const { redraw } = draw(<HeldPictures>{partsUpTo(7)}</HeldPictures>);
+  await settled();
+  expect(shell.inputsOf('picture')).toHaveLength(6);
+
+  redraw(<p>Nothing</p>);
+  answers.get(picturePath(1))?.resolve(pictureBytes('1'));
+  await settled();
+
+  expect(shell.inputsOf('picture')).toHaveLength(6);
+});
+
 test('shell_088_a_part_shows_no_picture_where_the_shell_gives_a_failure_and_the_log_gets_no_line_of_it', async () => {
   for (const failure of [REFUSED, { kind: 'no_answer' }, { kind: 'undocumented' }]) {
     const shell = shellTakingLines();
@@ -186,4 +201,10 @@ test('shell_088_a_part_shows_no_picture_where_the_shell_refuses_the_path_and_the
 
 test('shell_088_a_part_shows_no_picture_where_its_bytes_draw_no_image_and_the_log_says_so', async () => {
   await expectNoPictureWhereTheBytesDrawNoImage(shellTakingLines());
+});
+
+test('shell_088_bytes_that_draw_no_image_leave_no_address_held', async () => {
+  await expectNoPictureWhereTheBytesDrawNoImage(shellTakingLines());
+
+  expect(heldBlobs()).toEqual([]);
 });
