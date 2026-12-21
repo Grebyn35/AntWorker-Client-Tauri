@@ -284,7 +284,10 @@ export function expectWorking(button: HTMLElement, working: boolean): void {
 
 /**
  * Gives `control` keyboard focus, as a person who walks the page with Tab does: focuses it, presses
- * Tab and then Shift+Tab, and fails unless `control` then has focus.
+ * Tab and then Shift+Tab, and fails unless `control` then has focus. A popover that closed before
+ * gives focus back to its control in a later animation frame ({@link focusComesBackTo}), which the
+ * test waits for first: where that frame comes between the two presses, after a Tab that left focus
+ * on the page's body, it gives focus to the popover's control, which Shift+Tab then leaves.
  */
 export async function focusByKeyboard(control: HTMLElement): Promise<void> {
   control.focus();

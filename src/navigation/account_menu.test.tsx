@@ -184,6 +184,7 @@ test('navigation_006_in_the_account_sidebar_the_account_s_control_shows_no_toolt
   showChosen(window, { theme: 'system', sidebar_folded: true });
   draw(windowFrameOf());
   await toAccount();
+  await focusComesBackTo(accountControl);
 
   await focusByKeyboard(accountControl());
   await settled();
