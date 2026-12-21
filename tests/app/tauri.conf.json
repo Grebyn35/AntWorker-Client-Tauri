@@ -2,10 +2,10 @@
   "identifier": "com.antworker.client.test",
   "plugins": {
     "shell": {
-      "api": "http://127.0.0.1:47616"
+      "api": "http://127.0.0.1:7616"
     },
     "updater": {
-      "endpoints": ["http://127.0.0.1:47615/latest.json"],
+      "endpoints": ["http://127.0.0.1:7615/latest.json"],
       "dangerousInsecureTransportProtocol": true
     }
   }
