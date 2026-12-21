@@ -14,7 +14,8 @@ export interface PasswordFieldProps {
   readonly isDisabled: boolean;
   /** The line under the field of what the API refused of it, or `null`, where it refused nothing. */
   readonly error: string | null;
-  readonly autoFocus?: boolean;
+  /** Whether the field takes focus as it is first drawn. */
+  readonly autoFocus: boolean;
   /** The input that the field takes the password in, which a screen moves focus to. */
   readonly inputRef?: Ref<HTMLInputElement>;
 }
@@ -41,7 +42,7 @@ export function PasswordField({
       isDisabled={isDisabled}
       isInvalid={error !== null}
       validationBehavior="aria"
-      autoFocus={autoFocus ?? false}
+      autoFocus={autoFocus}
     >
       <Label>{say.password}</Label>
       <InputGroup>

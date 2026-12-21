@@ -21,6 +21,8 @@ import {
   created,
   EMAIL,
   emailField,
+  fieldErrors,
+  fieldErrorsOfAnotherCode,
   NOTHING_CHANGED,
   PASSWORD,
   passwordField,
@@ -152,9 +154,7 @@ test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wai
 
   await signInAs(userEvent);
   const working = screen.getByRole('button', { name: 'Signing in' });
-  await userEvent.click(working);
-  expect(document.activeElement).toBe(working);
-  await userEvent.keyboard('{Enter}');
+  await expectNoPressTaken(userEvent.setup(), working, () => shell.requestsOf('POST /v1/sessions').length, 1);
 
   expect(working.getAttribute('aria-disabled')).toBe('true');
   expect(emailField().disabled).toBe(true);
@@ -217,12 +217,6 @@ const UNDER = {
 
 /** A field of the form, by its pointer. */
 type Field = keyof typeof UNDER;
-
-/** A refusal of `request.invalid_fields` whose field errors name `fields`, with codes that the screen doesn't read. */
-const fieldErrors = (...fields: string[]) =>
-  refusal(400, 'request.invalid_fields', {
-    errors: fields.map((field) => ({ field, code: field === '/email' ? 'invalid_format' : 'too_short' })),
-  });
 
 test('sign_in_005_each_field_that_the_api_refused_says_so_beside_it_the_password_is_emptied_and_focus_goes_to_the_first', async () => {
   const { shell, root } = await signInShown();
@@ -322,12 +316,14 @@ test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_it
   expectPressedAgain(PASSWORD);
 });
 
-test('sign_in_007_too_many_tries_with_no_time_and_fields_that_the_form_doesnt_hold_show_the_toast', async () => {
+test('sign_in_007_too_many_tries_with_no_time_fields_that_the_form_doesnt_hold_and_field_errors_of_another_code_show_the_toast', async () => {
   const { shell, root } = await signInShown();
   shell.replies(
     'POST /v1/sessions',
     refusal(429, 'request.rate_limited'),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/device_name', code: 'too_long' }] }),
+    fieldErrors('/device_name'),
+    // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
+    fieldErrorsOfAnotherCode('/email', '/password'),
   );
 
   await signInAs(userEvent);
@@ -335,10 +331,12 @@ test('sign_in_007_too_many_tries_with_no_time_and_fields_that_the_form_doesnt_ho
   expect(within(root).queryByRole('status')).toBeNull();
   expectPressedAgain(PASSWORD);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  expect(within(screen.getByRole('region')).getAllByText("Couldn't sign in")).toHaveLength(2);
-  expect(emailField().getAttribute('aria-invalid')).toBeNull();
-  expect(passwordField().getAttribute('aria-invalid')).toBeNull();
+  for (const count of [2, 3]) {
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(within(screen.getByRole('region')).getAllByText("Couldn't sign in")).toHaveLength(count);
+    expect(emailField().getAttribute('aria-invalid')).toBeNull();
+    expect(passwordField().getAttribute('aria-invalid')).toBeNull();
+  }
 });
 
 test('sign_in_007_a_sign_in_that_got_no_answer_shows_the_toast_that_says_there_is_no_connection', async () => {

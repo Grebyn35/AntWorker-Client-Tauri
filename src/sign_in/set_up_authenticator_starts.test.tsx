@@ -14,7 +14,7 @@ import {
   personWithClock,
   toastOf,
 } from '../../tests/window/page';
-import { cancelButton, dialogShown, PROOF } from '../../tests/window/proof';
+import { cancelButton, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
 import {
   expectBarsInPlace,
   expectNoteInPlace,
@@ -39,6 +39,7 @@ import {
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { expectSignOutFails, expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
+import { owingTheSetup } from '../../tests/window/start';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -174,6 +175,21 @@ test('sign_in_043_no_answer_and_an_answered_failure_of_the_start_show_the_note_w
     expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_043_a_start_refused_for_a_fresh_proof_again_once_the_proof_passed_shows_the_note', async () => {
+  // The start that Confirm it's you's proof sent again is refused as the first was (SHELL-067).
+  const { shell } = await setupShown([PROOF, PROOF]);
+  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  await dialogShown();
+
+  await proveWith();
+
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    `${COULDNT_START}Try again. If it keeps failing, quote reference ${REFERENCE}.`,
+  );
+  expect(screen.queryByText(GAVE_UP)).toBeNull();
+  expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
 });
 
 test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {

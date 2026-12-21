@@ -173,6 +173,12 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_list_of_the_codes_gives_n
   }
 });
 
+test('sign_in_046_a_copy_and_a_cut_of_the_list_of_the_codes_that_an_element_stops_on_their_way_are_canceled', async () => {
+  await codesShown();
+
+  expect(copyAndCut(rangeOf(screen.getByRole('list'), 'whole'), true)).toEqual({ copy: true, cut: true });
+});
+
 test('sign_in_046_a_selection_of_the_list_of_the_codes_gives_no_copy_and_no_cut_from_the_drawing_that_shows_it', async () => {
   const { shell } = await turnOnSent({ kind: 'waits' }, OWING_THEN_SIGNED_IN);
 

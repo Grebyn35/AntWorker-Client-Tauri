@@ -101,7 +101,7 @@ test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_end
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
 });
 
-test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the_button_takes_a_press', async () => {
+test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the_button_takes_a_press_with_no_toast', async () => {
   const { shell } = await termsLineShown([termsRead()], [owingTheTerms]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
 
@@ -110,6 +110,7 @@ test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the
 
   await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
   expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_button_takes_a_press', async () => {

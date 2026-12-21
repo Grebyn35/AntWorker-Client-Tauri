@@ -5,7 +5,13 @@ import { afterEach, expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectRightUnder, tabTo, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectNoPressTaken,
+  expectRightUnder,
+  tabTo,
+  tooltip,
+} from '../../tests/window/page';
 import {
   APP_LINE,
   cancelButton,
@@ -95,6 +101,12 @@ async function reopenedWithTheProofUnderWay() {
 /** Whether each of `outcomes` has ended. */
 const allEnded = (outcomes: Outcome[]): boolean => outcomes.every((outcome) => outcome.ended);
 
+/** Fails unless the dialog holds no field of a code, and no link between them. */
+function expectNoCodeField(): void {
+  expect(within(dialog()).queryByRole('textbox')).toBeNull();
+  expect(within(dialog()).queryByRole('link')).toBeNull();
+}
+
 test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with_its_line_its_field_and_its_buttons_and_focus_on_the_password', async () => {
   const { outcome } = await proofAsked([{ kind: 'waits' }]);
 
@@ -102,6 +114,7 @@ test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with
   expect(within(shown).getByRole('heading', { name: "Confirm it's you" })).toBeDefined();
   expect(within(shown).getByText(LINE)).toBeDefined();
   expect(passwordOf().type).toBe('password');
+  expectNoCodeField();
   expect(within(shown).getByRole('button', { name: 'Show password' })).toBeDefined();
   expect(cancelButton()).toBeDefined();
   expect(continueButton()).toBeDefined();
@@ -140,6 +153,7 @@ test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_open
   await reopenedWithTheProofUnderWay();
 
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+  expectNoCodeField();
   expect(passwordOf().disabled).toBe(false);
   expect(continueButton().getAttribute('aria-disabled')).not.toBe('true');
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
@@ -190,9 +204,7 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     }
 
     await userEvent.type(field(), `${typed}{Enter}`);
-    await userEvent.click(continueButton());
-    expect(document.activeElement).toBe(continueButton());
-    await userEvent.keyboard('{Enter}');
+    await expectNoPressTaken(userEvent.setup(), continueButton(), () => shell.requestsOf(PROVE).length, 2);
     await userEvent.keyboard('{Escape}');
 
     expect(dialog()).toBeDefined();

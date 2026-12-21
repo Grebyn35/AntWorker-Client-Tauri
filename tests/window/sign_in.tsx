@@ -104,6 +104,26 @@ export const refusal = (status: number, code: string, more: Partial<Refusal> = {
   ...more,
 });
 
+/** The field errors that name `fields`, in their order, each with a code that no screen reads. */
+const errorsOf = (fields: readonly string[]) => fields.map((field) => ({ field, code: 'invalid_format' }));
+
+/** A refusal of `request.invalid_fields` whose field errors name `fields` ({@link errorsOf}). */
+export const fieldErrors = (...fields: string[]): Refusal =>
+  refusal(400, 'request.invalid_fields', { errors: errorsOf(fields) });
+
+/**
+ * A refusal of `request.rate_limited` with no `Retry-After`, whose field errors name `fields`
+ * ({@link errorsOf}), which the copy doesn't document, as its `Problem` holds field errors
+ * "present only for a validation failure": a test gives it, as TEST-04's exception allows, to show
+ * that a screen reads the field errors of `request.invalid_fields` alone, and shows this refusal as
+ * one of its own code.
+ */
+export const fieldErrorsOfAnotherCode = (...fields: string[]): Refusal => ({
+  ...refusal(429, 'request.rate_limited'),
+  errors: errorsOf(fields),
+  checked: false,
+});
+
 /**
  * A refusal of 503 of `request.unavailable`, a code other than `request.rate_limited`, which holds
  * a `Retry-After` of 720 seconds, as a test of a button's wait gives it: the stand-in checks that

@@ -23,6 +23,8 @@ import {
   emailField,
   expectSixBoxes,
   expectWrongCode,
+  fieldErrors,
+  fieldErrorsOfAnotherCode,
   NOTHING_CHANGED,
   passwordField,
   RECOVERY,
@@ -144,9 +146,12 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   await userEvent.keyboard(CODE);
   const verify = verifyButton();
   await userEvent.click(verify);
-  await userEvent.click(verify);
-  expect(document.activeElement).toBe(verify);
-  await userEvent.keyboard('{Enter}');
+  await expectNoPressTaken(
+    userEvent.setup(),
+    verify,
+    () => shell.requestsOf('POST /v1/sessions/second-factor').length,
+    1,
+  );
 
   expect(verify.getAttribute('aria-disabled')).toBe('true');
   expect(codeBoxes().disabled).toBe(true);
@@ -160,9 +165,12 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
 
   await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
-  await userEvent.click(verifyButton());
-  expect(document.activeElement).toBe(verifyButton());
-  await userEvent.keyboard('{Enter}');
+  await expectNoPressTaken(
+    userEvent.setup(),
+    verifyButton(),
+    () => shell.requestsOf('POST /v1/sessions/second-factor').length,
+    1,
+  );
 
   expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
   expect(recoveryField().disabled).toBe(true);
@@ -206,16 +214,33 @@ test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
 });
 
+test('sign_in_012_the_field_of_a_code_shows_unmarked_with_no_line_until_the_api_refuses_a_code', async () => {
+  await twoStepShown(userEvent);
+
+  for (const [field, link] of [
+    [codeBoxes, 'Use a recovery code'],
+    [recoveryField, 'Use the authenticator app'],
+    [codeBoxes, null],
+  ] as const) {
+    expect(field().getAttribute('aria-invalid')).not.toBe('true');
+    expect(screen.queryByRole('alert')).toBeNull();
+    if (link !== null) {
+      await userEvent.click(screen.getByRole('link', { name: link }));
+    }
+  }
+});
+
 test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_takes_the_next', async () => {
   const { shell, root } = await twoStepShown(userEvent);
   shell.replies(
     'POST /v1/sessions/second-factor',
     refusal(401, 'auth.invalid_second_factor'),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'invalid_format' }] }),
+    fieldErrors('/code'),
+    fieldErrors('/challenge', '/code'),
     { kind: 'waits' },
   );
 
-  for (const _ of [1, 2]) {
+  for (const _ of [1, 2, 3]) {
     await expectWrongCode(codeBoxes, WRONG_CODE);
   }
   await expectAccessible(root);
@@ -224,7 +249,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   expect(screen.queryByRole('alert')).toBeNull();
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
   const bodies = shell.requestsOf('POST /v1/sessions/second-factor').map((request) => request);
-  expect(bodies).toHaveLength(3);
+  expect(bodies).toHaveLength(4);
   expect(new Set(bodies.map((request) => JSON.stringify(request)))).toEqual(
     new Set([
       JSON.stringify({
@@ -240,7 +265,7 @@ test('sign_in_012_a_wrong_recovery_code_says_so_under_its_field', async () => {
   shell.replies(
     'POST /v1/sessions/second-factor',
     refusal(401, 'auth.invalid_second_factor'),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/recovery_code', code: 'invalid_format' }] }),
+    fieldErrors('/recovery_code'),
   );
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
 
@@ -297,7 +322,9 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
   shell.replies(
     'POST /v1/sessions/second-factor',
     INTERNAL_ERROR,
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/challenge', code: 'too_long' }] }),
+    fieldErrors('/challenge'),
+    // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
+    fieldErrorsOfAnotherCode('/code'),
     { kind: 'no_answer' },
   );
 
@@ -306,10 +333,12 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);
 
-  await userEvent.click(verifyButton());
-  expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(2);
-  expect(screen.queryByText(/That code is not right/)).toBeNull();
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
+  for (const count of [2, 3]) {
+    await userEvent.click(verifyButton());
+    expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
+    expect(screen.queryByText(/That code is not right/)).toBeNull();
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
+  }
 
   await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
@@ -318,11 +347,7 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
 
 test('sign_in_013_a_field_error_of_the_code_that_doesnt_show_shows_the_toast_and_the_field_keeps_what_was_typed', async () => {
   const { shell } = await twoStepShown(userEvent);
-  shell.replies(
-    'POST /v1/sessions/second-factor',
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/recovery_code', code: 'invalid_format' }] }),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'invalid_format' }] }),
-  );
+  shell.replies('POST /v1/sessions/second-factor', fieldErrors('/recovery_code'), fieldErrors('/code'));
 
   await typeAndPress(codeBoxes(), CODE, verifyButton);
   const region = await screen.findByRole('region');

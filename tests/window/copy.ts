@@ -22,9 +22,10 @@ export interface Canceled {
 
 /**
  * Has the document's selection hold `selected` alone, fires a copy and then a cut at the element
- * where `selected` starts, and empties the selection. Gives whether each was canceled.
+ * where `selected` starts, and empties the selection. Gives whether each was canceled. Where
+ * `stopped` holds, that element stops the propagation of each, as a handler of the page's may.
  */
-export function copyAndCut(selected: Range): Canceled {
+export function copyAndCut(selected: Range, stopped = false): Canceled {
   const selection = document.getSelection();
   if (selection === null) {
     throw new Error('the document has a selection');
@@ -36,7 +37,14 @@ export function copyAndCut(selected: Range): Canceled {
   if (at === null) {
     throw new Error('a selection of the page starts in an element');
   }
+  const stop = (event: Event): void => event.stopPropagation();
+  if (stopped) {
+    at.addEventListener('copy', stop);
+    at.addEventListener('cut', stop);
+  }
   const canceled = copyAndCutAt(at);
+  at.removeEventListener('copy', stop);
+  at.removeEventListener('cut', stop);
   selection.removeAllRanges();
   return canceled;
 }

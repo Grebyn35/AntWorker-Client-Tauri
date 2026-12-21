@@ -9,6 +9,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWorking,
   moveClock,
   personWithClock,
   toastOf,
@@ -17,6 +18,8 @@ import {
   CODE,
   expectSixBoxes,
   expectWrongCode,
+  fieldErrors,
+  fieldErrorsOfAnotherCode,
   NOTHING_CHANGED,
   refusal,
   SIGN_OUT,
@@ -104,9 +107,7 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
 
   await userEvent.keyboard(CODE);
   await userEvent.click(verifyButton());
-  await userEvent.click(verifyButton());
-  expect(document.activeElement).toBe(verifyButton());
-  await userEvent.keyboard('{Enter}');
+  await expectNoPressTaken(userEvent.setup(), verifyButton(), () => shell.requestsOf(CONFIRM).length, 1);
   await userEvent.click(sendButton());
   await userEvent.click(signOutLink());
 
@@ -118,6 +119,16 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
+});
+
+test('sign_in_016_where_the_session_that_the_confirmation_answered_still_owes_the_proof_verify_takes_a_press_again', async () => {
+  const { shell } = await verifyShown();
+  shell.replies(CONFIRM, { kind: 'success', status: 200, body: owingTheProof.session }, { kind: 'waits' });
+
+  await userEvent.keyboard(`${CODE}{Enter}`);
+
+  await waitFor(() => expectWorking(verifyButton(), false));
+  expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeDefined();
 });
 
 test('sign_in_016_the_session_that_the_confirmation_answered_is_the_one_that_the_window_holds', async () => {
@@ -136,10 +147,11 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
   shell.replies(
     CONFIRM,
     refusal(422, 'auth.wrong_code'),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'invalid_format' }] }),
+    fieldErrors('/code'),
+    fieldErrors('/other', '/code'),
   );
 
-  for (const _ of [1, 2]) {
+  for (const _ of [1, 2, 3]) {
     await expectWrongCode(codeBoxes, WRONG);
   }
   await expectAccessible(root);
@@ -205,6 +217,8 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
       'Use the newest email. Earlier codes no longer work.',
     ),
   ).toBeDefined();
+  expectWorking(sendButton(), false);
+  expect(verifyButton().hasAttribute('disabled')).toBe(false);
   await expectAccessible(root);
   moveClock(5_000);
   expect(screen.queryByText('A new code is on its way')).toBeNull();
@@ -321,8 +335,10 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
   shell.replies(
     CONFIRM,
     INTERNAL_ERROR,
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/other', code: 'unknown' }] }),
+    fieldErrors('/other'),
     refusal(429, 'request.rate_limited'),
+    // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
+    fieldErrorsOfAnotherCode('/code'),
     { kind: 'answered', code: 'request.feature_disabled' },
     { kind: 'no_answer' },
   );
@@ -330,7 +346,7 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
   await userEvent.keyboard(`${CODE}{Enter}`);
   const region = await screen.findByRole('region');
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
-  for (const count of [2, 3, 4]) {
+  for (const count of [2, 3, 4, 5]) {
     await userEvent.click(verifyButton());
     expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
   }

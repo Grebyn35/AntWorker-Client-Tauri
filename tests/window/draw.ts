@@ -149,6 +149,16 @@ function letDecodesGo(): void {
   }
 }
 
+// The window's forms send nothing by their own submission, the default action of the event `submit`
+// (`sign_in`'s spec, A form's sending): each event `submit` that reaches the page's window with that
+// action not prevented is counted, and the test's end fails where one did.
+let formsSubmitted = 0;
+window.addEventListener('submit', (event) => {
+  if (!event.defaultPrevented) {
+    formsSubmitted += 1;
+  }
+});
+
 let drawn: Root | null = null;
 
 afterEach(endTheTest);
@@ -169,7 +179,9 @@ interface LeavingToasts {
  * that it showed, and a hold of their time, and then the real clock is back. A commit that React
  * made outside `act`, as for an event that no action of the test sent, queues in React's own
  * scheduler a flush of its effects, which reads the page's `window` first: the turn of the event
- * loop in which that scheduler runs comes before the test ends, while the page is there.
+ * loop in which that scheduler runs comes before the test ends, while the page is there. It fails
+ * where an event `submit` of a form reached the page's window with its default action not
+ * prevented, since the test before it ended.
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
@@ -194,6 +206,9 @@ export async function endTheTest(): Promise<void> {
   });
   vi.useRealTimers();
   expect(toast.getQueue().visibleToasts).toEqual([]);
+  const submitted = formsSubmitted;
+  formsSubmitted = 0;
+  expect(submitted, 'forms submitted by their own default action').toBe(0);
   await new Promise((turned) => setImmediate(turned));
 }
 

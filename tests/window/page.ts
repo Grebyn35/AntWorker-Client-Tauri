@@ -28,7 +28,7 @@
 // a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does, or
 // gives the real clock back before it ends, as the tests of the person of `personWithTimers` do.
 
-import { screen, waitFor, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { act } from 'react';
@@ -245,8 +245,11 @@ export async function tabTo(control: HTMLElement): Promise<void> {
 /**
  * Has `person` press `button`, which waits, with the pointer, and then with Enter: on `button`,
  * where it held focus as it turned disabled, and otherwise where focus is once the test has given
- * `button` focus, which fails where `button` takes it. Fails unless what `sent` reads after each
- * press, such as the requests that the stand-in for the shell took, equals `unchanged`.
+ * `button` focus, which fails where `button` takes it. Where `button` stands in a form, and its type
+ * is `submit`, or it works, as React Aria gives a button that works the type `button` (its
+ * `data-pending`), the form's event `submit` comes last, which the screen's handler of the form's
+ * sending takes whatever the button says. Fails unless what `sent` reads after each press, and
+ * after that event, such as the requests that the stand-in for the shell took, equals `unchanged`.
  */
 export async function expectNoPressTaken(
   person: ReturnType<typeof userEvent.setup>,
@@ -263,6 +266,11 @@ export async function expectNoPressTaken(
   }
   await person.keyboard('{Enter}');
   expect(sent()).toEqual(unchanged);
+  const form = button instanceof HTMLButtonElement ? button.form : null;
+  if (form !== null && (button.getAttribute('type') === 'submit' || button.dataset.pending === 'true')) {
+    fireEvent.submit(form);
+    expect(sent()).toEqual(unchanged);
+  }
 }
 
 /**

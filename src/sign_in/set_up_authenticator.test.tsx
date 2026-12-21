@@ -21,6 +21,8 @@ import {
   expectBarsWhileTheFirstRequestWaits,
   expectSixBoxes,
   expectStartAgainInPlace,
+  fieldErrors,
+  fieldErrorsOfAnotherCode,
   NOTHING_CHANGED,
   RAN_OUT,
   refusal,
@@ -84,6 +86,13 @@ test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_gro
   expect(screen.getByText('ABCD EF')).toBeDefined();
 });
 
+test('sign_in_034_an_empty_key_shows_no_group', async () => {
+  await scanShown([setupOf('')]);
+
+  expect(screen.getByText("Can't scan? Enter this key in the app.").nextElementSibling?.textContent).toBe('');
+  expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
+});
+
 test('sign_in_034_the_label_code_from_the_app_stands_above_the_six_boxes_and_names_them', async () => {
   await scanShown();
 
@@ -142,9 +151,7 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
 
   await userEvent.keyboard(CODE);
   await userEvent.click(turnOnButton());
-  await userEvent.click(turnOnButton());
-  expect(document.activeElement).toBe(turnOnButton());
-  await userEvent.keyboard('{Enter}');
+  await expectNoPressTaken(userEvent.setup(), turnOnButton(), () => shell.requestsOf(TURN_ON).length, 1);
   await userEvent.click(signOutLink());
 
   expect(turnOnButton().getAttribute('aria-disabled')).toBe('true');
@@ -155,15 +162,23 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
   await expectAccessible(root);
 });
 
+test('sign_in_040_the_code_boxes_show_unmarked_with_no_line_until_the_api_refuses_a_code', async () => {
+  await scanShown();
+
+  expect(setupCodeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_focus_while_the_setup_stays', async () => {
   const { shell, root } = await scanShown();
   shell.replies(
     TURN_ON,
     refusal(422, 'auth.wrong_code'),
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'invalid_format' }] }),
+    fieldErrors('/code'),
+    fieldErrors('/other', '/code'),
   );
 
-  for (let tried = 0; tried < 2; tried += 1) {
+  for (let tried = 0; tried < 3; tried += 1) {
     await typeAndPress(setupCodeBoxes(), CODE, turnOnButton);
 
     expect((await screen.findByRole('alert')).textContent).toBe(WRONG_CODE);
@@ -243,8 +258,10 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
 test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_keeps_the_code', async () => {
   const failures = [
     INTERNAL_ERROR,
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/other', code: 'unknown' }] }),
+    fieldErrors('/other'),
     refusal(429, 'request.rate_limited'),
+    // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
+    fieldErrorsOfAnotherCode('/code'),
   ];
   const { shell } = await scanShown();
   shell.replies(TURN_ON, ...failures);
@@ -295,6 +312,12 @@ test('sign_in_046_a_selection_that_holds_a_part_of_the_qr_code_its_line_the_key_
   ] as const) {
     expect(copyAndCut(selected), what).toEqual({ copy: true, cut: true });
   }
+});
+
+test('sign_in_046_a_copy_and_a_cut_of_the_key_that_an_element_stops_on_their_way_are_canceled', async () => {
+  await scanShown();
+
+  expect(copyAndCut(rangeOf(screen.getByText(KEY)), true)).toEqual({ copy: true, cut: true });
 });
 
 test('sign_in_046_a_selection_of_the_key_gives_no_copy_and_no_cut_from_the_drawing_that_shows_it', async () => {

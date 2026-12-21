@@ -32,6 +32,8 @@ import {
 } from '../../tests/window/proof';
 import {
   CODE,
+  fieldErrors,
+  fieldErrorsOfAnotherCode,
   PASSWORD,
   passwordRow,
   RECOVERY,
@@ -66,9 +68,7 @@ test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_un
 });
 
 test('sign_in_027_a_field_error_of_the_password_says_enter_your_password_and_the_password_keeps_what_was_typed', async () => {
-  const invalid = (code: string) =>
-    refusal(400, 'request.invalid_fields', { errors: [{ field: '/password', code }] });
-  await proofAsked([invalid('required'), invalid('too_long')]);
+  await proofAsked([fieldErrors('/password'), fieldErrors('/password')]);
 
   for (const typed of ['', PASSWORD]) {
     await proveWith(typed);
@@ -81,8 +81,7 @@ test('sign_in_027_a_field_error_of_the_password_says_enter_your_password_and_the
 });
 
 test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_the_boxes_and_says_so_and_the_password_keeps_what_was_typed', async () => {
-  const invalid = refusal(400, 'request.invalid_fields', { errors: [{ field: '/code', code: 'format' }] });
-  await codeAsked([refusal(403, 'auth.wrong_second_factor'), invalid]);
+  await codeAsked([refusal(403, 'auth.wrong_second_factor'), fieldErrors('/code')]);
 
   for (let tried = 0; tried < 2; tried += 1) {
     await typeAndPress(codeBoxes(), CODE, continueButton);
@@ -98,10 +97,7 @@ test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_t
 });
 
 test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its_field_and_says_so', async () => {
-  const invalid = refusal(400, 'request.invalid_fields', {
-    errors: [{ field: '/recovery_code', code: 'format' }],
-  });
-  await recoveryAsked([refusal(403, 'auth.wrong_second_factor'), invalid]);
+  await recoveryAsked([refusal(403, 'auth.wrong_second_factor'), fieldErrors('/recovery_code')]);
 
   for (let tried = 0; tried < 2; tried += 1) {
     await typeAndPress(recoveryField(), RECOVERY, continueButton);
@@ -126,11 +122,7 @@ test('sign_in_027_a_wrong_code_where_no_field_of_a_code_showed_shows_the_boxes_m
 });
 
 test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_focus_goes_to_the_password', async () => {
-  const errors = [
-    { field: '/code', code: 'format' },
-    { field: '/password', code: 'required' },
-  ];
-  await codeAsked([refusal(400, 'request.invalid_fields', { errors })]);
+  await codeAsked([fieldErrors('/code', '/password')]);
 
   await userEvent.keyboard(`${CODE}{Enter}`);
 
@@ -140,6 +132,19 @@ test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_foc
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+});
+
+test('sign_in_027_a_wrong_password_or_a_field_error_of_the_password_alone_leaves_the_code_as_typed_and_unmarked', async () => {
+  await codeAsked([refusal(403, 'auth.wrong_password'), fieldErrors('/password')]);
+  await userEvent.keyboard(CODE);
+
+  for (const said of [WRONG_PASSWORD, 'Enter your password.']) {
+    await userEvent.click(continueButton());
+
+    await waitFor(() => expect(within(dialog()).getByRole('alert').textContent).toBe(said));
+    expect(codeBoxes().value).toBe(CODE);
+    expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+  }
 });
 
 test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away', async () => {
@@ -267,26 +272,28 @@ test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_refe
   expect(within(dialog()).queryByRole('alert')).toBeNull();
 });
 
-test('sign_in_029_too_many_tries_with_no_wait_and_field_errors_of_no_field_that_shows_show_the_line_and_the_code_or_the_recovery_code_stays', async () => {
-  // Each field of a code, what shows it, what is typed in it, and the field of the other code, which
-  // the field errors name beside `/email` while it doesn't show.
-  for (const [shown, field, typed, other] of [
-    [codeAsked, codeBoxes, CODE, '/recovery_code'],
-    [recoveryAsked, recoveryField, RECOVERY, '/code'],
+test('sign_in_029_too_many_tries_with_no_wait_field_errors_of_no_field_that_shows_and_field_errors_of_another_code_show_the_line_and_the_code_or_the_recovery_code_stays', async () => {
+  // Each field of a code, what shows it, what is typed in it, and its pointer, and the field of the
+  // other code, which the field errors name beside `/email` while it doesn't show.
+  for (const [shown, field, typed, named, other] of [
+    [codeAsked, codeBoxes, CODE, '/code', '/recovery_code'],
+    [recoveryAsked, recoveryField, RECOVERY, '/recovery_code', '/code'],
   ] as const) {
-    const errors = [
-      { field: '/email', code: 'format' },
-      { field: other, code: 'format' },
-    ];
-    await shown([refusal(429, 'request.rate_limited'), refusal(400, 'request.invalid_fields', { errors })]);
+    await shown([
+      refusal(429, 'request.rate_limited'),
+      fieldErrors('/email', other),
+      // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
+      fieldErrorsOfAnotherCode('/password', named),
+    ]);
     await userEvent.keyboard(typed);
 
-    for (let tried = 0; tried < 2; tried += 1) {
+    for (let tried = 0; tried < 3; tried += 1) {
       await userEvent.keyboard('{Enter}');
       const line = await within(dialog()).findByRole('alert');
       expect(line.textContent).toBe(`Couldn't confirm it's you. Try again, or quote reference ${REFERENCE}.`);
       expect(field().value).toBe(typed);
       expect(field().getAttribute('aria-invalid')).not.toBe('true');
+      expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
     }
     undrawAndRemoveStandInShell();
   }
