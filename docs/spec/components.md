@@ -86,7 +86,7 @@ ID 027 is retired.
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| COMPONENTS-028 | A QR code of a text that no version of a QR code holds draws an empty tile, at the size that it is given, and one of a text that a version holds draws its modules | UI-02 | `components_028_` |
+| COMPONENTS-028 | A QR code of a text that no version of a QR code holds at its level draws an empty tile, at the size that it is given, and one of a text that a version holds draws its modules, those that the kit's script draws (Design): of the text's bytes as UTF-8, at the smallest version that holds them, at the level that a screen gives it, `M` where it gives none, with the mask that the kit's count of the penalties finds cheapest. They stand in a quiet zone of the `margin` that a screen gives, in modules, 4 where it gives none, and none where it gives less than 0 | UI-02 | `components_028_` |
 | COMPONENTS-029 | An icon is hidden from a screen reader where a screen gives it no `aria-label` that holds words, and one that a screen gives such an `aria-label` is named by it | UI-10 | `components_029_` |
 
 ### The words of the parts
