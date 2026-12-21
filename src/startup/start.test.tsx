@@ -59,6 +59,13 @@ function expectStarting(): void {
   expect(screen.queryByText('Email is on')).toBeNull();
 }
 
+test('startup_001_the_start_shows_the_spinner_from_its_first_drawing_before_it_reads', () => {
+  const { shell } = started([{ kind: 'waits' }]);
+
+  expectStarting();
+  expect(shell.requestsOf('GET /v1/capabilities')).toEqual([]);
+});
+
 test('startup_001_the_start_reads_the_capabilities_and_shows_the_spinner_until_the_read_ends', async () => {
   const { shell, root } = started([{ kind: 'waits' }]);
 

@@ -292,6 +292,16 @@ test('startup_022_a_read_again_that_fails_keeps_the_capabilities_that_the_window
   }
 });
 
+test('startup_022_a_message_after_a_read_again_failed_has_the_window_read_the_capabilities_again', async () => {
+  const { shell } = await readingCapabilitiesAgain({ kind: 'no_answer' }, read(emailOff));
+  await settled();
+
+  await featureOffAndSettled(shell);
+
+  await screen.findByText('Email is off');
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);
+});
+
 test('startup_022_a_read_again_that_an_area_answered_keeps_the_capabilities_where_the_copy_documents_no_such_refusal_of_it', async () => {
   // The copy documents no refusal of the read of the capabilities that an area answers (UI-06),
   // so the stand-in gives one that the contract doesn't document (TEST-04).
