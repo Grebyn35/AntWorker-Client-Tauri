@@ -1,7 +1,7 @@
 // The icons that HeroUI's parts draw, such as the search field's magnifier and the cross of the
 // button that clears it, as the kit draws them: iconoir's, at 16 pixels with a stroke of 1.8
-// (ADR-0028). The window's build puts this module in the place of HeroUI's own icons, under the
-// names that HeroUI's module gives them, as `kitIcons` in `vite.config.ts` says.
+// (ADR-0028). The window's build and the window tests put this module in the place of HeroUI's own
+// icons, under the names that HeroUI's module gives them, as `kitIcons` in `vite.config.ts` says.
 
 import {
   ArrowUpRight,

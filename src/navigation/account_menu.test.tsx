@@ -116,14 +116,14 @@ test('navigation_006_a_screen_reader_hears_the_group_s_name_and_not_the_label_th
 
 test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
   windowFrameShell();
-  showChosen(window, { theme: 'dark', sidebar_folded: false });
+  showChosen(window, { theme: 'light', sidebar_folded: false });
   const { root } = draw(windowFrameOf({ pages: pagesWith({ account: [] }) }));
 
   const menu = await openAccountMenu();
 
   expect(within(menu).queryByRole('button', { name: 'Account' })).toBeNull();
-  const dark = within(themeIn(menu)).getByRole('tab', { name: 'Dark' });
-  await waitFor(() => expect(document.activeElement).toBe(dark));
+  const light = within(themeIn(menu)).getByRole('tab', { name: 'Light' });
+  await waitFor(() => expect(document.activeElement).toBe(light));
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
   await expectAccessible(root.ownerDocument.body);
 });

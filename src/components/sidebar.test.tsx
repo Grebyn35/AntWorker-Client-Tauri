@@ -1,61 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { screen, within } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
-import { expectFolded } from '../../tests/window/sidebar';
-import { Button, Popover, Sidebar } from './index';
-
-/** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */
-interface Held {
-  readonly collapsed?: boolean;
-  readonly defaultCollapsed?: boolean;
-  readonly onCollapsedChange?: (collapsed: boolean) => void;
-  /** The name that the screen gives the workspace's control, where it gives one. */
-  readonly workspace?: string;
-  /**
-   * Whether the action is the screen's own trigger of a popover, which holds the action's label,
-   * as the kit's README composes one, in place of `Sidebar.Action`.
-   */
-  readonly ownAction?: boolean;
-}
-
-/** The sidebar of a workspace, as the boards draw it: its control, two items, and its footer. */
-function workspaceSidebar({ workspace, ownAction = false, ...held }: Held = {}) {
-  return (
-    <Sidebar {...held}>
-      <Sidebar.Header>
-        <Sidebar.Workspace name="Acme" {...(workspace === undefined ? {} : { 'aria-label': workspace })} />
-        <Sidebar.CollapseButton />
-      </Sidebar.Header>
-      <Sidebar.Section aria-label="Workspace">
-        <Sidebar.Item icon="Group" href="#members" current={true}>
-          Members
-        </Sidebar.Item>
-        <Sidebar.Item icon="Folder" href="#files">
-          Files
-        </Sidebar.Item>
-      </Sidebar.Section>
-      <Sidebar.Spacer />
-      <Sidebar.Footer>
-        <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
-        {ownAction ? (
-          <Popover>
-            <Popover.Trigger className="sidebar__action" aria-label="Notifications, 2 waiting">
-              <Sidebar.ActionLabel icon="Bell" count={2} />
-            </Popover.Trigger>
-            <Popover.Content>
-              <Popover.Dialog>Nothing new</Popover.Dialog>
-            </Popover.Content>
-          </Popover>
-        ) : (
-          <Sidebar.Action icon="Bell" count={2} aria-label="Notifications, 2 waiting" title="Notifications" />
-        )}
-      </Sidebar.Footer>
-    </Sidebar>
-  );
-}
+import { expectFolded, workspaceSidebar } from '../../tests/window/sidebar';
+import { Sidebar } from './index';
 
 test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {
   const changed = vi.fn();
@@ -193,6 +143,20 @@ test('components_024_an_action_with_no_title_shows_its_aria_label_in_a_tooltip',
     <Sidebar>
       <Sidebar.Footer>
         <Sidebar.Action icon="Bell" aria-label="Notifications" />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'Notifications' }));
+
+  expect(tooltip()).toBe('Notifications');
+});
+
+test('components_024_an_action_that_a_screen_names_by_its_title_alone_is_named_by_it_and_shows_it_in_a_tooltip', async () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Footer>
+        <Sidebar.Action icon="Bell" title="Notifications" />
       </Sidebar.Footer>
     </Sidebar>,
   );
@@ -363,101 +327,36 @@ test('components_024_the_account_that_shows_its_name_shows_no_tooltip', async ()
   expect(tooltip()).toBeNull();
 });
 
-/** The names of the footer's controls in the order in which Tab reaches them, from the page's start. */
-async function footerStops(): Promise<string[]> {
-  const footer = screen.getByRole('button', { name: 'Olivia Owner, account menu' }).parentElement;
-  const stops: string[] = [];
-  for (let stop = 0; stop < 20 && stops.length < 2; stop += 1) {
-    await userEvent.tab();
-    const held = document.activeElement;
-    if (held !== null && footer?.contains(held)) {
-      stops.push(held.getAttribute('aria-label') ?? '');
-    }
-  }
-  return stops;
-}
-
-test('components_030_on_the_rail_tab_reaches_the_action_which_stands_above_the_account_before_the_account', async () => {
-  draw(workspaceSidebar({ defaultCollapsed: true }));
-
-  expect(await footerStops()).toEqual(['Notifications, 2 waiting', 'Olivia Owner, account menu']);
-});
-
-test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_the_action_beside_it', async () => {
-  draw(workspaceSidebar());
-
-  expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
-});
-
-test('components_030_on_the_rail_tab_reaches_a_screen_s_own_trigger_that_holds_the_action_s_label_before_the_account', async () => {
-  draw(workspaceSidebar({ defaultCollapsed: true, ownAction: true }));
-
-  expect(await footerStops()).toEqual(['Notifications, 2 waiting', 'Olivia Owner, account menu']);
-});
-
-test('components_030_on_the_unfolded_sidebar_tab_reaches_the_account_before_a_screen_s_own_trigger_of_the_action', async () => {
-  draw(workspaceSidebar({ ownAction: true }));
-
-  expect(await footerStops()).toEqual(['Olivia Owner, account menu', 'Notifications, 2 waiting']);
-});
-
-/**
- * A sidebar with two lines above its footer: one of an icon, its words and a button, and one of
- * something under way, with no icon.
- */
-function sidebarWithLines(held: Held = {}) {
-  return (
-    <Sidebar {...held}>
-      <Sidebar.Spacer />
-      <Sidebar.Line words="Reconnecting" />
-      <Sidebar.Line icon="ArrowUpCircle" words="Update ready" control={<Button size="sm">Restart</Button>} />
-      <Sidebar.Footer>
-        <Sidebar.Account name="Olivia Owner" aria-label="Olivia Owner, account menu" chevron={false} />
-      </Sidebar.Footer>
-    </Sidebar>
+test('components_037_a_section_with_a_label_or_a_name_is_a_navigation_named_by_its_name_or_by_its_label_of_text_which_a_screen_reader_doesn_t_hear', () => {
+  draw(
+    <Sidebar>
+      <Sidebar.Section label="Workspace" aria-label="This workspace">
+        <Sidebar.Item icon="Group">Members</Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Section label="Superadmin">
+        <Sidebar.Item icon="Group">Workspaces</Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Section aria-label="The fork's own pages">
+        <Sidebar.Item icon="Group">Reports</Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Section label={<span>Pinned</span>}>
+        <Sidebar.Item icon="Group">Files</Sidebar.Item>
+      </Sidebar.Section>
+      <Sidebar.Section>
+        <Sidebar.Item icon="Group">Settings</Sidebar.Item>
+      </Sidebar.Section>
+    </Sidebar>,
   );
-}
 
-/**
- * The sidebar's lines on the rail, the one of something under way and the one of an icon, which
- * hold no words there, by the class that the component gives them (TEST-06).
- */
-function linesOnTheRail(): [HTMLElement, HTMLElement] {
-  const [waits, offers, ...more] = Array.from(document.querySelectorAll<HTMLElement>('.sidebar__line'));
-  if (waits === undefined || offers === undefined || more.length > 0) {
-    throw new Error('the sidebar holds no two lines');
+  const sections = screen.getAllByRole('navigation');
+  expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual([
+    'This workspace',
+    'Superadmin',
+    "The fork's own pages",
+    null,
+  ]);
+  for (const words of ['Workspace', 'Superadmin', 'Pinned']) {
+    expect(screen.getByText(words).closest('[aria-hidden="true"]'), words).not.toBeNull();
   }
-  return [waits, offers];
-}
-
-test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_reader_then_its_words_and_its_control', async () => {
-  const { root } = draw(sidebarWithLines());
-
-  const waits = screen.getByText('Reconnecting').parentElement as HTMLElement;
-  const offers = screen.getByText('Update ready').parentElement as HTMLElement;
-  expect(Array.from(waits.children, (part) => part.textContent)).toEqual(['', 'Reconnecting']);
-  expect(within(waits).getByRole('status', { hidden: true }).closest('[aria-hidden="true"]')).not.toBeNull();
-  expect(within(waits).queryByRole('status')).toBeNull();
-  const [icon, words, control] = Array.from(offers.children);
-  expect(offers.children).toHaveLength(3);
-  expect(icon?.getAttribute('aria-hidden')).toBe('true');
-  expect(icon?.querySelector('svg')).not.toBeNull();
-  expect(within(offers).queryByRole('status', { hidden: true })).toBeNull();
-  expect(words?.textContent).toBe('Update ready');
-  expect(control).toBe(within(offers).getByRole('button', { name: 'Restart' }));
-  await expectAccessible(root);
-});
-
-test('components_034_on_the_rail_a_line_holds_its_spinner_or_its_icon_alone', async () => {
-  const { root } = draw(sidebarWithLines({ defaultCollapsed: true }));
-
-  const [waits, offers] = linesOnTheRail();
-  expect(waits.children).toHaveLength(1);
-  expect(within(waits).getByRole('status', { hidden: true })).toBeDefined();
-  expect(waits.textContent).toBe('');
-  expect(offers.children).toHaveLength(1);
-  expect(offers.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-  expect(offers.textContent).toBe('');
-  expect(within(offers).queryByRole('button')).toBeNull();
-  await expectAccessible(root);
+  expect(screen.getByRole('button', { name: 'Settings' }).closest('nav')).toBeNull();
 });

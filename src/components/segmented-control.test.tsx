@@ -47,3 +47,16 @@ test('components_021_left_on_the_first_option_moves_to_the_last_and_right_on_the
   await userEvent.keyboard('{ArrowRight}');
   expectOnAndChosen('Day');
 });
+
+test('components_021_tab_moves_focus_on_from_an_option_and_chooses_none', async () => {
+  draw(<Range />);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Day' }));
+
+  await userEvent.tab();
+
+  expectOnAndChosen('Week');
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Month' }));
+  expect(screen.getByRole('tab', { name: 'Week' }).getAttribute('aria-selected')).toBe('true');
+});

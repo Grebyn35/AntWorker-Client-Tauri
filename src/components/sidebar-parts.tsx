@@ -9,7 +9,6 @@ import {
   type HTMLAttributes,
   type Key,
   type MouseEventHandler,
-  type ReactElement,
   type ReactNode,
   use,
   useId,
@@ -20,24 +19,16 @@ import { type IconName, Icons } from './icons';
 import { Spinner } from './spinner';
 import { WithTooltip } from './with-tooltip';
 
-/** An icon of the sidebar: the name of one of `Icons`, or an element. */
-export type SidebarIcon = IconName | ReactElement;
+/** An icon of the sidebar: the name of one of `Icons`. */
+export type SidebarIcon = IconName;
 
-/** Whether `value` names one of `Icons`. */
-function isIconName(value: unknown): value is IconName {
-  return typeof value === 'string' && Object.hasOwn(Icons, value);
-}
-
-/** `icon` drawn: the icon that it names, at `size` pixels where it is given, or the element itself. */
+/** `icon` drawn: the icon that it names, at `size` pixels where it is given, or nothing where there is none. */
 export function iconOf(icon: SidebarIcon | undefined, size?: number): ReactNode {
-  if (typeof icon === 'string') {
-    if (!isIconName(icon)) {
-      return null;
-    }
-    const Glyph = Icons[icon];
-    return <Glyph {...(size === undefined ? {} : { width: size, height: size })} />;
+  if (icon === undefined) {
+    return null;
   }
-  return icon ?? null;
+  const Glyph = Icons[icon];
+  return <Glyph {...(size === undefined ? {} : { width: size, height: size })} />;
 }
 
 /** Whether the sidebar is folded to its rail, and what folds or unfolds it. */

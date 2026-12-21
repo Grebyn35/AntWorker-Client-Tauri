@@ -26,12 +26,13 @@ export function FieldError({ children, ...props }: FieldErrorProps) {
 
 /**
  * Moves to the next radio of the group, after the one that has focus, whose words start with the
- * letter that was typed, or else to the first such radio of the group, and chooses it, as ↑ and ↓
- * do, as React Aria's menus and lists move at a letter typed alone (COMPONENTS-010).
+ * letter that was typed, a key of one character with neither Ctrl, ⌘ nor Alt, or else to the first
+ * such radio of the group, and chooses it, as ↑ and ↓ do, as React Aria's menus and lists move at a
+ * letter typed alone (COMPONENTS-010).
  */
 function jumpToLetter(this: HTMLDivElement, event: KeyboardEvent): void {
   const letter = event.key.toLocaleLowerCase();
-  if (letter.length !== 1 || letter.trim() === '' || event.ctrlKey || event.metaKey || event.altKey) {
+  if (letter.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
     return;
   }
   const radios = Array.from(this.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)'));

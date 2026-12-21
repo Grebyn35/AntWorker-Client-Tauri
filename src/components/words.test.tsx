@@ -183,6 +183,45 @@ test('components_025_a_key_s_symbol_has_the_key_s_name_as_its_title_where_a_scre
   expect(screen.queryByTitle('Command')).toBeNull();
 });
 
+test('components_025_each_key_s_symbol_has_the_key_s_name_as_its_title', () => {
+  const names = {
+    command: 'Command',
+    shift: 'Shift',
+    ctrl: 'Control',
+    option: 'Option',
+    enter: 'Enter',
+    delete: 'Delete',
+    escape: 'Escape',
+    tab: 'Tab',
+    capslock: 'Caps Lock',
+    up: 'Up',
+    right: 'Right',
+    down: 'Down',
+    left: 'Left',
+    pageup: 'Page Up',
+    pagedown: 'Page Down',
+    home: 'Home',
+    end: 'End',
+    help: 'Help',
+    space: 'Space',
+    fn: 'Fn',
+    win: 'Win',
+    alt: 'Alt',
+  } as const;
+  const keys = Object.keys(names) as (keyof typeof names)[];
+  draw(
+    <Kbd>
+      {keys.map((key) => (
+        <Kbd.Abbr key={key} keyValue={key} />
+      ))}
+    </Kbd>,
+  );
+
+  for (const key of keys) {
+    expect(screen.getByTitle(names[key]), key).toBeDefined();
+  }
+});
+
 test('components_031_the_close_button_of_a_dialog_and_of_a_confirmation_carries_a_tooltip_of_its_title_or_else_of_its_name', async () => {
   const dialogs = [
     { page: renameDialog, opener: 'Rename', labelId: 'leave-renaming', labelWords: 'Leave renaming' },

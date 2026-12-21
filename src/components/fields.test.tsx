@@ -9,6 +9,7 @@ import {
   DateField,
   FieldError,
   followRegion,
+  Icons,
   Input,
   InputOTP,
   Label,
@@ -212,6 +213,67 @@ test('components_010_a_typed_letter_with_no_radio_after_the_one_with_focus_moves
   await userEvent.keyboard('V');
   await userEvent.keyboard('a');
   expectOnAndChosen('Admin');
+});
+
+test('components_010_a_typed_letter_moves_to_a_radio_whose_words_follow_an_icon', async () => {
+  draw(
+    <RadioGroup name="role" defaultValue="Admin">
+      <Label>Role</Label>
+      {['Admin', 'Viewer'].map((words) => (
+        <Radio key={words} value={words}>
+          <Radio.Content>
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            <Icons.User /> {words}
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>,
+  );
+  await userEvent.tab();
+
+  await userEvent.keyboard('v');
+
+  expectOnAndChosen('Viewer');
+});
+
+test('components_010_a_letter_typed_with_ctrl_command_or_alt_or_one_that_starts_no_radio_s_words_moves_nothing', async () => {
+  draw(sharedLetters());
+  await userEvent.tab();
+
+  for (const keys of ['{Control>}m{/Control}', '{Meta>}m{/Meta}', '{Alt>}m{/Alt}', 'z']) {
+    await userEvent.keyboard(keys);
+    expectOnAndChosen('Admin');
+  }
+});
+
+test('components_010_tab_which_types_no_letter_chooses_no_radio_whose_words_start_with_its_name', async () => {
+  draw(
+    <>
+      <RadioGroup name="role" defaultValue="Admin">
+        <Label>Role</Label>
+        {['Admin', 'Tablet'].map((words) => (
+          <Radio key={words} value={words}>
+            <Radio.Content>
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              {words}
+            </Radio.Content>
+          </Radio>
+        ))}
+      </RadioGroup>
+      <Button>Save</Button>
+    </>,
+  );
+  await userEvent.tab();
+  expectOnAndChosen('Admin');
+
+  await userEvent.tab();
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
+  expect(chosen('radio', 'Admin')).toBe(true);
 });
 
 /** Six code boxes, in two groups of three, as the boards draw the two-step code. */

@@ -409,5 +409,8 @@ export default defineConfig({
     env: { TZ: 'UTC' },
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
+    // HeroUI's modules go through the build's plugins, as the window's build takes them, so that
+    // `kitIcons` puts the kit's icons in the place of HeroUI's own in the window tests too.
+    server: { deps: { inline: [/@heroui\/react/] } },
   },
 });
