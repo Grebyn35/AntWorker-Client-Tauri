@@ -46,7 +46,7 @@ A review checks a change or an area against what is written: these rules, the sp
 - a change that proposes an ADR, before the ADR is accepted (DOC-10);
 - any other change, when the repository's owner asks for its review.
 
-A review judges no screen's look. What a reviewer checks of a screen is what a statement says of it: its states and its words (DOC-14), and the rules. Whether a screen looks as its boards draw it is the owner's to say, once for what a step or an area built: what was built reaches the owner's installed app as an update, the owner looks at it beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the issue of that step or area (ADR-0006).
+A review judges no screen's look. What a reviewer checks of a screen is what a statement says of it: its states and its words (DOC-14), and the rules. Whether a screen looks as its boards draw it is the owner's to say, once for what a step or an area built: the owner looks at it in their installed app, or in the app that `just dev` runs, beside its boards, in the light and the dark theme, what they point out is fixed, and their yes is written into the issue of that step or area (ADR-0006, ADR-0062).
 
 ### Passes
 
