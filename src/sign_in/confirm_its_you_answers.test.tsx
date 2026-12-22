@@ -8,6 +8,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   holderOf,
   moveClock,
   personWithClock,
@@ -186,7 +187,7 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(passwordOf().disabled).toBe(true);
   expect(codeBoxes().disabled).toBe(true);
   expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
-  expect(continueButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(continueButton(), true);
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
   const link = within(dialog()).getByRole('link', { name: 'Use a recovery code' });
   expect(link.getAttribute('aria-disabled')).toBe('true');
@@ -200,13 +201,13 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(within(dialog()).getByRole('status').textContent).toBe(
     'Too many tries. You can try again in 1 minute.',
   );
-  expect(continueButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(continueButton(), true);
   await expectNoPressTaken(person, continueButton(), proofs, 2);
   moveClock(1);
   expect(within(dialog()).queryByRole('status')).toBeNull();
   expect(passwordOf().disabled).toBe(false);
   expect(codeBoxes().disabled).toBe(false);
-  expect(continueButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(continueButton(), false);
   await person.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   expect(recoveryField().disabled).toBe(false);
   const show = within(dialog()).getByRole('button', { name: 'Show password' });
@@ -221,7 +222,7 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   await act(async () => shell.answerWaiting(PROVE, UNAVAILABLE));
   expect(within(dialog()).queryByRole('status')).toBeNull();
   expect(passwordOf().value).toBe(PASSWORD);
-  expect(continueButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(continueButton(), false);
   await person.click(continueButton());
   expect(shell.requestsOf(PROVE)).toHaveLength(4);
   // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus

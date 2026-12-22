@@ -24,6 +24,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   expectWorking,
   holderOf,
   moveClock,
@@ -183,7 +184,6 @@ test('shell_094_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_
   const shell = await namesWithNextPage([ACME], { kind: 'waits' }, workspacesRead(SIDE_PROJECT));
   const more = button('Load more');
   const person = personWithTimers();
-  const waits = () => more.hasAttribute('disabled') || more.getAttribute('aria-disabled') === 'true';
 
   await person.click(more);
   await act(async () =>
@@ -198,19 +198,19 @@ test('shell_094_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_
   const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
   expect(line.getAttribute('role')).toBe('status');
   expectRightUnder(line, more);
-  expect(waits()).toBe(true);
+  expectWaiting(more, true);
   expect(screen.queryByText("Couldn't load more.")).toBeNull();
   await expectAccessible(screen.getByRole('main'));
   const reads = () => shell.requestsOf(LIST);
   await expectNoPressTaken(person, more, reads, [FIRST_PAGE, NEXT_PAGE]);
   moveClock(719_999);
   expectRightUnder(screen.getByText('Too many tries. You can try again in 1 minute.'), more);
-  expect(waits()).toBe(true);
+  expectWaiting(more, true);
   await expectNoPressTaken(person, more, reads, [FIRST_PAGE, NEXT_PAGE]);
   moveClock(1);
   expect(screen.queryByText(/Too many tries/)).toBeNull();
+  expectWaiting(more, false);
   vi.useRealTimers();
-  // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(button('Load more'));
   expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
   expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, NEXT_PAGE, NEXT_PAGE]);

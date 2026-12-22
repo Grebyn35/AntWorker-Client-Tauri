@@ -1,27 +1,12 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
-// page by its keys, presses a button that waits and reads that it took no press, reads that a
-// button shows its spinner and takes no press, gives a control keyboard focus, waits until focus
+// page by its keys, presses a button that works or waits and reads that it took no press, reads
+// that a button works, or that it waits, gives a control keyboard focus, waits until focus
 // comes back to a control as the popover that it opened closes, reads the theme that the page
 // shows, finds the tooltip and the toast that show, closes a toast and reads it gone, finds the
 // input of six code boxes, the person whose clock the test moves (TEST-05), and a promise that the
 // test settles.
-//
-// This page holds no stylesheet, so a press of a button that is disabled, by its attribute
-// `disabled`, reaches the button, where the window's stylesheet gives the components' button no
-// pointer while it is disabled (the `components` spec's Design, A button that is disabled), and
-// leaves React Aria holding the press. Once the pointer is released, React Aria waits 80
-// milliseconds and then clicks the button itself, which runs none of the button's action: the click
-// ends the hold where the button takes presses again by then, and does nothing where the button is
-// still disabled.
-// While React Aria holds the press, the next press by the pointer that began it, which stayed on
-// the button, does no more than end the hold: its action doesn't run. A pointer that comes onto the
-// button presses it, as `userEvent`'s own does, or the person's once it has left the button. A
-// press of a form's submit button still sends the form, by the click's default action, as the
-// press of `Sign in` that follows its press while it waits does in `sign_in_006_`. So a test that
-// presses another button while it waits, as `expectNoPressTaken` does, and again once it waits no
-// more, makes the second press with a pointer that comes onto the button, as `shell_094_` does.
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
@@ -249,13 +234,12 @@ export async function pressByKey(control: HTMLElement, key = '{Enter}'): Promise
 }
 
 /**
- * Has `person` press `button`, which waits, with the pointer, and then with Enter: on `button`,
- * where it held focus as it turned disabled, and otherwise where focus is once the test has given
- * `button` focus, which fails where `button` takes it. Where `button` stands in a form, and its type
- * is `submit`, or it works, as React Aria gives a button that works the type `button` (its
- * `data-pending`), the form's event `submit` comes last, which the screen's handler of the form's
- * sending takes whatever the button says. Fails unless what `sent` reads after each press, and
- * after that event, such as the requests that the stand-in for the shell took, equals `unchanged`.
+ * Has `person` press `button`, which works or waits, with the pointer, and then with Enter, once it
+ * has given `button` focus, and fails unless `button` takes it, as a disabled element doesn't
+ * (COMPONENTS-032, COMPONENTS-040). Where `button` is the one that sends its form, the form's event
+ * `submit` comes last, which the screen's handler of the form's sending takes whatever the button
+ * says. Fails unless what `sent` reads after each press, and after that event, such as the requests that
+ * the stand-in for the shell took, equals `unchanged`.
  */
 export async function expectNoPressTaken(
   person: ReturnType<typeof userEvent.setup>,
@@ -265,15 +249,19 @@ export async function expectNoPressTaken(
 ): Promise<void> {
   await person.click(button);
   expect(sent()).toEqual(unchanged);
-  // The page of a test leaves focus on a button that held it as it turned disabled.
-  if (document.activeElement !== button) {
+  // The page of a test leaves focus on an element that held it as it turned disabled, so the button
+  // gives its own up first.
+  act(() => {
+    button.blur();
     button.focus();
-    expect(document.activeElement).not.toBe(button);
-  }
+  });
+  expect(document.activeElement).toBe(button);
   await person.keyboard('{Enter}');
   expect(sent()).toEqual(unchanged);
   const form = button instanceof HTMLButtonElement ? button.form : null;
-  if (form !== null && (button.getAttribute('type') === 'submit' || button.dataset.pending === 'true')) {
+  // React Aria gives a button that sends a form the type `button` while it works or waits, so a form
+  // that holds one of the type `submit` is sent by another button.
+  if (form !== null && form.querySelector('[type="submit"]') === null) {
     fireEvent.submit(form);
     expect(sent()).toEqual(unchanged);
   }
@@ -286,6 +274,16 @@ export async function expectNoPressTaken(
 export function expectWorking(button: HTMLElement, working: boolean): void {
   expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
   expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
+}
+
+/**
+ * Fails unless `button` waits, where `waiting`, and waits no more otherwise: whether it says that it
+ * takes no press, on an element that isn't disabled, and with no spinner (COMPONENTS-040).
+ */
+export function expectWaiting(button: HTMLElement, waiting: boolean): void {
+  expect(button.getAttribute('aria-disabled')).toBe(waiting ? 'true' : null);
+  expect(button.hasAttribute('disabled')).toBe(false);
+  expect(within(button).queryByRole('status', { hidden: true })).toBeNull();
 }
 
 /**

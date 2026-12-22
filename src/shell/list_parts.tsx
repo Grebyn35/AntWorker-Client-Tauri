@@ -48,7 +48,7 @@ function Foot<Item, Asks extends ListAsks>({ list, focus }: ListFootProps<Item, 
           variant="quiet"
           size="sm"
           isPending={more === 'reading'}
-          isDisabled={waitsUntil !== null}
+          isWaiting={waitsUntil !== null}
           onPress={list.loadMore}
         >
           {FOOT_WORDS[more]}

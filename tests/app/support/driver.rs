@@ -43,6 +43,30 @@ pub struct Driver {
     _said: tempfile::TempDir,
 }
 
+/// A key that types no character.
+#[derive(Clone, Copy)]
+pub enum Key {
+    /// Enter, as the one beside the letters.
+    Enter,
+    /// Tab.
+    Tab,
+}
+
+impl Key {
+    /// The character that the WebDriver protocol gives the key.
+    const fn code(self) -> char {
+        match self {
+            Self::Enter => '\u{E006}',
+            Self::Tab => '\u{E004}',
+        }
+    }
+}
+
+/// A press of the key that the WebDriver protocol names `key`, which goes down and up.
+fn press_of(key: char) -> [Value; 2] {
+    ["keyDown", "keyUp"].map(|kind| json!({ "type": kind, "value": key }))
+}
+
 /// The file, in a directory of the driver's own, that its programs and its app write what they
 /// say to.
 const SAID: &str = "driver.log";
@@ -229,6 +253,36 @@ impl Driver {
         ))
     }
 
+    /// Sends the driver `presses`, each a key of the WebDriver protocol that goes down or up.
+    fn send_presses(&self, presses: &[Value]) {
+        self.send(
+            "POST",
+            "/actions",
+            Some(&json!({ "actions": [{ "type": "key", "id": "keyboard", "actions": presses }] })),
+        )
+        .expect("the keys take a press");
+    }
+
+    /// Presses and lets go each key that types a character of `text`, one after the other, as a
+    /// person would on the keyboard.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses.
+    pub fn type_keys(&self, text: &str) {
+        let presses: Vec<Value> = text.chars().flat_map(press_of).collect();
+        self.send_presses(&presses);
+    }
+
+    /// Presses `key` and lets it go, as a person would on the keyboard.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses.
+    pub fn press(&self, key: Key) {
+        self.send_presses(&press_of(key.code()));
+    }
+
     /// Presses `key`, a key of the WebDriver protocol such as `=`, with Ctrl held, as a person
     /// would on the keyboard.
     ///
@@ -238,18 +292,12 @@ impl Driver {
     pub fn press_with_ctrl(&self, key: &str) {
         /// The WebDriver protocol's Ctrl.
         const CTRL: &str = "\u{E009}";
-        let presses = json!([
-            { "type": "keyDown", "value": CTRL },
-            { "type": "keyDown", "value": key },
-            { "type": "keyUp", "value": key },
-            { "type": "keyUp", "value": CTRL },
+        self.send_presses(&[
+            json!({ "type": "keyDown", "value": CTRL }),
+            json!({ "type": "keyDown", "value": key }),
+            json!({ "type": "keyUp", "value": key }),
+            json!({ "type": "keyUp", "value": CTRL }),
         ]);
-        self.send(
-            "POST",
-            "/actions",
-            Some(&json!({ "actions": [{ "type": "key", "id": "keyboard", "actions": presses }] })),
-        )
-        .expect("the keys take a press");
     }
 
     /// Presses the link that reads `words`: an element `a`, or one whose role is `link`.

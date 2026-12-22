@@ -248,7 +248,7 @@ function Proof({ working, onWorking }: ProofProps) {
           <Button slot="close" variant="secondary" isDisabled={working}>
             {say.cancel}
           </Button>
-          <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>
+          <Button type="submit" variant="primary" isPending={working} isWaiting={until !== null}>
             {say.continue}
           </Button>
         </Modal.Footer>

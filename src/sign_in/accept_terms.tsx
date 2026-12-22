@@ -111,7 +111,8 @@ function InForce({
           ref={accept}
           variant="primary"
           isPending={working === 'accept'}
-          isDisabled={acceptUntil !== null || working === 'sign_out'}
+          isWaiting={acceptUntil !== null}
+          isDisabled={working === 'sign_out'}
           onPress={terms.accept}
         >
           {say.acceptAndContinue}

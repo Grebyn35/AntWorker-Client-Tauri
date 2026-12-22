@@ -10,6 +10,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   moveClock,
   personWithClock,
   toastOf,
@@ -233,7 +234,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), turnOnButton());
-  expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(turnOnButton(), true);
   expect(setupCodeBoxes().value).toBe(CODE);
   await expectAccessible(root);
   await person.keyboard('{Enter}');
@@ -242,17 +243,17 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
   await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
-  expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(turnOnButton(), true);
   await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
-  expect(turnOnButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(turnOnButton(), false);
 
   await person.click(turnOnButton());
   await act(async () => shell.answerWaiting(TURN_ON, UNAVAILABLE));
   expect(shell.requestsOf(TURN_ON)).toHaveLength(2);
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(turnOnButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(turnOnButton(), false);
 });
 
 test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_keeps_the_code', async () => {

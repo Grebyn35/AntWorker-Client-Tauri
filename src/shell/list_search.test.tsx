@@ -24,7 +24,7 @@ import {
   searchOf,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import { expectAccessible, moveClock, personWithTimers } from '../../tests/window/page';
+import { expectAccessible, expectWorking, moveClock, personWithTimers } from '../../tests/window/page';
 import {
   ACME,
   ACME_LABS,
@@ -314,7 +314,7 @@ test('shell_096_where_that_read_fails_while_load_more_read_load_more_takes_a_pre
   await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
 
   const loadMore = await screen.findByRole('button', { name: 'Load more' });
-  expect(loadMore.hasAttribute('disabled') || loadMore.getAttribute('aria-disabled') === 'true').toBe(false);
+  expectWorking(loadMore, false);
   expect(await namesShown(1)).toEqual(['Acme']);
   shell.replies(LIST, workspacesRead(SIDE_PROJECT));
   await userEvent.click(loadMore);

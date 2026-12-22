@@ -21,6 +21,7 @@ export const buttonVariants = cva(
    transition-[transform,background-color,opacity] duration-150 ease-out
    active:scale-[0.96] disabled:opacity-50 disabled:pointer-events-none
    data-pending:opacity-50 data-pending:pointer-events-none
+   forced-colors:data-pending:text-[GrayText]
    forced-colors:border forced-colors:border-[ButtonBorder]`,
   {
     variants: {
@@ -54,6 +55,8 @@ export const buttonVariants = cva(
 export interface ButtonProps extends Omit<AriaButtonProps, 'className'>, VariantProps<typeof buttonVariants> {
   /** Classes that the button's own give way to where they set the same property (`cn`). */
   readonly className?: string;
+  /** Whether the button waits, as after too many requests: until then, it takes no press. */
+  readonly isWaiting?: boolean;
   /** The button's element, as where a screen gives it focus. */
   readonly ref?: Ref<HTMLButtonElement>;
 }
@@ -63,13 +66,22 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className'>, Variant
  * not while `isDisabled` holds (COMPONENTS-001, COMPONENTS-002). While `isPending` holds, it is
  * working: it shows the spinner before its words, with the look of a button that is disabled, and
  * takes no press, but keeps the focus that it has, and a screen reader hears it by its words
- * alone (COMPONENTS-032).
+ * alone (COMPONENTS-032). While `isWaiting` holds, it is as while it works, with no spinner
+ * (COMPONENTS-040).
  */
-export function Button({ variant, size, className, isPending, children, ...props }: ButtonProps) {
+export function Button({
+  variant,
+  size,
+  className,
+  isPending = false,
+  isWaiting = false,
+  children,
+  ...props
+}: ButtonProps) {
   return (
     <AriaButton
       className={cn(buttonVariants({ variant, size }), className)}
-      isPending={isPending ?? false}
+      isPending={isPending || isWaiting}
       {...props}
     >
       {(values) => (

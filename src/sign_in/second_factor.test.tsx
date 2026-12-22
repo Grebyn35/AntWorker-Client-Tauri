@@ -10,6 +10,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   moveClock,
   personWithClock,
 } from '../../tests/window/page';
@@ -295,26 +296,26 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   const verify = verifyButton();
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 2 minutes.');
   expectRightUnder(screen.getByRole('status'), verify);
-  expect(verify.hasAttribute('disabled')).toBe(true);
+  expectWaiting(verify, true);
   await expectAccessible(root);
   const proofs = () => shell.requestsOf('POST /v1/sessions/second-factor').length;
   await expectNoPressTaken(person, verify, proofs, 1);
 
   moveClock(89_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
-  expect(verify.hasAttribute('disabled')).toBe(true);
+  expectWaiting(verify, true);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectNoPressTaken(person, verify, proofs, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
-  expect(verify.hasAttribute('disabled')).toBe(false);
+  expectWaiting(verify, false);
 
   await person.click(verify);
   await act(async () => shell.answerWaiting('POST /v1/sessions/second-factor', UNAVAILABLE));
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(verify.hasAttribute('disabled')).toBe(false);
+  expectWaiting(verify, false);
 });
 
 test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', async () => {

@@ -10,6 +10,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectStillBars,
+  expectWaiting,
   moveClock,
   personWithClock,
   pressByKey,
@@ -85,7 +86,7 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), startAgainButton());
-  expect(startAgainButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(startAgainButton(), true);
   await expectAccessible(root);
   expect(document.activeElement).toBe(startAgainButton());
   await person.keyboard('{Enter}');
@@ -94,18 +95,17 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
-  expect(startAgainButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(startAgainButton(), true);
   await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   vi.useRealTimers();
-  // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(startAgainButton());
   expect(shell.requestsOf(START_SETUP)).toHaveLength(3);
 
   await act(async () => shell.answerWaiting(START_SETUP, UNAVAILABLE));
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(startAgainButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(startAgainButton(), false);
 });
 
 test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_and_an_answered_one_says_nothing', async () => {

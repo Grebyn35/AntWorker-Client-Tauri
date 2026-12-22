@@ -15,7 +15,7 @@ import {
   settleNames,
   THIRD,
 } from '../../tests/window/list';
-import { moveClock, personWithClock, pressByKey } from '../../tests/window/page';
+import { expectWaiting, moveClock, personWithClock, pressByKey } from '../../tests/window/page';
 import { REFUSED, type Reply } from '../../tests/window/shell';
 import {
   ACME,
@@ -136,14 +136,22 @@ test('shell_101_where_the_button_holds_no_focus_as_it_goes_focus_stays_where_it_
   }
 });
 
-/** What the page of {@link drawPage} shows from here on: the note of `failure`, or `Bars` where it is `null`. */
-let show: (failure: SendFailure | null) => void;
+/**
+ * What the page of {@link Page} shows from here on: the note of `failure`, whose `Try again` the page
+ * has wait where `disabled`, or `Bars` where it is `null`.
+ */
+let show: (failure: SendFailure | null, disabled?: boolean) => void;
 
 /** A page that shows the note of a failure of a read of its content, whose `Try again` takes it away. */
 function Page() {
   const [failure, setFailure] = useState<SendFailure | null>(REFUSED);
+  const [isDisabled, setDisabled] = useState(false);
   const focus = useLostFocus();
-  show = (next) => act(() => setFailure(next));
+  show = (next, disabled = false) =>
+    act(() => {
+      setFailure(next);
+      setDisabled(disabled);
+    });
   return (
     <main>
       <h1>Terms</h1>
@@ -154,6 +162,7 @@ function Page() {
           title="Couldn't read the terms"
           failure={failure}
           onTryAgain={() => setFailure(null)}
+          isDisabled={isDisabled}
           focus={focus}
         />
       )}
@@ -175,7 +184,7 @@ test('shell_102_where_a_press_of_try_again_took_the_note_away_the_try_again_of_t
   expect(document.activeElement).toBe(button('Try again'));
 });
 
-test('shell_102_where_the_next_note_waits_its_try_again_takes_focus_once_it_takes_a_press', () => {
+test('shell_102_where_the_next_note_asks_to_wait_its_try_again_takes_focus_while_it_waits_and_keeps_it', () => {
   draw(<Page />);
   act(() => button('Try again').focus());
   show(null);
@@ -183,13 +192,24 @@ test('shell_102_where_the_next_note_waits_its_try_again_takes_focus_once_it_take
 
   show({ ...TOO_MANY, trace_id: REFUSED.trace_id });
 
-  expect(button('Try again').hasAttribute('disabled')).toBe(true);
-  expect(document.activeElement).toBe(document.body);
-  moveClock(59_000);
-  expect(document.activeElement).toBe(document.body);
-  moveClock(1_000);
+  expectWaiting(button('Try again'), true);
+  expect(document.activeElement).toBe(button('Try again'));
+  moveClock(60_000);
+  expectWaiting(button('Try again'), false);
   expect(document.activeElement).toBe(button('Try again'));
   vi.useRealTimers();
+});
+
+test('shell_102_where_the_area_has_the_next_try_again_wait_it_takes_focus_once_the_area_does_no_more', () => {
+  draw(<Page />);
+  act(() => button('Try again').focus());
+  show(null);
+
+  show(REFUSED, true);
+  expect(document.activeElement).toBe(document.body);
+  show(REFUSED);
+
+  expect(document.activeElement).toBe(button('Try again'));
 });
 
 test('shell_102_a_note_that_follows_none_or_one_whose_try_again_held_no_focus_takes_none', () => {
@@ -236,17 +256,15 @@ test('shell_103_where_the_list_shows_its_search_field_once_it_has_read_the_field
   expect(document.activeElement).toBe(namesField());
 });
 
-test('shell_103_where_the_note_shows_again_with_the_field_its_try_again_takes_focus_or_the_field_where_that_waits', async () => {
-  for (const [failure, taker] of [
-    [INTERNAL_ERROR, () => button('Try again')],
-    [TOO_MANY, namesField],
-  ] as const) {
+test('shell_103_where_the_note_shows_again_with_the_field_its_try_again_takes_focus_also_where_it_waits', async () => {
+  for (const failure of [INTERNAL_ERROR, TOO_MANY]) {
     const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
     await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
 
     await act(async () => shell.answerWaiting(LIST, failure));
 
-    expect(document.activeElement).toBe(taker());
+    expect(namesField()).toBeDefined();
+    expect(document.activeElement).toBe(button('Try again'));
     undrawAndRemoveStandInShell();
   }
 });

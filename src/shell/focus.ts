@@ -55,7 +55,8 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
 
 /**
  * The ref of a button that is drawn and goes as {@link useLosesFocus} says, and that takes the
- * focus that `focus` lost once it shows again, at the first drawing at which it takes a press.
+ * focus that `focus` lost once it shows again, at the first drawing at which it isn't disabled: a
+ * button that waits takes it (COMPONENTS-040).
  */
 export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement | null> {
   const button = useLosesFocus(focus);

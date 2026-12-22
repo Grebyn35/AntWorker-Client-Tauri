@@ -139,7 +139,7 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
           />
         )}
         <div className="flex flex-col gap-2">
-          <Button type="submit" variant="primary" isPending={working} isDisabled={until !== null}>
+          <Button type="submit" variant="primary" isPending={working} isWaiting={until !== null}>
             {say.verify}
           </Button>
           {until === null ? null : <WaitLine until={until} words={say.tooManyTries} />}

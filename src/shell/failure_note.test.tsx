@@ -2,7 +2,13 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
-import { expectAccessible, expectRightBeside, moveClock, personWithClock } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectRightBeside,
+  expectWaiting,
+  moveClock,
+  personWithClock,
+} from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
   expectTheValueDrawnLastToBeCopied,
@@ -102,7 +108,7 @@ test('shell_069_no_answer_an_undocumented_answer_and_an_answered_failure_show_th
 
     expect(alert().textContent).toBe(`${TITLE}${line}`);
     expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
-    expect(tryAgain().hasAttribute('disabled')).toBe(false);
+    expectWaiting(tryAgain(), false);
     await expectAccessible(root);
     undraw();
   }
@@ -118,7 +124,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   );
 
   expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 12 minutes.`);
-  expect(tryAgain().hasAttribute('disabled')).toBe(true);
+  expectWaiting(tryAgain(), true);
   expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
   await expectAccessible(root);
   moveClock(60_000);
@@ -126,7 +132,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   moveClock(660_000);
 
   expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
-  expect(tryAgain().hasAttribute('disabled')).toBe(false);
+  expectWaiting(tryAgain(), false);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
 });
 
@@ -138,7 +144,7 @@ test('shell_069_a_note_drawn_again_with_a_refusal_of_too_many_requests_with_a_wa
   redraw(note({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 }));
 
   expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 12 minutes.`);
-  expect(tryAgain().hasAttribute('disabled')).toBe(true);
+  expectWaiting(tryAgain(), true);
   expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
 });
 
@@ -152,7 +158,7 @@ test('shell_069_the_notes_line_sets_a_timer_only_while_try_again_waits', () => {
   expect(vi.getTimerCount()).toBe(1);
   moveClock(60_000);
 
-  expect(tryAgain().hasAttribute('disabled')).toBe(false);
+  expectWaiting(tryAgain(), false);
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -164,7 +170,7 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
     shown(failure);
 
     expect(alert().textContent).toBe(`${TITLE}Try again. If it keeps failing, quote reference ${REFERENCE}.`);
-    expect(tryAgain().hasAttribute('disabled')).toBe(false);
+    expectWaiting(tryAgain(), false);
     expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
     undraw();
   }

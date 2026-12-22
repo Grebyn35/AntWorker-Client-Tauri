@@ -9,6 +9,7 @@ import {
   expectInOrder,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   expectWorking,
   focusByKeyboard,
   focusComesBackTo,
@@ -305,20 +306,20 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
 
   const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
   expectRightUnder(line, button);
-  expect(button.hasAttribute('disabled')).toBe(true);
+  expectWaiting(button, true);
   await expectAccessible(root.ownerDocument.body);
   const calls = () => signOut.mock.calls.length;
   await expectNoPressTaken(person, button, calls, 1);
   moveClock(719_999);
   expectRightUnder(screen.getByText('Too many tries. You can try again in 1 minute.'), button);
-  expect(button.hasAttribute('disabled')).toBe(true);
+  expectWaiting(button, true);
   await expectNoPressTaken(person, button, calls, 1);
 
   moveClock(1);
   expect(screen.queryByText(/Too many tries/)).toBeNull();
+  expectWaiting(button, false);
   // The menu closes on the real clock, so that React Aria gives focus back before the next test.
   vi.useRealTimers();
-  // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(button);
   expect(signOut).toHaveBeenCalledTimes(2);
   await act(async () => end(null));

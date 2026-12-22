@@ -160,7 +160,7 @@ export function AccountMenu({ account, folded, onAccount, signOut, beside }: Acc
             size="sm"
             className={ROW}
             isPending={signingOut}
-            isDisabled={waitsUntil !== null}
+            isWaiting={waitsUntil !== null}
             onPress={out}
           >
             {signingOut ? null : <Icons.LogOut width={15} height={15} />}

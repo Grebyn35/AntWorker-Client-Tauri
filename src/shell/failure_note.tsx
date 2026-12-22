@@ -13,8 +13,8 @@ import { say } from './words';
 
 /**
  * What the note takes: `title`, which names what couldn't be read, the failure, what a press of
- * `Try again` does, whether `Try again` waits, as while another request of the area's screen is
- * under way, and what the area's screen holds of the focus of `Try again`, which goes with the note
+ * `Try again` does, whether `Try again` is disabled, as while another request of the area's screen
+ * is under way, and what the area's screen holds of the focus of `Try again`, which goes with the note
  * that its press takes away (`useLostFocus`, and `useListFocus` of a list).
  */
 export interface FailureNoteProps {
@@ -100,7 +100,8 @@ export function FailureNote({ title, failure, onTryAgain, isDisabled = false, fo
           ref={again}
           variant="secondary"
           size="sm"
-          isDisabled={isDisabled || until !== null}
+          isWaiting={until !== null}
+          isDisabled={isDisabled}
           onPress={onTryAgain}
         >
           {say.tryAgainButton}

@@ -9,6 +9,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   expectWorking,
   moveClock,
   personWithClock,
@@ -235,9 +236,9 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
     shell.answerWaiting(CONFIRM, refusal(429, 'request.rate_limited', { retry_after: 720 })),
   );
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expect(verifyButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(verifyButton(), true);
   expectRightUnder(screen.getByRole('status'), verifyButton());
-  expect(sendButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(sendButton(), false);
   await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
@@ -246,7 +247,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
-  expect(verifyButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(verifyButton(), true);
   await expectNoPressTaken(person, verifyButton(), confirms, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
@@ -255,7 +256,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 
   await act(async () => shell.answerWaiting(CONFIRM, UNAVAILABLE));
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(verifyButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(verifyButton(), false);
 });
 
 test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alone_waits_until_then', async () => {
@@ -270,8 +271,8 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   );
   expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 9 minutes.');
   expectRightUnder(screen.getByRole('status'), sendButton());
-  expect(sendButton().hasAttribute('disabled')).toBe(true);
-  expect(verifyButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(sendButton(), true);
+  expectWaiting(verifyButton(), false);
   await expectAccessible(root);
   const sends = () => shell.requestsOf(SEND).length;
   await expectNoPressTaken(person, sendButton(), sends, 1);
@@ -281,18 +282,17 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   await act(async () => shell.answerWaiting(CONFIRM, refusal(422, 'auth.wrong_code')));
   moveClock(539_999);
   expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 1 minute.');
-  expect(sendButton().hasAttribute('disabled')).toBe(true);
+  expectWaiting(sendButton(), true);
   await expectNoPressTaken(person, sendButton(), sends, 1);
   moveClock(1);
   expect(screen.queryByRole('status')).toBeNull();
   vi.useRealTimers();
-  // A pointer that comes onto the button, as `tests/window/page.ts` says.
   await userEvent.click(sendButton());
   expect(shell.requestsOf(SEND)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(SEND, UNAVAILABLE));
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(sendButton().hasAttribute('disabled')).toBe(false);
+  expectWaiting(sendButton(), false);
 });
 
 test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_again_and_says_nothing', async () => {

@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectWorking } from '../../tests/window/page';
+import { expectAccessible, expectWaiting, expectWorking } from '../../tests/window/page';
 import { Button } from './index';
 
 test('components_001_a_click_presses_a_button_once', async () => {
@@ -133,4 +133,56 @@ test('components_032_a_button_whose_work_ended_shows_no_spinner_and_takes_a_pres
 
   expectWorking(button, false);
   expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+test('components_040_a_button_that_waits_shows_no_spinner_and_takes_no_click', async () => {
+  const pressed = vi.fn();
+  const { root } = draw(
+    <Button onPress={pressed} isWaiting>
+      Sign in
+    </Button>,
+  );
+  const button = screen.getByRole('button', { name: 'Sign in' });
+
+  await userEvent.click(button);
+
+  expectWaiting(button, true);
+  expect(pressed).not.toHaveBeenCalled();
+  await expectAccessible(root);
+});
+
+test('components_040_a_button_that_waits_takes_focus_by_tab_and_no_enter_and_no_space', async () => {
+  const pressed = vi.fn();
+  draw(
+    <Button onPress={pressed} isWaiting>
+      Sign in
+    </Button>,
+  );
+  const button = screen.getByRole('button', { name: 'Sign in' });
+
+  await userEvent.tab();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+
+  expect(document.activeElement).toBe(button);
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+test('components_040_a_button_whose_wait_ended_takes_each_press_again_also_by_the_pointer_that_pressed_it_meanwhile', async () => {
+  const pressed = vi.fn();
+  const { redraw } = draw(
+    <Button onPress={pressed} isWaiting>
+      Sign in
+    </Button>,
+  );
+  const button = screen.getByRole('button', { name: 'Sign in' });
+  const person = userEvent.setup();
+  await person.click(button);
+
+  redraw(<Button onPress={pressed}>Sign in</Button>);
+  await person.click(button);
+  await person.keyboard('{Enter}');
+
+  expectWaiting(button, false);
+  expect(pressed).toHaveBeenCalledTimes(2);
 });

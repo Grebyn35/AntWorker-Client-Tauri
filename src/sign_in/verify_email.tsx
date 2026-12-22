@@ -54,7 +54,8 @@ function Buttons({ working, verifyUntil, sendUntil, onSend }: ButtonsProps) {
         type="submit"
         variant="primary"
         isPending={working === 'verify'}
-        isDisabled={verifyUntil !== null || working === 'send' || working === 'sign_out'}
+        isWaiting={verifyUntil !== null}
+        isDisabled={working === 'send' || working === 'sign_out'}
       >
         {say.verify}
       </Button>
@@ -62,7 +63,8 @@ function Buttons({ working, verifyUntil, sendUntil, onSend }: ButtonsProps) {
       <Button
         variant="secondary"
         isPending={working === 'send'}
-        isDisabled={sendUntil !== null || working === 'verify' || working === 'sign_out'}
+        isWaiting={sendUntil !== null}
+        isDisabled={working === 'verify' || working === 'sign_out'}
         onPress={onSend}
       >
         {say.sendNewCode}

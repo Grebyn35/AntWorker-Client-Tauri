@@ -9,6 +9,7 @@ import {
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   moveClock,
   personWithClock,
   tabTo,
@@ -281,7 +282,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   const button = screen.getByRole('button', { name: 'Sign in' });
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), button);
-  expect(button.hasAttribute('disabled')).toBe(true);
+  expectWaiting(button, true);
   expect(passwordField().value).toBe('');
   await expectAccessible(root);
   const signIns = () => shell.requestsOf('POST /v1/sessions').length;
@@ -290,7 +291,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   await person.type(passwordField(), PASSWORD);
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
-  expect(button.hasAttribute('disabled')).toBe(true);
+  expectWaiting(button, true);
   await person.keyboard('{Enter}');
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
   await expectNoPressTaken(person, button, signIns, 1);
@@ -302,7 +303,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
 
   await act(async () => shell.answerWaiting('POST /v1/sessions', UNAVAILABLE));
   expect(within(root).queryByRole('status')).toBeNull();
-  expect(button.hasAttribute('disabled')).toBe(false);
+  expectWaiting(button, false);
   expect(passwordField().value).toBe(PASSWORD);
 });
 

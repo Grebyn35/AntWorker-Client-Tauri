@@ -305,7 +305,8 @@ function StartAgain({
         <Button
           variant="primary"
           isPending={setup.working === 'start_again'}
-          isDisabled={setup.startUntil !== null || setup.working === 'sign_out'}
+          isWaiting={setup.startUntil !== null}
+          isDisabled={setup.working === 'sign_out'}
           onPress={setup.startAgain}
         >
           {say.startAgain}
@@ -361,7 +362,8 @@ function Scanning({ setup, answered }: { readonly setup: SetupState; readonly an
             type="submit"
             variant="primary"
             isPending={setup.working === 'turn_on'}
-            isDisabled={setup.turnOnUntil !== null || setup.working === 'sign_out'}
+            isWaiting={setup.turnOnUntil !== null}
+            isDisabled={setup.working === 'sign_out'}
           >
             {say.turnOn}
           </Button>
