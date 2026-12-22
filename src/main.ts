@@ -12,6 +12,7 @@ import { showChosen, WindowFrame } from './navigation';
 import { HeldAccount, useAccountRead } from './profile';
 import {
   answerWith,
+  CaughtScreens,
   type Chosen,
   chosen,
   HeldPictures,
@@ -158,7 +159,8 @@ function Screens(): ReactNode {
  * Draws the window, whose dates and times follow `answer`, the device's region, and which holds
  * `kept`, what the person chose on this device, or nothing chosen where it is `null`, in its theme,
  * and gives `workspaces` the workspace that the device keeps (WORKSPACES-011), with every screen
- * inside the update that the window holds (SHELL-080).
+ * inside the update that the window holds (SHELL-080), and inside what takes their place once one
+ * threw (SHELL-104).
  */
 const drawn = (answer: string | null, kept: Chosen | null): void => {
   showChosen(window, kept);
@@ -171,7 +173,11 @@ const drawn = (answer: string | null, kept: Chosen | null): void => {
       createElement(
         HeldUpdate,
         null,
-        createElement(Start, null, createElement(Screens, null), createElement(ConfirmItsYou, null)),
+        createElement(
+          CaughtScreens,
+          null,
+          createElement(Start, null, createElement(Screens, null), createElement(ConfirmItsYou, null)),
+        ),
       ),
       createElement(Toasts, null),
     ),

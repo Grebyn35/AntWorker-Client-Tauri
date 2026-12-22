@@ -124,7 +124,10 @@ struct State {
     print_panics: bool,
     /// The write to the standard output that a test holds, or `None` where it holds none.
     held_print: Option<HeldPrint>,
-    restarts: usize,
+    /// How many secrets the clipboard was cleared of at each opening of the app again.
+    cleared_at_restarts: Vec<usize>,
+    /// Whether the next opening of the app again panics.
+    restart_panics: bool,
     /// The setting of how dates and numbers are written, as the system would name it.
     region_setting: Option<String>,
     /// Whether the read of that setting fails.
@@ -272,7 +275,12 @@ impl TestDevice {
 
     /// How many times the shell asked for the app to be opened again.
     pub fn restarts(&self) -> usize {
-        self.state().restarts
+        self.state().cleared_at_restarts.len()
+    }
+
+    /// Makes the next opening of the app again panic, on the thread that asks for it.
+    pub fn panic_next_restart(&self) {
+        self.state().restart_panics = true;
     }
 
     /// Makes the setting of how dates and numbers are written `setting`, or none, which it is
@@ -365,7 +373,13 @@ impl Device for TestDevice {
     }
 
     fn restart(&self, _env: &Env) {
-        self.state().restarts += 1;
+        // The panic comes with no lock of the state held: the shell's hook of a panic waits for its
+        // line, whose write to the standard output takes the lock.
+        let panics = std::mem::take(&mut self.state().restart_panics);
+        assert!(!panics, "the stand-in device panicked in a restart");
+        let mut state = self.state();
+        let cleared = state.cleared.len();
+        state.cleared_at_restarts.push(cleared);
     }
 
     fn region_setting(&self) -> Result<Option<String>, FailureKind> {

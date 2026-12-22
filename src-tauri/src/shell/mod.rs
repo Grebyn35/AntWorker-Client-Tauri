@@ -1,13 +1,13 @@
 //! The `shell` area's part of the shell: the window with its limits and its zoom, the log, the
 //! updates, the device's region and name, the system's clipboard, the pages elsewhere, which are
 //! the deployment's terms of service that the system's opener opens, the pictures that the screens
-//! show, which the window asks for by their paths, the system's store of secrets,
-//! the device store, which keeps the installation's ID, what the person chose on this device and
-//! the zoom of the window, the sender of the requests to the API, with the time that the session's
-//! access token has left, the trait of the answers to the general refusals that the sender asks for
-//! or tells of (ADR-0034), the telemetry, with the trait of the answer to whether the person
-//! consents to its sending, and the device's clock and waits, through which the other areas read
-//! the time and wait (CODE-20).
+//! show, which the window asks for by their paths, the opening of the app again, the system's
+//! store of secrets, the device store, which keeps the installation's ID, what the person chose on
+//! this device and the zoom of the window, the sender of the requests to the API, with the time
+//! that the session's access token has left, the trait of the answers to the general refusals that
+//! the sender asks for or tells of (ADR-0034), the telemetry, with the trait of the answer to
+//! whether the person consents to its sending, and the device's clock and waits, through which the
+//! other areas read the time and wait (CODE-20).
 //!
 //! This is the area's index file (ARCH-10).
 
@@ -24,6 +24,7 @@ mod machine_info;
 mod pages;
 mod pictures;
 mod region;
+mod restart;
 mod secrets;
 mod sender;
 mod system_clipboard;
@@ -210,6 +211,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             pages::open_terms,
             pictures::picture,
             region::region,
+            restart::restart,
             sender::send,
             update::restart_to_update,
             update::update_status,

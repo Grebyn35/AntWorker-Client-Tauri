@@ -85,6 +85,11 @@ impl TestDevice {
         self.state().cleared_at_installs.clone()
     }
 
+    /// How many secrets the clipboard was cleared of as the shell opened the app again, each time.
+    pub fn cleared_at_restarts(&self) -> Vec<usize> {
+        self.state().cleared_at_restarts.clone()
+    }
+
     /// Makes each emptying of the clipboard fail from here on: a clearing's, and a copy's whose
     /// mark couldn't be read.
     pub fn fail_clears(&self) {

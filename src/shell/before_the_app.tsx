@@ -1,5 +1,6 @@
 // The column and the panel in which the screens before the app stand, with the line under them
-// that says an update is ready (`Desk-04-Update.dc.html`, Before the app, ADR-0052).
+// that says an update is ready (`Desk-04-Update.dc.html`, Before the app, ADR-0052), and the panel of
+// one that says that the window can't go on.
 
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Link } from '../components';
@@ -60,6 +61,30 @@ export function BeforeTheApp({ children }: { readonly children: ReactNode }) {
       {children}
       <UpdateLine />
     </div>
+  );
+}
+
+/** What {@link FailedPanel} takes: its title and its line, and `children`, the button of what the person can do. */
+export interface FailedPanelProps {
+  readonly title: string;
+  readonly line: string;
+  readonly children: ReactNode;
+}
+
+/**
+ * The panel of a screen before the app that says that the window can't go on, as
+ * `Screen-02-Start-up.dc.html` draws one: `title` over `line`, both as an alert, since the panel
+ * takes the place of another screen by itself (UI-10), over `children`.
+ */
+export function FailedPanel({ title, line, children }: FailedPanelProps) {
+  return (
+    <Panel>
+      <div role="alert" className="flex flex-col gap-5">
+        <h1 className="type-title">{title}</h1>
+        <p className="type-body text-ink-2">{line}</p>
+      </div>
+      <div className="flex flex-col gap-2">{children}</div>
+    </Panel>
   );
 }
 

@@ -20,6 +20,7 @@ mod panics;
 mod pictures;
 mod region;
 mod request_lines;
+mod restart;
 mod sender;
 mod server_timing;
 mod session;

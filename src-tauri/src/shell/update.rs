@@ -13,6 +13,7 @@ use super::clipboard;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
+use super::restart;
 
 /// How long the app waits after a check, with the download that it made, has ended, before it
 /// asks for a newer version again.
@@ -191,7 +192,6 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
         return Err(RestartFailure::NothingReady);
     };
     log.info("update.installing", &[("version", &ready.update.version)]);
-    let env = app.env();
     let installing = tauri::async_runtime::spawn_blocking({
         let log = Arc::clone(&log);
         let app = app.clone();
@@ -203,8 +203,7 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
             log.flush();
-            app.cleanup_before_exit();
-            device.restart(&env);
+            restart::open_again(&app, device.as_ref());
             Ok::<(), FailureKind>(())
         }
     });

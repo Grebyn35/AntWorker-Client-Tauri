@@ -3,7 +3,7 @@
 // app, with the line under it that says an update is ready (SHELL-015).
 
 import { Button, Spinner } from '../components';
-import { BeforeTheApp, type LostFocus, Panel, useTakesFocusBack } from '../shell';
+import { BeforeTheApp, FailedPanel, type LostFocus, useTakesFocusBack } from '../shell';
 import { say } from './words';
 
 /** The spinner in the middle of the window, which a screen reader hears as a status named `Starting` (STARTUP-001). */
@@ -31,17 +31,10 @@ export interface UnreachableProps {
 export function Unreachable({ tryAgain, focus }: UnreachableProps) {
   const again = useTakesFocusBack(focus);
   return (
-    <Panel>
-      {/* The panel takes the spinner's place by itself (UI-10). */}
-      <div role="alert" className="flex flex-col gap-5">
-        <h1 className="type-title">{say.unreachable}</h1>
-        <p className="type-body text-ink-2">{say.checkConnection}</p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Button ref={again} variant="primary" onPress={tryAgain}>
-          {say.tryAgain}
-        </Button>
-      </div>
-    </Panel>
+    <FailedPanel title={say.unreachable} line={say.checkConnection}>
+      <Button ref={again} variant="primary" onPress={tryAgain}>
+        {say.tryAgain}
+      </Button>
+    </FailedPanel>
   );
 }

@@ -2,7 +2,7 @@
 // shell takes up, and shows the start-up screen of `Screen-02-Start-up.dc.html` until it has read
 // both.
 
-import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Capabilities, Frame, Session } from '../contract';
 import {
   onFeatureDisabled,
@@ -122,6 +122,25 @@ export function useFrames(event: Frame['event'], handler: (frame: Frame) => void
 }
 
 /**
+ * Gives the log the line `window.drawn`, once, where `ended` says that the start's reads have, and
+ * what the start draws then is drawn (STARTUP-033).
+ */
+function useSaysDrawn(ended: boolean): void {
+  const said = useRef(false);
+  useEffect(() => {
+    if (!ended || said.current) {
+      return;
+    }
+    // In a turn of its own: where an effect of the same drawing threw, the start is gone by then.
+    const turn = setTimeout(() => {
+      said.current = true;
+      write('info', 'window.drawn', {});
+    });
+    return () => clearTimeout(turn);
+  }, [ended]);
+}
+
+/**
  * Reads the capabilities, `GET /v1/capabilities`, then asks the shell for the session, and shows
  * the start-up screen until both reads succeed: the spinner while it reads, and a panel that says
  * the server can't be reached where a read fails, whose button reads again what failed
@@ -131,12 +150,14 @@ export function useFrames(event: Frame['event'], handler: (frame: Frame) => void
  * shell's message that the session ended has it hold a session that ended (STARTUP-009), a frame
  * that says that the stream's replay was cut short has it read the session again (STARTUP-018), as
  * the shell's message that the account owes a step does (STARTUP-021), and the shell's message
- * that a feature is off has it read the capabilities again (STARTUP-022).
+ * that a feature is off has it read the capabilities again (STARTUP-022). Once its reads have ended,
+ * and what shows then is drawn, it gives the log a line that says so (STARTUP-033).
  */
 export function Start({ children }: { readonly children: ReactNode }) {
   const [read, show] = useState<Read>({ kind: 'reading' });
   const [reads] = useState(() => new Reads(show));
   const focus = useLostFocus();
+  useSaysDrawn(read.kind !== 'reading');
 
   useEffect(() => {
     let gone = false;
