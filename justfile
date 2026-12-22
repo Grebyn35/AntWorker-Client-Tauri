@@ -240,7 +240,7 @@ release-ready:
 release-build:
     {{ xtask }} release-build
 
-# In a run of CI that releases: installs this system's installer of the release as a person does, starts the app, and fails unless its log names its start as the release's version (OPS-03).
+# In a run of CI that releases: installs this system's installer of the release as a person does, starts the app, and fails unless its log names its start as the release's version and says that its window drew a screen (OPS-03).
 [private]
 release-check:
     cargo test --locked --package app-tests --test released -- --test-threads=1
