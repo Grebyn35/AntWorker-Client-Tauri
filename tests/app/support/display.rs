@@ -4,7 +4,9 @@
 
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::FileExt;
-use std::process::{Child, Command};
+use std::process::Child;
+#[cfg(target_os = "linux")]
+use std::process::Command;
 
 /// The file in which `Xvfb` keeps what its first screen shows, in the directory that it is given.
 #[cfg(target_os = "linux")]
@@ -25,25 +27,24 @@ pub struct Display {
 }
 
 impl Display {
-    /// On Linux a new display, and on the other systems the one that is there.
+    /// The display that is there.
+    #[cfg(not(target_os = "linux"))]
+    #[must_use]
+    pub fn open() -> Self {
+        Self {
+            programs: Vec::new(),
+            env: Vec::new(),
+        }
+    }
+
+    /// A new display: an X server that draws to a file of its own, and a window manager on it.
     ///
     /// # Panics
     ///
-    /// Panics where, on Linux, `Xvfb` or `openbox` doesn't start.
+    /// Panics where `Xvfb` or `openbox` doesn't start.
+    #[cfg(target_os = "linux")]
     #[must_use]
     pub fn open() -> Self {
-        #[cfg(not(target_os = "linux"))]
-        return Self {
-            programs: Vec::new(),
-            env: Vec::new(),
-        };
-        #[cfg(target_os = "linux")]
-        Self::of_its_own()
-    }
-
-    /// An X server that draws to a file of its own, and a window manager on it.
-    #[cfg(target_os = "linux")]
-    fn of_its_own() -> Self {
         let name = ":97";
         let memory = tempfile::tempdir().expect("the system gives a temporary directory");
         let server = Command::new("Xvfb")
