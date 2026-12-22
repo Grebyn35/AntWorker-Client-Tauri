@@ -43,7 +43,7 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 Each spec is linked from here in the change that writes it (DOC-08).
 
 - [components](components.md): the components that the screens are built from, and the functions for dates and times and for words.
-- [members](members.md): the page Members of the open workspace, with the list of its members, a page at a time, with a search and a filter by role.
+- [members](members.md): the page Members of the open workspace, with the list of its members, a page at a time, with a search and a filter by role, which changes as the stream's frames arrive.
 - [navigation](navigation.md): the theme that the window shows on every screen, which the person chose on this device, or the system's light or dark, and the window's frame, with the pages that the window's composition file gives it: the sidebar, the page that is open, the folded sidebar, the account menu and the Account sidebar.
 - [profile](profile.md): the person's own account, whose name, email address and picture the window's frame shows.
 - [shell](shell.md): what the app does on the device that belongs to no screen.

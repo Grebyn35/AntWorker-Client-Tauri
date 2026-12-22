@@ -1,8 +1,9 @@
 // The page Members of the open workspace: its title, the search and the role filter, and the list
 // of the workspace's members, a page at a time (`App-01-Members.dc.html`,
-// `App-02-Members-states.dc.html`, MEMBERS-001 to MEMBERS-009).
+// `App-02-Members-states.dc.html`, MEMBERS-001 to MEMBERS-009), which follows the frames of the
+// stream.
 
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { SearchField, SegmentedControl, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
 import type { Page } from '../navigation';
@@ -14,26 +15,13 @@ import {
   NoneMatch,
   NothingFound,
   PicturesWithin,
-  type ReadPage,
-  send,
   useList,
 } from '../shell';
-import { useSession } from '../startup';
+import { useFrames, useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
+import { type Asks, Live, MEMBERS, type Move } from './live';
 import { Bars, ROLE_WORDS, Rows } from './table';
 import { say } from './words';
-
-/** The operation that reads the members of a workspace. */
-const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
-
-/** How many members a page of the list holds: the contract's default for `limit`. */
-const PAGE = 50;
-
-/** What the list's pages are asked for: the search, and the role that the filter chose, or `null` for every one. */
-interface Asks {
-  readonly search: string;
-  readonly role: Role | null;
-}
 
 /** What the list is asked for as the page shows: every member. */
 const EVERYONE: Asks = { search: '', role: null };
@@ -46,21 +34,26 @@ const FILTERS: readonly (readonly [Role | null, string])[] = [
   ['member', ROLE_WORDS.member],
 ];
 
-/** What reads a page of the members of the workspace `workspace`. */
-function readerOf(workspace: string): ReadPage<Member, Asks> {
-  return async ({ search, role }, cursor) => {
-    const { body } = await send({
-      operation: MEMBERS,
-      path: { workspace_id: workspace },
-      query: {
-        limit: PAGE,
-        ...(search === '' ? {} : { search }),
-        ...(role === null ? {} : { role }),
-        ...(cursor === null ? {} : { cursor }),
-      },
-    });
-    return body;
-  };
+/**
+ * The list of the members of `workspace`, whose pages it reads as it is drawn, and which the frames
+ * of the stream change as they arrive, with how each row that moves does (ARCH-13, MEMBERS-010 to
+ * MEMBERS-017).
+ */
+function useMembers(workspace: string): readonly [List<Member, Asks>, ReadonlyMap<string, Move>] {
+  const [moves, draw] = useState<ReadonlyMap<string, Move>>(new Map());
+  const [live] = useState(() => new Live(workspace, draw));
+  const list = useList(live.readPage, EVERYONE);
+  const { change, follow, now } = list;
+  // Attached in the commit that draws the page, as its frames are asked for.
+  useLayoutEffect(() => live.attach({ change, follow, now }), [live, change, follow, now]);
+  useFrames('member.joined', live.frame);
+  useFrames('member.left', live.frame);
+  useFrames('member.removed', live.frame);
+  useFrames('member.role_changed', live.frame);
+  useFrames('member.updated', live.frame);
+  useFrames('workspace.transferred', live.frame);
+  useFrames('stream.opened', live.frame);
+  return [list, moves];
 }
 
 /** The card that stands in the table's place, around `children`. */
@@ -110,6 +103,7 @@ function LoadingBars() {
 interface PlaceProps {
   readonly list: List<Member, Asks>;
   readonly you: string;
+  readonly moves: ReadonlyMap<string, Move>;
   readonly clearSearch: () => void;
   readonly clearFilter: () => void;
 }
@@ -119,7 +113,7 @@ interface PlaceProps {
  * (MEMBERS-004), what says that the search or the role finds nobody, with the button that clears
  * it (MEMBERS-008), or the table, over its foot (MEMBERS-002, MEMBERS-005).
  */
-function Place({ list, you, clearSearch, clearFilter }: PlaceProps) {
+function Place({ list, you, moves, clearSearch, clearFilter }: PlaceProps) {
   const { shown } = list;
   if (shown.kind === 'bars') {
     return null;
@@ -158,7 +152,7 @@ function Place({ list, you, clearSearch, clearFilter }: PlaceProps) {
       <ListFoot list={list} />
     </Table.Footer>
   );
-  return <Rows members={rows} you={you} foot={next_cursor === null ? undefined : foot} />;
+  return <Rows members={rows} you={you} moves={moves} foot={next_cursor === null ? undefined : foot} />;
 }
 
 /** What the page Members takes: the ID of the workspace whose members it shows, and the ID of the person who reads it. */
@@ -174,8 +168,7 @@ interface MembersProps {
  * their place fades in.
  */
 function Members({ workspace, you }: MembersProps) {
-  const [read] = useState(() => readerOf(workspace));
-  const list = useList(read, EVERYONE);
+  const [list, moves] = useMembers(workspace);
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -229,6 +222,7 @@ function Members({ workspace, you }: MembersProps) {
         <Place
           list={list}
           you={you}
+          moves={moves}
           clearSearch={cleared(() => searchFor(''))}
           clearFilter={cleared(() => filterBy(null))}
         />

@@ -7,13 +7,14 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
-import type { Member } from '../../src/contract';
+import type { Frame, Member, Role } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
 import { HeldPictures } from '../../src/shell';
 import { HeldWorkspace } from '../../src/workspaces';
 import { changeTheSearch } from './list';
 import type { Reply, StandInShell } from './shell';
 import { USER } from './start';
+import { giveSystemTheme } from './system';
 import { drawInStart } from './window_frame_reads';
 import { MEMBERS, shellKeeping } from './workspace_again';
 import { ACME, workspacesRead } from './workspaces';
@@ -77,9 +78,11 @@ function ShownPage() {
 
 /**
  * Draws the page Members of Acme, on a stand-in whose reads of the members give `replies`, in turn,
- * as the window's composition file draws it, once the first read is sent, and gives the stand-in.
+ * as the window's composition file draws it, on a system whose settings are light and full motion,
+ * once the first read is sent, and gives the stand-in.
  */
 export async function membersDrawn(...replies: Reply[]): Promise<StandInShell> {
+  giveSystemTheme(window, false);
   const shell = shellKeeping(workspacesRead(ACME));
   shell.replies(MEMBERS, ...replies);
   drawInStart(
@@ -152,4 +155,64 @@ export async function choose(role: string): Promise<void> {
 /** The words of the role that is chosen in the filter. */
 export function chosen(): string | null {
   return within(filter()).getByRole('tab', { selected: true }).textContent;
+}
+
+/** The operation that reads one member. */
+export const MEMBER = 'GET /v1/workspaces/{workspace_id}/members/{user_id}';
+
+/** Zoe Novak, who is no member of Acme until a test has her join, after Mia. */
+export const ZOE: Member = {
+  user_id: '1b2c3d4e-5f60-4718-92a3-b4c5d6e7f809',
+  name: 'Zoe Novak',
+  email: 'zoe@example.com',
+  role: 'member',
+  joined_at: '2026-12-22T10:00:00Z',
+};
+
+/** The answer of 200 to a read of `member`, with `changed` in its place. */
+export function memberRead(member: Member, changed: Partial<Member> = {}): Success {
+  return { kind: 'success', status: 200, body: { ...member, ...changed } };
+}
+
+/** The read of `member` of Acme, as the stand-in takes it. */
+export const readOf = ({ user_id }: Member) => ({
+  operation: MEMBER,
+  path: { workspace_id: ACME.id, user_id },
+});
+
+/** The ID of each frame of an event that the tests give. */
+const FRAME_ID = '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a';
+
+/** The frame `event` that names `member` in the workspace `workspace`, Acme where none is given. */
+export function memberFrame(
+  event: 'member.joined' | 'member.left' | 'member.removed' | 'member.updated',
+  { user_id }: Pick<Member, 'user_id'>,
+  workspace: string = ACME.id,
+): Frame {
+  return { event, id: FRAME_ID, data: { workspace_id: workspace, user_id }, trace_id: null } as Frame;
+}
+
+/** The frame `member.role_changed` that gives `member` the role `role` in the workspace `workspace`, Acme where none is given. */
+export function roleChanged({ user_id }: Member, role: Role, workspace: string = ACME.id): Frame {
+  return {
+    event: 'member.role_changed',
+    id: FRAME_ID,
+    data: { workspace_id: workspace, user_id, role },
+    trace_id: null,
+  };
+}
+
+/** The frame `workspace.transferred` that names the workspace `workspace`, Acme where none is given, which `owner` owns now and `before` owned. */
+export function transferredTo(owner: Member, before: Member, workspace: string = ACME.id): Frame {
+  return {
+    event: 'workspace.transferred',
+    id: FRAME_ID,
+    data: { workspace_id: workspace, owner_id: owner.user_id, previous_owner_id: before.user_id },
+    trace_id: null,
+  };
+}
+
+/** The row of the table that shows `member`, by their name, or `undefined` where none does. */
+export function rowOf({ name }: Pick<Member, 'name'>): HTMLElement | undefined {
+  return memberRows().find((row) => within(row).queryByText(name) !== null);
 }

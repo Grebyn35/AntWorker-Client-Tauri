@@ -1,8 +1,9 @@
 // The system's setting of light or dark in a window test, as the webview gives it to the page: the
 // media query `(prefers-color-scheme: dark)`, whose match a test sets, and whose listeners of the
 // event `change` hear each change (TEST-03). jsdom gives the page no `matchMedia`, so a test that
-// draws the window gives it this one, in which every other query matches nothing: a test of code
-// that reads another query, such as `prefers-reduced-motion`, gives that query here.
+// draws the window gives it this one, which holds the setting that reduces motion too,
+// `(prefers-reduced-motion: reduce)`, and in which every other query matches nothing: a test of code
+// that reads another query gives that query here.
 
 /** Whether the system's setting is dark. */
 let dark = false;
@@ -13,19 +14,27 @@ const listeners = new Set<EventListenerOrEventListenerObject>();
 /** The query whose match the stand-in sets. */
 const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
+/** The query of the system's setting that reduces motion. */
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+/** Whether the system's setting that reduces motion is on. */
+let reduced = false;
+
 /**
  * Gives `page` a `matchMedia` whose query `(prefers-color-scheme: dark)` matches where `isDark`
- * holds, and no other query matches, with no listener of an earlier test's.
+ * holds, whose query of the setting that reduces motion matches once {@link reduceMotion} turned it
+ * on, and of which no other query matches, with no listener of an earlier test's.
  */
 export function giveSystemTheme(page: Window, isDark: boolean): void {
   dark = isDark;
+  reduced = false;
   listeners.clear();
   page.matchMedia = (query: string): MediaQueryList => {
     const list = {
       media: query,
       onchange: null,
       get matches(): boolean {
-        return query === SYSTEM_DARK && dark;
+        return (query === SYSTEM_DARK && dark) || (query === REDUCED_MOTION && reduced);
       },
       addEventListener: (type: string, listener: EventListenerOrEventListenerObject): void => {
         if (query === SYSTEM_DARK && type === 'change') {
@@ -61,4 +70,9 @@ export function changeSystemTheme(isDark: boolean): void {
 /** How many listeners of the system's setting the page holds. */
 export function systemThemeListeners(): number {
   return listeners.size;
+}
+
+/** Turns the system's setting that reduces motion on, until {@link giveSystemTheme} gives a page its settings anew. */
+export function reduceMotion(): void {
+  reduced = true;
 }

@@ -12,10 +12,15 @@ import { useWait } from './wait';
  */
 const SEARCH_WAIT = 300;
 
-/** A page of a list: its items, and the cursor of the next page, or `null` on the last. */
+/**
+ * A page of a list: its items, and the cursor of the next page, or `null` on the last. Where an area
+ * gives `settle`, the list shows what it makes of the rows once the page's items came under those of
+ * the pages before it, such as without a row that a frame said is gone since the read was sent.
+ */
 export interface ListPage<Item> {
   readonly items: readonly Item[];
   readonly next_cursor: string | null;
+  readonly settle?: (rows: readonly Item[]) => readonly Item[];
 }
 
 /**
@@ -46,13 +51,16 @@ export type ReadPage<Item, Asks extends ListAsks> = (
 export type ListShown<Item, Asks extends ListAsks> =
   | { readonly kind: 'bars' }
   | { readonly kind: 'failed'; readonly failure: SendFailure }
-  | {
-      readonly kind: 'rows';
-      readonly rows: readonly Item[];
-      readonly next_cursor: string | null;
-      readonly asks: Asks;
-      readonly first: number;
-    };
+  | RowsShown<Item, Asks>;
+
+/** The rows that a list shows, as {@link ListShown} says. */
+export interface RowsShown<Item, Asks extends ListAsks> {
+  readonly kind: 'rows';
+  readonly rows: readonly Item[];
+  readonly next_cursor: string | null;
+  readonly asks: Asks;
+  readonly first: number;
+}
 
 /** Where the read of the next page is: none under way, under way, or ended with a failure that `Try again` takes. */
 export type ListMore = 'idle' | 'reading' | 'failed';
@@ -96,6 +104,16 @@ export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
   readonly follow: () => void;
   /** Reads the next page of the rows that show, as `Load more` and its `Try again` do. */
   readonly loadMore: () => void;
+  /**
+   * Shows what `how` makes of the rows that show, which were read as `shown` says, as where a frame
+   * changes one of them (ARCH-13), and does nothing while no rows show.
+   */
+  readonly change: (how: (shown: RowsShown<Item, Asks>) => readonly Item[]) => void;
+  /**
+   * What the list shows as this is called, and what it is asked for then, the search that the field
+   * holds and the filter that is chosen, as the handler of a frame reads them.
+   */
+  readonly now: () => { readonly shown: ListShown<Item, Asks>; readonly asks: Asks };
 }
 
 /**
@@ -121,6 +139,20 @@ function afterFailure<Item, Asks extends ListAsks>(
   return shows === 'shown' && showing.kind === 'rows' && showing.rows.length > 0
     ? { ...showing, first }
     : { kind: 'failed', failure };
+}
+
+/**
+ * The rows that show once `page`, read with `asks`, came under `rows`, which carry the number
+ * `first`, as {@link ListShown} says, and as the page's `settle` leaves them.
+ */
+function rowsWith<Item, Asks extends ListAsks>(
+  rows: readonly Item[],
+  { items, next_cursor, settle }: ListPage<Item>,
+  asks: Asks,
+  first: number,
+): RowsShown<Item, Asks> {
+  const all = [...rows, ...items];
+  return { kind: 'rows', rows: settle === undefined ? all : settle(all), next_cursor, asks, first };
 }
 
 /**
@@ -190,15 +222,13 @@ class Reads<Item, Asks extends ListAsks> {
     if (shown.kind !== 'rows' || shown.next_cursor === null) {
       return;
     }
-    const { rows, asks, first } = shown;
+    const { asks, first } = shown;
     this.hold({ more: 'reading' });
     this.read(asks, shown.next_cursor).then(
-      ({ items, next_cursor }) => {
-        if (this.takes(first)) {
-          this.hold({
-            shown: { kind: 'rows', rows: [...rows, ...items], next_cursor, asks, first },
-            more: 'idle',
-          });
+      (page) => {
+        const { shown } = this.held;
+        if (this.takes(first) && shown.kind === 'rows') {
+          this.hold({ shown: rowsWith(shown.rows, page, asks, first), more: 'idle' });
         }
       },
       (failure: SendFailure) => {
@@ -210,6 +240,20 @@ class Reads<Item, Asks extends ListAsks> {
       },
     );
   };
+
+  /** As {@link List.change} says. */
+  readonly change = (how: (shown: RowsShown<Item, Asks>) => readonly Item[]): void => {
+    const { shown } = this.held;
+    if (shown.kind === 'rows') {
+      this.hold({ shown: { ...shown, rows: how(shown) } });
+    }
+  };
+
+  /** As {@link List.now} says. */
+  readonly now = (): { readonly shown: ListShown<Item, Asks>; readonly asks: Asks } => ({
+    shown: this.held.shown,
+    asks: this.asks,
+  });
 
   /** Whether the list takes what a read of the number `first` answered, or how it failed. */
   private takes(first: number): boolean {
@@ -243,13 +287,9 @@ class Reads<Item, Asks extends ListAsks> {
       this.hold({ shown: { kind: 'bars' }, searching: false });
     }
     this.read(asks, null).then(
-      ({ items, next_cursor }) => {
+      (page) => {
         if (this.takes(first)) {
-          this.hold({
-            shown: { kind: 'rows', rows: items, next_cursor, asks, first },
-            searching: false,
-            more: 'idle',
-          });
+          this.hold({ shown: rowsWith([], page, asks, first), searching: false, more: 'idle' });
         }
       },
       (failure: SendFailure) => {
@@ -286,6 +326,6 @@ export function useList<Item, Asks extends ListAsks>(
     reads.start();
     return () => reads.stop();
   }, [reads]);
-  const { search, filter, again, follow, loadMore } = reads;
-  return { ...held, waitsUntil, search, filter, again, follow, loadMore };
+  const { search, filter, again, follow, loadMore, change, now } = reads;
+  return { ...held, waitsUntil, search, filter, again, follow, loadMore, change, now };
 }

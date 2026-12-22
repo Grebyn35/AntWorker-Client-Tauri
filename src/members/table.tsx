@@ -2,10 +2,11 @@
 // first page is read (`App-01-Members.dc.html`, `App-02-Members-states.dc.html`, MEMBERS-002,
 // MEMBERS-004).
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Avatar, Chip, formatDate, initialsOf, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
 import { usePicture } from '../shell';
+import type { Move } from './live';
 import { say } from './words';
 
 /** The words of each role. */
@@ -71,10 +72,35 @@ function MembersTable({
   );
 }
 
-/** What the table of the members takes: its rows, the ID of the person who reads it, and its foot, where there is one. */
+/** The motion class of each way in which a row moves, as the kit's README of the table says (UI-09). */
+const MOVES: Readonly<Record<Move, string>> = { in: 'motion-row-in', out: 'motion-row-out' };
+
+/** The classes of a row that moves as `move` says, or that doesn't where it is `undefined`. */
+function rowOf(move: Move | undefined): string {
+  return move === undefined ? ROW : `${ROW} ${MOVES[move]}`;
+}
+
+/** `value`, a text of a row, which fades in where it takes the place of another (`Motion-02-Moments.dc.html`). */
+function Changing({ value }: { readonly value: string }) {
+  const [shown, setShown] = useState({ value, changed: false });
+  if (value !== shown.value) {
+    setShown({ value, changed: true });
+  }
+  return (
+    <span key={value} className={shown.changed ? 'motion-fade-in' : undefined}>
+      {value}
+    </span>
+  );
+}
+
+/**
+ * What the table of the members takes: its rows, the ID of the person who reads it, how each row
+ * that moves does, by the member's ID in small letters, and its foot, where there is one.
+ */
 export interface RowsProps {
   readonly members: readonly Member[];
   readonly you: string;
+  readonly moves: ReadonlyMap<string, Move>;
   readonly foot?: ReactNode;
 }
 
@@ -82,26 +108,37 @@ export interface RowsProps {
  * The table of `members`, in their order: each one's picture or initials, name, address, role and
  * the day they joined, with `You` beside the name of the person whose ID is `you` (MEMBERS-002).
  */
-export function Rows({ members, you, foot }: RowsProps) {
+export function Rows({ members, you, moves, foot }: RowsProps) {
   return (
     <MembersTable
       label={say.members}
       foot={foot}
       rows={members.map(({ user_id, name, email, role, joined_at, avatar_url }) => (
-        <Table.Row key={user_id} id={user_id} textValue={name} className={ROW}>
+        <Table.Row
+          key={user_id}
+          id={user_id}
+          textValue={name}
+          className={rowOf(moves.get(user_id.toLowerCase()))}
+        >
           <Table.Cell className={CELL}>
             <span className="flex min-w-0 items-center gap-2.5">
               <Picture name={name} avatar_url={avatar_url} />
               <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
-                <span className="min-w-0 text-ink">{name}</span>
+                <span className="min-w-0 text-ink">
+                  <Changing value={name} />
+                </span>
                 {user_id === you ? <Chip className="shrink-0">{say.you}</Chip> : null}
               </span>
             </span>
           </Table.Cell>
           <Table.Cell className={CELL}>
-            <span className="min-w-0 text-ink-2">{email}</span>
+            <span className="min-w-0 text-ink-2">
+              <Changing value={email} />
+            </span>
           </Table.Cell>
-          <Table.Cell className={CELL}>{ROLE_WORDS[role]}</Table.Cell>
+          <Table.Cell className={CELL}>
+            <Changing value={ROLE_WORDS[role]} />
+          </Table.Cell>
           <Table.Cell className={CELL}>
             <span className="text-ink-2">{formatDate(new Date(joined_at), 'date')}</span>
           </Table.Cell>

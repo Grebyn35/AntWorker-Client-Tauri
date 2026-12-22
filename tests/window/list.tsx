@@ -12,7 +12,9 @@ import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import {
   FailureNote,
+  type List,
   ListFoot,
+  type ListPage,
   ListSearching,
   NoneMatch,
   type ReadPage,
@@ -104,8 +106,27 @@ const readPage: ReadPage<WorkspaceItem, NamesAsks> = async ({ search, limit }, c
     operation: LIST,
     query: { limit, ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) },
   });
-  return body;
+  return settle === undefined ? body : { ...body, settle };
 };
+
+/** What `useList` last gave the list of the names that a test drew. */
+let held: List<WorkspaceItem, NamesAsks> | null = null;
+
+/** What the names that a page of the list holds become once it came, in place of what it holds, while a test gives it. */
+let settle: ListPage<WorkspaceItem>['settle'];
+
+/** Has each page of the list of the names that is read from here on give `settles`, or none where none is given. */
+export function settleNames(settles?: ListPage<WorkspaceItem>['settle']): void {
+  settle = settles;
+}
+
+/** The list of the names, as `useList` gives it to the area that draws it. Throws where a test drew none. */
+export function namesHeld(): List<WorkspaceItem, NamesAsks> {
+  if (held === null) {
+    throw new Error('no list of the names is drawn');
+  }
+  return held;
+}
 
 /**
  * The list of the names, as an area draws one of what `useList` holds: its search field, `Searching`,
@@ -115,6 +136,7 @@ const readPage: ReadPage<WorkspaceItem, NamesAsks> = async ({ search, limit }, c
  */
 function Names() {
   const list = useList(readPage, EVERY_NAME);
+  held = list;
   const [words, setWords] = useState('');
   const searchFor = (next: string): void => {
     setWords(next);
