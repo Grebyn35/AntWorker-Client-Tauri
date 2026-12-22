@@ -43,10 +43,10 @@ export {
 export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
-export { type ListPage, useList } from './list';
-export { ListFoot, ListSearching, NoneMatch } from './list_parts';
+export { type List, type ReadPage, useList } from './list';
+export { ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';
-export { HeldPictures, usePicture } from './pictures';
+export { HeldPictures, PicturesWithin, usePicture } from './pictures';
 export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { type Told, useToldOrAsked } from './told';
 export { HeldUpdate, useUpdate } from './update';

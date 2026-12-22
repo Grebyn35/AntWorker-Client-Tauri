@@ -79,6 +79,16 @@ class Pictures {
     queueMicrotask(() => this.settle(path, taken));
   }
 
+  /** Drops each picture of `paths` that the window holds and no part shows, with its address. */
+  dropUnshown(paths: Iterable<string>): void {
+    for (const path of paths) {
+      const taken = this.held.get(path);
+      if (taken?.shows === 0) {
+        this.drop(path, taken);
+      }
+    }
+  }
+
   /** Drops every picture that the window holds, with its address. */
   end(): void {
     for (const [path, taken] of this.held) {
@@ -219,6 +229,21 @@ export function HeldPictures({ children }: { readonly children: ReactNode }) {
   return createElement(Holder, { value: pictures }, children);
 }
 
+/** The paths of the pictures that the parts in a `PicturesWithin` showed. */
+const Within = createContext<Set<string> | null>(null);
+
+/**
+ * Drops, as it goes, each picture that a part in what it draws showed and that no part shows any
+ * more, of those that the `HeldPictures` around it holds, as the pictures of a workspace's members
+ * go where another workspace opens (SHELL-099, ARCH-13).
+ */
+export function PicturesWithin({ children }: { readonly children: ReactNode }) {
+  const pictures = use(Holder);
+  const [paths] = useState(() => new Set<string>());
+  useEffect(() => () => pictures?.dropUnshown(paths), [pictures, paths]);
+  return createElement(Within, { value: paths }, children);
+}
+
 /** A picture's address that a part shows, with the path that it is of. */
 interface Shown {
   readonly path: string;
@@ -235,12 +260,14 @@ interface Shown {
  */
 export function usePicture(path: string | undefined): string | undefined {
   const pictures = use(Holder);
+  const within = use(Within);
   const [shown, setShown] = useState<Shown | null>(null);
   useLayoutEffect(() => {
     if (path === undefined || pictures === null) {
       return;
     }
     const taken = pictures.take(path);
+    within?.add(path);
     const tell = (address: string): void => setShown({ path, address });
     taken.told.add(tell);
     if (taken.address !== null) {
@@ -251,6 +278,6 @@ export function usePicture(path: string | undefined): string | undefined {
       pictures.release(path, taken);
       setShown(null);
     };
-  }, [path, pictures]);
+  }, [path, pictures, within]);
   return shown !== null && shown.path === path ? shown.address : undefined;
 }

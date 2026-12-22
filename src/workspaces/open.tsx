@@ -7,7 +7,7 @@
 
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Permission, WorkspaceItem } from '../contract';
+import { type OperationName, operations, type Permission, type WorkspaceItem } from '../contract';
 import { useFrames } from '../startup';
 import { type OpenState, Reads } from './reads';
 
@@ -102,4 +102,21 @@ export function useOpenWorkspace(): OpenRead {
     throw new Error('the workspace that opens is read by what HeldWorkspace draws');
   }
   return read;
+}
+
+/** The operations that a member of a workspace may send there, each of which names the permission that it takes. */
+type WorkspaceOperation = {
+  [Name in OperationName]: (typeof operations)[Name]['access'] extends 'workspace' ? Name : never;
+}[OperationName];
+
+/**
+ * Says of an operation whether the person may send it in the open workspace: whether the
+ * permissions that the area holds of it name the operation's `x-permission`, and `false` of every
+ * one where no workspace is open (UI-04, WORKSPACES-024). It is asked in what `HeldWorkspace`
+ * draws, and throws in what it doesn't draw.
+ */
+export function useMaySend(): (operation: WorkspaceOperation) => boolean {
+  const read = useOpenWorkspace();
+  const permissions = read.state === 'read' ? (read.open?.permissions ?? []) : [];
+  return (operation) => permissions.includes(operations[operation].permission);
 }

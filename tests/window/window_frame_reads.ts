@@ -108,7 +108,8 @@ export function drawInStart(shell: StandInShell, node: ReactNode): void {
 /**
  * Has `shell` answer the reads of the window's frame's areas: `GET /v1/users/me` with `account`,
  * {@link accountRead} where none is given, and `GET /v1/workspaces` with `workspaces`, Acme's where
- * none are given.
+ * none are given, and the read of the members of the workspace that opens, which the frame's first
+ * page sends, with no member.
  */
 export function answerTheWindowFramesReads(
   shell: StandInShell,
@@ -116,4 +117,9 @@ export function answerTheWindowFramesReads(
 ): void {
   shell.replies('GET /v1/users/me', account);
   shell.replies(LIST, workspaces);
+  shell.replies('GET /v1/workspaces/{workspace_id}/members', {
+    kind: 'success',
+    status: 200,
+    body: { items: [], next_cursor: null },
+  });
 }

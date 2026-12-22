@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { type Held, workspaceSidebar } from '../../tests/window/sidebar';
-import { Button, Icons, Sidebar } from './index';
+import { Button, Icons, initialsOf, Sidebar } from './index';
 
 /**
  * The names of the footer's controls, or their words where they have no name, in the order in
@@ -201,6 +201,7 @@ test('components_038_the_workspace_s_tile_shows_the_first_letter_of_its_name_and
 
   expect(screen.getByRole('button', { name: 'Acme Labs' }).textContent).toBe('A acme labs');
   expect(screen.getByRole('button', { name: 'Ada King Lovelace' }).textContent).toBe('AK ada  king lovelace');
+  expect(initialsOf(' ada  king lovelace')).toBe('AK');
 });
 
 test('components_038_the_workspace_s_tile_and_the_account_s_avatar_show_the_letters_that_a_screen_gives_them', () => {

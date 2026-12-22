@@ -3,7 +3,7 @@
 // (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
 
 import { Button, EmptyState, type IconName, Icons, Spinner } from '../components';
-import type { List } from './list';
+import type { List, ListAsks } from './list';
 import { WaitLine } from './wait';
 import { say } from './words';
 
@@ -12,7 +12,7 @@ import { say } from './words';
  * line of its wait under it, or `Couldn't load more.` with `Try again` where its read failed, and
  * nothing where there is no next page.
  */
-export function ListFoot<Item>({ list }: { readonly list: List<Item> }) {
+export function ListFoot<Item, Asks extends ListAsks>({ list }: { readonly list: List<Item, Asks> }) {
   const { shown, more, waitsUntil } = list;
   if (shown.kind !== 'rows' || shown.next_cursor === null) {
     return null;

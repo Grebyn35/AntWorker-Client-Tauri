@@ -1,0 +1,292 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { changeTheSearch, FAILURES } from '../../tests/window/list';
+import {
+  ADAM,
+  choose,
+  chosen,
+  field,
+  filter,
+  MEMBERS,
+  MIA,
+  memberRows,
+  membersAsked,
+  membersDrawn,
+  membersPage,
+  membersRead,
+  namesShown,
+  OLIVIA,
+  rowsShown,
+  SECOND,
+  searchFor,
+  table,
+} from '../../tests/window/members';
+import {
+  expectAccessible,
+  expectNoBars,
+  expectRightBeside,
+  expectRightUnder,
+  expectStillBars,
+} from '../../tests/window/page';
+import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import { followRegion } from '../components';
+
+afterEach(() => {
+  followRegion(null);
+  undrawAndRemoveStandInShell();
+});
+
+/** The toolbar of the page, which holds the search field and the role filter. */
+function toolbar(): Element {
+  return filter().parentElement as Element;
+}
+
+test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answers_order', async () => {
+  followRegion('SE');
+  const shell = await membersDrawn(membersRead(MIA, ADAM, OLIVIA));
+
+  expect(await rowsShown(3)).toEqual([
+    ['Mia Member', 'member@example.com', 'Member', '19 May 2026'],
+    ['Adam Admin', 'admin@example.com', 'Admin', '2 Apr 2026'],
+    ['Olivia OwnerYou', 'owner@example.com', 'Owner', '12 Mar 2026'],
+  ]);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
+  expect(
+    within(table())
+      .getAllByRole('columnheader')
+      .map((column) => column.textContent),
+  ).toEqual(['Name', 'Email', 'Role', 'Joined']);
+  expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
+  await expectAccessible(screen.getByRole('main'));
+});
+
+test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_their_initials_until_then', async () => {
+  const shell = await membersDrawn({ kind: 'waits' });
+  let give: (bytes: unknown) => void = () => undefined;
+  shell.answer('picture', () => new Promise((resolve) => (give = resolve)));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, avatar_url: AVATAR_PATH }, ADAM)));
+  await namesShown(2);
+  const [mia, adam] = memberRows();
+
+  expect(pictureShownIn(mia)).toBeUndefined();
+  expect(mia?.querySelector('.avatar')?.textContent).toBe('MM');
+  expect(adam?.querySelector('.avatar')?.textContent).toBe('AA');
+  await act(async () => give(pictureBytes('Mia')));
+
+  await waitFor(() => expect(pictureShownIn(mia)).toMatch(/^blob:/));
+  expect(pictureShownIn(adam)).toBeUndefined();
+  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
+});
+
+test('members_003_a_row_shows_the_initials_where_the_window_couldnt_draw_the_picture', async () => {
+  const shell = await membersDrawn({ kind: 'waits' });
+  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, avatar_url: AVATAR_PATH })));
+  await namesShown(1);
+  await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(1));
+
+  expect(pictureShownIn(memberRows()[0])).toBeUndefined();
+  expect(memberRows()[0]?.querySelector('.avatar')?.textContent).toBe('MM');
+});
+
+test('members_004_while_the_first_page_is_read_three_rows_of_still_bars_stand_under_the_title_and_nothing_can_be_pressed', async () => {
+  const shell = await membersDrawn({ kind: 'waits' });
+
+  const loading = screen.getByRole('grid', { name: 'Members, loading' });
+  const rows = within(loading).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    expect(within(row).getByRole('rowheader').textContent).toBe('Loading');
+    expect(within(row).getAllByRole('gridcell')).toHaveLength(3);
+    expect(row.querySelectorAll('.skeleton')).toHaveLength(5);
+    expectStillBars(row);
+  }
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Role' })).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  await expectAccessible(screen.getByRole('main'));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
+  await namesShown(1);
+  expectNoBars(screen.getByRole('main'));
+});
+
+test('members_004_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_first_page_again', async () => {
+  for (const failure of FAILURES) {
+    const shell = await membersDrawn(failure, membersRead(ADAM));
+
+    expect(await screen.findByText("Couldn't load the members")).toBeDefined();
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(field()).toBeDefined();
+    await expectAccessible(screen.getByRole('main'));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await namesShown(1)).toEqual(['Adam Admin']);
+    expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked(), membersAsked()]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_005_load_more_stands_under_the_rows_and_reads_the_next_page_with_the_search_and_the_role', async () => {
+  const shell = await membersDrawn(
+    membersRead(ADAM),
+    membersRead(ADAM),
+    membersPage(SECOND, MIA),
+    membersRead(ADAM),
+  );
+  await namesShown(1);
+  expect(document.querySelector('.table__footer')).toBeNull();
+  await searchFor('a');
+  await choose('Member');
+  expect(await namesShown(1)).toEqual(['Mia Member']);
+
+  const more = screen.getByRole('button', { name: 'Load more' });
+  expectRightUnder(
+    more.closest('.table__footer') as Element,
+    table().closest('.table__scroll-container') as Element,
+  );
+  await expectAccessible(screen.getByRole('main'));
+  await userEvent.click(more);
+
+  expect(await namesShown(2)).toEqual(['Mia Member', 'Adam Admin']);
+  expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(
+    membersAsked({ search: 'a', role: 'member', cursor: SECOND }),
+  );
+  expect(document.querySelector('.table__footer')).toBeNull();
+});
+
+test('members_006_a_change_of_the_search_reads_the_first_page_with_it_and_searching_stands_beside_the_filter', async () => {
+  const shell = await membersDrawn(membersRead(MIA, ADAM), { kind: 'waits' }, membersRead(MIA, ADAM));
+  await namesShown(2);
+  expect(field().value).toBe('');
+
+  await searchFor('ada');
+
+  expectRightBeside(filter(), screen.getByText('Searching').closest('[role="status"]') as Element);
+  expect(await namesShown(2)).toEqual(['Mia Member', 'Adam Admin']);
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+  expect(screen.queryByText('Searching')).toBeNull();
+  await changeTheSearch((person) => person.clear(field()));
+  expect(await namesShown(2)).toEqual(['Mia Member', 'Adam Admin']);
+  expect(shell.requestsOf(MEMBERS)).toEqual([
+    membersAsked(),
+    membersAsked({ search: 'ada' }),
+    membersAsked(),
+  ]);
+});
+
+test('members_007_the_role_filter_offers_each_role_and_a_choice_reads_the_first_page_of_it_at_once', async () => {
+  const shell = await membersDrawn(
+    membersRead(MIA, ADAM, OLIVIA),
+    membersRead(OLIVIA),
+    membersRead(ADAM),
+    membersRead(MIA),
+    membersRead(MIA, ADAM, OLIVIA),
+  );
+  await namesShown(3);
+  expect(
+    within(filter())
+      .getAllByRole('tab')
+      .map((option) => option.textContent),
+  ).toEqual(['All', 'Owner', 'Admin', 'Member']);
+  expect(chosen()).toBe('All');
+  expectRightBeside(field().closest('.search-field') as Element, filter());
+
+  await choose('Owner');
+  expect(await namesShown(1)).toEqual(['Olivia OwnerYou']);
+  await choose('Admin');
+  expect(chosen()).toBe('Admin');
+  await waitFor(async () => expect(await namesShown(1)).toEqual(['Adam Admin']));
+  await choose('Member');
+  await waitFor(async () => expect(await namesShown(1)).toEqual(['Mia Member']));
+  await choose('All');
+
+  expect(await namesShown(3)).toHaveLength(3);
+  expect(shell.requestsOf(MEMBERS)).toEqual([
+    membersAsked(),
+    membersAsked({ role: 'owner' }),
+    membersAsked({ role: 'admin' }),
+    membersAsked({ role: 'member' }),
+    membersAsked(),
+  ]);
+});
+
+test('members_007_a_press_of_the_role_that_is_chosen_reads_nothing', async () => {
+  const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(ADAM));
+  await namesShown(2);
+
+  await choose('All');
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
+  await choose('Admin');
+  await namesShown(1);
+  await choose('Admin');
+
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
+});
+
+test('members_008_a_search_that_finds_nobody_says_what_was_searched_for_whichever_role_is_chosen_and_clear_search_empties_the_field', async () => {
+  const shell = await membersDrawn(membersRead(ADAM), membersRead(ADAM), membersRead(), membersRead(ADAM));
+  await namesShown(1);
+  await choose('Admin');
+  field().focus();
+  await changeTheSearch((person) => person.paste('zoe'));
+
+  expect(await screen.findByText('No members match “zoe”')).toBeDefined();
+  expect(screen.queryByText('Nothing matches this filter')).toBeNull();
+  expect(screen.queryByRole('grid')).toBeNull();
+  await expectAccessible(screen.getByRole('main'));
+  // By its words, since the search field's own button, which shows no words, has the same name.
+  await changeTheSearch((person) => person.click(screen.getByText('Clear search')));
+
+  expect(field().value).toBe('');
+  expect(document.activeElement).toBe(field());
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+  expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked({ role: 'admin' }));
+});
+
+test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', async () => {
+  const shell = await membersDrawn(membersRead(MIA), membersRead(), membersRead(MIA));
+  await namesShown(1);
+
+  await choose('Admin');
+
+  expect(await screen.findByText('Nothing matches this filter')).toBeDefined();
+  expect(screen.getByText('Choose another role, or clear the filter.')).toBeDefined();
+  expect(screen.queryByText(/No members match/)).toBeNull();
+  expect(screen.queryByRole('grid')).toBeNull();
+  expectRightUnder(
+    screen.getByText('Nothing matches this filter').closest('.empty-state') as Element,
+    toolbar(),
+  );
+  await expectAccessible(screen.getByRole('main'));
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+
+  expect(chosen()).toBe('All');
+  expect(document.activeElement).toBe(field());
+  expect(await namesShown(1)).toEqual(['Mia Member']);
+  expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked());
+});
+
+test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table_over_its_foot', async () => {
+  await membersDrawn(membersRead(MIA), membersPage(SECOND), membersRead(ADAM));
+  await namesShown(1);
+
+  await choose('Admin');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  expect(screen.queryByText('Nothing matches this filter')).toBeNull();
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+});
+
+test('members_008_with_no_search_and_no_role_an_answer_of_no_member_shows_the_table_with_no_row', async () => {
+  await membersDrawn(membersRead());
+
+  expect(await screen.findByRole('grid', { name: 'Members' })).toBeDefined();
+  expect(memberRows()).toEqual([]);
+  expect(screen.queryByText('Nothing matches this filter')).toBeNull();
+  expect(screen.queryByText(/No members match/)).toBeNull();
+});

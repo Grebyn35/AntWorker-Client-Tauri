@@ -9,9 +9,9 @@ import type { Frame, WorkspaceItem } from '../contract';
 import {
   FailureNote,
   ListFoot,
-  type ListPage,
   ListSearching,
   NoneMatch,
+  type ReadPage,
   send,
   useList,
   usePicture,
@@ -22,11 +22,14 @@ import { say } from './words';
 /** How many workspaces a page of the list holds: the contract's default for `limit`. */
 const PAGE = 50;
 
+/** What the list is asked for as the switcher opens: every workspace of the person's. */
+const EVERY_ONE = { search: '' };
+
 /**
  * Reads the page of the person's workspaces, `GET /v1/workspaces`, after `cursor`, or the first
  * where it is `null`, of those whose names hold `search`, where it holds words.
  */
-async function readPage(search: string, cursor: string | null): Promise<ListPage<WorkspaceItem>> {
+const readPage: ReadPage<WorkspaceItem, typeof EVERY_ONE> = async ({ search }, cursor) => {
   const { body } = await send({
     operation: 'GET /v1/workspaces',
     query: {
@@ -36,7 +39,7 @@ async function readPage(search: string, cursor: string | null): Promise<ListPage
     },
   });
   return body;
-}
+};
 
 /**
  * Whether `frame` may change the person's workspaces, as the switcher's list shows them: a
@@ -132,7 +135,7 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
  * (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
-  const list = useList(readPage);
+  const list = useList(readPage, EVERY_ONE);
   const { follow } = list;
   const follows = useCallback(
     (frame: Frame) => {
@@ -161,12 +164,12 @@ export function Switcher(props: SwitcherProps) {
     place = <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} />;
   } else if (shown.rows.length > 0) {
     place = <Rows {...props} rows={shown.rows} />;
-  } else if (shown.search === '') {
+  } else if (shown.asks.search === '') {
     place = <EmptyState>{say.notInWorkspace}</EmptyState>;
   } else {
     place = (
       <NoneMatch
-        title={say.noneMatch(shown.search)}
+        title={say.noneMatch(shown.asks.search)}
         onClear={() => {
           searchFor('');
           field.current?.focus();

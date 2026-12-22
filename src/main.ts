@@ -7,7 +7,8 @@ import { createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile, WorkspaceItem } from './contract';
-import { type Pages, showChosen, WindowFrame } from './navigation';
+import { useMembersPage } from './members';
+import { showChosen, WindowFrame } from './navigation';
 import { HeldAccount, useAccountRead } from './profile';
 import {
   answerWith,
@@ -58,13 +59,11 @@ if (root === null) {
 }
 // The screens fill the window.
 root.className = 'flex min-h-screen flex-col';
-/** The pages that the window's frame is given: the areas of the slice give it none yet. */
-const PAGES: Pages = { own: [], workspace: [], everyWorkspace: [], account: [] };
-
 /**
  * The window's frame of `account` and of the workspace `open`, or of No workspace where it is
  * `null`, which says that the workspace `went` went where it is given, whose workspace's control
- * opens another through `choose`, with `signOut`, `sign_in`'s.
+ * opens another through `choose`, with `signOut`, `sign_in`'s. Its pages are those that the areas
+ * give it of the workspace: `members`' page, where the person may read the workspace's members.
  */
 function Drawn({
   account,
@@ -79,8 +78,9 @@ function Drawn({
   readonly choose: (workspace: WorkspaceItem) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
+  const members = useMembersPage();
   return createElement(WindowFrame, {
-    pages: PAGES,
+    pages: { own: [], workspace: members === null ? [] : [members], everyWorkspace: [], account: [] },
     workspace: (folded: boolean) => createElement(WorkspaceControl, { open, folded, onOpen: choose }),
     workspaceKey: open?.id ?? null,
     workspaceName: open?.name ?? null,

@@ -73,12 +73,23 @@ export function definedOnly<T extends object>(values: T): Defined<T> {
 /** The properties of `T`, each optional, and none `undefined` where it is given. */
 type Defined<T> = { [Key in keyof T]?: Exclude<T[Key], undefined> };
 
+/** The initials of `name`, a person's: the first letters of its first two words, in capitals. */
+export function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join('')
+    .toUpperCase();
+}
+
 /** What the account's control shows: the person's avatar, their name, and three dots. */
 export interface SidebarAccountLabelProps {
   readonly name?: string;
   /** The id of the element of the name, by which the control is named on the rail. */
   readonly nameId?: string;
-  /** What the avatar shows: the first letters of the name's first two words where it is not given. */
+  /** What the avatar shows: those of the name ({@link initialsOf}) where it is not given. */
   readonly initials?: string;
   /** The person's picture. */
   readonly src?: string;
@@ -92,15 +103,7 @@ export interface SidebarAccountLabelProps {
  * screen gives it (UI-10): on the rail the name that it shows is hidden.
  */
 export function AccountLabel({ name = '', nameId, initials, src, chevron = true }: SidebarAccountLabelProps) {
-  const letters =
-    initials ??
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((word) => word.charAt(0))
-      .join('')
-      .toUpperCase();
+  const letters = initials ?? initialsOf(name);
   return (
     <>
       <Avatar size="sm" variant="soft">

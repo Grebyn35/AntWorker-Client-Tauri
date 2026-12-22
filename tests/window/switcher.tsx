@@ -60,11 +60,12 @@ export async function openSwitcher(pressed: HTMLElement = control()): Promise<HT
 }
 
 /**
- * Opens the switcher with a press of the control of Acme, as {@link openSwitcher} does, and presses
- * the row of the workspace named `name`, once the list shows it.
+ * Opens the switcher with a press of the control of the workspace named `from`, Acme where none is
+ * given, as {@link openSwitcher} does, and presses the row of the workspace named `name`, once the
+ * list shows it.
  */
-export async function chooseInTheSwitcher(name: string): Promise<void> {
-  const switcher = await openSwitcher();
+export async function chooseInTheSwitcher(name: string, from: string = ACME.name): Promise<void> {
+  const switcher = await openSwitcher(control(from));
   await userEvent.click(await within(switcher).findByRole('option', { name }));
 }
 

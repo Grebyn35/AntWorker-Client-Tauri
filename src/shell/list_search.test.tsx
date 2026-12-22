@@ -8,6 +8,8 @@ import {
   changeTheSearch,
   FAILURES,
   FIRST_PAGE,
+  filteredBy,
+  filterNames,
   NEXT_PAGE,
   namesDrawn,
   namesField,
@@ -373,6 +375,82 @@ async function namesOfNone() {
   expect(await screen.findByText('No names')).toBeDefined();
   return shell;
 }
+
+test('shell_098_a_choice_of_a_filter_reads_the_first_page_with_it_at_once_and_with_the_fields_words', async () => {
+  const shell = await namesOfTwo(workspacesRead(ACME), workspacesRead(ACME_LABS));
+  await searchNames('ac');
+  await namesShown(1);
+
+  await filterNames();
+
+  expect(shell.requestsOf(LIST).at(-1)).toEqual(filteredBy({ search: 'ac' }));
+  expect(await namesShown(1)).toEqual(['acme labs']);
+  expect(shell.requestsOf(LIST)).toHaveLength(3);
+});
+
+test('shell_098_a_choice_during_the_wait_after_a_change_of_the_search_reads_with_both_in_the_place_of_the_waits_read', async () => {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await typeInWhileTheSearchWaits(namesField(), 'ac');
+
+  await filterNames();
+
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, filteredBy({ search: 'ac' })]);
+  moveClock(300);
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  vi.useRealTimers();
+});
+
+test('shell_098_while_that_read_is_under_way_the_rows_stay_with_searching', async () => {
+  const shell = await namesOfTwo({ kind: 'waits' });
+
+  await filterNames();
+
+  expect(screen.getByText('Searching')).toBeDefined();
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  expect(await namesShown(1)).toEqual(['Acme']);
+  expect(screen.queryByText('Searching')).toBeNull();
+});
+
+test('shell_098_the_answer_of_a_read_sent_before_a_choice_is_dropped', async () => {
+  const shell = await namesSearchUnderWay('a');
+  await filterNames();
+
+  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(ACME)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await namesShown(1)).toEqual(['Acme']);
+});
+
+test('shell_098_each_read_after_a_choice_holds_it_a_next_page_a_search_try_again_and_a_frames', async () => {
+  const shell = await namesOfTwo(
+    workspacesPage(SECOND, ACME),
+    workspacesRead(ACME_LABS),
+    { kind: 'no_answer' },
+    workspacesRead(ACME),
+    workspacesRead(SIDE_PROJECT),
+  );
+  await filterNames();
+  await namesShown(1);
+
+  await userEvent.click(button('Load more'));
+  await namesShown(2);
+  await searchNames('a');
+  await screen.findByText("Couldn't load the names");
+  await userEvent.click(button('Try again'));
+  await namesShown(1);
+  await namesFollow(shell);
+
+  expect(await namesShown(1)).toEqual(['Side Project']);
+  expect(shell.requestsOf(LIST)).toEqual([
+    FIRST_PAGE,
+    filteredBy(),
+    filteredBy({ cursor: SECOND }),
+    filteredBy({ search: 'a' }),
+    filteredBy({ search: 'a' }),
+    filteredBy({ search: 'a' }),
+  ]);
+});
 
 test('shell_097_a_search_that_finds_nothing_says_so_and_clear_search_does_what_the_area_gives_it', async () => {
   await namesOf([ACME], workspacesRead(), workspacesRead(ACME));

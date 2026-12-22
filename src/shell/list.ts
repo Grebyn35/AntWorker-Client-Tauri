@@ -19,27 +19,38 @@ export interface ListPage<Item> {
 }
 
 /**
- * Reads a page of a list with the search `search`, which is empty where there is none: the first,
- * where `cursor` is `null`, or the one that `cursor` names. Rejects with a {@link SendFailure}.
+ * What the pages of a list are asked for: the words of its search, empty where there is none, and
+ * what its area adds, such as the role of a filter.
  */
-export type ReadPage<Item> = (search: string, cursor: string | null) => Promise<ListPage<Item>>;
+export interface ListAsks {
+  readonly search: string;
+}
+
+/**
+ * Reads a page of a list, asked for with `asks`: the first, where `cursor` is `null`, or the one
+ * that `cursor` names. Rejects with a {@link SendFailure}.
+ */
+export type ReadPage<Item, Asks extends ListAsks> = (
+  asks: Asks,
+  cursor: string | null,
+) => Promise<ListPage<Item>>;
 
 /**
  * What the list's place shows: the bars, while the read of the first page that the list's drawing or
  * the note's `Try again` sent is under way, the note of a failure of a read of the first page, as
  * {@link afterFailure} says where, or the rows that the reads of the first page and of each next
- * page read, with the `next_cursor` of the last page's answer, the words of the search that they
- * were read with, and the number of the read of the first page that they were read from, or, where
+ * page read, with the `next_cursor` of the last page's answer, what they were asked for with, and
+ * the number of the read of the first page that they were read from, or, where
  * the read of {@link List.follow} failed and they stayed, the number of that read.
  */
-export type ListShown<Item> =
+export type ListShown<Item, Asks extends ListAsks> =
   | { readonly kind: 'bars' }
   | { readonly kind: 'failed'; readonly failure: SendFailure }
   | {
       readonly kind: 'rows';
       readonly rows: readonly Item[];
       readonly next_cursor: string | null;
-      readonly search: string;
+      readonly asks: Asks;
       readonly first: number;
     };
 
@@ -47,19 +58,19 @@ export type ListShown<Item> =
 export type ListMore = 'idle' | 'reading' | 'failed';
 
 /** What a list holds of its reads. */
-interface Held<Item> {
-  readonly shown: ListShown<Item>;
+interface Held<Item, Asks extends ListAsks> {
+  readonly shown: ListShown<Item, Asks>;
   /**
-   * Whether the list says `Searching`: from a change of the search until the last read of the first
-   * page sent since, with its words, ends, whichever sent it, the wait after the change or
-   * `follow`, but until `again` sends one, whose bars show in its place.
+   * Whether the list says `Searching`: from a change of the search or of a filter until the last
+   * read of the first page sent since, with it, ends, whichever sent it, the wait after the change of
+   * the search, `filter` or `follow`, but until `again` sends one, whose bars show in its place.
    */
   readonly searching: boolean;
   readonly more: ListMore;
 }
 
 /** What a list holds, and what reads it. */
-export interface List<Item> extends Held<Item> {
+export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
   /** The time until which `Load more` waits after a refusal of `request.rate_limited`, or `null`. */
   readonly waitsUntil: Date | null;
   /**
@@ -68,11 +79,19 @@ export interface List<Item> extends Held<Item> {
    * was sent before.
    */
   readonly search: (words: string) => void;
-  /** Reads the first page again with the search that the field holds, as the note's `Try again` does. */
+  /**
+   * Reads the first page again at once with `chosen` in the place of what it was asked for of the
+   * same, as a choice of a filter does, and with the search that the field holds.
+   */
+  readonly filter: (chosen: Omit<Partial<Asks>, 'search'>) => void;
+  /**
+   * Reads the first page again with the search that the field holds and the filter that is chosen,
+   * as the note's `Try again` does.
+   */
   readonly again: () => void;
   /**
-   * Reads the first page again with the search that the field holds, while the list shows what it
-   * shows, as a frame that changes the list asks (ARCH-13).
+   * Reads the first page again with the search that the field holds and the filter that is chosen,
+   * while the list shows what it shows, as a frame that changes the list asks (ARCH-13).
    */
   readonly follow: () => void;
   /** Reads the next page of the rows that show, as `Load more` and its `Try again` do. */
@@ -82,7 +101,7 @@ export interface List<Item> extends Held<Item> {
 /**
  * How a read of the first page shows while it is under way: with the bars in the list's place, as
  * the list's drawing and the note's `Try again` read it, with `Searching`, as a change of the
- * search does, or as the list showed, as a frame does.
+ * search or of a filter does, or as the list showed, as a frame does.
  */
 type Shows = 'bars' | 'searching' | 'shown';
 
@@ -93,12 +112,12 @@ type Shows = 'bars' | 'searching' | 'shown';
  * next page that `Load more` reads after it is held, and otherwise the note of the failure, in the
  * place of an answer that held no item too.
  */
-function afterFailure<Item>(
+function afterFailure<Item, Asks extends ListAsks>(
   shows: Shows,
-  showing: ListShown<Item>,
+  showing: ListShown<Item, Asks>,
   failure: SendFailure,
   first: number,
-): ListShown<Item> {
+): ListShown<Item, Asks> {
   return shows === 'shown' && showing.kind === 'rows' && showing.rows.length > 0
     ? { ...showing, first }
     : { kind: 'failed', failure };
@@ -107,30 +126,30 @@ function afterFailure<Item>(
 /**
  * The reads of a list whose pages `read` reads, and what the list holds of them, which `draw` draws.
  * The answer or the failure of a read is dropped where the search changed, or another read of the
- * first page was sent, after the read of the first page that it is, or, for a next page, after the
+ * first page was sent, as a choice of a filter sends one, after the read of the first page that it is, or, for a next page, after the
  * one whose number the rows carried as it was sent: the one that they were read from, or the
  * frame's read after whose failure they stayed. It is dropped too where the list is not drawn when
  * it ends.
  */
-class Reads<Item> {
-  private held: Held<Item> = { shown: { kind: 'bars' }, searching: false, more: 'idle' };
+class Reads<Item, Asks extends ListAsks> {
+  private held: Held<Item, Asks> = { shown: { kind: 'bars' }, searching: false, more: 'idle' };
   /** Whether the list is drawn, so that a read that ends once it is gone holds nothing. */
   private drawn = false;
   /** The number of the last read of the first page that was sent, or of the last change of the search. */
   private last = 0;
-  /** The words of the search that the field holds. */
-  private words = '';
   /** The wait after a change of the search, while one is under way. */
   private pause: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    private readonly read: ReadPage<Item>,
-    private readonly draw: (held: Held<Item>) => void,
+    private readonly read: ReadPage<Item, Asks>,
+    /** What the list is asked for: the search that the field holds, and the filter that is chosen. */
+    private asks: Asks,
+    private readonly draw: (held: Held<Item, Asks>) => void,
     /** Has `Load more` wait after a failure that asks it to, and gives whether it does. */
     private readonly waitOn: (failure: SendFailure) => boolean,
   ) {}
 
-  /** Reads the first page as the list is drawn, with no search. */
+  /** Reads the first page as the list is drawn. */
   start(): void {
     this.drawn = true;
     this.readFirst('bars');
@@ -144,12 +163,19 @@ class Reads<Item> {
 
   /** As {@link List.search} says. */
   readonly search = (words: string): void => {
-    this.words = words;
+    this.asks = { ...this.asks, search: words };
     // A read sent before the change shows no answer, and neither does a next page that follows it.
     this.last += 1;
     this.hold({ searching: true });
     this.endPause();
     this.pause = setTimeout(() => this.readFirst('searching'), SEARCH_WAIT);
+  };
+
+  /** As {@link List.filter} says. */
+  readonly filter = (chosen: Omit<Partial<Asks>, 'search'>): void => {
+    this.asks = { ...this.asks, ...chosen };
+    this.hold({ searching: true });
+    this.readFirst('searching');
   };
 
   /** As {@link List.again} says. */
@@ -164,13 +190,13 @@ class Reads<Item> {
     if (shown.kind !== 'rows' || shown.next_cursor === null) {
       return;
     }
-    const { rows, search, first } = shown;
+    const { rows, asks, first } = shown;
     this.hold({ more: 'reading' });
-    this.read(search, shown.next_cursor).then(
+    this.read(asks, shown.next_cursor).then(
       ({ items, next_cursor }) => {
         if (this.takes(first)) {
           this.hold({
-            shown: { kind: 'rows', rows: [...rows, ...items], next_cursor, search, first },
+            shown: { kind: 'rows', rows: [...rows, ...items], next_cursor, asks, first },
             more: 'idle',
           });
         }
@@ -191,7 +217,7 @@ class Reads<Item> {
   }
 
   /** Holds `changed` in the place of what it holds of the same, and draws it. */
-  private hold(changed: Partial<Held<Item>>): void {
+  private hold(changed: Partial<Held<Item, Asks>>): void {
     this.held = { ...this.held, ...changed };
     this.draw(this.held);
   }
@@ -205,22 +231,22 @@ class Reads<Item> {
   }
 
   /**
-   * Reads the first page with the search that the field holds, in the place of the read that the
-   * wait after a change of it would send, showing as `shows` says while the read is under way.
+   * Reads the first page with what the list is asked for, in the place of the read that the wait
+   * after a change of the search would send, showing as `shows` says while the read is under way.
    */
   private readFirst(shows: Shows): void {
     this.endPause();
     this.last += 1;
     const first = this.last;
-    const search = this.words;
+    const { asks } = this;
     if (shows === 'bars') {
       this.hold({ shown: { kind: 'bars' }, searching: false });
     }
-    this.read(search, null).then(
+    this.read(asks, null).then(
       ({ items, next_cursor }) => {
         if (this.takes(first)) {
           this.hold({
-            shown: { kind: 'rows', rows: items, next_cursor, search, first },
+            shown: { kind: 'rows', rows: items, next_cursor, asks, first },
             searching: false,
             more: 'idle',
           });
@@ -241,18 +267,25 @@ class Reads<Item> {
 }
 
 /**
- * The list whose pages `read` reads, of which it takes the one that it is given as it is first
- * drawn. It reads the first page as it is drawn, with no search, and holds what {@link List} says
- * of the reads that follow, while it is drawn.
+ * The list whose pages `read` reads, which reads the first as it is drawn, asked for with `asks`,
+ * and holds what {@link List} says of the reads that follow, while it is drawn. It takes of `read`
+ * and of `asks` what it is given as it is first drawn.
  */
-export function useList<Item>(read: ReadPage<Item>): List<Item> {
-  const [held, draw] = useState<Held<Item>>({ shown: { kind: 'bars' }, searching: false, more: 'idle' });
+export function useList<Item, Asks extends ListAsks>(
+  read: ReadPage<Item, Asks>,
+  asks: Asks,
+): List<Item, Asks> {
+  const [held, draw] = useState<Held<Item, Asks>>({
+    shown: { kind: 'bars' },
+    searching: false,
+    more: 'idle',
+  });
   const [waitsUntil, waitOn] = useWait();
-  const [reads] = useState(() => new Reads(read, draw, waitOn));
+  const [reads] = useState(() => new Reads(read, asks, draw, waitOn));
   useEffect(() => {
     reads.start();
     return () => reads.stop();
   }, [reads]);
-  const { search, again, follow, loadMore } = reads;
-  return { ...held, waitsUntil, search, again, follow, loadMore };
+  const { search, filter, again, follow, loadMore } = reads;
+  return { ...held, waitsUntil, search, filter, again, follow, loadMore };
 }

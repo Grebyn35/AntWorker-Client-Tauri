@@ -13,9 +13,9 @@ import type { WorkspaceItem } from '../../src/contract';
 import {
   FailureNote,
   ListFoot,
-  type ListPage,
   ListSearching,
   NoneMatch,
+  type ReadPage,
   send,
   useList,
 } from '../../src/shell';
@@ -89,22 +89,32 @@ export async function typeInWhileTheSearchWaits(
   return person;
 }
 
+/** What the list of the names is asked for: the search, and how many a page holds, which its filter chooses. */
+interface NamesAsks {
+  readonly search: string;
+  readonly limit: number;
+}
+
+/** What the list of the names is asked for as it is drawn. */
+const EVERY_NAME: NamesAsks = { search: '', limit: 50 };
+
 /** Reads a page of the names, as an area gives `useList` its operation. */
-async function readPage(search: string, cursor: string | null): Promise<ListPage<WorkspaceItem>> {
+const readPage: ReadPage<WorkspaceItem, NamesAsks> = async ({ search, limit }, cursor) => {
   const { body } = await send({
     operation: LIST,
-    query: { limit: 50, ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) },
+    query: { limit, ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) },
   });
   return body;
-}
+};
 
 /**
  * The list of the names, as an area draws one of what `useList` holds: its search field, `Searching`,
  * and in its place `Bars`, the note `Couldn't load the names`, the names, `No names` or what `shell`
- * shows where a search finds nothing, over its foot, with a button that has it follow a frame.
+ * shows where a search finds nothing, over its foot, with a button that has it follow a frame, and
+ * one that chooses its filter, pages of 100.
  */
 function Names() {
-  const list = useList(readPage);
+  const list = useList(readPage, EVERY_NAME);
   const [words, setWords] = useState('');
   const searchFor = (next: string): void => {
     setWords(next);
@@ -124,10 +134,10 @@ function Names() {
         ))}
       </ul>
     );
-  } else if (shown.search === '') {
+  } else if (shown.asks.search === '') {
     place = <p>No names</p>;
   } else {
-    place = <NoneMatch title={`No names match “${shown.search}”`} onClear={() => searchFor('')} />;
+    place = <NoneMatch title={`No names match “${shown.asks.search}”`} onClear={() => searchFor('')} />;
   }
   return (
     <main>
@@ -138,6 +148,9 @@ function Names() {
       <ListFoot list={list} />
       <button type="button" onClick={list.follow}>
         Follow
+      </button>
+      <button type="button" onClick={() => list.filter({ limit: 100 })}>
+        Filter
       </button>
     </main>
   );
@@ -214,4 +227,14 @@ export async function namesFollow(shell: StandInShell): Promise<void> {
   const reads = shell.requestsOf(LIST).length;
   await act(async () => screen.getByRole('button', { name: 'Follow' }).click());
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(reads + 1));
+}
+
+/** Presses the button that chooses the filter of the list of the names, which asks for pages of 100. */
+export async function filterNames(): Promise<void> {
+  await act(async () => screen.getByRole('button', { name: 'Filter' }).click());
+}
+
+/** The query of a read of the list's first page with the filter chosen, or, where `more` is given, with that too. */
+export function filteredBy(more: { readonly search?: string; readonly cursor?: string } = {}) {
+  return { operation: LIST, query: { limit: 100, ...more } };
 }
