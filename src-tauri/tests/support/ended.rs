@@ -1,11 +1,12 @@
 //! The app's end, once its window is destroyed, and what a test reads after it.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 use serde_json::Value;
-use tauri::{Manager, RunEvent};
+use tauri::test::MockRuntime;
+use tauri::{Manager, RunEvent, WebviewWindow};
 
 use super::TestDevice;
 use super::apart::Apart;
@@ -29,6 +30,20 @@ impl Started {
     /// Panics where the loop doesn't end within the bound, and where the loop's thread panicked,
     /// as where the app holds no window `main`, or its window doesn't close.
     pub fn end(self) -> Ended {
+        self.end_after(|_| ()).0
+    }
+
+    /// Ends the app as [`Self::end`] does, once `held` has run on the thread of the app's loop,
+    /// with the app's window, and gives what `held` gave too. That thread is the app's main one
+    /// from then on, and does what it is asked to do only once `held` has given.
+    ///
+    /// # Panics
+    ///
+    /// Panics where [`Self::end`] does, and where `held` panics or doesn't give within the bound.
+    pub fn end_after<T: Send + 'static>(
+        self,
+        held: impl FnOnce(&WebviewWindow<MockRuntime>) -> T + Send + 'static,
+    ) -> (Ended, T) {
         let log_file = self.log_file();
         let Self {
             app,
@@ -37,24 +52,28 @@ impl Started {
             _apart,
             ..
         } = self;
+        let (gave, given) = mpsc::channel();
+        let mut held = Some(held);
         let ended = thread::spawn(move || {
-            app.run(|handle, event| {
+            app.run(move |handle, event| {
                 if matches!(event, RunEvent::Ready) {
-                    handle
+                    let window = handle
                         .get_webview_window("main")
-                        .expect("the app's window is open")
-                        .destroy()
-                        .expect("the window is closed");
+                        .expect("the app's window is open");
+                    let held = held.take().expect("the loop is ready once");
+                    gave.send(held(&window)).expect("the test takes it");
+                    window.destroy().expect("the window is closed");
                 }
             });
         });
         joined("the app's loop ends", ended);
-        Ended {
+        let ended = Ended {
             device,
             log_file,
             _own,
             _apart,
-        }
+        };
+        (ended, given.recv().expect("the loop was ready"))
     }
 }
 

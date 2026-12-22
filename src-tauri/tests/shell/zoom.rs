@@ -1,10 +1,14 @@
 //! The zoom of the window, which the window's keys step through the command `zoom`, and which the
-//! shell keeps in the device store (SHELL-078).
+//! shell keeps in the device store (SHELL-078), and which the window has once it has asked for what
+//! the person chose (SHELL-079).
+
+use std::thread;
 
 use serde_json::{Value, json};
 
 use crate::support::{
-    Started, sign_in_body, started, store_failures, store_made_a_directory, store_write_failures,
+    Started, command_in, joined, sign_in_body, started, store_failures, store_made_a_directory,
+    store_write_failures,
 };
 
 /// Sends the command `zoom` with `step`, and gives what it answers, or its failure.
@@ -121,4 +125,51 @@ fn shell_078_where_the_store_cant_be_written_the_zoom_holds_while_the_app_runs_a
         assert!(line["kind"].is_string(), "{writes:?}");
     }
     assert!(started.device.device_store().is_dir());
+}
+
+/// Sends the shell of `started` the command `name` with `input` while the app's main thread is
+/// held, which sets no zoom meanwhile, and gives whether the command answered while it was, and
+/// what it answered once the main thread was let go.
+fn answer_around_the_main_threads(
+    started: Started,
+    name: &'static str,
+    input: Value,
+) -> (bool, Result<Value, Value>) {
+    let (_ended, (answered, asked)) = started.end_after(move |window| {
+        let asking = window.clone();
+        let asked = thread::spawn(move || command_in(&asking, name, input));
+        // These need nothing of the main thread, so each answers while it is held, after the
+        // command's own turn at the device store.
+        for theme in ["dark", "light"] {
+            let choice = json!({ "choice": { "theme": theme } });
+            assert_eq!(
+                command_in(window, "plugin:shell|choose", choice),
+                Ok(Value::Null)
+            );
+        }
+        (asked.is_finished(), asked)
+    });
+    (answered, joined("the command answers", asked))
+}
+
+#[test]
+fn shell_078_a_step_is_answered_once_the_main_thread_has_set_the_zoom() {
+    let (while_held, answer) =
+        answer_around_the_main_threads(started(), "plugin:shell|zoom", json!({ "step": "in" }));
+
+    assert!(!while_held, "the command answered before the zoom was set");
+    assert_eq!(answer, Ok(json!(110)));
+}
+
+#[test]
+fn shell_079_the_ask_of_what_the_person_chose_is_answered_once_the_main_thread_has_set_the_kept_zoom()
+ {
+    let started = started();
+    started.device.keep_device_store(br#"{"zoom":150}"#);
+
+    let (while_held, answer) =
+        answer_around_the_main_threads(started, "plugin:shell|chosen", json!({}));
+
+    assert!(!while_held, "the command answered before the zoom was set");
+    assert!(answer.is_ok(), "{answer:?}");
 }

@@ -22,6 +22,7 @@ pub use app::{
     NEWER_VERSION, Start, Started, build_with_updater, joined, newer, next_message, quiet, release,
     send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
 };
+pub use command::command_in;
 pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
