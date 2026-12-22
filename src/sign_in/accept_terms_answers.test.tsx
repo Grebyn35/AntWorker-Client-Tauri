@@ -10,6 +10,7 @@ import {
   expectRightUnder,
   moveClock,
   personWithClock,
+  pressByKey,
   toastOf,
 } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
@@ -167,6 +168,19 @@ test('sign_in_053_a_read_after_a_version_no_longer_in_force_that_fails_shows_the
   await refusedReadFailed();
 
   expectTermsNoteInPlace();
+});
+
+test('sign_in_053_where_the_read_that_a_press_sent_fails_the_note_s_try_again_takes_focus', async () => {
+  const { shell } = await termsLineShown([termsRead(), INTERNAL_ERROR, INTERNAL_ERROR]);
+  shell.replies(ACCEPT_TERMS, notCurrent);
+
+  await pressByKey(acceptButton());
+  const first = await screen.findByRole('button', { name: 'Try again' });
+  expect(document.activeElement).toBe(first);
+  await userEvent.keyboard('{Enter}');
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(first));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
 });
 
 test('sign_in_054_a_read_compares_its_version_with_the_capabilities_that_the_window_holds_as_it_answers_and_not_as_the_screen_showed', async () => {

@@ -10,12 +10,32 @@ import {
   REFERENCE,
 } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
-import { FailureNote, type SendFailure, Toasts } from './index';
+import { FailureNote, type SendFailure, Toasts, useLostFocus } from './index';
 
 afterEach(removeStandInShell);
 
 /** What a screen couldn't read, in its words, as `App-02-Members-states.dc.html`'s note names it. */
 const TITLE = "Couldn't load the members";
+
+/** What {@link note} takes. */
+interface NoteProps {
+  readonly failure: SendFailure;
+  readonly tryAgain: () => void;
+  readonly waits: boolean;
+}
+
+/** The note of {@link note}, on a page that holds the focus that its `Try again` lost. */
+function Note({ failure, tryAgain, waits }: NoteProps) {
+  return (
+    <FailureNote
+      title={TITLE}
+      failure={failure}
+      onTryAgain={tryAgain}
+      isDisabled={waits}
+      focus={useLostFocus()}
+    />
+  );
+}
 
 /**
  * The note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so, beside
@@ -24,7 +44,7 @@ const TITLE = "Couldn't load the members";
 function note(failure: SendFailure, tryAgain = () => undefined, waits = false) {
   return (
     <>
-      <FailureNote title={TITLE} failure={failure} onTryAgain={tryAgain} isDisabled={waits} />
+      <Note failure={failure} tryAgain={tryAgain} waits={waits} />
       <Toasts />
     </>
   );

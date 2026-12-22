@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, FAILURES } from '../../tests/window/list';
 import {
@@ -19,6 +20,7 @@ import {
   membersRead,
   namesShown,
   OLIVIA,
+  rowOf,
   rowsShown,
   SECOND,
   searchFor,
@@ -30,6 +32,7 @@ import {
   expectRightBeside,
   expectRightUnder,
   expectStillBars,
+  pressByKey,
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { followRegion } from '../components';
@@ -130,6 +133,19 @@ test('members_004_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_th
   }
 });
 
+test('members_004_a_press_of_try_again_gives_focus_to_that_of_the_note_that_shows_again_and_then_to_the_search_field', async () => {
+  await membersDrawn(INTERNAL_ERROR, INTERNAL_ERROR, membersRead(ADAM));
+
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.queryByRole('button', { name: 'Try again' })),
+  );
+  await userEvent.keyboard('{Enter}');
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(field());
+});
+
 test('members_005_load_more_stands_under_the_rows_and_reads_the_next_page_with_the_search_and_the_role', async () => {
   const shell = await membersDrawn(
     membersRead(ADAM),
@@ -156,6 +172,18 @@ test('members_005_load_more_stands_under_the_rows_and_reads_the_next_page_with_t
     membersAsked({ search: 'a', role: 'member', cursor: SECOND }),
   );
   expect(document.querySelector('.table__footer')).toBeNull();
+});
+
+test('members_005_once_the_last_page_came_focus_goes_from_load_more_to_the_row_of_the_first_member_that_it_added', async () => {
+  await membersDrawn(membersPage(SECOND, MIA), membersRead(ADAM, OLIVIA));
+  await namesShown(1);
+
+  await pressByKey(screen.getByRole('button', { name: 'Load more' }));
+
+  expect(await namesShown(3)).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
+  expect(document.activeElement).toBe(rowOf(ADAM));
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(rowOf(OLIVIA));
 });
 
 test('members_006_a_change_of_the_search_reads_the_first_page_with_it_and_searching_stands_beside_the_filter', async () => {

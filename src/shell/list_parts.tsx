@@ -3,44 +3,57 @@
 // (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
 
 import { Button, EmptyState, type IconName, Icons, Spinner } from '../components';
-import type { List, ListAsks } from './list';
+import { type LostFocus, useLosesFocus } from './focus';
+import type { List, ListAsks, ListMore } from './list';
 import { WaitLine } from './wait';
 import { say } from './words';
+
+/** What the foot of a list takes: the list, and what the list holds of the focus of its buttons that go (`useListFocus`). */
+export interface ListFootProps<Item, Asks extends ListAsks> {
+  readonly list: List<Item, Asks>;
+  readonly focus: LostFocus;
+}
 
 /**
  * The foot of `list`: `Load more`, where there is a next page, working while it reads, with the
  * line of its wait under it, or `Couldn't load more.` with `Try again` where its read failed, and
- * nothing where there is no next page.
+ * nothing where there is no next page. Its button tells `focus` where it goes with focus.
  */
-export function ListFoot<Item, Asks extends ListAsks>({ list }: { readonly list: List<Item, Asks> }) {
-  const { shown, more, waitsUntil } = list;
-  if (shown.kind !== 'rows' || shown.next_cursor === null) {
-    return null;
-  }
-  const button =
-    more === 'failed' ? (
-      <span className="flex items-center justify-center gap-1">
-        <p role="alert" className="type-meta m-0 text-red">
-          {say.couldntLoadMore}
-        </p>
-        <Button variant="quiet" size="sm" onPress={list.loadMore}>
-          {say.tryAgainButton}
-        </Button>
-      </span>
-    ) : (
-      <Button
-        variant="quiet"
-        size="sm"
-        isPending={more === 'reading'}
-        isDisabled={waitsUntil !== null}
-        onPress={list.loadMore}
-      >
-        {more === 'reading' ? say.loading : say.loadMore}
-      </Button>
-    );
+export function ListFoot<Item, Asks extends ListAsks>({ list, focus }: ListFootProps<Item, Asks>) {
+  const { shown } = list;
+  return shown.kind === 'rows' && shown.next_cursor !== null ? <Foot list={list} focus={focus} /> : null;
+}
+
+/** The words of the foot's button, where the read of the next page is as {@link ListMore} says. */
+const FOOT_WORDS: Readonly<Record<ListMore, string>> = {
+  idle: say.loadMore,
+  reading: say.loading,
+  failed: say.tryAgainButton,
+};
+
+/** The foot of a list that has a next page: one button, whose words change, so that it keeps the focus that it holds. */
+function Foot<Item, Asks extends ListAsks>({ list, focus }: ListFootProps<Item, Asks>) {
+  const { more, waitsUntil } = list;
+  const button = useLosesFocus(focus);
   return (
     <div className="flex flex-col items-center gap-1 py-0.5">
-      {button}
+      <span className="flex items-center justify-center gap-1">
+        {more === 'failed' ? (
+          <p role="alert" className="type-meta m-0 text-red">
+            {say.couldntLoadMore}
+          </p>
+        ) : null}
+        <Button
+          ref={button}
+          variant="quiet"
+          size="sm"
+          isPending={more === 'reading'}
+          isDisabled={waitsUntil !== null}
+          onPress={list.loadMore}
+        >
+          {FOOT_WORDS[more]}
+        </Button>
+      </span>
       {waitsUntil === null ? null : <WaitLine until={waitsUntil} words={say.tooManyTries} />}
     </div>
   );

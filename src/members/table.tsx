@@ -95,12 +95,15 @@ function Changing({ value }: { readonly value: string }) {
 
 /**
  * What the table of the members takes: its rows, the ID of the person who reads it, how each row
- * that moves does, by the member's ID in small letters, and its foot, where there is one.
+ * that moves does, by the member's ID in small letters, the member of the row that a page of the
+ * list added, where one did, with the ref of that row, and its foot, where there is one.
  */
 export interface RowsProps {
   readonly members: readonly Member[];
   readonly you: string;
   readonly moves: ReadonlyMap<string, Move>;
+  readonly added: Member | null;
+  readonly addedRow: (row: HTMLElement | null) => void;
   readonly foot?: ReactNode;
 }
 
@@ -108,7 +111,7 @@ export interface RowsProps {
  * The table of `members`, in their order: each one's picture or initials, name, address, role and
  * the day they joined, with `You` beside the name of the person whose ID is `you` (MEMBERS-002).
  */
-export function Rows({ members, you, moves, foot }: RowsProps) {
+export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) {
   return (
     <MembersTable
       label={say.members}
@@ -116,6 +119,7 @@ export function Rows({ members, you, moves, foot }: RowsProps) {
       rows={members.map(({ user_id, name, email, role, joined_at, avatar_url }) => (
         <Table.Row
           key={user_id}
+          ref={user_id === added?.user_id ? addedRow : undefined}
           id={user_id}
           textValue={name}
           className={rowOf(moves.get(user_id.toLowerCase()))}

@@ -10,12 +10,15 @@ import { Button, Link, Skeleton } from '../components';
 import type { UserTerms } from '../contract';
 import {
   FailureNote,
+  type LostFocus,
   openTerms,
   Panel,
   type SendFailure,
   send,
   toastFailed,
   toastFailure,
+  useLosesFocus,
+  useLostFocus,
   useWait,
   WaitLine,
 } from '../shell';
@@ -49,12 +52,7 @@ type Working = 'accept' | 'sign_out' | null;
 export function AcceptTerms() {
   const terms = useTerms();
   const { shown, working } = terms;
-  const buttons = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (shown.kind === 'terms') {
-      buttons.current?.querySelector('button')?.focus();
-    }
-  }, [shown]);
+  const focus = useLostFocus();
   return (
     <Panel>
       <h1 className="type-title">{say.updatedTerms}</h1>
@@ -65,31 +63,10 @@ export function AcceptTerms() {
           failure={shown.failure}
           onTryAgain={() => terms.read(false)}
           isDisabled={working !== null}
+          focus={focus}
         />
       ) : null}
-      {shown.kind === 'terms' ? (
-        <>
-          <p className="type-body text-ink-2">
-            {shown.again ? say.termsChangedAgain(shown.version) : say.termsChanged(shown.version)}
-          </p>
-          <Link className="self-start" isDisabled={working !== null} onPress={terms.open}>
-            {say.readTerms}
-          </Link>
-          <div ref={buttons} className="flex flex-col gap-2">
-            <Button
-              variant="primary"
-              isPending={working === 'accept'}
-              isDisabled={terms.acceptUntil !== null || working === 'sign_out'}
-              onPress={terms.accept}
-            >
-              {say.acceptAndContinue}
-            </Button>
-            {terms.acceptUntil === null ? null : (
-              <WaitLine until={terms.acceptUntil} words={say.tooManyTries} />
-            )}
-          </div>
-        </>
-      ) : null}
+      {shown.kind === 'terms' ? <InForce terms={terms} shown={shown} focus={focus} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <Link
           className="ms-auto"
@@ -100,6 +77,48 @@ export function AcceptTerms() {
         </Link>
       </div>
     </Panel>
+  );
+}
+
+/**
+ * The terms in force, as `shown` says: the line of their version, `Read the Terms of Service`, and
+ * `Accept and continue`, which takes focus, and tells `focus` where it goes with it, as where the
+ * note of a read that its press had sent takes its place (SIGN_IN-048, SIGN_IN-051, SIGN_IN-053).
+ */
+function InForce({
+  terms,
+  shown,
+  focus,
+}: {
+  readonly terms: ReturnType<typeof useTerms>;
+  readonly shown: Extract<Shown, { kind: 'terms' }>;
+  readonly focus: LostFocus;
+}) {
+  const { working, acceptUntil } = terms;
+  const accept = useLosesFocus(focus);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the button takes focus as the terms show, and again as those of a read again take their place.
+  useEffect(() => accept.current?.focus(), [shown]);
+  return (
+    <>
+      <p className="type-body text-ink-2">
+        {shown.again ? say.termsChangedAgain(shown.version) : say.termsChanged(shown.version)}
+      </p>
+      <Link className="self-start" isDisabled={working !== null} onPress={terms.open}>
+        {say.readTerms}
+      </Link>
+      <div className="flex flex-col gap-2">
+        <Button
+          ref={accept}
+          variant="primary"
+          isPending={working === 'accept'}
+          isDisabled={acceptUntil !== null || working === 'sign_out'}
+          onPress={terms.accept}
+        >
+          {say.acceptAndContinue}
+        </Button>
+        {acceptUntil === null ? null : <WaitLine until={acceptUntil} words={say.tooManyTries} />}
+      </div>
+    </>
   );
 }
 

@@ -7,7 +7,7 @@
 // show a failure, an action that is done, and something that happened to the person, that UI-05
 // gives a toast, the line of a failure in a dialog, the button that copies a value, and the note of
 // what a screen couldn't read; the reading of a list's pages, with the parts that every list draws
-// alike; what the shell holds and tells the window of by a message, as the
+// alike; the focus of a button that goes from the page, which goes on to another element; what the shell holds and tells the window of by a message, as the
 // window's code reads it; the update that is ready and the restart that installs it, which the
 // window holds for every screen, with the toast where that fails; the column and the panel of the
 // screens before the app, with the line under them that says an update is ready; the pictures that
@@ -43,6 +43,7 @@ export {
 export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
+export { type LostFocus, useListFocus, useLosesFocus, useLostFocus, useTakesFocusBack } from './focus';
 export { type List, type ListPage, type ReadPage, type RowsShown, useList } from './list';
 export { ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';

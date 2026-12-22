@@ -2,6 +2,7 @@
 // with the variant `danger` of the kit, and the spinner of a button that is working (ADR-0028).
 
 import { cva, type VariantProps } from 'class-variance-authority';
+import type { Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 import { cn } from './cn';
 import { Spinner } from './spinner';
@@ -53,6 +54,8 @@ export const buttonVariants = cva(
 export interface ButtonProps extends Omit<AriaButtonProps, 'className'>, VariantProps<typeof buttonVariants> {
   /** Classes that the button's own give way to where they set the same property (`cn`). */
   readonly className?: string;
+  /** The button's element, as where a screen gives it focus. */
+  readonly ref?: Ref<HTMLButtonElement>;
 }
 
 /**

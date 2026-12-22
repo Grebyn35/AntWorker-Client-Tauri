@@ -12,14 +12,16 @@ import {
   type List,
   ListFoot,
   ListSearching,
+  type LostFocus,
   NoneMatch,
   NothingFound,
   PicturesWithin,
   useList,
+  useListFocus,
 } from '../shell';
 import { useFrames, useSession } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
-import { type Asks, Live, MEMBERS, type Move } from './live';
+import { type Asks, idOf, Live, MEMBERS, type Move } from './live';
 import { Bars, ROLE_WORDS, Rows } from './table';
 import { say } from './words';
 
@@ -42,7 +44,7 @@ const FILTERS: readonly (readonly [Role | null, string])[] = [
 function useMembers(workspace: string): readonly [List<Member, Asks>, ReadonlyMap<string, Move>] {
   const [moves, draw] = useState<ReadonlyMap<string, Move>>(new Map());
   const [live] = useState(() => new Live(workspace, draw));
-  const list = useList(live.readPage, EVERYONE);
+  const list = useList(live.readPage, EVERYONE, ({ user_id }) => idOf(user_id));
   const { change, follow, now } = list;
   // Attached in the commit that draws the page, as its frames are asked for.
   useLayoutEffect(() => live.attach({ change, follow, now }), [live, change, follow, now]);
@@ -106,6 +108,8 @@ interface PlaceProps {
   readonly moves: ReadonlyMap<string, Move>;
   readonly clearSearch: () => void;
   readonly clearFilter: () => void;
+  readonly focus: LostFocus;
+  readonly addedRow: (row: HTMLElement | null) => void;
 }
 
 /**
@@ -113,7 +117,8 @@ interface PlaceProps {
  * (MEMBERS-004), what says that the search or the role finds nobody, with the button that clears
  * it (MEMBERS-008), or the table, over its foot (MEMBERS-002, MEMBERS-005).
  */
-function Place({ list, you, moves, clearSearch, clearFilter }: PlaceProps) {
+function Place({ clearSearch, clearFilter, focus, ...props }: PlaceProps) {
+  const { list } = props;
   const { shown } = list;
   if (shown.kind === 'bars') {
     return null;
@@ -121,11 +126,11 @@ function Place({ list, you, moves, clearSearch, clearFilter }: PlaceProps) {
   if (shown.kind === 'failed') {
     return (
       <Card>
-        <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} />
+        <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} focus={focus} />
       </Card>
     );
   }
-  const { rows, next_cursor, asks } = shown;
+  const { rows, next_cursor, asks, added } = shown;
   const nobody = rows.length === 0 && next_cursor === null;
   if (nobody && asks.search !== '') {
     return (
@@ -149,10 +154,10 @@ function Place({ list, you, moves, clearSearch, clearFilter }: PlaceProps) {
   }
   const foot = (
     <Table.Footer className="justify-center">
-      <ListFoot list={list} />
+      <ListFoot list={list} focus={focus} />
     </Table.Footer>
   );
-  return <Rows members={rows} you={you} moves={moves} foot={next_cursor === null ? undefined : foot} />;
+  return <Rows {...props} members={rows} added={added} foot={next_cursor === null ? undefined : foot} />;
 }
 
 /** What the page Members takes: the ID of the workspace whose members it shows, and the ID of the person who reads it. */
@@ -172,6 +177,7 @@ function Members({ workspace, you }: MembersProps) {
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const [focus, addedRow] = useListFocus(field);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -225,6 +231,8 @@ function Members({ workspace, you }: MembersProps) {
           moves={moves}
           clearSearch={cleared(() => searchFor(''))}
           clearFilter={cleared(() => filterBy(null))}
+          focus={focus}
+          addedRow={addedRow}
         />
       </div>
     </>

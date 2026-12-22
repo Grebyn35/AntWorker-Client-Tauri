@@ -242,6 +242,12 @@ export async function tabTo(control: HTMLElement): Promise<void> {
   expect(document.activeElement).toBe(control);
 }
 
+/** Walks the page to `control`, as {@link tabTo} does, and presses `key` on it, Enter where none is given. */
+export async function pressByKey(control: HTMLElement, key = '{Enter}'): Promise<void> {
+  await tabTo(control);
+  await userEvent.keyboard(key);
+}
+
 /**
  * Has `person` press `button`, which waits, with the pointer, and then with Enter: on `button`,
  * where it held focus as it turned disabled, and otherwise where focus is once the test has given

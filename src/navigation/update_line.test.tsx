@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder, tabTo, toastOf, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectInOrder,
+  pressByKey,
+  tabTo,
+  toastOf,
+  tooltip,
+} from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { holdingRestarts, restartLink, restartThatFails } from '../../tests/window/update';
 import {
@@ -178,8 +185,7 @@ test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_i
 async function restartKey(key: string): Promise<StandInShell> {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   draw(windowFrame());
-  await tabTo(await restartButton());
-  await userEvent.keyboard(key);
+  await pressByKey(await restartButton(), key);
   return shell;
 }
 
@@ -218,8 +224,7 @@ async function railKey(key: string): Promise<StandInShell> {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   showChosen(window, { theme: 'system', sidebar_folded: true });
   draw(windowFrame());
-  await tabTo(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
-  await userEvent.keyboard(key);
+  await pressByKey(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }), key);
   return shell;
 }
 
@@ -308,8 +313,7 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_failed_focus_goes_to
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
   draw(windowFrame());
-  await tabTo(await restartButton());
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(await restartButton());
   await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' });
   expect(document.activeElement).toBe(document.body);
 
@@ -324,8 +328,7 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_on_the_rail_failed_f
   const fail = restartThatFails(shell);
   showChosen(window, { theme: 'system', sidebar_folded: true });
   draw(windowFrame());
-  await tabTo(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' }));
   await waitFor(() => expect(heardOf('update').textContent).toBe('Restarting to update'));
   expect(document.activeElement).toBe(document.body);
 

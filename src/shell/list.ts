@@ -44,9 +44,10 @@ export type ReadPage<Item, Asks extends ListAsks> = (
  * What the list's place shows: the bars, while the read of the first page that the list's drawing or
  * the note's `Try again` sent is under way, the note of a failure of a read of the first page, as
  * {@link afterFailure} says where, or the rows that the reads of the first page and of each next
- * page read, with the `next_cursor` of the last page's answer, what they were asked for with, and
- * the number of the read of the first page that they were read from, or, where
- * the read of {@link List.follow} failed and they stayed, the number of that read.
+ * page read, with the `next_cursor` of the last page's answer, what they were asked for with, the
+ * number of the read of the first page that they were read from, or, where
+ * the read of {@link List.follow} failed and they stayed, the number of that read, and the first
+ * row that the last next page added.
  */
 export type ListShown<Item, Asks extends ListAsks> =
   | { readonly kind: 'bars' }
@@ -60,6 +61,12 @@ export interface RowsShown<Item, Asks extends ListAsks> {
   readonly next_cursor: string | null;
   readonly asks: Asks;
   readonly first: number;
+  /**
+   * The first row that the last page that {@link List.loadMore} read added, or, where it added none,
+   * the last row then, and `null` where no such page came since the first was read, or no row
+   * showed once it had.
+   */
+  readonly added: Item | null;
 }
 
 /** Where the read of the next page is: none under way, under way, or ended with a failure that `Try again` takes. */
@@ -141,18 +148,29 @@ function afterFailure<Item, Asks extends ListAsks>(
     : { kind: 'failed', failure };
 }
 
-/**
- * The rows that show once `page`, read with `asks`, came under `rows`, which carry the number
- * `first`, as {@link ListShown} says, and as the page's `settle` leaves them.
- */
-function rowsWith<Item, Asks extends ListAsks>(
-  rows: readonly Item[],
+/** The rows of the first page, `page`, read with `asks`, which carry the number `first`, as the page's `settle` leaves them. */
+function firstRows<Item, Asks extends ListAsks>(
   { items, next_cursor, settle }: ListPage<Item>,
   asks: Asks,
   first: number,
 ): RowsShown<Item, Asks> {
-  const all = [...rows, ...items];
-  return { kind: 'rows', rows: settle === undefined ? all : settle(all), next_cursor, asks, first };
+  return { kind: 'rows', rows: settle?.(items) ?? items, next_cursor, asks, first, added: null };
+}
+
+/**
+ * The rows of `shown` once the next page, `page`, came under them, as the page's `settle` leaves
+ * them, with the first that `shown` held no row of, by the ID that `idOf` gives of each.
+ */
+function nextRows<Item, Asks extends ListAsks>(
+  shown: RowsShown<Item, Asks>,
+  { items, next_cursor, settle }: ListPage<Item>,
+  idOf: (item: Item) => string,
+): RowsShown<Item, Asks> {
+  const all = [...shown.rows, ...items];
+  const rows = settle?.(all) ?? all;
+  const before = new Set(shown.rows.map(idOf));
+  const added = rows.find((row) => !before.has(idOf(row))) ?? rows.at(-1) ?? null;
+  return { ...shown, rows, next_cursor, added };
 }
 
 /**
@@ -174,6 +192,8 @@ class Reads<Item, Asks extends ListAsks> {
 
   constructor(
     private readonly read: ReadPage<Item, Asks>,
+    /** The ID of an item, which no other item of the list has. */
+    private readonly idOf: (item: Item) => string,
     /** What the list is asked for: the search that the field holds, and the filter that is chosen. */
     private asks: Asks,
     private readonly draw: (held: Held<Item, Asks>) => void,
@@ -228,7 +248,7 @@ class Reads<Item, Asks extends ListAsks> {
       (page) => {
         const { shown } = this.held;
         if (this.takes(first) && shown.kind === 'rows') {
-          this.hold({ shown: rowsWith(shown.rows, page, asks, first), more: 'idle' });
+          this.hold({ shown: nextRows(shown, page, this.idOf), more: 'idle' });
         }
       },
       (failure: SendFailure) => {
@@ -289,7 +309,7 @@ class Reads<Item, Asks extends ListAsks> {
     this.read(asks, null).then(
       (page) => {
         if (this.takes(first)) {
-          this.hold({ shown: rowsWith([], page, asks, first), searching: false, more: 'idle' });
+          this.hold({ shown: firstRows(page, asks, first), searching: false, more: 'idle' });
         }
       },
       (failure: SendFailure) => {
@@ -308,12 +328,14 @@ class Reads<Item, Asks extends ListAsks> {
 
 /**
  * The list whose pages `read` reads, which reads the first as it is drawn, asked for with `asks`,
- * and holds what {@link List} says of the reads that follow, while it is drawn. It takes of `read`
- * and of `asks` what it is given as it is first drawn.
+ * and holds what {@link List} says of the reads that follow, while it is drawn. `idOf` gives the ID
+ * of an item, by which the list tells the rows that a page added. It takes of the three what it is
+ * given as it is first drawn.
  */
 export function useList<Item, Asks extends ListAsks>(
   read: ReadPage<Item, Asks>,
   asks: Asks,
+  idOf: (item: Item) => string,
 ): List<Item, Asks> {
   const [held, draw] = useState<Held<Item, Asks>>({
     shown: { kind: 'bars' },
@@ -321,7 +343,7 @@ export function useList<Item, Asks extends ListAsks>(
     more: 'idle',
   });
   const [waitsUntil, waitOn] = useWait();
-  const [reads] = useState(() => new Reads(read, asks, draw, waitOn));
+  const [reads] = useState(() => new Reads(read, idOf, asks, draw, waitOn));
   useEffect(() => {
     reads.start();
     return () => reads.stop();

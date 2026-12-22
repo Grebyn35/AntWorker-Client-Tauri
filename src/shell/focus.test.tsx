@@ -1,0 +1,276 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  namesDrawn,
+  namesField,
+  namesFollow,
+  namesShown,
+  namesWhoseFieldWaits,
+  namesWithNextPage,
+  SECOND,
+  settleNames,
+  THIRD,
+} from '../../tests/window/list';
+import { moveClock, personWithClock, pressByKey } from '../../tests/window/page';
+import { REFUSED, type Reply } from '../../tests/window/shell';
+import {
+  ACME,
+  ACME_LABS,
+  LIST,
+  SIDE_PROJECT,
+  workspacesPage,
+  workspacesRead,
+} from '../../tests/window/workspaces';
+import { FailureNote, type SendFailure, useLostFocus } from './index';
+
+afterEach(() => {
+  settleNames();
+  undrawAndRemoveStandInShell();
+});
+
+/** The button named `name`. */
+function button(name: string): HTMLElement {
+  return screen.getByRole('button', { name });
+}
+
+/** The words of the element that holds focus. */
+function focused(): string | null | undefined {
+  return document.activeElement?.textContent;
+}
+
+/** A refusal of too many requests, which says when the person can try again: 60 seconds from it. */
+const TOO_MANY: Extract<Reply, { kind: 'refusal' }> = {
+  kind: 'refusal',
+  status: 429,
+  code: 'request.rate_limited',
+  retry_after: 60,
+};
+
+test('shell_101_where_the_last_page_came_focus_goes_from_load_more_to_the_first_row_that_the_page_added', async () => {
+  await namesWithNextPage([ACME], workspacesRead(SIDE_PROJECT, ACME_LABS));
+
+  await pressByKey(button('Load more'));
+
+  await namesShown(3);
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(focused()).toBe('Side Project');
+});
+
+test('shell_101_the_first_row_that_the_page_added_is_the_first_that_the_list_shows_as_the_area_settles_it', async () => {
+  await namesWithNextPage([ACME], workspacesRead(SIDE_PROJECT, ACME_LABS));
+  settleNames((rows) => [...rows].reverse());
+
+  await pressByKey(button('Load more'));
+
+  expect(await namesShown(3)).toEqual(['acme labs', 'Side Project', 'Acme']);
+  expect(focused()).toBe('acme labs');
+});
+
+test('shell_101_where_the_last_page_added_no_row_focus_goes_to_the_last_row', async () => {
+  await namesWithNextPage([ACME, SIDE_PROJECT], workspacesRead());
+
+  await pressByKey(button('Load more'));
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(focused()).toBe('Side Project');
+});
+
+test('shell_101_where_no_row_shows_once_the_last_page_came_focus_goes_to_the_search_field', async () => {
+  namesDrawn(workspacesPage(SECOND), workspacesRead());
+
+  await pressByKey(await screen.findByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(document.activeElement).toBe(namesField());
+});
+
+test('shell_101_where_a_read_of_the_first_page_took_load_more_away_focus_goes_to_the_search_field', async () => {
+  const shell = await namesWithNextPage(
+    [ACME],
+    workspacesPage(THIRD, SIDE_PROJECT),
+    workspacesRead(ACME, SIDE_PROJECT),
+  );
+  await pressByKey(button('Load more'));
+  await namesShown(2);
+  expect(focused()).toBe('Load more');
+
+  await namesFollow(shell);
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(document.activeElement).toBe(namesField());
+});
+
+test('shell_101_the_button_keeps_focus_as_its_words_change', async () => {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' }, { kind: 'waits' });
+
+  await pressByKey(button('Load more'));
+  expect(focused()).toBe('Loading');
+  await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+  expect(screen.getByText("Couldn't load more.")).toBeDefined();
+  expect(focused()).toBe('Try again');
+  await userEvent.keyboard('{Enter}');
+  expect(focused()).toBe('Loading');
+  await act(async () => shell.answerWaiting(LIST, workspacesPage(THIRD, SIDE_PROJECT)));
+
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(focused()).toBe('Load more');
+});
+
+test('shell_101_where_the_button_holds_no_focus_as_it_goes_focus_stays_where_it_is', async () => {
+  for (const moved of [() => button('Follow').focus(), () => button('Loading').blur()]) {
+    const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+    await pressByKey(button('Load more'));
+    act(moved);
+    const elsewhere = document.activeElement;
+
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+    expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+    expect(document.activeElement).toBe(elsewhere);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+/** What the page of {@link drawPage} shows from here on: the note of `failure`, or `Bars` where it is `null`. */
+let show: (failure: SendFailure | null) => void;
+
+/** A page that shows the note of a failure of a read of its content, whose `Try again` takes it away. */
+function Page() {
+  const [failure, setFailure] = useState<SendFailure | null>(REFUSED);
+  const focus = useLostFocus();
+  show = (next) => act(() => setFailure(next));
+  return (
+    <main>
+      <h1>Terms</h1>
+      {failure === null ? (
+        <p>Bars</p>
+      ) : (
+        <FailureNote
+          title="Couldn't read the terms"
+          failure={failure}
+          onTryAgain={() => setFailure(null)}
+          focus={focus}
+        />
+      )}
+      <button type="button">Elsewhere</button>
+    </main>
+  );
+}
+
+test('shell_102_where_a_press_of_try_again_took_the_note_away_the_try_again_of_the_next_note_takes_focus', async () => {
+  draw(<Page />);
+  const first = button('Try again');
+  await pressByKey(first);
+  expect(screen.getByText('Bars')).toBeDefined();
+  expect(document.activeElement).toBe(document.body);
+
+  show(REFUSED);
+
+  expect(button('Try again')).not.toBe(first);
+  expect(document.activeElement).toBe(button('Try again'));
+});
+
+test('shell_102_where_the_next_note_waits_its_try_again_takes_focus_once_it_takes_a_press', () => {
+  draw(<Page />);
+  act(() => button('Try again').focus());
+  show(null);
+  personWithClock();
+
+  show({ ...TOO_MANY, trace_id: REFUSED.trace_id });
+
+  expect(button('Try again').hasAttribute('disabled')).toBe(true);
+  expect(document.activeElement).toBe(document.body);
+  moveClock(59_000);
+  expect(document.activeElement).toBe(document.body);
+  moveClock(1_000);
+  expect(document.activeElement).toBe(button('Try again'));
+  vi.useRealTimers();
+});
+
+test('shell_102_a_note_that_follows_none_or_one_whose_try_again_held_no_focus_takes_none', () => {
+  draw(<Page />);
+  expect(document.activeElement).toBe(document.body);
+
+  show(null);
+  show(REFUSED);
+
+  expect(document.activeElement).toBe(document.body);
+});
+
+test('shell_102_focus_that_another_element_took_meanwhile_stays_there', async () => {
+  draw(<Page />);
+  await pressByKey(button('Try again'));
+  act(() => button('Elsewhere').focus());
+
+  show(REFUSED);
+
+  expect(document.activeElement).toBe(button('Elsewhere'));
+});
+
+test('shell_103_where_the_list_shows_its_search_field_while_it_reads_the_field_takes_focus_at_the_press_of_try_again', async () => {
+  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+
+  expect(screen.getByText('Bars')).toBeDefined();
+  expect(document.activeElement).toBe(namesField());
+  await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+  expect(button('Try again')).toBeDefined();
+  expect(document.activeElement).toBe(namesField());
+});
+
+test('shell_103_where_the_list_shows_its_search_field_once_it_has_read_the_field_takes_focus_then', async () => {
+  const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
+
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  expect(screen.getByText('Bars')).toBeDefined();
+  expect(document.activeElement).toBe(document.body);
+  await act(async () => shell.answerWaiting(LIST, workspacesPage(SECOND, ACME)));
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(namesField());
+});
+
+test('shell_103_where_the_note_shows_again_with_the_field_its_try_again_takes_focus_or_the_field_where_that_waits', async () => {
+  for (const [failure, taker] of [
+    [INTERNAL_ERROR, () => button('Try again')],
+    [TOO_MANY, namesField],
+  ] as const) {
+    const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
+    await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+
+    await act(async () => shell.answerWaiting(LIST, failure));
+
+    expect(document.activeElement).toBe(taker());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_103_focus_that_another_element_took_meanwhile_stays_there', async () => {
+  const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  act(() => button('Filter').focus());
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(button('Filter'));
+});
+
+test('shell_103_the_field_takes_focus_once_and_not_again_as_the_list_changes', async () => {
+  const shell = namesDrawn(INTERNAL_ERROR, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  await namesShown(1);
+  expect(document.activeElement).toBe(namesField());
+  act(() => namesField().blur());
+
+  await namesFollow(shell);
+
+  await namesShown(2);
+  expect(document.activeElement).toBe(document.body);
+});

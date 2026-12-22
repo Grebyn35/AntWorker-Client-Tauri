@@ -7,19 +7,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, formatDate, Icons } from '../components';
 import type { SendFailure } from './bridge';
+import { type LostFocus, useTakesFocusBack } from './focus';
 import { Copied, CopyWords, REFERENCE_LENGTH } from './toasts';
 import { say } from './words';
 
 /**
  * What the note takes: `title`, which names what couldn't be read, the failure, what a press of
- * `Try again` does, and whether `Try again` waits, as while another request of the area's screen
- * is under way.
+ * `Try again` does, whether `Try again` waits, as while another request of the area's screen is
+ * under way, and what the area's screen holds of the focus of `Try again`, which goes with the note
+ * that its press takes away (`useLostFocus`, and `useListFocus` of a list).
  */
 export interface FailureNoteProps {
   readonly title: string;
   readonly failure: SendFailure;
   readonly onTryAgain: () => void;
   readonly isDisabled?: boolean;
+  readonly focus: LostFocus;
 }
 
 /**
@@ -69,10 +72,11 @@ function lineOf(failure: SendFailure, until: Date | null): string {
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
  * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
  * refusal of `request.rate_limited` that holds a `Retry-After`, until the end of the `Retry-After`
- * (SHELL-069).
+ * (SHELL-069). `Try again` takes back the focus that the one of a note before it lost (SHELL-102).
  */
-export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: FailureNoteProps) {
+export function FailureNote({ title, failure, onTryAgain, isDisabled = false, focus }: FailureNoteProps) {
   const until = useWaitAfter(failure);
+  const again = useTakesFocusBack(focus);
   const traceId = failure.kind === 'refusal' ? failure.trace_id : null;
   const copied = useMemo(
     () => (traceId === null ? null : new Copied(traceId, say.couldntCopyReference)),
@@ -92,7 +96,13 @@ export function FailureNote({ title, failure, onTryAgain, isDisabled = false }: 
         <span>{lineOf(failure, until)}</span>
       </span>
       <span className="mt-3 flex gap-2">
-        <Button variant="secondary" size="sm" isDisabled={isDisabled || until !== null} onPress={onTryAgain}>
+        <Button
+          ref={again}
+          variant="secondary"
+          size="sm"
+          isDisabled={isDisabled || until !== null}
+          onPress={onTryAgain}
+        >
           {say.tryAgainButton}
         </Button>
         {copied === null || until !== null ? null : (

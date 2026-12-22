@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expectAccessible, pressByKey } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
   emailOff,
@@ -173,6 +173,19 @@ test('startup_003_a_try_again_that_fails_shows_the_panel_again_whose_button_read
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('Email is on');
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);
+});
+
+test('startup_003_where_the_panel_shows_again_its_try_again_takes_focus', async () => {
+  const { shell } = started([{ kind: 'no_answer' }, { kind: 'waits' }]);
+  const first = await screen.findByRole('button', { name: 'Try again' });
+  expect(document.activeElement).toBe(document.body);
+
+  await pressByKey(first);
+  await shell.sentTimes('send', 2);
+  await act(async () => shell.answerWaiting('GET /v1/capabilities', { kind: 'no_answer' }));
+
+  expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(first);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
 });
 
 test('startup_003_try_again_after_the_read_of_the_session_failed_reads_the_session_alone', async () => {

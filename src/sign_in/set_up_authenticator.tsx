@@ -15,6 +15,7 @@ import {
   type SendFailure,
   send,
   toastFailure,
+  useLostFocus,
   useWait,
   WaitLine,
 } from '../shell';
@@ -95,6 +96,7 @@ export function SetUpAuthenticator({ owed, next = null }: SetUpAuthenticatorProp
 function Setup({ onTurnedOn }: { readonly onTurnedOn: (codes: readonly string[]) => void }) {
   const setup = useSetup(onTurnedOn);
   const { shown } = setup;
+  const focus = useLostFocus();
   return (
     <Panel>
       <h1 className="type-title">{say.setUpTwoStep}</h1>
@@ -105,6 +107,7 @@ function Setup({ onTurnedOn }: { readonly onTurnedOn: (codes: readonly string[])
           failure={shown.failure}
           onTryAgain={setup.start}
           isDisabled={setup.working !== null}
+          focus={focus}
         />
       ) : null}
       {shown.kind === 'given_up' || shown.kind === 'ran_out' ? (

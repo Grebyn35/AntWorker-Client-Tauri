@@ -7,7 +7,7 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
-import { act, useState } from 'react';
+import { act, type ReactElement, useRef, useState } from 'react';
 import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import {
@@ -20,6 +20,7 @@ import {
   type ReadPage,
   send,
   useList,
+  useListFocus,
 } from '../../src/shell';
 import { failuresOfEachKind } from './answers';
 import { draw } from './draw';
@@ -132,11 +133,14 @@ export function namesHeld(): List<WorkspaceItem, NamesAsks> {
  * The list of the names, as an area draws one of what `useList` holds: its search field, `Searching`,
  * and in its place `Bars`, the note `Couldn't load the names`, the names, `No names` or what `shell`
  * shows where a search finds nothing, over its foot, with a button that has it follow a frame, and
- * one that chooses its filter, pages of 100.
+ * one that chooses its filter, pages of 100. Where `fieldWaits` is true, the search field shows with
+ * no `Bars`, as on a page whose bars stand in the place of all but its title.
  */
-function Names() {
-  const list = useList(readPage, EVERY_NAME);
+function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
+  const list = useList(readPage, EVERY_NAME, ({ id }) => id);
   held = list;
+  const field = useRef<HTMLInputElement>(null);
+  const [focus, addedRow] = useListFocus(field);
   const [words, setWords] = useState('');
   const searchFor = (next: string): void => {
     setWords(next);
@@ -147,12 +151,21 @@ function Names() {
   if (shown.kind === 'bars') {
     place = <p>Bars</p>;
   } else if (shown.kind === 'failed') {
-    place = <FailureNote title="Couldn't load the names" failure={shown.failure} onTryAgain={list.again} />;
+    place = (
+      <FailureNote
+        title="Couldn't load the names"
+        failure={shown.failure}
+        onTryAgain={list.again}
+        focus={focus}
+      />
+    );
   } else if (shown.rows.length > 0) {
     place = (
       <ul aria-label="Names">
         {shown.rows.map(({ id, name }) => (
-          <li key={id}>{name}</li>
+          <li key={id} ref={id === shown.added?.id ? addedRow : undefined} tabIndex={-1}>
+            {name}
+          </li>
         ))}
       </ul>
     );
@@ -164,10 +177,17 @@ function Names() {
   return (
     <main>
       <h1>Names</h1>
-      <input aria-label="Search names" value={words} onChange={(event) => searchFor(event.target.value)} />
+      {fieldWaits && shown.kind === 'bars' ? null : (
+        <input
+          ref={field}
+          aria-label="Search names"
+          value={words}
+          onChange={(event) => searchFor(event.target.value)}
+        />
+      )}
       <ListSearching searching={list.searching} />
       {place}
-      <ListFoot list={list} />
+      <ListFoot list={list} focus={focus} />
       <button type="button" onClick={list.follow}>
         Follow
       </button>
@@ -192,12 +212,22 @@ export async function namesShown(count: number): Promise<(string | null)[]> {
     .map((name) => name.textContent);
 }
 
-/** Draws the list of the names on a stand-in whose reads of the list give `replies`, in turn, and gives the stand-in. */
-export function namesDrawn(...replies: Reply[]): StandInShell {
+/** Draws `names`, a list of the names, on a stand-in whose reads of the list give `replies`, in turn, and gives the stand-in. */
+function drawnOn(names: ReactElement, replies: Reply[]): StandInShell {
   const shell = shellTakingLines();
   shell.replies(LIST, ...replies);
-  draw(<Names />);
+  draw(names);
   return shell;
+}
+
+/** Draws the list of the names on a stand-in whose reads of the list give `replies`, in turn, and gives the stand-in. */
+export function namesDrawn(...replies: Reply[]): StandInShell {
+  return drawnOn(<Names />, replies);
+}
+
+/** Draws the list of the names, as {@link namesDrawn} does, whose search field shows with no `Bars`. */
+export function namesWhoseFieldWaits(...replies: Reply[]): StandInShell {
+  return drawnOn(<Names fieldWaits={true} />, replies);
 }
 
 /**

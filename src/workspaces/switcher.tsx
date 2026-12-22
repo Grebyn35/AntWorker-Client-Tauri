@@ -14,6 +14,7 @@ import {
   type ReadPage,
   send,
   useList,
+  useListFocus,
   usePicture,
 } from '../shell';
 import { useFrames } from '../startup';
@@ -96,11 +97,20 @@ function Bars() {
 }
 
 /**
+ * What the rows of the switcher take: those that show, and the one that a page of the list added,
+ * where one did, with its ref.
+ */
+interface RowsProps extends SwitcherProps {
+  readonly rows: readonly WorkspaceItem[];
+  readonly added: WorkspaceItem | null;
+  readonly addedRow: (row: HTMLElement | null) => void;
+}
+
+/**
  * The rows of `rows`, a list box of one choice, the open workspace, a press of whose row opens its
  * workspace, and a press of the open one's changes nothing but closing the switcher (WORKSPACES-005).
  */
-function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly WorkspaceItem[] }) {
-  const { open, onOpen, close } = props;
+function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
   return (
     <ListBox
       aria-label={say.workspaces}
@@ -117,7 +127,13 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
       className="p-0"
     >
       {rows.map((row) => (
-        <ListBox.Item key={row.id} id={row.id} textValue={row.name} className="h-10 gap-2 px-2">
+        <ListBox.Item
+          key={row.id}
+          ref={row.id === added?.id ? addedRow : undefined}
+          id={row.id}
+          textValue={row.name}
+          className="h-10 gap-2 px-2"
+        >
           <Tile name={row.name} picture_url={row.picture_url} />
           <span className="type-label-strong min-w-0 flex-1 truncate">{row.name}</span>
           <ListBox.ItemIndicator />
@@ -135,7 +151,7 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
  * (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
-  const list = useList(readPage, EVERY_ONE);
+  const list = useList(readPage, EVERY_ONE, ({ id }) => id);
   const { follow } = list;
   const follows = useCallback(
     (frame: Frame) => {
@@ -152,6 +168,7 @@ export function Switcher(props: SwitcherProps) {
   useFrames('stream.opened', follows);
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  const [focus, addedRow] = useListFocus(field);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -161,9 +178,11 @@ export function Switcher(props: SwitcherProps) {
   if (shown.kind === 'bars') {
     place = <Bars />;
   } else if (shown.kind === 'failed') {
-    place = <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} />;
+    place = (
+      <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} focus={focus} />
+    );
   } else if (shown.rows.length > 0) {
-    place = <Rows {...props} rows={shown.rows} />;
+    place = <Rows {...props} rows={shown.rows} added={shown.added} addedRow={addedRow} />;
   } else if (shown.asks.search === '') {
     place = <EmptyState>{say.notInWorkspace}</EmptyState>;
   } else {
@@ -199,7 +218,7 @@ export function Switcher(props: SwitcherProps) {
         <ListSearching searching={list.searching} />
       </div>
       {place}
-      <ListFoot list={list} />
+      <ListFoot list={list} focus={focus} />
     </>
   );
 }

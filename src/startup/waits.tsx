@@ -2,6 +2,7 @@
 // window's composition file gives it (STARTUP-032).
 
 import type { ReactNode } from 'react';
+import { useLostFocus } from '../shell';
 import { Starting, Unreachable } from './start_screen';
 
 /** A read that the window's frame shows, which an area gives `Waits` through the window's composition file. */
@@ -30,6 +31,7 @@ export interface WaitsProps {
  * failed, and `children` once each has ended with what the window's frame shows (STARTUP-032).
  */
 export function Waits({ reads, children }: WaitsProps) {
+  const focus = useLostFocus();
   if (reads.some((read) => read.state === 'reading')) {
     return <Starting />;
   }
@@ -42,6 +44,7 @@ export function Waits({ reads, children }: WaitsProps) {
             read.again();
           }
         }}
+        focus={focus}
       />
     );
   }

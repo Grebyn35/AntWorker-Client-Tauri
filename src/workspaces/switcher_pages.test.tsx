@@ -10,6 +10,7 @@ import {
   expectRightUnder,
   expectWorking,
   moveClock,
+  pressByKey,
 } from '../../tests/window/page';
 import {
   changeTheSearch,
@@ -76,6 +77,17 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
   await userEvent.click(row('Side Project'));
   await focusComesBack();
   expect(opened).toEqual([SIDE_PROJECT]);
+});
+
+test('workspaces_007_once_the_last_page_came_focus_goes_from_load_more_to_the_row_of_the_first_workspace_that_it_added', async () => {
+  const { switcher } = await switcherWithNextPage([ACME], workspacesRead(SIDE_PROJECT, ACME_LABS));
+
+  await pressByKey(within(switcher).getByRole('button', { name: 'Load more' }));
+
+  await rowsShown(3);
+  expect(document.activeElement).toBe(row('Side Project'));
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(row('acme labs'));
 });
 
 test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_without_it_once_empty', async () => {

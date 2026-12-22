@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, pointerWithClock, tabTo, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  moveClock,
+  pointerWithClock,
+  pressByKey,
+  tabTo,
+  tooltip,
+} from '../../tests/window/page';
 import { screenDrawnToasts } from '../../tests/window/toasts';
 import {
   AlertDialog,
@@ -237,8 +244,7 @@ test('components_031_the_close_button_of_a_dialog_and_of_a_confirmation_carries_
     ];
     for (const [name, buttonName, words] of cases) {
       draw(page(name));
-      await tabTo(screen.getByRole('button', { name: opener }));
-      await userEvent.keyboard('{Enter}');
+      await pressByKey(screen.getByRole('button', { name: opener }));
       await tabTo(screen.getByRole('button', { name: buttonName }));
       expect(tooltip(), `${opener} ${JSON.stringify(name)}`).toBe(words);
     }

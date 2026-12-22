@@ -43,7 +43,7 @@ interface Said {
 }
 
 /** The ID `id` in the form in which two texts of one universally unique identifier (UUID) are the same. */
-function idOf(id: string): string {
+export function idOf(id: string): string {
   return id.toLowerCase();
 }
 

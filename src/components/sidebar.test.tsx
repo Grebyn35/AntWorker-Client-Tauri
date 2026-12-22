@@ -3,7 +3,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, tabTo, tooltip } from '../../tests/window/page';
+import { expectAccessible, pressByKey, tabTo, tooltip } from '../../tests/window/page';
 import { expectFolded, workspaceSidebar } from '../../tests/window/sidebar';
 import { Sidebar } from './index';
 
@@ -25,9 +25,7 @@ test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_ne
 test('components_023_enter_and_space_on_the_collapse_button_fold_and_unfold_the_sidebar', async () => {
   const changed = vi.fn();
   draw(workspaceSidebar({ onCollapsedChange: changed }));
-  await tabTo(screen.getByRole('button', { name: 'Collapse sidebar' }));
-
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(screen.getByRole('button', { name: 'Collapse sidebar' }));
   expectFolded(true);
   expect(changed).toHaveBeenLastCalledWith(true);
 

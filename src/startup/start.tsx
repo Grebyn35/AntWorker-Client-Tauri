@@ -4,7 +4,15 @@
 
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useState } from 'react';
 import type { Capabilities, Frame, Session } from '../contract';
-import { onFeatureDisabled, onFrame, onSessionEnded, onStepOwed, type SessionRead, write } from '../shell';
+import {
+  onFeatureDisabled,
+  onFrame,
+  onSessionEnded,
+  onStepOwed,
+  type SessionRead,
+  useLostFocus,
+  write,
+} from '../shell';
 import { type Read, type ReadAgainEnd, Reads } from './reads';
 import { Starting, Unreachable } from './start_screen';
 
@@ -128,6 +136,7 @@ export function useFrames(event: Frame['event'], handler: (frame: Frame) => void
 export function Start({ children }: { readonly children: ReactNode }) {
   const [read, show] = useState<Read>({ kind: 'reading' });
   const [reads] = useState(() => new Reads(show));
+  const focus = useLostFocus();
 
   useEffect(() => {
     let gone = false;
@@ -184,7 +193,7 @@ export function Start({ children }: { readonly children: ReactNode }) {
     case 'reading':
       return <Starting />;
     case 'failed':
-      return <Unreachable tryAgain={() => reads.tryAgain()} />;
+      return <Unreachable tryAgain={() => reads.tryAgain()} focus={focus} />;
     case 'read':
       return (
         <HeldCapabilities value={read.capabilities}>

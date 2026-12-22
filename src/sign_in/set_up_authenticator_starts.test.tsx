@@ -12,6 +12,7 @@ import {
   expectStillBars,
   moveClock,
   personWithClock,
+  pressByKey,
   toastOf,
 } from '../../tests/window/page';
 import { cancelButton, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
@@ -175,6 +176,16 @@ test('sign_in_043_no_answer_and_an_answered_failure_of_the_start_show_the_note_w
     expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
     undrawAndRemoveStandInShell();
   }
+});
+
+test('sign_in_043_where_the_start_that_try_again_sent_fails_too_the_note_s_try_again_takes_focus', async () => {
+  await setupShown([INTERNAL_ERROR, INTERNAL_ERROR]);
+  const first = await screen.findByRole('button', { name: 'Try again' });
+
+  await pressByKey(first);
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(first));
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
 });
 
 test('sign_in_043_a_start_refused_for_a_fresh_proof_again_once_the_proof_passed_shows_the_note', async () => {

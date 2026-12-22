@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, tabTo, toastOf } from '../../tests/window/page';
+import { expectAccessible, pressByKey, toastOf } from '../../tests/window/page';
 import {
   columnOf,
   expectLineUnder,
@@ -121,9 +121,7 @@ test('shell_016_a_press_asks_for_the_restart_and_the_link_takes_no_press_while_i
 test('shell_016_enter_on_the_link_asks_for_the_restart', async () => {
   const shell = updateShell({ version: '1.5.0' });
   draw(screenBeforeTheApp());
-  await tabTo(await restartLink());
-
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(await restartLink());
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
 });
@@ -166,8 +164,7 @@ test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_bo
   const fail = restartThatFails(shell);
   draw(screenBeforeTheApp());
   const link = await restartLink();
-  await tabTo(link);
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(link);
   await waitFor(() => expect(link.getAttribute('aria-disabled')).toBe('true'));
   link.blur();
   expect(document.activeElement).toBe(document.body);

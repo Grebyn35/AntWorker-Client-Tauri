@@ -2,6 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undraw } from '../../tests/window/draw';
+import { pressByKey } from '../../tests/window/page';
 import { type WaitedRead, Waits } from './waits';
 
 afterEach(undraw);
@@ -43,6 +44,17 @@ test('startup_032_try_again_sends_again_each_read_that_failed_and_none_that_ende
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
   expect(reads.map((read) => vi.mocked(read.again).mock.calls.length)).toEqual([1, 0, 1]);
+});
+
+test('startup_032_where_the_panel_shows_again_its_try_again_takes_focus', async () => {
+  const waits = (...states: WaitedRead['state'][]) => <Waits reads={states.map(aRead)}>{WINDOW_FRAME}</Waits>;
+  const { redraw } = draw(waits('read', 'failed'));
+  await pressByKey(screen.getByRole('button', { name: 'Try again' }));
+
+  redraw(waits('read', 'reading'));
+  redraw(waits('read', 'failed'));
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
 });
 
 test('startup_032_what_it_is_given_shows_once_each_read_ended_with_what_the_window_s_frame_shows', () => {

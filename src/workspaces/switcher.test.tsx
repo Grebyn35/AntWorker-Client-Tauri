@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   barsOf,
@@ -10,6 +11,7 @@ import {
   expectRightUnder,
   expectStillBars,
   focusComesBackTo,
+  pressByKey,
 } from '../../tests/window/page';
 import {
   changeTheSearch,
@@ -215,6 +217,15 @@ test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads
     expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, FIRST_PAGE]);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspaces_006_a_press_of_try_again_gives_focus_to_the_search_field_which_shows_while_the_list_reads', async () => {
+  const { switcher } = await switcherOpened(INTERNAL_ERROR, { kind: 'waits' });
+
+  await pressByKey(await within(switcher).findByRole('button', { name: 'Try again' }));
+
+  expect(barsOf(switcher).children).toHaveLength(3);
+  expect(document.activeElement).toBe(field());
 });
 
 test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_clear_search_empties_the_field', async () => {
