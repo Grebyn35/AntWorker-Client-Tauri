@@ -40,14 +40,22 @@ export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): Sta
 /**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
  * app in, and whose root holds no theme, on the stand-in for the shell that the test made, and on
- * a system whose setting is dark where `systemDark` holds, and light otherwise (`system.ts`), and
+ * a system whose setting is dark where `systemDark` holds, and light otherwise (`system.ts`), with
+ * `shows`, where it is given, in that element, as the page holds its own spinner, and
  * gives the `formatDate` that it draws the window with. The composition file draws the window
  * outside `act`, so the effects of what it drew can run after a test's next step: a test waits for
  * what that step shows, with `findBy` or `waitFor`, rather than reading the page at once.
  */
-export async function startTheWindow({ systemDark = false } = {}): Promise<typeof formatDate> {
+export async function startTheWindow({
+  systemDark = false,
+  shows,
+}: {
+  readonly systemDark?: boolean;
+  readonly shows?: Element;
+} = {}): Promise<typeof formatDate> {
   const app = document.createElement('div');
   app.id = 'app';
+  app.replaceChildren(...(shows === undefined ? [] : [shows]));
   document.body.replaceChildren(app);
   delete document.documentElement.dataset.theme;
   giveSystemTheme(window, systemDark);

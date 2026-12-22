@@ -7,6 +7,7 @@
       "tests/window/**",
       "tests/kit/**",
       "index.html",
+      "public/**",
       "*.ts",
       "*.json",
       "!package-lock.json"

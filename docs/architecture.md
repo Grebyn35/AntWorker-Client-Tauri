@@ -69,7 +69,7 @@ Around the areas' directories, the root of the repository holds:
 | Path | Holds |
 |---|---|
 | `src-tauri/` | The shell's crate: beside its code and its tests ([Tests](#tests)), the build's settings, the window's grants, the app's icons, the bans that Clippy holds the crate to (CODE-07), and in `licenses/` the license texts of parts that a crate carries, whose text neither the crate's package nor its source repository holds (CODE-12) |
-| `src/`, `index.html` | The window's code, and the page that it is drawn in |
+| `src/`, `index.html`, `public/` | The window's code, the page that it is drawn in, with what the page shows before that code has loaded, and the script that gives the page its theme before then, which the build leaves as it is |
 | `tests/` | The app tests, what the tests share, and the comparison of the components with the kit's previews ([Tests](#tests)) |
 | `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
 | `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and what the `.AppImage` carries of the AppImage tools, with the list of the files that it may carry but the app's own (CODE-11) |

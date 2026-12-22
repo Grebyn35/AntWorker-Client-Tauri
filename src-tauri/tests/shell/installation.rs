@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     DEVICE_NAME, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, provider_sign_in, register,
-    sent_refused, sign_in, sign_in_body, started, store_failures,
+    sent_refused, sign_in, sign_in_body, started, started_keeping, store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -49,10 +49,7 @@ fn shell_033_the_first_sign_in_makes_the_id_and_the_next_sends_the_same() {
 fn shell_033_an_id_of_1_to_64_characters_that_the_store_held_is_sent() {
     let longest = format!("kept_ID-{}", "9".repeat(56));
     for id in ["k", "kept_ID-1", longest.as_str()] {
-        let started = started();
-        started
-            .device
-            .keep_device_store(format!(r#"{{"installation_id":"{id}"}}"#).as_bytes());
+        let started = started_keeping(format!(r#"{{"installation_id":"{id}"}}"#).as_bytes());
 
         assert_eq!(sign_in_body(&started)["device_id"], id);
     }
@@ -78,8 +75,7 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
         r#"{"installation_id":"one""#.to_owned(),
         "not JSON".to_owned(),
     ] {
-        let started = started();
-        started.device.keep_device_store(held.as_bytes());
+        let started = started_keeping(held.as_bytes());
 
         let body = sign_in_body(&started);
 
@@ -114,20 +110,13 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
 
     assert!(is_uuid_v4(&first["device_id"]), "{first}");
     assert_eq!(second["device_id"], first["device_id"]);
-    // The write fails where the system says that a file stands where the directory would be made,
-    // and on macOS and Linux the read before it too, where the system says that the path's
-    // directory is no directory; on Windows it says that the file isn't there.
+    // The shell read the store as it started, when nothing stood in the directory's place, so the
+    // write alone fails, where the system says that a file stands where the directory would be made.
     let lines: Vec<Value> = store_failures(&started)
         .into_iter()
         .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
         .collect();
-    let write = json!({ "what": "write", "kind": "AlreadyExists" });
-    let expected = if cfg!(unix) {
-        vec![json!({ "what": "read", "kind": "NotADirectory" }), write]
-    } else {
-        vec![write]
-    };
-    assert_eq!(lines, expected);
+    assert_eq!(lines, [json!({ "what": "write", "kind": "AlreadyExists" })]);
 }
 
 #[test]
@@ -158,21 +147,15 @@ fn shell_033_a_store_whose_new_file_cant_be_made_keeps_its_id_while_the_app_runs
 
 #[test]
 fn shell_033_a_store_of_the_five_fields_keeps_its_id() {
-    let started = started();
-    started.device.keep_device_store(
-        br#"{"installation_id":"k","theme":"dark","sidebar_folded":true,"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","zoom":125}"#,
-    );
+    let started = started_keeping(br#"{"installation_id":"k","theme":"dark","sidebar_folded":true,"workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","zoom":125}"#);
 
     assert_eq!(sign_in_body(&started)["device_id"], "k");
     assert_eq!(store_failures(&started), Vec::<Value>::new());
 }
 
 #[test]
-fn shell_033_the_shell_reads_the_store_once_as_it_first_needs_it() {
-    let started = started();
-    started
-        .device
-        .keep_device_store(br#"{"installation_id":"one"}"#);
+fn shell_033_the_shell_reads_the_store_once_as_it_starts() {
+    let started = started_keeping(br#"{"installation_id":"one"}"#);
     assert_eq!(sign_in_body(&started)["device_id"], "one");
 
     started

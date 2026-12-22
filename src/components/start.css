@@ -1,0 +1,26 @@
+/* What the page `index.html` shows until the window's code has drawn the window: the start-up
+   screen's spinner, in the middle of the window, on the page's background (STARTUP-034). The page
+   links this file by itself, since the development server gives the components' stylesheet with the
+   window's code, seconds later. In a build the two are one stylesheet, so the first line names
+   Tailwind's layers in Tailwind's own order, which the first mention of each sets. */
+@layer theme, base, components, utilities;
+@import "./tokens.css";
+@import "./css/spinner.css";
+
+/* The page itself, whose first frame may come before what it holds is laid out. */
+html {
+  background: var(--canvas);
+}
+.page-start {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--canvas);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-start > .spinner {
+    animation: none;
+  }
+}

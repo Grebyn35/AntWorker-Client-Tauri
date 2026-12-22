@@ -48,11 +48,6 @@
       opacity: 0;
     }
   }
-  @keyframes bui-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @keyframes bui-skeleton {
     0% {
       transform: translateX(-100%);

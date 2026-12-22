@@ -3,6 +3,7 @@
 mod address;
 mod answers;
 mod bounds;
+mod canvas;
 mod choices;
 mod clipboard;
 mod computer;

@@ -2,7 +2,13 @@
 //! that no other program's window is on it: an X server that draws to memory, and a window
 //! manager, which is what holds a window to its smallest size.
 
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::FileExt;
 use std::process::{Child, Command};
+
+/// The file in which `Xvfb` keeps what its first screen shows, in the directory that it is given.
+#[cfg(target_os = "linux")]
+const SHOWN: &str = "Xvfb_screen0";
 
 /// A display, until it is dropped.
 pub struct Display {
@@ -11,6 +17,9 @@ pub struct Display {
         expect(dead_code, reason = "only Linux starts programs for a display")
     )]
     programs: Vec<Child>,
+    /// The directory of the file that holds what the display shows, on Linux.
+    #[cfg(target_os = "linux")]
+    memory: tempfile::TempDir,
     /// What an app's environment needs to open its window on this display.
     pub env: Vec<(String, String)>,
 }
@@ -23,25 +32,38 @@ impl Display {
     /// Panics where, on Linux, `Xvfb` or `openbox` doesn't start.
     #[must_use]
     pub fn open() -> Self {
-        if !cfg!(target_os = "linux") {
-            return Self {
-                programs: Vec::new(),
-                env: Vec::new(),
-            };
-        }
+        #[cfg(not(target_os = "linux"))]
+        return Self {
+            programs: Vec::new(),
+            env: Vec::new(),
+        };
+        #[cfg(target_os = "linux")]
+        Self::of_its_own()
+    }
+
+    /// An X server that draws to a file of its own, and a window manager on it.
+    #[cfg(target_os = "linux")]
+    fn of_its_own() -> Self {
         let name = ":97";
+        let memory = tempfile::tempdir().expect("the system gives a temporary directory");
         let server = Command::new("Xvfb")
             .args([name, "-screen", "0", "1920x1200x24", "-nolisten", "tcp"])
+            .arg("-fbdir")
+            .arg(memory.path())
             .spawn()
             .expect("Xvfb starts");
         let ready = std::path::Path::new("/tmp/.X11-unix/X97");
-        super::wait_for("the display is there", || ready.exists().then_some(()));
+        let shown = memory.path().join(SHOWN);
+        super::wait_for("the display is there", || {
+            (ready.exists() && shown.exists()).then_some(())
+        });
         let manager = Command::new("openbox")
             .env("DISPLAY", name)
             .spawn()
             .expect("openbox starts");
         Self {
             programs: vec![server, manager],
+            memory,
             // GTK opens the window on the display that `DISPLAY` names where its backend is X's.
             env: vec![
                 ("DISPLAY".into(), name.into()),
@@ -52,6 +74,37 @@ impl Display {
 }
 
 impl Display {
+    /// The red, the green and the blue of the point of this display that is `x` from its left and `y`
+    /// from its top, as it shows now: the server keeps what it shows in a file, in the form of the
+    /// program `xwd`, whose header of numbers of 4 bytes says where the first point is.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the server's file can't be read.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn color_at(&self, x: u32, y: u32) -> [u8; 3] {
+        let file = std::fs::File::open(self.memory.path().join(SHOWN))
+            .expect("the server keeps what it shows in a file");
+        let number = |place: u64| {
+            let mut bytes = [0; 4];
+            file.read_exact_at(&mut bytes, place * 4)
+                .expect("the file has its header");
+            u32::from_be_bytes(bytes)
+        };
+        // The places in the header of its own size, of the bytes of a line, and of how many colors of
+        // 12 bytes stand between it and the first line.
+        let (header, line, colors) = (number(0), number(12), number(19));
+        let mut point = [0; 4];
+        file.read_exact_at(
+            &mut point,
+            u64::from(header + colors * 12 + y * line + x * 4),
+        )
+        .expect("the file holds the point");
+        let [blue, green, red, _] = point;
+        [red, green, blue]
+    }
+
     /// The title of each window that the window manager holds on this display, as the system
     /// holds it, apart from the title of the page that a window shows.
     ///

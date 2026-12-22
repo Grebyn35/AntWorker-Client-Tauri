@@ -1,8 +1,11 @@
 //! Builds what Tauri generates for the shell: the context, and a permission for each command, and
-//! fails where the build's settings name no API's address that the build may send to.
+//! the color of the window's background in each theme, and fails where the build's settings name no
+//! API's address that the build may send to.
 
 #[path = "build/address.rs"]
 mod address;
+#[path = "build/canvas.rs"]
+mod canvas;
 
 use tauri_build::{Attributes, InlinedPlugin};
 
@@ -33,7 +36,8 @@ fn main() {
         .plugin("startup", InlinedPlugin::new().commands(STARTUP_COMMANDS));
     let built = tauri_build::try_build(attributes)
         .map_err(|error| format!("the Tauri build failed: {error:#}"))
-        .and_then(|()| api_address());
+        .and_then(|()| api_address())
+        .and_then(|()| backgrounds());
     if let Err(why) = built {
         #[expect(
             clippy::panic,
@@ -84,4 +88,30 @@ fn api_address() -> Result<(), String> {
     let patch = std::env::var("TAURI_CONFIG").ok();
     let profile = std::env::var("PROFILE").unwrap_or_default();
     address::check_settings(&settings, patch.as_deref(), &profile)
+}
+
+/// The tokens of the page's look, from the shell's directory.
+const TOKENS: &str = "../src/components/tokens.css";
+
+/// Writes `canvas.rs` into the build's directory: `LIGHT` and `DARK`, the colors of the window's
+/// background, as [`canvas::canvases`] makes them of the page's tokens. Fails, with why, where it
+/// makes none, and where a file can't be read or written.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a build script runs no async code, so it may block (CODE-07)"
+)]
+fn backgrounds() -> Result<(), String> {
+    println!("cargo:rerun-if-changed={TOKENS}");
+    let tokens = std::fs::read_to_string(TOKENS)
+        .map_err(|error| format!("{TOKENS} is not read: {error}"))?;
+    let [light, dark] = canvas::canvases(&tokens).map_err(|why| format!("{TOKENS}: {why}"))?;
+    let constant = |name: &str, [red, green, blue]: [u8; 3]| {
+        format!("const {name}: Color = Color({red}, {green}, {blue}, 255);\n")
+    };
+    let into = std::env::var("OUT_DIR").map_err(|error| error.to_string())?;
+    std::fs::write(
+        std::path::Path::new(&into).join("canvas.rs"),
+        constant("LIGHT", light) + &constant("DARK", dark),
+    )
+    .map_err(|error| error.to_string())
 }

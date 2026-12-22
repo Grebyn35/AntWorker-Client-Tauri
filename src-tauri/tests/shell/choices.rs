@@ -4,8 +4,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Started, chosen, sign_in_body, started, store_failures, store_made_a_directory,
-    store_write_failures,
+    Started, chosen, sign_in_body, started, started_keeping, store_failures,
+    store_made_a_directory, store_write_failures,
 };
 
 /// Sends the command `choose` with `choice`, and gives what it answers, or its failure.
@@ -15,10 +15,7 @@ fn choose(started: &Started, choice: Value) -> Result<Value, Value> {
 
 #[test]
 fn shell_074_each_choice_is_kept_in_place_of_the_one_before_beside_the_id_and_the_other_choice() {
-    let started = started();
-    started
-        .device
-        .keep_device_store(br#"{"installation_id":"k","sidebar_folded":true,"zoom":150}"#);
+    let started = started_keeping(br#"{"installation_id":"k","sidebar_folded":true,"zoom":150}"#);
 
     for (choice, answer, kept) in [
         (
@@ -61,10 +58,7 @@ fn shell_074_each_choice_is_kept_in_place_of_the_one_before_beside_the_id_and_th
 
 #[test]
 fn shell_074_the_workspace_is_kept_in_place_of_the_one_before_as_it_was_given_beside_the_rest() {
-    let started = started();
-    started
-        .device
-        .keep_device_store(br#"{"installation_id":"k","theme":"dark","zoom":150}"#);
+    let started = started_keeping(br#"{"installation_id":"k","theme":"dark","zoom":150}"#);
 
     for workspace in [
         "7c6b5a49-3827-4f16-8e5d-4c3b2a190807",
@@ -107,10 +101,7 @@ fn shell_074_the_workspace_is_kept_in_place_of_the_one_before_as_it_was_given_be
 #[test]
 fn shell_074_a_choice_where_the_store_holds_no_id_writes_none_and_the_first_sign_in_adds_one() {
     for held in [None, Some(&b"{\"theme\":\"dark\"\xff}"[..])] {
-        let started = started();
-        if let Some(held) = held {
-            started.device.keep_device_store(held);
-        }
+        let started = held.map_or_else(started, started_keeping);
 
         assert_eq!(
             choose(&started, json!({ "theme": "light" })),
@@ -134,8 +125,7 @@ fn shell_074_a_choice_where_the_store_holds_no_id_writes_none_and_the_first_sign
 #[test]
 fn shell_074_a_choice_in_another_form_is_refused_and_changes_nothing() {
     let held = r#"{"installation_id":"k","theme":"dark","sidebar_folded":true}"#;
-    let started = started();
-    started.device.keep_device_store(held.as_bytes());
+    let started = started_keeping(held.as_bytes());
 
     for input in [
         json!({ "choice": { "theme": "light", "sidebar_folded": false } }),

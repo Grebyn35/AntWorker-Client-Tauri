@@ -65,7 +65,8 @@ The task makes each icon of `src-tauri/icons/` again from that picture. Commit t
 
 The app's look is in `src/components/` alone (UI-01, ADR-0014):
 
-- `tokens.css` holds the values of the tokens, such as the colors and the radii, for the light and the dark theme.
+- `tokens.css` holds the values of the tokens, such as the colors and the radii, for the light and the dark theme. The shell's build makes the color of the window's background of the token `canvas`, so that one stays in the form `oklch(L C H)`, or the build fails, and says so (SHELL-107).
+- `start.css` is the stylesheet of what the page shows before the window's code has loaded (STARTUP-034).
 - `styles.css` holds the typefaces, whose files are in `fonts/`, and the rules that the page takes around the components.
 - The look of a component that stands on a part of HeroUI's is its stylesheet in `css/`, such as `css/checkbox.css`, and the look of one that the kit takes from Beautiful UI is in its own file, such as `button.tsx` the classes of each variant of the button. `sidebar.css`, `qr-code.css` and `motion.css` hold the look of the sidebar, of the quick-response (QR) code and of the motion classes.
 - `css/changes.css` holds the changes to the kit's look that the template makes, among them the values that the tokens take while the system asks for more contrast, and `css/forced-colors.css` what the components draw in the colors of the system's contrast theme.

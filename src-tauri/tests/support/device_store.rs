@@ -1,10 +1,11 @@
 //! Of the device store, for the shell tests, beside its file, which the stand-in for the device
-//! holds: what the command `chosen` answers, the lines that the store's failures give the log, and
-//! a store that the system can't read as a file.
+//! holds: an app that starts with a store, what the command `chosen` answers, the lines that the
+//! store's failures give the log, and a store that the system can't read as a file.
 
 use serde_json::{Value, json};
 
-use super::app::Started;
+use super::app::{Start, Started, quiet, started_with};
+use super::device::TestDevice;
 use super::lines::lines_so_far;
 
 /// What the command `chosen` of the app `started` answers.
@@ -44,4 +45,28 @@ pub fn store_write_failures(started: &Started) -> Vec<Value> {
 )]
 pub fn store_made_a_directory(started: &Started) {
     std::fs::create_dir_all(started.device.device_store()).expect("the directory is made");
+}
+
+/// An app that has started, quietly, with a device store that holds `held`.
+pub fn started_keeping(held: &[u8]) -> Started {
+    started_with(Start {
+        device_store: Some(held.to_vec()),
+        ..quiet()
+    })
+}
+
+/// Has the device store of `device` hold `held`, where a start gives it, or puts a directory in the
+/// place of its file, where `taken` says so.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+pub(super) fn keep_the_device_store(device: &TestDevice, held: Option<&[u8]>, taken: bool) {
+    if let Some(held) = held {
+        device.keep_device_store(held);
+    }
+    if taken {
+        std::fs::create_dir_all(device.device_store())
+            .expect("a directory takes the place of the device store's file");
+    }
 }

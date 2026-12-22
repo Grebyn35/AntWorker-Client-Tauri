@@ -12,12 +12,13 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tauri::{AppHandle, Manager, Runtime, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview, WebviewWindow};
 use tokio::sync::OnceCell;
 
 use super::failure::FailureKind;
 use super::lock::Held as _;
 use super::log::Log;
+use super::theme;
 use super::zoom::{Showing, Zoom, ZoomStep};
 use crate::contract::{Fields, Json};
 
@@ -36,7 +37,7 @@ enum StoreFailure {
 /// The theme that the person chose on this device: the system's light or dark, or one of the two.
 /// The command `choose` takes it as the text `system`, `light` or `dark`, and nothing else, such as
 /// an object that names one of them (SHELL-074).
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "String")]
 pub enum Theme {
     /// The system's light or dark, which the store keeps as no `theme`.
@@ -129,7 +130,7 @@ struct Kept {
     zoom: Zoom,
 }
 
-/// The device store, read once, from the first time that the shell needs what it keeps.
+/// The device store, read once, as the shell starts, before it opens the window.
 pub struct DeviceStore {
     /// The directory of the store, where the system names one.
     dir: Option<PathBuf>,
@@ -182,6 +183,22 @@ impl DeviceStore {
     ) -> (Chosen, Shown) {
         let kept = self.kept(log).await.lock().held();
         (kept.chosen.clone(), show(kept.zoom))
+    }
+
+    /// The theme that the person chose on this device, as the shell holds it, which is the
+    /// system's until the store was read.
+    pub fn theme(&self) -> Theme {
+        self.kept
+            .get()
+            .map(|kept| kept.lock().held().chosen.theme)
+            .unwrap_or_default()
+    }
+
+    /// Reads the store, where nothing has yet: as the shell starts, before it opens the window in
+    /// the theme that the store keeps ([`Self::theme`]). Each failure of the store is a line of
+    /// `log`.
+    pub async fn read(&self, log: &Arc<Log>) {
+        self.kept(log).await;
     }
 
     /// Keeps `choice` in place of what the person chose before of its kind, and writes the store
@@ -289,12 +306,17 @@ pub async fn chosen<R: Runtime>(app: AppHandle<R>, webview: Webview<R>) -> Chose
     chosen
 }
 
-/// Keeps `choice`, which the person made on this device, in the device store (SHELL-074).
+/// Keeps `choice`, which the person made on this device, in the device store (SHELL-074), and
+/// gives the window that asks the theme, where the choice is one (SHELL-108).
 #[tauri::command]
-pub async fn choose<R: Runtime>(app: AppHandle<R>, choice: Choice) {
+pub async fn choose<R: Runtime>(app: AppHandle<R>, window: WebviewWindow<R>, choice: Choice) {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     let store = Arc::clone(app.state::<Arc<DeviceStore>>().inner());
+    let of_the_theme = matches!(choice, Choice::Theme(_));
     store.choose(&log, choice).await;
+    if of_the_theme {
+        theme::show_held(&window);
+    }
 }
 
 /// Gives `log` the line of a failure of the store: what failed, `read` or `write`, and its kind.

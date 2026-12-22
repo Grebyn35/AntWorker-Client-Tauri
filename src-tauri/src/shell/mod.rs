@@ -29,6 +29,7 @@ mod secrets;
 mod sender;
 mod system_clipboard;
 mod telemetry;
+mod theme;
 mod update;
 mod window;
 mod window_line;
@@ -40,7 +41,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use tauri::plugin::TauriPlugin;
-use tauri::{AppHandle, Builder, Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Builder, Manager, RunEvent, Runtime, WindowEvent};
 use tokio::sync::watch;
 
 use crate::contract::requests::OperationRequest;
@@ -70,9 +71,9 @@ pub fn join<R: Runtime>(builder: Builder<R>, device: Arc<dyn Device>) -> Builder
         .plugin(tauri_plugin_updater::Builder::new().build())
 }
 
-/// Starts the area, once the app is ready to open a window: it opens the window, decides whether
-/// the app asks for updates and begins to where it does, and starts the loop that sends the
-/// telemetry.
+/// Starts the area, once the app is ready to open a window: it reads the device store, opens the
+/// window in the theme that the store keeps, decides whether the app asks for updates and begins to
+/// where it does, and starts the loop that sends the telemetry.
 ///
 /// # Errors
 ///
@@ -81,7 +82,9 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let version = app.package_info().version.to_string();
     app.state::<Arc<Log>>()
         .info("app.started", &[("version", &version)]);
-    window::open(app)?;
+    let store = Arc::clone(app.state::<Arc<DeviceStore>>().inner());
+    tauri::async_runtime::block_on(store.read(app.state::<Arc<Log>>().inner()));
+    window::open(app, store.theme())?;
     update::watch(app);
     tauri::async_runtime::spawn(telemetry::run(app.clone()));
     Ok(())
@@ -254,6 +257,13 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
                 // this event is handled, by its source, so the line of the clearing is in the file
                 // before then.
                 log.flush();
+            }
+            if let RunEvent::WindowEvent {
+                event: WindowEvent::ThemeChanged(theme),
+                ..
+            } = event
+            {
+                theme::follow(app, *theme);
             }
         })
         .build()

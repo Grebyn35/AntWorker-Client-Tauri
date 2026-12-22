@@ -73,7 +73,7 @@ ID 014 is retired.
 
 ## Design
 
-**The theme** is the attribute `data-theme` of the page's root, `light` or `dark`, whose tokens `src/components/tokens.css` gives what the root holds (UI-01), so the dialogs, menus and toasts that React Aria draws in the page's body, outside the window's element, take it too. `src/navigation/theme.ts` is the one code outside `src/components/` that reads which theme is on. For the system's setting it reads the media query `(prefers-color-scheme: dark)`, and listens for its changes. The window sets no theme of Tauri's window.
+**The theme** is the attribute `data-theme` of the page's root, `light` or `dark`, whose tokens `src/components/tokens.css` gives what the root holds (UI-01), so the dialogs, menus and toasts that React Aria draws in the page's body, outside the window's element, take it too. `src/navigation/theme.ts` reads which theme is on once the window's code has loaded, and `public/theme.js` before then (STARTUP-034). For the system's setting it reads the media query `(prefers-color-scheme: dark)`, and listens for its changes. The shell gives Tauri's window the same theme, from its opening on (SHELL-107, SHELL-108), which the page's query then says.
 
 **What the webview gives of the system's setting.** Runs on CI's runners (the branch `probe/theme`, runs 50290273354 and 50291687030) changed each system's setting before the app started and while it ran, and read what the page's media query and Tauri's theme of the window said:
 
@@ -99,4 +99,4 @@ On each system Tauri's theme of the window said what the page's query said, once
 
 ## Open design questions
 
-- **The title bar, where the theme that the person chose differs from the system's.** The window sets no theme of Tauri's window, and no run has shown what the system's title bar shows on each system where the page's theme is not the system's. A run on each system, once the window's composition file draws the window's frame, whose account menu lets the person choose the theme, settles it. Where the title bar then keeps the system's, whether it follows the theme that the person chose, as Tauri's theme of the window could make it, is a look that no board draws, so it is the owner's (ADR-0007): `Desk-01-Window.dc.html` says only that the app draws nothing there.
+- What the title bar shows on a Linux desktop, where the theme that the person chose differs from the system's. The shell gives the window that theme (SHELL-107), and on Windows and macOS the title bar took it ([the `shell` spec's Design](shell.md#design), What the runs of the window's theme showed), but GTK left the window's mark for a desktop, `_GTK_THEME_VARIANT`, empty in both themes. A run on a Linux desktop settles it, before a sentence says what it shows there.

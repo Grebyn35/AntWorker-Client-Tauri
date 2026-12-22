@@ -15,6 +15,7 @@ use test_support::{Offer, SigningKey, StandInApi, UpdatePlace};
 use super::TestDevice;
 use super::apart::Apart;
 use super::command::{command_in, send_in};
+use super::device_store::keep_the_device_store;
 use super::requests::ANSWER_WAIT;
 use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
@@ -42,6 +43,11 @@ pub struct Start {
     /// Whether a directory stands where the shell puts the kept lines when the oldest go, so that
     /// they can't go.
     pub cut_place_taken: bool,
+    /// What the device store holds as the app starts, or `None` where there is no store.
+    pub device_store: Option<Vec<u8>>,
+    /// Whether a directory stands in the place of the device store's file as the app starts, so that
+    /// the system can't read it as a file.
+    pub device_store_taken: bool,
     /// Whether the settings name the place that serves updates, without which Tauri's updater
     /// can't be made.
     pub updates_named: bool,
@@ -65,6 +71,8 @@ impl Default for Start {
             log: None,
             log_place_taken: false,
             cut_place_taken: false,
+            device_store: None,
+            device_store_taken: false,
             updates_named: true,
             api_reachable: true,
             api_address: None,
@@ -94,7 +102,7 @@ pub fn started() -> Started {
 
 /// An app that has started from `start_with`, a start of an app that no installer installed, as
 /// [`quiet`] is, once it has written the two lines of its start.
-fn started_with(start_with: Start) -> Started {
+pub(super) fn started_with(start_with: Start) -> Started {
     let started = start(start_with);
     wait_for_start(&started);
     started
@@ -201,6 +209,11 @@ fn prepare(start: Start) -> Prepared {
     let device = TestDevice::new(
         log_dir.clone(),
         (!start.installed_unknown).then_some(start.installed),
+    );
+    keep_the_device_store(
+        &device,
+        start.device_store.as_deref(),
+        start.device_store_taken,
     );
     let updates = UpdatePlace::start();
     let key = SigningKey::generate();

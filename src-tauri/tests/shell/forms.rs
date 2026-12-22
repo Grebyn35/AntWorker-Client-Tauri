@@ -10,7 +10,7 @@ use test_support::Reply;
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, USER, WORKSPACE,
     answer, change_role, empty_page, member, members, page, provider_sign_in, refresh, register,
-    sent_refused, session, sign_in, signed_in, started,
+    sent_refused, session, sign_in, signed_in, started, started_keeping,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -130,10 +130,7 @@ fn given_for_held() -> [Value; 2] {
 
 #[test]
 fn shell_021_a_field_that_the_shell_alone_holds_is_passed_over_whatever_the_window_gives() {
-    let started = started();
-    started
-        .device
-        .keep_device_store(br#"{"installation_id":"kept_ID-1"}"#);
+    let started = started_keeping(br#"{"installation_id":"kept_ID-1"}"#);
     let device = json!({ "device_id": "kept_ID-1", "device_name": DEVICE_NAME });
     let mut with_token = device.clone();
     with_token["device_token"] = json!("D1");

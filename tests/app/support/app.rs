@@ -275,17 +275,18 @@ impl App {
             .envs(display.env.iter().cloned())
             .stdout(output);
         let process = start_apart(&mut command).expect("the app starts");
-        Running {
-            process,
-            _display: display,
-        }
+        Running { process, display }
     }
 }
 
 /// A started app, which ends when this is dropped.
 pub struct Running {
     process: Child,
-    _display: Display,
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "only Linux's display is the test's own to read")
+    )]
+    display: Display,
 }
 
 impl Running {
@@ -293,6 +294,18 @@ impl Running {
     #[must_use]
     pub fn id(&self) -> u32 {
         self.process.id()
+    }
+
+    /// The red, the green and the blue of the point of the app's display that is `x` from its left
+    /// and `y` from its top, as it shows now.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the display's server doesn't say what it shows.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn color_at(&self, x: u32, y: u32) -> [u8; 3] {
+        self.display.color_at(x, y)
     }
 }
 

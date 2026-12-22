@@ -4,9 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>%PRODUCT_NAME%</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/src/components/start.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- The start-up screen's spinner, until the window's code has drawn the window (STARTUP-034). -->
+      <div class="page-start" aria-hidden="true"><span class="spinner spinner--accent spinner--lg"></span></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

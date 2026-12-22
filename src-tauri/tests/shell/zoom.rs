@@ -7,8 +7,8 @@ use std::thread;
 use serde_json::{Value, json};
 
 use crate::support::{
-    Started, command_in, joined, sign_in_body, started, store_failures, store_made_a_directory,
-    store_write_failures,
+    Started, command_in, joined, sign_in_body, started, started_keeping, store_failures,
+    store_made_a_directory, store_write_failures,
 };
 
 /// Sends the command `zoom` with `step`, and gives what it answers, or its failure.
@@ -19,8 +19,7 @@ fn zoom(started: &Started, step: &str) -> Result<Value, Value> {
 #[test]
 fn shell_078_each_step_takes_the_zoom_to_the_next_the_one_before_or_100_and_keeps_it_beside_the_other_fields()
  {
-    let started = started();
-    started.device.keep_device_store(
+    let started = started_keeping(
         br#"{"installation_id":"k","theme":"dark","sidebar_folded":true,"zoom":125}"#,
     );
 
@@ -77,8 +76,7 @@ fn shell_078_a_zoom_where_the_store_holds_nothing_is_kept_beside_the_id_that_the
 #[test]
 fn shell_078_a_step_in_another_form_is_refused_and_changes_nothing() {
     let held = r#"{"installation_id":"k","zoom":150}"#;
-    let started = started();
-    started.device.keep_device_store(held.as_bytes());
+    let started = started_keeping(held.as_bytes());
 
     for input in [
         json!({ "step": "In" }),
@@ -164,8 +162,7 @@ fn shell_078_a_step_is_answered_once_the_main_thread_has_set_the_zoom() {
 #[test]
 fn shell_079_the_ask_of_what_the_person_chose_is_answered_once_the_main_thread_has_set_the_kept_zoom()
  {
-    let started = started();
-    started.device.keep_device_store(br#"{"zoom":150}"#);
+    let started = started_keeping(br#"{"zoom":150}"#);
 
     let (while_held, answer) =
         answer_around_the_main_threads(started, "plugin:shell|chosen", json!({}));

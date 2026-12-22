@@ -5,8 +5,8 @@ What holds for every screen: where its look comes from, what it offers, how it a
 ## Look and words
 
 ### UI-01 The look is in the tokens and the components
-Outside `src/components/`, no code gives a color, a typeface, a type size, a weight, a radius, a shadow, a duration or a curve as a value: it uses a component, or names a token of the kit. The tokens' values are written once, in `src/components/`, for the light and the dark theme, and no code outside it reads which theme is on, but the `navigation` area's code that lets the person choose one. A screen's own measures, such as the width of a column, may be in the screen's code.
-- Why: the design that ships is the default, and a product changes the look in the tokens and the components' source, and in no screen (ADR-0014).
+Outside `src/components/`, no code gives a color, a typeface, a type size, a weight, a radius, a shadow, a duration or a curve as a value: it uses a component, or names a token of the kit. The tokens' values are written once, in `src/components/`, for the light and the dark theme, and no code outside it reads which theme is on, but the `navigation` area's code that lets the person choose one, and what opens the window and its page in that one: the shell's, and `public/theme.js`. A screen's own measures, such as the width of a column, may be in the screen's code.
+- Why: the design that ships is the default, and a product changes the look in the tokens and the components' source, and in no screen (ADR-0014), nor in the shell, whose build reads the color of the window's background from the tokens (ADR-0065).
 - Check: `review`.
 
 ### UI-02 A screen is built from the components

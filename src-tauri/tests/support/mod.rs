@@ -28,7 +28,9 @@ pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
-pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
+pub use device_store::{
+    chosen, started_keeping, store_failures, store_made_a_directory, store_write_failures,
+};
 pub use lines::{DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far};
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,

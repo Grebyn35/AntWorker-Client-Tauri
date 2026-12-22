@@ -2,3 +2,5 @@
 //! one at a time, for what they share, which `docs/operations/ci.md` names.
 
 mod shell;
+#[cfg(target_os = "linux")]
+mod startup;

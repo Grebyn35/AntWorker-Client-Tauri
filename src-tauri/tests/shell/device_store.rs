@@ -4,7 +4,9 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{chosen, sign_in_body, started, store_failures, store_made_a_directory};
+use crate::support::{
+    Start, chosen, quiet, sign_in_body, start, started, started_keeping, store_failures,
+};
 
 #[test]
 fn shell_033_a_store_whose_bytes_are_no_text_gets_a_new_id_and_a_line_of_the_kind_unreadable() {
@@ -12,8 +14,7 @@ fn shell_033_a_store_whose_bytes_are_no_text_gets_a_new_id_and_a_line_of_the_kin
         &b"{\"installation_id\":\"one\xff\"}"[..],
         b"\xff{\"installation_id\":\"one\"}",
     ] {
-        let started = started();
-        started.device.keep_device_store(held);
+        let started = started_keeping(held);
 
         let body = sign_in_body(&started);
 
@@ -46,8 +47,7 @@ fn shell_033_a_store_with_no_id_keeps_what_the_person_chose_beside_the_id_that_t
         (r#"{"sidebar_folded":false}"#, json!({})),
         ("{}", json!({})),
     ] {
-        let started = started();
-        started.device.keep_device_store(held.as_bytes());
+        let started = started_keeping(held.as_bytes());
 
         let body = sign_in_body(&started);
 
@@ -88,10 +88,7 @@ fn shell_073_the_window_reads_the_theme_the_folded_sidebar_and_the_workspace_tha
         ),
         (None, json!({ "theme": "system", "sidebar_folded": false })),
     ] {
-        let started = started();
-        if let Some(held) = held {
-            started.device.keep_device_store(held.as_bytes());
-        }
+        let started = held.map_or_else(started, |held| started_keeping(held.as_bytes()));
 
         assert_eq!(chosen(&started), answer, "{held:?}");
         assert_eq!(store_failures(&started), Vec::<Value>::new(), "{held:?}");
@@ -128,8 +125,7 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
         r#"{"installation_id":"k","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807","workspace_id":"7c6b5a49-3827-4f16-8e5d-4c3b2a190807"}"#,
         r#"{"installation_id":"k","theme":"dark""#,
     ] {
-        let started = started();
-        started.device.keep_device_store(held.as_bytes());
+        let started = started_keeping(held.as_bytes());
 
         assert_eq!(
             chosen(&started),
@@ -145,8 +141,10 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
 
 #[test]
 fn shell_073_a_store_that_cant_be_read_reads_as_nothing_chosen_with_a_line() {
-    let started = started();
-    store_made_a_directory(&started);
+    let started = start(Start {
+        device_store_taken: true,
+        ..quiet()
+    });
 
     assert_eq!(
         chosen(&started),
