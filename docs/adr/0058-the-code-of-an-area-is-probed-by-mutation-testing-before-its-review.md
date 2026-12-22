@@ -35,7 +35,7 @@ The other designs:
 ## Consequences
 
 - What the probe changes stays in the repository: tests named by the behaviors that they prove, statements that the specs gain, and code that goes. Its reports and its settings don't.
-- A mutant of the window's code shows what the window tests fail on, and one of the shell's code what the shell tests fail on. The app tests run under neither.
+- A mutant of the window's code shows what the window tests fail on, and one of the shell's code what the shell tests fail on, those that ask the system among them. The app tests run under neither, so a mutant that breaks what an app test proves is made by hand, against that test (ADR-0059).
 - The probe covers the changes that the tool makes, on the code as it stands when it runs. Code that a later change writes is probed before the review of that change's area.
 - A probe of the code built before `members` runs for hours, on this machine for the window and on CI's runners for the shell, and reading its mutants takes working sessions of their own, before `members` is built.
 

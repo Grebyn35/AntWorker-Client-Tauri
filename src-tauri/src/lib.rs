@@ -12,7 +12,8 @@ use std::sync::Arc;
 use tauri::{App, Builder, Context, Runtime};
 
 pub use shell::{
-    ANSWER_BOUND, Cleared, Device, FailureKind, LOG_FILE, UPDATE_CHECK_EVERY, openable,
+    ANSWER_BOUND, Cleared, Computer, Device, FailureKind, LOG_FILE, SystemDevice,
+    UPDATE_CHECK_EVERY, openable,
 };
 
 /// Runs the app on this device until its window closes.
@@ -31,7 +32,7 @@ pub fn run() {
     match build(
         Builder::default(),
         context(),
-        Arc::new(shell::SystemDevice::default()),
+        Arc::new(SystemDevice::default()),
     ) {
         Ok(app) => app.run(|_, _| {}),
         Err(error) => panic!("the app could not be built: {error}"),

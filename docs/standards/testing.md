@@ -33,6 +33,8 @@ The list is closed: a review asks no other form of a test. A part that a stateme
 | App test | The built app, in a development build, or in the check of a release's installer the release's own (OPS-03), with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
 
 A behavior is proven at the first of these levels that holds everything that its statement names.
+
+The shell tests that change what the person at the machine has, such as what they copied last, are marked `#[ignore]`, and `just device-test` runs them, on Linux in a desktop session of their own (ADR-0059).
 - Why: each behavior is proven where it is cheapest to prove for real, and the levels above stay few (ADR-0018).
 - Check: `review`.
 
@@ -42,7 +44,7 @@ A test replaces nothing of the code that its level names as real. What stands in
 - an API, for which the stand-in API answers on a loopback address (TEST-04);
 - the shell, in a window test, for which a stand-in answers the bridge's commands and sends its messages;
 - the window, in a shell test, in whose place the test sends the shell its commands and takes its messages;
-- the device: what the shell reaches of the system, such as its store of secrets, its browser, its file picker, its save panel and its clipboard;
+- the device: what the shell reaches of the system, such as its store of secrets, its browser, its file picker, its save panel and its clipboard. A shell test of what the system does with the shell's call, or of what the shell reads of the system, asks the system itself (ADR-0059);
 - a provider, for which a stand-in answers on a loopback address;
 - the place that serves updates, for which a test serves its own, signed with a key of its own (ADR-0009);
 - in a window test, what a webview gives the page and the page of the test lacks, such as `ResizeObserver`, `elementFromPoint`, a canvas, which gives nothing to draw on, the language of `navigator` and the window's width, which `tests/window/draw.ts` and the test give it.
@@ -58,7 +60,7 @@ An answer or a frame that a test gives the client's code in an API's place, from
 ## How tests are written
 
 ### TEST-05 Tests are deterministic
-A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one, but in the check of a release's installer (OPS-03), whose app is the release's own, and asks the place that serves the updates that it was built for. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's, but for the log file that an app which a test runs keeps on macOS and on Windows, in the one place that the system gives the app's identifier (SHELL-006): each test that reads the file removes it before its app starts, and the app tests run one at a time. A test that fails in some runs and passes in others counts as failing, and no task and no job of CI runs a failed test again.
+A test passes or fails by the code under test alone. It never waits for a length of time: it waits for what it expects, within a bound, and where the code under test counts time, the test moves the clock that the code reads. It reaches no address but a loopback one, but in the check of a release's installer (OPS-03), whose app is the release's own, and asks the place that serves the updates that it was built for. It depends on no other test, and on no order among them. It keeps what it writes, such as a store of secrets or a file, apart from every other test's, but for the log file that an app which a test runs keeps on macOS and on Windows, in the one place that the system gives the app's identifier (SHELL-006): each test that reads the file removes it before its app starts, and the app tests run one at a time. The tests of `just device-test` share the system's one clipboard, so they run one at a time too, and each puts there what it reads. A test that fails in some runs and passes in others counts as failing, and no task and no job of CI runs a failed test again.
 
 `clippy.toml` bans the reads of a clock and the waits for a length of time that it lists (CODE-20). In the Rust code of the tests, one function calls them, under an `#[expect]`: the wait of `tests/support/`, which looks for what a test expects until a bound has passed.
 

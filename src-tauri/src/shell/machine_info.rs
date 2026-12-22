@@ -1,6 +1,7 @@
 //! The reading of `/etc/machine-info` on Linux, where the computer's pretty name is set, as
 //! systemd reads the file: its `parse_env_file`, of the file of systemd 257's source that reads
-//! files of environment variables, whose states this reader follows, one by one.
+//! files of environment variables, whose states this reader follows, one by one, but for that
+//! after a backslash in a comment, where a character does what it does in the comment.
 
 /// What the reader is in, as it reads a character: the states of `parse_env_file_internal`.
 #[derive(Clone, Copy)]
@@ -23,8 +24,6 @@ enum State {
     DoubleQuoteValueEscape,
     /// In a comment, up to its line's end.
     Comment,
-    /// After a backslash in a comment.
-    CommentEscape,
 }
 
 /// The characters that systemd's reader counts as whitespace, and those that end a line.
@@ -136,9 +135,8 @@ impl Reader {
                 }
                 State::DoubleQuoteValue
             }
-            State::Comment if c == '\\' => State::CommentEscape,
-            State::Comment | State::CommentEscape if newline => State::PreKey,
-            State::Comment | State::CommentEscape => State::Comment,
+            State::Comment if newline => State::PreKey,
+            State::Comment => State::Comment,
         });
     }
 

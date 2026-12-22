@@ -203,7 +203,7 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 
 | Path | Holds |
 |---|---|
-| `src-tauri/tests/<area>/` | The area's shell tests |
+| `src-tauri/tests/<area>/` | The area's shell tests. Those of `shell` in `src-tauri/tests/shell/system/` change what the person at the machine has, and `just device-test` runs them (ADR-0059) |
 | `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests, and, in `src/shell/`, the tests of the stand-in for the shell, which TEST-04 names, of what the window tests' support in `tests/window/` takes away as a test ends, so that a test depends on no other (TEST-05), and of the window's composition file's ask for the region (SHELL-057), since the window tests are read from `src/` alone. A test that starts the window's composition file stands in the directory of the area whose behavior it proves, and uses each area, as ARCH-11 says |
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |

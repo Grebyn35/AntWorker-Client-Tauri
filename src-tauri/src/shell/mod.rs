@@ -13,6 +13,7 @@
 
 mod answers;
 mod clipboard;
+mod computer;
 mod device;
 mod device_store;
 mod failure;
@@ -44,6 +45,7 @@ use tokio::sync::watch;
 use crate::contract::requests::OperationRequest;
 
 pub use answers::{Answer, Answers, Asked, Stamp, Told};
+pub use computer::Computer;
 pub use device::{Device, SystemDevice};
 pub use failure::FailureKind;
 pub use log::LOG_FILE;

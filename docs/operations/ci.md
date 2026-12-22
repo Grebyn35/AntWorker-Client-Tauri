@@ -47,7 +47,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 
 - Rust, through rustup, which installs the toolchain that `rust-toolchain.toml` pins, and the Node.js that `.node-version` pins, with the npm that comes with it (CODE-01).
 - `just`, at the version that the `justfile` names.
-- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, the tools that unpack and pack the `.AppImage` again, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, the driver of the system's webview, and the libraries of the browser that `just kit-check` installs. The `.AppImage` that `just build` and `just update-check` build carries files of the machine's system, which `tools/linux/appimage/files.txt` lists for Ubuntu 22.04: on another system, `just notices` fails where `dpkg-query` doesn't know a package of the list, or the machine holds no license file of it, and the build fails where `dpkg-query` lists no schema of a package that the list names for the compiled schemas (CODE-11).
+- On Linux, the system's packages of `tools/linux/packages.txt`: what Tauri builds against, the tools that unpack and pack the `.AppImage` again, a display server that draws to memory, a window manager, and the X tools that read a window's title, for the tests that run the app, a session bus, a store of secrets and a program that reads the clipboard, for `just device-test`, the driver of the system's webview, and the libraries of the browser that `just kit-check` installs. The `.AppImage` that `just build` and `just update-check` build carries files of the machine's system, which `tools/linux/appimage/files.txt` lists for Ubuntu 22.04: on another system, `just notices` fails where `dpkg-query` doesn't know a package of the list, or the machine holds no license file of it, and the build fails where `dpkg-query` lists no schema of a package that the list names for the compiled schemas (CODE-11).
 - On Windows and on macOS, what Tauri's page of prerequisites names for the system, which the images of CI's runners hold: Microsoft's C++ build tools and the WebView2 runtime on Windows, and Xcode's command line tools on macOS.
 
 On such a machine, two tasks take a clone to the running app (OPS-02):
@@ -61,7 +61,7 @@ just dev
 
 After a pull that moved a tool's version in the `justfile`, or `package-lock.json`, the machine is behind what the repository pins. `just dev` and `just checks` then fail before they do anything else, but for the bound that `just dev` puts on the build's directory first: they name what is behind, and `just setup`, which installs it again (OPS-02).
 
-The seven tasks that OPS-06 names as bounding the build's directory, `target/`, keep it within a size: past it, the next of them removes the directory, and builds afresh.
+The tasks that OPS-06 names as bounding the build's directory, `target/`, keep it within a size: past it, the next of them removes the directory, and builds afresh.
 
 On a Linux machine that lacks the packages, `just container` builds an image that holds everything in the list above, from `tools/linux/Dockerfile`, and `just in-container <task>` runs a task in it. The image is built on Ubuntu 22.04, which is also the runner that builds the `.AppImage` of a release: Tauri's page on the `.AppImage` advises to build one on the oldest system that has the webview's packages.
 
@@ -79,9 +79,9 @@ On a Linux machine that lacks the packages, `just container` builds an image tha
 |---|---|---|
 | Checks | Ubuntu 22.04 | `just checks`, `just advisories`, `just kit-check` |
 | Renamed copy | Ubuntu 22.04 | `just check-rename` |
-| Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just lint`, `just test`, `just app-test`, `just dev-check`, `just update-check` |
+| Tests | Ubuntu 22.04, Windows Server 2025, and macOS 15 on Apple's chips and on Intel's | `just lint`, `just test`, `just device-test`, `just app-test`, `just dev-check`, `just update-check` |
 
-`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just lint` and `just test`, then `just advisories`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check`.
+`just ci` runs the tasks of these jobs on one machine, for that machine's system: `just checks`, which holds `just lint` and `just test`, then `just advisories`, `just device-test`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check`.
 
 In a run on `main`, the release job follows once these jobs have passed ([Releases](releases.md#what-the-run-does)).
 
@@ -90,6 +90,8 @@ A newer push to a pull request replaces its run. A run on `main` that has starte
 A job can fail without a check failing: its runner never came, or something that it downloads didn't come, such as a tool's source, a package of the window's, or what Tauri's command line fetches to make an installer. Once the failed step's log shows that, and no check that failed, the run's failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal. A license file that `about.toml` names in a crate's source repository is downloaded too: where it doesn't come, the check of the notices fails on the placeholder of the standard text that stands in its place, and the failed jobs are run again where the step's log shows that `cargo about` couldn't fetch the file. A test that failed is not run again to see it pass (TEST-05).
 
 The tests of the three levels are where [the architecture](../architecture.md#tests) says. The shell tests run one at a time, since each app that a test starts puts every panic of the process into its log, so a test that fails would put a line into the log of each app that ran beside it. The app tests run one at a time too: they share the display that the tests bring on Linux, the two loopback ports that their settings name, the API's and the one at which their builds ask for updates, and on macOS and on Windows the one place of the log that the system gives the tests' identifier (SHELL-006). Both ports that `tests/app/tauri.conf.json` names lie below the range of local ports that the setting of each of CI's systems names, as a run on each printed it: Linux's `net.ipv4.ip_local_port_range`, from 32768 to 60999 on Ubuntu 22.04, macOS's `net.inet.ip.portrange.first` to `net.inet.ip.portrange.last`, from 49152 to 65535 on macOS 15 on Apple's chips and on Intel's, and Windows' dynamic ports of the Transmission Control Protocol (TCP), from 49152 to 65535 on Windows Server 2025, whose excluded ranges of TCP hold neither port. The ones that read the window through a driver run on Linux alone (ADR-0021).
+
+`just device-test` runs the shell tests that change what the person at the machine has: they write and remove secrets in the system's store, each under an identifier of the test's own, put texts on the clipboard and empty it, and open a page that the test serves on a loopback address in the system's browser (ADR-0059). On Windows and on macOS, what the person copied last is lost, and the page stays open in the browser. On Linux they run in a desktop session of their own, which `xtask/src/session.rs` makes for them, and touch nothing of the person's: it holds a session bus, a store of secrets, a display that draws to memory, and as the browser a program that asks for the page and shows nothing.
 
 `just dev-check` starts `just dev`, waits until the app's log names its start, fails unless the development server answers then, and ends both.
 

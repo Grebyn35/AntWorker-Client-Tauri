@@ -7,46 +7,12 @@ use zeroize::Zeroizing;
 
 use super::failure::FailureKind;
 
-/// The kind of a failure of the store that names no variant of a dependency's error, or one whose
-/// debug form would hold the secret's bytes: [`FailureKind::of`] takes its name.
+/// The one failure of the store that the shell finds by itself: [`FailureKind::of`] takes its name.
 #[derive(Debug)]
 enum StoreFailure {
     /// What the store held is no text in UTF-8, which is in no form that the shell writes, as
     /// SHELL-030 and SHELL-043 name it.
     Unreadable,
-    /// The store couldn't read what it held, which held the secret's bytes.
-    #[cfg(any(windows, target_os = "macos"))]
-    BadDataFormat,
-    /// `keyring-core`'s `PlatformFailure`.
-    #[cfg(any(windows, target_os = "macos"))]
-    PlatformFailure,
-    /// `keyring-core`'s `NoStorageAccess`.
-    #[cfg(any(windows, target_os = "macos"))]
-    NoStorageAccess,
-    /// `keyring-core`'s `NoEntry`.
-    #[cfg(any(windows, target_os = "macos"))]
-    NoEntry,
-    /// `keyring-core`'s `BadStoreFormat`.
-    #[cfg(any(windows, target_os = "macos"))]
-    BadStoreFormat,
-    /// `keyring-core`'s `TooLong`.
-    #[cfg(any(windows, target_os = "macos"))]
-    TooLong,
-    /// `keyring-core`'s `Invalid`.
-    #[cfg(any(windows, target_os = "macos"))]
-    Invalid,
-    /// `keyring-core`'s `Ambiguous`.
-    #[cfg(any(windows, target_os = "macos"))]
-    Ambiguous,
-    /// `keyring-core`'s `NoDefaultStore`.
-    #[cfg(any(windows, target_os = "macos"))]
-    NoDefaultStore,
-    /// `keyring-core`'s `NotSupportedByStore`.
-    #[cfg(any(windows, target_os = "macos"))]
-    NotSupportedByStore,
-    /// A variant that `keyring-core` adds after 1.1.0.
-    #[cfg(any(windows, target_os = "macos"))]
-    Other,
 }
 
 /// `bytes`, what the store held, as text.
@@ -66,6 +32,10 @@ fn text(bytes: Vec<u8>) -> Result<Zeroizing<String>, FailureKind> {
 #[cfg(any(windows, target_os = "macos"))]
 mod native {
     //! The store on Windows and macOS, through `keyring-core` and each system's store of it.
+    //!
+    //! Two variants of its [`Error`] hold a secret's bytes, which their debug form names after the
+    //! variant: `BadEncoding` and `BadDataFormat`. By the crates' sources neither comes of a call
+    //! below, each of which takes a secret as bytes, and [`FailureKind::of`] keeps the name alone.
 
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -73,7 +43,7 @@ mod native {
     use keyring_core::{CredentialStore, Entry, Error};
     use zeroize::Zeroizing;
 
-    use super::{StoreFailure, text};
+    use super::text;
     use crate::shell::failure::FailureKind;
 
     /// The entry of `name` for the app `app`. On Windows it is a generic credential of the
@@ -83,56 +53,37 @@ mod native {
     fn entry(app: &str, name: &str) -> Result<Entry, FailureKind> {
         #[cfg(windows)]
         let (store, modifiers): (Arc<CredentialStore>, _) = (
-            windows_native_keyring_store::Store::new().map_err(|error| kind(&error))?,
+            windows_native_keyring_store::Store::new().map_err(|error| FailureKind::of(&error))?,
             HashMap::from([("persistence", "Local")]),
         );
         #[cfg(target_os = "macos")]
         let (store, modifiers): (Arc<CredentialStore>, HashMap<&str, &str>) = (
-            apple_native_keyring_store::keychain::Store::new().map_err(|error| kind(&error))?,
+            apple_native_keyring_store::keychain::Store::new()
+                .map_err(|error| FailureKind::of(&error))?,
             HashMap::new(),
         );
         Entry::new_in_store_with_modifiers(&store, app, name, &modifiers)
-            .map_err(|error| kind(&error))
-    }
-
-    /// The kind of `error`, by the name of its variant alone: `BadEncoding` and `BadDataFormat`
-    /// hold the secret's bytes, which no text of the shell's holds. `BadEncoding`, what the store
-    /// held as no text in UTF-8, is of the kind `Unreadable`, as [`text`] gives it.
-    fn kind(error: &Error) -> FailureKind {
-        FailureKind::of(&match error {
-            Error::BadEncoding(_) => StoreFailure::Unreadable,
-            Error::BadDataFormat(..) => StoreFailure::BadDataFormat,
-            Error::PlatformFailure(_) => StoreFailure::PlatformFailure,
-            Error::NoStorageAccess(_) => StoreFailure::NoStorageAccess,
-            Error::NoEntry => StoreFailure::NoEntry,
-            Error::BadStoreFormat(_) => StoreFailure::BadStoreFormat,
-            Error::TooLong(..) => StoreFailure::TooLong,
-            Error::Invalid(..) => StoreFailure::Invalid,
-            Error::Ambiguous(_) => StoreFailure::Ambiguous,
-            Error::NoDefaultStore => StoreFailure::NoDefaultStore,
-            Error::NotSupportedByStore(_) => StoreFailure::NotSupportedByStore,
-            _ => StoreFailure::Other,
-        })
+            .map_err(|error| FailureKind::of(&error))
     }
 
     pub fn read(app: &str, name: &str) -> Result<Option<Zeroizing<String>>, FailureKind> {
         match entry(app, name)?.get_secret() {
             Ok(bytes) => text(bytes).map(Some),
             Err(Error::NoEntry) => Ok(None),
-            Err(error) => Err(kind(&error)),
+            Err(error) => Err(FailureKind::of(&error)),
         }
     }
 
     pub fn write(app: &str, name: &str, secret: &str) -> Result<(), FailureKind> {
         entry(app, name)?
             .set_secret(secret.as_bytes())
-            .map_err(|error| kind(&error))
+            .map_err(|error| FailureKind::of(&error))
     }
 
     pub fn remove(app: &str, name: &str) -> Result<(), FailureKind> {
         match entry(app, name)?.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
-            Err(error) => Err(kind(&error)),
+            Err(error) => Err(FailureKind::of(&error)),
         }
     }
 }

@@ -1,9 +1,9 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
 //! test's app apart from the others', the commands that a test sends as the window's code would,
 //! the stand-in for the device, which holds the device store's file, more of the device store for
-//! its tests, the lines that the shell gave its log by a point of a test, and what the tests of the
-//! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
-//! stream and of the telemetry share.
+//! its tests, the lines that the shell gave its log by a point of a test, what the system's own
+//! programs print, and what the tests of the requests to the API, of the pictures, of the session's
+//! tokens and the device tokens, of the stream and of the telemetry share.
 
 mod apart;
 mod app;
@@ -16,6 +16,7 @@ mod pictures;
 mod requests;
 mod session;
 mod stream;
+mod system;
 pub mod telemetry;
 
 pub use app::{
@@ -54,3 +55,4 @@ pub use stream::{
     opened_stream, opens, signed_in_with_opens, signed_out_and_in_during_an_open,
     started_with_opens, told_of_the_consent, with_a_stream,
 };
+pub use system::printed_by;

@@ -10,9 +10,8 @@ use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
 
+use super::computer::Computer;
 use super::failure::FailureKind;
-#[cfg(target_os = "linux")]
-use super::machine_info;
 use super::secrets;
 use super::system_clipboard::{Cleared, SystemClipboard};
 
@@ -162,12 +161,24 @@ pub trait Device: Send + Sync + 'static {
     fn open_page(&self, address: &Url) -> Result<(), FailureKind>;
 }
 
-/// The system that the app runs on, with the system's clipboard that the app holds from its first
-/// copy on ([`SystemClipboard`]). The app's start makes one, which the app holds as its state for
-/// as long as it runs.
+/// The system that the app runs on: the computer whose name and setting it reads, and the system's
+/// clipboard, which it holds from its first copy on. The app's start makes one, which the app holds
+/// as its state for as long as it runs.
 #[derive(Default)]
 pub struct SystemDevice {
     clipboard: SystemClipboard,
+    computer: Computer,
+}
+
+impl SystemDevice {
+    /// The system that the app runs on, whose computer is `computer`.
+    #[must_use]
+    pub fn on(computer: Computer) -> Self {
+        Self {
+            clipboard: SystemClipboard::default(),
+            computer,
+        }
+    }
 }
 
 impl Device for SystemDevice {
@@ -218,7 +229,7 @@ impl Device for SystemDevice {
     }
 
     fn region_setting(&self) -> Result<Option<String>, FailureKind> {
-        region_setting()
+        self.computer.region_setting()
     }
 
     fn secret(&self, app: &str, name: &str) -> Result<Option<Zeroizing<String>>, FailureKind> {
@@ -238,7 +249,7 @@ impl Device for SystemDevice {
     }
 
     fn device_name(&self) -> Result<Option<String>, FailureKind> {
-        device_name()
+        self.computer.name()
     }
 
     fn copy(&self, text: &str) -> Result<(), FailureKind> {
@@ -255,55 +266,6 @@ impl Device for SystemDevice {
 
     fn open_page(&self, address: &Url) -> Result<(), FailureKind> {
         open::that_detached(address.as_str()).map_err(|error| FailureKind::of(&error.kind()))
-    }
-}
-
-/// The computer's name as its DNS host name: the value `Hostname` of the key
-/// `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters` of the machine's part of the
-/// registry.
-#[cfg(windows)]
-fn device_name() -> Result<Option<String>, FailureKind> {
-    match windows_registry::LOCAL_MACHINE
-        .open(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters")
-        .and_then(|key| key.get_string("Hostname"))
-    {
-        Ok(value) => Ok(Some(value)),
-        Err(error) if error.code().0 == NOT_FOUND => Ok(None),
-        Err(error) => Err(registry_failure(error.code().0)),
-    }
-}
-
-/// The computer's name that the person sets in the system's settings, which the current host's
-/// `localizedName` gives.
-#[cfg(target_os = "macos")]
-#[expect(
-    deprecated,
-    reason = "NSHost is deprecated, and the one other call that gives this name, `SCDynamicStore::computer_name`, is `unsafe` (CODE-06)"
-)]
-fn device_name() -> Result<Option<String>, FailureKind> {
-    Ok(objc2_foundation::NSHost::currentHost()
-        .localizedName()
-        .map(|name| name.to_string()))
-}
-
-/// The computer's pretty name, `PRETTY_HOSTNAME` of `/etc/machine-info` as systemd reads it
-/// ([`machine_info`]), where that file names one, and otherwise its host name, the text of
-/// `/proc/sys/kernel/hostname`.
-#[cfg(target_os = "linux")]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the sender reads the device's name where the async runtime puts blocking work (CODE-07)"
-)]
-fn device_name() -> Result<Option<String>, FailureKind> {
-    let read = |path: &str| match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(FailureKind::of(&error.kind())),
-    };
-    let pretty = read("/etc/machine-info")?.and_then(|info| machine_info::pretty_hostname(&info));
-    match pretty {
-        Some(name) => Ok(Some(name)),
-        None => Ok(read("/proc/sys/kernel/hostname")?.map(|name| name.trim().to_owned())),
     }
 }
 
@@ -338,66 +300,4 @@ fn installed() -> Result<bool, FailureKind> {
         tauri::utils::platform::bundle_type(),
         Some(BundleType::Nsis)
     ))
-}
-
-/// The regional format, which the person chooses in the system's settings of language and
-/// region, by the name of its locale: the value `LocaleName` of the key
-/// `Control Panel\International` ([`registry_string`]).
-#[cfg(windows)]
-fn region_setting() -> Result<Option<String>, FailureKind> {
-    registry_string(r"Control Panel\International", "LocaleName")
-}
-
-/// The value `name` of the key `path` of the person's own part of the registry: `None` where the
-/// registry holds no such key or no such value, which `windows-registry` gives as the HRESULT
-/// [`NOT_FOUND`], and the kind of the failure where it fails otherwise ([`registry_failure`]).
-#[cfg(windows)]
-fn registry_string(path: &str, name: &str) -> Result<Option<String>, FailureKind> {
-    match windows_registry::CURRENT_USER
-        .open(path)
-        .and_then(|key| key.get_string(name))
-    {
-        Ok(value) => Ok(Some(value)),
-        Err(error) if error.code().0 == NOT_FOUND => Ok(None),
-        Err(error) => Err(registry_failure(error.code().0)),
-    }
-}
-
-/// The kind of a failure that `windows-registry` gives as the HRESULT `code`: the kind of the
-/// system's error code in the HRESULT's lower 16 bits ([`FailureKind::of_system_code`]), where
-/// `HRESULT::from_win32` keeps it. `windows-registry` makes each failure of `open` and of
-/// `get_string` by `HRESULT::from_win32`.
-#[cfg(windows)]
-fn registry_failure(code: i32) -> FailureKind {
-    FailureKind::of_system_code((code.cast_unsigned() & 0xFFFF).cast_signed())
-}
-
-/// The HRESULT with which `windows-registry` fails where the registry holds no key, or no value,
-/// of the name that it reads: the system's `ERROR_FILE_NOT_FOUND`, 2, as an HRESULT.
-#[cfg(windows)]
-const NOT_FOUND: i32 = 0x8007_0002_u32.cast_signed();
-
-/// The region that the person chooses in the system's settings of language and region, in the
-/// identifier of the locale that the system makes of it and the language.
-#[cfg(target_os = "macos")]
-fn region_setting() -> Result<Option<String>, FailureKind> {
-    Ok(Some(
-        objc2_foundation::NSLocale::currentLocale()
-            .localeIdentifier()
-            .to_string(),
-    ))
-}
-
-/// The locale of the time, which is the first of `LC_ALL`, `LC_TIME` and `LANG` that holds a
-/// value, as the C library takes it.
-#[cfg(target_os = "linux")]
-fn region_setting() -> Result<Option<String>, FailureKind> {
-    for variable in ["LC_ALL", "LC_TIME", "LANG"] {
-        match std::env::var(variable) {
-            Ok(value) if !value.is_empty() => return Ok(Some(value)),
-            Ok(_) | Err(std::env::VarError::NotPresent) => {}
-            Err(error) => return Err(FailureKind::of(&error)),
-        }
-    }
-    Ok(None)
 }

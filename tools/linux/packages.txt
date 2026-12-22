@@ -1,8 +1,10 @@
 build-essential
 ca-certificates
 curl
+dbus
 file
 git
+gnome-keyring
 libwebkit2gtk-4.1-dev
 librsvg2-dev
 pkg-config
@@ -14,6 +16,7 @@ openbox
 webkit2gtk-driver
 x11-utils
 xauth
+xclip
 xvfb
 libnss3
 libasound2

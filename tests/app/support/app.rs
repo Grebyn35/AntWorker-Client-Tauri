@@ -1,7 +1,8 @@
 //! The built app as an app test starts it, and where it keeps its log.
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -251,11 +252,28 @@ impl App {
     /// Panics where the program doesn't start.
     #[must_use]
     pub fn start(&self) -> Running {
+        self.start_with_output(Stdio::inherit())
+    }
+
+    /// Starts the app as [`App::start`] does, with a new file at `path` as its standard output.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the file can't be made, and where the program doesn't start.
+    #[must_use]
+    pub fn start_with_output_in(&self, path: &Path) -> Running {
+        let file = File::create(path).expect("the file of the standard output is made");
+        self.start_with_output(file.into())
+    }
+
+    /// Starts the app with `output` as its standard output.
+    fn start_with_output(&self, output: Stdio) -> Running {
         let display = Display::open();
         let mut command = Command::new(&self.program);
         command
             .envs(self.env.iter().cloned())
-            .envs(display.env.iter().cloned());
+            .envs(display.env.iter().cloned())
+            .stdout(output);
         let process = start_apart(&mut command).expect("the app starts");
         Running {
             process,

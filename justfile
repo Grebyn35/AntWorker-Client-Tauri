@@ -88,6 +88,11 @@ test: bound-build
     cargo test --locked --workspace --exclude app-tests --no-fail-fast -- --test-threads=1
     npx --no vitest run
 
+# Runs the tests of what the shell keeps in this system, puts there and opens there, one at a time: its store of secrets, its clipboard and its browser. On Linux they have a desktop session of their own. On Windows and macOS they empty the clipboard of what the person copied, and open a page in the browser.
+[group('develop')]
+device-test: bound-build
+    {{ if os() == "linux" { xtask + " in-session " } else { "" } }}cargo test --locked --package client --test shell_tests -- --ignored --test-threads=1
+
 # Builds the app as the app tests run it, and runs them, one at a time.
 [group('develop')]
 app-test: build-for-tests
@@ -125,9 +130,9 @@ in-container *task:
 [group('check')]
 checks: check-installed fmt-check lint check-doc-links check-repository licenses test
 
-# Runs what CI's jobs run on a push, on this system: the checks, the advisories, the app tests, the app from the working tree, the check of an update, a renamed copy, and the components beside the kit's previews.
+# Runs what CI's jobs run on a push, on this system: the checks, the advisories, the tests of the system's services, the app tests, the app from the working tree, the check of an update, a renamed copy, and the components beside the kit's previews.
 [group('check')]
-ci: checks advisories app-test dev-check update-check check-rename kit-check
+ci: checks advisories device-test app-test dev-check update-check check-rename kit-check
 
 # Fails where a file of code is not as its formatter leaves it (CODE-02).
 [group('check')]

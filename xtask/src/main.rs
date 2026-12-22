@@ -31,6 +31,7 @@ mod output;
 mod release;
 mod rename;
 mod repo;
+mod session;
 mod settings;
 mod setup;
 mod source;
@@ -75,7 +76,7 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 16] = [
+const TASKS: [(&str, &str, Task); 17] = [
     ("setup", "", setup::check),
     ("installed", "", installed::check),
     ("notices", "", notices::write),
@@ -86,6 +87,7 @@ const TASKS: [(&str, &str, Task); 16] = [
     ("rename", "<name> <identifier> <updates>", rename::run),
     ("check-rename", "", rename::check),
     ("api-address", "<address>", api_address::run),
+    ("in-session", "<command>", session::run),
     ("update-key", "[file]", key::make),
     ("update-secrets", "[file]", key::secrets),
     ("release", "[version]", release::run),
