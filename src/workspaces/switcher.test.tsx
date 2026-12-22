@@ -1,8 +1,7 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   barsOf,
@@ -11,7 +10,6 @@ import {
   expectRightUnder,
   expectStillBars,
   focusComesBackTo,
-  moveClock,
 } from '../../tests/window/page';
 import {
   changeTheSearch,
@@ -24,12 +22,10 @@ import {
   row,
   rowsShown,
   rowTiles,
-  searchOf,
   searchThatFindsNone,
   switcherOf,
   switcherOfTwo,
   switcherOpened,
-  typeWhileTheSearchWaits,
 } from '../../tests/window/switcher';
 import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/window_frame_reads';
 import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
@@ -219,52 +215,6 @@ test('workspaces_006_a_failure_of_each_kind_shows_the_note_whose_try_again_reads
     expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, FIRST_PAGE]);
     undrawAndRemoveStandInShell();
   }
-});
-
-test('workspaces_006_try_again_reads_the_first_page_with_the_search_that_the_field_holds', async () => {
-  const { shell, switcher } = await switcherOfTwo(INTERNAL_ERROR, workspacesRead(SIDE_PROJECT));
-  await changeTheSearch((person) => person.type(field(), 'S'));
-  await within(switcher).findByText("Couldn't load your workspaces");
-
-  await userEvent.click(within(switcher).getByRole('button', { name: 'Try again' }));
-
-  expect(await rowsShown(1)).toEqual(['Side Project']);
-  expect(shell.requestsOf(LIST).at(-1)).toEqual(searchOf('S'));
-});
-
-/**
- * Opens the switcher on a stand-in whose read of the list's first page is refused, so that the
- * note shows, and whose next reads wait, and types `S` in the search field while the search waits,
- * as {@link typeWhileTheSearchWaits} does: gives the stand-in, the switcher and the person, whose
- * timers the test moves.
- */
-async function noteWhileTheSearchWaits() {
-  const { shell, switcher } = await switcherOpened(INTERNAL_ERROR, { kind: 'waits' });
-  await within(switcher).findByText("Couldn't load your workspaces");
-  const person = await typeWhileTheSearchWaits('S');
-  return { shell, switcher, person };
-}
-
-test('workspaces_006_try_again_during_the_wait_after_a_change_of_the_search_reads_at_once_in_the_place_of_the_waits_read', async () => {
-  const { shell, switcher, person } = await noteWhileTheSearchWaits();
-
-  await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
-
-  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
-  moveClock(300);
-  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
-  vi.useRealTimers();
-});
-
-test('workspaces_009_where_try_again_sends_the_read_of_a_changed_search_the_bars_show_in_the_place_of_searching', async () => {
-  const { switcher, person } = await noteWhileTheSearchWaits();
-  expect(within(switcher).getByText('Searching')).toBeDefined();
-
-  await person.click(within(switcher).getByRole('button', { name: 'Try again' }));
-
-  expect(barsOf(switcher).children).toHaveLength(3);
-  expect(within(switcher).queryByText('Searching')).toBeNull();
-  vi.useRealTimers();
 });
 
 test('workspaces_010_a_search_that_finds_none_says_what_was_searched_for_and_clear_search_empties_the_field', async () => {

@@ -2,8 +2,9 @@
 // the line of a failure in a dialog and of the buttons that copy, which are those of
 // `Dlg-12-Failures-and-answers.dc.html` and UI-05's, of the note of what a screen couldn't read,
 // which are those of `Dlg-11-Pages-that-load.dc.html`, `App-02-Members-states.dc.html` and
-// `Screen-02-Start-up.dc.html`, the owner's line of a control that is no button and that has to
-// wait (UI-06), and the line before the app that says an update is ready and the toast of an
+// `Screen-02-Start-up.dc.html`, of the parts that every list draws alike, which are those of
+// `App-02-Members-states.dc.html`, the owner's line of a control that is no button and that has to
+// wait (UI-06), which a button of a list that waits says too, and the line before the app that says an update is ready and the toast of an
 // update that couldn't be installed, which are those of `Desk-04-Update.dc.html`.
 
 import { words } from '../components';
@@ -28,6 +29,12 @@ export const say = words({
     checkConnectionToLoad: 'Check your connection, then try again.',
     tryAgainAlone: 'Try again.',
     tryAgainButton: 'Try again',
+    loadMore: 'Load more',
+    loading: 'Loading',
+    couldntLoadMore: "Couldn't load more.",
+    searching: 'Searching',
+    checkSpelling: 'Check the spelling, or clear the search.',
+    clearSearch: 'Clear search',
     newVersionReady: 'A new version is ready.',
     restartToUpdate: 'Restart to update',
     versionReady: (version: string) => `Version ${version} is ready`,

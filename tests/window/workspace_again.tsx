@@ -17,7 +17,7 @@ import { expect } from 'vitest';
 import type { CloseReason, Frame } from '../../src/contract';
 import { send, Toasts } from '../../src/shell';
 import { HeldWorkspace, NoWorkspace, useOpenWorkspace, WorkspaceControl } from '../../src/workspaces';
-import { failuresOfEachKind, GONE } from './answers';
+import { GONE } from './answers';
 import { settled } from './draw';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { keepEachChoice } from './window_frame';
@@ -29,9 +29,10 @@ import {
   workspacesRead,
   workspaceUpdated,
 } from './window_frame_reads';
+import { LIST } from './workspaces';
 
-/** The operation that reads the person's workspaces. */
-export const LIST = 'GET /v1/workspaces';
+export { FAILURES } from './list';
+export { LIST } from './workspaces';
 
 /** The operation by which the area reads a workspace by its ID. */
 export const BY_ID = 'GET /v1/workspaces/{workspace_id}';
@@ -41,13 +42,6 @@ export const BY_ID = 'GET /v1/workspaces/{workspace_id}';
  * hold, and for which the copy documents `request.not_found`.
  */
 export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
-
-/**
- * A failure of each kind that ARCH-05 names, as `failuresOfEachKind` gives them, of a read of the
- * person's workspaces or of a workspace by its ID, for each of which the copy documents the refusal
- * `request.second_factor_setup_required` that an area answers.
- */
-export const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
 
 /** Each reason of `stream.closed`, as the contract's `CloseReason` lists them: the compiler fails on a record that lacks one. */
 const REASONS: Record<CloseReason, null> = {

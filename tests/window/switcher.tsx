@@ -1,46 +1,25 @@
-// What the window tests of `workspaces`' switcher share (TEST-07): the cursors of the list's pages,
-// the queries of its first and its second page, and of a read with a search, the workspace's
+// What the window tests of `workspaces`' switcher share (TEST-07), beside what those of every list
+// share, of `list.tsx`, whose queries and changes of the search this file gives too: the workspace's
 // control drawn alone where the start draws the areas of the window's frame, which ask it for
 // frames, how a test opens the switcher, opens a workspace from it, and reads its field, its rows
 // and where focus comes back to, the switcher, open, on a stand-in whose reads of the list the test
 // gives, of the workspaces that the test gives, of Acme and Side Project, of a first page that has a
-// next page, with a search for `zoe` that finds none, or with the read of a search under way, the
-// person whose timers the test moves, who changes the search, or types in it while the search
+// next page, or with a search for `zoe` that finds none, the person who types in the search while it
 // waits, and the tiles of the switcher's rows.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
 import { WorkspaceControl } from '../../src/workspaces';
-import { focusComesBackTo, moveClock, personWithTimers } from './page';
+import { changeTheSearch, SECOND, typeInWhileTheSearchWaits } from './list';
+import { focusComesBackTo } from './page';
 import type { Reply, StandInShell } from './shell';
 import { ACME, drawInStart, SIDE_PROJECT, workspacesPage, workspacesRead } from './window_frame_reads';
-import { LIST, shellReplying } from './workspace_again';
+import { shellReplying } from './workspace_again';
 
-/** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
-export const SECOND = 'cursor_of_the_second_page_of_the_list1';
-
-/** The cursor of the list's third page. */
-export const THIRD = 'cursor_of_the_third_page_of_the_list12';
-
-/** The query of a read of the list's first page with no search. */
-export const FIRST_PAGE = { operation: LIST, query: { limit: 50 } };
-
-/** The query of a read of the list's second page with no search. */
-export const NEXT_PAGE = { operation: LIST, query: { ...FIRST_PAGE.query, cursor: SECOND } };
-
-/**
- * The query of a read of the list's first page with the search `words`, or, where `cursor` is
- * given, of the page that it names, with that search.
- */
-export function searchOf(words: string, cursor?: string) {
-  return {
-    operation: LIST,
-    query: { ...FIRST_PAGE.query, search: words, ...(cursor === undefined ? {} : { cursor }) },
-  };
-}
+export { changeTheSearch, FIRST_PAGE, NEXT_PAGE, searchOf, THIRD } from './list';
 
 /**
  * Draws the workspace's control of `open`, Acme where none is given, off the rail, on `shell`, in
@@ -127,8 +106,8 @@ export function rowTiles(switcher: HTMLElement): (Element | null)[] {
 }
 
 /**
- * The switcher, open, as {@link switcherOpened}, {@link switcherOf}, {@link switcherWithNextPage},
- * {@link searchThatFindsNone} and {@link searchUnderWay} give it.
+ * The switcher, open, as {@link switcherOpened}, {@link switcherOf}, {@link switcherWithNextPage}
+ * and {@link searchThatFindsNone} give it.
  */
 interface OpenSwitcher {
   /** The stand-in for the shell. */
@@ -203,29 +182,9 @@ export async function searchThatFindsNone(...replies: Reply[]): Promise<OpenSwit
   return open;
 }
 
-/**
- * Opens the switcher of Acme and Side Project, as {@link switcherOfTwo} does, whose next read of the
- * list waits, has a person type `words` in the search field, as {@link changeTheSearch} changes it,
- * and fails unless the stand-in then holds two reads of the list.
- */
-export async function searchUnderWay(words: string): Promise<OpenSwitcher> {
-  const open = await switcherOfTwo({ kind: 'waits' });
-  await changeTheSearch((person) => person.type(field(), words));
-  expect(open.shell.requestsOf(LIST)).toHaveLength(2);
-  return open;
-}
-
-/**
- * Has a person whose timers the test moves ({@link personWithTimers}) type `words` in the search
- * field, then moves the clock by 100 milliseconds, less than the 300 that the search waits after a
- * change (WORKSPACES-009), so that the read of the field's words is not sent yet: gives the person.
- * The test gives the real clock back.
- */
-export async function typeWhileTheSearchWaits(words: string): Promise<ReturnType<typeof userEvent.setup>> {
-  const person = personWithTimers();
-  await person.type(field(), words);
-  moveClock(100);
-  return person;
+/** Has a person type `words` in the search field while the search waits, as {@link typeInWhileTheSearchWaits} does. */
+export function typeWhileTheSearchWaits(words: string): Promise<ReturnType<typeof userEvent.setup>> {
+  return typeInWhileTheSearchWaits(field(), words);
 }
 
 /** The row of the workspace named `name`. */
@@ -236,22 +195,4 @@ export function row(name: string): HTMLElement {
 /** Waits until focus is back on the control of Acme as the switcher closes, as {@link focusComesBackTo} does. */
 export function focusComesBack(): Promise<void> {
   return focusComesBackTo(control);
-}
-
-/**
- * Has `change`, what a person whose timers the test moves ({@link personWithTimers}) does to the
- * search field, such as typing in it, change its words, then moves the clock by the 300
- * milliseconds that the search waits, so that the read of the field's words is sent
- * (WORKSPACES-009), and gives the real clock back.
- */
-export async function changeTheSearch(
-  change: (person: ReturnType<typeof userEvent.setup>) => Promise<void>,
-): Promise<void> {
-  const person = personWithTimers();
-  try {
-    await change(person);
-    moveClock(300);
-  } finally {
-    vi.useRealTimers();
-  }
 }

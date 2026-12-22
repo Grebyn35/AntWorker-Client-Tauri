@@ -1,0 +1,113 @@
+// The parts that every list draws alike, of what `useList` holds: its foot, with `Load more`, the
+// line `Searching`, and what stands in its place where nothing was found
+// (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
+
+import { Button, EmptyState, type IconName, Icons, Spinner } from '../components';
+import type { List } from './list';
+import { WaitLine } from './wait';
+import { say } from './words';
+
+/**
+ * The foot of `list`: `Load more`, where there is a next page, working while it reads, with the
+ * line of its wait under it, or `Couldn't load more.` with `Try again` where its read failed, and
+ * nothing where there is no next page.
+ */
+export function ListFoot<Item>({ list }: { readonly list: List<Item> }) {
+  const { shown, more, waitsUntil } = list;
+  if (shown.kind !== 'rows' || shown.next_cursor === null) {
+    return null;
+  }
+  const button =
+    more === 'failed' ? (
+      <span className="flex items-center justify-center gap-1">
+        <p role="alert" className="type-meta m-0 text-red">
+          {say.couldntLoadMore}
+        </p>
+        <Button variant="quiet" size="sm" onPress={list.loadMore}>
+          {say.tryAgainButton}
+        </Button>
+      </span>
+    ) : (
+      <Button
+        variant="quiet"
+        size="sm"
+        isPending={more === 'reading'}
+        isDisabled={waitsUntil !== null}
+        onPress={list.loadMore}
+      >
+        {more === 'reading' ? say.loading : say.loadMore}
+      </Button>
+    );
+  return (
+    <div className="flex flex-col items-center gap-1 py-0.5">
+      {button}
+      {waitsUntil === null ? null : <WaitLine until={waitsUntil} words={say.tooManyTries} />}
+    </div>
+  );
+}
+
+/**
+ * The status of a list that searches: `Searching` beside the spinner while `searching` is true,
+ * which a screen reader hears by its words alone, and a status with nothing in it otherwise.
+ */
+export function ListSearching({ searching }: { readonly searching: boolean }) {
+  return (
+    <span role="status" className="type-meta flex items-center gap-2 text-ink-2">
+      {searching ? (
+        <>
+          <Spinner aria-hidden={true} size="sm" />
+          {say.searching}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** What a list says in its place where nothing was found, with the button that goes back. */
+export interface NothingFoundProps {
+  readonly icon: IconName;
+  /** What was asked for, such as `No workspaces match “zoe”`. */
+  readonly title: string;
+  /** What the person can do, such as `Check the spelling, or clear the search.` */
+  readonly line: string;
+  /** The words of the button. */
+  readonly clear: string;
+  /** What a press of the button does, such as emptying the search. */
+  readonly onClear: () => void;
+}
+
+/** What stands in a list's place where nothing was found: the icon in its tile, the title, the line and the button. */
+export function NothingFound({ icon, title, line, clear, onClear }: NothingFoundProps) {
+  const Shown = Icons[icon];
+  return (
+    <EmptyState>
+      <span className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
+        <Shown />
+      </span>
+      <span className="type-label-strong text-ink">{title}</span>
+      <span>{line}</span>
+      <span className="mt-3 flex gap-2">
+        <Button variant="secondary" size="sm" onPress={onClear}>
+          {clear}
+        </Button>
+      </span>
+    </EmptyState>
+  );
+}
+
+/**
+ * What stands in a list's place where the search that it was read with found nothing: `title`,
+ * which is the area's, over the line and the button `Clear search`, a press of which calls
+ * `onClear`.
+ */
+export function NoneMatch({ title, onClear }: { readonly title: string; readonly onClear: () => void }) {
+  return (
+    <NothingFound
+      icon="Search"
+      title={title}
+      line={say.checkSpelling}
+      clear={say.clearSearch}
+      onClear={onClear}
+    />
+  );
+}

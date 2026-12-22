@@ -1,9 +1,13 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
 // `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too,
-// and Northwind, which the person joined last. This file imports no area's code, so that support
-// that names a workspace, such as `answers.ts`, reaches none through it.
+// and Northwind, which the person joined last, and the answers of 200 to that operation, whole or a
+// page of it. This file imports no area's code, so that support that names a workspace, such as
+// `answers.ts`, reaches none through it.
 
 import type { WorkspaceItem } from '../../src/contract';
+
+/** The operation that reads the person's workspaces. */
+export const LIST = 'GET /v1/workspaces';
 
 /** The workspace Acme, which its owner joined, as the copy of the contract documents an item of `GET /v1/workspaces`. */
 export const ACME: WorkspaceItem = {
@@ -42,3 +46,23 @@ export const NORTHWIND: WorkspaceItem = {
   name: 'Northwind',
   joined_at: '2026-12-15T10:00:00Z',
 };
+
+/** The answer of 200 to a read of {@link LIST}, as the stand-in for the shell takes it. */
+interface WorkspacesRead {
+  readonly kind: 'success';
+  readonly status: 200;
+  readonly body: { readonly items: readonly WorkspaceItem[]; readonly next_cursor: string | null };
+}
+
+/** The answer of 200 to `GET /v1/workspaces` with `items`, on its last page. */
+export function workspacesRead(...items: WorkspaceItem[]): WorkspacesRead {
+  return workspacesPage(null, ...items);
+}
+
+/**
+ * The answer of 200 to `GET /v1/workspaces` with `items`, and `nextCursor`, its `next_cursor`, the
+ * cursor of the next page, or `null` on the last.
+ */
+export function workspacesPage(nextCursor: string | null, ...items: WorkspaceItem[]): WorkspacesRead {
+  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
+}

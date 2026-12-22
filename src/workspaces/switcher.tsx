@@ -4,12 +4,39 @@
 // WORKSPACES-019).
 
 import { useCallback, useRef, useState } from 'react';
-import { Button, EmptyState, Header, Icons, ListBox, SearchField, Skeleton, Spinner } from '../components';
+import { EmptyState, Header, ListBox, SearchField, Skeleton } from '../components';
 import type { Frame, WorkspaceItem } from '../contract';
-import { FailureNote, usePicture, WaitLine } from '../shell';
+import {
+  FailureNote,
+  ListFoot,
+  type ListPage,
+  ListSearching,
+  NoneMatch,
+  send,
+  useList,
+  usePicture,
+} from '../shell';
 import { useFrames } from '../startup';
-import { type List, useList } from './list';
 import { say } from './words';
+
+/** How many workspaces a page of the list holds: the contract's default for `limit`. */
+const PAGE = 50;
+
+/**
+ * Reads the page of the person's workspaces, `GET /v1/workspaces`, after `cursor`, or the first
+ * where it is `null`, of those whose names hold `search`, where it holds words.
+ */
+async function readPage(search: string, cursor: string | null): Promise<ListPage<WorkspaceItem>> {
+  const { body } = await send({
+    operation: 'GET /v1/workspaces',
+    query: {
+      limit: PAGE,
+      ...(search === '' ? {} : { search }),
+      ...(cursor === null ? {} : { cursor }),
+    },
+  });
+  return body;
+}
 
 /**
  * Whether `frame` may change the person's workspaces, as the switcher's list shows them: a
@@ -98,53 +125,14 @@ function Rows({ rows, ...props }: SwitcherProps & { readonly rows: readonly Work
 }
 
 /**
- * The foot of the rows: `Load more`, where there is a next page, working while it reads, with the
- * line of its wait under it, or `Couldn't load more.` with `Try again` where its read failed
- * (WORKSPACES-007, WORKSPACES-008).
- */
-function Foot({ list }: { readonly list: List }) {
-  const { shown, more, waitsUntil } = list;
-  if (shown.kind !== 'rows' || shown.next_cursor === null) {
-    return null;
-  }
-  const button =
-    more === 'failed' ? (
-      <span className="flex items-center justify-center gap-1">
-        <p role="alert" className="type-meta m-0 text-red">
-          {say.couldntLoadMore}
-        </p>
-        <Button variant="quiet" size="sm" isDisabled={waitsUntil !== null} onPress={list.loadMore}>
-          {say.tryAgain}
-        </Button>
-      </span>
-    ) : (
-      <Button
-        variant="quiet"
-        size="sm"
-        isPending={more === 'reading'}
-        isDisabled={waitsUntil !== null}
-        onPress={list.loadMore}
-      >
-        {more === 'reading' ? say.loading : say.loadMore}
-      </Button>
-    );
-  return (
-    <div className="flex flex-col items-center gap-1 py-0.5">
-      {button}
-      {waitsUntil === null ? null : <WaitLine until={waitsUntil} words={say.tooManyTries} />}
-    </div>
-  );
-}
-
-/**
  * What the switcher's dialog holds: the search field, whose focus it starts with, the label
- * `Workspaces`, with `Searching` while `List.searching` is true, and the list's place, with its
+ * `Workspaces`, with `Searching` while the list searches, and the list's place, with its
  * foot. It reads the list's first page as it is drawn, each time the switcher opens
  * (WORKSPACES-004), and again where a frame may have changed the person's workspaces
  * (WORKSPACES-019).
  */
 export function Switcher(props: SwitcherProps) {
-  const list = useList();
+  const list = useList(readPage);
   const { follow } = list;
   const follows = useCallback(
     (frame: Frame) => {
@@ -177,25 +165,13 @@ export function Switcher(props: SwitcherProps) {
     place = <EmptyState>{say.notInWorkspace}</EmptyState>;
   } else {
     place = (
-      <EmptyState>
-        <span className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
-          <Icons.Search />
-        </span>
-        <span className="type-label-strong text-ink">{say.noneMatch(shown.search)}</span>
-        <span>{say.checkSpelling}</span>
-        <span className="mt-3 flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onPress={() => {
-              searchFor('');
-              field.current?.focus();
-            }}
-          >
-            {say.clearSearch}
-          </Button>
-        </span>
-      </EmptyState>
+      <NoneMatch
+        title={say.noneMatch(shown.search)}
+        onClear={() => {
+          searchFor('');
+          field.current?.focus();
+        }}
+      />
     );
   }
   return (
@@ -217,17 +193,10 @@ export function Switcher(props: SwitcherProps) {
         <Header aria-hidden={true} className="w-auto p-0">
           {say.workspaces}
         </Header>
-        <span role="status" className="type-meta flex items-center gap-2 text-ink-2">
-          {list.searching ? (
-            <>
-              <Spinner aria-hidden={true} size="sm" />
-              {say.searching}
-            </>
-          ) : null}
-        </span>
+        <ListSearching searching={list.searching} />
       </div>
       {place}
-      <Foot list={list} />
+      <ListFoot list={list} />
     </>
   );
 }

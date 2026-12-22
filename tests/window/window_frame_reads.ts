@@ -8,9 +8,9 @@ import type { ReactNode } from 'react';
 import type { CloseReason, Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
 import type { Reply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
-import { ACME } from './workspaces';
+import { ACME, LIST, workspacesRead } from './workspaces';
 
-export { ACME, ACME_LABS, SIDE_PROJECT } from './workspaces';
+export { ACME, ACME_LABS, SIDE_PROJECT, workspacesPage, workspacesRead } from './workspaces';
 
 /** A reply of the stand-in that is a success. */
 type Success = Extract<Reply, { kind: 'success' }>;
@@ -105,19 +105,6 @@ export function drawInStart(shell: StandInShell, node: ReactNode): void {
   startedOn(shell, [read()], [signedIn], node);
 }
 
-/** The answer of 200 to `GET /v1/workspaces` with `items`, on its last page. */
-export function workspacesRead(...items: WorkspaceItem[]): Success {
-  return workspacesPage(null, ...items);
-}
-
-/**
- * The answer of 200 to `GET /v1/workspaces` with `items`, and `nextCursor`, its `next_cursor`, the
- * cursor of the next page, or `null` on the last.
- */
-export function workspacesPage(nextCursor: string | null, ...items: WorkspaceItem[]): Success {
-  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
-}
-
 /**
  * Has `shell` answer the reads of the window's frame's areas: `GET /v1/users/me` with `account`,
  * {@link accountRead} where none is given, and `GET /v1/workspaces` with `workspaces`, Acme's where
@@ -128,5 +115,5 @@ export function answerTheWindowFramesReads(
   { account = accountRead, workspaces = workspacesRead(ACME) }: { account?: Reply; workspaces?: Reply } = {},
 ): void {
   shell.replies('GET /v1/users/me', account);
-  shell.replies('GET /v1/workspaces', workspaces);
+  shell.replies(LIST, workspaces);
 }

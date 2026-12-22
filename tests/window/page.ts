@@ -21,7 +21,7 @@
 // press of a form's submit button still sends the form, by the click's default action, as the
 // press of `Sign in` that follows its press while it waits does in `sign_in_006_`. So a test that
 // presses another button while it waits, as `expectNoPressTaken` does, and again once it waits no
-// more, makes the second press with a pointer that comes onto the button, as `workspaces_008_` does.
+// more, makes the second press with a pointer that comes onto the button, as `shell_094_` does.
 //
 // A test that moved the clock itself and ended with a dialog open was followed by a test whose
 // dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens

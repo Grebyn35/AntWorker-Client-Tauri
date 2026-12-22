@@ -1,0 +1,217 @@
+// What the window tests of a list whose pages `shell`'s `useList` reads share (TEST-07): a
+// failure of each kind of its reads, the cursors of its pages, the queries of its first and its second page and of a read with a search, how a test
+// changes the search or types in it while the search waits, and a list of the names of the person's
+// workspaces, which `shell`'s own tests draw and which shows what `useList` holds, on a stand-in
+// whose reads of the list the test gives. This file uses `shell` and `components` alone, so that the
+// tests of `shell` reach no other area through it.
+
+import { screen, waitFor, within } from '@testing-library/dom';
+import type userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
+import { expect, vi } from 'vitest';
+import type { WorkspaceItem } from '../../src/contract';
+import {
+  FailureNote,
+  ListFoot,
+  type ListPage,
+  ListSearching,
+  NoneMatch,
+  send,
+  useList,
+} from '../../src/shell';
+import { failuresOfEachKind } from './answers';
+import { draw } from './draw';
+import { moveClock, personWithTimers } from './page';
+import { type Reply, type StandInShell, shellTakingLines } from './shell';
+import { ACME, LIST, SIDE_PROJECT, workspacesPage, workspacesRead } from './workspaces';
+
+/**
+ * A failure of each kind that ARCH-05 names, as `failuresOfEachKind` gives them, of a read of the
+ * person's workspaces or of a workspace by its ID, for each of which the copy documents the refusal
+ * `request.second_factor_setup_required` that an area answers.
+ */
+export const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
+
+/** The cursor of the list's second page, of the 38 characters that the contract's `cursor` takes. */
+export const SECOND = 'cursor_of_the_second_page_of_the_list1';
+
+/** The cursor of the list's third page. */
+export const THIRD = 'cursor_of_the_third_page_of_the_list12';
+
+/** The query of a read of the list's first page with no search. */
+export const FIRST_PAGE = { operation: LIST, query: { limit: 50 } };
+
+/** The query of a read of the list's second page with no search. */
+export const NEXT_PAGE = { operation: LIST, query: { ...FIRST_PAGE.query, cursor: SECOND } };
+
+/**
+ * The query of a read of the list's first page with the search `words`, or, where `cursor` is
+ * given, of the page that it names, with that search.
+ */
+export function searchOf(words: string, cursor?: string) {
+  return {
+    operation: LIST,
+    query: { ...FIRST_PAGE.query, search: words, ...(cursor === undefined ? {} : { cursor }) },
+  };
+}
+
+/**
+ * Has `change`, what a person whose timers the test moves ({@link personWithTimers}) does to a
+ * list's search field, such as typing in it, change its words, then moves the clock by the 300
+ * milliseconds that the search waits, so that the read of the field's words is sent (SHELL-095),
+ * and gives the real clock back.
+ */
+export async function changeTheSearch(
+  change: (person: ReturnType<typeof userEvent.setup>) => Promise<void>,
+): Promise<void> {
+  const person = personWithTimers();
+  try {
+    await change(person);
+    moveClock(300);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/**
+ * Has a person whose timers the test moves ({@link personWithTimers}) type `words` in `field`, a
+ * list's search field, then moves the clock by 100 milliseconds, less than the 300 that the search
+ * waits after a change (SHELL-095), so that the read of the field's words is not sent yet: gives
+ * the person. The test gives the real clock back.
+ */
+export async function typeInWhileTheSearchWaits(
+  field: HTMLElement,
+  words: string,
+): Promise<ReturnType<typeof userEvent.setup>> {
+  const person = personWithTimers();
+  await person.type(field, words);
+  moveClock(100);
+  return person;
+}
+
+/** Reads a page of the names, as an area gives `useList` its operation. */
+async function readPage(search: string, cursor: string | null): Promise<ListPage<WorkspaceItem>> {
+  const { body } = await send({
+    operation: LIST,
+    query: { limit: 50, ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) },
+  });
+  return body;
+}
+
+/**
+ * The list of the names, as an area draws one of what `useList` holds: its search field, `Searching`,
+ * and in its place `Bars`, the note `Couldn't load the names`, the names, `No names` or what `shell`
+ * shows where a search finds nothing, over its foot, with a button that has it follow a frame.
+ */
+function Names() {
+  const list = useList(readPage);
+  const [words, setWords] = useState('');
+  const searchFor = (next: string): void => {
+    setWords(next);
+    list.search(next);
+  };
+  const { shown } = list;
+  let place = null;
+  if (shown.kind === 'bars') {
+    place = <p>Bars</p>;
+  } else if (shown.kind === 'failed') {
+    place = <FailureNote title="Couldn't load the names" failure={shown.failure} onTryAgain={list.again} />;
+  } else if (shown.rows.length > 0) {
+    place = (
+      <ul aria-label="Names">
+        {shown.rows.map(({ id, name }) => (
+          <li key={id}>{name}</li>
+        ))}
+      </ul>
+    );
+  } else if (shown.search === '') {
+    place = <p>No names</p>;
+  } else {
+    place = <NoneMatch title={`No names match “${shown.search}”`} onClear={() => searchFor('')} />;
+  }
+  return (
+    <main>
+      <h1>Names</h1>
+      <input aria-label="Search names" value={words} onChange={(event) => searchFor(event.target.value)} />
+      <ListSearching searching={list.searching} />
+      {place}
+      <ListFoot list={list} />
+      <button type="button" onClick={list.follow}>
+        Follow
+      </button>
+    </main>
+  );
+}
+
+/** The search field of the list of the names. */
+export function namesField(): HTMLInputElement {
+  return screen.getByRole('textbox', { name: 'Search names' }) as HTMLInputElement;
+}
+
+/** The names that the list shows, in their order, once it shows `count` of them. */
+export async function namesShown(count: number): Promise<(string | null)[]> {
+  const list = await screen.findByRole('list', { name: 'Names' });
+  await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(count));
+  return within(list)
+    .getAllByRole('listitem')
+    .map((name) => name.textContent);
+}
+
+/** Draws the list of the names on a stand-in whose reads of the list give `replies`, in turn, and gives the stand-in. */
+export function namesDrawn(...replies: Reply[]): StandInShell {
+  const shell = shellTakingLines();
+  shell.replies(LIST, ...replies);
+  draw(<Names />);
+  return shell;
+}
+
+/**
+ * Draws the list of the names, as {@link namesDrawn} does, whose first read answers `first`, with no
+ * next page, and whose reads after it give `replies`, in turn, once it shows the names of `first`.
+ */
+export async function namesOf(first: readonly WorkspaceItem[], ...replies: Reply[]): Promise<StandInShell> {
+  const shell = namesDrawn(workspacesRead(...first), ...replies);
+  expect(await namesShown(first.length)).toEqual(first.map(({ name }) => name));
+  return shell;
+}
+
+/** Draws the list of Acme and Side Project, as {@link namesOf} does, whose reads after the first give `replies`, in turn. */
+export function namesOfTwo(...replies: Reply[]): Promise<StandInShell> {
+  return namesOf([ACME, SIDE_PROJECT], ...replies);
+}
+
+/**
+ * Draws the list of the names, as {@link namesOf} does, whose first read answers `first` with the
+ * cursor of the next page, {@link SECOND}.
+ */
+export async function namesWithNextPage(
+  first: readonly WorkspaceItem[],
+  ...replies: Reply[]
+): Promise<StandInShell> {
+  const shell = namesDrawn(workspacesPage(SECOND, ...first), ...replies);
+  expect(await namesShown(first.length)).toEqual(first.map(({ name }) => name));
+  return shell;
+}
+
+/** Has a person type `words` in the list's search field, as {@link changeTheSearch} changes it. */
+export function searchNames(words: string): Promise<void> {
+  return changeTheSearch((person) => person.type(namesField(), words));
+}
+
+/**
+ * Draws the list of Acme and Side Project, as {@link namesOfTwo} does, whose next read waits, and
+ * has a person search for `words`: gives the stand-in, which then holds two reads of the list.
+ */
+export async function namesSearchUnderWay(words: string): Promise<StandInShell> {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await searchNames(words);
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  return shell;
+}
+
+/** Has the list of the names on `shell` read its first page again as a frame asks, and waits until that read is sent. */
+export async function namesFollow(shell: StandInShell): Promise<void> {
+  const reads = shell.requestsOf(LIST).length;
+  await act(async () => screen.getByRole('button', { name: 'Follow' }).click());
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(reads + 1));
+}
