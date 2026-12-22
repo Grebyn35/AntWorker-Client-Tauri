@@ -40,7 +40,7 @@ impl Sender {
         let (operation, parts, key) = (sent.operation, sent.parts, sent.key);
         let url = url(&self.address, operation, parts)?;
         let body = match sent.body {
-            Body::Request { request, fields } => self.body(operation, request, parts, fields)?,
+            Body::Request { request, fields } => self.body(request, parts, fields)?,
             Body::Batch(batch, _) => Some(batch.to_vec()),
             Body::Empty => None,
         };

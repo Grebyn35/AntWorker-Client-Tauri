@@ -4,8 +4,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    DEVICE_NAME, PROVIDER, REGISTER, SIGN_IN, provider_sign_in, register, sent_refused, sign_in,
-    sign_in_body, started, store_failures,
+    DEVICE_NAME, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, provider_sign_in, register,
+    sent_refused, sign_in, sign_in_body, started, store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -128,6 +128,32 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
         vec![write]
     };
     assert_eq!(lines, expected);
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+fn shell_033_a_store_whose_new_file_cant_be_made_keeps_its_id_while_the_app_runs() {
+    let started = started();
+    // A directory in the place of the file that the shell writes the store into first.
+    let new = started.device.device_store().with_extension("json.new");
+    std::fs::create_dir_all(new).expect("the directory is made");
+
+    let first = sign_in_body(&started);
+    let second = sign_in_body(&started);
+
+    assert!(is_uuid_v4(&first["device_id"]), "{first}");
+    assert_eq!(second["device_id"], first["device_id"]);
+    let lines: Vec<Value> = store_failures(&started)
+        .into_iter()
+        .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
+        .collect();
+    assert_eq!(
+        lines,
+        [json!({ "what": "write", "kind": DIRECTORY_NOT_REMOVED })]
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The app as a shell test starts it: the shell's own code, built on Tauri's runtime that opens
 //! no window, with the test in the window's place.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
@@ -20,6 +20,9 @@ use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
 /// How long a test waits for what it expects before it fails (TEST-05).
 pub(super) const BOUND: Duration = Duration::from_secs(20);
+
+/// What the process does of a panic, given the path of the log file.
+type Handling = Box<dyn Fn(&Path) + Send + Sync>;
 
 /// What a test sets before the app starts.
 pub struct Start {
@@ -47,6 +50,10 @@ pub struct Start {
     pub api_reachable: bool,
     /// The API's address that the settings name in place of both, where a test gives one.
     pub api_address: Option<&'static str>,
+    /// What the process does of a panic before its own handling, given the path of the log file:
+    /// the app's handling, which wraps it, runs it. The process keeps it after the test, so only a
+    /// test of [`start_alone`] gives one.
+    pub handling: Option<Handling>,
 }
 
 impl Default for Start {
@@ -61,6 +68,7 @@ impl Default for Start {
             updates_named: true,
             api_reachable: true,
             api_address: None,
+            handling: None,
         }
     }
 }
@@ -181,6 +189,14 @@ fn prepare(start: Start) -> Prepared {
     if start.log_place_taken {
         std::fs::create_dir(own.path().join("app")).expect("the directory above the log's is made");
         std::fs::write(&log_dir, b"").expect("a file takes the place of the log's directory");
+    }
+    if let Some(handling) = start.handling {
+        let log_file = log_dir.join(client::LOG_FILE);
+        let earlier = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            handling(&log_file);
+            earlier(panic);
+        }));
     }
     let device = TestDevice::new(
         log_dir.clone(),

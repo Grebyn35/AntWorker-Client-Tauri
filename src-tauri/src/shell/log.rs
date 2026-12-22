@@ -6,12 +6,13 @@
 //! Design names (The log), and never a text that an error carried, since such a text may hold a
 //! path or a name (SEC-11). A line of the window's holds the values that the window's logger sends (SHELL-009).
 
-use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::mpsc::{self, Receiver, RecvError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
 use std::time::SystemTime;
 
@@ -41,39 +42,22 @@ pub const VALUE_CHARS: usize = 256;
 /// try of a batch of the telemetry, is told to the shell's telemetry, which holds it where it holds
 /// what is recorded (SHELL-046).
 pub struct Log {
-    shared: Arc<Shared>,
+    /// What the writer takes.
+    given: Sender<Given>,
+    /// The writer's thread.
     writer: ThreadId,
     /// Gives each line its time.
     device: Arc<dyn Device>,
     telemetry: Arc<Telemetry>,
 }
 
-struct Shared {
-    /// Whole after each change made under its lock, since none of them panics: the push of a line
-    /// with the count of the lines given, the take of a line, the count of the lines written, and
-    /// the setting of `closed`.
-    queue: Mutex<Queue>,
-    /// Signalled when a line is given, and when the logger is dropped.
-    given: Condvar,
-    /// Signalled when the writer has written what it took, and when it ends.
-    written: Condvar,
-}
-
-#[derive(Default)]
-struct Queue {
-    lines: VecDeque<String>,
-    /// How many lines were given, and how many of them are written.
-    given: u64,
-    written: u64,
-    /// Set when the logger is dropped, or its writer ends.
-    closed: bool,
-}
-
-impl Shared {
-    /// The queue, under its lock.
-    fn queue(&self) -> MutexGuard<'_, Queue> {
-        self.queue.lock().held()
-    }
+/// What the logger gives its writer.
+enum Given {
+    /// A line to write.
+    Line(String),
+    /// What the writer drops once it has written the lines that it was given before it
+    /// ([`Log::flush`]).
+    Flush(Sender<Infallible>),
 }
 
 impl Log {
@@ -89,19 +73,14 @@ impl Log {
         telemetry: Arc<Telemetry>,
     ) -> io::Result<Self> {
         let dir = device.log_dir().or_else(|| app.path().app_log_dir().ok());
-        let shared = Arc::new(Shared {
-            queue: Mutex::default(),
-            given: Condvar::new(),
-            written: Condvar::new(),
-        });
+        let (given, taken) = mpsc::channel();
         let writer = thread::Builder::new().name("log".into()).spawn({
-            let shared = Arc::clone(&shared);
             let device = Arc::clone(&device);
             let telemetry = Arc::clone(&telemetry);
-            move || Writer::new(dir.as_deref(), device, telemetry).run(&shared)
+            move || Writer::new(dir.as_deref(), device, telemetry).run(&taken)
         })?;
         Ok(Self {
-            shared,
+            given,
             writer: writer.thread().id(),
             device,
             telemetry,
@@ -132,11 +111,9 @@ impl Log {
         if thread::current().id() == self.writer {
             return;
         }
-        let mut queue = self.shared.queue();
-        let given = queue.given;
-        while queue.written < given && !queue.closed {
-            queue = self.shared.written.wait(queue).held();
-        }
+        let (flush, flushed) = mpsc::channel();
+        self.give(Given::Flush(flush));
+        let Err(RecvError) = flushed.recv();
     }
 
     /// Writes a line of `half`, which says that `event` happened, at `level`, with `values`, and
@@ -144,7 +121,7 @@ impl Log {
     pub fn write(&self, level: Level, half: &str, event: &str, values: &[(&str, &str)]) {
         let now = self.device.now();
         self.telemetry.line(now, level, half, event, values);
-        self.queue(line_of(now, level, half, event, values));
+        self.give(Given::Line(line_of(now, level, half, event, values)));
     }
 
     /// Writes a line of the shell's about the try whose span's IDs are `span`, which says that
@@ -153,30 +130,21 @@ impl Log {
     pub fn write_in(&self, span: Ids, level: Level, event: &str, values: &[(&str, &str)]) {
         let now = self.device.now();
         self.telemetry.line_of_try(span, now, level, event, values);
-        self.queue(line_of(now, level, "shell", event, values));
+        self.give(Given::Line(line_of(now, level, "shell", event, values)));
     }
 
     /// Writes a line of the shell's, which says that `event` happened, at `level`, with `values`,
     /// and tells the telemetry nothing of it: the line of a try of a batch of the telemetry, of
     /// which the shell holds nothing (SHELL-046).
     pub fn write_unheld(&self, level: Level, event: &str, values: &[(&str, &str)]) {
-        self.queue(line_of(self.device.now(), level, "shell", event, values));
+        let now = self.device.now();
+        self.give(Given::Line(line_of(now, level, "shell", event, values)));
     }
 
-    /// Gives the writer `line`.
-    fn queue(&self, line: String) {
-        let mut queue = self.shared.queue();
-        queue.lines.push_back(line);
-        queue.given += 1;
-        drop(queue);
-        self.shared.given.notify_one();
-    }
-}
-
-impl Drop for Log {
-    fn drop(&mut self) {
-        self.shared.queue().closed = true;
-        self.shared.given.notify_one();
+    /// Gives `given` to the writer. A writer that has ended takes none.
+    fn give(&self, given: Given) {
+        // The writer ends only where its thread panicked, and no line is written from then on.
+        let _ended = self.given.send(given);
     }
 }
 
@@ -291,24 +259,14 @@ impl Writer {
         writer
     }
 
-    fn run(mut self, shared: &Shared) {
-        let ended = Ended(shared);
-        let mut queue = shared.queue();
-        loop {
-            while let Some(line) = queue.lines.pop_front() {
-                drop(queue);
-                self.write(&line);
-                queue = shared.queue();
-                queue.written += 1;
+    /// Takes what the logger gives it, in order, until the logger is dropped.
+    fn run(mut self, taken: &Receiver<Given>) {
+        for given in taken {
+            match given {
+                Given::Line(line) => self.write(&line),
+                Given::Flush(flush) => drop(flush),
             }
-            shared.written.notify_all();
-            if queue.closed {
-                break;
-            }
-            queue = shared.given.wait(queue).held();
         }
-        drop(queue);
-        drop(ended);
     }
 
     fn write(&mut self, line: &str) {
@@ -342,16 +300,6 @@ impl Writer {
     }
 }
 
-/// Tells whoever waits for the writer that it has ended, also where it ends by a panic.
-struct Ended<'a>(&'a Shared);
-
-impl Drop for Ended<'_> {
-    fn drop(&mut self) {
-        self.0.queue().closed = true;
-        self.0.written.notify_all();
-    }
-}
-
 /// The log file, and how many bytes it holds. The file is opened for each line and closed after
 /// it, so that nothing of the logger's holds it open when its oldest lines go.
 struct LogFile {
@@ -371,13 +319,14 @@ impl LogFile {
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.create(dir)?;
         let path = dir.join(LOG_FILE);
-        let held = open_to_append(&path)?.metadata()?.len();
+        open_to_append(&path)?;
         // A write that failed part way leaves a part of a line at the file's end, which the next
-        // line would join: the part goes, so that each line stays whole.
-        let bytes = whole_lines(&path, held)?;
-        if bytes < held {
-            OpenOptions::new().write(true).open(&path)?.set_len(bytes)?;
-        }
+        // line would join: the file is cut after its last end of a line, so that each line stays
+        // whole.
+        let held = fs::read(&path)?;
+        let whole = held.iter().rposition(|byte| *byte == b'\n');
+        let bytes = whole.map_or(0, |last| last as u64 + 1);
+        OpenOptions::new().write(true).open(&path)?.set_len(bytes)?;
         Ok(Self { path, bytes })
     }
 
@@ -418,33 +367,6 @@ impl LogFile {
         self.bytes = kept.len() as u64;
         Ok(())
     }
-}
-
-/// How many of the `held` bytes of the file at `path` end with its last end of a line: all of
-/// them where the file ends with one, and none where it holds none. The file is read from its
-/// end, a part at a time.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the log's writer runs on a thread of its own, which no async code waits for (CODE-07)"
-)]
-fn whole_lines(path: &Path, held: u64) -> io::Result<u64> {
-    const PART: u64 = 4096;
-    let mut file = File::open(path)?;
-    let mut part = Vec::new();
-    let mut end = held;
-    while end > 0 {
-        let start = end.saturating_sub(PART);
-        file.seek(SeekFrom::Start(start))?;
-        part.clear();
-        Read::by_ref(&mut file)
-            .take(end - start)
-            .read_to_end(&mut part)?;
-        if let Some(last) = part.iter().rposition(|byte| *byte == b'\n') {
-            return Ok(start + last as u64 + 1);
-        }
-        end = start;
-    }
-    Ok(0)
 }
 
 /// Makes the file at `path` anew, empty, in place of one that is there, and on macOS and Linux

@@ -12,8 +12,7 @@ use crate::shell::failure::FailureKind;
 
 /// The address of the request of `operation` whose parts are `parts`: `address`, the path of
 /// `operation` with each parameter of the path in its place, each written by `url`'s writer of a
-/// part of a path, and after the query that `address` holds, where it holds one, the pairs of
-/// [`query`] (SEC-17).
+/// part of a path, and the query of [`query`], where it gives one (SEC-17).
 ///
 /// # Errors
 ///
@@ -32,13 +31,7 @@ pub fn url(address: &Url, operation: &Operation, parts: &Value) -> Result<Url, F
         };
     }
     drop(segments);
-    if let Some(pairs) = query(parts) {
-        let query = match url.query() {
-            Some(held) if !held.is_empty() => format!("{held}&{pairs}"),
-            _ => pairs,
-        };
-        url.set_query(Some(&query));
-    }
+    url.set_query(query(parts).as_deref());
     Ok(url)
 }
 

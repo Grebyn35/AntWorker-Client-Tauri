@@ -123,6 +123,20 @@ fn startup_014_a_frame_reads_with_each_end_of_a_line_comments_and_its_data_on_se
 }
 
 #[test]
+fn startup_014_a_line_of_an_id_that_holds_a_null_byte_is_passed_over() {
+    let (_started, events, frames) = streaming();
+    let data = r#"{"data":{"consented":true},"trace_id":null}"#;
+
+    // The HTML standard ignores such a line, so the frame's `id` is the one of its line before.
+    events.raw(
+        format!("event: telemetry_consent.updated\nid: {FIRST}\nid: {SECOND}\0\ndata: {data}\n\n")
+            .as_bytes(),
+    );
+
+    assert_eq!(next_message(&frames, "frame"), consent_frame(FIRST, true));
+}
+
+#[test]
 fn startup_014_a_frame_with_no_data_or_whose_event_the_copy_doesnt_list_is_dropped() {
     let (started, events, frames) = streaming();
 

@@ -97,8 +97,8 @@ impl Sender {
         }
     }
 
-    /// The body of `request`, of `operation`, as JSON, where the operation takes one: `parts`'
-    /// `body`, but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
+    /// The body of `request`, whose parts are `parts`, as JSON, where it has one: `parts`' `body`,
+    /// but for `POST /v1/sessions/refresh`, whose body is the request's with the refresh
     /// token that the session keeps (SHELL-029), and for the sign-ins and the registration, whose
     /// bodies are the request's with `fields` (SHELL-034) and, for the sign-ins, the device
     /// tokens that SHELL-041 names. The body is written into a [`ClearedBuffer`], which leaves no
@@ -109,7 +109,6 @@ impl Sender {
     /// Fails, with the kind of the failure, where the body can't be written as JSON.
     pub(super) fn body(
         &self,
-        operation: &Operation,
         request: &OperationRequest,
         parts: &Value,
         fields: Option<&DeviceFields>,
@@ -118,7 +117,6 @@ impl Sender {
         let id = || fields.map(|fields| fields.id.clone());
         let name = || fields.and_then(|fields| fields.name.clone());
         let written = match (request, parts.get("body")) {
-            _ if operation.body.is_empty() => return Ok(None),
             (OperationRequest::PostV1SessionsRefresh { body }, _) => {
                 let mut body = body.clone();
                 body.refresh_token = self.session.refresh_token();

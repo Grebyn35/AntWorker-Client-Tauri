@@ -1,16 +1,17 @@
 //! The stand-in for the device (TEST-03): a directory of its own for the log, a clock that shows
-//! the time that the test moves it to and whose waits the test ends, a standard output whose writes
-//! fail or panic where the test makes them, a generator of random numbers that gives the number
-//! that the test gives, and the system's bytes but where the test makes it fail, an installer that
-//! installs nothing and records what it was given, a setting of how dates and numbers are written
-//! that the test gives, a store of secrets in memory, whose calls the test can make fail, a
-//! directory of the device store of the test's own, a device's name that the test gives, a
-//! clipboard that records what the shell copied, and what it emptied the clipboard of, whose
-//! copies, mark of its changes and emptyings the test can make fail, and an opener of addresses
-//! that records each address that the shell gave it, which the test can make fail.
+//! the time that the test moves it to and whose waits the test ends, a standard output whose
+//! writes fail, panic or wait where the test makes them, a generator of random numbers that gives
+//! the number that the test gives, and the system's bytes but where the test makes it fail, an
+//! installer that installs nothing and records what it was given, a setting of how dates and
+//! numbers are written that the test gives, a store of secrets in memory, whose calls the test can
+//! make fail, a directory of the device store of the test's own, a device's name that the test
+//! gives, a clipboard that records what the shell copied, and what it emptied the clipboard of,
+//! whose copies, mark of its changes and emptyings the test can make fail, and an opener of
+//! addresses that records each address that the shell gave it, which the test can make fail.
 
 mod clipboard;
 mod pages;
+mod prints;
 mod secrets;
 mod waits;
 
@@ -31,6 +32,7 @@ use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
 pub use clipboard::{SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret};
+use prints::HeldPrint;
 pub use secrets::SecretCall;
 
 /// How long after the start of 1970 the device's clock stands until a test moves it: at
@@ -120,6 +122,8 @@ struct State {
     prints_to_fail: usize,
     /// Whether the next write to the standard output panics.
     print_panics: bool,
+    /// The write to the standard output that a test holds, or `None` where it holds none.
+    held_print: Option<HeldPrint>,
     restarts: usize,
     /// The setting of how dates and numbers are written, as the system would name it.
     region_setting: Option<String>,
@@ -244,24 +248,6 @@ impl TestDevice {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The lines that the shell wrote to the standard output.
-    pub fn printed(&self) -> Vec<String> {
-        self.state().printed.clone()
-    }
-
-    /// Makes the next write to the standard output fail, and the writes after it take their
-    /// lines, so that a line that is written after the failure shows.
-    pub fn fail_next_print(&self) {
-        self.state().prints_to_fail = 1;
-    }
-
-    /// Makes the next write to the standard output panic, with [`PRINT_PANIC`], on the thread that
-    /// writes it, and the writes after it take their lines, so that a line that is written after
-    /// the panic shows.
-    pub fn panic_next_print(&self) {
-        self.state().print_panics = true;
-    }
-
     /// Makes the number that the generator of random numbers gives `number`, or none, where it
     /// fails. It is 0 until a test sets it.
     pub fn set_random(&self, number: Option<u32>) {
@@ -307,6 +293,7 @@ impl Device for TestDevice {
     }
 
     fn print(&self, line: &str) -> Result<(), FailureKind> {
+        self.wait_while_print_is_held();
         let mut state = self.state();
         if state.print_panics {
             state.print_panics = false;

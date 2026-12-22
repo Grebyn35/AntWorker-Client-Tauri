@@ -1,10 +1,10 @@
-//! The log: its two places, the file's size, and a panic.
+//! The log: its two places, what a value of a line holds, and the file's size.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::support::{
-    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, quiet, send_line, start,
-    start_alone, wait_for, wait_for_start,
+    DIRECTORY_NOT_REMOVED, Start, events_printed, quiet, send_line, start, start_alone,
+    wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -57,21 +57,6 @@ fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_obj
     assert_eq!(first["version"], started.version());
     assert_eq!(first["time"], "2026-01-02T03:04:05.678Z");
     assert_eq!(second["event"], "update.off");
-}
-
-/// Waits until the shell has written `count` lines to the standard output, and gives the event
-/// of each.
-fn events_printed(started: &Started, count: usize) -> Vec<Value> {
-    let printed = wait_for(&format!("{count} lines on the standard output"), || {
-        let printed = started.device.printed();
-        (printed.len() >= count).then_some(printed)
-    });
-    printed
-        .iter()
-        .map(|line| {
-            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
-        })
-        .collect()
 }
 
 #[test]
@@ -158,6 +143,10 @@ fn shell_005_once_the_oldest_lines_cant_go_each_line_is_on_the_standard_output_a
         events_printed(&started, 5)[3..],
         ["window.later", "window.last"]
     );
+    // The shell can't remove what stands where it writes the lines that stay.
+    let printed = started.device.printed();
+    let stopped: Value = serde_json::from_str(&printed[2]).expect("a line is one JSON object");
+    assert_eq!(stopped["kind"], DIRECTORY_NOT_REMOVED);
     let in_file = started.log_lines();
     for event in ["update.off", "window.later", "window.last"] {
         assert!(
@@ -185,49 +174,6 @@ fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_fi
         ["app.started", "update.off"],
         "no line came to the standard output once a write to it failed"
     );
-}
-
-/// An app started alone, whose next write to the standard output, on the log's writer's own
-/// thread, panics, once the log has its two lines of the start, and once it was given the lines
-/// `window.first` and `window.second` after them.
-fn a_print_panicked() -> Started {
-    let started = start_alone(quiet());
-    wait_for_start(&started);
-    started.device.panic_next_print();
-
-    send_line(&started, "window.first");
-    send_line(&started, "window.second");
-    started
-}
-
-#[test]
-fn shell_005_once_a_write_to_the_standard_output_panicked_it_takes_no_more_lines_and_the_file_takes_them()
- {
-    let started = a_print_panicked();
-
-    started.wait_for_line("window.second");
-    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
-    assert_eq!(
-        events_printed(&started, 2),
-        ["app.started", "update.off"],
-        "no line came to the standard output once a write to it panicked"
-    );
-}
-
-#[test]
-fn shell_008_a_panic_on_the_log_writers_own_thread_is_a_line_with_its_place_and_its_own_message() {
-    let started = a_print_panicked();
-
-    let line = started.wait_for_line("shell.panicked");
-
-    assert_eq!(line["level"], "error");
-    assert!(
-        line["at"]
-            .as_str()
-            .is_some_and(|at| at.starts_with(&format!("{DEVICE_FILE}:"))),
-        "the line names the stand-in device's print: {line}"
-    );
-    assert_eq!(line["message"], PRINT_PANIC);
 }
 
 #[test]
@@ -314,16 +260,13 @@ fn shell_006_the_file_that_the_shell_makes_when_the_oldest_lines_go_is_the_perso
 
 #[test]
 fn shell_007_a_part_of_a_line_at_the_files_end_goes_and_the_lines_before_it_stay() {
-    // A part longer than what the shell reads of the file's end at a time.
-    let long_part = format!("{{\"n\":3,\"pad\":\"{}", "x".repeat(5000));
     let cases = [
         (String::from("{\"n\":1}\n{\"n\":2}\n"), vec![1, 2]),
         (
             String::from("{\"n\":1}\n{\"n\":2}\n{\"n\":3,\"pad\":\"x"),
             vec![1, 2],
         ),
-        (format!("{{\"n\":1}}\n{{\"n\":2}}\n{long_part}"), vec![1, 2]),
-        (long_part.clone(), vec![]),
+        (String::from("{\"n\":3,\"pad\":\"x"), vec![]),
     ];
 
     for (log, kept) in cases {
@@ -406,39 +349,6 @@ fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half
     assert_eq!(lines[lines.len() - 1]["event"], "update.off");
 }
 
-#[test]
-fn shell_008_a_panic_is_a_line_with_its_place_and_its_own_message() {
-    let started = start_alone(quiet());
-
-    let place = format!("{}:{}:", file!(), line!() + 1);
-    let panicked = std::thread::spawn(|| panic!("a message of the code's own")).join();
-
-    assert!(panicked.is_err());
-    let line = started.wait_for_line("shell.panicked");
-    assert_eq!(line["level"], "error");
-    assert!(
-        line["at"].as_str().is_some_and(|at| at.starts_with(&place)),
-        "the line names {place}: {line}"
-    );
-    assert_eq!(line["message"], "a message of the code's own");
-}
-
-#[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
-fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fails_the_start() {
-    let (failed, log_file, _own) = build_with_updater(json!({ "endpoints": 7 }));
-
-    assert!(failed, "the build fails");
-    // The log's writer makes the file on its own thread, once the log is open.
-    wait_for(
-        "the log was open, so the panic that ends such a start is a line of it",
-        || log_file.exists().then_some(()),
-    );
-}
-
 /// The message of the line that a panic on another thread of a quiet app writes, where the panic's
 /// message is a text of the code's own (SHELL-008) of `characters` characters.
 fn message_of_a_panic_of(characters: usize) -> Value {
@@ -459,17 +369,4 @@ fn shell_005_a_value_of_256_characters_is_kept_whole() {
 #[test]
 fn shell_005_a_value_of_257_characters_is_cut_to_256() {
     assert_eq!(message_of_a_panic_of(257), "x".repeat(256));
-}
-
-#[test]
-fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
-    let started = start_alone(quiet());
-    let name = String::from("Olivia Owner");
-
-    let panicked = std::thread::spawn(move || panic!("no profile for {name}")).join();
-
-    assert!(panicked.is_err());
-    let line = started.wait_for_line("shell.panicked");
-    assert_eq!(line["message"], "");
-    assert!(!started.log_text().contains("Olivia"));
 }

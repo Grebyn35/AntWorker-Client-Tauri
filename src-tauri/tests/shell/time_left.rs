@@ -11,6 +11,9 @@ use crate::support::{
     session_with, sign_in, signed_in_with, started, started_with_a_session, timed, wait_for,
 };
 
+/// The confirmation of the account's address, whose answer of 200 is the session.
+const CONFIRM_EMAIL: &str = "POST /v1/users/me/email/verification/confirm";
+
 #[test]
 fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_in_each_form() {
     let dates = [
@@ -62,6 +65,22 @@ fn shell_053_the_read_of_the_current_session_gives_the_time_left_of_the_tokens_i
     // The tokens that the store of secrets held had no time left before the read's answer.
     assert_eq!(started.device.waits_begun(REFRESH_WAIT), 0);
     assert!(refreshes(&started).is_empty());
+}
+
+#[test]
+fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was() {
+    let started = started();
+    signed_in_with(&started, timed(201, "A1", "R1", 900).without("Date"));
+    // The answer gives its session 16 seconds, and the read after it gives the tokens' own 8.
+    started.api.reply(CONFIRM_EMAIL, current_for(16));
+    let confirm = json!({ "operation": CONFIRM_EMAIL, "body": { "code": "123456" } });
+    started.send(confirm).expect("the address is confirmed");
+
+    started.api.reply(CURRENT, current_for(8));
+    started.send(plain(CURRENT)).expect("the session is read");
+
+    started.device.wait_until_shell_waits_for(seconds(6));
+    assert_eq!(started.device.waits_begun(seconds(12)), 0);
 }
 
 #[test]

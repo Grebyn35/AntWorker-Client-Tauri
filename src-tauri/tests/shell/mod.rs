@@ -15,6 +15,7 @@ mod installation;
 mod keys;
 mod log;
 mod pages;
+mod panics;
 mod pictures;
 mod region;
 mod request_lines;

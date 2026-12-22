@@ -160,7 +160,7 @@ fn taken(operation: &'static Operation, answered: &Answered) -> Result<Taken, Un
         .as_ref()
         .is_some_and(|body| from_json::<Fields<Json>>(body).is_ok());
     let is_json = answer::media_type(&answered.headers) == Some(Some(JSON.to_owned()));
-    if answered.status == 200 && operation.successes.contains(&200) && is_json && is_object {
+    if answered.status == 200 && is_json && is_object {
         Ok(Taken {
             status: answered.status,
         })

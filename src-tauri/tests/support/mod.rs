@@ -27,7 +27,7 @@ pub use device::{
     assert_uncleared_line, copy_a_secret, nanos_at, seconds,
 };
 pub use device_store::{chosen, store_failures, store_made_a_directory, store_write_failures};
-pub use lines::{lines_so_far, log_so_far};
+pub use lines::{DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far};
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
     picture_of,

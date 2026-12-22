@@ -1,12 +1,22 @@
 //! What the shell tests read of the lines that the shell gave its log by a point of a test, such
-//! as that it gave none of an event, or that none holds a text.
+//! as that it gave none of an event, or that none holds a text, and of those that it wrote to the
+//! standard output.
 
 use serde_json::Value;
 
 use super::app::{Started, send_line};
+use super::wait_for;
 
 /// The event of the line that [`lines_so_far`] gives the log.
 const MARK: &str = "after.lines";
+
+/// The kind that a line names where the system refused to remove a directory as a file: Linux says
+/// that it is a directory, macOS and Windows that they don't permit it.
+pub const DIRECTORY_NOT_REMOVED: &str = if cfg!(target_os = "linux") {
+    "IsADirectory"
+} else {
+    "PermissionDenied"
+};
 
 /// The lines of `event` that the log of `started` holds once the line [`MARK`] that this gives it
 /// is written ([`log_so_far`]): each line of `event` that the shell gave it before this call.
@@ -27,4 +37,19 @@ pub fn log_so_far(started: &Started) -> Vec<Value> {
     send_line(started, MARK);
     started.wait_for_lines(MARK, marks + 1);
     started.log_lines()
+}
+
+/// Waits until the shell has written `count` lines to the standard output, and gives the event
+/// of each.
+pub fn events_printed(started: &Started, count: usize) -> Vec<Value> {
+    let printed = wait_for(&format!("{count} lines on the standard output"), || {
+        let printed = started.device.printed();
+        (printed.len() >= count).then_some(printed)
+    });
+    printed
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<Value>(line).expect("a line is one JSON object")["event"].clone()
+        })
+        .collect()
 }

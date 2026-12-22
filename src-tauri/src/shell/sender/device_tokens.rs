@@ -219,7 +219,7 @@ impl DeviceTokens {
         entries.truncate(MOST_DEVICE_TOKENS);
         let text = loop {
             match cleared::json_text(&Entries(&entries)) {
-                Ok(text) if text.len() > DEVICE_TOKENS_BOUND && entries.len() > 1 => {
+                Ok(text) if text.len() > DEVICE_TOKENS_BOUND => {
                     entries.pop();
                 }
                 text => break text,

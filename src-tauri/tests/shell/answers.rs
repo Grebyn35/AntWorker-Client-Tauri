@@ -1,15 +1,18 @@
 //! When the shell asks `startup` for its answer to a refusal of the session's tokens, when it
 //! sends a request again, and when a request ends as answered (SHELL-044, SHELL-045).
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    ANSWER_WAIT, CREATE, OPEN, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT, SIGN_OUT_OTHERS,
-    STREAM_FIRST_FRAME_WAIT, answered, authorization_of_a_users_request, create, expired, joined,
-    kept, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal, refused_undocumented,
-    renewed, send_aside, sent, sent_again_after_a_sign_out, signed_in, signed_in_again,
-    signed_out_others, started, unauthenticated, wait_for, wait_until_kept, workspace,
+    ANSWER_WAIT, CREATE, OPEN, OTHERS_PATH, REFRESH, REFRESH_PATH, REFRESH_WAIT, SIGN_OUT,
+    SIGN_OUT_OTHERS, STREAM_FIRST_FRAME_WAIT, answered, authorization_of_a_users_request, create,
+    expired, joined, kept, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal,
+    refused_undocumented, renewed, send_aside, sent, sent_again_after_a_sign_out, signed_in,
+    signed_in_again, signed_in_with, signed_out_others, started, timed, unauthenticated, wait_for,
+    wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -72,6 +75,36 @@ fn shell_044_a_try_that_carried_another_access_token_is_sent_again_with_the_one_
     let sent = sent(&started);
     assert_eq!(sent.last(), expected(&[(OTHERS_PATH, Some("A2"))]).last());
     assert!(refreshes(&started).is_empty());
+}
+
+#[test]
+fn shell_044_a_try_that_carried_another_access_token_asks_for_no_answer() {
+    let started = started();
+    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    started
+        .api
+        .replies(SIGN_OUT_OTHERS, vec![expired().held(), Reply::empty(204)]);
+    let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+    // An answer to the refusal would wait while a refresh is under way (STARTUP-005): that of the
+    // next tokens, once 12 of their 16 seconds have passed (STARTUP-011), which the API never
+    // answers.
+    started.api.reply(REFRESH, Reply::silent());
+    signed_in_with(&started, timed(201, "A2", "R2", 16));
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+    let three_quarters = Duration::from_secs(12);
+    started.device.wait_until_shell_waits_for(three_quarters);
+    started.device.pass_the_wait_of(three_quarters);
+    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+
+    started.api.release();
+
+    assert_eq!(joined("the request ends", ending), signed_out_others());
+    assert_eq!(
+        sent(&started).last(),
+        expected(&[(OTHERS_PATH, Some("A2"))]).last()
+    );
 }
 
 #[test]
