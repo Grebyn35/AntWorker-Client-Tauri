@@ -4,10 +4,10 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::wait_for;
+use crate::{listens, wait_for};
 
 /// The path of the file that names the newest version.
 const NEWEST_PATH: &str = "/latest.json";
@@ -49,12 +49,14 @@ pub enum Offer {
     Body(String),
 }
 
-/// A place that serves updates, on a loopback address, until it is dropped. Its drop fails the
-/// test where a connection that came couldn't be taken, unless the test fails already.
+/// A place that serves updates, on a loopback address, until it is dropped, once which its port is
+/// free. Its drop fails the test where a connection that came couldn't be taken, unless the test fails already.
 pub struct UpdatePlace {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
     gate: Arc<Gate>,
+    /// The thread that listens on the port, until the drop has waited for its end.
+    listens: Option<JoinHandle<()>>,
 }
 
 /// Whether the place holds the package back, and what wakes an answer that waits for it.
@@ -135,7 +137,7 @@ impl UpdatePlace {
             failed: Vec::new(),
         }));
         let gate = Arc::new(Gate::default());
-        thread::spawn({
+        let listens = thread::spawn({
             let state = Arc::clone(&state);
             let gate = Arc::clone(&gate);
             move || {
@@ -161,6 +163,7 @@ impl UpdatePlace {
             address,
             state,
             gate,
+            listens: Some(listens),
         }
     }
 
@@ -234,8 +237,7 @@ impl Drop for UpdatePlace {
             state.failed.clone()
         };
         self.gate.set(false);
-        // A connection wakes the thread that listens, which then ends.
-        drop(TcpStream::connect(self.address));
+        listens::wake_and_wait(self.address, self.listens.take());
         if !thread::panicking() {
             assert!(
                 failed.is_empty(),

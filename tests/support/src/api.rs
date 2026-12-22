@@ -18,7 +18,7 @@ mod trace;
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 pub use events::{Events, OPEN};
 pub use request::Received;
 
-use crate::wait_for;
+use crate::{listens, wait_for};
 use trace::traced;
 pub use trace::{SPAN_ID, TRACE_ID};
 
@@ -246,11 +246,13 @@ pub fn problem_body(status: u16, code: &str) -> Value {
 /// How long the stand-in holds a reply that no release lets go ([`Reply::held`]).
 const HELD: Duration = Duration::from_secs(20);
 
-/// The stand-in API, on a loopback address, which answers each connection that comes while the
-/// test's process runs, also once it is dropped.
+/// The stand-in API, on a loopback address, which answers each connection that comes until it is
+/// dropped, and then lets its port go.
 pub struct StandInApi {
     address: SocketAddr,
     state: Arc<Mutex<State>>,
+    /// The thread that listens on the port, until the drop has waited for its end.
+    listens: Option<JoinHandle<()>>,
 }
 
 #[derive(Default)]
@@ -267,12 +269,14 @@ struct State {
     /// Why each request that the copy doesn't take is none that it takes, or that the stand-in
     /// can't read is none that it reads, and why each connection that came couldn't be taken.
     refused: Vec<String>,
+    /// Whether the stand-in has gone, so that it takes no more connections.
+    closed: bool,
 }
 
 /// The stand-in's state, also after a thread panicked while it held the lock, as
 /// [`StandInApi::requests`] does where a request was refused: each change under the lock is one
 /// insert into `replies`, one removal of the first reply of a list of `replies`, one push onto
-/// `received`, `opens` or `refused`, or one step of `released` up or down, and no field's value
+/// `received`, `opens` or `refused`, one step of `released` up or down, or one assignment of `closed`, and no field's value
 /// depends on another's, so what the lock holds is whole.
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -306,10 +310,13 @@ impl StandInApi {
             .local_addr()
             .expect("a bound listener has an address");
         let state = Arc::new(Mutex::new(State::default()));
-        thread::spawn({
+        let listens = thread::spawn({
             let state = Arc::clone(&state);
             move || {
                 for stream in listener.incoming() {
+                    if locked(&state).closed {
+                        break;
+                    }
                     match stream {
                         Ok(stream) => {
                             let state = Arc::clone(&state);
@@ -323,7 +330,11 @@ impl StandInApi {
                 }
             }
         });
-        Self { address, state }
+        Self {
+            address,
+            state,
+            listens: Some(listens),
+        }
     }
 
     /// The address of the stand-in, which a build's settings name as the API's.
@@ -403,10 +414,12 @@ impl StandInApi {
 }
 
 impl Drop for StandInApi {
-    /// Fails the test where a request that the stand-in took is none that the copy takes, or none
-    /// that the stand-in can read, or where a connection couldn't be taken, unless the test fails
-    /// already.
+    /// Lets the stand-in's port go, and fails the test where a request that the stand-in took is
+    /// none that the copy takes, or none that the stand-in can read, or where a connection couldn't
+    /// be taken, unless the test fails already.
     fn drop(&mut self) {
+        locked(&self.state).closed = true;
+        listens::wake_and_wait(self.address, self.listens.take());
         if !thread::panicking() {
             let refused = locked(&self.state).refused.clone();
             assert!(

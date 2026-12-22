@@ -12,7 +12,8 @@ use super::answer::answer;
 use super::copy::{self, conforms};
 use super::formats::{check_format, pattern};
 use super::request::{self, Received};
-use super::{State, locked};
+use super::{StandInApi, State, locked};
+use crate::UpdatePlace;
 
 /// Whether `schema` describes `value`.
 fn holds(schema: &Value, value: &Value) -> bool {
@@ -411,4 +412,16 @@ fn test_04_a_connection_that_ends_before_its_first_byte_holds_no_request() {
     let state = locked(&state);
     assert!(state.refused.is_empty());
     assert!(state.received.is_empty());
+}
+
+#[test]
+fn test_05_a_stand_in_that_was_dropped_has_let_its_port_go() {
+    let first = StandInApi::start();
+    let port = first.address.port();
+    drop(first);
+    // Each start on the port fails where the one before it still listens.
+    for _ in 0..200 {
+        drop(StandInApi::start_on(port));
+        drop(UpdatePlace::start_on(port));
+    }
 }
