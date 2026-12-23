@@ -305,6 +305,22 @@ test('shell_096_where_that_read_fails_of_any_kind_the_rows_that_showed_stay', as
   }
 });
 
+test('shell_096_where_that_read_fails_after_the_search_or_a_filter_changed_the_list_shows_the_note_in_place_of_the_rows_of_the_one_before', async () => {
+  const changes = [() => searchNames('S'), filterNames];
+  for (const change of changes) {
+    const shell = await namesOfTwo({ kind: 'waits' }, { kind: 'no_answer' });
+    await change();
+    expect(screen.getByText('Searching')).toBeDefined();
+
+    await namesFollow(shell);
+
+    expect(await screen.findByText("Couldn't load the names")).toBeDefined();
+    expect(screen.queryByText('Acme')).toBeNull();
+    expect(screen.queryByText('Searching')).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('shell_096_where_that_read_fails_while_load_more_read_load_more_takes_a_press_again', async () => {
   const shell = await namesWithNextPage([ACME], { kind: 'waits' });
   await userEvent.click(button('Load more'));

@@ -33,13 +33,23 @@ type Handle = Pick<List<Member, Asks>, 'change' | 'follow' | 'now'>;
 type Shown = Pick<RowsShown<Member, Asks>, 'rows' | 'asks' | 'next_cursor'>;
 
 /**
- * What the frames said last of a member: whether they are in the workspace no more, and otherwise
- * what a read of them that a frame asked for answered, and the role that a frame gave them after it.
+ * What a frame, or a read that one asked for, says of a member: that they are in the workspace no
+ * more, or what the read of them answered, or the role that a frame gave them, or both of these,
+ * where the frame came during the read. Each that it doesn't say is `null`.
  */
 interface Said {
   readonly gone: boolean;
-  readonly member?: Member;
-  readonly role?: Role;
+  readonly member: Member | null;
+  readonly role: Role | null;
+}
+
+/** What is said of a member who is in the workspace no more. */
+const GONE: Said = { gone: true, member: null, role: null };
+
+/** What the frames said of a member, with the number of the last, and that of the read whose answer it holds. */
+interface Held extends Said {
+  readonly at: number;
+  readonly readAt: number;
 }
 
 /** The ID `id` in the form in which two texts of one universally unique identifier (UUID) are the same. */
@@ -92,15 +102,15 @@ function rowsAs(shown: Shown, id: string, { gone, member, role }: Said): readonl
     return rows.filter((row) => idOf(row.user_id) !== id);
   }
   const known = member ?? rows[placeOf(rows, id)];
-  return known === undefined ? rows : withMember(shown, role === undefined ? known : { ...known, role });
+  return known === undefined ? rows : withMember(shown, { ...known, role: role ?? known.role });
 }
 
 /** The members of one workspace: their reads, and what the frames change of the list that shows them. */
 export class Live {
   /** The number of what the frames said last of a member. */
   private last = 0;
-  /** What the frames said last of each member whom one named, by their ID, with its number. */
-  private readonly said = new Map<string, Said & { readonly at: number }>();
+  /** What the frames said of each member whom one named, by their ID. */
+  private readonly said = new Map<string, Held>();
   /** The members whose read is under way, by their ID, each with whether a frame asked for another meanwhile. */
   private readonly reading = new Map<string, boolean>();
   /** How many reads of the list's pages are under way. */
@@ -126,13 +136,13 @@ export class Live {
       for (const { wait } of this.moves.values()) {
         clearTimeout(wait);
       }
-      this.moves.clear();
     };
   }
 
   /**
    * Reads a page of the members, as `useList` asks, whose rows then show what the frames said since
-   * the read was sent (MEMBERS-016).
+   * the read was sent (MEMBERS-016). The rows of a first page take the place of every row, so none
+   * of those that moved moves on.
    */
   readonly readPage = async (asks: Asks, cursor: string | null): Promise<ListPage<Member>> => {
     const { search, role } = asks;
@@ -150,7 +160,13 @@ export class Live {
         },
       });
       const { next_cursor } = body;
-      return { ...body, settle: (rows) => this.settled({ rows, asks, next_cursor }, since) };
+      const settle = (rows: readonly Member[]): readonly Member[] => {
+        if (cursor === null) {
+          this.stillAll();
+        }
+        return this.settled({ rows, asks, next_cursor }, since);
+      };
+      return { ...body, settle };
     } finally {
       this.pages -= 1;
     }
@@ -179,7 +195,7 @@ export class Live {
         break;
       case 'member.left':
       case 'member.removed':
-        this.say(idOf(frame.data.user_id), { gone: true });
+        this.say(idOf(frame.data.user_id), GONE);
         break;
       case 'member.role_changed':
         this.holds(idOf(frame.data.user_id), frame.data.role);
@@ -201,9 +217,11 @@ export class Live {
       const id = idOf(user_id);
       return !seen.has(id) && seen.add(id);
     });
-    for (const [id, said] of this.said) {
-      if (said.at > since) {
-        rows = [...rowsAs({ ...shown, rows }, id, said)];
+    for (const [id, held] of this.said) {
+      if (held.at > since) {
+        // The page's answer is newer than that of a read of the member that ended before it was sent.
+        const member = held.readAt > since ? held.member : null;
+        rows = [...rowsAs({ ...shown, rows }, id, { ...held, member })];
       }
     }
     return rows;
@@ -246,8 +264,7 @@ export class Live {
     }
     const { asks } = this.list.now();
     const enters = asks.role === role && (this.pages > 0 || !this.shows(id));
-    const member = this.said.get(id)?.member;
-    this.say(id, { gone: false, role, ...(member === undefined ? {} : { member }) });
+    this.say(id, { gone: false, member: null, role });
     if (enters) {
       this.changed(id, true);
     }
@@ -265,14 +282,12 @@ export class Live {
       operation: 'GET /v1/workspaces/{workspace_id}/members/{user_id}',
       path: { workspace_id: this.workspace, user_id: id },
     }).then(
-      (answer) => this.readEnded(id, since, { gone: false, member: answer.body }),
+      (answer) => this.readEnded(id, since, { gone: false, member: answer.body, role: null }),
       (failure: SendFailure) =>
         this.readEnded(
           id,
           since,
-          failure.kind === 'refusal' && failure.code === 'workspaces.member_not_found'
-            ? { gone: true }
-            : null,
+          failure.kind === 'refusal' && failure.code === 'workspaces.member_not_found' ? GONE : null,
         ),
     );
   }
@@ -296,40 +311,42 @@ export class Live {
     const before = this.said.get(id);
     const newer = before !== undefined && before.at > since ? before : undefined;
     if (said !== null && newer?.gone !== true) {
-      this.say(id, { ...said, ...(newer?.role === undefined ? {} : { role: newer.role }) });
+      this.say(id, { ...said, role: newer?.role ?? null });
     }
   }
 
   /**
-   * Holds `said` of the member `id`, over what was said of them before, and changes the list by it:
-   * a row that comes moves in, one that goes moves out and goes once it has, or at once while the
-   * system's setting that reduces motion is on, and one that changes changes in its place.
+   * Holds `said` of the member `id`, over what was said of them before, but for what the last read
+   * of them answered, where `said` gives their role alone, and changes the list by it: a row that
+   * comes moves in, one that goes moves out and goes once it has, or at once while the system's
+   * setting that reduces motion is on, and one that changes changes in its place.
    */
   private say(id: string, said: Said): void {
     this.last += 1;
-    this.said.set(id, { ...said, at: this.last });
+    const at = this.last;
+    const { member, readAt } = this.said.get(id) ?? { member: null, readAt: 0 };
+    const answered = said.gone || said.member !== null;
+    this.said.set(id, { ...said, at, ...(answered ? { readAt: at } : { member, readAt }) });
+    this.still(id);
     const shown = this.list?.now().shown;
     if (shown?.kind !== 'rows') {
       return;
     }
     const before = placeOf(shown.rows, id) !== -1;
     const after = placeOf(rowsAs(shown, id, said), id) !== -1;
-    const change = (): void => this.list?.change((now) => rowsAs(now, id, this.said.get(id) ?? said));
+    const change = (): void => this.list?.change((now) => rowsAs(now, id, said));
     if (before && !after && !reducesMotion()) {
       this.move(id, 'out', change);
       return;
     }
     if (!before && after) {
       this.move(id, 'in', () => undefined);
-    } else {
-      this.still(id);
     }
     change();
   }
 
   /** Has the row of the member `id` move as `move` says for {@link MOVING}, and calls `then` once it has. */
   private move(id: string, move: Move, then: () => void): void {
-    this.still(id);
     const wait = setTimeout(() => {
       this.moves.delete(id);
       this.drawMoves();
@@ -346,6 +363,13 @@ export class Live {
       clearTimeout(moving.wait);
       this.moves.delete(id);
       this.drawMoves();
+    }
+  }
+
+  /** Ends the move of each row that moves. */
+  private stillAll(): void {
+    for (const id of [...this.moves.keys()]) {
+      this.still(id);
     }
   }
 

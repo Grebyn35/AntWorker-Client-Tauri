@@ -124,28 +124,20 @@ export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
 }
 
 /**
- * How a read of the first page shows while it is under way: with the bars in the list's place, as
- * the list's drawing and the note's `Try again` read it, with `Searching`, as a change of the
- * search or of a filter does, or as the list showed, as a frame does.
- */
-type Shows = 'bars' | 'searching' | 'shown';
-
-/**
- * What the list's place shows once the read of the first page numbered `first`, which showed as
- * `shows` says, failed with `failure`, where it showed `showing`: the rows that showed, after a
- * frame's read, where at least one row showed, with the number `first`, so that the answer of the
- * next page that `Load more` reads after it is held, and otherwise the note of the failure, in the
- * place of an answer that held no item too.
+ * What a list that held `held` holds once the read of the first page numbered `first` failed with
+ * `failure`: the rows that showed, where at least one row showed and the list didn't say `Searching`,
+ * as where a frame asked for the read, since they are then of the search and the filter that hold,
+ * with the number `first`, so that the answer of the next page that `Load more` reads after it is
+ * held, and otherwise the note of the failure, in the place of an answer that held no item too.
  */
 function afterFailure<Item, Asks extends ListAsks>(
-  shows: Shows,
-  showing: ListShown<Item, Asks>,
+  { shown, searching, more }: Held<Item, Asks>,
   failure: SendFailure,
   first: number,
-): ListShown<Item, Asks> {
-  return shows === 'shown' && showing.kind === 'rows' && showing.rows.length > 0
-    ? { ...showing, first }
-    : { kind: 'failed', failure };
+): Held<Item, Asks> {
+  return !searching && shown.kind === 'rows' && shown.rows.length > 0
+    ? { shown: { ...shown, first }, searching, more: more === 'failed' ? more : 'idle' }
+    : { shown: { kind: 'failed', failure }, searching: false, more: 'idle' };
 }
 
 /** The rows of the first page, `page`, read with `asks`, which carry the number `first`, as the page's `settle` leaves them. */
@@ -204,7 +196,7 @@ class Reads<Item, Asks extends ListAsks> {
   /** Reads the first page as the list is drawn. */
   start(): void {
     this.drawn = true;
-    this.readFirst('bars');
+    this.again();
   }
 
   /** Holds nothing more of a read that ends, and ends the wait of the search, as the list stops being drawn. */
@@ -220,21 +212,24 @@ class Reads<Item, Asks extends ListAsks> {
     this.last += 1;
     this.hold({ searching: true });
     this.endPause();
-    this.pause = setTimeout(() => this.readFirst('searching'), SEARCH_WAIT);
+    this.pause = setTimeout(() => this.readFirst(), SEARCH_WAIT);
   };
 
   /** As {@link List.filter} says. */
   readonly filter = (chosen: Omit<Partial<Asks>, 'search'>): void => {
     this.asks = { ...this.asks, ...chosen };
     this.hold({ searching: true });
-    this.readFirst('searching');
+    this.readFirst();
   };
 
   /** As {@link List.again} says. */
-  readonly again = (): void => this.readFirst('bars');
+  readonly again = (): void => {
+    this.hold({ shown: { kind: 'bars' }, searching: false });
+    this.readFirst();
+  };
 
   /** As {@link List.follow} says. */
-  readonly follow = (): void => this.readFirst('shown');
+  readonly follow = (): void => this.readFirst();
 
   /** As {@link List.loadMore} says. */
   readonly loadMore = (): void => {
@@ -296,16 +291,13 @@ class Reads<Item, Asks extends ListAsks> {
 
   /**
    * Reads the first page with what the list is asked for, in the place of the read that the wait
-   * after a change of the search would send, showing as `shows` says while the read is under way.
+   * after a change of the search would send. The list shows what it holds while the read is under way.
    */
-  private readFirst(shows: Shows): void {
+  private readFirst(): void {
     this.endPause();
     this.last += 1;
     const first = this.last;
     const { asks } = this;
-    if (shows === 'bars') {
-      this.hold({ shown: { kind: 'bars' }, searching: false });
-    }
     this.read(asks, null).then(
       (page) => {
         if (this.takes(first)) {
@@ -314,12 +306,7 @@ class Reads<Item, Asks extends ListAsks> {
       },
       (failure: SendFailure) => {
         if (this.takes(first)) {
-          const { shown, more } = this.held;
-          this.hold({
-            shown: afterFailure(shows, shown, failure, first),
-            searching: false,
-            more: shows === 'shown' && more === 'failed' ? more : 'idle',
-          });
+          this.hold(afterFailure(this.held, failure, first));
         }
       },
     );

@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { failuresOfEachKind } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { FAILURES } from '../../tests/window/list';
 import {
   ADAM,
   choose,
@@ -17,6 +17,8 @@ import {
   membersDrawn,
   membersPage,
   membersRead,
+  namesAndRoles,
+  namesNow,
   namesShown,
   OLIVIA,
   readOf,
@@ -25,6 +27,7 @@ import {
   rowsShown,
   SECOND,
   searchFor,
+  sends,
   transferredTo,
   ZOE,
 } from '../../tests/window/members';
@@ -41,9 +44,6 @@ afterEach(() => {
   undrawAndRemoveStandInShell();
 });
 
-/** A failure of each kind of a read of one member, but the one that says that there is no such member. */
-const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
-
 /** The answer that says that the workspace holds no such member. */
 const NO_SUCH = { kind: 'refusal', status: 404, code: 'workspaces.member_not_found' } as const;
 
@@ -54,26 +54,15 @@ async function threeShown(...replies: Parameters<StandInShell['replies']>[1][]):
   return shell;
 }
 
-/** Sends `frame` to the page on `shell`, in `act`, and lets what it asks for come about. */
-async function sends(shell: StandInShell, frame: Frame): Promise<void> {
-  await act(() => shell.frame(frame));
-  await act(async () => undefined);
-}
-
-/** The names of the rows that the table shows now. */
-function names(): (string | null | undefined)[] {
-  return memberRows().map(
-    (row) => within(row).getByRole('rowheader').querySelector('.text-ink')?.textContent,
-  );
-}
-
 test('members_010_a_member_who_joins_is_read_and_their_row_comes_over_those_who_joined_before', async () => {
   const shell = await threeShown();
   shell.replies(MEMBER, memberRead(ZOE));
 
   await sends(shell, memberFrame('member.joined', ZOE));
 
-  await waitFor(() => expect(names()).toEqual(['Zoe Novak', 'Mia Member', 'Adam Admin', 'Olivia Owner']));
+  await waitFor(() =>
+    expect(namesNow()).toEqual(['Zoe Novak', 'Mia Member', 'Adam Admin', 'Olivia OwnerYou']),
+  );
   expect(shell.requestsOf(MEMBER)).toEqual([readOf(ZOE)]);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   expect(rowOf(ZOE)?.classList.contains('motion-row-in')).toBe(true);
@@ -86,11 +75,15 @@ test('members_010_a_row_comes_where_the_day_that_they_joined_places_it_and_not_u
   const shell = await threeShown();
   shell.replies(MEMBER, memberRead(between), memberRead(oldest));
   await sends(shell, memberFrame('member.joined', ZOE));
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Zoe Novak', 'Adam Admin', 'Olivia Owner']));
+  await waitFor(() =>
+    expect(namesNow()).toEqual(['Mia Member', 'Zoe Novak', 'Adam Admin', 'Olivia OwnerYou']),
+  );
 
   // The same person, who left and joined again.
   await sends(shell, memberFrame('member.joined', ZOE));
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner', 'Zoe Novak']));
+  await waitFor(() =>
+    expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou', 'Zoe Novak']),
+  );
   undrawAndRemoveStandInShell();
 
   const paged = await membersDrawn(membersPage(SECOND, MIA, ADAM), membersRead(OLIVIA, oldest));
@@ -98,9 +91,11 @@ test('members_010_a_row_comes_where_the_day_that_they_joined_places_it_and_not_u
   paged.replies(MEMBER, memberRead(oldest));
   await sends(paged, memberFrame('member.joined', ZOE));
   await settled();
-  expect(names()).toEqual(['Mia Member', 'Adam Admin']);
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner', 'Zoe Novak']));
+  await waitFor(() =>
+    expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou', 'Zoe Novak']),
+  );
 });
 
 test('members_010_where_the_filter_chose_a_role_a_member_who_joins_shows_only_with_that_role', async () => {
@@ -111,10 +106,10 @@ test('members_010_where_the_filter_chose_a_role_a_member_who_joins_shows_only_wi
 
   await sends(shell, memberFrame('member.joined', ZOE));
   await settled();
-  expect(names()).toEqual(['Adam Admin']);
+  expect(namesNow()).toEqual(['Adam Admin']);
   await sends(shell, memberFrame('member.joined', ZOE));
 
-  await waitFor(() => expect(names()).toEqual(['Zoe Novak', 'Adam Admin']));
+  await waitFor(() => expect(namesNow()).toEqual(['Zoe Novak', 'Adam Admin']));
 });
 
 test('members_010_where_the_read_of_a_member_who_joined_fails_the_list_stays_as_it_was', async () => {
@@ -125,7 +120,7 @@ test('members_010_where_the_read_of_a_member_who_joined_fails_the_list_stays_as_
     await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(index + 1));
     await settled();
 
-    expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner']);
+    expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   }
 });
 
@@ -137,13 +132,13 @@ test('members_011_the_row_of_a_member_who_left_or_was_removed_goes_once_it_has_f
   expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(true);
   expect(rowOf(MIA)?.classList.contains('motion-row-out')).toBe(false);
   moveClock(399);
-  expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   moveClock(1);
-  expect(names()).toEqual(['Mia Member', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou']);
   await sends(shell, memberFrame('member.removed', MIA));
   moveClock(400);
 
-  expect(names()).toEqual(['Olivia Owner']);
+  expect(namesNow()).toEqual(['Olivia OwnerYou']);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   expect(shell.requestsOf(MEMBER)).toEqual([]);
 });
@@ -154,7 +149,7 @@ test('members_011_while_the_system_reduces_motion_the_row_goes_at_once', async (
 
   await sends(shell, memberFrame('member.removed', ADAM));
 
-  expect(names()).toEqual(['Mia Member', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou']);
 });
 
 test('members_011_a_member_who_joins_again_while_their_row_goes_stays_with_the_new_row', async () => {
@@ -165,11 +160,11 @@ test('members_011_a_member_who_joins_again_while_their_row_goes_stays_with_the_n
   await sends(shell, memberFrame('member.left', ADAM));
   moveClock(100);
   await sends(shell, memberFrame('member.joined', ADAM));
-  expect(names()).toEqual(['Adam Admin', 'Mia Member', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Adam Admin', 'Mia Member', 'Olivia OwnerYou']);
   expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(false);
   moveClock(1_000);
 
-  expect(names()).toEqual(['Adam Admin', 'Mia Member', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Adam Admin', 'Mia Member', 'Olivia OwnerYou']);
   expect(rowOf(ADAM)?.className).not.toMatch(/motion-row/);
 });
 
@@ -178,7 +173,7 @@ test('members_012_a_row_shows_the_role_that_a_frame_gives_at_once_with_no_read',
 
   await sends(shell, roleChanged(MIA, 'admin'));
 
-  expect((await rowsShown(3)).map(([name, , role]) => [name, role])).toEqual([
+  expect(await namesAndRoles(3)).toEqual([
     ['Mia Member', 'Admin'],
     ['Adam Admin', 'Admin'],
     ['Olivia OwnerYou', 'Owner'],
@@ -226,7 +221,7 @@ test('members_012_where_the_filter_chose_a_role_a_member_who_comes_to_hold_it_is
 
   await sends(shell, roleChanged(MIA, 'admin'));
 
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Adam Admin']));
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']));
   expect(shell.requestsOf(MEMBER)).toEqual([readOf(MIA)]);
 });
 
@@ -235,7 +230,7 @@ test('members_012_a_role_of_a_member_whom_no_row_shows_changes_nothing_and_reads
 
   await sends(shell, roleChanged(ZOE, 'admin'));
 
-  expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   expect(shell.requestsOf(MEMBER)).toEqual([]);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
 });
@@ -250,7 +245,7 @@ test('members_013_a_member_whose_record_changed_is_read_again_and_their_row_show
 
   await sends(shell, memberFrame('member.updated', ADAM));
 
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Ada King', 'Olivia Owner']));
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Ada King', 'Olivia OwnerYou']));
   expect((await rowsShown(3))[1]?.slice(0, 3)).toEqual(['Ada King', 'ada@example.com', 'Member']);
   await waitFor(() => expect(pictureShownIn(memberRows()[1])).toMatch(/^blob:/));
   expect(screen.getByText('Ada King').classList.contains('motion-fade-in')).toBe(true);
@@ -277,13 +272,13 @@ test('members_013_where_there_is_no_such_member_their_row_goes_and_after_another
     await sends(shell, memberFrame('member.updated', ADAM));
     await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(index + 1));
     await settled();
-    expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner']);
+    expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   }
   shell.replies(MEMBER, NO_SUCH);
 
   await sends(shell, memberFrame('member.updated', ADAM));
 
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Olivia Owner']));
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou']));
 });
 
 test('members_013_frames_during_a_read_of_a_member_have_them_read_once_more_and_its_answer_is_dropped', async () => {
@@ -296,10 +291,10 @@ test('members_013_frames_during_a_read_of_a_member_have_them_read_once_more_and_
 
   await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Ada First' })));
   expect(shell.requestsOf(MEMBER)).toHaveLength(2);
-  expect(names()).toEqual(['Mia Member', 'Adam Admin', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Ada Second' })));
 
-  expect(names()).toEqual(['Mia Member', 'Ada Second', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Ada Second', 'Olivia OwnerYou']);
   expect(shell.requestsOf(MEMBER)).toHaveLength(2);
 });
 
@@ -315,7 +310,7 @@ test('members_013_what_a_frame_says_during_a_read_of_a_member_holds_over_its_ans
   await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Ada King' })));
   await act(async () => shell.answerWaiting(MEMBER, memberRead(MIA)));
 
-  expect((await rowsShown(2)).map(([name, , role]) => [name, role])).toEqual([
+  expect(await namesAndRoles(2)).toEqual([
     ['Ada King', 'Member'],
     ['Olivia OwnerYou', 'Owner'],
   ]);
@@ -327,10 +322,10 @@ test('members_014_where_a_search_holds_a_member_who_joins_or_changes_has_the_fir
   await namesShown(1);
 
   await sends(shell, memberFrame('member.joined', ZOE));
-  await waitFor(() => expect(names()).toEqual(['Zoe Novak', 'Adam Admin']));
+  await waitFor(() => expect(namesNow()).toEqual(['Zoe Novak', 'Adam Admin']));
   await sends(shell, memberFrame('member.updated', ZOE));
 
-  await waitFor(() => expect(names()).toEqual(['Adam Admin']));
+  await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
   expect(shell.requestsOf(MEMBERS).slice(1)).toEqual([
     membersAsked({ search: 'a' }),
     membersAsked({ search: 'a' }),
@@ -348,7 +343,7 @@ test('members_014_where_a_search_holds_a_member_who_comes_to_hold_the_role_of_th
 
   await sends(shell, roleChanged(MIA, 'admin'));
 
-  await waitFor(() => expect(names()).toEqual(['Mia Member', 'Adam Admin']));
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']));
   expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked({ search: 'a', role: 'admin' }));
   expect(shell.requestsOf(MEMBER)).toEqual([]);
 });
@@ -362,7 +357,7 @@ test('members_014_where_a_search_holds_a_row_that_shows_changes_its_role_and_goe
   await sends(shell, roleChanged(MIA, 'admin'));
   await sends(shell, memberFrame('member.left', ADAM));
 
-  expect((await rowsShown(1)).map(([name, , role]) => [name, role])).toEqual([['Mia Member', 'Admin']]);
+  expect(await namesAndRoles(1)).toEqual([['Mia Member', 'Admin']]);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
 });
 
@@ -375,7 +370,7 @@ test('members_014_a_member_whose_read_ends_once_a_search_holds_enters_no_row_tha
 
   await act(async () => shell.answerWaiting(MEMBER, memberRead(ZOE)));
 
-  expect(names()).toEqual(['Adam Admin']);
+  expect(namesNow()).toEqual(['Adam Admin']);
 });
 
 test('members_015_a_replay_that_was_cut_short_has_the_first_page_read_again_and_one_that_wasnt_reads_nothing', async () => {
@@ -385,7 +380,7 @@ test('members_015_a_replay_that_was_cut_short_has_the_first_page_read_again_and_
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   await sends(shell, opened(true));
 
-  await waitFor(() => expect(names()).toEqual(['Zoe Novak', 'Olivia Owner']));
+  await waitFor(() => expect(namesNow()).toEqual(['Zoe Novak', 'Olivia OwnerYou']));
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked(), membersAsked()]);
 });
 
@@ -412,5 +407,5 @@ test('members_017_a_frame_of_another_workspace_changes_nothing_and_one_of_the_op
     memberFrame('member.left', { user_id: ADAM.user_id.toUpperCase() }, ACME.id.toUpperCase()),
   );
 
-  expect(names()).toEqual(['Mia Member', 'Olivia Owner']);
+  expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou']);
 });

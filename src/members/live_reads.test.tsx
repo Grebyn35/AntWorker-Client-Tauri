@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
@@ -15,32 +15,25 @@ import {
   membersDrawn,
   membersPage,
   membersRead,
+  namesAndRoles,
+  namesNow,
   namesShown,
   OLIVIA,
   readOf,
   roleChanged,
-  rowsShown,
+  rowOf,
   SECOND,
+  sends,
   ZOE,
 } from '../../tests/window/members';
-import type { StandInShell } from '../../tests/window/shell';
+import { moveClock } from '../../tests/window/page';
+import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
-import type { Frame } from '../contract';
 
-afterEach(undrawAndRemoveStandInShell);
-
-/** Sends `frames` to the page on `shell`, in turn, in `act`, and lets what they ask for come about. */
-async function sends(shell: StandInShell, ...frames: Frame[]): Promise<void> {
-  for (const frame of frames) {
-    await act(() => shell.frame(frame));
-  }
-  await settled();
-}
-
-/** The name and the role of each row, once the table shows `count` rows. */
-async function namesAndRoles(count: number): Promise<(string | undefined)[][]> {
-  return (await rowsShown(count)).map(([name, , role]) => [name, role]);
-}
+afterEach(() => {
+  vi.useRealTimers();
+  undrawAndRemoveStandInShell();
+});
 
 test('members_016_what_the_frames_say_while_the_first_page_is_read_holds_over_its_answer', async () => {
   const shell = await membersDrawn({ kind: 'waits' });
@@ -94,6 +87,42 @@ test('members_016_an_answer_to_a_read_sent_after_a_frame_holds_over_what_the_fra
     ['Mia Member', 'Member'],
     ['Adam Admin', 'Admin'],
   ]);
+});
+
+test('members_016_a_role_that_a_frame_gives_leaves_the_rest_of_a_row_as_a_page_read_after_the_read_of_the_member_answered', async () => {
+  const queen = { ...ADAM, name: 'Ada Queen' };
+  const shell = await membersDrawn(membersRead(ADAM), membersRead(queen), { kind: 'waits' });
+  await namesShown(1);
+  shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }));
+  await sends(shell, memberFrame('member.updated', ADAM));
+  expect(await namesShown(1)).toEqual(['Ada King']);
+
+  // The name changed again since, by a frame that came while the stream was cut.
+  await sends(shell, opened(true));
+  expect(await namesShown(1)).toEqual(['Ada Queen']);
+  await sends(shell, roleChanged(ADAM, 'member'));
+  expect(await namesAndRoles(1)).toEqual([['Ada Queen', 'Member']]);
+
+  // The same where the frame comes while a page is read, whose answer holds the role before it.
+  await sends(shell, opened(true), roleChanged(ADAM, 'member'));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(queen)));
+  expect(await namesAndRoles(1)).toEqual([['Ada Queen', 'Member']]);
+  expect(shell.requestsOf(MEMBER)).toHaveLength(1);
+});
+
+test('members_016_a_member_whom_a_page_read_after_they_left_holds_stays_also_where_their_row_was_going', async () => {
+  const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(MIA, ADAM));
+  await namesShown(2);
+  vi.useFakeTimers();
+  await sends(shell, memberFrame('member.left', ADAM));
+  expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(true);
+
+  // Adam joined again before the page was read, by a frame that the page has yet to take.
+  await sends(shell, opened(true));
+  expect(rowOf(ADAM)?.className).not.toMatch(/motion-row/);
+  moveClock(400);
+
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
 });
 
 test('members_016_what_the_frames_say_while_a_next_page_is_read_holds_over_its_answer_and_the_rows_that_show', async () => {

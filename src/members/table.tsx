@@ -6,7 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { Avatar, Chip, formatDate, initialsOf, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
 import { usePicture } from '../shell';
-import type { Move } from './live';
+import { idOf, type Move } from './live';
 import { say } from './words';
 
 /** The words of each role. */
@@ -122,7 +122,7 @@ export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) 
           ref={user_id === added?.user_id ? addedRow : undefined}
           id={user_id}
           textValue={name}
-          className={rowOf(moves.get(user_id.toLowerCase()))}
+          className={rowOf(moves.get(idOf(user_id)))}
         >
           <Table.Cell className={CELL}>
             <span className="flex min-w-0 items-center gap-2.5">
@@ -131,7 +131,7 @@ export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) 
                 <span className="min-w-0 text-ink">
                   <Changing value={name} />
                 </span>
-                {user_id === you ? <Chip className="shrink-0">{say.you}</Chip> : null}
+                {idOf(user_id) === idOf(you) ? <Chip className="shrink-0">{say.you}</Chip> : null}
               </span>
             </span>
           </Table.Cell>

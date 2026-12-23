@@ -6,6 +6,7 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect } from 'vitest';
 import type { Frame, Member, Role } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
@@ -110,12 +111,10 @@ export function memberRows(): HTMLElement[] {
 }
 
 /**
- * The words of the cells of each row of the table of the members, in their order, once it shows
- * `count` rows, without the initials, which a screen reader doesn't hear.
+ * The words of the cells of each row that the table of the members shows now, in their order,
+ * without the initials, which a screen reader doesn't hear.
  */
-export async function rowsShown(count: number): Promise<string[][]> {
-  await screen.findByRole('grid', { name: 'Members' });
-  await waitFor(() => expect(memberRows()).toHaveLength(count));
+function rowsNow(): string[][] {
   return memberRows().map((row) =>
     [...within(row).getAllByRole('rowheader'), ...within(row).getAllByRole('gridcell')].map((cell) => {
       const heard = cell.cloneNode(true) as HTMLElement;
@@ -127,9 +126,22 @@ export async function rowsShown(count: number): Promise<string[][]> {
   );
 }
 
-/** The names that the rows show, in their order, once the table shows `count` rows, each with `You` after it where it stands there. */
+/** The words of the cells of each row, as {@link rowsNow} gives them, once the table shows `count` rows. */
+export async function rowsShown(count: number): Promise<string[][]> {
+  await screen.findByRole('grid', { name: 'Members' });
+  await waitFor(() => expect(memberRows()).toHaveLength(count));
+  return rowsNow();
+}
+
+/** The names that the rows show now, in their order, each with `You` after it where it stands there. */
+export function namesNow(): (string | undefined)[] {
+  return rowsNow().map(([name]) => name);
+}
+
+/** The names that the rows show, as {@link namesNow} gives them, once the table shows `count` rows. */
 export async function namesShown(count: number): Promise<(string | undefined)[]> {
-  return (await rowsShown(count)).map(([name]) => name);
+  await rowsShown(count);
+  return namesNow();
 }
 
 /** The search field of the page. */
@@ -210,6 +222,19 @@ export function transferredTo(owner: Member, before: Member, workspace: string =
     data: { workspace_id: workspace, owner_id: owner.user_id, previous_owner_id: before.user_id },
     trace_id: null,
   };
+}
+
+/** Sends `frames` to the page on `shell`, in turn, each in `act`, and lets what it asks for come about. */
+export async function sends(shell: StandInShell, ...frames: Frame[]): Promise<void> {
+  for (const frame of frames) {
+    await act(() => shell.frame(frame));
+    await act(async () => undefined);
+  }
+}
+
+/** The name and the role of each row, once the table shows `count` rows, in their order. */
+export async function namesAndRoles(count: number): Promise<(string | undefined)[][]> {
+  return (await rowsShown(count)).map(([name, , role]) => [name, role]);
 }
 
 /** The row of the table that shows `member`, by their name, or `undefined` where none does. */

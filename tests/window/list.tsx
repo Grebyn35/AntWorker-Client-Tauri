@@ -30,8 +30,8 @@ import { ACME, LIST, SIDE_PROJECT, workspacesPage, workspacesRead } from './work
 
 /**
  * A failure of each kind that ARCH-05 names, as `failuresOfEachKind` gives them, of a read of the
- * person's workspaces or of a workspace by its ID, for each of which the copy documents the refusal
- * `request.second_factor_setup_required` that an area answers.
+ * person's workspaces, of a workspace by its ID, of its members or of one of them, for each of which
+ * the copy documents the refusal `request.second_factor_setup_required` that an area answers.
  */
 export const FAILURES = failuresOfEachKind('request.second_factor_setup_required');
 

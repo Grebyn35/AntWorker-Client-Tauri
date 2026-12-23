@@ -66,6 +66,12 @@ test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answ
   await expectAccessible(screen.getByRole('main'));
 });
 
+test('members_017_you_stands_beside_the_persons_name_whatever_the_case_of_the_letters_of_their_id', async () => {
+  await membersDrawn(membersRead(ADAM, { ...OLIVIA, user_id: OLIVIA.user_id.toUpperCase() }));
+
+  expect(await namesShown(2)).toEqual(['Adam Admin', 'Olivia OwnerYou']);
+});
+
 test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_their_initials_until_then', async () => {
   const shell = await membersDrawn({ kind: 'waits' });
   let give: (bytes: unknown) => void = () => undefined;
