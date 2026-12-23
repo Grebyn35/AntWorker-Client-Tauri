@@ -267,6 +267,30 @@ impl Driver {
         ));
     }
 
+    /// Waits until `holds`, an expression of JavaScript, is `true` in the window's page, also once
+    /// the page has drawn a frame since, and gives the words of the element that has focus then, and
+    /// whether it says that it takes no press, as `[words, aria-disabled]`. The page reads it all at
+    /// once, so that a time that the page counts, such as a wait of 6 seconds, ends in no part of it.
+    ///
+    /// # Panics
+    ///
+    /// Panics where it isn't within the bound, and where the expression throws.
+    #[must_use]
+    pub fn focused_once(&self, holds: &str) -> Value {
+        let script = format!(
+            "const holds = () => ({holds}) === true;
+             const read = () => {{
+               const focused = document.activeElement;
+               done(holds() ? [focused.textContent, focused.ariaDisabled] : null);
+             }};
+             if (holds()) requestAnimationFrame(() => requestAnimationFrame(read)); else done(null);",
+        );
+        wait_for(holds, || {
+            let read = self.run_until_done(&script);
+            (!read.is_null()).then_some(read)
+        })
+    }
+
     /// Sends the shell `command` with `input`, a value of JavaScript, from the window's page, as
     /// the window's code would, and gives `["ok", answer]`, or `["refused", what came back]`.
     ///

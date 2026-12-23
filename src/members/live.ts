@@ -57,7 +57,7 @@ const NOTHING: Held = { gone: 0, role: null, read: null, page: 0 };
 /**
  * A page that the rows are of: the number at which its read was sent, and the time in milliseconds
  * at which the last member that it held had joined, down to which the list holds each member who
- * joined, or `-Infinity` for the last page, under which there is none.
+ * joined, `Infinity` where it held none, or `-Infinity` for the last page, under which there is none.
  */
 interface PageRead {
   readonly at: number;
@@ -168,9 +168,7 @@ export class Live {
       });
       const settle = (rows: readonly Member[]): readonly Member[] => {
         if (cursor === null) {
-          // The rows of a first page take the place of every row, so none moves on.
           this.pages = [];
-          this.stillAll();
         }
         return this.settled(rows, body, asks, at);
       };
@@ -229,8 +227,8 @@ export class Live {
   /**
    * The rows once `page`, which was asked for with `asks` by the read numbered `at`, came under
    * `rows`, one row of each member: each member that the page holds, as {@link latest} says, and
-   * each one whom a read that was sent after the page's answered, where the list holds them. A row
-   * that is going stays until it has gone, but where the page holds the member again.
+   * each one whom a read answered that is newer than the page that would hold them ({@link enters}).
+   * A row that is going stays until it has gone, but where the page holds the member again.
    */
   private settled(
     rows: readonly Member[],
@@ -239,7 +237,7 @@ export class Live {
     at: number,
   ): readonly Member[] {
     const last = items.at(-1);
-    const end = last === undefined ? (this.pages.at(-1)?.end ?? Infinity) : Date.parse(last.joined_at);
+    const end = last === undefined ? Infinity : Date.parse(last.joined_at);
     this.pages = [...this.pages, { at, end: next_cursor === null ? -Infinity : end }];
     let all = rows;
     for (const item of items) {
@@ -254,7 +252,7 @@ export class Live {
     }
     for (const held of this.held.values()) {
       const answered = latest(held, null);
-      if (answered !== null && answered.at > at && this.enters(answered, asks)) {
+      if (answered !== null && this.enters(answered, asks)) {
         all = withMember(all, answered.member);
       }
     }
@@ -262,8 +260,8 @@ export class Live {
   }
 
   /**
-   * Whether a list that was asked for with `asks` comes to hold the member that `answered` holds and
-   * whom no row shows: not while it holds a search, since the API alone says whom that finds
+   * Whether a list that was asked for with `asks` holds the member that a read of them answered, as
+   * `answered` says, whether a row shows them or not: not while it holds a search, since the API alone says whom that finds
    * (UI-13), not where their role isn't the filter's, and only where the page that would hold them,
    * by when they joined, was asked for before the read of them. A member who joined before the end
    * of the last page is given by the read of the next.
@@ -415,13 +413,6 @@ export class Live {
       clearTimeout(moving.wait);
       this.moves.delete(id);
       this.drawMoves();
-    }
-  }
-
-  /** Ends the move of each row that moves. */
-  private stillAll(): void {
-    for (const id of [...this.moves.keys()]) {
-      this.still(id);
     }
   }
 

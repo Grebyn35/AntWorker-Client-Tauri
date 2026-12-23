@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { typeInWhileTheSearchWaits } from '../../tests/window/list';
 import {
   ADAM,
@@ -99,6 +99,20 @@ test('members_014_a_frame_that_comes_before_the_search_was_read_has_the_first_pa
   await waitFor(() => expect(namesNow()).toEqual(['Zoe Novak']));
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked(), membersAsked({ search: 'z' })]);
   expect(shell.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('members_014_a_member_who_is_read_once_more_while_a_search_holds_enters_no_row_that_the_search_didnt_find', async () => {
+  const shell = await membersOfThree(membersRead(ADAM));
+  shell.replies(MEMBER, { kind: 'waits' }, memberRead(ZOE));
+  await sends(shell, memberFrame('member.joined', ZOE), memberFrame('member.updated', ZOE));
+  await searchFor('ada');
+  await namesShown(1);
+
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ZOE)));
+  await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(2));
+  await settled();
+
+  expect(namesNow()).toEqual(['Adam Admin']);
 });
 
 test('members_014_a_member_whose_read_ends_once_a_search_holds_enters_no_row_that_the_search_didnt_find', async () => {

@@ -75,6 +75,13 @@ test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answ
   await expectAccessible(screen.getByRole('main'));
 });
 
+test('members_002_members_who_joined_at_the_same_time_show_in_the_answers_order', async () => {
+  const together = { joined_at: MIA.joined_at };
+  await membersDrawn(membersRead(MIA, { ...ADAM, ...together }, { ...OLIVIA, ...together }));
+
+  expect(await namesShown(3)).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
+});
+
 test('members_017_you_stands_beside_the_persons_name_whatever_the_case_of_the_letters_of_their_id', async () => {
   await membersDrawn(membersRead(ADAM, { ...OLIVIA, user_id: OLIVIA.user_id.toUpperCase() }));
 

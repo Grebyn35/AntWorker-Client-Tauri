@@ -1,0 +1,160 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import { act } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  ADAM,
+  choose,
+  MEMBER,
+  MEMBERS,
+  MIA,
+  memberRead,
+  membersOf,
+  membersOfThree,
+  membersPage,
+  membersRead,
+  namesAndRoles,
+  namesNow,
+  namesShown,
+  OLIVIA,
+  readOf,
+  roleChanged,
+  rowOf,
+  rowsShown,
+  SECOND,
+  sends,
+  transferredTo,
+  ZOE,
+} from '../../tests/window/members';
+import { reduceMotion } from '../../tests/window/system';
+import type { Member } from '../contract';
+
+afterEach(undrawAndRemoveStandInShell);
+
+test('members_012_a_row_shows_the_role_that_a_frame_gives_at_once_with_no_read', async () => {
+  const shell = await membersOfThree();
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  expect(await namesAndRoles(3)).toEqual([
+    ['Mia Member', 'Admin'],
+    ['Adam Admin', 'Admin'],
+    ['Olivia OwnerYou', 'Owner'],
+  ]);
+  expect(
+    within(rowOf(MIA) as HTMLElement)
+      .getByText('Admin')
+      .classList.contains('motion-fade-in'),
+  ).toBe(true);
+  expect(
+    within(rowOf(ADAM) as HTMLElement)
+      .getByText('Admin')
+      .classList.contains('motion-fade-in'),
+  ).toBe(false);
+  expect(rowOf(MIA)?.className).not.toMatch(/motion-row/);
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
+});
+
+test('members_012_a_transfer_shows_the_new_owner_and_the_one_before_as_an_admin', async () => {
+  const shell = await membersOfThree();
+
+  await sends(shell, transferredTo(ADAM, OLIVIA));
+
+  expect((await rowsShown(3)).map(([, , role]) => role)).toEqual(['Member', 'Owner', 'Admin']);
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('members_012_where_the_filter_chose_a_role_the_row_of_a_member_who_holds_it_no_more_goes', async () => {
+  const shell = await membersOfThree(membersRead(MIA));
+  await choose('Member');
+  await namesShown(1);
+  reduceMotion();
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  expect(await screen.findByText('Nothing matches this filter')).toBeDefined();
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
+});
+
+test('members_012_where_the_filter_chose_a_role_a_member_who_comes_to_hold_it_is_read_and_their_row_comes', async () => {
+  const shell = await membersOfThree(membersRead(ADAM));
+  await choose('Admin');
+  await namesShown(1);
+  shell.replies(MEMBER, memberRead(MIA, { role: 'admin' }));
+
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(MIA)]);
+});
+
+test('members_012_where_the_filter_chose_a_role_the_row_of_the_last_member_goes_and_comes_back_with_their_role', async () => {
+  const mia: Member = { ...MIA, role: 'admin' };
+  const shell = await membersOf([mia, ADAM], membersPage(SECOND, mia, ADAM));
+  await choose('Admin');
+  await screen.findByRole('button', { name: 'Load more' });
+  reduceMotion();
+  shell.replies(MEMBER, { kind: 'waits' }, { kind: 'waits' });
+
+  await sends(shell, roleChanged(ADAM, 'member'));
+  expect(namesNow()).toEqual(['Mia Member']);
+  await sends(shell, roleChanged(ADAM, 'admin'));
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
+
+  // Once more, where what was read of him before says nothing until he is read again.
+  await sends(shell, roleChanged(ADAM, 'member'), roleChanged(ADAM, 'admin'));
+  expect(namesNow()).toEqual(['Mia Member']);
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Ada King' })));
+  expect(namesNow()).toEqual(['Mia Member', 'Ada King']);
+});
+
+test('members_012_where_the_filter_chose_a_role_a_member_who_is_given_it_and_whom_a_row_shows_is_not_read', async () => {
+  const shell = await membersOfThree(membersRead(ADAM));
+  await choose('Admin');
+  await namesShown(1);
+
+  await sends(shell, roleChanged(ADAM, 'admin'));
+
+  expect(namesNow()).toEqual(['Adam Admin']);
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('members_012_where_the_filter_chose_owner_a_transfer_has_the_row_of_the_one_before_go_and_the_new_owners_come', async () => {
+  const shell = await membersOfThree(membersRead(OLIVIA));
+  await choose('Owner');
+  await namesShown(1);
+  reduceMotion();
+  shell.replies(MEMBER, memberRead(ADAM, { role: 'owner' }));
+
+  await sends(shell, transferredTo(ADAM, OLIVIA));
+
+  await waitFor(() => expect(namesNow()).toEqual(['Adam Admin']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ADAM)]);
+});
+
+test('members_012_where_the_filter_chose_admin_a_transfer_has_the_new_owners_row_go_and_that_of_the_one_before_come', async () => {
+  const shell = await membersOfThree(membersRead(ADAM));
+  await choose('Admin');
+  await namesShown(1);
+  reduceMotion();
+  shell.replies(MEMBER, memberRead(OLIVIA, { role: 'admin' }));
+
+  await sends(shell, transferredTo(ADAM, OLIVIA));
+
+  await waitFor(() => expect(namesNow()).toEqual(['Olivia OwnerYou']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(OLIVIA)]);
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
+});
+
+test('members_012_a_role_of_a_member_whom_no_row_shows_changes_nothing_and_reads_nothing', async () => {
+  const shell = await membersOfThree();
+
+  await sends(shell, roleChanged(ZOE, 'admin'));
+
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
+});
