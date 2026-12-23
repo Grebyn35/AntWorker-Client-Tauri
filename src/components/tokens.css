@@ -1,5 +1,6 @@
 /* The tokens of the kit: the light theme, which the page takes unless an element says otherwise,
-   the dark theme, which `data-theme="dark"` on an element gives what it holds, the values that
+   the dark theme, which `data-theme="dark"` on an element gives what it holds, each with the
+   `color-scheme` by which the webview draws what it draws itself, such as a scrollbar, the values that
    both themes share, and the classes of the type sizes (ADR-0014). The values are the kit's, but
    where words would stand at less than 4.5:1, or the edge that shows a control at less than 3:1
    (ADR-0030): `ink-3` takes the value of `ink-2`, the light theme's `accent`, `accent-ink`,
@@ -9,6 +10,7 @@
    edge, since `css/changes.css` reads them while the system asks for more contrast. */
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --page: oklch(0.985 0.001 286.376);
   --canvas: oklch(0.961 0.002 247.84);
   --surface: oklch(1 0 0);
@@ -67,6 +69,7 @@
   --shadow-inset-field: inset 0 1px 2px oklch(0 0 0 / 0.12);
 }
 [data-theme="dark"] {
+  color-scheme: dark;
   --page: oklch(0.209 0.004 264.477);
   --canvas: oklch(0.231 0.004 264.487);
   --surface: oklch(0.26 0.006 271.191);

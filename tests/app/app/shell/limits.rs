@@ -1,7 +1,7 @@
 //! The window's limits, tried from inside the window's page through a driver, on Linux
 //! (ADR-0021).
 
-use app_support::{App, Driver};
+use app_support::{App, Driver, SignIn, challenge};
 use serde_json::json;
 use test_support::UpdatePlace;
 
@@ -42,6 +42,20 @@ fn shell_002_no_text_is_run_as_code() {
     assert_eq!(ran[0], json!(false));
     assert_eq!(ran[1], json!(false));
     assert_eq!(ran[2], json!(false));
+}
+
+#[test]
+fn sec_03_the_window_writes_no_style_element_which_the_policy_would_refuse() {
+    let window = SignIn::shown(challenge());
+
+    // What a library writes for its parts: React Aria's, which take a press, as Sign in's button
+    // does, and input-otp's code boxes.
+    window.type_a_code();
+
+    let written = window
+        .driver
+        .run("return [...document.querySelectorAll('style')].map((style) => style.id)");
+    assert_eq!(written, json!([]));
 }
 
 #[test]

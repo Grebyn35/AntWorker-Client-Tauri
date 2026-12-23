@@ -6,6 +6,10 @@
     <title>%PRODUCT_NAME%</title>
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/src/components/start.css" />
+    <!-- Where the page holds an element of its ID, React Aria writes no style element into it, nor does
+    input-otp, which the content policy would refuse (SEC-03). The window's stylesheet holds their rules. -->
+    <template id="react-aria-pressable-style"></template>
+    <template id="input-otp-style"></template>
   </head>
   <body>
     <div id="app">

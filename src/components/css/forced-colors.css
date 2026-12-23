@@ -18,6 +18,10 @@
   :is(.button, .tabs__list-container__scroll-prev, .tabs__list-container__scroll-next) {
     border: 1px solid ButtonBorder;
   }
+  /* The field of a code, which lies over its boxes, keeps its words transparent: the boxes draw them. */
+  [data-input-otp] {
+    forced-color-adjust: none;
+  }
   :is(.popover, .dropdown__popover, .modal__dialog, .alert-dialog__dialog, .toast) {
     border: 1px solid CanvasText;
   }

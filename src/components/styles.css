@@ -159,6 +159,16 @@
     text-underline-position: from-font;
     text-decoration-skip-ink: auto;
   }
+  /* The button that WebView2 adds to the field of a password, beside the one that the screen gives
+     it (SIGN_IN-002). */
+  input::-ms-reveal {
+    display: none;
+  }
+  /* The rule that React Aria would write into a style element of its own, for each part that takes
+     a press (ADR-0067): a double tap on it zooms nothing. */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   label:has(input),

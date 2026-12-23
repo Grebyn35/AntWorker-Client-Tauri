@@ -3,6 +3,22 @@
    look (ADR-0028), but for the blink of the caret, which the kit's stylesheet gives it and which
    this file leaves out, since nothing repeats but the spinner (UI-09). */
 @layer components.parts {
+  /* The rules that input-otp (1.5.0, MIT) would write into a style element of its own (ADR-0067),
+     but those for iOS and for the badge of a password manager's extension: the field that holds
+     the code lies over the boxes, and shows no selection of its own, and nothing of what the
+     webview fills in. */
+  [data-input-otp]::selection {
+    color: transparent;
+    background: transparent;
+  }
+  [data-input-otp]:autofill {
+    /* biome-ignore lint/complexity/noImportantStyles: input-otp gives the field `opacity: 1` in its style. */
+    opacity: 0 !important;
+  }
+  [data-input-otp]:-webkit-autofill {
+    /* biome-ignore lint/complexity/noImportantStyles: input-otp gives the field `opacity: 1` in its style. */
+    opacity: 0 !important;
+  }
   .input-otp {
     position: relative;
     display: flex;

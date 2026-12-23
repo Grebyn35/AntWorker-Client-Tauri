@@ -1,6 +1,6 @@
 //! What the app tests share (TEST-07): the built app and where it keeps its log, the app as
-//! `just dev` runs it, the driver that reads and presses in its window, and the display that it
-//! opens the window on.
+//! `just dev` runs it, the driver that reads and presses in its window, Sign in in that window, and
+//! the display that it opens the window on.
 
 mod app;
 mod dev;
@@ -9,9 +9,11 @@ mod driver;
 mod http;
 mod installed;
 mod press;
+mod sign_in;
 
 pub use app::{App, Running, api_port, identifier, product_name, updates_port, wait_for};
 pub use dev::{Dev, dev_server_port};
 pub use driver::{Driver, Key};
 pub use installed::{Builds, Installed, Release, end_all};
 pub use press::Pressing;
+pub use sign_in::{SignIn, challenge};

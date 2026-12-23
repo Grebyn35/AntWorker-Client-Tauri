@@ -3,6 +3,8 @@
 
 #[cfg(target_os = "linux")]
 mod components;
+#[cfg(target_os = "linux")]
+mod navigation;
 mod shell;
 #[cfg(target_os = "linux")]
 mod startup;

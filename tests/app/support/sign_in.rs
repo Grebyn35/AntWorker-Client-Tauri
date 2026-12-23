@@ -1,0 +1,87 @@
+//! Sign in, in the window of an app that a driver drives, over a stand-in for its API.
+
+use serde_json::json;
+use test_support::{Reply, StandInApi};
+
+use crate::app::{App, api_port, wait_for};
+use crate::driver::{Driver, Key};
+
+/// An app whose window shows Sign in, with a driver on it, and the stand-in for its API. The app and
+/// the driver end when this is dropped.
+pub struct SignIn {
+    /// The driver on the window.
+    pub driver: Driver,
+    _app: App,
+    _api: StandInApi,
+}
+
+impl SignIn {
+    /// Starts the build of the tests, whose API answers each sign-in with `answer`, and waits until
+    /// the window shows Sign in, whose first field has focus.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the window doesn't show it within the bound, and as [`Driver::start`] does.
+    #[must_use]
+    pub fn shown(answer: Reply) -> Self {
+        let api = StandInApi::start_on(api_port());
+        let capabilities = json!({ "features": { "email": true }, "sign_in_providers": [], "terms_of_service": null });
+        api.reply("GET /v1/capabilities", Reply::json(200, &capabilities));
+        api.reply("POST /v1/sessions", answer);
+        let app = App::built();
+        let driver = Driver::start(&app);
+        wait_for("the window shows Sign in", || {
+            (driver.run("return document.activeElement.name") == json!("email")).then_some(())
+        });
+        Self {
+            driver,
+            _app: app,
+            _api: api,
+        }
+    }
+
+    /// Types an email address and a password, and walks on to the button `Sign in`, as a person
+    /// would on the keyboard, and presses it by Enter.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses a key.
+    pub fn sign_in(&self) {
+        self.driver.type_keys("owner@example.com");
+        self.driver.press(Key::Tab);
+        self.driver.type_keys("correct horse");
+        // `Show password` stands between the field and `Sign in`.
+        self.driver.press(Key::Tab);
+        self.driver.press(Key::Tab);
+        self.driver.press(Key::Enter);
+    }
+
+    /// Signs in, where the API's answer asks for the code of an authenticator app, and types one of
+    /// six digits into the code boxes, which have focus once they show.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the window doesn't show the boxes, or what was typed, within the bound.
+    pub fn type_a_code(&self) {
+        self.sign_in();
+        self.wait_for_code("");
+        self.driver.type_keys("123456");
+        self.wait_for_code("123456");
+    }
+
+    /// Waits until the field of the code has focus and holds `code`.
+    fn wait_for_code(&self, code: &str) {
+        let read = "const field = document.activeElement;
+            return field.autocomplete === 'one-time-code' ? field.value : null;";
+        wait_for(&format!("the field of the code holds {code:?}"), || {
+            (self.driver.run(read) == json!(code)).then_some(())
+        });
+    }
+}
+
+/// The API's answer to a sign-in of an account that has an authenticator app.
+#[must_use]
+pub fn challenge() -> Reply {
+    let challenge = json!({ "challenge": "a-challenge", "expires_at": "2026-12-23T10:00:00Z" });
+    Reply::json(200, &challenge)
+}

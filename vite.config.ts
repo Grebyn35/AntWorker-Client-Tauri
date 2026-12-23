@@ -362,6 +362,52 @@ function ownFilesOnly(): Plugin {
   };
 }
 
+/**
+ * The modules of the window's bundle that may hold code which writes a style element, by their paths
+ * from the repository's folder, each of which writes none in the window's page: React's, which draws
+ * the one that a component gives, as none of the window's does, React Aria's and input-otp's, where
+ * the page holds an element of the ID that `index.html` gives, and React Aria's for iOS.
+ */
+const STYLE_WRITERS: ReadonlySet<string> = new Set([
+  'node_modules/react-dom/cjs/react-dom-client.production.js',
+  'node_modules/react-aria/dist/private/interactions/usePress.mjs',
+  'node_modules/input-otp/dist/index.mjs',
+  'node_modules/react-aria/dist/private/overlays/usePreventScroll.mjs',
+]);
+
+/**
+ * A call that makes a style element, or that draws one in React: `createElement`, `jsx`, `jsxs` or
+ * `jsxDEV`, then `(`, with a `)` before it or none, and `style`, in any case, between quotes of one
+ * kind, with whitespace between them or none.
+ */
+const MAKES_STYLE = /\b(?:createElement|jsxs?|jsxDEV)\s*\)?\s*\(\s*(["'`])style\1/i;
+
+/**
+ * Fails the window's build where a module of its bundle that `STYLE_WRITERS` doesn't name holds a
+ * match of `MAKES_STYLE`: the installed app's content policy refuses a style element that code
+ * writes into the page (SEC-03), and the development server's lets it in, so its rules would show
+ * in the app that `just dev` runs alone (ADR-0067).
+ */
+function noWrittenStyles(): Plugin {
+  return {
+    name: 'no-written-styles',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const here = normalizePath(process.cwd());
+      const writers = Object.values(bundle)
+        .flatMap((output) => (output.type === 'chunk' ? Object.entries(output.modules) : []))
+        .filter(([, module]) => MAKES_STYLE.test(module.code ?? ''))
+        .map(([id]) => (id.startsWith(`${here}/`) ? id.slice(here.length + 1) : id))
+        .filter((id) => !STYLE_WRITERS.has(id));
+      if (writers.length > 0) {
+        this.error(
+          `the window's bundle holds modules that write a style element, which the content policy refuses (SEC-03): ${writers.join(', ')}`,
+        );
+      }
+    },
+  };
+}
+
 /** Puts the product's name where the window's page names it. */
 function pageTitle(): Plugin {
   return {
@@ -371,7 +417,15 @@ function pageTitle(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), kitIcons(), heroUiNames(), pageTitle(), noticedCodeOnly(), ownFilesOnly()],
+  plugins: [
+    tailwindcss(),
+    kitIcons(),
+    heroUiNames(),
+    pageTitle(),
+    noticedCodeOnly(),
+    ownFilesOnly(),
+    noWrittenStyles(),
+  ],
   // The Tauri command line reads the build's own output, so Vite leaves the terminal as it is.
   clearScreen: false,
   server: {
