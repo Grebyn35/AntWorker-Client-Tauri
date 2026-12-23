@@ -26,6 +26,7 @@ import {
   ActionLabel,
   definedOnly,
   FooterContext,
+  firstLetterOf,
   iconOf,
   Line,
   type SidebarButtonProps,
@@ -157,7 +158,7 @@ function WorkspaceLabel({
   chevron = true,
   nameId,
 }: SidebarWorkspaceLabelProps & { readonly nameId?: string }) {
-  const mark = monogram ?? name.trim().charAt(0).toUpperCase();
+  const mark = monogram ?? firstLetterOf(name);
   return (
     <>
       <span className="sidebar__tile" aria-hidden={true} data-placeholder={placeholder ? 'true' : undefined}>

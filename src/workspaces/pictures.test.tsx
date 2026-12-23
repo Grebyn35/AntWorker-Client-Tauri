@@ -70,15 +70,21 @@ test('workspaces_022_the_controls_tile_shows_the_first_letter_in_capitals_while_
   expect(plain.inputsOf('picture')).toEqual([]);
 });
 
-test('workspaces_022_the_controls_tile_and_a_rows_tile_show_the_first_letter_of_a_name_that_starts_with_spaces', async () => {
+test('workspaces_022_the_controls_tile_and_a_rows_tile_show_the_first_letter_of_a_name_that_starts_with_spaces_or_with_an_emoji', async () => {
   // The copy of the contract's `WorkspaceName` is any text of 1 to 255 characters.
-  const spaced: WorkspaceItem = { ...SIDE_PROJECT, name: '  side project' };
-  await drawControl(shellReplying(workspacesRead(ACME, spaced)), spaced);
+  for (const [name, read, letter] of [
+    ['  side project', 'side project', 'S'],
+    ['👩\u200d🚀 crew', '👩\u200d🚀 crew', '👩\u200d🚀'],
+  ] as const) {
+    const named: WorkspaceItem = { ...SIDE_PROJECT, name };
+    await drawControl(shellReplying(workspacesRead(ACME, named)), named);
 
-  expect(controlTile('side project')?.textContent).toBe('S');
-  const switcher = await openSwitcher(control('side project'));
-  await waitFor(() => expect(within(switcher).getAllByRole('option')).toHaveLength(2));
-  expect(rowTiles(switcher).map((tile) => tile?.textContent)).toEqual(['A', 'S']);
+    expect(controlTile(read)?.textContent).toBe(letter);
+    const switcher = await openSwitcher(control(read));
+    await waitFor(() => expect(within(switcher).getAllByRole('option')).toHaveLength(2));
+    expect(rowTiles(switcher).map((tile) => tile?.textContent)).toEqual(['A', letter]);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspaces_022_the_controls_tile_shows_the_first_letter_where_the_window_couldnt_draw_the_picture', async () => {

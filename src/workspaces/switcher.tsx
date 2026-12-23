@@ -4,7 +4,7 @@
 // WORKSPACES-019).
 
 import { useCallback, useRef, useState } from 'react';
-import { EmptyState, Header, ListBox, SearchField, Skeleton } from '../components';
+import { EmptyState, firstLetterOf, Header, ListBox, SearchField, Skeleton } from '../components';
 import type { Frame, WorkspaceItem } from '../contract';
 import {
   FailureNote,
@@ -77,7 +77,7 @@ function Tile({ name, picture_url }: { readonly name: string; readonly picture_u
   const shown = usePicture(picture_url);
   return (
     <span aria-hidden={true} className="sidebar__tile size-6">
-      {shown === undefined ? name.trim().charAt(0).toUpperCase() : <img src={shown} alt="" />}
+      {shown === undefined ? firstLetterOf(name) : <img src={shown} alt="" />}
     </span>
   );
 }

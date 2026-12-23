@@ -137,7 +137,7 @@ export { QrCode } from './qr-code';
 export { SearchField } from './search-field';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
 export { Sidebar } from './sidebar';
-export { initialsOf } from './sidebar-parts';
+export { firstLetterOf, initialsOf } from './sidebar-parts';
 export { Spinner, type SpinnerProps } from './spinner';
 export { StatusPill } from './status-pill';
 export { Switch, type SwitchProps } from './switch';

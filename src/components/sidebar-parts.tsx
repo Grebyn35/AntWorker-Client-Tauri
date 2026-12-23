@@ -73,15 +73,21 @@ export function definedOnly<T extends object>(values: T): Defined<T> {
 /** The properties of `T`, each optional, and none `undefined` where it is given. */
 type Defined<T> = { [Key in keyof T]?: Exclude<T[Key], undefined> };
 
-/** The initials of `name`, a person's: the first letters of its first two words, in capitals. */
+/** What splits a text into characters as a person reads them, each of one code unit or of several. */
+const CHARACTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * The first letter of `text` after any whitespace, in capitals, as a person reads it: a letter with
+ * the marks on it, or an emoji, whole (COMPONENTS-038). Empty where `text` holds no such letter.
+ */
+export function firstLetterOf(text: string): string {
+  const [first] = CHARACTERS.segment(text.trim());
+  return first?.segment.toUpperCase() ?? '';
+}
+
+/** The initials of `name`, a person's: the first letters of its first two words ({@link firstLetterOf}). */
 export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join('')
-    .toUpperCase();
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(firstLetterOf).join('');
 }
 
 /** What the account's control shows: the person's avatar, their name, and three dots. */

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
-import { draw } from '../../tests/window/draw';
+import { draw, undraw } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { type Held, workspaceSidebar } from '../../tests/window/sidebar';
 import { Button, Icons, initialsOf, Sidebar } from './index';
@@ -202,6 +202,32 @@ test('components_038_the_workspace_s_tile_shows_the_first_letter_of_its_name_and
   expect(screen.getByRole('button', { name: 'Acme Labs' }).textContent).toBe('A acme labs');
   expect(screen.getByRole('button', { name: 'Ada King Lovelace' }).textContent).toBe('AK ada  king lovelace');
   expect(initialsOf(' ada  king lovelace')).toBe('AK');
+});
+
+test('components_038_a_letter_with_a_mark_an_emoji_and_a_letter_of_two_code_units_show_whole', () => {
+  for (const [name, tile, initials] of [
+    // An e and a combining acute accent, an astronaut of three code points, a flag of two, and a
+    // small letter of Deseret, of two UTF-16 units, whose capital is of two as well.
+    ['e\u0301cole 1', 'E\u0301', 'E\u03011'],
+    ['👩\u200d🚀 crew', '👩\u200d🚀', '👩\u200d🚀C'],
+    ['team 🇸🇪', 'T', 'T🇸🇪'],
+    ['𐐨 one', '𐐀', '𐐀O'],
+  ] as const) {
+    draw(
+      <Sidebar>
+        <Sidebar.Header>
+          <Sidebar.Workspace name={name} aria-label="The workspace" />
+        </Sidebar.Header>
+        <Sidebar.Footer>
+          <Sidebar.Account key="account" name={name} aria-label="The account" />
+        </Sidebar.Footer>
+      </Sidebar>,
+    );
+
+    expect(screen.getByRole('button', { name: 'The workspace' }).textContent).toBe(`${tile}${name}`);
+    expect(screen.getByRole('button', { name: 'The account' }).textContent).toBe(`${initials}${name}`);
+    undraw();
+  }
 });
 
 test('components_038_the_workspace_s_tile_and_the_account_s_avatar_show_the_letters_that_a_screen_gives_them', () => {
