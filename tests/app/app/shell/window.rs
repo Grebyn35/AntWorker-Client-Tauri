@@ -1,4 +1,5 @@
-//! The window, read through a driver, on Linux (ADR-0021).
+//! The window, read through a driver, on Linux, whose tests bring a display that holds it whole
+//! (ADR-0068).
 
 use app_support::{App, Driver, product_name};
 use serde_json::json;

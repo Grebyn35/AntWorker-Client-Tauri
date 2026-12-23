@@ -1,5 +1,5 @@
 //! The focus of a button that waits, in the app's own webview, read through a driver, on Linux
-//! (ADR-0021): the page of a window test leaves focus on an element that turned disabled, also once
+//! and on Windows (ADR-0068): the page of a window test leaves focus on an element that turned disabled, also once
 //! it is disabled no more, and a webview's page doesn't.
 
 use app_support::{Driver, SignIn, wait_for};

@@ -95,8 +95,15 @@ device-test: bound-build
 
 # Builds the app as the app tests run it, and runs them, one at a time.
 [group('develop')]
+[unix]
 app-test: build-for-tests
     cargo test --locked --package app-tests --test app -- --test-threads=1
+
+# Builds the app as the app tests run it, and runs them, one at a time.
+[group('develop')]
+[windows]
+app-test: build-for-tests
+    powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File tools/windows/app-test.ps1
 
 # Builds the app as the app tests run it: with its window, as no installer, with the tests' settings.
 [private]

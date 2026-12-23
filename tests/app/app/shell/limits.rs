@@ -1,5 +1,5 @@
 //! The window's limits, tried from inside the window's page through a driver, on Linux
-//! (ADR-0021).
+//! and on Windows (ADR-0068).
 
 use app_support::{App, Driver, SignIn, challenge};
 use serde_json::json;
@@ -29,14 +29,17 @@ fn shell_002_no_text_is_run_as_code() {
     let app = App::built();
     let driver = Driver::start(&app);
 
-    // A timer runs after each timer of the same delay that was set before it, so the text's own
-    // timer has run, or been refused, when the last one calls `done`.
+    // The tries are made in a timer of the page's, since WebView2's driver lets the script that it
+    // runs itself run a text. A timer runs after each timer of the same delay that was set before
+    // it, so the text's own timer has run, or been refused, when the last one calls `done`.
     let ran = driver.run_until_done(
         "const tried = [];
-         try { eval('window.evalRan = true'); } catch (refused) { tried.push(refused.name); }
-         try { new Function('window.functionRan = true')(); } catch (refused) { tried.push(refused.name); }
-         try { setTimeout('window.timeoutRan = true', 0); } catch (refused) { tried.push(refused.name); }
-         setTimeout(() => done([window.evalRan === true, window.functionRan === true, window.timeoutRan === true, tried]), 0);",
+         setTimeout(() => {
+           try { eval('window.evalRan = true'); } catch (refused) { tried.push(refused.name); }
+           try { new Function('window.functionRan = true')(); } catch (refused) { tried.push(refused.name); }
+           try { setTimeout('window.timeoutRan = true', 0); } catch (refused) { tried.push(refused.name); }
+           setTimeout(() => done([window.evalRan === true, window.functionRan === true, window.timeoutRan === true, tried]), 0);
+         }, 0);",
     );
 
     assert_eq!(ran[0], json!(false));

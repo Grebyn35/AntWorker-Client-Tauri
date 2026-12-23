@@ -1,20 +1,24 @@
-//! The theme of the window itself, on Linux, where the tests' display is their own to read, and the
-//! window's page is read through a driver (ADR-0021).
+//! The theme of the window itself, whose page is read through a driver, on Linux and on Windows, and
+//! whose colors are read on Linux, where the tests' display is their own (ADR-0068).
 
 use app_support::{App, Driver, wait_for};
 use serde_json::json;
 
 /// What the display shows where no window is, and where the window's first frame isn't drawn yet.
+#[cfg(target_os = "linux")]
 const NO_WINDOW: [u8; 3] = [0, 0, 0];
 
 /// The page's background in the light theme, the token `canvas`, in sRGB.
+#[cfg(target_os = "linux")]
 const LIGHT: [u8; 3] = [241, 242, 243];
 
 /// The page's background in the dark theme.
+#[cfg(target_os = "linux")]
 const DARK: [u8; 3] = [28, 29, 31];
 
 /// Each color that a point of the window's background showed, from the start of an app whose device
 /// store holds `kept` until the window has drawn what follows its start's reads (STARTUP-033).
+#[cfg(target_os = "linux")]
 fn backgrounds(kept: Option<&[u8]>) -> Vec<[u8; 3]> {
     let app = App::built();
     if let Some(kept) = kept {
@@ -36,6 +40,7 @@ fn backgrounds(kept: Option<&[u8]>) -> Vec<[u8; 3]> {
     seen
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn shell_107_each_frame_of_the_window_has_the_background_of_the_theme_that_the_device_keeps() {
     assert_eq!(backgrounds(Some(br#"{"theme":"dark"}"#)), [NO_WINDOW, DARK]);

@@ -106,7 +106,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `develop/state-management.mdx` | ARCH-12, ARCH-13 |
 | `develop/updating-dependencies.mdx` | CODE-01. The plan's line Updates of the dependencies of [With the repository](plan.md#with-the-repository): step 8 |
 | `develop/Plugins/index.mdx` | [The code, by area](architecture.md#the-code-by-area): an area's part of the shell joins the app as a plugin |
-| `develop/Tests/index.mdx`, `develop/Tests/mocking.mdx`, `develop/Tests/WebDriver/index.mdx`, `develop/Tests/WebDriver/ci.md`, `develop/Tests/WebDriver/manual-setup.mdx` | ADR-0018, ADR-0021, TEST-02, TEST-03 |
+| `develop/Tests/index.mdx`, `develop/Tests/mocking.mdx`, `develop/Tests/WebDriver/index.mdx`, `develop/Tests/WebDriver/ci.md`, `develop/Tests/WebDriver/manual-setup.mdx` | ADR-0018, ADR-0021, ADR-0068, TEST-02, TEST-03 |
 | `develop/Debug/index.mdx` | The map of the security bar, V2.1.3: what a build for a person holds of the tools to debug it |
 | `develop/Debug/linux-graphics.md` | What a person is shown when the app can't start, such as where the system's webview draws nothing: step 8 |
 | `distribute/index.mdx`, `distribute/windows-installer.mdx`, `distribute/dmg.mdx`, `distribute/macos-application-bundle.mdx`, `distribute/appimage.mdx` | ADR-0008 and [The systems](plan.md#the-systems): one kind of installer for each system. The oldest version of each system, and how the setup program gets the webview where Windows lacks it: step 8 |

@@ -1,5 +1,5 @@
 //! The code boxes in the app's own webview, under the content policy of an installed app, read
-//! through a driver, on Linux (ADR-0021).
+//! through a driver, on Linux and on Windows (ADR-0068).
 
 use app_support::{SignIn, challenge};
 use serde_json::json;

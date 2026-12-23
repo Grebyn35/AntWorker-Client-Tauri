@@ -1,5 +1,5 @@
 //! A picture that the shell gives the window, drawn in the window's page under the content
-//! policy, tried from inside the page through a driver, on Linux (ADR-0021).
+//! policy, tried from inside the page through a driver, on Linux and on Windows (ADR-0068).
 
 use app_support::{App, Driver, api_port};
 use serde_json::json;

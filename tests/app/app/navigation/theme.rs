@@ -1,4 +1,5 @@
-//! The theme that the page gives the webview, on Linux, read through a driver (ADR-0021).
+//! The theme that the page gives the webview, read through a driver, on Linux and on Windows
+//! (ADR-0068).
 
 use app_support::{App, Driver};
 use serde_json::json;

@@ -91,6 +91,10 @@ impl Driver {
             "--native-port",
             &native_port.to_string(),
         ]);
+        // The driver of the WebView2 that the machine runs, which `just app-test` gives on Windows.
+        if let Some(native) = std::env::var_os("WEBVIEW_DRIVER") {
+            command.arg("--native-driver").arg(native);
+        }
         // What the drivers and the app say goes to a file of this driver's own, which says why a
         // session didn't open.
         let said_dir = tempfile::tempdir().expect("the system gives a temporary directory");

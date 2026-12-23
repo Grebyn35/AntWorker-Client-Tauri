@@ -1,7 +1,7 @@
 //! Esc in Confirm it's you after the API refused a proof that Enter in the password sent, in the
-//! app's own webview, read through a driver, on Linux (ADR-0021): a dialog takes Esc while it holds
-//! focus, and the page of a window test leaves focus on a field that turned disabled, which a
-//! webview's page doesn't.
+//! app's own webview, read through a driver, on Linux and on Windows (ADR-0068): a dialog takes Esc
+//! while it holds focus, and the page of a window test leaves focus on a field that turned
+//! disabled, which a webview's page doesn't.
 
 use app_support::{Key, PASSWORD, SignIn, signed_in, wait_for};
 use serde_json::json;

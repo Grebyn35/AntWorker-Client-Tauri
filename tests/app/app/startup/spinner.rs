@@ -1,5 +1,5 @@
-//! The page's own spinner beside the one that the window's code draws, on Linux, read through a
-//! driver (ADR-0021).
+//! The page's own spinner beside the one that the window's code draws, read through a driver, on
+//! Linux and on Windows (ADR-0068).
 
 use app_support::{App, Driver, api_port, wait_for};
 use serde_json::{Value, json};
@@ -9,12 +9,14 @@ use test_support::{Reply, StandInApi};
 const PAGE: &str = include_str!("../../../../index.html");
 
 /// What a script reads of a spinner: where it is, how large, and each property that draws it, with
-/// the background that it stands on.
+/// the background that it stands on. While the system's setting reduces motion, as on CI's Windows,
+/// the spinner stands still, by whichever of its properties of motion, which it then leaves out.
 const LOOK: &str = "const look = (spinner, on) => {
   const { x, y, width, height } = spinner.getBoundingClientRect();
   const style = getComputedStyle(spinner);
-  const drawn = ['display', 'border', 'borderRadius', 'color', 'animationName', 'animationDuration',
-    'animationTimingFunction', 'animationIterationCount', 'opacity'];
+  const moves = ['animationName', 'animationDuration', 'animationTimingFunction', 'animationIterationCount'];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drawn = ['display', 'border', 'borderRadius', 'color', 'opacity', ...(still ? [] : moves)];
   return [x, y, width, height, getComputedStyle(on).backgroundColor, ...drawn.map((name) => style[name])];
 };";
 

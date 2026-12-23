@@ -183,6 +183,9 @@ impl App {
             std::fs::remove_file(app.log_file())
                 .expect("the log file of an earlier test is removed");
         }
+        // What a test that was stopped left.
+        #[cfg(windows)]
+        app.forget();
         app
     }
 
@@ -194,15 +197,38 @@ impl App {
         self
     }
 
-    /// Writes `bytes` as the device store of the app, `device.json` in the directory of its data
-    /// on Linux, before it starts (SHELL-033).
+    /// The directory of the app's data, which holds its device store (SHELL-033).
+    #[cfg(any(target_os = "linux", windows))]
+    fn data_dir(&self) -> PathBuf {
+        let data = if cfg!(windows) {
+            PathBuf::from(std::env::var_os("APPDATA").expect("the system names the directory"))
+        } else {
+            self.home.join(".local/share")
+        };
+        data.join(&self.identifier)
+    }
+
+    /// Removes what the app kept in the places that Windows gives its identifier, but for its log:
+    /// the device store, and the secrets of the Credential Manager (SHELL-027, SHELL-039).
+    #[cfg(windows)]
+    fn forget(&self) {
+        // Neither is there where the app kept none, which is as well.
+        drop(std::fs::remove_file(self.data_dir().join("device.json")));
+        for secret in ["session", "device_tokens"] {
+            let target = format!("/delete:{secret}.{}", self.identifier);
+            drop(Command::new("cmdkey").arg(target).output());
+        }
+    }
+
+    /// Writes `bytes` as the device store of the app, `device.json` in the directory of its data,
+    /// before it starts (SHELL-033).
     ///
     /// # Panics
     ///
     /// Panics where the file can't be written.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub fn keep_device_store(&self, bytes: &[u8]) {
-        let dir = self.home.join(".local/share").join(&self.identifier);
+        let dir = self.data_dir();
         std::fs::create_dir_all(&dir).expect("the directory of the app's data is made");
         std::fs::write(dir.join("device.json"), bytes).expect("the device store is written");
     }
@@ -276,6 +302,14 @@ impl App {
             .stdout(output);
         let process = start_apart(&mut command).expect("the app starts");
         Running { process, display }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for App {
+    /// Leaves none of what the app kept to the test after this one, nor on the machine.
+    fn drop(&mut self) {
+        self.forget();
     }
 }
 

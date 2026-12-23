@@ -1,5 +1,5 @@
 //! The focus of a link that waits, in the app's own webview, read through a driver, on Linux
-//! (ADR-0021): the page of a window test leaves focus on an element that takes none any more, and a
+//! and on Windows (ADR-0068): the page of a window test leaves focus on an element that takes none any more, and a
 //! webview's page doesn't.
 
 use app_support::{Key, SignIn, signed_in, wait_for};

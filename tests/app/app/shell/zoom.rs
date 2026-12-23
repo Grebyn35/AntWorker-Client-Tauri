@@ -1,4 +1,5 @@
-//! The zoom of the window, read through a driver, on Linux (ADR-0021).
+//! The zoom of the window, read through a driver, on Linux, whose tests bring a display that holds
+//! the window whole (ADR-0068).
 
 use app_support::{App, Driver, wait_for};
 use serde_json::{Value, json};
