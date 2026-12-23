@@ -87,7 +87,7 @@ export function firstLetterOf(text: string): string {
 
 /** The initials of `name`, a person's: the first letters of its first two words ({@link firstLetterOf}). */
 export function initialsOf(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(firstLetterOf).join('');
+  return name.split(/\s/).filter(Boolean).slice(0, 2).map(firstLetterOf).join('');
 }
 
 /** What the account's control shows: the person's avatar, their name, and three dots. */

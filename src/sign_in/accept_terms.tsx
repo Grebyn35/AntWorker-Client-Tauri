@@ -97,8 +97,7 @@ function InForce({
 }) {
   const { working, acceptUntil } = terms;
   const accept = useLosesFocus(focus);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the button takes focus as the terms show, and again as those of a read again take their place.
-  useEffect(() => accept.current?.focus(), [shown]);
+  useEffect(() => accept.current?.focus(), [accept]);
   return (
     <>
       <p className="type-body text-ink-2">

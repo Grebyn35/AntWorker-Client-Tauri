@@ -68,6 +68,9 @@ test('components_008_enter_in_a_field_sends_the_form_that_it_is_in_once', async 
 
   await userEvent.keyboard('owner@example.com{Enter}');
 
+  expect((screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement).value).toBe(
+    'owner@example.com',
+  );
   expect(sent).toHaveBeenCalledTimes(1);
 });
 
@@ -277,10 +280,10 @@ test('components_010_tab_which_types_no_letter_chooses_no_radio_whose_words_star
   expect(chosen('radio', 'Admin')).toBe(true);
 });
 
-/** Six code boxes, in two groups of three, as the boards draw the two-step code, which wait where `waiting`. */
-function codeBoxes(waiting = false) {
+/** Six code boxes, in two groups of three, as the boards draw the two-step code, which wait where `waits` says so. */
+function codeBoxes(waits: { readonly isWaiting?: boolean } = {}) {
   return (
-    <InputOTP maxLength={6} aria-label="Two-step code" isWaiting={waiting}>
+    <InputOTP maxLength={6} aria-label="Two-step code" {...waits}>
       <InputOTP.Group>
         <InputOTP.Slot index={0} />
         <InputOTP.Slot index={1} />
@@ -391,14 +394,18 @@ test('components_042_a_text_field_keeps_its_focus_and_its_words_while_it_waits_a
 });
 
 test('components_042_the_code_boxes_keep_their_focus_and_the_code_while_they_wait_and_take_a_letter_after', async () => {
-  await expectToWait(codeBoxes, () => codeBoxesNamed('Two-step code'), '421');
+  await expectToWait(
+    (isWaiting) => codeBoxes({ isWaiting }),
+    () => codeBoxesNamed('Two-step code'),
+    '421',
+  );
 });
 
 test('components_042_tab_gives_a_field_that_waits_focus', async () => {
   draw(
     <>
       {emailField(true)}
-      {codeBoxes(true)}
+      {codeBoxes({ isWaiting: true })}
     </>,
   );
 
