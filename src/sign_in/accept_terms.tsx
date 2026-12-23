@@ -70,7 +70,8 @@ export function AcceptTerms() {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <Link
           className="ms-auto"
-          isDisabled={working !== null || shown.kind === 'reading'}
+          isWaiting={working === 'sign_out'}
+          isDisabled={working === 'accept' || shown.kind === 'reading'}
           onPress={terms.pressSignOut}
         >
           {say.signOut}

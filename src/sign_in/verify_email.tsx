@@ -173,7 +173,7 @@ export function VerifyEmail({ email }: { readonly email: string }) {
         <CodeBoxes
           code={code}
           onCode={setCode}
-          isDisabled={working !== null}
+          isWaiting={working !== null}
           error={refused === null ? null : refused === 'wrong' ? say.wrongEmailCode : say.codeExpired}
           labelledBy={lineId}
           field={field}
@@ -181,7 +181,12 @@ export function VerifyEmail({ email }: { readonly email: string }) {
         <Buttons working={working} verifyUntil={verifyUntil} sendUntil={sendUntil} onSend={sendCode} />
       </form>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <Link className="ms-auto" isDisabled={working !== null} onPress={pressSignOut}>
+        <Link
+          className="ms-auto"
+          isWaiting={working === 'sign_out'}
+          isDisabled={working === 'verify' || working === 'send'}
+          onPress={pressSignOut}
+        >
           {say.signOut}
         </Link>
       </div>

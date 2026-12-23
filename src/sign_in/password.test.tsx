@@ -43,7 +43,7 @@ afterEach(undrawAndRemoveStandInShell);
 /** Fails unless the form takes a press again, and holds what the person typed. */
 function expectPressedAgain(password: string): void {
   expect(screen.getByRole('button', { name: 'Sign in' }).getAttribute('aria-disabled')).toBeNull();
-  expect(emailField().disabled).toBe(false);
+  expectWaiting(emailField(), false);
   expect(emailField().value).toBe(EMAIL);
   expect(passwordField().value).toBe(password);
 }
@@ -158,8 +158,8 @@ test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wai
   await expectNoPressTaken(userEvent.setup(), working, () => shell.requestsOf('POST /v1/sessions').length, 1);
 
   expect(working.getAttribute('aria-disabled')).toBe('true');
-  expect(emailField().disabled).toBe(true);
-  expect(passwordField().disabled).toBe(true);
+  expectWaiting(emailField(), true);
+  expectWaiting(passwordField(), true);
   expect(screen.getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
   await expectAccessible(root);

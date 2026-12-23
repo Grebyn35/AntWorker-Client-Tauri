@@ -11,7 +11,7 @@ import { InputOTP } from '../components';
 export interface CodeBoxesProps {
   readonly code: string;
   readonly onCode: (code: string) => void;
-  readonly isDisabled: boolean;
+  readonly isWaiting: boolean;
   /** The line that says why the API refused the last code, or `null` while it refused none. */
   readonly error: string | null;
   /** The ID of what names the boxes. */
@@ -24,7 +24,7 @@ export interface CodeBoxesProps {
  * The six code boxes, and the line under them, as an alert, that says why the API refused the
  * last code, which the boxes point to (SIGN_IN-017, SIGN_IN-040).
  */
-export function CodeBoxes({ code, onCode, isDisabled, error, labelledBy, field }: CodeBoxesProps) {
+export function CodeBoxes({ code, onCode, isWaiting, error, labelledBy, field }: CodeBoxesProps) {
   const errorId = useId();
   return (
     <div className="flex flex-col gap-2">
@@ -33,7 +33,7 @@ export function CodeBoxes({ code, onCode, isDisabled, error, labelledBy, field }
         maxLength={6}
         value={code}
         onChange={onCode}
-        isDisabled={isDisabled}
+        isWaiting={isWaiting}
         isInvalid={error !== null}
         aria-labelledby={labelledBy}
         // HeroUI marks the boxes invalid for the eye alone: a screen reader hears the field so,

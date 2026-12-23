@@ -9,13 +9,12 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Reply, TRACE_ID, problem_body};
 
+pub use test_support::{USER, session, session_with};
+
 use super::Started;
 
 /// A workspace's ID.
 pub const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-
-/// A user's ID.
-pub const USER: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 /// A trace ID that no reply of the stand-in gives unless a test gives it.
 pub const OTHER_TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
@@ -38,40 +37,6 @@ pub const REMOVE_AVATAR: &str = "DELETE /v1/users/me/avatar";
 
 /// How long the shell waits for a request's answer, from its first try's start (SHELL-024).
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
-
-/// When the access token of [`session`] expires: 15 minutes after the time of the stand-in API's
-/// `Date` (SHELL-053).
-pub const ACCESS_TOKEN_EXPIRES_AT: &str = "2026-12-11T10:15:00Z";
-
-/// A session of [`USER`], as the copy's `SessionResponse` describes one, without its tokens.
-pub fn session() -> Value {
-    let time = "2026-12-11T10:00:00Z";
-    json!({
-        "id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
-        "user_id": USER,
-        "created_at": time,
-        "access_token_expires_at": ACCESS_TOKEN_EXPIRES_AT,
-        "refresh_token_expires_at": time,
-        "expires_at": time,
-        "authenticated_at": time,
-        "email_to_verify": null,
-        "email_verification_required": false,
-        "second_factor_setup_required": false,
-        "terms_acceptance_due": false,
-        "device_id": null,
-        "device_name": null,
-        "provider": null,
-    })
-}
-
-/// [`session`] with `fields`, such as its tokens, in the place of its own.
-pub fn session_with(fields: &Value) -> Value {
-    let mut session = session();
-    if let (Some(session), Some(fields)) = (session.as_object_mut(), fields.as_object()) {
-        session.extend(fields.clone());
-    }
-    session
-}
 
 /// The app's identifier, for which the store of secrets keeps its secrets.
 pub fn app(started: &Started) -> String {

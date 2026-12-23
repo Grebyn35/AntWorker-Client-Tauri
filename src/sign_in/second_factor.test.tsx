@@ -155,7 +155,7 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   );
 
   expect(verify.getAttribute('aria-disabled')).toBe('true');
-  expect(codeBoxes().disabled).toBe(true);
+  expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectAccessible(root);
 });
@@ -174,7 +174,7 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   );
 
   expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
-  expect(recoveryField().disabled).toBe(true);
+  expectWaiting(recoveryField(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectAccessible(root);
 });

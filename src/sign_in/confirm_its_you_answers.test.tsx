@@ -184,8 +184,8 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(line.textContent).toBe('Too many tries. You can try again in 12 minutes.');
   expectAboveTheButtons(line);
   expect(passwordOf().value).toBe('');
-  expect(passwordOf().disabled).toBe(true);
-  expect(codeBoxes().disabled).toBe(true);
+  expectWaiting(passwordOf(), true);
+  expectWaiting(codeBoxes(), true);
   expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
   expectWaiting(continueButton(), true);
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
@@ -205,17 +205,17 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   await expectNoPressTaken(person, continueButton(), proofs, 2);
   moveClock(1);
   expect(within(dialog()).queryByRole('status')).toBeNull();
-  expect(passwordOf().disabled).toBe(false);
-  expect(codeBoxes().disabled).toBe(false);
+  expectWaiting(passwordOf(), false);
+  expectWaiting(codeBoxes(), false);
   expectWaiting(continueButton(), false);
   await person.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
-  expect(recoveryField().disabled).toBe(false);
+  expectWaiting(recoveryField(), false);
   const show = within(dialog()).getByRole('button', { name: 'Show password' });
   expect(show.hasAttribute('disabled')).toBe(false);
   await person.click(show);
   expect(passwordOf().type).toBe('text');
   await person.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
-  expect(codeBoxes().disabled).toBe(false);
+  expectWaiting(codeBoxes(), false);
   await person.type(passwordOf(), `${PASSWORD}{Enter}`);
   expect(shell.requestsOf(PROVE)).toHaveLength(3);
 
@@ -242,11 +242,11 @@ test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_th
   );
 
   const link = within(dialog()).getByRole('link', { name: 'Use the authenticator app' });
-  expect(recoveryField().disabled).toBe(true);
+  expectWaiting(recoveryField(), true);
   expect(link.getAttribute('aria-disabled')).toBe('true');
   await expectAccessible(dialog());
   moveClock(720_000);
-  expect(recoveryField().disabled).toBe(false);
+  expectWaiting(recoveryField(), false);
   expect(link.getAttribute('aria-disabled')).not.toBe('true');
 
   // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus

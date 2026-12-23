@@ -11,7 +11,7 @@ export interface RecoveryCodeFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Whether the field waits, as while a request is under way. */
-  readonly isDisabled: boolean;
+  readonly isWaiting: boolean;
   /** Whether the API refused the code, which marks the field invalid, with the line under it that says so. */
   readonly wrong: boolean;
   /** The input that the field takes the code in, which a screen moves focus to. */
@@ -23,13 +23,13 @@ export interface RecoveryCodeFieldProps {
  * wrong one under it where `wrong`, and which gives no copy and no cut of what it holds
  * (SIGN_IN-009, SIGN_IN-026, ADR-0046).
  */
-export function RecoveryCodeField({ value, onChange, isDisabled, wrong, inputRef }: RecoveryCodeFieldProps) {
+export function RecoveryCodeField({ value, onChange, isWaiting, wrong, inputRef }: RecoveryCodeFieldProps) {
   return (
     <TextField
       name="recovery_code"
       value={value}
       onChange={onChange}
-      isDisabled={isDisabled}
+      isWaiting={isWaiting}
       isInvalid={wrong}
       validationBehavior="aria"
     >

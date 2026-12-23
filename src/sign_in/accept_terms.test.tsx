@@ -4,7 +4,13 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectRightUnder, expectStillBars, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectRightUnder,
+  expectStillBars,
+  expectWaiting,
+  toastOf,
+} from '../../tests/window/page';
 import {
   ACCEPT_TERMS,
   acceptButton,
@@ -162,7 +168,7 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_
   await userEvent.click(acceptButton());
   await userEvent.click(readLink());
 
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectWaiting(signOutLink(), true);
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(acceptButton().hasAttribute('disabled')).toBe(true);
   expect(readLink().getAttribute('aria-disabled')).toBe('true');

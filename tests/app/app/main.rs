@@ -7,4 +7,6 @@ mod components;
 mod navigation;
 mod shell;
 #[cfg(target_os = "linux")]
+mod sign_in;
+#[cfg(target_os = "linux")]
 mod startup;

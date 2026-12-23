@@ -156,7 +156,7 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
   await userEvent.click(signOutLink());
 
   expect(turnOnButton().getAttribute('aria-disabled')).toBe('true');
-  expect(setupCodeBoxes().disabled).toBe(true);
+  expectWaiting(setupCodeBoxes(), true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);

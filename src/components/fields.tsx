@@ -1,14 +1,72 @@
-// The fields whose behavior is the client's beside what HeroUI's parts give: the error of a
-// field, which says its words as an alert (UI-10), and the group of radios, in which a typed
-// letter jumps (UI-10). The search field is `search-field.tsx`'s, and the other fields are
-// HeroUI's parts as they are, which the area's index file gives.
+// The fields whose behavior is the client's beside what HeroUI's parts give: the text field and
+// the code boxes, which keep their focus while they wait (UI-10, ADR-0066), the error of a field,
+// which says its words as an alert (UI-10), and the group of radios, in which a typed letter jumps
+// (UI-10). The search field is `search-field.tsx`'s, and the other fields are HeroUI's parts as
+// they are, which the area's index file gives.
 
 import {
   type FieldErrorProps,
   FieldError as HeroFieldError,
+  InputOTP as HeroInputOtp,
+  type InputOTPProps as HeroInputOtpProps,
   RadioGroup as HeroRadioGroup,
+  TextField as HeroTextField,
+  type TextFieldProps as HeroTextFieldProps,
   type RadioGroupProps,
 } from '@heroui/react';
+import { type ReactNode, useContext } from 'react';
+import { InputContext } from 'react-aria-components';
+
+/** What a text field takes: HeroUI's properties, with what it holds as elements, and whether it waits. */
+export interface TextFieldProps extends Omit<HeroTextFieldProps, 'children' | 'isReadOnly'> {
+  readonly children: ReactNode;
+  /** Whether the field waits, as while the request of its form is under way: until then, it takes no letter. */
+  readonly isWaiting?: boolean;
+}
+
+/**
+ * What a text field holds, whose box says that it takes no letter where `isWaiting`: React Aria
+ * gives a field's box what it is by `InputContext`, and has no property for this.
+ */
+function FieldParts({ isWaiting, children }: { readonly isWaiting: boolean; readonly children: ReactNode }) {
+  const box = useContext(InputContext);
+  return <InputContext value={isWaiting ? { ...box, 'aria-disabled': true } : box}>{children}</InputContext>;
+}
+
+/**
+ * A text field, which holds its label, its box, its description and its error together
+ * (COMPONENTS-007, COMPONENTS-008). While `isWaiting` holds, it takes no letter, with the look of a
+ * field that is disabled, but keeps the focus and the words that it has, and a screen reader hears
+ * it as a field that takes none (COMPONENTS-042).
+ */
+export function TextField({ isWaiting = false, children, ...props }: TextFieldProps) {
+  return (
+    <HeroTextField {...props} isReadOnly={isWaiting} {...(isWaiting ? { 'data-waiting': true } : {})}>
+      <FieldParts isWaiting={isWaiting}>{children}</FieldParts>
+    </HeroTextField>
+  );
+}
+TextField.Root = TextField;
+
+/** What the code boxes take: HeroUI's properties, and whether they wait. */
+export interface InputOtpProps extends Omit<HeroInputOtpProps, 'readOnly' | 'aria-disabled'> {
+  /** Whether the boxes wait, as while the request of their form is under way: until then, they take no character. */
+  readonly isWaiting?: boolean;
+}
+
+/**
+ * The boxes of a code, one for each of its characters, which take a typed character and a paste of
+ * the whole code (COMPONENTS-011). While `isWaiting` holds, they wait as a text field does
+ * (COMPONENTS-042).
+ */
+// biome-ignore lint/style/useNamingConvention: the kit's name, which its previews and the boards read
+export function InputOTP({ isWaiting = false, ...props }: InputOtpProps) {
+  return <HeroInputOtp {...props} readOnly={isWaiting} aria-disabled={isWaiting || undefined} />;
+}
+InputOTP.Root = InputOTP;
+InputOTP.Group = HeroInputOtp.Group;
+InputOTP.Slot = HeroInputOtp.Slot;
+InputOTP.Separator = HeroInputOtp.Separator;
 
 /**
  * The words of a field's error, which the field shows while it is invalid, as an alert, so that

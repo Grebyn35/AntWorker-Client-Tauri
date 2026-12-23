@@ -277,13 +277,19 @@ export function expectWorking(button: HTMLElement, working: boolean): void {
 }
 
 /**
- * Fails unless `button` waits, where `waiting`, and waits no more otherwise: whether it says that it
- * takes no press, on an element that isn't disabled, and with no spinner (COMPONENTS-040).
+ * Fails unless `control`, a button, a field or a link, waits, where `waiting`, and waits no more
+ * otherwise: whether it says that it takes no press or no letter, and a field that it is read-only
+ * too, on an element that isn't disabled and that Tab gives focus, and with no spinner
+ * (COMPONENTS-040, COMPONENTS-042, COMPONENTS-043).
  */
-export function expectWaiting(button: HTMLElement, waiting: boolean): void {
-  expect(button.getAttribute('aria-disabled')).toBe(waiting ? 'true' : null);
-  expect(button.hasAttribute('disabled')).toBe(false);
-  expect(within(button).queryByRole('status', { hidden: true })).toBeNull();
+export function expectWaiting(control: HTMLElement, waiting: boolean): void {
+  expect(control.getAttribute('aria-disabled')).toBe(waiting ? 'true' : null);
+  if (control instanceof HTMLInputElement) {
+    expect(control.readOnly).toBe(waiting);
+  }
+  expect(control.hasAttribute('disabled')).toBe(false);
+  expect(control.tabIndex).toBe(0);
+  expect(within(control).queryByRole('status', { hidden: true })).toBeNull();
 }
 
 /**

@@ -50,6 +50,8 @@ pub enum Key {
     Enter,
     /// Tab.
     Tab,
+    /// Esc.
+    Escape,
 }
 
 impl Key {
@@ -58,6 +60,7 @@ impl Key {
         match self {
             Self::Enter => '\u{E006}',
             Self::Tab => '\u{E004}',
+            Self::Escape => '\u{E00C}',
         }
     }
 }
@@ -236,6 +239,18 @@ impl Driver {
             Some(&json!({ "script": script, "args": [] })),
         )
         .unwrap_or_else(|error| panic!("the script runs: {error}"))
+    }
+
+    /// Waits until the window's page has drawn a frame since the call, with which a webview takes the
+    /// focus from an element that can hold it no more.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`Driver::run_until_done`] does.
+    pub fn wait_for_a_frame(&self) {
+        drop(self.run_until_done(
+            "requestAnimationFrame(() => requestAnimationFrame(() => done(null)));",
+        ));
     }
 
     /// Sends the shell `command` with `input`, a value of JavaScript, from the window's page, as

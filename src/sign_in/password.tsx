@@ -129,7 +129,7 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
             type="email"
             value={email}
             onChange={onEmail}
-            isDisabled={working}
+            isWaiting={working}
             isInvalid={refused.email !== null || refused.together}
             validationBehavior="aria"
             // Focus starts on the first empty field (`Desk-02-Keyboard.dc.html`).
@@ -144,7 +144,7 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
           <PasswordField
             value={password}
             onChange={setPassword}
-            isDisabled={working}
+            isWaiting={working}
             error={refused.password}
             autoFocus={email !== ''}
             inputRef={passwordField}

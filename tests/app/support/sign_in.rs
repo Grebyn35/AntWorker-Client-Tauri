@@ -1,18 +1,22 @@
 //! Sign in, in the window of an app that a driver drives, over a stand-in for its API.
 
-use serde_json::json;
-use test_support::{Reply, StandInApi};
+use serde_json::{Value, json};
+use test_support::{Reply, StandInApi, session_with};
 
 use crate::app::{App, api_port, wait_for};
 use crate::driver::{Driver, Key};
+
+/// The password that [`SignIn::fill`] types.
+pub const PASSWORD: &str = "correct horse";
 
 /// An app whose window shows Sign in, with a driver on it, and the stand-in for its API. The app and
 /// the driver end when this is dropped.
 pub struct SignIn {
     /// The driver on the window.
     pub driver: Driver,
+    /// The stand-in for the app's API.
+    pub api: StandInApi,
     _app: App,
-    _api: StandInApi,
 }
 
 impl SignIn {
@@ -35,9 +39,21 @@ impl SignIn {
         });
         Self {
             driver,
+            api,
             _app: app,
-            _api: api,
         }
+    }
+
+    /// Types an email address and a password, as a person would on the keyboard, which leaves focus
+    /// on the password.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses a key.
+    pub fn fill(&self) {
+        self.driver.type_keys("owner@example.com");
+        self.driver.press(Key::Tab);
+        self.driver.type_keys(PASSWORD);
     }
 
     /// Types an email address and a password, and walks on to the button `Sign in`, as a person
@@ -47,9 +63,7 @@ impl SignIn {
     ///
     /// Panics where the driver refuses a key.
     pub fn sign_in(&self) {
-        self.driver.type_keys("owner@example.com");
-        self.driver.press(Key::Tab);
-        self.driver.type_keys("correct horse");
+        self.fill();
         // `Show password` stands between the field and `Sign in`.
         self.driver.press(Key::Tab);
         self.driver.press(Key::Tab);
@@ -70,7 +84,11 @@ impl SignIn {
     }
 
     /// Waits until the field of the code has focus and holds `code`.
-    fn wait_for_code(&self, code: &str) {
+    ///
+    /// # Panics
+    ///
+    /// Panics where that doesn't come within the bound.
+    pub fn wait_for_code(&self, code: &str) {
         let read = "const field = document.activeElement;
             return field.autocomplete === 'one-time-code' ? field.value : null;";
         wait_for(&format!("the field of the code holds {code:?}"), || {
@@ -84,4 +102,14 @@ impl SignIn {
 pub fn challenge() -> Reply {
     let challenge = json!({ "challenge": "a-challenge", "expires_at": "2026-12-23T10:00:00Z" });
     Reply::json(200, &challenge)
+}
+
+/// The API's answer to a sign-in of an account whose session is `session_with(fields)`, such as one
+/// that owes a step before the app.
+#[must_use]
+pub fn signed_in(fields: &Value) -> Reply {
+    let mut session = session_with(fields);
+    session["access_token"] = json!("an-access-token");
+    session["refresh_token"] = json!("a-refresh-token");
+    Reply::json(201, &session)
 }

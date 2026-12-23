@@ -41,7 +41,7 @@ const FIELD = { app: '/code', recovery: '/recovery_code' } as const;
 class Asks {
   private waiting: ((passed: boolean) => void)[] = [];
   private drawn = 0;
-  /** How many times the dialog has opened, so that each opening shows its form anew. */
+  /** How many times the dialog has opened, so that each opening draws a dialog of its own. */
   private opened = 0;
   private readonly listeners = new Set<() => void>();
 
@@ -138,6 +138,9 @@ export function ConfirmItsYou() {
     setWorkingOn((was) => (now ? opening : was === opening ? null : was));
   return (
     <Modal.Backdrop
+      // Each opening draws a dialog of its own, also while the one before still fades out, so that
+      // focus goes back to what held it when this one opened.
+      key={opening}
       isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) {
@@ -149,7 +152,7 @@ export function ConfirmItsYou() {
     >
       <Modal.Container>
         <Modal.Dialog>
-          <Proof key={opening} working={working} onWorking={setWorking} />
+          <Proof working={working} onWorking={setWorking} />
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
@@ -225,7 +228,7 @@ function Proof({ working, onWorking }: ProofProps) {
           <PasswordField
             value={proof.password}
             onChange={proof.setPassword}
-            isDisabled={working || until !== null}
+            isWaiting={working || until !== null}
             error={proof.refused.password}
             autoFocus
             inputRef={proof.passwordField}
@@ -236,7 +239,7 @@ function Proof({ working, onWorking }: ProofProps) {
               code={proof.code}
               onCode={proof.setCode}
               wrong={proof.refused.code}
-              isDisabled={working || until !== null}
+              isWaiting={working || until !== null}
               fieldRef={proof.codeField}
               onSwitch={proof.switchTo}
             />
@@ -363,7 +366,7 @@ interface CodeFieldProps {
    * Whether the field and the link wait: while the dialog's request is under way, and while
    * `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
    */
-  readonly isDisabled: boolean;
+  readonly isWaiting: boolean;
   readonly fieldRef: Ref<HTMLInputElement>;
   readonly onSwitch: (kind: 'app' | 'recovery') => void;
 }
@@ -372,7 +375,7 @@ interface CodeFieldProps {
  * The code boxes of the authenticator app's code, or the field of a recovery code, with the link
  * that shows the other (SIGN_IN-026), and the line of a code that the API refused (SIGN_IN-027).
  */
-function CodeField({ kind, code, onCode, wrong, isDisabled, fieldRef, onSwitch }: CodeFieldProps) {
+function CodeField({ kind, code, onCode, wrong, isWaiting, fieldRef, onSwitch }: CodeFieldProps) {
   const labelId = useId();
   const errorId = useId();
   return (
@@ -385,7 +388,7 @@ function CodeField({ kind, code, onCode, wrong, isDisabled, fieldRef, onSwitch }
             maxLength={6}
             value={code}
             onChange={onCode}
-            isDisabled={isDisabled}
+            isWaiting={isWaiting}
             isInvalid={wrong}
             aria-labelledby={labelId}
             // HeroUI marks the boxes invalid for the eye alone: a screen reader hears the field so,
@@ -415,13 +418,13 @@ function CodeField({ kind, code, onCode, wrong, isDisabled, fieldRef, onSwitch }
         <RecoveryCodeField
           value={code}
           onChange={onCode}
-          isDisabled={isDisabled}
+          isWaiting={isWaiting}
           wrong={wrong}
           inputRef={fieldRef}
         />
       )}
       <div>
-        <Link isDisabled={isDisabled} onPress={() => onSwitch(kind === 'app' ? 'recovery' : 'app')}>
+        <Link isDisabled={isWaiting} onPress={() => onSwitch(kind === 'app' ? 'recovery' : 'app')}>
           {kind === 'app' ? say.useRecoveryCode : say.useApp}
         </Link>
       </div>

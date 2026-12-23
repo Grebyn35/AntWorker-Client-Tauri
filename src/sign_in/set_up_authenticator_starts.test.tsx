@@ -252,10 +252,10 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
   await userEvent.click(signOutLink());
   await userEvent.click(turnOnButton());
 
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectWaiting(signOutLink(), true);
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(turnOnButton().hasAttribute('disabled')).toBe(true);
-  expect(setupCodeBoxes().disabled).toBe(true);
+  expectWaiting(setupCodeBoxes(), true);
   expect(shell.requestsOf(TURN_ON)).toEqual([]);
   await expectAccessible(root);
 

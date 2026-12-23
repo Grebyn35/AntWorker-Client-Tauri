@@ -103,7 +103,7 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
               maxLength={6}
               value={code}
               onChange={setCode}
-              isDisabled={working}
+              isWaiting={working}
               isInvalid={wrong}
               aria-labelledby={lineId}
               // HeroUI marks the boxes invalid for the eye alone: a screen reader hears the field so,
@@ -133,7 +133,7 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
           <RecoveryCodeField
             value={code}
             onChange={setCode}
-            isDisabled={working}
+            isWaiting={working}
             wrong={wrong}
             inputRef={field}
           />

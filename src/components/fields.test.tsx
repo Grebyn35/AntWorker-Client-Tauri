@@ -1,8 +1,9 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { codeBoxesNamed, expectAccessible } from '../../tests/window/page';
+import { codeBoxesNamed, expectAccessible, expectWaiting } from '../../tests/window/page';
 import {
   Button,
   Checkbox,
@@ -276,10 +277,10 @@ test('components_010_tab_which_types_no_letter_chooses_no_radio_whose_words_star
   expect(chosen('radio', 'Admin')).toBe(true);
 });
 
-/** Six code boxes, in two groups of three, as the boards draw the two-step code. */
-function codeBoxes() {
+/** Six code boxes, in two groups of three, as the boards draw the two-step code, which wait where `waiting`. */
+function codeBoxes(waiting = false) {
   return (
-    <InputOTP maxLength={6} aria-label="Two-step code">
+    <InputOTP maxLength={6} aria-label="Two-step code" isWaiting={waiting}>
       <InputOTP.Group>
         <InputOTP.Slot index={0} />
         <InputOTP.Slot index={1} />
@@ -340,6 +341,71 @@ test('components_011_backspace_clears_a_box_and_steps_back', async () => {
   await userEvent.keyboard('{Backspace}');
 
   expect(codeState()).toEqual({ code: '42', box: 2 });
+});
+
+/** The field of an email address, which waits where `waiting`. */
+function emailField(waiting: boolean) {
+  return (
+    <TextField isWaiting={waiting}>
+      <Label>Email</Label>
+      <Input />
+    </TextField>
+  );
+}
+
+/**
+ * Fails unless the field that `field` draws, whose input `input` finds, and in which `typed` is
+ * typed first, keeps its focus and `typed` while it waits, where a letter, Backspace and a paste
+ * come, and takes a letter once its wait has ended.
+ */
+async function expectToWait(
+  field: (waiting: boolean) => ReactElement,
+  input: () => HTMLInputElement,
+  typed: string,
+): Promise<void> {
+  const { root, redraw } = draw(field(false));
+  await userEvent.tab();
+  await userEvent.keyboard(typed);
+  const element = input();
+
+  redraw(field(true));
+  await userEvent.keyboard('7{Backspace}');
+  await userEvent.paste('1');
+
+  expectWaiting(element, true);
+  expect(element.value).toBe(typed);
+  expect(document.activeElement).toBe(element);
+  await expectAccessible(root);
+
+  redraw(field(false));
+  expect(document.activeElement).toBe(element);
+  await userEvent.keyboard('7');
+  expectWaiting(element, false);
+  expect(element.value).toBe(`${typed}7`);
+}
+
+test('components_042_a_text_field_keeps_its_focus_and_its_words_while_it_waits_and_takes_a_letter_after', async () => {
+  const email = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Email' });
+
+  await expectToWait(emailField, email, 'owner');
+});
+
+test('components_042_the_code_boxes_keep_their_focus_and_the_code_while_they_wait_and_take_a_letter_after', async () => {
+  await expectToWait(codeBoxes, () => codeBoxesNamed('Two-step code'), '421');
+});
+
+test('components_042_tab_gives_a_field_that_waits_focus', async () => {
+  draw(
+    <>
+      {emailField(true)}
+      {codeBoxes(true)}
+    </>,
+  );
+
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Email' }));
+  await userEvent.tab();
+  expect(document.activeElement).toBe(codeBoxesNamed('Two-step code'));
 });
 
 /** A date field with no date in it, whose parts are named for a person. */

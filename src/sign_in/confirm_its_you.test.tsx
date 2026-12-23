@@ -1,14 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  deferred,
   expectAccessible,
   expectNoPressTaken,
   expectRightUnder,
+  expectWaiting,
   tabTo,
   tooltip,
 } from '../../tests/window/page';
@@ -21,6 +23,7 @@ import {
   dialog,
   dialogShown,
   ENDED,
+  focusedControl,
   LINE,
   OTHERS,
   type Outcome,
@@ -154,7 +157,7 @@ test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_open
 
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
   expectNoCodeField();
-  expect(passwordOf().disabled).toBe(false);
+  expectWaiting(passwordOf(), false);
   expect(continueButton().getAttribute('aria-disabled')).not.toBe('true');
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
 });
@@ -209,11 +212,11 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
 
     expect(dialog()).toBeDefined();
     expect(continueButton().getAttribute('aria-disabled')).toBe('true');
-    expect(passwordOf().disabled).toBe(true);
+    expectWaiting(passwordOf(), true);
     expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(
       true,
     );
-    expect(field().disabled).toBe(true);
+    expectWaiting(field(), true);
     expect(within(dialog()).getByRole('link', { name: link }).getAttribute('aria-disabled')).toBe('true');
     expect(cancelButton().hasAttribute('disabled')).toBe(true);
     expect(shell.requestsOf(PROVE)).toHaveLength(2);
@@ -231,7 +234,7 @@ test('sign_in_024_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dial
   await act(async () => shell.answerWaiting(PROVE, PROVED));
 
   expect(continueButton().getAttribute('aria-disabled')).toBe('true');
-  expect(passwordOf().disabled).toBe(true);
+  expectWaiting(passwordOf(), true);
   expect(cancelButton().hasAttribute('disabled')).toBe(true);
   expect(outcome.ended).toBe(false);
   await act(async () => shell.answerWaiting(PROVE, PROVED));
@@ -370,6 +373,27 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   await waitFor(() => expect(outcome.ended).toBe(true));
   expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(control));
+});
+
+test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_where_the_one_before_still_fades_out', async () => {
+  const { shell } = await proofAsked([]);
+  shell.replies(OTHERS, PROOF, ENDED);
+  const fade = deferred<void>();
+  const animations = vi
+    .spyOn(Element.prototype, 'getAnimations')
+    .mockReturnValue([{ playState: 'running', finished: fade.promise } as never]);
+  await userEvent.keyboard('{Escape}');
+  animations.mockRestore();
+  act(() => passwordOf().blur());
+
+  const control = focusedControl();
+  sendOthers();
+  await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
+  await act(async () => fade.resolve());
+  await userEvent.click(cancelButton());
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(control));
 });
 

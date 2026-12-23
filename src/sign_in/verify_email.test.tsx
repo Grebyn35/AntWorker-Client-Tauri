@@ -113,7 +113,7 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
   await userEvent.click(signOutLink());
 
   expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
-  expect(codeBoxes().disabled).toBe(true);
+  expectWaiting(codeBoxes(), true);
   expect(sendButton().hasAttribute('disabled')).toBe(true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
@@ -205,7 +205,7 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
   expect(sendButton().getAttribute('aria-disabled')).toBe('true');
   expect(verifyButton().hasAttribute('disabled')).toBe(true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  expect(codeBoxes().disabled).toBe(true);
+  expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf(SEND)).toEqual([{ operation: SEND }]);
   await expectAccessible(root);
   await act(async () => shell.answerWaiting(SEND, sent));
@@ -416,10 +416,10 @@ test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () =>
   await userEvent.click(verifyButton());
   await userEvent.click(sendButton());
 
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectWaiting(signOutLink(), true);
   expect(verifyButton().hasAttribute('disabled')).toBe(true);
   expect(sendButton().hasAttribute('disabled')).toBe(true);
-  expect(codeBoxes().disabled).toBe(true);
+  expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   expect(shell.requestsOf(SEND)).toEqual([]);

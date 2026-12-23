@@ -19,11 +19,22 @@ function actsInTests(acts: boolean): void {
 
 actsInTests(true);
 
+// Whether a field is losing focus, from before user-event's own listener of that, on the document,
+// hears of it until after: it then sends the field's event `change`, where the person typed in it.
+let losesFocus = false;
+window.addEventListener('blur', () => (losesFocus = true), { capture: true });
+document.documentElement.addEventListener('blur', () => (losesFocus = false), { capture: true });
+
 // What a test does as a person, such as a click, draws what it changes before the test reads the
 // page: each event that it sends is held in `act`, and React doesn't ask for `act` around the
 // updates that come between the events of one action, or in the turn of the event loop after it.
+// The event `change` of a field that loses focus is sent as it is, since a screen moves focus while
+// React works, when `act` can't draw.
 configure({
   eventWrapper: (send) => {
+    if (losesFocus) {
+      return send();
+    }
     let sent: unknown;
     actsInTests(true);
     try {

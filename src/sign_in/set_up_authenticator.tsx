@@ -117,7 +117,10 @@ function Setup({ onTurnedOn }: { readonly onTurnedOn: (codes: readonly string[])
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <Link
           className="ms-auto"
-          isDisabled={setup.working !== null || shown.kind === 'starting'}
+          isWaiting={setup.working === 'sign_out'}
+          isDisabled={
+            setup.working === 'turn_on' || setup.working === 'start_again' || shown.kind === 'starting'
+          }
           onPress={setup.pressSignOut}
         >
           {say.signOut}
@@ -351,7 +354,7 @@ function Scanning({ setup, answered }: { readonly setup: SetupState; readonly an
           <CodeBoxes
             code={setup.code}
             onCode={setup.setCode}
-            isDisabled={setup.working !== null}
+            isWaiting={setup.working !== null}
             error={setup.wrong ? say.wrongAppCode : null}
             labelledBy={labelId}
             field={field}

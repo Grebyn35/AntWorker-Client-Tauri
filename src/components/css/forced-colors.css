@@ -22,6 +22,11 @@
   [data-input-otp] {
     forced-color-adjust: none;
   }
+  /* The words of a field that waits, as the webview draws those of a disabled one. */
+  .textfield[data-waiting="true"] .input,
+  .textfield[data-waiting="true"] .input-group__input {
+    color: GrayText;
+  }
   :is(.popover, .dropdown__popover, .modal__dialog, .alert-dialog__dialog, .toast) {
     border: 1px solid CanvasText;
   }

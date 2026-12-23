@@ -98,6 +98,15 @@
   :is(.input--secondary, .input-group--secondary, .date-input-group--secondary) {
   box-shadow: 0 0 0 1px var(--red);
 }
+/* A field that waits looks as one that is disabled does, but that a press of the pointer gives it
+   focus, as the components' spec says in its Design, "A field and a link that wait". */
+.textfield[data-waiting="true"] :is(.label, .input, .input-group),
+.input-otp:has([data-input-otp][aria-disabled="true"]) .input-otp__slot {
+  opacity: 0.5;
+}
+.textfield[data-waiting="true"] .input {
+  pointer-events: auto;
+}
 /* The edge of the raised segment of a chosen tab, and the line of a chosen row of a table, as the
    components' spec says in its Design, "Words and edges stand at the contrast that the bar
    asks". */

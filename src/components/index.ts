@@ -14,15 +14,12 @@ import {
   Header as HeroUiHeader,
   Input as HeroUiInput,
   InputGroup as HeroUiInputGroup,
-  InputOTP as HeroUiInputOtp,
   Label as HeroUiLabel,
-  Link as HeroUiLink,
   ListBox as HeroUiListBox,
   Popover as HeroUiPopover,
   Radio as HeroUiRadio,
   Skeleton as HeroUiSkeleton,
   Table as HeroUiTable,
-  TextField as HeroUiTextField,
   toast as HeroUiToast,
   Tooltip as HeroUiTooltip,
 } from '@heroui/react';
@@ -73,16 +70,8 @@ export const Input = HeroUiInput;
  * an icon: HeroUI's `InputGroup` and its parts, with HeroUI's properties.
  */
 export const InputGroup = HeroUiInputGroup;
-/**
- * The boxes of a code, one for each of its characters, which take a typed character and a paste of
- * the whole code (COMPONENTS-011): HeroUI's `InputOTP` and its parts, with HeroUI's properties.
- */
-// biome-ignore lint/style/useNamingConvention: the kit's name, which its previews and the boards read
-export const InputOTP = HeroUiInputOtp;
 /** The words that name a field: HeroUI's `Label`, with HeroUI's properties. */
 export const Label = HeroUiLabel;
-/** A link in a line of words: HeroUI's `Link` and its parts, with HeroUI's properties. */
-export const Link = HeroUiLink;
 /**
  * A list of choices, of which a person chooses one or more (COMPONENTS-016): HeroUI's `ListBox`
  * and its parts, with HeroUI's properties.
@@ -109,11 +98,6 @@ export const Skeleton = HeroUiSkeleton;
  */
 export const Table = HeroUiTable;
 /**
- * A text field, which holds its label, its box, its description and its error together
- * (COMPONENTS-007, COMPONENTS-008): HeroUI's `TextField`, with HeroUI's properties.
- */
-export const TextField = HeroUiTextField;
-/**
  * The words that show beside a control under the pointer or with keyboard focus (COMPONENTS-017):
  * HeroUI's `Tooltip` and its parts, with HeroUI's properties.
  */
@@ -127,10 +111,11 @@ export { Button, type ButtonProps, buttonVariants } from './button';
 export { Chip, type ChipProps } from './chip';
 export { followRegion, formatDate } from './dates';
 export { EmptyState, type EmptyStateProps } from './empty-state';
-export { FieldError, RadioGroup } from './fields';
+export { FieldError, InputOTP, RadioGroup, TextField } from './fields';
 export { type Icon, type IconName, Icons } from './icons';
 export { Kbd, type KbdProps } from './kbd';
 export { language, words } from './language';
+export { Link } from './link';
 export { WindowLocale } from './locale';
 export { AlertDialog, Modal, Toast } from './overlays';
 export { QrCode } from './qr-code';

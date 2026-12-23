@@ -42,7 +42,7 @@ function UpdateLine() {
       {ready === null ? null : (
         <p ref={line} className="type-table m-0 text-center text-ink-2">
           <span aria-hidden={true}>{say.newVersionReady}</span>{' '}
-          <Link isDisabled={restarting} onPress={update.restart}>
+          <Link isWaiting={restarting} onPress={update.restart}>
             {say.restartToUpdate}
           </Link>
         </p>

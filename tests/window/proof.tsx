@@ -70,7 +70,7 @@ export function sendOthers(sending: typeof send = send): Outcome {
  * Draws a button outside the window's root, as an area's control that sends {@link OTHERS}, and
  * gives it focus, where the dialog then finds it as it opens. The test's end removes it.
  */
-function focusedControl(): HTMLButtonElement {
+export function focusedControl(): HTMLButtonElement {
   const control = document.createElement('button');
   control.textContent = 'Sign out everywhere else';
   document.body.append(control);

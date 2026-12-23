@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, pressByKey, toastOf } from '../../tests/window/page';
+import { expectAccessible, expectWaiting, pressByKey, toastOf } from '../../tests/window/page';
 import {
   columnOf,
   expectLineUnder,
@@ -113,7 +113,7 @@ test('shell_016_a_press_asks_for_the_restart_and_the_link_takes_no_press_while_i
   await userEvent.click(link);
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
-  expect(link.getAttribute('aria-disabled')).toBe('true');
+  expectWaiting(link, true);
   expect(screen.getByText('A new version is ready.')).toBeDefined();
   await expectAccessible(root);
 });
@@ -151,7 +151,7 @@ test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_ta
   expect(
     within(failed).getByText('The app is still on version 1.4.2. Press Restart to try again.'),
   ).toBeDefined();
-  await waitFor(() => expect(link.getAttribute('aria-disabled')).toBeNull());
+  await waitFor(() => expectWaiting(link, false));
   expect(screen.getByText('A new version is ready.')).toBeDefined();
   expect(heardUnder().textContent).toBe('Version 1.5.0 is ready');
   await userEvent.click(link);

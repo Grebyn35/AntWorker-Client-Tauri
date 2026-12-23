@@ -11,7 +11,7 @@ export interface PasswordFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Whether the field and its button wait, as while a request is under way. */
-  readonly isDisabled: boolean;
+  readonly isWaiting: boolean;
   /** The line under the field of what the API refused of it, or `null`, where it refused nothing. */
   readonly error: string | null;
   /** Whether the field takes focus as it is first drawn. */
@@ -27,7 +27,7 @@ export interface PasswordFieldProps {
 export function PasswordField({
   value,
   onChange,
-  isDisabled,
+  isWaiting,
   error,
   autoFocus,
   inputRef,
@@ -39,7 +39,7 @@ export function PasswordField({
       type={shown ? 'text' : 'password'}
       value={value}
       onChange={onChange}
-      isDisabled={isDisabled}
+      isWaiting={isWaiting}
       isInvalid={error !== null}
       validationBehavior="aria"
       autoFocus={autoFocus}
@@ -58,7 +58,7 @@ export function PasswordField({
               size="sm"
               aria-label={say.showPassword}
               aria-pressed={shown}
-              isDisabled={isDisabled}
+              isDisabled={isWaiting}
               onPress={() => setShown(!shown)}
             >
               <Icons.Eye />
