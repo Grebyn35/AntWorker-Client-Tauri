@@ -8,6 +8,7 @@ A webview takes the focus from an element that is disabled, and nothing gave it 
 
 - In Chromium 159, on the window's code over a stand-in for the shell, the page's body held focus from the start of the wait, and after it, for each of the six buttons that the runs pressed: `Sign in`, `Load more`, the account menu's `Sign out`, `Accept and continue`, `Send a new code` and Confirm it's you's `Continue`.
 - In the built app with WebKitGTK 2.50.4, on `Sign in`, the button kept focus while it was disabled, and the page's body held it once the wait had ended.
+- On CI, in WebView2 158 on Windows and in the webview of macOS 15 on Intel's chips, a plain button that held focus lost it to the page's body once it was disabled, and didn't have it back once it was disabled no more. One that was marked `aria-disabled` kept it.
 - In Confirm it's you, in Chromium 159, Esc closed the dialog neither during the wait nor after it.
 
 ## Decision

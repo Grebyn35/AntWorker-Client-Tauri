@@ -366,7 +366,7 @@ function ownFilesOnly(): Plugin {
  * The modules of the window's bundle that may hold code which writes a style element, by their paths
  * from the repository's folder, each of which writes none in the window's page: React's, which draws
  * the one that a component gives, as none of the window's does, React Aria's and input-otp's, where
- * the page holds an element of the ID that `index.html` gives, and React Aria's for iOS.
+ * the page holds an element of the ID that `index.html` gives, and React Aria's for iOS and iPadOS.
  */
 const STYLE_WRITERS: ReadonlySet<string> = new Set([
   'node_modules/react-dom/cjs/react-dom-client.production.js',
