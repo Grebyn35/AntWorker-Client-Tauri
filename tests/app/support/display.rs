@@ -12,6 +12,10 @@ use std::process::Command;
 #[cfg(target_os = "linux")]
 const SHOWN: &str = "Xvfb_screen0";
 
+/// The file that the window manager has made once it has started, in the directory of [`SHOWN`].
+#[cfg(target_os = "linux")]
+const MANAGED: &str = "managed";
+
 /// A display, until it is dropped.
 pub struct Display {
     #[cfg_attr(
@@ -37,7 +41,9 @@ impl Display {
         }
     }
 
-    /// A new display: an X server that draws to a file of its own, and a window manager on it.
+    /// A new display: an X server that draws to a file of its own, and a window manager on it, once
+    /// that has started: a window that asks to show while `openbox` still starts may never show, and
+    /// its page then draws no frame.
     ///
     /// # Panics
     ///
@@ -58,10 +64,16 @@ impl Display {
         super::wait_for("the display is there", || {
             (ready.exists() && shown.exists()).then_some(())
         });
+        let managed = memory.path().join(MANAGED);
         let manager = Command::new("openbox")
+            .arg("--startup")
+            .arg(format!("touch {}", managed.display()))
             .env("DISPLAY", name)
             .spawn()
             .expect("openbox starts");
+        super::wait_for("the window manager has started", || {
+            managed.exists().then_some(())
+        });
         Self {
             programs: vec![server, manager],
             memory,
