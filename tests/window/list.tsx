@@ -254,9 +254,12 @@ export function namesInDialog(...replies: Reply[]): StandInShell {
   );
 }
 
-/** Draws the list of the names whose first read waits, as {@link namesDrawn} does, and waits until that read is sent. */
-export async function namesFirstReadUnderWay(): Promise<StandInShell> {
-  const shell = namesDrawn({ kind: 'waits' });
+/**
+ * Draws the list of the names, as {@link namesDrawn} does, whose first read waits, and whose reads
+ * after it give `replies`, in turn, or wait too where none is given, once the first read is sent.
+ */
+export async function namesFirstReadUnderWay(...replies: Reply[]): Promise<StandInShell> {
+  const shell = namesDrawn({ kind: 'waits' }, ...replies);
   await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
   return shell;
 }

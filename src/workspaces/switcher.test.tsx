@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act, useState } from 'react';
+import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -21,6 +21,7 @@ import {
   field,
   focusComesBack,
   openSwitcher,
+  opensMeanwhile,
   row,
   rowsShown,
   rowTiles,
@@ -30,18 +31,9 @@ import {
   switcherOfTwo,
   switcherOpened,
 } from '../../tests/window/switcher';
-import {
-  ACME,
-  ACME_LABS,
-  drawInStart,
-  SIDE_PROJECT,
-  workspacesRead,
-} from '../../tests/window/window_frame_reads';
+import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/window/window_frame_reads';
 import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
-import type { WorkspaceItem } from '../contract';
-import { HeldPictures } from '../shell';
-import { WorkspaceControl } from './index';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -87,31 +79,15 @@ test('workspaces_004_each_row_shows_its_names_first_letter_in_capitals_and_the_o
   ).toEqual([false, true, false, false]);
 });
 
-/** Has `workspace` be the open one of {@link ControlOfTheOpen} from here on. */
-let nowOpen: (workspace: WorkspaceItem) => void;
-
-/** The control of the open workspace, Acme at first, as the window's frame draws it. */
-function ControlOfTheOpen() {
-  const [open, setOpen] = useState<WorkspaceItem>(ACME);
-  nowOpen = (workspace) => act(() => setOpen(workspace));
-  return (
-    <HeldPictures>
-      <WorkspaceControl open={open} folded={false} onOpen={() => undefined} />
-    </HeldPictures>
-  );
-}
-
 test('workspaces_004_where_another_workspace_opens_while_the_switcher_is_open_its_row_is_chosen', async () => {
-  drawInStart(shellReplying(workspacesRead(ACME, SIDE_PROJECT)), <ControlOfTheOpen />);
-  const switcher = await openSwitcher(await screen.findByRole('button', { name: 'Acme, switch workspace' }));
-  await rowsShown(2);
+  const { switcher } = await switcherOfTwo();
   const chosen = () =>
     within(switcher)
       .getAllByRole('option')
       .map((option) => option.getAttribute('aria-selected'));
   expect(chosen()).toEqual(['true', 'false']);
 
-  nowOpen(SIDE_PROJECT);
+  opensMeanwhile(SIDE_PROJECT);
 
   expect(chosen()).toEqual(['false', 'true']);
 });

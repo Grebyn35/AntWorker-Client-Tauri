@@ -164,6 +164,21 @@ test('components_024_an_action_that_a_screen_names_by_its_title_alone_is_named_b
   expect(tooltip()).toBe('Notifications');
 });
 
+test('components_024_an_action_that_a_screen_names_by_another_element_keeps_that_name_and_shows_its_title', async () => {
+  draw(
+    <Sidebar>
+      <span id="waiting">What waits for you</span>
+      <Sidebar.Footer>
+        <Sidebar.Action icon="Bell" aria-labelledby="waiting" title="Notifications" />
+      </Sidebar.Footer>
+    </Sidebar>,
+  );
+
+  await tabTo(screen.getByRole('button', { name: 'What waits for you' }));
+
+  expect(tooltip()).toBe('Notifications');
+});
+
 test('components_024_the_collapse_button_that_a_screen_names_shows_that_name_in_its_tooltip', async () => {
   draw(
     <Sidebar>

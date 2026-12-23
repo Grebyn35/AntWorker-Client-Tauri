@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, expectInOrder } from '../../tests/window/page';
-import { expectFolded } from '../../tests/window/sidebar';
+import { expectFolded, expectIcon } from '../../tests/window/sidebar';
 import {
   ALL_WORKSPACES,
   accountControl,
@@ -21,7 +20,7 @@ import {
   windowFrameOf,
   windowFrameShell,
 } from '../../tests/window/window_frame';
-import { Icons, Sidebar } from '../components';
+import { Sidebar } from '../components';
 import { showChosen } from './chosen';
 import type { Pages } from './window_frame';
 
@@ -81,14 +80,7 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
     within(sidebar).getByRole('button', { name: accountMenuOf() }),
   );
   for (const page of [PROJECTS, MEMBERS, AUDIT_LOG, ALL_WORKSPACES]) {
-    const Icon = Icons[page.icon];
-    const drawn = Array.from(entry(page.words).querySelectorAll('svg path'), (path) =>
-      path.getAttribute('d'),
-    );
-    expect(drawn.length).toBeGreaterThan(0);
-    for (const line of drawn) {
-      expect(renderToStaticMarkup(<Icon />)).toContain(`d="${line}"`);
-    }
+    expectIcon(entry(page.words), page.icon);
   }
   expectInOrder(sidebar, screen.getByRole('main'));
   await expectAccessible(root);

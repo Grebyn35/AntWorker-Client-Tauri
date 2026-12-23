@@ -79,8 +79,8 @@ test('shell_092_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_
 
 test('shell_092_where_the_note_shows_another_read_of_the_first_page_that_fails_has_it_say_that_failure', async () => {
   for (const readAgain of [namesFollow, () => searchNames('S'), filterNames]) {
-    const shell = namesDrawn(INTERNAL_ERROR, { kind: 'no_answer' });
-    expect((await screen.findByRole('alert')).textContent).toContain('quote reference');
+    const shell = await namesFailed({ kind: 'no_answer' });
+    expect(screen.getByRole('alert').textContent).toContain('quote reference');
 
     await readAgain(shell);
 

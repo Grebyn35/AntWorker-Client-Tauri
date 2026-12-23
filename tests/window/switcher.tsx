@@ -9,6 +9,7 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
 import { expect } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import { HeldPictures } from '../../src/shell';
@@ -21,12 +22,33 @@ import { shellReplying } from './workspace_again';
 
 export { changeTheSearch, FIRST_PAGE, NEXT_PAGE, searchOf, THIRD } from './list';
 
+/** Holds another workspace as the open one of {@link Control}, while it is drawn. */
+let setOpenOne: ((open: WorkspaceItem) => void) | undefined;
+
+/** The workspace's control of `first`, or of the workspace that {@link opensMeanwhile} gives it since. */
+function Control({
+  first,
+  onOpen,
+}: {
+  readonly first: WorkspaceItem | null;
+  readonly onOpen: (workspace: WorkspaceItem) => void;
+}) {
+  const [open, setOpen] = useState(first);
+  setOpenOne = setOpen;
+  return <WorkspaceControl open={open} folded={false} onOpen={onOpen} />;
+}
+
+/** Has `workspace` be the open one of the control that {@link drawControl} drew, as where it opens by itself. */
+export function opensMeanwhile(workspace: WorkspaceItem): void {
+  act(() => setOpenOne?.(workspace));
+}
+
 /**
  * Draws the workspace's control of `open`, Acme where none is given, off the rail, on `shell`, in
  * what the start draws once it has read a session and in the pictures that the window holds, as
- * the window's frame is (STARTUP-030, SHELL-091), and
- * once it shows, by the name that a screen reader hears, in which the workspace's name has no space
- * at either end, gives each workspace that a press of the switcher asks to open, in turn.
+ * the window's frame is (STARTUP-030, SHELL-091), and once it shows, by the name that a screen
+ * reader hears, in which the workspace's name has no space at either end, gives each workspace that a
+ * press of the switcher asks to open, in turn.
  */
 export async function drawControl(
   shell: StandInShell,
@@ -36,7 +58,7 @@ export async function drawControl(
   drawInStart(
     shell,
     <HeldPictures>
-      <WorkspaceControl open={open} folded={false} onOpen={(workspace) => opened.push(workspace)} />
+      <Control first={open} onOpen={(workspace) => opened.push(workspace)} />
     </HeldPictures>,
   );
   await screen.findByRole('button', {

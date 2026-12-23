@@ -11,6 +11,7 @@ import {
   tooltip,
 } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
+import { expectIcon } from '../../tests/window/sidebar';
 import { holdingRestarts, restartLink, restartThatFails } from '../../tests/window/update';
 import {
   accountMenuOf,
@@ -158,7 +159,7 @@ test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_toolt
 
   expect(screen.queryByText('Update ready')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
-  expect(button.querySelector('svg')).not.toBeNull();
+  expectIcon(button, 'ArrowUpCircle');
   expect(heardOf('update').textContent).toBe('Version 1.5.0 is ready');
   await tabTo(button);
   expect(tooltip()).toBe('Restart to update');

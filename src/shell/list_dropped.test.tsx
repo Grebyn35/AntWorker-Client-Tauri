@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -10,7 +10,6 @@ import {
   FIRST_PAGE,
   filterNames,
   NEXT_PAGE,
-  namesDrawn,
   namesFailed,
   namesField,
   namesFirstReadUnderWay,
@@ -167,8 +166,7 @@ test('shell_098_the_answer_of_a_read_sent_before_a_choice_is_dropped', async () 
 test('shell_095_a_failure_of_a_first_page_read_before_another_read_of_it_is_dropped', async () => {
   for (const later of LATER) {
     for (const failure of FAILURES) {
-      const shell = namesDrawn({ kind: 'waits' }, { kind: 'waits' });
-      await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+      const shell = await namesFirstReadUnderWay();
       await later(shell);
       expect(shell.requestsOf(LIST)).toHaveLength(2);
 
@@ -226,17 +224,66 @@ test('shell_095_the_answer_and_the_failure_of_a_next_page_that_come_during_the_w
 });
 
 test('shell_095_a_next_page_read_before_a_frames_read_that_failed_is_dropped_and_one_read_after_it_adds_its_rows', async () => {
-  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
-  await userEvent.click(button('Load more'));
+  for (const older of [workspacesRead(ACME_LABS), INTERNAL_ERROR, TOO_MANY]) {
+    const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+    await userEvent.click(button('Load more'));
+    await namesFollow(shell);
+    await act(async () => shell.answerNewestWaiting(LIST, INTERNAL_ERROR));
+
+    await act(async () => shell.answerWaiting(LIST, older));
+
+    expect(await namesShown(1)).toEqual(['Acme']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectWorking(button('Load more'), false);
+    shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+    await userEvent.click(button('Load more'));
+    expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_095_the_answer_of_a_first_page_that_comes_once_a_later_read_of_it_failed_is_dropped', async () => {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await namesFollow(shell);
   await namesFollow(shell);
   await act(async () => shell.answerNewestWaiting(LIST, INTERNAL_ERROR));
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
 
-  expect(await namesShown(1)).toEqual(['Acme']);
-  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
-  await userEvent.click(button('Load more'));
   expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+});
+
+test('shell_095_the_failure_of_a_first_page_that_comes_once_a_later_read_of_it_answered_or_failed_is_dropped', async () => {
+  for (const [later, shows] of [
+    [workspacesRead(), 'No names'],
+    [{ kind: 'no_answer' }, 'Check your connection, then try again.'],
+  ] as const) {
+    const shell = await namesFirstReadUnderWay();
+    await namesFollow(shell);
+    await act(async () => shell.answerNewestWaiting(LIST, later));
+    await screen.findByText(shows);
+
+    await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+
+    expect(screen.getByText(shows)).toBeDefined();
+    expect(screen.queryByText(/quote reference/)).toBeNull();
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_095_the_foot_says_loading_on_where_the_search_or_a_filter_changes_while_a_next_page_is_read', async () => {
+  const changes = [() => typeInWhileTheSearchWaits(namesField(), 'S'), () => searchNames('S'), filterNames];
+  for (const change of changes) {
+    await namesWithNextPage([ACME], { kind: 'waits' });
+    await userEvent.click(button('Load more'));
+
+    await change();
+
+    expectWorking(button('Loading'), true);
+    expect(screen.getByText('Searching')).toBeDefined();
+    vi.useRealTimers();
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('shell_095_a_change_of_the_search_while_the_bars_of_the_first_read_stand_has_searching_beside_them_and_drops_that_read', async () => {

@@ -1,5 +1,5 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
-// picture, drawn in the pictures that the window holds, how a test reads what each shows, and waits
+// picture, one or numbered ones, drawn in the pictures that the window holds, answers that wait, how a test reads what each shows, and waits
 // until one shows a picture, the bound of a wait for a picture of several MiB, and how a test reads
 // that a part whose picture's bytes draw no image shows none, and that the log says so.
 
@@ -8,7 +8,8 @@ import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { HeldPictures, usePicture } from '../../src/shell';
 import { type Drawn, draw } from './draw';
-import { AVATAR_PATH, BROKEN_PICTURE } from './pictures';
+import { deferred } from './page';
+import { AVATAR_PATH, BROKEN_PICTURE, picturePath } from './pictures';
 import type { StandInShell } from './shell';
 
 /** A part that shows the picture of `path`, as `<name>: <address>`, or `<name>: none` while it has none. */
@@ -21,6 +22,30 @@ export function Shows({ name, path }: { readonly name: string; readonly path?: s
 export function ShowsElsewhere({ name, path }: { readonly name: string; readonly path?: string }) {
   const address = usePicture(path);
   return <span>{`${name}: ${address ?? 'none'}`}</span>;
+}
+
+/**
+ * `count` parts from the one numbered `from` on, `part <number>`, each of which shows the picture of
+ * the path of its number ({@link picturePath}).
+ */
+export function partsOf(from: number, count: number): ReactNode {
+  return Array.from({ length: count }, (_, at) => from + at).map((number) => (
+    <Shows key={number} name={`part ${number}`} path={picturePath(number)} />
+  ));
+}
+
+/**
+ * Has `shell` hold the answer of each ask for a picture until the test settles it, and gives what
+ * settles each, by the path that the ask names.
+ */
+export function answersHeld(shell: StandInShell): Map<string, ReturnType<typeof deferred<ArrayBuffer>>> {
+  const answers = new Map<string, ReturnType<typeof deferred<ArrayBuffer>>>();
+  shell.answer('picture', (input) => {
+    const answer = deferred<ArrayBuffer>();
+    answers.set((input as { path: string }).path, answer);
+    return answer.promise;
+  });
+  return answers;
 }
 
 /** The address that the part `name` shows, or `none`. */

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -7,7 +7,6 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
   filterNames,
-  namesDrawn,
   namesField,
   namesFirstReadUnderWay,
   namesFollow,
@@ -95,14 +94,24 @@ test('shell_100_a_next_page_comes_under_the_rows_as_they_were_changed_while_it_w
 
 test('shell_100_a_page_that_says_what_becomes_of_the_rows_has_the_list_show_it_a_first_and_a_next', async () => {
   settleNames((rows) => [...rows].reverse().filter(({ id }) => id !== ACME.id));
-  const shell = namesDrawn({ kind: 'waits' }, workspacesRead(ACME_LABS));
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await namesFirstReadUnderWay(workspacesRead(ACME_LABS));
 
   await act(async () => shell.answerWaiting(LIST, workspacesPage(SECOND, NORTHWIND, ACME, SIDE_PROJECT)));
   expect(await namesShown(2)).toEqual(['Side Project', 'Northwind']);
   await userEvent.click(button('Load more'));
 
   expect(await namesShown(3)).toEqual(['acme labs', 'Northwind', 'Side Project']);
+});
+
+test('shell_100_what_the_area_makes_of_the_rows_as_a_next_page_comes_is_made_of_them_as_they_were_changed_meanwhile', async () => {
+  const shell = await namesWithNextPage([ACME, SIDE_PROJECT], { kind: 'waits' });
+  settleNames((rows) => [...rows].reverse());
+  await userEvent.click(button('Load more'));
+
+  act(() => namesHeld().change(({ rows }) => [NORTHWIND, ...rows.slice(1)]));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+
+  expect(await namesShown(3)).toEqual(['acme labs', 'Side Project', 'Northwind']);
 });
 
 test('shell_100_the_list_says_what_it_shows_and_what_it_is_asked_for_at_that_moment', async () => {

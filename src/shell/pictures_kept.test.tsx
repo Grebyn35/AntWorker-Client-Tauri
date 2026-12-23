@@ -273,6 +273,15 @@ test('shell_089_the_pictures_that_no_part_shows_are_kept_up_to_20_mib_and_the_on
   expect(shell.inputsOf('picture')).toEqual([1, 2, 3, 1].map((number) => ({ path: picturePath(number) })));
 });
 
+test('shell_089_past_the_bound_the_window_drops_pictures_until_it_is_within_it_again', async () => {
+  const shell = shellTakingLines();
+  picturesOfLength(shell, (path) => (path === picturePath(3) ? KEPT : 8 * 1024 * 1024));
+
+  const { addresses } = await shownInTurn([1, 2, 3]);
+
+  expect(addresses.map(isHeld)).toEqual([false, false, true]);
+});
+
 test('shell_089_past_the_bound_the_picture_that_a_part_took_last_longest_ago_goes_first', async () => {
   const shell = shellTakingLines();
   picturesOfLength(shell, () => 8 * 1024 * 1024);

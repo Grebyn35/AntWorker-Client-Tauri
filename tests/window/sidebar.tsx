@@ -1,10 +1,11 @@
 // What the window tests of the components' sidebar share, among themselves and with those of the
 // window's frame that draws it: the sidebar of a workspace, and how a test reads whether the
-// sidebar is folded.
+// sidebar is folded, and which icon a part of it holds.
 
 import { within } from '@testing-library/dom';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect } from 'vitest';
-import { Popover, Sidebar } from '../../src/components';
+import { Icons, Popover, Sidebar } from '../../src/components';
 
 /**
  * Fails unless the collapse button in `scope`, the page's body where none is given, says that the
@@ -13,6 +14,19 @@ import { Popover, Sidebar } from '../../src/components';
 export function expectFolded(folded: boolean, scope: HTMLElement = document.body): void {
   const button = within(scope).getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
   expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
+}
+
+/**
+ * Fails unless `part` holds one icon, the components' `icon`, as the lines that it draws say: a
+ * screen reader doesn't hear an icon, so nothing names it.
+ */
+export function expectIcon(part: Element | null | undefined, icon: keyof typeof Icons): void {
+  const Icon = Icons[icon];
+  const given = renderToStaticMarkup(<Icon />).matchAll(/ d="([^"]*)"/g);
+  const lines = Array.from(given, ([, line]) => line);
+  expect(lines.length).toBeGreaterThan(0);
+  const drawn = Array.from(part?.querySelectorAll('svg path') ?? [], (path) => path.getAttribute('d'));
+  expect(drawn).toEqual(lines);
 }
 
 /** How a sidebar is held: by a screen, with `collapsed`, or by itself, from `defaultCollapsed`. */

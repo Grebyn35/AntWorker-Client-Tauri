@@ -1,6 +1,6 @@
-// The sidebar's footer, with the person's account and an action, such as the bell, the line above
-// it, and what the sidebar's parts share: their icons, their folding and their buttons' properties
-// (ADR-0028).
+// What stands in the sidebar's footer, the person's account and an action, such as the bell, the line
+// above it, and what the sidebar's parts share: their icons, their folding, their buttons' properties,
+// and by which what the footer holds tells it that it holds the action (ADR-0028).
 
 import { Avatar, Badge } from '@heroui/react';
 import {

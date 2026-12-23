@@ -8,6 +8,7 @@ import {
   button,
   filterNames,
   namesDrawn,
+  namesFailed,
   namesField,
   namesFollow,
   namesHeld,
@@ -354,9 +355,9 @@ test('shell_102_once_another_element_held_focus_meanwhile_and_gave_it_up_the_nex
 });
 
 test('shell_103_where_the_list_shows_its_search_field_while_it_reads_the_field_takes_focus_at_the_press_of_try_again', async () => {
-  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  const shell = await namesFailed({ kind: 'waits' });
 
-  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  await pressByKey(button('Try again'));
 
   expect(screen.getByText('Bars')).toBeDefined();
   expect(document.activeElement).toBe(namesField());
@@ -420,8 +421,7 @@ test('shell_103_where_the_field_shows_while_a_dialog_holds_focus_that_it_then_gi
 });
 
 test('shell_103_where_the_note_goes_while_its_try_again_holds_no_focus_the_field_takes_none', async () => {
-  const shell = namesDrawn(INTERNAL_ERROR, workspacesRead(ACME));
-  await screen.findByRole('button', { name: 'Try again' });
+  const shell = await namesFailed(workspacesRead(ACME));
 
   await namesFollow(shell);
 

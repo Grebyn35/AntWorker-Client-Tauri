@@ -181,8 +181,8 @@ interface MembersProps {
 /**
  * The page Members: its title, over the search field and the role filter, and over the list of the
  * members of `workspace`, which it reads as it is drawn. While the list's place shows bars
- * (SHELL-092), bars stand in the place of all but the title, so that nothing on the page can be pressed (UI-08), and what takes
- * their place fades in.
+ * (SHELL-092), bars stand in the place of all but the title, so that nothing on the page can be
+ * pressed (UI-08), and what takes their place fades in.
  */
 function Members({ workspace, you }: MembersProps) {
   const [list, moves] = useMembers(workspace);
