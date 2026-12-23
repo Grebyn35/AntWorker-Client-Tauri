@@ -24,6 +24,8 @@ It covers the requests that the window sends to the API through the shell, with 
 | `Dlg-11-Pages-that-load.dc.html` | SHELL-069: "Couldn't load", the note in the place of what couldn't be read, with the way to try again and the trace reference. The rest of the board, the page's title and the bars while it loads, and a section that couldn't load, are the areas' |
 | `Desk-02-Keyboard.dc.html` | SHELL-102 and SHELL-103: "Focus comes back", to the button that shows again, and otherwise, as "When that has gone", "to the first control of its list". The row that takes focus in SHELL-101 is the owner's choice (ADR-0063) |
 | `App-02-Members-states.dc.html` | SHELL-069: "Could not load", the note's look and its words: the icon in its tile, the title, which names what couldn't be read, the line that quotes the reference, and `Try again`. SHELL-093: "More to load" and "Loading more". SHELL-094: "Couldn't load more". SHELL-095: "Searching". SHELL-097: "Nothing matches the search", but its title, which is the area's. The rest of the board is `members`' |
+| `Inv-12-Checks.dc.html` | SHELL-073 and SHELL-074: "Three things are kept on the device and send nothing, because the API has no place for them", which the device store keeps |
+| `Screen-01-Window.dc.html` | None: the panel of "The window before the app" is in Design, The line before the app. What the board shows in it is Sign in's form, of `Screen-03-Sign-in.dc.html` |
 
 ## Behaviors
 
