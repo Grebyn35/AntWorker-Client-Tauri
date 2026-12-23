@@ -85,6 +85,17 @@ pub(crate) fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The variable of the environment that names to an app on Linux a session bus that isn't there, by
+/// a socket in the directory `own` that nothing makes, so that the app reaches no store of secrets,
+/// the one of the person at the machine among them (TEST-05).
+pub(crate) fn no_session_bus(own: &Path) -> (String, String) {
+    let socket = own.join("no-session-bus");
+    (
+        "DBUS_SESSION_BUS_ADDRESS".to_owned(),
+        format!("unix:path={}", socket.display()),
+    )
+}
+
 /// Where a system keeps the log file of the app that `identifier` names, as the `shell` area's
 /// spec states it, given the directory that takes the place of the person's own.
 fn log_file(identifier: &str, home: &Path) -> PathBuf {
@@ -151,13 +162,10 @@ impl App {
         if cfg!(target_os = "linux") {
             let own = tempfile::tempdir().expect("the system gives a temporary directory");
             let home = own.path().to_owned();
-            // The app reaches no session bus, and so no store of secrets of the person at the
-            // machine: the socket that the address names isn't there.
-            let bus = format!("unix:path={}", home.join("no-session-bus").display());
             let env = vec![
                 ("HOME".to_owned(), home.display().to_string()),
                 ("XDG_DATA_HOME".to_owned(), String::new()),
-                ("DBUS_SESSION_BUS_ADDRESS".to_owned(), bus),
+                no_session_bus(&home),
             ];
             return Self {
                 program,

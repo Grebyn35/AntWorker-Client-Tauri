@@ -12,7 +12,7 @@ const dialogOf = (element: Element | null): Element | null => element?.closest('
 
 /** The focus that a button of a screen took with it as it went, which the screen holds for the next element. */
 export interface LostFocus {
-  /** Whether a button went with focus, which no element of where it stood has held since. */
+  /** Whether a button went with focus, which no element has held since but in a dialog over where it stood. */
   readonly lost: boolean;
   /** Says that `button` goes with the focus that it holds. */
   readonly lose: (button: Element) => void;
@@ -20,32 +20,84 @@ export interface LostFocus {
   readonly found: () => void;
 }
 
+/** Where focus was lost, and where it is meanwhile. */
+interface Lost {
+  /** The dialog that the button stood in, or `null` for none. */
+  readonly stood: Element | null;
+  /** The dialog over it that has held focus since, until it has gone, or `null` for none. */
+  readonly over: Element | null;
+}
+
 /**
  * What the screen that calls this holds of the focus of its buttons that go ({@link useLosesFocus}).
  * After each of its drawings from then on, `give`, where the screen gives one, gives focus to an
- * element, where one shows that takes it, until an element holds it, whoever gave it. Where a
- * dialog opened over the screen meanwhile, such as Confirm it's you, and holds it, the focus is
- * still lost, since the dialog leaves it to the page's body as it closes. A note's or a panel's
- * button takes the focus by itself where it shows ({@link useTakesFocusBack}).
+ * element, where one shows that takes it, until an element holds it, whoever gave it, and whether
+ * the screen is drawn then or not. Where a dialog opened over the screen meanwhile, such as Confirm
+ * it's you, and holds it, the focus is still lost, and the screen is drawn again once the dialog has
+ * gone and left it to the page's body. A note's or a panel's button takes the focus by itself where
+ * it shows ({@link useTakesFocusBack}).
  */
 export function useLostFocus(give?: () => void): LostFocus {
-  /** The dialog that the button stood in, or `null` for none, while the focus is lost. */
-  const [stood, setStood] = useState<{ readonly dialog: Element | null } | null>(null);
+  /** What was lost, or `null` while nothing is. */
+  const [held, setHeld] = useState<Lost | null>(null);
+  /** Reads which element holds focus, where one does. */
+  const look = useCallback(
+    () =>
+      setHeld((held) => {
+        if (held === null || nowhere()) {
+          return held;
+        }
+        const over = dialogOf(document.activeElement);
+        if (over === null || over === held.stood) {
+          return null;
+        }
+        return over === held.over ? held : { ...held, over };
+      }),
+    [],
+  );
   useLayoutEffect(() => {
-    if (stood !== null && nowhere()) {
+    if (held !== null && nowhere()) {
       give?.();
     }
-    if (stood !== null && !nowhere()) {
-      const over = dialogOf(document.activeElement);
-      if (over === null || over === stood.dialog) {
-        setStood(null);
-      }
+    look();
+  });
+  const lost = held !== null;
+  useLayoutEffect(() => {
+    if (lost) {
+      document.addEventListener('focusin', look);
+      return () => document.removeEventListener('focusin', look);
+    }
+    return undefined;
+  }, [lost, look]);
+  const over = held?.over ?? null;
+  useLayoutEffect(
+    () =>
+      over === null ? undefined : onceGone(over, () => setHeld((held) => held && { ...held, over: null })),
+    [over],
+  );
+  const lose = useCallback((button: Element) => setHeld({ stood: dialogOf(button), over: null }), []);
+  const found = useCallback(() => setHeld(null), []);
+  // A new object for each change of what is held, so that what is drawn of it is drawn again.
+  return useMemo(() => ({ lost: held !== null, lose, found }), [held, lose, found]);
+}
+
+/**
+ * Calls `then` once `dialog` has left the page, after the frame in which React Aria gives focus back
+ * to what opened it, or never, once what this gives is called.
+ */
+function onceGone(dialog: Element, then: () => void): () => void {
+  let frame = 0;
+  const left = new MutationObserver(() => {
+    if (!dialog.isConnected) {
+      left.disconnect();
+      frame = requestAnimationFrame(then);
     }
   });
-  const lose = useCallback((button: Element) => setStood({ dialog: dialogOf(button) }), []);
-  const found = useCallback(() => setStood(null), []);
-  const lost = stood !== null;
-  return useMemo(() => ({ lost, lose, found }), [lost, lose, found]);
+  left.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    left.disconnect();
+    cancelAnimationFrame(frame);
+  };
 }
 
 /**

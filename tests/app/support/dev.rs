@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::app::{end_with_what_it_started, repository, start_apart};
+use crate::app::{end_with_what_it_started, no_session_bus, repository, start_apart};
 use crate::display::Display;
 
 /// How long the task may take before the app's log names its start: it builds the shell first,
@@ -26,7 +26,7 @@ pub struct Dev {
 
 impl Dev {
     /// Starts `just dev` in the repository, on a display. On Linux the app keeps its log file
-    /// in a directory of the test's own.
+    /// in a directory of the test's own, and reaches no session bus.
     ///
     /// # Panics
     ///
@@ -42,6 +42,9 @@ impl Dev {
             .envs(display.env.iter().cloned())
             .env("XDG_DATA_HOME", data.path())
             .stdout(Stdio::piped());
+        if cfg!(target_os = "linux") {
+            command.envs([no_session_bus(data.path())]);
+        }
         let mut process = start_apart(&mut command).expect("`just dev` starts");
         let output = process.stdout.take().expect("the task's output is piped");
         let (send, lines) = channel();

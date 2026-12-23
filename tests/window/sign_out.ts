@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from './answers';
 import { undrawAndRemoveStandInShell } from './draw';
+import { expectWaiting } from './page';
 import { NOTHING_CHANGED } from './reference';
 import type { Reply, StandInShell } from './shell';
 import { SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
@@ -119,7 +120,7 @@ export async function expectSignOutFails(
   for (const [, words] of failures) {
     await userEvent.click(await press());
     expect(await within(await screen.findByRole('region')).findByText(words)).toBeDefined();
-    await waitFor(async () => expect((await press()).getAttribute('aria-disabled')).toBeNull());
+    await waitFor(async () => expectWaiting(await press(), false));
   }
 
   expect(within(screen.getByRole('region')).getAllByText("Couldn't sign out")).toHaveLength(titled);

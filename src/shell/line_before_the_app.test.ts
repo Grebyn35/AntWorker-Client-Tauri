@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { SIGN_OUT } from '../../tests/window/answers';
-import { expectInOrder, expectWaiting } from '../../tests/window/page';
+import { expectInOrder, expectNoPressTaken, expectWaiting } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   challenged,
@@ -241,7 +241,6 @@ test(
 
     const link = await restartLink();
     expectWaiting(link, true);
-    await userEvent.click(link);
-    expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+    await expectNoPressTaken(userEvent.setup(), link, () => shell.inputsOf('restart_to_update').length, 1);
   },
 );

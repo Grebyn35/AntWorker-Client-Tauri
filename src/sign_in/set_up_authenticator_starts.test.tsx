@@ -18,7 +18,7 @@ import {
   pressByKey,
   toastOf,
 } from '../../tests/window/page';
-import { cancelButton, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
+import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
 import {
   expectBarsInPlace,
   expectNoteInPlace,
@@ -27,7 +27,6 @@ import {
   RAN_OUT,
   REFERENCE,
   ranOutShown,
-  refusal,
   SCAN_LINE,
   SIGN_OUT,
   START_SETUP,
@@ -146,11 +145,7 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
 });
 
 test('sign_in_043_where_the_start_that_try_again_sent_asked_for_a_proof_and_then_fails_the_note_s_try_again_takes_focus', async () => {
-  const { shell } = await setupShown([
-    INTERNAL_ERROR,
-    refusal(403, 'request.reauthentication_required'),
-    INTERNAL_ERROR,
-  ]);
+  const { shell } = await setupShown([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
   shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
   await dialogShown();
@@ -160,6 +155,23 @@ test('sign_in_043_where_the_start_that_try_again_sent_asked_for_a_proof_and_then
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(3));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Try again' }));
+});
+
+test('sign_in_043_where_the_start_fails_while_the_dialog_of_the_proof_still_fades_out_the_note_s_try_again_takes_focus_once_it_has_gone', async () => {
+  const { shell } = await setupShown([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
+  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  await dialogShown();
+  const endTheFade = await closedFading(async () => {
+    await proveWith();
+    await screen.findByText(COULDNT_START);
+  });
+  expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+
+  await endTheFade();
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
 });
 
 test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {

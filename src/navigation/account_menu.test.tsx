@@ -274,7 +274,7 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
   expect(signOut).toHaveBeenCalledTimes(2);
 });
 
-test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async () => {
+test('navigation_008_a_sign_out_that_fails_ends_the_work_of_its_button', async () => {
   windowFrameShell();
   const { signOut, fail } = heldSignOut();
   draw(windowFrameOf({ signOut }));

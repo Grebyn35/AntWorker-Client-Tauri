@@ -1,13 +1,19 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
 // `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too,
 // and Northwind, which the person joined last, and the answers of 200 to that operation, whole or a
-// page of it. This file imports no area's code, so that support that names a workspace, such as
-// `answers.ts`, reaches none through it.
+// page of it, and the read of a workspace's members, with one of them. This file imports no area's
+// code, so that support that names a workspace, such as `answers.ts`, reaches none through it.
 
-import type { WorkspaceItem } from '../../src/contract';
+import type { Member, WorkspaceItem } from '../../src/contract';
 
 /** The operation that reads the person's workspaces. */
 export const LIST = 'GET /v1/workspaces';
+
+/**
+ * An operation of a workspace whose `x-permission` is `members.read`, which Acme's permissions
+ * hold, and for which the copy documents `request.not_found`.
+ */
+export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
 
 /** The workspace Acme, which its owner joined, as the copy of the contract documents an item of `GET /v1/workspaces`. */
 export const ACME: WorkspaceItem = {
@@ -45,6 +51,15 @@ export const NORTHWIND: WorkspaceItem = {
   id: '4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8',
   name: 'Northwind',
   joined_at: '2026-12-15T10:00:00Z',
+};
+
+/** Mia Member, a member of Acme, who joined last, as the copy of the contract documents an item of {@link MEMBERS}. */
+export const MIA: Member = {
+  user_id: '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a',
+  name: 'Mia Member',
+  email: 'member@example.com',
+  role: 'member',
+  joined_at: '2026-05-19T10:00:00Z',
 };
 
 /** The answer of 200 to a read of {@link LIST}, as the stand-in for the shell takes it. */

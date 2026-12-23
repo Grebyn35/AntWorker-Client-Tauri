@@ -7,8 +7,9 @@
 // answered, the answers that a test gives the bridge, which keep what each was asked, how a test
 // reads that a request waits for its answer, the tests that the bridge's answers to `DENIED` and to
 // `GONE` share, which take the refusal, and the test of a refusal of another code, which they share
-// with the answer to `PROOF`; and the refusal of 500, `INTERNAL_ERROR`, and a failure of each kind
-// that ARCH-05 names, `failuresOfEachKind`, which other tests share too. Of the window's code, this
+// with the answer to `PROOF`; and the refusal of 500, `INTERNAL_ERROR`, the one of too many
+// requests, `TOO_MANY`, and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which
+// other tests share too. Of the window's code, this
 // file imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';

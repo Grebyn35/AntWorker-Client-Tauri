@@ -1,12 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
-  deferred,
   expectAccessible,
   expectDisabled,
   expectNoPressTaken,
@@ -19,6 +18,7 @@ import {
 import {
   APP_LINE,
   cancelButton,
+  closedFading,
   codeAsked,
   codeBoxes,
   continueButton,
@@ -379,18 +379,13 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
 test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_where_the_one_before_still_fades_out', async () => {
   const { shell } = await proofAsked([]);
   shell.replies(OTHERS, PROOF, ENDED);
-  const fade = deferred<void>();
-  const animations = vi
-    .spyOn(Element.prototype, 'getAnimations')
-    .mockReturnValue([{ playState: 'running', finished: fade.promise } as never]);
-  await userEvent.keyboard('{Escape}');
-  animations.mockRestore();
+  const endTheFade = await closedFading(() => userEvent.keyboard('{Escape}'));
   act(() => passwordOf().blur());
 
   const control = focusedControl();
   sendOthers();
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
-  await act(async () => fade.resolve());
+  await endTheFade();
   await userEvent.click(cancelButton());
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

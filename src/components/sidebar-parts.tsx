@@ -77,8 +77,8 @@ type Defined<T> = { [Key in keyof T]?: Exclude<T[Key], undefined> };
 const CHARACTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
- * The first letter of `text` after any whitespace, in capitals, as a person reads it: a letter with
- * the marks on it, or an emoji, whole (COMPONENTS-038). Empty where `text` holds no such letter.
+ * The first character of `text` after any whitespace, in capitals, as a person reads one: a letter
+ * with the marks on it, or an emoji, whole (COMPONENTS-038). Empty where `text` holds whitespace alone.
  */
 export function firstLetterOf(text: string): string {
   const [first] = CHARACTERS.segment(text.trim());

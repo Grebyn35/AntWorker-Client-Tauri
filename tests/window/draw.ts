@@ -72,6 +72,15 @@ globalThis.ResizeObserver ??= class {
   disconnect(): void {}
 };
 
+// The page of a window test draws its frames by a timer of jsdom's, which starts once a frame is
+// asked for, or focus goes with an element that leaves the page, and ends once none is. On a clock
+// that a test moves, or that the end of one moves (`endTheTest`), a timer that starts never ends,
+// and the page draws no frame after it, in the tests that follow either. So a frame is always asked
+// for, from before the first test on, and the timer stays the first, of the real clock.
+const drawFrames = window.requestAnimationFrame.bind(window);
+const keepDrawing = (): number => drawFrames(keepDrawing);
+keepDrawing();
+
 // The page of a window test runs no animation, so no element has one: the indicator of the chosen
 // tab asks for its animations as it moves.
 Element.prototype.getAnimations ??= () => [];

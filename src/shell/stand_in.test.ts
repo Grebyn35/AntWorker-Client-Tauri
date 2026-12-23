@@ -1,12 +1,15 @@
 import { afterEach, expect, test } from 'vitest';
 import { conforms, copy, type Json, ofTheCopy } from '../../tests/window/contract';
 import { checkFormat, pattern } from '../../tests/window/formats';
+import { SECOND } from '../../tests/window/list';
 import { AVATAR_PATH, pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { removeStandInShell, StandInShell } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
   LIST,
+  MEMBERS,
+  MIA,
   NORTHWIND,
   SIDE_PROJECT,
   workspacesPage,
@@ -346,15 +349,14 @@ async function pagesChecked(
 }
 
 test('test_04_a_page_of_the_workspaces_that_its_request_cant_get_is_refused', async () => {
-  const cursor = 'cursor_of_the_second_page_of_the_list1';
-  const before = workspacesPage(cursor, NORTHWIND, ACME);
+  const before = workspacesPage(SECOND, NORTHWIND, ACME);
   const together: WorkspaceItem = { ...SIDE_PROJECT, joined_at: ACME.joined_at };
 
   const taken = [
     await pagesChecked([workspacesRead(NORTHWIND, ACME)], {}),
     await pagesChecked([workspacesRead(ACME, together)], {}),
     await pagesChecked([workspacesRead(ACME, ACME_LABS)], { search: 'AC' }),
-    await pagesChecked([before, workspacesRead(together, ACME_LABS)], {}, { cursor }),
+    await pagesChecked([before, workspacesRead(together, ACME_LABS)], {}, { cursor: SECOND }),
     await pagesChecked([before, workspacesRead(NORTHWIND)], {}, {}),
   ];
 
@@ -365,7 +367,7 @@ test('test_04_a_page_of_the_workspaces_that_its_request_cant_get_is_refused', as
   expect(await pagesChecked([workspacesRead(SIDE_PROJECT, ACME)], {})).toContain(
     'Acme joined after the one above',
   );
-  expect(await pagesChecked([before, workspacesRead(NORTHWIND)], {}, { cursor })).toContain(
+  expect(await pagesChecked([before, workspacesRead(NORTHWIND)], {}, { cursor: SECOND })).toContain(
     'Northwind joined after the one above',
   );
   expect(await pagesChecked([workspacesRead(ACME)], { search: 'ac' }, { search: 'side' })).toContain(
@@ -373,27 +375,67 @@ test('test_04_a_page_of_the_workspaces_that_its_request_cant_get_is_refused', as
   );
 });
 
+test('test_04_the_order_of_a_page_is_read_to_the_last_digit_of_its_times_a_leap_second_s_too', async () => {
+  const joined = (joinedAt: string): WorkspaceItem => ({ ...ACME, joined_at: joinedAt });
+  const inOrder: readonly (readonly [string, string])[] = [
+    ['2026-12-11T10:00:00.0009Z', '2026-12-11T10:00:00.0001Z'],
+    ['2026-12-11T10:00:00.1Z', '2026-12-11T10:00:00.09Z'],
+    ['2026-12-31T23:59:60Z', '2026-12-31T23:59:59.9Z'],
+    ['2026-12-11t10:00:01z', '2026-12-11T11:00:00+01:00'],
+  ];
+
+  for (const [later, earlier] of inOrder) {
+    expect(await pagesChecked([workspacesRead(joined(later), joined(earlier))], {}), later).toBeNull();
+    expect(await pagesChecked([workspacesRead(joined(earlier), joined(later))], {}), later).toContain(
+      'Acme joined after the one above',
+    );
+  }
+});
+
+test('test_04_a_page_is_read_against_the_page_before_it_as_that_stood_when_it_was_asked_for_of_the_same_request_and_the_same_test', async () => {
+  const shell = new StandInShell();
+  shell.replies(LIST, workspacesPage(SECOND, NORTHWIND, ACME), { kind: 'waits' });
+  const first = { operation: LIST, query: { limit: 2 } } as const;
+  await send(first);
+  const next = send({ operation: LIST, query: { limit: 2, cursor: SECOND } });
+  await shell.sentTimes('send', 2);
+  shell.replies(LIST, workspacesPage(SECOND, NORTHWIND));
+  await send(first);
+  shell.replies(LIST, workspacesPage(SECOND, SIDE_PROJECT));
+  await send(first);
+  shell.answerWaiting(LIST, workspacesRead(ACME));
+  await next;
+
+  expect(thrownOnRemoval()).toBeNull();
+  expect(await pagesChecked([workspacesRead(NORTHWIND)], { cursor: SECOND })).toBeNull();
+  expect(
+    await pagesChecked(
+      [workspacesPage(SECOND, SIDE_PROJECT), workspacesRead(ACME)],
+      {},
+      { search: 'a', cursor: SECOND },
+    ),
+  ).toBeNull();
+});
+
+test('test_04_a_page_that_its_request_cant_get_is_refused_also_where_the_test_makes_another_stand_in_after_it', async () => {
+  new StandInShell().replies(LIST, workspacesRead(SIDE_PROJECT, ACME));
+  await send({ operation: LIST, query: { limit: 2 } });
+
+  new StandInShell();
+
+  expect(thrownOnRemoval()).toContain('Acme joined after the one above');
+});
+
 test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refused', async () => {
-  const member = {
-    user_id: '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a',
-    name: 'Mia Member',
-    email: 'member@example.com',
-    role: 'member',
-    joined_at: '2026-05-19T10:00:00Z',
-  } as const;
   const checked = async (query: { readonly search?: string; readonly role?: 'admin' | 'member' }) => {
     const shell = new StandInShell();
-    shell.replies('GET /v1/workspaces/{workspace_id}/members', { kind: 'waits' });
-    const read = send({
-      operation: 'GET /v1/workspaces/{workspace_id}/members',
-      path: { workspace_id: ACME.id },
-      query,
-    });
+    shell.replies(MEMBERS, { kind: 'waits' });
+    const read = send({ operation: MEMBERS, path: { workspace_id: ACME.id }, query });
     await shell.sentTimes('send', 1);
-    shell.answerWaiting('GET /v1/workspaces/{workspace_id}/members', {
+    shell.answerWaiting(MEMBERS, {
       kind: 'success',
       status: 200,
-      body: { items: [member], next_cursor: null },
+      body: { items: [MIA], next_cursor: null },
     });
     await read;
     return thrownOnRemoval();

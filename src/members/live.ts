@@ -119,7 +119,7 @@ function withMember(rows: readonly Member[], member: Member): readonly Member[] 
 export class Live {
   /** The last number given, to a frame that said that a member left or gave one a role as it came, or to a read as it was sent. */
   private last = 0;
-  /** What is held of each member whom a frame named or a page held, by their ID. */
+  /** What is held, by their ID, of each member whom a page held, who was read, or of whom a frame said that they left or gave them a role. */
   private readonly held = new Map<string, Held>();
   /** The members whose read is under way, by their ID, each with whether a frame asked for another meanwhile. */
   private readonly reading = new Map<string, boolean>();

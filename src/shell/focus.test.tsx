@@ -38,6 +38,11 @@ afterEach(() => {
   undrawAndRemoveStandInShell();
 });
 
+/** Waits until the page has drawn a frame, in which React Aria gives focus back as a dialog goes. */
+async function aFrameDrawn(): Promise<void> {
+  await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
+}
+
 /** The words of the element that holds focus. */
 function focused(): string | null | undefined {
   return document.activeElement?.textContent;
@@ -171,13 +176,12 @@ test('shell_101_where_the_button_holds_no_focus_as_it_goes_focus_stays_where_it_
  */
 let show: (failure: SendFailure | null, disabled?: boolean) => void;
 
-/** Has a dialog stand over the page of {@link Page}, with focus on its button, or takes it away. */
+/** Has the dialog of {@link AskedPage} stand over the page, with focus on its button, or takes it away. */
 let ask: (asked: boolean) => void;
 
 /** A page that shows the note of a failure of a read of its content, whose `Try again` takes it away. */
 function Page() {
   const [failure, setFailure] = useState<SendFailure | null>(REFUSED);
-  const [asked, setAsked] = useState(false);
   const [isDisabled, setDisabled] = useState(false);
   const focus = useLostFocus();
   show = (next, disabled = false) =>
@@ -185,7 +189,6 @@ function Page() {
       setFailure(next);
       setDisabled(disabled);
     });
-  ask = (next) => act(() => setAsked(next));
   return (
     <main>
       <h1>Terms</h1>
@@ -201,6 +204,18 @@ function Page() {
         />
       )}
       <button type="button">Elsewhere</button>
+    </main>
+  );
+}
+
+/** The page of {@link Page}, and a dialog of another part of the window, whose going draws nothing of the page. */
+function AskedPage() {
+  const [asked, setAsked] = useState(false);
+  const [page] = useState(<Page />);
+  ask = (next) => act(() => setAsked(next));
+  return (
+    <>
+      {page}
       {asked ? (
         <div role="dialog" aria-label="The proof">
           <button type="button" ref={(drawn) => drawn?.focus()}>
@@ -208,7 +223,7 @@ function Page() {
           </button>
         </div>
       ) : null}
-    </main>
+    </>
   );
 }
 
@@ -264,7 +279,7 @@ test('shell_102_a_note_that_follows_none_or_one_whose_try_again_held_no_focus_ta
 });
 
 test('shell_102_where_a_dialog_held_focus_meanwhile_and_closed_the_next_try_again_takes_it', async () => {
-  draw(<Page />);
+  draw(<AskedPage />);
   await pressByKey(button('Try again'));
 
   ask(true);
@@ -276,6 +291,37 @@ test('shell_102_where_a_dialog_held_focus_meanwhile_and_closed_the_next_try_agai
   expect(document.activeElement).toBe(button('Try again'));
 });
 
+test('shell_102_where_the_next_note_shows_while_a_dialog_holds_focus_its_try_again_takes_it_once_the_dialog_has_gone', async () => {
+  draw(<AskedPage />);
+  await pressByKey(button('Try again'));
+  ask(true);
+  show(REFUSED);
+  expect(document.activeElement).toBe(button('Continue'));
+
+  ask(false);
+
+  await waitFor(() => expect(document.activeElement).toBe(button('Try again')));
+});
+
+test('shell_102_focus_that_a_dialog_gives_to_another_element_as_it_goes_stays_there', async () => {
+  draw(<AskedPage />);
+  await pressByKey(button('Try again'));
+  ask(true);
+  show(REFUSED);
+
+  // As React Aria does: in the frame after the dialog went, where nothing holds focus then.
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) {
+      button('Elsewhere').focus();
+    }
+  });
+  ask(false);
+
+  await waitFor(() => expect(document.activeElement).toBe(button('Elsewhere')));
+  await aFrameDrawn();
+  expect(document.activeElement).toBe(button('Elsewhere'));
+});
+
 test('shell_102_focus_that_another_element_took_meanwhile_stays_there', async () => {
   draw(<Page />);
   await pressByKey(button('Try again'));
@@ -284,6 +330,17 @@ test('shell_102_focus_that_another_element_took_meanwhile_stays_there', async ()
   show(REFUSED);
 
   expect(document.activeElement).toBe(button('Elsewhere'));
+});
+
+test('shell_102_once_another_element_held_focus_meanwhile_and_gave_it_up_the_next_try_again_takes_none', async () => {
+  draw(<Page />);
+  await pressByKey(button('Try again'));
+  act(() => button('Elsewhere').focus());
+  act(() => button('Elsewhere').blur());
+
+  show(REFUSED);
+
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('shell_103_where_the_list_shows_its_search_field_while_it_reads_the_field_takes_focus_at_the_press_of_try_again', async () => {
@@ -332,6 +389,27 @@ test('shell_103_focus_that_another_element_took_meanwhile_stays_there', async ()
 
   await namesShown(1);
   expect(document.activeElement).toBe(button('Filter'));
+});
+
+test('shell_103_where_the_field_shows_while_a_dialog_holds_focus_that_it_then_gives_to_its_control_the_field_takes_none_later', async () => {
+  const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  const over = document.body.appendChild(document.createElement('div'));
+  over.setAttribute('role', 'dialog');
+  over.tabIndex = -1;
+  act(() => over.focus());
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  await namesShown(1);
+  expect(document.activeElement).toBe(over);
+  act(() => button('Filter').focus());
+  over.remove();
+  act(() => button('Filter').blur());
+
+  shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
+  await namesFollow(shell);
+
+  await namesShown(2);
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('shell_103_where_the_note_goes_while_its_try_again_holds_no_focus_the_field_takes_none', async () => {

@@ -280,8 +280,8 @@ impl Driver {
     #[must_use]
     pub fn focused_once(&self, holds: &str) -> Value {
         // The page reads in the frame's own callback, and keeps what it read until it is asked for,
-        // so that a page that draws its frames late, as on a machine that is busy, has the whole
-        // bound to draw one, and not the 30 seconds that the driver gives a script.
+        // so that each script of the driver's ends at once, and what the page waits for is waited for
+        // here, within the tests' bound.
         let script = format!(
             "const holds = () => ({holds}) === true;
              if (window.focusRead === undefined && holds()) {{

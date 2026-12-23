@@ -29,7 +29,7 @@ The other designs:
 ## Consequences
 
 - Tab stops at a control that waits, where it passed one that was disabled. A screen reader says that it takes no press or no letter, and where a wait has a line, the line says until when.
-- Enter in a field that waits reaches its form, whose handler sends nothing while the form's button works or waits.
+- Whether Enter in a field that waits sends its form is the webview's, and the form's handler sends nothing while the form's button works or waits.
 - React Aria has no property that marks a field's box `aria-disabled`, and none that has a link keep its focus while it takes no press, so the components write both.
 - The page of a window test leaves focus on an element that turns disabled. So the window tests show that a control that waits is none, and takes focus, and app tests show in the app's own webview that it keeps it.
 

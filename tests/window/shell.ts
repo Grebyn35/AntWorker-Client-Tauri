@@ -185,7 +185,6 @@ export class StandInShell {
     this.passOn = passOn;
     ungranted = [];
     undocumentedPictures();
-    impossiblePages();
     internals.invoke = (command, input, options) => {
       if (!granted(command)) {
         ungranted.push(command);
@@ -460,7 +459,8 @@ export function startOnStandIn(start: (page: Window, root: HTMLElement) => void)
  * on it (`undrawTheWindow`). Throws where the window sent a command that its grants don't name,
  * where a test gave the command `picture` an answer that the copy of the contract doesn't document
  * ({@link checkPicture}), and where it gave a read of a list a page that the read can't get
- * ({@link pageAsked}), since the stand-in was made.
+ * ({@link pageAsked}), of the first two since the stand-in was made, and of a page since the last
+ * stand-in was taken away.
  */
 export function removeStandInShell(): void {
   undrawTheWindow();

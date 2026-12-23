@@ -17,11 +17,11 @@ import { changeTheSearch, SECOND } from './list';
 import type { Reply, SessionReply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
 import { giveSystemTheme } from './system';
-import { MEMBERS, shellKeeping } from './workspace_again';
-import { ACME, workspacesRead } from './workspaces';
+import { shellKeeping } from './workspace_again';
+import { ACME, MEMBERS, MIA, workspacesRead } from './workspaces';
 
 export { SECOND } from './list';
-export { MEMBERS } from './workspace_again';
+export { MEMBERS, MIA } from './workspaces';
 
 /** Olivia Owner, the session's user, who owns Acme, as the copy of the contract documents a member. */
 export const OLIVIA: Member = {
@@ -39,15 +39,6 @@ export const ADAM: Member = {
   email: 'admin@example.com',
   role: 'admin',
   joined_at: '2026-04-02T10:00:00Z',
-};
-
-/** Mia Member, a member of Acme, who joined last. */
-export const MIA: Member = {
-  user_id: '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a',
-  name: 'Mia Member',
-  email: 'member@example.com',
-  role: 'member',
-  joined_at: '2026-05-19T10:00:00Z',
 };
 
 /** A reply of the stand-in that is a success. */

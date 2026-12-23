@@ -118,18 +118,18 @@ test('shell_092_try_again_during_the_wait_after_a_change_of_the_search_reads_at_
 
 test('shell_093_load_more_reads_the_next_page_and_adds_its_rows_under_those_there', async () => {
   const shell = await namesWithNextPage(
-    [ACME],
-    workspacesPage(THIRD, SIDE_PROJECT),
+    [NORTHWIND],
+    workspacesPage(THIRD, ACME, SIDE_PROJECT),
     workspacesRead(ACME_LABS),
   );
   await expectAccessible(screen.getByRole('main'));
 
   await userEvent.click(button('Load more'));
-  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(await namesShown(3)).toEqual(['Northwind', 'Acme', 'Side Project']);
   expectRightUnder(button('Load more'), screen.getByRole('list', { name: 'Names' }));
   await userEvent.click(button('Load more'));
 
-  expect(await namesShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
+  expect(await namesShown(4)).toEqual(['Northwind', 'Acme', 'Side Project', 'acme labs']);
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   expect(shell.requestsOf(LIST)).toEqual([
     FIRST_PAGE,

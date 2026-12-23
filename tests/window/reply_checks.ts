@@ -4,6 +4,7 @@
 
 import { checkAnswered, checkRefusal, checkSuccess } from './contract';
 import type { Reply, SessionReply } from './shell';
+import { LIST, MEMBERS } from './workspaces';
 
 /** The body that `checkSuccess` takes. */
 type Body = Parameters<typeof checkSuccess>[2];
@@ -58,13 +59,7 @@ interface Asked {
   };
 }
 
-/** The read of the person's workspaces. */
-const WORKSPACES = 'GET /v1/workspaces';
-
-/** The read of a workspace's members. */
-const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
-
-/** Why each page that a test gave, since the stand-in was made, is one that its request can't get. */
+/** Why each page that a test gave, since the last call of {@link impossiblePages}, is one that its request can't get. */
 let impossible: string[] = [];
 
 /** When the last item of the page before joined, of each cursor that a page gave, by what was asked and the cursor. */
@@ -76,6 +71,24 @@ export function impossiblePages(): string[] {
   impossible = [];
   pagesBefore = new Map();
   return each;
+}
+
+/**
+ * Whether the time `one` is after the time `other`, each a `date-time` as `checkFormat` in
+ * `formats.ts` takes it, to the last digit of its seconds, a leap second's too.
+ */
+function isAfter(one: string, other: string): boolean {
+  const [first, second] = [one, other].map((time) => {
+    const [, minute = '', seconds = '', offset = ''] =
+      /^(.*:)([\d.]+)([^\d.].*)$/.exec(time.toUpperCase()) ?? [];
+    const [whole = '', digits = ''] = seconds.split('.');
+    return { whole: Date.parse(`${minute}00${offset}`) / 1_000 + Number(whole), digits };
+  }) as [{ whole: number; digits: string }, { whole: number; digits: string }];
+  if (first.whole !== second.whole) {
+    return first.whole > second.whole;
+  }
+  const length = Math.max(first.digits.length, second.digits.length);
+  return first.digits.padEnd(length, '0') > second.digits.padEnd(length, '0');
 }
 
 /**
@@ -95,7 +108,7 @@ export function impossiblePages(): string[] {
  */
 export function pageAsked(input: unknown): (reply: Reply) => void {
   const { operation, path, query = {} } = (input as { request: Asked }).request;
-  if (operation !== WORKSPACES && operation !== MEMBERS) {
+  if (operation !== LIST && operation !== MEMBERS) {
     return () => undefined;
   }
   const { limit = 50, cursor, search, role } = query;
@@ -119,7 +132,7 @@ export function pageAsked(input: unknown): (reply: Reply) => void {
         wrong(`${name} has another role`);
       }
       const above = items[index - 1]?.joined_at ?? before;
-      if (above !== undefined && Date.parse(joined_at) > Date.parse(above)) {
+      if (above !== undefined && isAfter(joined_at, above)) {
         wrong(`${name} joined after the one above`);
       }
     });

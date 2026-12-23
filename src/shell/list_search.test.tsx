@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
@@ -28,6 +28,7 @@ import {
 import {
   expectAccessible,
   expectInOrder,
+  expectWaiting,
   expectWorking,
   holderOf,
   moveClock,
@@ -258,6 +259,7 @@ test('shell_096_where_that_read_fails_while_load_more_read_load_more_takes_a_pre
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
   await namesFollow(shell);
+  expectWorking(button('Loading'), true);
   await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
 
   const loadMore = await screen.findByRole('button', { name: 'Load more' });
@@ -267,6 +269,27 @@ test('shell_096_where_that_read_fails_while_load_more_read_load_more_takes_a_pre
   await userEvent.click(loadMore);
   expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
   expect(shell.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
+});
+
+test('shell_094_load_more_waits_on_with_its_line_while_the_first_page_is_read_again_and_once_that_failed_or_answered', async () => {
+  const shell = await namesWithNextPage([ACME], TOO_MANY, { kind: 'waits' });
+  await userEvent.click(button('Load more'));
+  await screen.findByText('Too many tries. You can try again in 12 minutes.');
+
+  await namesFollow(shell);
+
+  const waitsOn = () => {
+    expectWaiting(button('Load more'), true);
+    expect(screen.getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
+  };
+  waitsOn();
+  await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+  waitsOn();
+  expect(await namesShown(1)).toEqual(['Acme']);
+  shell.replies(LIST, workspacesPage(SECOND, SIDE_PROJECT));
+  await namesFollow(shell);
+  expect(await namesShown(1)).toEqual(['Side Project']);
+  waitsOn();
 });
 
 test('shell_096_where_that_read_fails_load_more_pressed_after_it_adds_the_next_pages_rows', async () => {

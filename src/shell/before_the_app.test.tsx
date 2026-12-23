@@ -137,10 +137,14 @@ test('shell_016_the_shell_saying_again_that_the_update_is_ready_gives_the_link_n
   await userEvent.click(await restartLink());
 
   await shell.send('update_ready', { version: '1.5.0' });
-  await userEvent.click(await restartLink());
 
   expect(screen.getAllByRole('link')).toHaveLength(1);
-  expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+  await expectNoPressTaken(
+    userEvent.setup(),
+    await restartLink(),
+    () => shell.inputsOf('restart_to_update').length,
+    1,
+  );
 });
 
 test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_takes_a_press_again', async () => {

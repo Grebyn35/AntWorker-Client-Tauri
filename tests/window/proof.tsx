@@ -6,9 +6,11 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { expect, onTestFinished } from 'vitest';
+import { act } from 'react';
+import { expect, onTestFinished, vi } from 'vitest';
 import { send } from '../../src/shell';
 import { ENDED, OTHERS, PROOF } from './answers';
+import { deferred } from './page';
 import type { Reply } from './shell';
 import { labeledInput, PASSWORD, refusal, signedInShown } from './sign_in';
 import { aSession } from './start';
@@ -133,4 +135,18 @@ export async function recoveryAsked(proofs: Reply[]) {
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   return drawn;
+}
+
+/**
+ * Has `close` close the dialog, whose fade the page of a window test, which runs no animation, then
+ * holds as a webview does: gives what ends the fade, with which the dialog leaves the page.
+ */
+export async function closedFading(close: () => Promise<unknown>): Promise<() => Promise<void>> {
+  const fade = deferred<void>();
+  const animations = vi
+    .spyOn(Element.prototype, 'getAnimations')
+    .mockReturnValue([{ playState: 'running', finished: fade.promise } as never]);
+  await close();
+  animations.mockRestore();
+  return () => act(async () => fade.resolve());
 }

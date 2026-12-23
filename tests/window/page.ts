@@ -1,17 +1,12 @@
 // The page that a window test draws the window's code in (TEST-02), the automated accessibility
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
-// page by its keys, presses a button that works or waits and reads that it took no press, reads
-// that a button works, or that it waits, gives a control keyboard focus, waits until focus
+// page by its keys, presses a control that works or waits and reads that it took no press, reads
+// that a button works, that a control is disabled, or that it waits, gives a control keyboard focus, waits until focus
 // comes back to a control as the popover that it opened closes, reads the theme that the page
 // shows, finds the tooltip and the toast that show, closes a toast and reads it gone, finds the
 // input of six code boxes, the person whose clock the test moves (TEST-05), and a promise that the
 // test settles.
-//
-// A test that moved the clock itself and ended with a dialog open was followed by a test whose
-// dialog, as Esc closed it, left focus on the page's body. So a test that moves the clock and opens
-// a dialog closes the dialog and moves the clock on before it ends, as `sign_in_028_`'s does, or
-// gives the real clock back before it ends, as the tests of the person of `personWithTimers` do.
 
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -281,7 +276,8 @@ export function expectWorking(button: HTMLElement, working: boolean): void {
 /**
  * Fails unless `control`, a button or a link, is disabled, where `disabled`, and isn't otherwise, as
  * its element says it: a button by its attribute `disabled`, and a link, which has none, by saying
- * that it takes no press and by being no stop of Tab, as one that waits is ({@link expectWaiting}).
+ * that it takes no press while Tab doesn't stop at it. Tab stops at a link that waits, which says
+ * the same ({@link expectWaiting}).
  */
 export function expectDisabled(control: HTMLElement, disabled: boolean): void {
   if (control instanceof HTMLButtonElement) {
@@ -405,8 +401,7 @@ export function personWithTimers(): ReturnType<typeof userEvent.setup> {
  * run while the clock is moved, so such a test gives the request `waits`, and answers it with
  * `answerWaiting` in an `act` that awaits it. It fakes the frames of animation too, which React
  * Aria waits for to give focus back as a popover closes: where they are faked while a menu is open,
- * focus doesn't come back as the menu closes, in that test and in the next, once the real clock is
- * back too, so such a test takes {@link personWithTimers}' person.
+ * focus doesn't come back as the menu closes, so such a test takes {@link personWithTimers}' person.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();

@@ -29,19 +29,13 @@ import {
   workspacesRead,
   workspaceUpdated,
 } from './window_frame_reads';
-import { LIST } from './workspaces';
+import { LIST, MEMBERS } from './workspaces';
 
 export { FAILURES } from './list';
-export { LIST } from './workspaces';
+export { LIST, MEMBERS } from './workspaces';
 
 /** The operation by which the area reads a workspace by its ID. */
 export const BY_ID = 'GET /v1/workspaces/{workspace_id}';
-
-/**
- * An operation of a workspace whose `x-permission` is `members.read`, which Acme's permissions
- * hold, and for which the copy documents `request.not_found`.
- */
-export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
 
 /** Each reason of `stream.closed`, as the contract's `CloseReason` lists them: the compiler fails on a record that lacks one. */
 const REASONS: Record<CloseReason, null> = {

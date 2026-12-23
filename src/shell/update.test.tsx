@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { deferred, expectAccessible, expectWaiting, toastOf } from '../../tests/window/page';
+import {
+  deferred,
+  expectAccessible,
+  expectNoPressTaken,
+  expectWaiting,
+  toastOf,
+} from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
@@ -188,8 +194,7 @@ test('shell_081_a_restart_under_way_takes_no_other_ask_where_the_screen_that_ask
   redraw(screenBeforeTheApp('Verify your email'));
   const link = await restartLink();
   expectWaiting(link, true);
-  await userEvent.click(link);
-  expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
+  await expectNoPressTaken(userEvent.setup(), link, () => shell.inputsOf('restart_to_update').length, 1);
 
   fail();
 
