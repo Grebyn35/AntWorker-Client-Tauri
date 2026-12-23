@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, toastOf } from '../../tests/window/page';
+import { expectAccessible, expectWorking, toastOf } from '../../tests/window/page';
 import type { SessionReply } from '../../tests/window/shell';
 import {
   CODES,
@@ -117,7 +117,7 @@ test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_
   await userEvent.click(savedButton());
 
   await shell.sentTimes('session', 2);
-  expect(savedButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(savedButton(), true);
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
   await expectAccessible(root);
   await act(async () => shell.answerSessionWaiting(signedIn));
@@ -137,7 +137,7 @@ test('sign_in_039_a_read_that_fails_keeps_the_codes_says_the_server_can_t_be_rea
   const failed = await waitFor(() => toastOf("Can't reach the server"));
   expect(within(failed).getByText('Check your connection, then try again.')).toBeDefined();
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
-  await waitFor(() => expect(savedButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(savedButton(), false));
   await userEvent.click(savedButton());
   await waitFor(() => expect(screen.queryByRole('heading', { name: SAVE })).toBeNull());
   expect(shell.inputsOf('session')).toHaveLength(3);

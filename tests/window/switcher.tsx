@@ -183,6 +183,11 @@ export async function searchThatFindsNone(...replies: Reply[]): Promise<OpenSwit
   return open;
 }
 
+/** Has a person type `words` in the search field, as {@link changeTheSearch} changes it. */
+export function searchFor(words: string): Promise<void> {
+  return changeTheSearch((person) => person.type(field(), words));
+}
+
 /** Has a person type `words` in the search field while the search waits, as {@link typeInWhileTheSearchWaits} does. */
 export function typeWhileTheSearchWaits(words: string): Promise<ReturnType<typeof userEvent.setup>> {
   return typeInWhileTheSearchWaits(field(), words);

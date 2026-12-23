@@ -46,7 +46,7 @@ test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_whic
     screen.getByRole('heading', { name: 'Updated terms' }),
   );
   expect(readLink()).toBeDefined();
-  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  expectWaiting(signOutLink(), false);
   await waitFor(() => expect(document.activeElement).toBe(acceptButton()));
   await expectAccessible(root);
 });
@@ -104,7 +104,7 @@ test('sign_in_053_a_read_that_fails_shows_the_note_beside_sign_out_and_its_try_a
 
   expect(await screen.findByText("Couldn't read the terms")).toBeDefined();
   expectTermsNoteInPlace();
-  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  expectWaiting(signOutLink(), false);
   await expectAccessible(root);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 

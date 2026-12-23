@@ -1,22 +1,22 @@
-// What the window tests of `members` share (TEST-07): the operation that reads a workspace's
-// members, three members of Acme and the answers of 200 that hold them, the queries of a read of
-// the list, the page Members drawn as the window's composition file gives it to the window's frame,
-// of the open workspace Acme, on a stand-in whose reads of the list the test gives, and how a test
-// reads the table's rows, finds the search field and the role filter, and chooses a role.
+// What the window tests of `members` share (TEST-07): the operations that read a workspace's members
+// and one of them, three members of Acme and Zoe, who joins it, the answers of 200 that hold them,
+// the queries of a read of the list, the page Members drawn as the window's composition file gives it
+// to the window's frame, of the open workspace Acme, on a stand-in whose reads of the list the test
+// gives, the frames that name a member, and their sending, and how a test reads the table's rows,
+// finds the search field and the role filter, and chooses a role.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect } from 'vitest';
-import type { Frame, Member, Role } from '../../src/contract';
+import type { Frame, Member, Role, WorkspaceItem } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
-import { HeldPictures } from '../../src/shell';
+import { HeldPictures, Toasts } from '../../src/shell';
 import { HeldWorkspace } from '../../src/workspaces';
-import { changeTheSearch } from './list';
-import type { Reply, StandInShell } from './shell';
-import { USER } from './start';
+import { changeTheSearch, SECOND } from './list';
+import type { Reply, SessionReply, StandInShell } from './shell';
+import { read, signedIn, startedOn, USER } from './start';
 import { giveSystemTheme } from './system';
-import { drawInStart } from './window_frame_reads';
 import { MEMBERS, shellKeeping } from './workspace_again';
 import { ACME, workspacesRead } from './workspaces';
 
@@ -77,24 +77,73 @@ function ShownPage() {
   return <main>{page === null ? <h1>No page</h1> : page.page}</main>;
 }
 
+/** Whose page Members a test draws: the workspace that is open, and the session of the person. */
+interface Whose {
+  readonly workspace: WorkspaceItem;
+  readonly session: SessionReply;
+}
+
 /**
- * Draws the page Members of Acme, on a stand-in whose reads of the members give `replies`, in turn,
- * as the window's composition file draws it, on a system whose settings are light and full motion,
- * once the first read is sent, and gives the stand-in.
+ * Draws the page Members of `whose` workspace, for `whose` session, on a stand-in whose reads of the
+ * members give `replies`, in turn, as the window's composition file draws it, beside the region of
+ * the toasts, on a system whose settings are light and full motion, once the first read is sent, and
+ * gives the stand-in.
  */
-export async function membersDrawn(...replies: Reply[]): Promise<StandInShell> {
+export async function membersDrawnFor(
+  { workspace, session }: Whose,
+  ...replies: Reply[]
+): Promise<StandInShell> {
   giveSystemTheme(window, false);
-  const shell = shellKeeping(workspacesRead(ACME));
+  const shell = shellKeeping(workspacesRead(workspace));
   shell.replies(MEMBERS, ...replies);
-  drawInStart(
+  startedOn(
     shell,
-    <HeldPictures>
-      <HeldWorkspace>
-        <ShownPage />
-      </HeldWorkspace>
-    </HeldPictures>,
+    [read()],
+    [session],
+    <>
+      <HeldPictures>
+        <HeldWorkspace>
+          <ShownPage />
+        </HeldWorkspace>
+      </HeldPictures>
+      <Toasts />
+    </>,
   );
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
+  return shell;
+}
+
+/** Draws the page Members of Acme, as {@link membersDrawnFor} does, for Olivia. */
+export function membersDrawn(...replies: Reply[]): Promise<StandInShell> {
+  return membersDrawnFor({ workspace: ACME, session: signedIn }, ...replies);
+}
+
+/**
+ * Draws the page Members of Acme, as {@link membersDrawn} does, whose first read answers `first`,
+ * with no next page, and whose reads after it give `replies`, in turn, once it shows a row of each
+ * of `first`.
+ */
+export async function membersOf(first: readonly Member[], ...replies: Reply[]): Promise<StandInShell> {
+  const shell = await membersDrawn(membersRead(...first), ...replies);
+  await namesShown(first.length);
+  return shell;
+}
+
+/** Draws the list of Mia, Adam and Olivia, as {@link membersOf} does, whose reads after the first give `replies`, in turn. */
+export function membersOfThree(...replies: Reply[]): Promise<StandInShell> {
+  return membersOf([MIA, ADAM, OLIVIA], ...replies);
+}
+
+/**
+ * Draws the page Members of Acme, as {@link membersOf} does, where the first read's answer holds the
+ * cursor of the next page, {@link SECOND}.
+ */
+export async function membersWithNextPage(
+  first: readonly Member[],
+  ...replies: Reply[]
+): Promise<StandInShell> {
+  const shell = await membersDrawn(membersPage(SECOND, ...first), ...replies);
+  await namesShown(first.length);
   return shell;
 }
 

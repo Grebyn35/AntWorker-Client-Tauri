@@ -101,6 +101,20 @@ test('components_032_a_button_that_starts_working_while_it_has_focus_keeps_it_an
   expect(pressed).not.toHaveBeenCalled();
 });
 
+test('components_032_a_click_on_a_button_that_works_moves_no_focus', async () => {
+  draw(
+    <>
+      <Button>Cancel</Button>
+      <Button isPending>Signing in</Button>
+    </>,
+  );
+  await userEvent.tab();
+
+  await userEvent.click(expectWorkingNamed('Signing in'));
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+});
+
 test('components_032_a_working_button_that_tab_gives_focus_to_takes_no_enter_and_no_space', async () => {
   const pressed = vi.fn();
   draw(
@@ -166,6 +180,40 @@ test('components_040_a_button_that_waits_takes_focus_by_tab_and_no_enter_and_no_
 
   expect(document.activeElement).toBe(button);
   expect(pressed).not.toHaveBeenCalled();
+});
+
+test('components_040_a_button_that_starts_to_wait_while_it_has_focus_keeps_it_and_takes_no_enter_and_no_space', async () => {
+  const pressed = vi.fn();
+  const { redraw } = draw(<Button onPress={pressed}>Sign in</Button>);
+  await userEvent.tab();
+  const button = screen.getByRole('button', { name: 'Sign in' });
+  expect(document.activeElement).toBe(button);
+
+  redraw(
+    <Button onPress={pressed} isWaiting>
+      Sign in
+    </Button>,
+  );
+  expectWaiting(button, true);
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+
+  expect(document.activeElement).toBe(button);
+  expect(pressed).not.toHaveBeenCalled();
+});
+
+test('components_040_a_click_on_a_button_that_waits_moves_no_focus', async () => {
+  draw(
+    <>
+      <Button>Cancel</Button>
+      <Button isWaiting>Sign in</Button>
+    </>,
+  );
+  await userEvent.tab();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
 });
 
 test('components_040_a_button_whose_wait_ended_takes_each_press_again_also_by_the_pointer_that_pressed_it_meanwhile', async () => {

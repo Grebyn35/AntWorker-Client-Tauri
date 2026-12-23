@@ -43,6 +43,11 @@ export function pictureOfLength(name: string, length: number): ArrayBuffer {
   return bytes.buffer;
 }
 
+/** The path of the avatar of the person numbered `number`, as an answer gives it in `avatar_url`. */
+export function avatarPath(number: number): string {
+  return `/v1/public/avatars/0a1b2c3d-4e5f-4a6b-8c7d-${String(number).padStart(12, '0')}`;
+}
+
 /** The path of the picture of the workspace numbered `number`, as an answer gives it in `picture_url`. */
 export function picturePath(number: number): string {
   return `/v1/public/workspace-pictures/0a1b2c3d-4e5f-4a6b-8c7d-${String(number).padStart(12, '0')}`;

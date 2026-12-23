@@ -14,8 +14,9 @@ import { say } from './words';
 /**
  * What the note takes: `title`, which names what couldn't be read, the failure, what a press of
  * `Try again` does, whether `Try again` is disabled, as while another request of the area's screen
- * is under way, and what the area's screen holds of the focus of `Try again`, which goes with the note
- * that its press takes away (`useLostFocus`, and `useListFocus` of a list).
+ * is under way, and what the area's screen holds of the focus of the button that went, which the note
+ * takes the place of: its own `Try again`, which goes with the note that its press takes away, or
+ * another that was pressed (`useLostFocus`, and the note's of `useListFocus` of a list).
  */
 export interface FailureNoteProps {
   readonly title: string;
@@ -72,7 +73,7 @@ function lineOf(failure: SendFailure, until: Date | null): string {
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
  * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
  * refusal of `request.rate_limited` that holds a `Retry-After`, until the end of the `Retry-After`
- * (SHELL-069). `Try again` takes back the focus that the one of a note before it lost (SHELL-102).
+ * (SHELL-069). `Try again` takes the focus that the button in whose place the note shows lost (SHELL-102).
  */
 export function FailureNote({ title, failure, onTryAgain, isDisabled = false, focus }: FailureNoteProps) {
   const until = useWaitAfter(failure);

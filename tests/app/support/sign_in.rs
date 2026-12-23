@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use test_support::{Reply, StandInApi, session_with};
 
-use crate::app::{App, api_port, wait_for};
+use crate::app::{App, api_port};
 use crate::driver::{Driver, Key};
 
 /// The password that [`SignIn::fill`] types.
@@ -34,9 +34,7 @@ impl SignIn {
         api.reply("POST /v1/sessions", answer);
         let app = App::built();
         let driver = Driver::start(&app);
-        wait_for("the window shows Sign in", || {
-            (driver.run("return document.activeElement.name") == json!("email")).then_some(())
-        });
+        driver.wait_until("document.activeElement.name === 'email'");
         Self {
             driver,
             api,
@@ -89,12 +87,17 @@ impl SignIn {
     ///
     /// Panics where that doesn't come within the bound.
     pub fn wait_for_code(&self, code: &str) {
-        let read = "const field = document.activeElement;
-            return field.autocomplete === 'one-time-code' ? field.value : null;";
-        wait_for(&format!("the field of the code holds {code:?}"), || {
-            (self.driver.run(read) == json!(code)).then_some(())
-        });
+        self.driver.wait_until(&format!(
+            "document.activeElement.autocomplete === 'one-time-code' && document.activeElement.value === '{code}'"
+        ));
     }
+}
+
+/// The API's refusal of a request, which the person can fix nothing of, and which the stand-in
+/// holds until it is released.
+#[must_use]
+pub fn held_failure() -> Reply {
+    Reply::problem(500, "request.internal_error", &json!({})).held()
 }
 
 /// The API's answer to a sign-in of an account that has an authenticator app.

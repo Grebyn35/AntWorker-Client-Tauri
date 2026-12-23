@@ -112,7 +112,7 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
   await userEvent.click(sendButton());
   await userEvent.click(signOutLink());
 
-  expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(verifyButton(), true);
   expectWaiting(codeBoxes(), true);
   expect(sendButton().hasAttribute('disabled')).toBe(true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
@@ -202,7 +202,7 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
   await person.keyboard('42');
   await person.click(sendButton());
   await person.click(sendButton());
-  expect(sendButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(sendButton(), true);
   expect(verifyButton().hasAttribute('disabled')).toBe(true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expectWaiting(codeBoxes(), true);
@@ -324,7 +324,7 @@ test('sign_in_020_while_the_read_again_is_under_way_the_button_takes_a_press_aga
     await press();
     await shell.sentTimes('session', 2);
 
-    expect(button().getAttribute('aria-disabled'), operation).toBeNull();
+    expectWorking(button(), false);
     expect(button().hasAttribute('disabled'), operation).toBe(false);
     undrawAndRemoveStandInShell();
   }

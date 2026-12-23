@@ -276,7 +276,7 @@ function useProof(working: boolean, onWorking: (working: boolean) => void) {
   const passwordField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   // Focus moves to the field that an answer names, or to the field of the code that a link shows:
-  // a new object for each, so that each moves it, once the field takes focus again.
+  // a new object for each, so that each moves it.
   const [focusOn, setFocusOn] = useState<{ readonly field: 'password' | 'code' } | null>(null);
   useEffect(() => {
     if (focusOn !== null) {

@@ -11,6 +11,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
+  expectWorking,
   moveClock,
   personWithClock,
 } from '../../tests/window/page';
@@ -154,7 +155,7 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
     1,
   );
 
-  expect(verify.getAttribute('aria-disabled')).toBe('true');
+  expectWorking(verify, true);
   expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectAccessible(root);
@@ -173,7 +174,7 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
     1,
   );
 
-  expect(verifyButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(verifyButton(), true);
   expectWaiting(recoveryField(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectAccessible(root);

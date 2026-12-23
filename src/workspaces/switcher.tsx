@@ -168,7 +168,7 @@ export function Switcher(props: SwitcherProps) {
   useFrames('stream.opened', follows);
   const [words, setWords] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const [focus, addedRow] = useListFocus(field);
+  const focus = useListFocus(field);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -179,10 +179,15 @@ export function Switcher(props: SwitcherProps) {
     place = <Bars />;
   } else if (shown.kind === 'failed') {
     place = (
-      <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} focus={focus} />
+      <FailureNote
+        title={say.couldntLoad}
+        failure={shown.failure}
+        onTryAgain={list.again}
+        focus={focus.note}
+      />
     );
   } else if (shown.rows.length > 0) {
-    place = <Rows {...props} rows={shown.rows} added={shown.added} addedRow={addedRow} />;
+    place = <Rows {...props} rows={shown.rows} added={shown.added} addedRow={focus.addedRow} />;
   } else if (shown.asks.search === '') {
     place = <EmptyState>{say.notInWorkspace}</EmptyState>;
   } else {
@@ -218,7 +223,7 @@ export function Switcher(props: SwitcherProps) {
         <ListSearching searching={list.searching} />
       </div>
       {place}
-      <ListFoot list={list} focus={focus} />
+      <ListFoot list={list} focus={focus.foot} />
     </>
   );
 }

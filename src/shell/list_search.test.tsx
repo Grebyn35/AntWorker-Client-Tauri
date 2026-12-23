@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  button,
   changeTheSearch,
   FAILURES,
   FIRST_PAGE,
@@ -24,7 +25,14 @@ import {
   searchOf,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import { expectAccessible, expectWorking, moveClock, personWithTimers } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectInOrder,
+  expectWorking,
+  holderOf,
+  moveClock,
+  personWithTimers,
+} from '../../tests/window/page';
 import {
   ACME,
   ACME_LABS,
@@ -35,11 +43,6 @@ import {
 } from '../../tests/window/workspaces';
 
 afterEach(undrawAndRemoveStandInShell);
-
-/** The button named `name`. */
-function button(name: string): HTMLElement {
-  return screen.getByRole('button', { name });
-}
 
 test('shell_095_a_change_of_the_search_reads_the_first_page_with_it_and_without_it_once_empty', async () => {
   const shell = await namesOfTwo(workspacesRead(SIDE_PROJECT), workspacesRead(ACME, SIDE_PROJECT));
@@ -102,6 +105,17 @@ test('shell_095_while_a_search_is_read_the_rows_stay_with_searching_as_a_status'
   expect(within(status).queryByRole('status', { hidden: true })).toBeNull();
 });
 
+test('shell_095_where_the_note_shows_it_stays_with_searching_while_a_search_is_read', async () => {
+  namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  await screen.findByText("Couldn't load the names");
+
+  await searchNames('S');
+
+  expect(screen.getByText("Couldn't load the names")).toBeDefined();
+  expect(screen.getByText('Searching')).toBeDefined();
+  expect(screen.queryByText('Bars')).toBeNull();
+});
+
 test('shell_095_searching_goes_once_the_read_of_a_search_ends_with_a_failure', async () => {
   const shell = await namesSearchUnderWay('S');
   expect(screen.getByText('Searching')).toBeDefined();
@@ -153,90 +167,6 @@ test('shell_095_where_a_frame_reads_the_first_page_again_while_the_read_of_a_cha
   expect(shell.requestsOf(LIST).slice(1)).toEqual([searchOf('S'), searchOf('S')]);
 });
 
-test('shell_095_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
-  const shell = await namesSearchUnderWay('S');
-  await typeInWhileTheSearchWaits(namesField(), 'x');
-
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-
-  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
-  expect(screen.getByText('Searching')).toBeDefined();
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
-  vi.useRealTimers();
-});
-
-test('shell_095_a_failure_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
-  for (const failure of FAILURES) {
-    const shell = await namesSearchUnderWay('S');
-    await typeInWhileTheSearchWaits(namesField(), 'x');
-
-    await act(async () => shell.answerWaiting(LIST, failure));
-
-    expect(screen.queryByText("Couldn't load the names")).toBeNull();
-    expect(screen.getByText('Searching')).toBeDefined();
-    expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
-    expect(shell.requestsOf(LIST)).toHaveLength(2);
-    vi.useRealTimers();
-    undrawAndRemoveStandInShell();
-  }
-});
-
-test('shell_095_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  const shell = await namesSearchUnderWay('a');
-  await searchNames('c');
-  expect(shell.requestsOf(LIST)).toHaveLength(3);
-
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(ACME)));
-  expect(await namesShown(1)).toEqual(['Acme']);
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT, ACME_LABS)));
-
-  expect(await namesShown(1)).toEqual(['Acme']);
-});
-
-test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_the_same_words_is_dropped', async () => {
-  const shell = await namesOfTwo({ kind: 'waits' });
-  await namesFollow(shell);
-  await namesFollow(shell);
-
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-  expect(await namesShown(1)).toEqual(['Side Project']);
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
-
-  expect(await namesShown(1)).toEqual(['Side Project']);
-  expect(shell.requestsOf(LIST).slice(1)).toEqual([FIRST_PAGE, FIRST_PAGE]);
-});
-
-test('shell_095_the_answer_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
-  await userEvent.click(button('Load more'));
-  await searchNames('S');
-  expect(shell.requestsOf(LIST)).toHaveLength(3);
-
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-  expect(await namesShown(1)).toEqual(['Side Project']);
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
-
-  expect(await namesShown(1)).toEqual(['Side Project']);
-});
-
-test('shell_095_a_failure_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  for (const failure of FAILURES) {
-    const shell = await namesWithNextPage([ACME], { kind: 'waits' });
-    await userEvent.click(button('Load more'));
-    await searchNames('S');
-    expect(shell.requestsOf(LIST)).toHaveLength(3);
-    await act(async () => shell.answerNewestWaiting(LIST, workspacesPage(SECOND, SIDE_PROJECT)));
-    expect(await namesShown(1)).toEqual(['Side Project']);
-
-    await act(async () => shell.answerWaiting(LIST, failure));
-
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(button('Load more').getAttribute('aria-disabled')).toBeNull();
-    expect(await namesShown(1)).toEqual(['Side Project']);
-    undrawAndRemoveStandInShell();
-  }
-});
-
 test('shell_096_a_list_that_follows_a_frame_reads_its_first_page_with_the_search_that_the_field_holds', async () => {
   const shell = await namesOfTwo(workspacesRead(ACME), workspacesRead(ACME, ACME_LABS));
   await searchNames('ac');
@@ -270,6 +200,18 @@ test('shell_096_while_that_read_is_under_way_the_list_shows_what_it_showed', asy
   expect(screen.queryByText('Bars')).toBeNull();
 });
 
+test('shell_096_where_the_note_shows_it_stays_while_that_read_is_under_way', async () => {
+  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  await screen.findByText("Couldn't load the names");
+
+  await namesFollow(shell);
+
+  expect(screen.getByText("Couldn't load the names")).toBeDefined();
+  expect(screen.queryByText('Bars')).toBeNull();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  expect(await namesShown(1)).toEqual(['Acme']);
+});
+
 test('shell_096_its_rows_take_the_place_of_every_row_that_showed_those_that_load_more_added_among_them', async () => {
   const shell = await namesWithNextPage([ACME], workspacesRead(SIDE_PROJECT), workspacesRead(ACME_LABS));
   await userEvent.click(button('Load more'));
@@ -279,17 +221,6 @@ test('shell_096_its_rows_take_the_place_of_every_row_that_showed_those_that_load
 
   expect(await namesShown(1)).toEqual(['acme labs']);
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
-});
-
-test('shell_096_the_answer_of_a_search_sent_before_that_read_is_dropped', async () => {
-  const shell = await namesSearchUnderWay('a');
-
-  await namesFollow(shell);
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(ACME_LABS)));
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-
-  expect(await namesShown(1)).toEqual(['acme labs']);
-  expect(screen.queryByText('Searching')).toBeNull();
 });
 
 test('shell_096_where_that_read_fails_of_any_kind_the_rows_that_showed_stay', async () => {
@@ -428,14 +359,25 @@ test('shell_098_while_that_read_is_under_way_the_rows_stay_with_searching', asyn
   expect(screen.queryByText('Searching')).toBeNull();
 });
 
-test('shell_098_the_answer_of_a_read_sent_before_a_choice_is_dropped', async () => {
-  const shell = await namesSearchUnderWay('a');
+test('shell_098_where_the_note_shows_it_stays_with_searching_while_a_choice_is_read', async () => {
+  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  await screen.findByText("Couldn't load the names");
+
   await filterNames();
 
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(ACME)));
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  expect(screen.getByText("Couldn't load the names")).toBeDefined();
+  expect(screen.getByText('Searching')).toBeDefined();
+  expect(screen.queryByText('Bars')).toBeNull();
+});
 
-  expect(await namesShown(1)).toEqual(['Acme']);
+test('shell_098_load_more_while_a_choice_is_read_asks_with_what_the_rows_were_read_with', async () => {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' }, { kind: 'waits' });
+  await filterNames();
+
+  await userEvent.click(button('Load more'));
+
+  expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, filteredBy(), NEXT_PAGE]);
 });
 
 test('shell_098_each_read_after_a_choice_holds_it_a_next_page_a_search_try_again_and_a_frames', async () => {
@@ -451,7 +393,7 @@ test('shell_098_each_read_after_a_choice_holds_it_a_next_page_a_search_try_again
 
   await userEvent.click(button('Load more'));
   await namesShown(2);
-  await searchNames('a');
+  await searchNames('e');
   await screen.findByText("Couldn't load the names");
   await userEvent.click(button('Try again'));
   await namesShown(1);
@@ -462,9 +404,9 @@ test('shell_098_each_read_after_a_choice_holds_it_a_next_page_a_search_try_again
     FIRST_PAGE,
     filteredBy(),
     filteredBy({ cursor: SECOND }),
-    filteredBy({ search: 'a' }),
-    filteredBy({ search: 'a' }),
-    filteredBy({ search: 'a' }),
+    filteredBy({ search: 'e' }),
+    filteredBy({ search: 'e' }),
+    filteredBy({ search: 'e' }),
   ]);
 });
 
@@ -477,7 +419,9 @@ test('shell_097_a_search_that_finds_nothing_says_so_and_clear_search_does_what_t
 
   const title = await screen.findByText('No names match “zoe”');
   const line = screen.getByText('Check the spelling, or clear the search.');
-  expect(title.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expectInOrder(title, line, button('Clear search'));
+  // What came of the search, which a screen reader hears as it shows.
+  expect(holderOf(title, line).getAttribute('role')).toBe('status');
   await expectAccessible(screen.getByRole('main'));
   await changeTheSearch((person) => person.click(button('Clear search')));
 

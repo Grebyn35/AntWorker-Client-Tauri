@@ -16,8 +16,10 @@ import {
   memberRows,
   membersAsked,
   membersDrawn,
+  membersOf,
   membersPage,
   membersRead,
+  membersWithNextPage,
   namesShown,
   OLIVIA,
   rowOf,
@@ -27,6 +29,7 @@ import {
   table,
 } from '../../tests/window/members';
 import {
+  deferred,
   expectAccessible,
   expectNoBars,
   expectRightBeside,
@@ -80,8 +83,8 @@ test('members_017_you_stands_beside_the_persons_name_whatever_the_case_of_the_le
 
 test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_their_initials_until_then', async () => {
   const shell = await membersDrawn({ kind: 'waits' });
-  let give: (bytes: unknown) => void = () => undefined;
-  shell.answer('picture', () => new Promise((resolve) => (give = resolve)));
+  const bytes = deferred<ArrayBuffer>();
+  shell.answer('picture', () => bytes.promise);
   await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, avatar_url: AVATAR_PATH }, ADAM)));
   await namesShown(2);
   const [mia, adam] = memberRows();
@@ -89,7 +92,7 @@ test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_t
   expect(pictureShownIn(mia)).toBeUndefined();
   expect(mia?.querySelector('.avatar')?.textContent).toBe('MM');
   expect(adam?.querySelector('.avatar')?.textContent).toBe('AA');
-  await act(async () => give(pictureBytes('Mia')));
+  await act(async () => bytes.resolve(pictureBytes('Mia')));
 
   await waitFor(() => expect(pictureShownIn(mia)).toMatch(/^blob:/));
   expect(pictureShownIn(adam)).toBeUndefined();
@@ -165,13 +168,12 @@ test('members_004_a_press_of_try_again_gives_focus_to_that_of_the_note_that_show
 });
 
 test('members_005_load_more_stands_under_the_rows_and_reads_the_next_page_with_the_search_and_the_role', async () => {
-  const shell = await membersDrawn(
-    membersRead(ADAM),
+  const shell = await membersOf(
+    [ADAM],
     membersRead(ADAM),
     membersPage(SECOND, MIA),
-    membersRead(ADAM),
+    membersRead({ ...ADAM, role: 'member' }),
   );
-  await namesShown(1);
   expect(document.querySelector('.table__footer')).toBeNull();
   await searchFor('a');
   await choose('Member');
@@ -193,8 +195,7 @@ test('members_005_load_more_stands_under_the_rows_and_reads_the_next_page_with_t
 });
 
 test('members_005_once_the_last_page_came_focus_goes_from_load_more_to_the_row_of_the_first_member_that_it_added', async () => {
-  await membersDrawn(membersPage(SECOND, MIA), membersRead(ADAM, OLIVIA));
-  await namesShown(1);
+  await membersWithNextPage([MIA], membersRead(ADAM, OLIVIA));
 
   await pressByKey(screen.getByRole('button', { name: 'Load more' }));
 
@@ -205,8 +206,7 @@ test('members_005_once_the_last_page_came_focus_goes_from_load_more_to_the_row_o
 });
 
 test('members_006_a_change_of_the_search_reads_the_first_page_with_it_and_searching_stands_beside_the_filter', async () => {
-  const shell = await membersDrawn(membersRead(MIA, ADAM), { kind: 'waits' }, membersRead(MIA, ADAM));
-  await namesShown(2);
+  const shell = await membersOf([MIA, ADAM], { kind: 'waits' }, membersRead(MIA, ADAM));
   expect(field().value).toBe('');
 
   await searchFor('ada');
@@ -226,14 +226,13 @@ test('members_006_a_change_of_the_search_reads_the_first_page_with_it_and_search
 });
 
 test('members_007_the_role_filter_offers_each_role_and_a_choice_reads_the_first_page_of_it_at_once', async () => {
-  const shell = await membersDrawn(
-    membersRead(MIA, ADAM, OLIVIA),
+  const shell = await membersOf(
+    [MIA, ADAM, OLIVIA],
     membersRead(OLIVIA),
     membersRead(ADAM),
     membersRead(MIA),
     membersRead(MIA, ADAM, OLIVIA),
   );
-  await namesShown(3);
   expect(
     within(filter())
       .getAllByRole('tab')
@@ -262,8 +261,7 @@ test('members_007_the_role_filter_offers_each_role_and_a_choice_reads_the_first_
 });
 
 test('members_007_a_press_of_the_role_that_is_chosen_reads_nothing', async () => {
-  const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(ADAM));
-  await namesShown(2);
+  const shell = await membersOf([MIA, ADAM], membersRead(ADAM));
 
   await choose('All');
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
@@ -275,8 +273,7 @@ test('members_007_a_press_of_the_role_that_is_chosen_reads_nothing', async () =>
 });
 
 test('members_008_a_search_that_finds_nobody_says_what_was_searched_for_whichever_role_is_chosen_and_clear_search_empties_the_field', async () => {
-  const shell = await membersDrawn(membersRead(ADAM), membersRead(), membersRead(), membersRead(ADAM));
-  await namesShown(1);
+  const shell = await membersOf([ADAM], membersRead(), membersRead(), membersRead(ADAM));
   await searchFor('zoe');
   expect(await screen.findByText('No members match “zoe”')).toBeDefined();
   await choose('Admin');
@@ -297,8 +294,7 @@ test('members_008_a_search_that_finds_nobody_says_what_was_searched_for_whicheve
 });
 
 test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', async () => {
-  const shell = await membersDrawn(membersRead(MIA), membersRead(), membersRead(MIA));
-  await namesShown(1);
+  const shell = await membersOf([MIA], membersRead(), membersRead(MIA));
 
   await choose('Admin');
 
@@ -320,8 +316,7 @@ test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', 
 });
 
 test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table_over_its_foot', async () => {
-  await membersDrawn(membersRead(MIA), membersPage(SECOND), membersRead(ADAM));
-  await namesShown(1);
+  await membersOf([MIA], membersPage(SECOND), membersRead(ADAM));
 
   await choose('Admin');
 
@@ -331,14 +326,44 @@ test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table
 });
 
 test('members_008_where_the_next_page_which_is_the_last_holds_no_member_either_nothing_matches', async () => {
-  await membersDrawn(membersRead(MIA), membersPage(SECOND), membersRead());
-  await namesShown(1);
+  await membersOf([MIA], membersPage(SECOND), membersRead());
   await choose('Admin');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
 
   expect(await screen.findByText('Nothing matches this filter')).toBeDefined();
   expect(screen.queryByRole('grid')).toBeNull();
+});
+
+test('members_008_while_another_search_or_role_is_read_the_words_stay_those_of_the_read_before', async () => {
+  const shell = await membersOf([ADAM], membersRead(), { kind: 'waits' });
+  await searchFor('zoe');
+  await screen.findByText('No members match “zoe”');
+
+  await searchFor('y');
+  expect(field().value).toBe('zoey');
+  expect(screen.getByText('Searching')).toBeDefined();
+  expect(screen.getByText('No members match “zoe”')).toBeDefined();
+  undrawAndRemoveStandInShell();
+
+  await membersOf([ADAM], membersRead(), { kind: 'waits' });
+  await choose('Owner');
+  await screen.findByText('Nothing matches this filter');
+
+  await choose('All');
+  expect(chosen()).toBe('All');
+  expect(screen.getByText('Searching')).toBeDefined();
+  expect(screen.getByText('Nothing matches this filter')).toBeDefined();
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(3);
+});
+
+test('members_008_a_search_that_finds_nobody_on_a_page_that_has_a_next_one_shows_the_table_over_its_foot', async () => {
+  await membersOf([ADAM], membersPage(SECOND), membersRead());
+  await searchFor('zoe');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+  expect(await screen.findByText('No members match “zoe”')).toBeDefined();
 });
 
 test('members_008_with_no_search_and_no_role_an_answer_of_no_member_shows_the_table_with_no_row', async () => {

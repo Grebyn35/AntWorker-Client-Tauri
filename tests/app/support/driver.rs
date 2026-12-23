@@ -245,6 +245,16 @@ impl Driver {
         .unwrap_or_else(|error| panic!("the script runs: {error}"))
     }
 
+    /// Waits until `holds`, an expression of JavaScript, is `true` in the window's page.
+    ///
+    /// # Panics
+    ///
+    /// Panics where it isn't within the bound, and where the expression throws.
+    pub fn wait_until(&self, holds: &str) {
+        let script = format!("return ({holds}) === true;");
+        wait_for(holds, || (self.run(&script) == json!(true)).then_some(()));
+    }
+
     /// Waits until the window's page has drawn a frame since the call, with which a webview takes the
     /// focus from an element that can hold it no more.
     ///
@@ -317,6 +327,27 @@ impl Driver {
             json!({ "type": "keyUp", "value": key }),
             json!({ "type": "keyUp", "value": CTRL }),
         ]);
+    }
+
+    /// Presses the pointer's button over the middle of the element that the CSS selector `selector`
+    /// finds, and lets it go, as a person would with a mouse: whatever stands there takes the click.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the page holds no such element, and where the driver refuses.
+    pub fn click(&self, selector: &str) {
+        let middle = self.run(&format!(
+            "const box = document.querySelector(\"{selector}\").getBoundingClientRect();
+             return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];"
+        ));
+        let actions = json!([
+            { "type": "pointerMove", "duration": 0, "x": middle[0], "y": middle[1], "origin": "viewport" },
+            { "type": "pointerDown", "button": 0 },
+            { "type": "pointerUp", "button": 0 },
+        ]);
+        let pointer = json!({ "type": "pointer", "id": "mouse", "actions": actions });
+        self.send("POST", "/actions", Some(&json!({ "actions": [pointer] })))
+            .expect("the pointer takes a press");
     }
 
     /// Presses the link that reads `words`: an element `a`, or one whose role is `link`.

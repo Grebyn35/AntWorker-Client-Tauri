@@ -16,7 +16,7 @@ Open was whether each area reads the pages of its lists by itself, or through on
 
 - **One hook of `shell`'s part of the window, `useList`, reads the pages of every list.** An area gives it a function that reads a page, which names the area's operation, so the hook names none. It holds what the list shows, which answers count, the wait of the search, and the wait of `Load more`.
 - **The parts that every list draws alike are `shell`'s too,** with their words: the foot, with `Load more` and `Couldn't load more.`, the status `Searching`, and what stands in the list's place where a search finds nothing, but for its title.
-- **The `shell` spec states how the pages are read, once** (SHELL-092 to SHELL-097), and `shell`'s window tests prove it on a list of their own. An area's spec cites those behaviors.
+- **The `shell` spec states how the pages are read, once** (SHELL-092 to SHELL-098 and SHELL-100), and `shell`'s window tests prove it on a list of their own. An area's spec cites those behaviors.
 - **What a list shows stays its area's:** its rows, its bars, the titles of its note and of its search that finds nothing, and when a frame has it read again. The area's spec states them, and the area's tests prove them.
 
 `shell` holds them, and not `components`, since they stand on the bridge's failures, the wait after a refusal and its line, which are `shell`'s, and `components` may use no area (ARCH-11).

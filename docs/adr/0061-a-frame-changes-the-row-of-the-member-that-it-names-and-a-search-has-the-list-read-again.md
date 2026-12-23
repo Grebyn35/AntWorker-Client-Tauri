@@ -12,9 +12,9 @@ Three points were open: whether the members' list follows a frame by its row or 
 
 ## Decision
 
-- **A frame changes the row of the member that it names.** `member.left` and `member.removed` take the row out, and `member.role_changed` and `workspace.transferred` change its role, with no request. `member.joined` and `member.updated` read the one member, by `GET /v1/workspaces/{workspace_id}/members/{user_id}`, and put them in their row, or in the place that the time when they joined gives them. The pages that the person read stay.
+- **A frame changes the row of the member that it names.** `member.left` and `member.removed` take the row out, and `member.role_changed` and `workspace.transferred` change its role, with no request. `member.joined`, and `member.updated` of a member whom a row shows, read the one member, by `GET /v1/workspaces/{workspace_id}/members/{user_id}`, and put them in their row, or in the place that the time when they joined gives them. So does a frame of a role that gives a member the role of the filter, where no row shows them (MEMBERS-012, MEMBERS-013). The pages that the person read stay.
 - **While a search holds, a member who joined or changed has the list read its first page again with it,** as the switcher's does: the API alone says whom a search finds (UI-13). The role filter needs no such read, since a member's role is one of three that the frame or the read of the member gives.
-- **What the frames said since a read of the list was sent holds over its answer.** The window numbers what the frames say, and each read of a page knows the number at which it was sent. Once its answer came, what was said after that number is said of the rows again. What was said before it changes nothing of them, since the answer is the newer.
+- **The newest holds, by when a read was sent and a frame came, and not by when an answer comes.** The window gives each frame a number as it comes, and each read, of a page or of a member, one as it is sent. What a frame said after a read was sent holds over its answer. What was said before it changes nothing of the answer, and neither does the answer of a read that was sent before it, since the answer is the newer.
 
 The other designs:
 

@@ -10,10 +10,10 @@ import type { Page } from '../navigation';
 import {
   FailureNote,
   type List,
+  type ListFocus,
   ListFoot,
   ListSearching,
   type ListShown,
-  type LostFocus,
   NoneMatch,
   NothingFound,
   PicturesWithin,
@@ -113,8 +113,7 @@ interface PlaceProps {
   readonly moves: ReadonlyMap<string, Move>;
   readonly clearSearch: () => void;
   readonly clearFilter: () => void;
-  readonly focus: LostFocus;
-  readonly addedRow: (row: HTMLElement | null) => void;
+  readonly focus: ListFocus;
 }
 
 /**
@@ -126,7 +125,12 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
   if (shown.kind === 'failed') {
     return (
       <Card>
-        <FailureNote title={say.couldntLoad} failure={shown.failure} onTryAgain={list.again} focus={focus} />
+        <FailureNote
+          title={say.couldntLoad}
+          failure={shown.failure}
+          onTryAgain={list.again}
+          focus={focus.note}
+        />
       </Card>
     );
   }
@@ -154,10 +158,18 @@ function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: Place
   }
   const foot = (
     <Table.Footer className="justify-center">
-      <ListFoot list={list} focus={focus} />
+      <ListFoot list={list} focus={focus.foot} />
     </Table.Footer>
   );
-  return <Rows {...props} members={rows} added={added} foot={next_cursor === null ? undefined : foot} />;
+  return (
+    <Rows
+      {...props}
+      members={rows}
+      added={added}
+      addedRow={focus.addedRow}
+      foot={next_cursor === null ? undefined : foot}
+    />
+  );
 }
 
 /** What the page Members takes: the ID of the workspace whose members it shows, and the ID of the person who reads it. */
@@ -177,7 +189,7 @@ function Members({ workspace, you }: MembersProps) {
   const [words, setWords] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const field = useRef<HTMLInputElement>(null);
-  const [focus, addedRow] = useListFocus(field);
+  const focus = useListFocus(field);
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -233,7 +245,6 @@ function Members({ workspace, you }: MembersProps) {
           clearSearch={cleared(() => searchFor(''))}
           clearFilter={cleared(() => filterBy(null))}
           focus={focus}
-          addedRow={addedRow}
         />
       </div>
     </>

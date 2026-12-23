@@ -11,6 +11,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
+  expectWorking,
   moveClock,
   personWithClock,
   toastOf,
@@ -76,7 +77,7 @@ test('sign_in_034_the_setup_shows_its_line_the_qr_code_of_its_uri_its_key_in_gro
   expect(screen.getByText(KEY)).toBeDefined();
   expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
   expect(turnOnButton()).toBeDefined();
-  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  expectWaiting(signOutLink(), false);
   await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
   await expectAccessible(root);
 });
@@ -155,7 +156,7 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
   await expectNoPressTaken(userEvent.setup(), turnOnButton(), () => shell.requestsOf(TURN_ON).length, 1);
   await userEvent.click(signOutLink());
 
-  expect(turnOnButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(turnOnButton(), true);
   expectWaiting(setupCodeBoxes(), true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
@@ -288,7 +289,7 @@ test('sign_in_045_no_answer_of_turn_on_shows_the_toast_of_no_connection_and_an_a
 
   await userEvent.click(turnOnButton());
   await waitFor(() => expect(shell.requestsOf(TURN_ON)).toHaveLength(2));
-  await waitFor(() => expect(turnOnButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(turnOnButton(), false));
   expect(within(screen.getByRole('region')).queryByText("Couldn't turn on two-step verification")).toBeNull();
   expect(setupCodeBoxes().value).toBe(CODE);
 });

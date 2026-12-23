@@ -89,7 +89,10 @@ export interface NothingFoundProps {
   readonly onClear: () => void;
 }
 
-/** What stands in a list's place where nothing was found: the icon in its tile, the title, the line and the button. */
+/**
+ * What stands in a list's place where nothing was found: the icon in its tile, the title and the
+ * line, as a status, since they are what came of a search or of a filter (UI-11), and the button.
+ */
 export function NothingFound({ icon, title, line, clear, onClear }: NothingFoundProps) {
   const Shown = Icons[icon];
   return (
@@ -97,8 +100,10 @@ export function NothingFound({ icon, title, line, clear, onClear }: NothingFound
       <span className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
         <Shown />
       </span>
-      <span className="type-label-strong text-ink">{title}</span>
-      <span>{line}</span>
+      <span role="status" className="flex flex-col items-center gap-1">
+        <span className="type-label-strong text-ink">{title}</span>
+        <span>{line}</span>
+      </span>
       <span className="mt-3 flex gap-2">
         <Button variant="secondary" size="sm" onPress={onClear}>
           {clear}

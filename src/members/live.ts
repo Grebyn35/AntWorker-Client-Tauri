@@ -3,7 +3,7 @@
 // MEMBERS-017, ADR-0061).
 
 import type { Frame, Member, Role } from '../contract';
-import { type List, type ListPage, type RowsShown, type SendFailure, send } from '../shell';
+import { type List, type ListPage, type SendFailure, send } from '../shell';
 
 /** The operation that reads the members of a workspace. */
 export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
@@ -29,27 +29,39 @@ export type Move = 'in' | 'out';
 /** What the list does for the frames. */
 type Handle = Pick<List<Member, Asks>, 'change' | 'follow' | 'now'>;
 
-/** The rows of the list, with what they were read with, as a frame changes them. */
-type Shown = Pick<RowsShown<Member, Asks>, 'rows' | 'asks' | 'next_cursor'>;
-
-/**
- * What a frame, or a read that one asked for, says of a member: that they are in the workspace no
- * more, or what the read of them answered, or the role that a frame gave them, or both of these,
- * where the frame came during the read. Each that it doesn't say is `null`.
- */
-interface Said {
-  readonly gone: boolean;
-  readonly member: Member | null;
-  readonly role: Role | null;
+/** What a read of the member, or of a page, answered of them, with the number at which it was sent. */
+interface Answered {
+  readonly member: Member;
+  readonly at: number;
 }
 
-/** What is said of a member who is in the workspace no more. */
-const GONE: Said = { gone: true, member: null, role: null };
+/**
+ * What is held of a member beside their row, each part with a number, of which a later one is the
+ * newer: a frame has the number at which it came, and an answer the one at which its read was sent,
+ * since it may be older than each frame that came after that.
+ */
+interface Held {
+  /** The number of the last that said that they are in the workspace no more, or 0. */
+  readonly gone: number;
+  /** The role that a frame gave them last. */
+  readonly role: { readonly role: Role; readonly at: number } | null;
+  /** What the last read of them answered. */
+  readonly read: Answered | null;
+  /** The number of the last page that held them, which their row is of where no read of them is newer, or 0. */
+  readonly page: number;
+}
 
-/** What the frames said of a member, with the number of the last, and that of the read whose answer it holds. */
-interface Held extends Said {
+/** What is held of a member of whom nothing was said. */
+const NOTHING: Held = { gone: 0, role: null, read: null, page: 0 };
+
+/**
+ * A page that the rows are of: the number at which its read was sent, and the time in milliseconds
+ * at which the last member that it held had joined, down to which the list holds each member who
+ * joined, or `-Infinity` for the last page, under which there is none.
+ */
+interface PageRead {
   readonly at: number;
-  readonly readAt: number;
+  readonly end: number;
 }
 
 /** The ID `id` in the form in which two texts of one universally unique identifier (UUID) are the same. */
@@ -68,53 +80,52 @@ function placeOf(rows: readonly Member[], id: string): number {
 }
 
 /**
- * The rows of `shown` with `member` among them, where the list holds them: in the place of the row
- * that shows them, and otherwise by when they joined, the latest first, as the API orders them, and
- * so too where the row that shows them joined at another time. Where the list was read with another
- * role than theirs, without them. A member whom no row shows enters only a list that was read with no
- * search, since the API alone says whom a search finds (UI-13), and not under the last row while
- * there is a next page, whose read gives them.
+ * What holds of a member of whom `held` is held, beside `row`, what a page answered of them, where
+ * one did: the newer of that and of what a read of them answered, with the role that a frame gave
+ * them after it, or `null` where neither is there, or where they are gone since.
  */
-function withMember({ rows, asks, next_cursor }: Shown, member: Member): readonly Member[] {
-  const at = placeOf(rows, idOf(member.user_id));
-  const others = rows.filter((_, each) => each !== at);
-  if (asks.role !== null && member.role !== asks.role) {
-    return others;
+function latest({ gone, role, read }: Held, row: Answered | null): Answered | null {
+  const answered = read !== null && read.at > (row?.at ?? 0) ? read : row;
+  if (answered === null || gone > answered.at) {
+    return null;
   }
+  return role !== null && role.at > answered.at
+    ? { ...answered, member: { ...answered.member, role: role.role } }
+    : answered;
+}
+
+/** Whether a list that was asked for with `asks` holds `member` by their role. */
+function fits({ role }: Asks, member: Member): boolean {
+  return role === null || role === member.role;
+}
+
+/**
+ * `rows` with `member` among them: in the place of the row that shows them, where they joined when
+ * it says, and otherwise by when they joined, the latest first, as the API orders them.
+ */
+function withMember(rows: readonly Member[], member: Member): readonly Member[] {
+  const at = placeOf(rows, idOf(member.user_id));
   if (rows[at]?.joined_at === member.joined_at) {
     return rows.map((row, each) => (each === at ? member : row));
   }
-  if (asks.search !== '') {
-    return rows;
-  }
+  const others = rows.filter((_, each) => each !== at);
   const joined = Date.parse(member.joined_at);
   const under = others.findIndex((row) => Date.parse(row.joined_at) <= joined);
-  if (under !== -1) {
-    return [...others.slice(0, under), member, ...others.slice(under)];
-  }
-  return next_cursor === null ? [...others, member] : others;
-}
-
-/** The rows of `shown` as `said` leaves them of the member `id`. */
-function rowsAs(shown: Shown, id: string, { gone, member, role }: Said): readonly Member[] {
-  const { rows } = shown;
-  if (gone) {
-    return rows.filter((row) => idOf(row.user_id) !== id);
-  }
-  const known = member ?? rows[placeOf(rows, id)];
-  return known === undefined ? rows : withMember(shown, { ...known, role: role ?? known.role });
+  return under === -1 ? [...others, member] : [...others.slice(0, under), member, ...others.slice(under)];
 }
 
 /** The members of one workspace: their reads, and what the frames change of the list that shows them. */
 export class Live {
-  /** The number of what the frames said last of a member. */
+  /** The number of the last frame that came, or of the last read that was sent. */
   private last = 0;
-  /** What the frames said of each member whom one named, by their ID. */
-  private readonly said = new Map<string, Held>();
+  /** What is held of each member whom a frame named or a page held, by their ID. */
+  private readonly held = new Map<string, Held>();
   /** The members whose read is under way, by their ID, each with whether a frame asked for another meanwhile. */
   private readonly reading = new Map<string, boolean>();
   /** How many reads of the list's pages are under way. */
-  private pages = 0;
+  private underWay = 0;
+  /** The pages that the rows are of, in their order. */
+  private pages: readonly PageRead[] = [];
   /** How each row that moves does, by the member's ID, and the wait after which it moves no more. */
   private readonly moves = new Map<
     string,
@@ -137,14 +148,13 @@ export class Live {
   }
 
   /**
-   * Reads a page of the members, as `useList` asks, whose rows then show what the frames said since
-   * the read was sent (MEMBERS-016). The rows of a first page take the place of every row, so none
-   * of those that moved moves on.
+   * Reads a page of the members, as `useList` asks, whose rows then show what is newer than its
+   * answer too (MEMBERS-016).
    */
   readonly readPage = async (asks: Asks, cursor: string | null): Promise<ListPage<Member>> => {
     const { search, role } = asks;
-    const since = this.last;
-    this.pages += 1;
+    const at = this.number();
+    this.underWay += 1;
     try {
       const { body } = await send({
         operation: MEMBERS,
@@ -156,16 +166,17 @@ export class Live {
           ...(cursor === null ? {} : { cursor }),
         },
       });
-      const { next_cursor } = body;
       const settle = (rows: readonly Member[]): readonly Member[] => {
         if (cursor === null) {
+          // The rows of a first page take the place of every row, so none moves on.
+          this.pages = [];
           this.stillAll();
         }
-        return this.settled({ rows, asks, next_cursor }, since);
+        return this.settled(rows, body, asks, at);
       };
       return { ...body, settle };
     } finally {
-      this.pages -= 1;
+      this.underWay -= 1;
     }
   };
 
@@ -192,77 +203,117 @@ export class Live {
         break;
       case 'member.left':
       case 'member.removed':
-        this.say(idOf(frame.data.user_id), GONE);
+        this.hold(idOf(frame.data.user_id), { gone: this.number() });
         break;
       case 'member.role_changed':
-        this.holds(idOf(frame.data.user_id), frame.data.role);
+        this.given(idOf(frame.data.user_id), frame.data.role);
         break;
       case 'workspace.transferred':
-        this.holds(idOf(frame.data.previous_owner_id), 'admin');
-        this.holds(idOf(frame.data.owner_id), 'owner');
+        this.given(idOf(frame.data.previous_owner_id), 'admin');
+        this.given(idOf(frame.data.owner_id), 'owner');
         break;
     }
   };
 
+  /** The number of a frame that comes now, or of a read that is sent now. */
+  private number(): number {
+    this.last += 1;
+    return this.last;
+  }
+
+  /** What is held of the member `id`. */
+  private heldOf(id: string): Held {
+    return this.held.get(id) ?? NOTHING;
+  }
+
   /**
-   * The rows of `shown`, one of each member, as what the frames said since the number `since`
-   * leaves them.
+   * The rows once `page`, which was asked for with `asks` by the read numbered `at`, came under
+   * `rows`, one row of each member: each member that the page holds, as {@link latest} says, and
+   * each one whom a read that was sent after the page's answered, where the list holds them. A row
+   * that is going stays until it has gone, but where the page holds the member again.
    */
-  private settled(shown: Shown, since: number): readonly Member[] {
-    const seen = new Set<string>();
-    let rows = shown.rows.filter(({ user_id }) => {
-      const id = idOf(user_id);
-      return !seen.has(id) && seen.add(id);
-    });
-    for (const [id, held] of this.said) {
-      if (held.at > since) {
-        // The page's answer is newer than that of a read of the member that ended before it was sent.
-        const member = held.readAt > since ? held.member : null;
-        rows = [...rowsAs({ ...shown, rows }, id, { ...held, member })];
+  private settled(
+    rows: readonly Member[],
+    { items, next_cursor }: ListPage<Member>,
+    asks: Asks,
+    at: number,
+  ): readonly Member[] {
+    const last = items.at(-1);
+    const end = last === undefined ? (this.pages.at(-1)?.end ?? Infinity) : Date.parse(last.joined_at);
+    this.pages = [...this.pages, { at, end: next_cursor === null ? -Infinity : end }];
+    let all = rows;
+    for (const item of items) {
+      const id = idOf(item.user_id);
+      const held = this.heldOf(id);
+      this.held.set(id, { ...held, page: at });
+      const member = latest(held, { member: item, at })?.member;
+      if (member !== undefined && fits(asks, member)) {
+        this.still(id);
+        all = placeOf(all, id) === -1 ? [...all, member] : withMember(all, member);
       }
     }
-    return rows;
-  }
-
-  /** Whether the list shows a row of the member `id`. */
-  private shows(id: string): boolean {
-    const shown = this.list?.now().shown;
-    return shown?.kind === 'rows' && placeOf(shown.rows, id) !== -1;
+    for (const held of this.held.values()) {
+      const answered = latest(held, null);
+      if (answered !== null && answered.at > at && this.enters(answered, asks)) {
+        all = withMember(all, answered.member);
+      }
+    }
+    return all;
   }
 
   /**
-   * Has the member `id`, who joined where `joined` is true, or whose name, address or picture
-   * changed, read again, where the list holds them or may come to, by a read of its pages that is
-   * under way, and has the list read its first page again where a search holds, since the API alone
-   * says whether it finds them (MEMBERS-010, MEMBERS-013, MEMBERS-014).
+   * Whether a list that was asked for with `asks` comes to hold the member that `answered` holds and
+   * whom no row shows: not while it holds a search, since the API alone says whom that finds
+   * (UI-13), not where their role isn't the filter's, and only where the page that would hold them,
+   * by when they joined, was asked for before the read of them. A member who joined before the end
+   * of the last page is given by the read of the next.
    */
-  private changed(id: string, joined: boolean): void {
+  private enters({ member, at }: Answered, asks: Asks): boolean {
+    const joined = Date.parse(member.joined_at);
+    const page = this.pages.find(({ end }) => joined >= end);
+    return asks.search === '' && fits(asks, member) && page !== undefined && page.at < at;
+  }
+
+  /** The row that the list shows of the member `id`, or `undefined` where it shows none. */
+  private rowOf(id: string): Member | undefined {
+    const shown = this.list?.now().shown;
+    return shown?.kind === 'rows' ? shown.rows[placeOf(shown.rows, id)] : undefined;
+  }
+
+  /**
+   * Has the member `id` read, whose name, address or picture changed, or, where `comes` is true, who
+   * joined or was given the role of the filter: where a row shows them, or `comes` is true, or a
+   * read of them, or of a page that may hold them, is under way. Where a search holds, has the list
+   * read its first page again instead, since the API alone says whether it finds them (MEMBERS-010,
+   * MEMBERS-012 to MEMBERS-014).
+   */
+  private changed(id: string, comes: boolean): void {
     if (this.list === null) {
       return;
     }
     const { shown, asks } = this.list.now();
-    if (shown.kind !== 'rows' && this.pages === 0) {
+    if (shown.kind !== 'rows' && this.underWay === 0) {
       return;
     }
     if (asks.search !== '') {
       this.list.follow();
-    } else if (joined || this.pages > 0 || this.shows(id)) {
+    } else if (comes || this.underWay > 0 || this.reading.has(id) || this.rowOf(id) !== undefined) {
       this.read(id);
     }
   }
 
   /**
-   * Holds that the member `id` has the role `role`, and has them read where the list is asked for
-   * that role and may not hold them yet (MEMBERS-012).
+   * Holds that a frame gave the member `id` the role `role`, and has them read where the list is
+   * asked for that role and may not hold them yet (MEMBERS-012).
    */
-  private holds(id: string, role: Role): void {
+  private given(id: string, role: Role): void {
     if (this.list === null) {
       return;
     }
     const { asks } = this.list.now();
-    const enters = asks.role === role && (this.pages > 0 || !this.shows(id));
-    this.say(id, { gone: false, member: null, role });
-    if (enters) {
+    const comes = asks.role === role && (this.underWay > 0 || this.rowOf(id) === undefined);
+    this.hold(id, { role: { role, at: this.number() } });
+    if (comes) {
       this.changed(id, true);
     }
   }
@@ -274,28 +325,25 @@ export class Live {
       return;
     }
     this.reading.set(id, false);
-    const since = this.last;
+    const at = this.number();
     send({
       operation: 'GET /v1/workspaces/{workspace_id}/members/{user_id}',
       path: { workspace_id: this.workspace, user_id: id },
     }).then(
-      (answer) => this.readEnded(id, since, { gone: false, member: answer.body, role: null }),
+      ({ body }) => this.readEnded(id, { read: { member: body, at } }),
       (failure: SendFailure) =>
         this.readEnded(
           id,
-          since,
-          failure.kind === 'refusal' && failure.code === 'workspaces.member_not_found' ? GONE : null,
+          failure.kind === 'refusal' && failure.code === 'workspaces.member_not_found' ? { gone: at } : {},
         ),
     );
   }
 
   /**
-   * Holds `said`, what the read of the member `id` that was sent after the number `since` answered,
-   * with the role that a frame gave them since, or nothing where the read failed, as `null` says,
-   * where a frame said since that they are gone, and where one asked for another read, which this
-   * sends.
+   * Holds `said`, what a read of the member `id` answered, which is nothing where it failed, but
+   * where a frame asked for another read meanwhile, which this sends in its place.
    */
-  private readEnded(id: string, since: number, said: Said | null): void {
+  private readEnded(id: string, said: Partial<Held>): void {
     const again = this.reading.get(id) === true;
     this.reading.delete(id);
     if (this.list === null) {
@@ -305,46 +353,52 @@ export class Live {
       this.read(id);
       return;
     }
-    const before = this.said.get(id);
-    const newer = before !== undefined && before.at > since ? before : undefined;
-    if (said !== null && newer?.gone !== true) {
-      this.say(id, { ...said, role: newer?.role ?? null });
-    }
+    // A read that says that they are gone says less than a frame that said so after it was sent.
+    const gone = Math.max(said.gone ?? 0, this.heldOf(id).gone);
+    this.hold(id, { ...said, gone });
   }
 
   /**
-   * Holds `said` of the member `id`, over what was said of them before, but for what the last read
-   * of them answered, where `said` gives their role alone, and changes the list by it: a row that
-   * comes moves in, one that goes moves out and goes once it has, or at once while the system's
-   * setting that reduces motion is on, and one that changes changes in its place.
+   * Holds `said` of the member `id`, over what is held of the same, and has the list show what then
+   * holds of them ({@link latest}): a row that comes moves in, one that is to go moves out and goes
+   * once it has, or at once while the system's setting that reduces motion is on, and one that
+   * changes changes in its place. A role alone brings no row: {@link given} has the member read.
    */
-  private say(id: string, said: Said): void {
-    this.last += 1;
-    const at = this.last;
-    const { member, readAt } = this.said.get(id) ?? { member: null, readAt: 0 };
-    const answered = said.gone || said.member !== null;
-    this.said.set(id, { ...said, at, ...(answered ? { readAt: at } : { member, readAt }) });
-    this.still(id);
+  private hold(id: string, said: Partial<Held>): void {
+    const held = { ...this.heldOf(id), ...said };
+    this.held.set(id, held);
     const { list } = this;
     const shown = list?.now().shown;
     if (list === null || shown?.kind !== 'rows') {
       return;
     }
-    const before = placeOf(shown.rows, id) !== -1;
-    const after = placeOf(rowsAs(shown, id, said), id) !== -1;
-    const change = (): void => list.change((now) => rowsAs(now, id, said));
-    if (before && !after && !reducesMotion()) {
-      this.move(id, 'out', change);
+    const { asks } = shown;
+    const row = this.rowOf(id);
+    if (row === undefined) {
+      const answered = said.read === undefined ? null : latest(held, null);
+      if (answered !== null && this.enters(answered, asks)) {
+        this.move(id, 'in', () => undefined);
+        list.change(({ rows }) => withMember(rows, answered.member));
+      }
       return;
     }
-    if (!before && after) {
-      this.move(id, 'in', () => undefined);
+    const member = latest(held, { member: row, at: held.page })?.member;
+    if (member !== undefined && fits(asks, member)) {
+      this.still(id);
+      list.change(({ rows }) => withMember(rows, member));
+      return;
     }
-    change();
+    const goes = (): void => list.change(({ rows }) => rows.filter((each) => idOf(each.user_id) !== id));
+    if (reducesMotion()) {
+      goes();
+    } else if (this.moves.get(id)?.move !== 'out') {
+      this.move(id, 'out', goes);
+    }
   }
 
   /** Has the row of the member `id` move as `move` says for {@link MOVING}, and calls `then` once it has. */
   private move(id: string, move: Move, then: () => void): void {
+    this.still(id);
     const wait = setTimeout(() => {
       this.moves.delete(id);
       this.drawMoves();

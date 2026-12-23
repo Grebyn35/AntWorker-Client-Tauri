@@ -61,7 +61,7 @@ Two areas hold no operation and no frame of the contract:
 | Area | Holds |
 |---|---|
 | `navigation` | The window's frame around every screen: the sidebar, what opens from it, and how the screens connect |
-| `components` | The components that the screens are built from (ADR-0003), and the two functions that the components and the screens share, for dates and times and for words (UI-12, UI-03) |
+| `components` | The components that the screens are built from (ADR-0003), and the functions that the components and the screens share, for dates and times, for words (UI-12, UI-03), and for the letters that stand for a name |
 
 ## The systems
 

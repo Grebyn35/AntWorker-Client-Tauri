@@ -34,6 +34,23 @@ test('shell_099_the_pictures_that_its_parts_showed_go_as_it_goes_and_a_part_that
   ]);
 });
 
+test('shell_099_a_picture_that_the_window_held_already_as_a_part_of_it_showed_it_goes_with_it_too', async () => {
+  picturesOfPaths(shellTakingLines());
+  const { redraw } = drawHeld(<Shows name="before" path={AVATAR_PATH} />);
+  const address = await pictureOf('before');
+  redraw(
+    <PicturesWithin>
+      <Shows name="first" path={AVATAR_PATH} />
+    </PicturesWithin>,
+  );
+  expect(await pictureOf('first')).toBe(address);
+
+  redraw(<p>Nothing</p>);
+  await settled();
+
+  expect(isHeld(address)).toBe(false);
+});
+
 test('shell_099_a_picture_that_a_part_of_it_showed_before_it_went_goes_with_it_too', async () => {
   picturesOfPaths(shellTakingLines());
   const { redraw } = drawHeld(

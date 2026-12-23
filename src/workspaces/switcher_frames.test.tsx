@@ -5,11 +5,10 @@ import { afterEach, expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { opened } from '../../tests/window/start';
 import {
-  changeTheSearch,
   FIRST_PAGE,
-  field,
   focusComesBack,
   rowsShown,
+  searchFor,
   searchOf,
   switcherOfTwo,
 } from '../../tests/window/switcher';
@@ -55,7 +54,7 @@ test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the
 
 test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
   const { shell } = await switcherOfTwo();
-  await changeTheSearch((person) => person.type(field(), 'ac'));
+  await searchFor('ac');
   expect(shell.requestsOf(LIST)).toHaveLength(2);
   shell.replies(LIST, workspacesRead(ACME, ACME_LABS));
 

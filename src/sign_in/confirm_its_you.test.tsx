@@ -11,6 +11,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
+  expectWorking,
   tabTo,
   tooltip,
 } from '../../tests/window/page';
@@ -158,7 +159,7 @@ test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_open
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
   expectNoCodeField();
   expectWaiting(passwordOf(), false);
-  expect(continueButton().getAttribute('aria-disabled')).not.toBe('true');
+  expectWorking(continueButton(), false);
   expect(cancelButton().hasAttribute('disabled')).toBe(false);
 });
 
@@ -211,7 +212,7 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     await userEvent.keyboard('{Escape}');
 
     expect(dialog()).toBeDefined();
-    expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+    expectWorking(continueButton(), true);
     expectWaiting(passwordOf(), true);
     expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(
       true,
@@ -233,7 +234,7 @@ test('sign_in_024_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dial
   // The oldest proof that waits is the one of the dialog that closed.
   await act(async () => shell.answerWaiting(PROVE, PROVED));
 
-  expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(continueButton(), true);
   expectWaiting(passwordOf(), true);
   expect(cancelButton().hasAttribute('disabled')).toBe(true);
   expect(outcome.ended).toBe(false);

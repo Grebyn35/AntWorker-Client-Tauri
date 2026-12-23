@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  button,
   FAILURES,
   FIRST_PAGE,
   NEXT_PAGE,
@@ -35,6 +36,7 @@ import {
   ACME,
   ACME_LABS,
   LIST,
+  NORTHWIND,
   SIDE_PROJECT,
   workspacesPage,
   workspacesRead,
@@ -42,19 +44,14 @@ import {
 
 afterEach(undrawAndRemoveStandInShell);
 
-/** The button named `name`. */
-function button(name: string): HTMLElement {
-  return screen.getByRole('button', { name });
-}
-
 test('shell_092_a_list_reads_its_first_page_as_it_is_drawn_with_no_search_and_shows_its_rows_in_the_answers_order', async () => {
   const shell = namesDrawn({ kind: 'waits' });
   await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
   expect(screen.getByText('Bars')).toBeDefined();
 
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT, ACME)));
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(NORTHWIND, ACME)));
 
-  expect(await namesShown(2)).toEqual(['Side Project', 'Acme']);
+  expect(await namesShown(2)).toEqual(['Northwind', 'Acme']);
   expect(screen.queryByText('Bars')).toBeNull();
   expect(shell.requestsOf(LIST)).toHaveLength(1);
 });
@@ -160,10 +157,7 @@ test('shell_093_while_load_more_reads_it_shows_loading_and_takes_no_press_and_th
   expect(loading).toBe(more);
   expectWorking(loading, true);
   await expectAccessible(screen.getByRole('main'));
-  // Enter, since a pointer's press of a button that turned disabled within it stays held.
-  loading.focus();
-  await userEvent.keyboard('{Enter}');
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  await expectNoPressTaken(userEvent.setup(), loading, () => shell.requestsOf(LIST), [FIRST_PAGE, NEXT_PAGE]);
   expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
 });
 
@@ -224,7 +218,7 @@ test('shell_094_another_failure_shows_couldnt_load_more_whose_try_again_reads_th
     { kind: 'refusal', status: 429, code: 'request.rate_limited' },
   ];
   for (const failure of failures) {
-    const shell = await namesWithNextPage([ACME], failure, workspacesRead(SIDE_PROJECT));
+    const shell = await namesWithNextPage([ACME, SIDE_PROJECT], failure, workspacesRead(ACME_LABS));
 
     await userEvent.click(button('Load more'));
 
@@ -233,10 +227,10 @@ test('shell_094_another_failure_shows_couldnt_load_more_whose_try_again_reads_th
     // In `Load more`'s place: what holds the line and `Try again` stands right under the rows.
     expectRightUnder(holderOf(line, button('Try again')), screen.getByRole('list', { name: 'Names' }));
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
-    expect(await namesShown(1)).toEqual(['Acme']);
+    expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
     await expectAccessible(screen.getByRole('main'));
     await userEvent.click(button('Try again'));
-    expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+    expect(await namesShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
     expect(shell.requestsOf(LIST).slice(1)).toEqual([NEXT_PAGE, NEXT_PAGE]);
     undrawAndRemoveStandInShell();
   }
@@ -251,7 +245,7 @@ test('shell_094_an_answered_failure_shows_load_more_again_and_says_nothing', asy
   await userEvent.click(button('Load more'));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
 
-  await waitFor(() => expect(button('Load more').getAttribute('aria-disabled')).toBeNull());
+  await waitFor(() => expectWorking(button('Load more'), false));
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByText(/Too many tries/)).toBeNull();
   expect(await namesShown(1)).toEqual(['Acme']);

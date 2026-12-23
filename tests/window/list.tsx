@@ -7,14 +7,13 @@
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
-import { act, type ReactElement, useRef, useState } from 'react';
+import { act, type ReactElement, useEffect, useRef, useState } from 'react';
 import { expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import {
   FailureNote,
   type List,
   ListFoot,
-  type ListPage,
   ListSearching,
   NoneMatch,
   type ReadPage,
@@ -107,21 +106,25 @@ const readPage: ReadPage<WorkspaceItem, NamesAsks> = async ({ search, limit }, c
     operation: LIST,
     query: { limit, ...(search === '' ? {} : { search }), ...(cursor === null ? {} : { cursor }) },
   });
-  return settle === undefined ? body : { ...body, settle };
+  const settles = settle;
+  return settles === undefined ? body : { ...body, settle: (rows) => settles([...rows, ...body.items]) };
 };
 
-/** What `useList` last gave the list of the names that a test drew. */
+/** What `useList` last gave the list of the names, while it is drawn. */
 let held: List<WorkspaceItem, NamesAsks> | null = null;
 
-/** What the names that a page of the list holds become once it came, in place of what it holds, while a test gives it. */
-let settle: ListPage<WorkspaceItem>['settle'];
+/** What an area makes of the names once a page's came under those that showed. */
+type Settles = (names: readonly WorkspaceItem[]) => readonly WorkspaceItem[];
 
-/** Has each page of the list of the names that is read from here on give `settles`, or none where none is given. */
-export function settleNames(settles?: ListPage<WorkspaceItem>['settle']): void {
+/** What a test has the list of the names make of its names as a page comes, or `undefined` for nothing. */
+let settle: Settles | undefined;
+
+/** Has each page of the list of the names that is read from here on settle the names by `settles`, or by nothing where it isn't given. */
+export function settleNames(settles?: Settles): void {
   settle = settles;
 }
 
-/** The list of the names, as `useList` gives it to the area that draws it. Throws where a test drew none. */
+/** The list of the names, as `useList` gives it to the area that draws it. Throws where none is drawn. */
 export function namesHeld(): List<WorkspaceItem, NamesAsks> {
   if (held === null) {
     throw new Error('no list of the names is drawn');
@@ -139,8 +142,14 @@ export function namesHeld(): List<WorkspaceItem, NamesAsks> {
 function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
   const list = useList(readPage, EVERY_NAME, ({ id }) => id);
   held = list;
+  useEffect(
+    () => () => {
+      held = null;
+    },
+    [],
+  );
   const field = useRef<HTMLInputElement>(null);
-  const [focus, addedRow] = useListFocus(field);
+  const focus = useListFocus(field);
   const [words, setWords] = useState('');
   const searchFor = (next: string): void => {
     setWords(next);
@@ -156,14 +165,14 @@ function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
         title="Couldn't load the names"
         failure={shown.failure}
         onTryAgain={list.again}
-        focus={focus}
+        focus={focus.note}
       />
     );
   } else if (shown.rows.length > 0) {
     place = (
       <ul aria-label="Names">
         {shown.rows.map(({ id, name }) => (
-          <li key={id} ref={id === shown.added?.id ? addedRow : undefined} tabIndex={-1}>
+          <li key={id} ref={id === shown.added?.id ? focus.addedRow : undefined} tabIndex={-1}>
             {name}
           </li>
         ))}
@@ -187,7 +196,7 @@ function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
       )}
       <ListSearching searching={list.searching} />
       {place}
-      <ListFoot list={list} focus={focus} />
+      <ListFoot list={list} focus={focus.foot} />
       <button type="button" onClick={list.follow}>
         Follow
       </button>
@@ -196,6 +205,11 @@ function Names({ fieldWaits = false }: { readonly fieldWaits?: boolean }) {
       </button>
     </main>
   );
+}
+
+/** The button named `name` on the page of the list of the names. */
+export function button(name: string): HTMLElement {
+  return screen.getByRole('button', { name });
 }
 
 /** The search field of the list of the names. */

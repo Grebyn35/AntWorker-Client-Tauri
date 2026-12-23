@@ -14,8 +14,9 @@ const SEARCH_WAIT = 300;
 
 /**
  * A page of a list: its items, and the cursor of the next page, or `null` on the last. Where an area
- * gives `settle`, the list shows what it makes of the rows once the page's items came under those of
- * the pages before it, such as without a row that a frame said is gone since the read was sent.
+ * gives `settle`, the list shows the rows that it makes of those that show as the page comes, which
+ * are none for a first page, in place of these with the page's items under them, such as without an
+ * item that a frame said is gone since the read was sent.
  */
 export interface ListPage<Item> {
   readonly items: readonly Item[];
@@ -115,8 +116,9 @@ export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
   /** Reads the next page of the rows that show, as `Load more` and its `Try again` do. */
   readonly loadMore: () => void;
   /**
-   * Shows what `how` makes of the rows that show, which were read as `shown` says, as where a frame
-   * changes one of them (ARCH-13), and does nothing while no rows show.
+   * Shows what `how` makes of the rows that show, or of none where the list was read and holds no
+   * item, which were read as `shown` says, as where a frame changes one of them (ARCH-13), and does
+   * nothing while the bars or the note show.
    */
   readonly change: (how: (shown: RowsShown<Item, Asks>) => readonly Item[]) => void;
   /**
@@ -152,7 +154,7 @@ function firstRows<Item, Asks extends ListAsks>(
   asks: Asks,
   first: number,
 ): RowsShown<Item, Asks> {
-  return { kind: 'rows', rows: settle?.(items) ?? items, next_cursor, asks, first, added: null };
+  return { kind: 'rows', rows: settle?.([]) ?? items, next_cursor, asks, first, added: null };
 }
 
 /**
@@ -164,8 +166,7 @@ function nextRows<Item, Asks extends ListAsks>(
   { items, next_cursor, settle }: ListPage<Item>,
   idOf: (item: Item) => string,
 ): RowsShown<Item, Asks> {
-  const all = [...shown.rows, ...items];
-  const rows = settle?.(all) ?? all;
+  const rows = settle?.(shown.rows) ?? [...shown.rows, ...items];
   const before = new Set(shown.rows.map(idOf));
   const added = rows.find((row) => !before.has(idOf(row))) ?? rows.at(-1) ?? null;
   return { ...shown, rows, next_cursor, added };

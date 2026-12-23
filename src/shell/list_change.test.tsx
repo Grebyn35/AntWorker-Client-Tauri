@@ -12,6 +12,7 @@ import {
   namesOfTwo,
   namesShown,
   namesWithNextPage,
+  SECOND,
   settleNames,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
@@ -21,6 +22,7 @@ import {
   LIST,
   NORTHWIND,
   SIDE_PROJECT,
+  workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
 
@@ -67,17 +69,11 @@ test('shell_100_a_page_that_says_what_becomes_of_the_rows_has_the_list_show_it_a
   const shell = namesDrawn({ kind: 'waits' }, workspacesRead(ACME_LABS));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
 
-  await act(async () =>
-    shell.answerWaiting(LIST, {
-      kind: 'success',
-      status: 200,
-      body: { items: [ACME, SIDE_PROJECT, NORTHWIND], next_cursor: 'cursor_of_the_second_page_of_the_list1' },
-    }),
-  );
-  expect(await namesShown(2)).toEqual(['Northwind', 'Side Project']);
+  await act(async () => shell.answerWaiting(LIST, workspacesPage(SECOND, NORTHWIND, ACME, SIDE_PROJECT)));
+  expect(await namesShown(2)).toEqual(['Side Project', 'Northwind']);
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
-  expect(await namesShown(3)).toEqual(['acme labs', 'Side Project', 'Northwind']);
+  expect(await namesShown(3)).toEqual(['acme labs', 'Northwind', 'Side Project']);
 });
 
 test('shell_100_the_list_says_what_it_shows_and_what_it_is_asked_for_at_that_moment', async () => {

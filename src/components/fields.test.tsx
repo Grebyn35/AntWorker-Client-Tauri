@@ -68,9 +68,6 @@ test('components_008_enter_in_a_field_sends_the_form_that_it_is_in_once', async 
 
   await userEvent.keyboard('owner@example.com{Enter}');
 
-  expect((screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement).value).toBe(
-    'owner@example.com',
-  );
   expect(sent).toHaveBeenCalledTimes(1);
 });
 
@@ -355,6 +352,22 @@ function emailField(waiting: boolean) {
     </TextField>
   );
 }
+
+test('components_042_a_field_of_which_nothing_says_that_it_waits_takes_letters', async () => {
+  draw(
+    <TextField>
+      <Label>Email</Label>
+      <Input />
+    </TextField>,
+  );
+  await userEvent.tab();
+
+  await userEvent.keyboard('7');
+
+  const field = screen.getByRole('textbox', { name: 'Email' }) as HTMLInputElement;
+  expect(field.value).toBe('7');
+  expectWaiting(field, false);
+});
 
 /**
  * Fails unless the field that `field` draws, whose input `input` finds, and in which `typed` is

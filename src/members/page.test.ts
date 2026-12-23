@@ -16,7 +16,7 @@ import {
   searchFor,
 } from '../../tests/window/members';
 import { expectAccessible } from '../../tests/window/page';
-import { AVATAR_PATH, picturePath, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
+import { AVATAR_PATH, avatarPath, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher, control } from '../../tests/window/switcher';
@@ -137,7 +137,7 @@ test(
   IMPORT_BOUND,
   async () => {
     const mia = { ...MIA, avatar_url: AVATAR_PATH };
-    const adam = { ...ADAM, avatar_url: picturePath(1) };
+    const adam = { ...ADAM, avatar_url: avatarPath(1) };
     const shell = shellOfTheWindow(read(), signedIn);
     picturesOfPaths(shell);
     // Adam is a member of both workspaces, and Mia of Acme alone.
@@ -154,7 +154,7 @@ test(
     };
     await startTheWindow();
     await everyPictureShows(2);
-    expect(asked()).toEqual([AVATAR_PATH, picturePath(1)]);
+    expect(asked()).toEqual([AVATAR_PATH, avatarPath(1)]);
 
     await chooseInTheSwitcher(SIDE_PROJECT.name);
     await everyPictureShows(1);

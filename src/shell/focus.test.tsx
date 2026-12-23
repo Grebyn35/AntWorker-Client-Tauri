@@ -5,13 +5,17 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  button,
+  filterNames,
   namesDrawn,
   namesField,
   namesFollow,
+  namesHeld,
   namesShown,
   namesWhoseFieldWaits,
   namesWithNextPage,
   SECOND,
+  searchNames,
   settleNames,
   THIRD,
 } from '../../tests/window/list';
@@ -21,6 +25,7 @@ import {
   ACME,
   ACME_LABS,
   LIST,
+  NORTHWIND,
   SIDE_PROJECT,
   workspacesPage,
   workspacesRead,
@@ -31,11 +36,6 @@ afterEach(() => {
   settleNames();
   undrawAndRemoveStandInShell();
 });
-
-/** The button named `name`. */
-function button(name: string): HTMLElement {
-  return screen.getByRole('button', { name });
-}
 
 /** The words of the element that holds focus. */
 function focused(): string | null | undefined {
@@ -105,6 +105,31 @@ test('shell_101_where_a_read_of_the_first_page_took_load_more_away_focus_goes_to
   expect(document.activeElement).toBe(namesField());
 });
 
+test('shell_101_where_a_read_of_the_first_page_that_took_load_more_away_fails_focus_goes_to_the_search_field', async () => {
+  for (const change of [filterNames, () => searchNames('S')]) {
+    const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+    await change();
+    act(() => button('Load more').focus());
+
+    await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+
+    expect(screen.getByText("Couldn't load the names")).toBeDefined();
+    expect(document.activeElement).toBe(namesField());
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_101_a_row_that_the_area_added_while_the_page_was_read_isnt_the_first_that_the_page_added', async () => {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+  await pressByKey(button('Load more'));
+  act(() => namesHeld().change(({ rows }) => [NORTHWIND, ...rows]));
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+
+  expect(await namesShown(3)).toEqual(['Northwind', 'Acme', 'Side Project']);
+  expect(focused()).toBe('Side Project');
+});
+
 test('shell_101_the_button_keeps_focus_as_its_words_change', async () => {
   const shell = await namesWithNextPage([ACME], { kind: 'waits' }, { kind: 'waits' });
 
@@ -138,7 +163,7 @@ test('shell_101_where_the_button_holds_no_focus_as_it_goes_focus_stays_where_it_
 
 /**
  * What the page of {@link Page} shows from here on: the note of `failure`, whose `Try again` the page
- * has wait where `disabled`, or `Bars` where it is `null`.
+ * has disabled where `disabled`, or `Bars` where it is `null`.
  */
 let show: (failure: SendFailure | null, disabled?: boolean) => void;
 
@@ -200,7 +225,7 @@ test('shell_102_where_the_next_note_asks_to_wait_its_try_again_takes_focus_while
   vi.useRealTimers();
 });
 
-test('shell_102_where_the_area_has_the_next_try_again_wait_it_takes_focus_once_the_area_does_no_more', () => {
+test('shell_102_where_the_area_has_the_next_try_again_disabled_it_takes_focus_once_the_area_does_no_more', () => {
   draw(<Page />);
   act(() => button('Try again').focus());
   show(null);
@@ -278,6 +303,16 @@ test('shell_103_focus_that_another_element_took_meanwhile_stays_there', async ()
 
   await namesShown(1);
   expect(document.activeElement).toBe(button('Filter'));
+});
+
+test('shell_103_where_the_note_goes_while_its_try_again_holds_no_focus_the_field_takes_none', async () => {
+  const shell = namesDrawn(INTERNAL_ERROR, workspacesRead(ACME));
+  await screen.findByRole('button', { name: 'Try again' });
+
+  await namesFollow(shell);
+
+  await namesShown(1);
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('shell_103_the_field_takes_focus_once_and_not_again_as_the_list_changes', async () => {

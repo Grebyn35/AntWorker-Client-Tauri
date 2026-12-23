@@ -68,17 +68,26 @@ export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement
   return button;
 }
 
+/** What a list holds of the focus of its buttons that go ({@link useListFocus}). */
+export interface ListFocus {
+  /** That of its note's `Try again`, which the note takes. */
+  readonly note: LostFocus;
+  /** That of its foot's button, which the foot takes. */
+  readonly foot: LostFocus;
+  /** The ref of the row that the list says a page added. */
+  readonly addedRow: (row: HTMLElement | null) => void;
+}
+
 /**
- * What a list holds of the focus of its note's `Try again` and of its foot's button, which it gives
- * both, and the ref of the row that the list says a page added: focus that one of them lost goes to
- * that row, where the list draws one, and otherwise to `field`, the list's search field, once it
- * shows.
+ * What a list holds of the focus of its buttons that go: focus that its foot's button lost goes to
+ * the row that a page added, where the list draws one, and otherwise to `field`, the list's search
+ * field, and focus that its note's `Try again` lost goes to `field`, each once it shows. The two are
+ * held apart, since a note that takes the rows' place takes back only what a note lost.
  */
-export function useListFocus(
-  field: RefObject<HTMLElement | null>,
-): readonly [LostFocus, (row: HTMLElement | null) => void] {
+export function useListFocus(field: RefObject<HTMLElement | null>): ListFocus {
   const added = useRef<HTMLElement | null>(null);
-  const focus = useLostFocus(() => {
+  const note = useLostFocus(() => field.current?.focus());
+  const foot = useLostFocus(() => {
     if (added.current === null) {
       field.current?.focus();
     } else {
@@ -90,5 +99,5 @@ export function useListFocus(
   const addedRow = useCallback((row: HTMLElement | null): void => {
     added.current = row;
   }, []);
-  return [focus, addedRow];
+  return { note, foot, addedRow };
 }

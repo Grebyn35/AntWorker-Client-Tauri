@@ -6,6 +6,7 @@ import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectNoBars,
+  expectNoPressTaken,
   expectRightBeside,
   expectRightUnder,
   expectWorking,
@@ -20,6 +21,7 @@ import {
   NEXT_PAGE,
   row,
   rowsShown,
+  searchFor,
   searchOf,
   switcherOfTwo,
   switcherWithNextPage,
@@ -70,10 +72,7 @@ test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_a
   expect(loading).toBe(more);
   expectWorking(loading, true);
   await expectAccessible(switcher);
-  // Enter, since a pointer's press of a button that turned disabled within it stays held.
-  loading.focus();
-  await userEvent.keyboard('{Enter}');
-  expect(shell.requestsOf(LIST)).toHaveLength(2);
+  await expectNoPressTaken(userEvent.setup(), loading, () => shell.requestsOf(LIST).length, 2);
   await userEvent.click(row('Side Project'));
   await focusComesBack();
   expect(opened).toEqual([SIDE_PROJECT]);
@@ -93,7 +92,7 @@ test('workspaces_007_once_the_last_page_came_focus_goes_from_load_more_to_the_ro
 test('workspaces_009_a_change_of_the_search_reads_the_first_page_with_it_and_without_it_once_empty', async () => {
   const { shell } = await switcherOfTwo(workspacesRead(SIDE_PROJECT), workspacesRead(ACME, SIDE_PROJECT));
 
-  await changeTheSearch((person) => person.type(field(), 'S'));
+  await searchFor('S');
   expect(await rowsShown(1)).toEqual(['Side Project']);
   await changeTheSearch((person) => person.clear(field()));
 
@@ -121,7 +120,7 @@ test('workspaces_009_while_a_search_is_read_the_rows_stay_with_searching_as_a_st
   const { shell, switcher } = await switcherOfTwo({ kind: 'waits' });
   expect(within(switcher).queryByText('Searching')).toBeNull();
 
-  await changeTheSearch((person) => person.type(field(), 'S'));
+  await searchFor('S');
   expect(shell.requestsOf(LIST)).toHaveLength(2);
 
   const searching = within(switcher).getByText('Searching');

@@ -11,7 +11,7 @@ The first control of a list is its search field. `Desk-01-Window.dc.html` has a 
 ## Decision
 
 - **Where `Load more` goes, focus goes to the first row that the page added.** The owner chose so. The list stays where it is, and the arrow keys go on from the row.
-- **Where a `Try again` goes and shows again, focus comes back to it.** Where it is a list's, and doesn't show again, or the list shows its search field while it reads, focus goes to the search field: a list whose first page couldn't be read has no rows, so the field is in sight.
+- **Where a `Try again` goes and shows again, focus comes back to it,** and where a note takes the place of another button that was pressed, such as `Accept and continue`, its `Try again` takes the focus of that button. Where it is a list's, and doesn't show again, or the list shows its search field while it reads, focus goes to the search field: a list whose first page couldn't be read has no rows, so the field is in sight.
 - **While a page or a list reads, and shows no control that takes focus, focus waits,** and is given to the first of these that shows. Focus that the person has put elsewhere meanwhile stays there.
 
 The mechanism is one of `shell`'s, which the areas that draw the buttons use.

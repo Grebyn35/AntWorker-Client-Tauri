@@ -24,6 +24,7 @@ import {
   row,
   rowsShown,
   rowTiles,
+  searchFor,
   searchThatFindsNone,
   switcherOf,
   switcherOfTwo,
@@ -106,7 +107,7 @@ test('workspaces_002_the_control_says_that_the_switcher_is_open_while_it_is', as
 
 test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_search_field_empty', async () => {
   const { shell } = await switcherOfTwo(workspacesRead(ACME), workspacesRead(SIDE_PROJECT));
-  await changeTheSearch((person) => person.type(field(), 'A'));
+  await searchFor('A');
   await rowsShown(1);
 
   await userEvent.click(row('Acme'));
@@ -120,7 +121,7 @@ test('workspaces_004_the_switcher_reads_the_list_each_time_it_opens_with_its_sea
 
 test('workspaces_004_esc_in_the_empty_search_field_closes_the_switcher_and_in_one_with_words_empties_it', async () => {
   const { shell } = await switcherOfTwo(workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
-  await changeTheSearch((person) => person.type(field(), 'A'));
+  await searchFor('A');
   await rowsShown(1);
 
   await changeTheSearch((person) => person.keyboard('{Escape}'));
@@ -249,7 +250,7 @@ test('workspaces_010_the_words_that_it_says_are_those_of_the_search_that_the_rea
   await within(switcher).findByText('No workspaces match “zoe”');
 
   // The field then holds words whose read is under way.
-  await changeTheSearch((person) => person.type(field(), 'y'));
+  await searchFor('y');
 
   expect(field().value).toBe('zoey');
   expect(within(switcher).getByText('Searching')).toBeDefined();
@@ -268,7 +269,7 @@ test('workspaces_010_a_list_read_with_no_search_that_holds_none_says_youre_not_i
   expect(within(switcher).queryByText('Clear search')).toBeNull();
   await expectAccessible(switcher);
   // The field holds words while their read is under way: the answer shown was read with none.
-  await changeTheSearch((person) => person.type(field(), 'z'));
+  await searchFor('z');
   expect(within(switcher).getByText('Searching')).toBeDefined();
   expect(within(switcher).getByText("You're not in a workspace")).toBeDefined();
   expect(within(switcher).queryByText(/No workspaces match/)).toBeNull();

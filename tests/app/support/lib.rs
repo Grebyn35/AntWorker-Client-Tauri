@@ -16,4 +16,4 @@ pub use dev::{Dev, dev_server_port};
 pub use driver::{Driver, Key};
 pub use installed::{Builds, Installed, Release, end_all};
 pub use press::Pressing;
-pub use sign_in::{PASSWORD, SignIn, challenge, signed_in};
+pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in};

@@ -9,6 +9,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
+  expectWorking,
   moveClock,
   personWithClock,
   pressByKey,
@@ -82,7 +83,7 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
   await userEvent.click(readLink());
   await userEvent.click(signOutLink());
 
-  expect(acceptButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(acceptButton(), true);
   expect(readLink().getAttribute('aria-disabled')).toBe('true');
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(1);
@@ -98,7 +99,7 @@ test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_end
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
 
-  expect(acceptButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(acceptButton(), true);
   await act(async () => shell.answerSessionWaiting(signedIn));
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull());
 });
@@ -110,7 +111,7 @@ test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the
   await userEvent.click(acceptButton());
   await shell.sentTimes('session', 2);
 
-  await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(acceptButton(), false));
   expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
@@ -126,7 +127,7 @@ test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_but
       'Check your connection, then try again.',
     ),
   ).toBeDefined();
-  await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(acceptButton(), false));
 });
 
 test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_next_press_accepts_the_new_one', async () => {
@@ -135,7 +136,7 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
 
   await userEvent.click(acceptButton());
   await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
-  expect(acceptButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(acceptButton(), true);
   await act(async () => shell.answerWaiting(READ_TERMS, termsRead('2026-12-01')));
 
   expectRightUnder(
@@ -144,7 +145,7 @@ test('sign_in_051_a_version_no_longer_in_force_reads_the_terms_again_and_the_nex
     ),
     screen.getByRole('heading', { name: 'Updated terms' }),
   );
-  await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(acceptButton(), false));
   await expectAccessible(root);
   await userEvent.click(acceptButton());
   expect(shell.requestsOf(ACCEPT_TERMS).at(-1)).toEqual({
@@ -182,6 +183,19 @@ test('sign_in_053_where_the_read_that_a_press_sent_fails_the_note_s_try_again_ta
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(first));
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
+});
+
+test('sign_in_053_where_accept_and_continue_holds_no_focus_as_it_goes_the_note_s_try_again_takes_none', async () => {
+  const { shell } = await termsLineShown([termsRead(), { kind: 'waits' }]);
+  shell.replies(ACCEPT_TERMS, notCurrent);
+  await pressByKey(acceptButton());
+  await waitFor(() => expect(shell.requestsOf(READ_TERMS)).toHaveLength(2));
+  act(() => acceptButton().blur());
+
+  await act(async () => shell.answerWaiting(READ_TERMS, INTERNAL_ERROR));
+
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
+  expect(document.activeElement).toBe(document.body);
 });
 
 test('sign_in_054_a_read_compares_its_version_with_the_capabilities_that_the_window_holds_as_it_answers_and_not_as_the_screen_showed', async () => {
@@ -261,7 +275,7 @@ test('sign_in_052_another_failure_shows_the_toast_that_names_it_and_the_button_t
   expect(
     within(await waitFor(() => toastOf("Couldn't accept the terms"))).getByText(NOTHING_CHANGED),
   ).toBeDefined();
-  await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(acceptButton(), false));
   expect(screen.getByText(TERMS_LINE)).toBeDefined();
 });
 
@@ -272,5 +286,5 @@ test('sign_in_052_no_answer_shows_the_toast_of_no_connection', async () => {
   await userEvent.click(acceptButton());
 
   expect(await within(screen.getByRole('region')).findByText('No connection')).toBeDefined();
-  await waitFor(() => expect(acceptButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(acceptButton(), false));
 });

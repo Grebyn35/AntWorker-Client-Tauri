@@ -4,6 +4,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { opened } from '../../tests/window/start';
 import {
   ACME,
@@ -22,7 +23,6 @@ import {
   firstReadUnderWay,
   inNone,
   LIST,
-  PICTURE,
   readOf,
 } from '../../tests/window/workspace_again';
 import { holdKeptWorkspace } from './kept';
@@ -55,10 +55,13 @@ test('workspaces_012_a_frame_workspace_transferred_that_names_the_open_workspace
 });
 
 test('workspaces_012_the_area_holds_the_picture_that_a_read_again_answers_or_none_where_it_answers_none', async () => {
-  const shell = await acmeOpen(workspaceRead(ACME, { picture_url: PICTURE }), workspaceRead(ACME));
+  const shell = await acmeOpen(
+    workspaceRead(ACME, { picture_url: WORKSPACE_PICTURE_PATH }),
+    workspaceRead(ACME),
+  );
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  expect(await screen.findByText(`picture: ${PICTURE}`)).toBeDefined();
+  expect(await screen.findByText(`picture: ${WORKSPACE_PICTURE_PATH}`)).toBeDefined();
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
 
   expect(await screen.findByText('picture: none')).toBeDefined();

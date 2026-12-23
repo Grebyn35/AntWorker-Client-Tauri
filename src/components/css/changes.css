@@ -107,6 +107,15 @@
 .textfield[data-waiting="true"] .input {
   pointer-events: auto;
 }
+/* A link that waits takes the pointer, so that a click on it reaches nothing under it, and doesn't
+   answer it, as the same place says. */
+.link[data-waiting="true"] {
+  pointer-events: auto;
+  cursor: default;
+}
+.link[data-waiting="true"]:is(:hover, [data-hovered="true"]) {
+  text-decoration-color: var(--line-strong);
+}
 /* The edge of the raised segment of a chosen tab, and the line of a chosen row of a table, as the
    components' spec says in its Design, "Words and edges stand at the contrast that the bar
    asks". */

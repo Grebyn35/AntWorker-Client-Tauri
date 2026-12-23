@@ -66,8 +66,8 @@ export function PasswordForm({ email, onEmail, why, signedIn, challenged }: Pass
   const [until, waitOn] = useWait();
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
-  // Each refusal of a field moves focus to the first field that it refused, once the fields take
-  // focus again: a new object for each, so that a second refusal of the same field moves it too.
+  // Each refusal of a field moves focus to the first field that it refused: a new object for each,
+  // so that a second refusal of the same field moves it too.
   const [focusOn, setFocusOn] = useState<{ readonly field: 'email' | 'password' } | null>(null);
   useEffect(() => {
     if (focusOn !== null) {

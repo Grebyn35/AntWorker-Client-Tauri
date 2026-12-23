@@ -7,13 +7,11 @@ use serde_json::{Value, json};
 /// Whether the window's composition file has drawn the window in the page's element `app`, which
 /// holds the page's own spinner until it does (STARTUP-034), once the shell has answered what the
 /// person chose (NAVIGATION-001).
-const DRAWN: &str = "return document.querySelector('#app > .page-start') === null";
+const DRAWN: &str = "document.querySelector('#app > .page-start') === null";
 
 /// Waits until the window's composition file has drawn the window of `driver`.
 fn drawn(driver: &Driver) {
-    wait_for("the window is drawn", || {
-        (driver.run(DRAWN) == json!(true)).then_some(())
-    });
+    driver.wait_until(DRAWN);
 }
 
 /// The size of the page that the window draws, in the page's own pixels, once the window's

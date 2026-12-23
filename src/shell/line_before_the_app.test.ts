@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { SIGN_OUT } from '../../tests/window/answers';
-import { expectInOrder } from '../../tests/window/page';
+import { expectInOrder, expectWaiting } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   challenged,
@@ -240,7 +240,7 @@ test(
     await screen.findByRole('heading', { name: 'Sign in' });
 
     const link = await restartLink();
-    expect(link.getAttribute('aria-disabled')).toBe('true');
+    expectWaiting(link, true);
     await userEvent.click(link);
     expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
   },

@@ -3,16 +3,9 @@
 //! while it holds focus, and the page of a window test leaves focus on a field that turned
 //! disabled, which a webview's page doesn't.
 
-use app_support::{Key, PASSWORD, SignIn, signed_in, wait_for};
+use app_support::{Key, PASSWORD, SignIn, signed_in};
 use serde_json::json;
 use test_support::Reply;
-
-/// Waits until `script`, an expression of the page of `window`, is `true`.
-fn wait_until(window: &SignIn, script: &str) {
-    wait_for(script, || {
-        (window.driver.run(&format!("return {script};")) == json!(true)).then_some(())
-    });
-}
 
 #[test]
 fn sign_in_030_esc_closes_the_dialog_after_a_proof_sent_by_enter_failed_and_while_the_dialog_waits()
@@ -33,22 +26,19 @@ fn sign_in_030_esc_closes_the_dialog_after_a_proof_sent_by_enter_failed_and_whil
     window.sign_in();
 
     for says in ["Couldn't confirm it's you", "Too many tries."] {
-        wait_until(
-            &window,
+        window.driver.wait_until(
             "document.activeElement.name === 'password' && document.querySelector('[role=dialog]') !== null",
         );
         window.driver.type_keys(PASSWORD);
         window.driver.press(Key::Enter);
-        wait_until(
-            &window,
-            &format!("document.querySelector('[role=dialog]').textContent.includes(\"{says}\")"),
-        );
+        window.driver.wait_until(&format!(
+            "document.querySelector('[role=dialog]').textContent.includes(\"{says}\")"
+        ));
 
         window.driver.press(Key::Escape);
 
         // `Start again` has focus once the dialog has closed, and asks for the proof again.
-        wait_until(
-            &window,
+        window.driver.wait_until(
             "document.activeElement.textContent === 'Start again' && document.querySelector('[role=dialog]') === null",
         );
         window.driver.press(Key::Enter);

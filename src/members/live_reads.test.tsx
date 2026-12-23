@@ -13,8 +13,9 @@ import {
   memberFrame,
   memberRead,
   membersDrawn,
-  membersPage,
+  membersOf,
   membersRead,
+  membersWithNextPage,
   namesAndRoles,
   namesNow,
   namesShown,
@@ -22,8 +23,8 @@ import {
   readOf,
   roleChanged,
   rowOf,
-  SECOND,
   sends,
+  transferredTo,
   ZOE,
 } from '../../tests/window/members';
 import { moveClock } from '../../tests/window/page';
@@ -71,6 +72,115 @@ test('members_016_a_member_who_joined_and_got_a_role_while_the_first_page_is_rea
   ]);
 });
 
+test('members_013_a_frame_during_the_first_read_of_a_member_who_joined_has_them_read_once_more', async () => {
+  const shell = await membersOf([MIA]);
+  shell.replies(MEMBER, { kind: 'waits' }, memberRead(ZOE, { name: 'Zoe King' }));
+
+  await sends(shell, memberFrame('member.joined', ZOE), memberFrame('member.updated', ZOE));
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ZOE)));
+
+  expect(await namesShown(2)).toEqual(['Zoe King', 'Mia Member']);
+  expect(shell.requestsOf(MEMBER)).toHaveLength(2);
+});
+
+test('members_016_a_read_of_a_member_changes_nothing_of_a_page_that_was_asked_for_after_it_whichever_answers_first', async () => {
+  const queen = membersRead({ ...ADAM, name: 'Ada Queen' });
+  const king = memberRead(ADAM, { name: 'Ada King' });
+  for (const memberFirst of [true, false]) {
+    const shell = await membersOf([ADAM], { kind: 'waits' });
+    shell.replies(MEMBER, { kind: 'waits' });
+    await sends(shell, memberFrame('member.updated', ADAM), opened(true));
+
+    if (memberFirst) {
+      await act(async () => shell.answerWaiting(MEMBER, king));
+      expect(await namesShown(1)).toEqual(['Ada King']);
+    }
+    await act(async () => shell.answerWaiting(MEMBERS, queen));
+    if (!memberFirst) {
+      await act(async () => shell.answerWaiting(MEMBER, king));
+    }
+
+    expect(await namesShown(1)).toEqual(['Ada Queen']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_016_a_member_whom_a_page_doesnt_hold_doesnt_come_by_a_read_of_them_that_was_sent_before_it', async () => {
+  const shell = await membersOf([MIA], membersRead(MIA, ADAM));
+  shell.replies(MEMBER, { kind: 'waits' });
+  await sends(shell, memberFrame('member.joined', ZOE), opened(true));
+  await namesShown(2);
+
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ZOE)));
+
+  expect(await namesShown(2)).toEqual(['Mia Member', 'Adam Admin']);
+});
+
+test('members_016_a_role_that_a_frame_gave_before_a_page_was_asked_for_doesnt_come_back_as_a_read_of_the_member_ends', async () => {
+  const shell = await membersOf([ADAM], membersRead(ADAM));
+  shell.replies(MEMBER, { kind: 'waits' });
+  await sends(shell, memberFrame('member.updated', ADAM), roleChanged(ADAM, 'member'));
+  expect(await namesAndRoles(1)).toEqual([['Adam Admin', 'Member']]);
+  await sends(shell, opened(true));
+  expect(await namesAndRoles(1)).toEqual([['Adam Admin', 'Admin']]);
+
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+
+  expect(await namesAndRoles(1)).toEqual([['Adam Admin', 'Admin']]);
+});
+
+test('members_016_a_member_whom_a_page_holds_stays_where_a_read_of_them_sent_before_it_says_that_there_is_none', async () => {
+  const shell = await membersOf([ADAM], membersRead(ADAM));
+  shell.replies(MEMBER, { kind: 'waits' });
+  reduceMotion();
+  await sends(shell, memberFrame('member.updated', ADAM), opened(true));
+
+  await act(async () =>
+    shell.answerWaiting(MEMBER, { kind: 'refusal', status: 404, code: 'workspaces.member_not_found' }),
+  );
+
+  expect(await namesShown(1)).toEqual(['Adam Admin']);
+});
+
+test('members_016_where_two_pages_hold_a_member_their_row_shows_what_the_later_one_does', async () => {
+  const shell = await membersWithNextPage([MIA, ADAM], membersRead(MIA, OLIVIA));
+  await sends(shell, roleChanged(MIA, 'admin'));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  expect(await namesAndRoles(3)).toEqual([
+    ['Mia Member', 'Member'],
+    ['Adam Admin', 'Admin'],
+    ['Olivia OwnerYou', 'Owner'],
+  ]);
+});
+
+test('members_016_a_member_who_was_removed_and_the_roles_of_a_transfer_hold_over_a_page_that_was_asked_for_before', async () => {
+  const shell = await membersDrawn({ kind: 'waits' });
+
+  await sends(shell, memberFrame('member.removed', MIA), transferredTo(ADAM, OLIVIA));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, ADAM, OLIVIA)));
+
+  expect(await namesAndRoles(2)).toEqual([
+    ['Adam Admin', 'Owner'],
+    ['Olivia OwnerYou', 'Admin'],
+  ]);
+});
+
+test('members_016_while_the_note_shows_and_a_page_is_read_a_frame_has_the_member_read_whom_its_answer_then_shows', async () => {
+  const shell = await membersDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  await screen.findByText("Couldn't load the members");
+  await choose('Member');
+  expect(screen.getByText("Couldn't load the members")).toBeDefined();
+  shell.replies(MEMBER, memberRead(ZOE));
+
+  await sends(shell, memberFrame('member.joined', ZOE));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(ZOE)]);
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA)));
+
+  expect(await namesShown(2)).toEqual(['Zoe Novak', 'Mia Member']);
+});
+
 test('members_016_a_role_that_a_frame_gave_while_a_page_is_read_holds_also_where_a_read_of_the_member_after_it_fails', async () => {
   const shell = await membersDrawn({ kind: 'waits' });
   shell.replies(MEMBER, INTERNAL_ERROR);
@@ -83,8 +193,7 @@ test('members_016_a_role_that_a_frame_gave_while_a_page_is_read_holds_also_where
 });
 
 test('members_016_an_answer_to_a_read_sent_after_a_frame_holds_over_what_the_frame_said', async () => {
-  const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(MIA), membersRead(MIA, ADAM));
-  await namesShown(2);
+  const shell = await membersOf([MIA, ADAM], membersRead(MIA), membersRead(MIA, ADAM));
   reduceMotion();
   await sends(shell, roleChanged(MIA, 'admin'), memberFrame('member.left', ADAM));
   expect(await namesAndRoles(1)).toEqual([['Mia Member', 'Admin']]);
@@ -101,8 +210,7 @@ test('members_016_an_answer_to_a_read_sent_after_a_frame_holds_over_what_the_fra
 });
 
 test('members_016_a_role_that_a_frame_gives_leaves_the_rest_of_a_row_as_a_page_read_after_the_read_of_the_member_answered', async () => {
-  const shell = await membersDrawn(membersRead(ADAM), { kind: 'waits' });
-  await namesShown(1);
+  const shell = await membersOf([ADAM], { kind: 'waits' });
   shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }));
   await sends(shell, memberFrame('member.updated', ADAM));
   expect(await namesShown(1)).toEqual(['Ada King']);
@@ -119,8 +227,7 @@ test('members_016_a_role_that_a_frame_gives_leaves_the_rest_of_a_row_as_a_page_r
 });
 
 test('members_016_a_member_whom_a_page_read_after_they_left_holds_stays_also_where_their_row_was_going', async () => {
-  const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(MIA, ADAM));
-  await namesShown(2);
+  const shell = await membersOf([MIA, ADAM], membersRead(MIA, ADAM));
   vi.useFakeTimers();
   await sends(shell, memberFrame('member.left', ADAM));
   expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(true);
@@ -133,9 +240,17 @@ test('members_016_a_member_whom_a_page_read_after_they_left_holds_stays_also_whe
   expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
 });
 
+test('members_011_a_first_page_that_doesnt_hold_a_member_whose_row_was_going_takes_its_place_at_once', async () => {
+  const shell = await membersOf([MIA, ADAM], membersRead(MIA));
+  vi.useFakeTimers();
+
+  await sends(shell, memberFrame('member.left', ADAM), opened(true));
+
+  expect(namesNow()).toEqual(['Mia Member']);
+});
+
 test('members_016_what_the_frames_say_while_a_next_page_is_read_holds_over_its_answer_and_the_rows_that_show', async () => {
-  const shell = await membersDrawn(membersPage(SECOND, MIA), { kind: 'waits' });
-  await namesShown(1);
+  const shell = await membersWithNextPage([MIA], { kind: 'waits' });
   reduceMotion();
   shell.replies(MEMBER, memberRead(ZOE), memberRead(OLIVIA, { name: 'Olivia King' }));
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
@@ -161,8 +276,7 @@ test('members_016_what_the_frames_say_while_a_next_page_is_read_holds_over_its_a
 });
 
 test('members_016_a_member_whom_the_rows_show_and_a_next_page_holds_too_has_one_row', async () => {
-  const shell = await membersDrawn(membersPage(SECOND, MIA, ADAM), membersRead(ADAM, OLIVIA));
-  await namesShown(2);
+  const shell = await membersWithNextPage([MIA, ADAM], membersRead(ADAM, OLIVIA));
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
@@ -171,8 +285,7 @@ test('members_016_a_member_whom_the_rows_show_and_a_next_page_holds_too_has_one_
 });
 
 test('members_016_a_member_who_comes_to_hold_the_role_of_the_filter_while_its_first_page_is_read_is_read_and_shows', async () => {
-  const shell = await membersDrawn(membersRead(MIA, ADAM), { kind: 'waits' });
-  await namesShown(2);
+  const shell = await membersOf([MIA, ADAM], { kind: 'waits' });
   shell.replies(MEMBER, memberRead(MIA, { role: 'admin' }));
   await choose('Admin');
 
@@ -207,8 +320,7 @@ test('members_016_while_the_note_shows_and_no_page_is_read_a_frame_reads_nothing
 });
 
 test('members_013_once_the_page_went_no_member_is_read_again', async () => {
-  const shell = await membersDrawn(membersRead(MIA));
-  await namesShown(1);
+  const shell = await membersOf([MIA]);
   shell.replies(MEMBER, { kind: 'waits' });
   await sends(shell, memberFrame('member.updated', MIA), memberFrame('member.updated', MIA));
   await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(1));

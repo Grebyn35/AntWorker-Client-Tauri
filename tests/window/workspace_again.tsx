@@ -57,9 +57,6 @@ export const OTHER_REASONS = (Object.keys(REASONS) as CloseReason[]).filter(
   (reason) => reason !== 'access_changed',
 );
 
-/** The path of a picture of a workspace. */
-export const PICTURE = '/v1/public/workspace-pictures/5b4a3928-1706-4f5e-8d4c-3b2a19080706';
-
 /**
  * What the test reads of the open workspace: where the read of the workspace that opens is, the
  * open workspace's name, its role, its permissions and its picture, or No workspace where the

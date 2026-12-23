@@ -165,7 +165,7 @@ test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_bo
   draw(screenBeforeTheApp());
   const link = await restartLink();
   await pressByKey(link);
-  await waitFor(() => expect(link.getAttribute('aria-disabled')).toBe('true'));
+  await waitFor(() => expectWaiting(link, true));
   link.blur();
   expect(document.activeElement).toBe(document.body);
 
@@ -198,7 +198,7 @@ test('shell_016_once_a_restart_failed_focus_that_is_on_another_control_stays_the
 
   fail();
 
-  await waitFor(() => expect(link.getAttribute('aria-disabled')).toBeNull());
+  await waitFor(() => expectWaiting(link, false));
   await settled();
   expect(document.activeElement).toBe(other);
 });

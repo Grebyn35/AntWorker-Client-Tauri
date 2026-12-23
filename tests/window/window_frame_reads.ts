@@ -108,8 +108,8 @@ export function drawInStart(shell: StandInShell, node: ReactNode): void {
 /**
  * Has `shell` answer the reads of the window's frame's areas: `GET /v1/users/me` with `account`,
  * {@link accountRead} where none is given, and `GET /v1/workspaces` with `workspaces`, Acme's where
- * none are given, and the read of the members of the workspace that opens, which the frame's first
- * page sends, with no member.
+ * none are given, and the read of the members of the workspace that opens, which the first page of the
+ * window's frame sends, with no member.
  */
 export function answerTheWindowFramesReads(
   shell: StandInShell,

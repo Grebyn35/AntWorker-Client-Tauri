@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, expectWaiting } from '../../tests/window/page';
-import { Link } from './index';
+import { Button, Link } from './index';
 
 /** The link of the page. */
 const link = () => screen.getByRole('link', { name: 'Sign out' });
@@ -24,6 +24,20 @@ test('components_043_a_link_that_waits_takes_no_click_and_no_enter_and_tab_gives
   expectWaiting(link(), true);
   expect(pressed).not.toHaveBeenCalled();
   await expectAccessible(root);
+});
+
+test('components_043_a_click_on_a_link_that_waits_moves_no_focus', async () => {
+  draw(
+    <>
+      <Button>Verify</Button>
+      <Link isWaiting>Sign out</Link>
+    </>,
+  );
+  await userEvent.tab();
+
+  await userEvent.click(link());
+
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Verify' }));
 });
 
 test('components_043_a_link_keeps_its_focus_as_its_wait_begins_and_takes_a_press_again_once_it_ends', async () => {

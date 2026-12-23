@@ -9,6 +9,7 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
+  expectWorking,
   holderOf,
   moveClock,
   personWithClock,
@@ -201,6 +202,10 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(within(dialog()).getByRole('status').textContent).toBe(
     'Too many tries. You can try again in 1 minute.',
   );
+  expectWaiting(passwordOf(), true);
+  expectWaiting(codeBoxes(), true);
+  expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
+  expect(link.getAttribute('aria-disabled')).toBe('true');
   expectWaiting(continueButton(), true);
   await expectNoPressTaken(person, continueButton(), proofs, 2);
   moveClock(1);
@@ -324,7 +329,7 @@ test('sign_in_029_no_answer_shows_the_toast_of_no_connection_and_answered_says_n
 
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(shell.requestsOf(PROVE)).toHaveLength(3));
-  await waitFor(() => expect(continueButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(continueButton(), false));
   expect(within(dialog()).queryByRole('alert')).toBeNull();
   expect(screen.queryByText("Couldn't confirm it's you")).toBeNull();
   expect(screen.getAllByText('No connection')).toHaveLength(1);

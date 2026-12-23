@@ -2,25 +2,18 @@
 //! and on Windows (ADR-0068): the page of a window test leaves focus on an element that turned disabled, and a
 //! webview's page doesn't.
 
-use app_support::{Key, PASSWORD, SignIn, challenge, wait_for};
+use app_support::{Key, PASSWORD, SignIn, challenge, held_failure};
 use serde_json::{Value, json};
-use test_support::Reply;
-
-/// The API's refusal of a request, which the person can fix nothing of, and which the stand-in
-/// holds until it is released.
-fn held_failure() -> Reply {
-    Reply::problem(500, "request.internal_error", &json!({})).held()
-}
 
 /// Sends the form of `window` by Enter in the field that has focus, whose request the stand-in
 /// holds, types `1` while it is under way, and again once it has failed, and gives what the element
 /// that has focus holds after each, or `null` where it is no field.
 fn held_after_each_letter(window: &SignIn) -> [Value; 2] {
     let typed_once_working = |working: bool| {
-        wait_for(&format!("the form's button works: {working}"), || {
-            let read = "return [...document.querySelectorAll('form button')].at(-1).ariaDisabled === 'true';";
-            (window.driver.run(read) == json!(working)).then_some(())
-        });
+        let button = "[...document.querySelectorAll('form button')].at(-1)";
+        window
+            .driver
+            .wait_until(&format!("({button}.ariaDisabled === 'true') === {working}"));
         window.driver.wait_for_a_frame();
         window.driver.type_keys("1");
         window.driver.run("return document.activeElement.value;")

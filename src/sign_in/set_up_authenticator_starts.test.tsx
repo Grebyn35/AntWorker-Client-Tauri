@@ -11,6 +11,7 @@ import {
   expectRightUnder,
   expectStillBars,
   expectWaiting,
+  expectWorking,
   moveClock,
   personWithClock,
   pressByKey,
@@ -62,7 +63,7 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
   await userEvent.click(startAgainButton());
   await userEvent.click(signOutLink());
 
-  expect(startAgainButton().getAttribute('aria-disabled')).toBe('true');
+  expectWorking(startAgainButton(), true);
   expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
@@ -120,11 +121,11 @@ test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_a
   expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
   await act(async () => within(shown).getByRole('button', { name: 'Close' }).click());
   await waitFor(() => expect(screen.queryByText(COULDNT_START)).toBeNull());
-  await waitFor(() => expect(startAgainButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(startAgainButton(), false));
 
   await userEvent.click(startAgainButton());
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(3));
-  await waitFor(() => expect(startAgainButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(startAgainButton(), false));
   expect(screen.getByText(RAN_OUT)).toBeDefined();
   expect(screen.queryByText(COULDNT_START)).toBeNull();
 });
@@ -137,7 +138,7 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
 
   expect(await within(screen.getByRole('region')).findByText('No connection')).toBeDefined();
   expect(within(screen.getByRole('region')).queryByText(COULDNT_START)).toBeNull();
-  await waitFor(() => expect(startAgainButton().getAttribute('aria-disabled')).not.toBe('true'));
+  await waitFor(() => expectWorking(startAgainButton(), false));
   expect(screen.getByText(RAN_OUT)).toBeDefined();
 });
 
@@ -151,7 +152,7 @@ test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_
   expectNoteInPlace('Set up two-step verification');
   expectNoBars(root);
   expect(screen.getByRole('button', { name: 'Copy reference' })).toBeDefined();
-  expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true');
+  expectWaiting(signOutLink(), false);
   await expectAccessible(root);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
@@ -264,7 +265,7 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
     const next = await shown();
     next.shell.replies(SIGN_OUT, { kind: 'waits' });
     await screen.findByRole('link', { name: 'Sign out' });
-    await waitFor(() => expect(signOutLink().getAttribute('aria-disabled')).not.toBe('true'));
+    await waitFor(() => expectWaiting(signOutLink(), false));
     await userEvent.click(signOutLink());
     const again = screen.getByRole('button', { name: /^(Start again|Try again)$/u });
     await userEvent.click(again);

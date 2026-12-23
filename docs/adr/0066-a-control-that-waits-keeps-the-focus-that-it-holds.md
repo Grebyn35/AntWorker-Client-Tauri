@@ -2,7 +2,7 @@
 
 ## Context
 
-UI-06 has the button whose request was refused with `request.rate_limited` wait until the end of the refusal's `Retry-After`, which is 9 and 12 minutes in the boards' examples. UI-05 has the fields of a form wait while its request is under way, and a link takes no press while the request that its press sent is. UI-10 has focus be where the person acts next. Each control that waited was disabled, as the six boards that draw a waiting button and the three that draw a waiting field draw it.
+UI-06 has the button whose request was refused with `request.rate_limited` wait until the end of the refusal's `Retry-After`, which is 9, 12 and 20 minutes in the boards' examples. UI-05 has the fields of a form wait while its request is under way, and a link takes no press while the request that its press sent is. UI-10 has focus be where the person acts next. Each control that waited was disabled, as the seven boards that draw a waiting button and the three that draw a waiting field draw it.
 
 A webview takes the focus from an element that is disabled, and nothing gave it back:
 
@@ -15,7 +15,8 @@ A webview takes the focus from an element that is disabled, and nothing gave it 
 
 - **A button that waits after its own press stays an element that holds focus.** It looks as a disabled button does, with no spinner, is marked `aria-disabled`, takes no press, and nothing moves its focus. It is React Aria's button with `isPending`, as a button that is working is, and a screen says so by the components' `isWaiting`.
 - **A field that waits is read-only, and a link that waits has no answer to a press.** Each looks as a disabled one does, but for its ring of focus, is marked `aria-disabled`, keeps its focus, and a screen says so by `isWaiting` too. A field waits so whichever control sent its form's request, since Enter in any field of the form sends it.
-- **A button or a link is disabled only while it waits for another control,** as `Send a new code` does while `Verify`'s request is under way. The control that the person pressed holds the focus then.
+- **A button or a link is disabled only for the sake of something else than its own press:** the request of another control, as `Send a new code` is while `Verify`'s is under way, the wait of another control, as `Show password` is while `Continue` waits, or the read of the page's content, as `Sign out` is while the terms are read (UI-08). The control that the person pressed holds the focus then, where one was pressed.
+- **A click on a button that works or waits, or on a link that waits, moves no focus.** It takes the pointer and doesn't answer it, since a click that passed through it had the page's body take the focus, as the second click of a double click did.
 - **The `Try again` of a note that takes back the focus of the one before it takes it also while it waits** (ADR-0063).
 
 The other designs:

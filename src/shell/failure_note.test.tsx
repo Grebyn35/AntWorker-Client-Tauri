@@ -27,38 +27,38 @@ const TITLE = "Couldn't load the members";
 interface NoteProps {
   readonly failure: SendFailure;
   readonly tryAgain: () => void;
-  readonly waits: boolean;
+  readonly disabled: boolean;
 }
 
 /** The note of {@link note}, on a page that holds the focus that its `Try again` lost. */
-function Note({ failure, tryAgain, waits }: NoteProps) {
+function Note({ failure, tryAgain, disabled }: NoteProps) {
   return (
     <FailureNote
       title={TITLE}
       failure={failure}
       onTryAgain={tryAgain}
-      isDisabled={waits}
+      isDisabled={disabled}
       focus={useLostFocus()}
     />
   );
 }
 
 /**
- * The note of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so, beside
+ * The note of `failure`, whose `Try again` calls `tryAgain` and is disabled where `disabled` says so, beside
  * the region of the toasts.
  */
-function note(failure: SendFailure, tryAgain = () => undefined, waits = false) {
+function note(failure: SendFailure, tryAgain = () => undefined, disabled = false) {
   return (
     <>
-      <Note failure={failure} tryAgain={tryAgain} waits={waits} />
+      <Note failure={failure} tryAgain={tryAgain} disabled={disabled} />
       <Toasts />
     </>
   );
 }
 
-/** Draws {@link note} of `failure`, whose `Try again` calls `tryAgain` and waits where `waits` says so. */
-function shown(failure: SendFailure, tryAgain = () => undefined, waits = false) {
-  return draw(note(failure, tryAgain, waits));
+/** Draws {@link note} of `failure`, whose `Try again` calls `tryAgain` and is disabled where `disabled` says so. */
+function shown(failure: SendFailure, tryAgain = () => undefined, disabled = false) {
+  return draw(note(failure, tryAgain, disabled));
 }
 
 /** The note's title and line, which a screen reader hears as an alert. */
@@ -176,7 +176,7 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
   }
 });
 
-test('shell_069_try_again_waits_while_the_area_says_so', async () => {
+test('shell_069_try_again_is_disabled_while_the_area_says_so', async () => {
   const { root } = shown(REFUSED, () => undefined, true);
 
   expect(tryAgain().hasAttribute('disabled')).toBe(true);
