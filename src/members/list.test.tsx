@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, FAILURES } from '../../tests/window/list';
 import {
   ADAM,
@@ -47,6 +47,16 @@ function toolbar(): Element {
   return filter().parentElement as Element;
 }
 
+/** The columns of the table of the members, and of the one of the bars in its place. */
+const COLUMNS = ['Name', 'Email', 'Role', 'Joined'];
+
+/** The words of the headers of the columns of `grid`, in their order. */
+function columnsOf(grid: HTMLElement): (string | null)[] {
+  return within(grid)
+    .getAllByRole('columnheader')
+    .map((column) => column.textContent);
+}
+
 test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answers_order', async () => {
   followRegion('SE');
   const shell = await membersDrawn(membersRead(MIA, ADAM, OLIVIA));
@@ -57,11 +67,7 @@ test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answ
     ['Olivia OwnerYou', 'owner@example.com', 'Owner', '12 Mar 2026'],
   ]);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
-  expect(
-    within(table())
-      .getAllByRole('columnheader')
-      .map((column) => column.textContent),
-  ).toEqual(['Name', 'Email', 'Role', 'Joined']);
+  expect(columnsOf(table())).toEqual(COLUMNS);
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
   await expectAccessible(screen.getByRole('main'));
 });
@@ -105,6 +111,7 @@ test('members_004_while_the_first_page_is_read_three_rows_of_still_bars_stand_un
   const shell = await membersDrawn({ kind: 'waits' });
 
   const loading = screen.getByRole('grid', { name: 'Members, loading' });
+  expect(columnsOf(loading)).toEqual(COLUMNS);
   const rows = within(loading).getAllByRole('row').slice(1);
   expect(rows).toHaveLength(3);
   for (const row of rows) {
@@ -114,6 +121,10 @@ test('members_004_while_the_first_page_is_read_three_rows_of_still_bars_stand_un
     expectStillBars(row);
   }
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
+  // Over the table, one bar in the place of the search field, and one in that of the role filter.
+  const place = screen.getByRole('heading', { level: 1 }).closest('main') as Element;
+  expectStillBars(place);
+  expect([...place.querySelectorAll('.skeleton')].filter((bar) => !loading.contains(bar))).toHaveLength(2);
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(screen.queryByRole('group', { name: 'Role' })).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
@@ -127,9 +138,10 @@ test('members_004_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_th
   for (const failure of FAILURES) {
     const shell = await membersDrawn(failure, membersRead(ADAM));
 
-    expect(await screen.findByText("Couldn't load the members")).toBeDefined();
+    const note = await screen.findByText("Couldn't load the members");
     expect(screen.queryByRole('grid')).toBeNull();
-    expect(field()).toBeDefined();
+    expect(toolbar().contains(field())).toBe(true);
+    expectRightUnder(note.closest('.empty-state') as Element, toolbar());
     await expectAccessible(screen.getByRole('main'));
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
@@ -263,13 +275,15 @@ test('members_007_a_press_of_the_role_that_is_chosen_reads_nothing', async () =>
 });
 
 test('members_008_a_search_that_finds_nobody_says_what_was_searched_for_whichever_role_is_chosen_and_clear_search_empties_the_field', async () => {
-  const shell = await membersDrawn(membersRead(ADAM), membersRead(ADAM), membersRead(), membersRead(ADAM));
+  const shell = await membersDrawn(membersRead(ADAM), membersRead(), membersRead(), membersRead(ADAM));
   await namesShown(1);
-  await choose('Admin');
-  field().focus();
-  await changeTheSearch((person) => person.paste('zoe'));
-
+  await searchFor('zoe');
   expect(await screen.findByText('No members match “zoe”')).toBeDefined();
+  await choose('Admin');
+  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(3));
+  await settled();
+
+  expect(screen.getByText('No members match “zoe”')).toBeDefined();
   expect(screen.queryByText('Nothing matches this filter')).toBeNull();
   expect(screen.queryByRole('grid')).toBeNull();
   await expectAccessible(screen.getByRole('main'));
@@ -314,6 +328,17 @@ test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table
   await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
   expect(screen.queryByText('Nothing matches this filter')).toBeNull();
   expect(await namesShown(1)).toEqual(['Adam Admin']);
+});
+
+test('members_008_where_the_next_page_which_is_the_last_holds_no_member_either_nothing_matches', async () => {
+  await membersDrawn(membersRead(MIA), membersPage(SECOND), membersRead());
+  await namesShown(1);
+  await choose('Admin');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+  expect(await screen.findByText('Nothing matches this filter')).toBeDefined();
+  expect(screen.queryByRole('grid')).toBeNull();
 });
 
 test('members_008_with_no_search_and_no_role_an_answer_of_no_member_shows_the_table_with_no_row', async () => {

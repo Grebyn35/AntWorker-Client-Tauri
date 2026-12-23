@@ -45,7 +45,7 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
     const drawn = button.current;
     // React cleans up before it takes the button from the page, which is when the button still holds focus.
     return () => {
-      if (drawn !== null && drawn === document.activeElement) {
+      if (drawn === document.activeElement) {
         lose();
       }
     };

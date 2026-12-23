@@ -84,6 +84,9 @@ interface Held<Item, Asks extends ListAsks> {
   readonly more: ListMore;
 }
 
+/** What a list holds as it is first drawn: the bars, until its first read ends. */
+const AT_FIRST = { shown: { kind: 'bars' }, searching: false, more: 'idle' } as const;
+
 /** What a list holds, and what reads it. */
 export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
   /** The time until which `Load more` waits after a refusal of `request.rate_limited`, or `null`. */
@@ -135,9 +138,12 @@ function afterFailure<Item, Asks extends ListAsks>(
   failure: SendFailure,
   first: number,
 ): Held<Item, Asks> {
-  return !searching && shown.kind === 'rows' && shown.rows.length > 0
-    ? { shown: { ...shown, first }, searching, more: more === 'failed' ? more : 'idle' }
-    : { shown: { kind: 'failed', failure }, searching: false, more: 'idle' };
+  const stay = !searching && shown.kind === 'rows' && shown.rows.length > 0;
+  return {
+    shown: stay ? { ...shown, first } : { kind: 'failed', failure },
+    searching: false,
+    more: more === 'reading' ? 'idle' : more,
+  };
 }
 
 /** The rows of the first page, `page`, read with `asks`, which carry the number `first`, as the page's `settle` leaves them. */
@@ -170,17 +176,14 @@ function nextRows<Item, Asks extends ListAsks>(
  * The answer or the failure of a read is dropped where the search changed, or another read of the
  * first page was sent, as a choice of a filter sends one, after the read of the first page that it is, or, for a next page, after the
  * one whose number the rows carried as it was sent: the one that they were read from, or the
- * frame's read after whose failure they stayed. It is dropped too where the list is not drawn when
- * it ends.
+ * frame's read after whose failure they stayed.
  */
 class Reads<Item, Asks extends ListAsks> {
-  private held: Held<Item, Asks> = { shown: { kind: 'bars' }, searching: false, more: 'idle' };
-  /** Whether the list is drawn, so that a read that ends once it is gone holds nothing. */
-  private drawn = false;
+  private held: Held<Item, Asks> = AT_FIRST;
   /** The number of the last read of the first page that was sent, or of the last change of the search. */
   private last = 0;
   /** The wait after a change of the search, while one is under way. */
-  private pause: ReturnType<typeof setTimeout> | null = null;
+  private pause: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly read: ReadPage<Item, Asks>,
@@ -192,18 +195,6 @@ class Reads<Item, Asks extends ListAsks> {
     /** Has `Load more` wait after a failure that asks it to, and gives whether it does. */
     private readonly waitOn: (failure: SendFailure) => boolean,
   ) {}
-
-  /** Reads the first page as the list is drawn. */
-  start(): void {
-    this.drawn = true;
-    this.again();
-  }
-
-  /** Holds nothing more of a read that ends, and ends the wait of the search, as the list stops being drawn. */
-  stop(): void {
-    this.drawn = false;
-    this.endPause();
-  }
 
   /** As {@link List.search} says. */
   readonly search = (words: string): void => {
@@ -272,7 +263,7 @@ class Reads<Item, Asks extends ListAsks> {
 
   /** Whether the list takes what a read of the number `first` answered, or how it failed. */
   private takes(first: number): boolean {
-    return this.drawn && first === this.last;
+    return first === this.last;
   }
 
   /** Holds `changed` in the place of what it holds of the same, and draws it. */
@@ -281,13 +272,8 @@ class Reads<Item, Asks extends ListAsks> {
     this.draw(this.held);
   }
 
-  /** Ends the wait after a change of the search, where one is under way. */
-  private endPause(): void {
-    if (this.pause !== null) {
-      clearTimeout(this.pause);
-      this.pause = null;
-    }
-  }
+  /** Ends the wait after a change of the search, where one is under way, also as the list goes. */
+  readonly endPause = (): void => clearTimeout(this.pause);
 
   /**
    * Reads the first page with what the list is asked for, in the place of the read that the wait
@@ -324,16 +310,12 @@ export function useList<Item, Asks extends ListAsks>(
   asks: Asks,
   idOf: (item: Item) => string,
 ): List<Item, Asks> {
-  const [held, draw] = useState<Held<Item, Asks>>({
-    shown: { kind: 'bars' },
-    searching: false,
-    more: 'idle',
-  });
+  const [held, draw] = useState<Held<Item, Asks>>(AT_FIRST);
   const [waitsUntil, waitOn] = useWait();
   const [reads] = useState(() => new Reads(read, idOf, asks, draw, waitOn));
   useEffect(() => {
-    reads.start();
-    return () => reads.stop();
+    reads.again();
+    return reads.endPause;
   }, [reads]);
   const { search, filter, again, follow, loadMore, change, now } = reads;
   return { ...held, waitsUntil, search, filter, again, follow, loadMore, change, now };

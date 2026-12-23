@@ -47,7 +47,7 @@ export { CopyButton } from './copy_button';
 export { FailureLine, type LineFailure } from './failure_line';
 export { FailureNote } from './failure_note';
 export { type LostFocus, useListFocus, useLosesFocus, useLostFocus, useTakesFocusBack } from './focus';
-export { type List, type ListPage, type ReadPage, type RowsShown, useList } from './list';
+export { type List, type ListPage, type ListShown, type ReadPage, type RowsShown, useList } from './list';
 export { ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';

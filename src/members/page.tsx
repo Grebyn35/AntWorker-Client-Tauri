@@ -12,6 +12,7 @@ import {
   type List,
   ListFoot,
   ListSearching,
+  type ListShown,
   type LostFocus,
   NoneMatch,
   NothingFound,
@@ -101,9 +102,13 @@ function LoadingBars() {
   );
 }
 
+/** What the list shows once its first page was read: the note or the rows, and not the bars. */
+type ShownOnceRead = Exclude<ListShown<Member, Asks>, { readonly kind: 'bars' }>;
+
 /** What stands in the list's place once the first page was read: what it takes. */
 interface PlaceProps {
   readonly list: List<Member, Asks>;
+  readonly shown: ShownOnceRead;
   readonly you: string;
   readonly moves: ReadonlyMap<string, Move>;
   readonly clearSearch: () => void;
@@ -113,16 +118,11 @@ interface PlaceProps {
 }
 
 /**
- * What stands in the place of `list` once its first page was read: the note where that failed
+ * What stands in the place of `list`, which shows `shown`: the note where the first page's read failed
  * (MEMBERS-004), what says that the search or the role finds nobody, with the button that clears
  * it (MEMBERS-008), or the table, over its foot (MEMBERS-002, MEMBERS-005).
  */
-function Place({ clearSearch, clearFilter, focus, ...props }: PlaceProps) {
-  const { list } = props;
-  const { shown } = list;
-  if (shown.kind === 'bars') {
-    return null;
-  }
+function Place({ list, shown, clearSearch, clearFilter, focus, ...props }: PlaceProps) {
   if (shown.kind === 'failed') {
     return (
       <Card>
@@ -227,6 +227,7 @@ function Members({ workspace, you }: MembersProps) {
         </div>
         <Place
           list={list}
+          shown={shown}
           you={you}
           moves={moves}
           clearSearch={cleared(() => searchFor(''))}

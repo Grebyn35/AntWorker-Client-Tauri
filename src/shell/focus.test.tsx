@@ -71,12 +71,12 @@ test('shell_101_the_first_row_that_the_page_added_is_the_first_that_the_list_sho
 });
 
 test('shell_101_where_the_last_page_added_no_row_focus_goes_to_the_last_row', async () => {
-  await namesWithNextPage([ACME, SIDE_PROJECT], workspacesRead());
+  await namesWithNextPage([ACME, SIDE_PROJECT, ACME_LABS], workspacesRead());
 
   await pressByKey(button('Load more'));
 
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
-  expect(focused()).toBe('Side Project');
+  expect(focused()).toBe('acme labs');
 });
 
 test('shell_101_where_no_row_shows_once_the_last_page_came_focus_goes_to_the_search_field', async () => {

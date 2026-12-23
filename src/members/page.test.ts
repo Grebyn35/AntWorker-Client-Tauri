@@ -19,7 +19,7 @@ import { expectAccessible } from '../../tests/window/page';
 import { AVATAR_PATH, picturePath, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
-import { chooseInTheSwitcher } from '../../tests/window/switcher';
+import { chooseInTheSwitcher, control } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { openTitle } from '../../tests/window/window_frame';
 import {
@@ -72,9 +72,28 @@ test(
 
     await waitFor(() => expect(entry()).toBeNull());
     expect(screen.queryByRole('heading', { level: 1, name: 'Members' })).toBeNull();
+    expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
     await act(() => shell.frame(workspaceUpdated(ACME.id)));
     await waitFor(() => expect(entry()).not.toBeNull());
     expect(openTitle()).toBe('Members');
+  },
+);
+
+test(
+  'members_001_a_person_who_may_not_read_the_members_of_the_open_workspace_has_no_page_members_and_none_is_read',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.replies(
+      'GET /v1/workspaces',
+      workspacesRead({ ...ACME, role: 'member', permissions: ['workspace.read'] }),
+    );
+
+    await startTheWindow();
+
+    await waitFor(() => expect(control()).toBeDefined());
+    expect(entry()).toBeNull();
+    expect(shell.requestsOf(MEMBERS)).toEqual([]);
   },
 );
 

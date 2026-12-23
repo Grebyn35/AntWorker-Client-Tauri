@@ -71,6 +71,17 @@ test('members_016_a_member_who_joined_and_got_a_role_while_the_first_page_is_rea
   ]);
 });
 
+test('members_016_a_role_that_a_frame_gave_while_a_page_is_read_holds_also_where_a_read_of_the_member_after_it_fails', async () => {
+  const shell = await membersDrawn({ kind: 'waits' });
+  shell.replies(MEMBER, INTERNAL_ERROR);
+
+  await sends(shell, roleChanged(MIA, 'admin'), memberFrame('member.updated', MIA));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOf(MIA)]);
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA)));
+
+  expect(await namesAndRoles(1)).toEqual([['Mia Member', 'Admin']]);
+});
+
 test('members_016_an_answer_to_a_read_sent_after_a_frame_holds_over_what_the_frame_said', async () => {
   const shell = await membersDrawn(membersRead(MIA, ADAM), membersRead(MIA), membersRead(MIA, ADAM));
   await namesShown(2);
@@ -90,23 +101,20 @@ test('members_016_an_answer_to_a_read_sent_after_a_frame_holds_over_what_the_fra
 });
 
 test('members_016_a_role_that_a_frame_gives_leaves_the_rest_of_a_row_as_a_page_read_after_the_read_of_the_member_answered', async () => {
-  const queen = { ...ADAM, name: 'Ada Queen' };
-  const shell = await membersDrawn(membersRead(ADAM), membersRead(queen), { kind: 'waits' });
+  const shell = await membersDrawn(membersRead(ADAM), { kind: 'waits' });
   await namesShown(1);
   shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }));
   await sends(shell, memberFrame('member.updated', ADAM));
   expect(await namesShown(1)).toEqual(['Ada King']);
 
-  // The name changed again since, by a frame that came while the stream was cut.
-  await sends(shell, opened(true));
-  expect(await namesShown(1)).toEqual(['Ada Queen']);
-  await sends(shell, roleChanged(ADAM, 'member'));
-  expect(await namesAndRoles(1)).toEqual([['Ada Queen', 'Member']]);
-
-  // The same where the frame comes while a page is read, whose answer holds the role before it.
+  // The name changed again while the stream was cut, and the role while the page was read, whose
+  // answer holds the role before.
   await sends(shell, opened(true), roleChanged(ADAM, 'member'));
-  await act(async () => shell.answerWaiting(MEMBERS, membersRead(queen)));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...ADAM, name: 'Ada Queen' })));
   expect(await namesAndRoles(1)).toEqual([['Ada Queen', 'Member']]);
+  await sends(shell, roleChanged(ADAM, 'admin'));
+
+  expect(await namesAndRoles(1)).toEqual([['Ada Queen', 'Admin']]);
   expect(shell.requestsOf(MEMBER)).toHaveLength(1);
 });
 
@@ -176,7 +184,7 @@ test('members_016_a_member_who_comes_to_hold_the_role_of_the_filter_while_its_fi
 });
 
 test('members_016_while_the_note_shows_and_no_page_is_read_a_frame_reads_nothing', async () => {
-  const shell = await membersDrawn(INTERNAL_ERROR);
+  const shell = await membersDrawn(INTERNAL_ERROR, INTERNAL_ERROR);
   await screen.findByText("Couldn't load the members");
 
   await sends(
@@ -189,6 +197,13 @@ test('members_016_while_the_note_shows_and_no_page_is_read_a_frame_reads_nothing
   expect(shell.requestsOf(MEMBER)).toEqual([]);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   expect(screen.getByText("Couldn't load the members")).toBeDefined();
+
+  // Nor does a frame that gives a member the role that the filter chose.
+  await choose('Admin');
+  await waitFor(() => expect(screen.queryByText('Searching')).toBeNull());
+  await sends(shell, roleChanged(MIA, 'admin'));
+  expect(shell.requestsOf(MEMBER)).toEqual([]);
+  expect(shell.requestsOf(MEMBERS)).toHaveLength(2);
 });
 
 test('members_013_once_the_page_went_no_member_is_read_again', async () => {

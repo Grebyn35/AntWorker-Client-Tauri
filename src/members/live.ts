@@ -81,7 +81,7 @@ function withMember({ rows, asks, next_cursor }: Shown, member: Member): readonl
   if (asks.role !== null && member.role !== asks.role) {
     return others;
   }
-  if (at !== -1 && rows[at]?.joined_at === member.joined_at) {
+  if (rows[at]?.joined_at === member.joined_at) {
     return rows.map((row, each) => (each === at ? member : row));
   }
   if (asks.search !== '') {
@@ -133,9 +133,6 @@ export class Live {
     this.list = list;
     return () => {
       this.list = null;
-      for (const { wait } of this.moves.values()) {
-        clearTimeout(wait);
-      }
     };
   }
 
@@ -328,13 +325,14 @@ export class Live {
     const answered = said.gone || said.member !== null;
     this.said.set(id, { ...said, at, ...(answered ? { readAt: at } : { member, readAt }) });
     this.still(id);
-    const shown = this.list?.now().shown;
-    if (shown?.kind !== 'rows') {
+    const { list } = this;
+    const shown = list?.now().shown;
+    if (list === null || shown?.kind !== 'rows') {
       return;
     }
     const before = placeOf(shown.rows, id) !== -1;
     const after = placeOf(rowsAs(shown, id, said), id) !== -1;
-    const change = (): void => this.list?.change((now) => rowsAs(now, id, said));
+    const change = (): void => list.change((now) => rowsAs(now, id, said));
     if (before && !after && !reducesMotion()) {
       this.move(id, 'out', change);
       return;
