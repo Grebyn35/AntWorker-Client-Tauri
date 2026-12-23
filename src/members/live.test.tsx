@@ -19,6 +19,7 @@ import {
   membersOfThree,
   membersRead,
   membersWithNextPage,
+  NO_SUCH,
   namesAndRoles,
   namesNow,
   namesShown,
@@ -42,9 +43,6 @@ afterEach(() => {
   vi.useRealTimers();
   undrawAndRemoveStandInShell();
 });
-
-/** The answer that says that the workspace holds no such member. */
-const NO_SUCH = { kind: 'refusal', status: 404, code: 'workspaces.member_not_found' } as const;
 
 /** `member` by their ID in capitals. */
 function inCapitals(member: Member): Member {
@@ -105,6 +103,20 @@ test('members_010_a_row_comes_over_that_of_a_member_who_joined_at_the_same_time'
   await waitFor(() =>
     expect(namesNow()).toEqual(['Mia Member', 'Zoe Novak', 'Adam Admin', 'Olivia OwnerYou']),
   );
+});
+
+test('members_010_a_row_comes_among_the_rows_of_two_pages_whichever_of_them_would_hold_the_member', async () => {
+  const shell = await membersWithNextPage([MIA], { kind: 'waits' });
+  shell.replies(MEMBER, { kind: 'waits' });
+  await sends(shell, memberFrame('member.joined', ZOE));
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM, OLIVIA)));
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
+
+  // Zoe stands on the first page, which was asked for before the read of her, and the second after.
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ZOE)));
+
+  expect(namesNow()).toEqual(['Zoe Novak', 'Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
 });
 
 test('members_010_where_the_filter_chose_a_role_a_member_who_joins_shows_only_with_that_role', async () => {
@@ -205,6 +217,21 @@ test('members_011_a_row_fades_for_400_milliseconds_also_where_a_next_page_comes_
   moveClock(1);
 
   expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou']);
+});
+
+test('members_010_a_row_that_comes_moves_in_for_400_milliseconds_also_where_more_is_said_of_the_member', async () => {
+  const shell = await membersOf([MIA]);
+  shell.replies(MEMBER, memberRead(ZOE));
+  vi.useFakeTimers();
+  await sends(shell, memberFrame('member.joined', ZOE));
+  moveClock(100);
+
+  await sends(shell, roleChanged(ZOE, 'admin'));
+
+  moveClock(299);
+  expect(rowOf(ZOE)?.classList.contains('motion-row-in')).toBe(true);
+  moveClock(1);
+  expect(rowOf(ZOE)?.className).not.toMatch(/motion-row/);
 });
 
 test('members_011_a_row_that_was_still_coming_fades_for_400_milliseconds_too', async () => {
@@ -395,8 +422,10 @@ test('members_017_the_ids_that_the_page_holds_in_capitals_are_those_of_the_frame
     ['Mia MemberYou', 'Member'],
     ['Adam Admin', 'Member'],
   ]);
+  vi.useFakeTimers();
   await sends(shell, memberFrame('member.left', ADAM));
 
   expect(rowOf(ADAM)?.classList.contains('motion-row-out')).toBe(true);
-  await waitFor(() => expect(namesNow()).toEqual(['Mia MemberYou']));
+  moveClock(400);
+  expect(namesNow()).toEqual(['Mia MemberYou']);
 });

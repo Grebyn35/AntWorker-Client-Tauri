@@ -73,7 +73,8 @@ function lineOf(failure: SendFailure, until: Date | null): string {
  * The note of `failure`: its title and its line, as an alert, `Try again`, and the button
  * `Copy reference` beside it, where `failure` is a refusal, which gave a trace ID, but for a
  * refusal of `request.rate_limited` that holds a `Retry-After`, until the end of the `Retry-After`
- * (SHELL-069). `Try again` takes the focus that the button in whose place the note shows lost (SHELL-102).
+ * (SHELL-069). `Try again` takes the focus that `focus` says a button lost as the note took its
+ * place, which a list says of its note's `Try again` alone, and not of `Load more` (SHELL-102).
  */
 export function FailureNote({ title, failure, onTryAgain, isDisabled = false, focus }: FailureNoteProps) {
   const until = useWaitAfter(failure);

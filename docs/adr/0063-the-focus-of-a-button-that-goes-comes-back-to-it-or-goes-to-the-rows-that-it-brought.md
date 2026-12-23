@@ -11,8 +11,8 @@ The first control of a list is its search field. `Desk-01-Window.dc.html` has a 
 ## Decision
 
 - **Where `Load more` goes, focus goes to the first row that the page added.** The owner chose so. The list stays where it is, and the arrow keys go on from the row.
-- **Where a `Try again` goes and shows again, focus comes back to it,** and where a note takes the place of another button that was pressed, such as `Accept and continue`, its `Try again` takes the focus of that button. Where it is a list's, and doesn't show again, or the list shows its search field while it reads, focus goes to the search field: a list whose first page couldn't be read has no rows, so the field is in sight.
-- **While a page or a list reads, and shows no control that takes focus, focus waits,** and is given to the first of these that shows. Focus that the person has put elsewhere meanwhile stays there.
+- **Where a `Try again` goes and shows again, focus comes back to it,** and where a note takes the place of another button that was pressed, such as `Accept and continue`, its `Try again` takes the focus of that button, but for a list's note that takes the place of `Load more`, whose focus goes to the list's search field. Where the `Try again` that goes is a list's, and doesn't show again, or the list shows its search field while it reads, focus goes to the search field: a list whose first page couldn't be read has no rows, so the field is in sight.
+- **While a page or a list reads, and shows no control that takes focus, focus waits,** and is given to the first of these that shows. Focus that the person has put elsewhere meanwhile stays there, and a dialog that opened over the page or the list meanwhile, such as Confirm it's you, leaves it waiting as it closes.
 
 The mechanism is one of `shell`'s, which the areas that draw the buttons use.
 
@@ -25,7 +25,7 @@ The other designs:
 ## Consequences
 
 - An area that draws a list gives `useListFocus` its search field, and draws the ref that it gets on the row that `useList` names. An area that draws the note on a page gives it what `useLostFocus` holds. The type checker asks each for what the note and the foot take. That the row has the ref, each list's own test shows.
-- While Accept terms or Set up authenticator reads again, the page's body holds focus.
+- While Accept terms or Set up authenticator reads again after a press of its note's `Try again`, no control of the screen holds focus: the page's body does, or Confirm it's you where the API asks for the proof.
 - A `Try again` that shows again and waits after a refusal of `request.rate_limited` takes the focus back, since a button that waits holds focus (ADR-0066).
 
 ## Status

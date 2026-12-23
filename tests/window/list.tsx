@@ -244,6 +244,16 @@ export function namesWhoseFieldWaits(...replies: Reply[]): StandInShell {
   return drawnOn(<Names fieldWaits={true} />, replies);
 }
 
+/** Draws the list of the names, as {@link namesDrawn} does, in a dialog, as the switcher holds its own. */
+export function namesInDialog(...replies: Reply[]): StandInShell {
+  return drawnOn(
+    <div role="dialog" aria-label="The names">
+      <Names />
+    </div>,
+    replies,
+  );
+}
+
 /**
  * Draws the list of the names, as {@link namesDrawn} does, whose first read answers `first`, with no
  * next page, and whose reads after it give `replies`, in turn, once it shows the names of `first`.
@@ -291,13 +301,13 @@ export async function namesSearchUnderWay(words: string): Promise<StandInShell> 
 /** Has the list of the names on `shell` read its first page again as a frame asks, and waits until that read is sent. */
 export async function namesFollow(shell: StandInShell): Promise<void> {
   const reads = shell.requestsOf(LIST).length;
-  await act(async () => screen.getByRole('button', { name: 'Follow' }).click());
+  await act(async () => button('Follow').click());
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(reads + 1));
 }
 
 /** Presses the button that chooses the filter of the list of the names, which asks for pages of 100. */
 export async function filterNames(): Promise<void> {
-  await act(async () => screen.getByRole('button', { name: 'Filter' }).click());
+  await act(async () => button('Filter').click());
 }
 
 /** The query of a read of the list's first page with the filter chosen, or, where `more` is given, with that too. */

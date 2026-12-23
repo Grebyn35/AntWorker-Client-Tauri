@@ -2,7 +2,8 @@
 // what a test gives it, records what the window sent, and sends the shell's messages. It refuses
 // a command that the window's grants don't name, as the shell does (SHELL-004), and the test then
 // fails as the stand-in goes, as it does where a test gave the command `picture` an answer that
-// the copy of the contract doesn't document (TEST-04, `picture_answers.ts`).
+// the copy of the contract doesn't document (TEST-04, `picture_answers.ts`), or a read of a list a
+// page that it can't get (`reply_checks.ts`).
 
 import { readFileSync } from 'node:fs';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
@@ -10,9 +11,10 @@ import { waitFor } from '@testing-library/dom';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { undrawTheWindow } from './composition';
-import { checkAnswered, checkFrame, checkRefusal, checkSuccess } from './contract';
+import { checkFrame } from './contract';
 import { deferred, testPage } from './page';
 import { checkPicture, undocumentedPictures } from './picture_answers';
+import { checkReply, checkSession, impossiblePages, pageAsked } from './reply_checks';
 
 /** A command that the window sent. */
 interface Sent {
@@ -183,6 +185,7 @@ export class StandInShell {
     this.passOn = passOn;
     ungranted = [];
     undocumentedPictures();
+    impossiblePages();
     internals.invoke = (command, input, options) => {
       if (!granted(command)) {
         ungranted.push(command);
@@ -245,7 +248,7 @@ export class StandInShell {
    */
   replies(operation: OperationName, ...replies: Reply[]): void {
     for (const reply of replies) {
-      check(operation, reply);
+      checkReply(operation, reply);
     }
     this.replied.set(operation, [...replies]);
     this.answers.set('send', (input) => this.reply(input));
@@ -282,7 +285,7 @@ export class StandInShell {
     reply: Exclude<Reply, { kind: 'waits' }>,
     at: number,
   ): void {
-    check(operation, reply);
+    checkReply(operation, reply);
     const [waiting] = this.waiting.splice(at, at === -1 ? 0 : 1);
     if (waiting === undefined) {
       throw new Error(`no request of ${operation} waits for its reply`);
@@ -345,14 +348,19 @@ export class StandInShell {
     if (reply === undefined) {
       return Promise.reject(new Error(`the stand-in for the shell has no reply for ${operation}`));
     }
+    const check = pageAsked(input);
     if (reply.kind === 'waits') {
       const answer = deferred<unknown>();
       this.waiting.push({
         operation,
-        settle: (given) => settled(operation, given).then(answer.resolve, answer.reject),
+        settle: (given) => {
+          check(given);
+          settled(operation, given).then(answer.resolve, answer.reject);
+        },
       });
       return answer.promise;
     }
+    check(reply);
     return settled(operation, reply);
   }
 
@@ -383,34 +391,6 @@ export class StandInShell {
         throw new Error(`the window sent ${command} fewer than ${times} times`);
       }
     });
-  }
-}
-
-/** Throws where the copy of the contract documents no answer `reply` of `operation` (TEST-04). */
-function check(operation: string, reply: Reply): void {
-  if (reply.kind === 'success') {
-    checkSuccess(operation, reply.status, reply.body as Parameters<typeof checkSuccess>[2]);
-  } else if (reply.kind === 'refusal' && reply.checked !== false) {
-    checkRefusal(operation, reply.status, reply.code, {
-      ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
-      ...(reply.errors === undefined ? {} : { errors: reply.errors }),
-    });
-  } else if (reply.kind === 'answered' && reply.checked !== false) {
-    checkAnswered(operation, reply.code);
-  }
-}
-
-/**
- * Throws where `reply` holds a session that the copy of the contract doesn't document as the answer
- * of `GET /v1/users/me/sessions/current` (TEST-04).
- */
-function checkSession(reply: SessionReply): void {
-  if (reply.kind === 'signed_in') {
-    checkSuccess(
-      'GET /v1/users/me/sessions/current',
-      200,
-      reply.session as unknown as Parameters<typeof checkSuccess>[2],
-    );
   }
 }
 
@@ -478,19 +458,24 @@ export function startOnStandIn(start: (page: Window, root: HTMLElement) => void)
 /**
  * Takes the stand-in away, after a test, once it has taken away the window that the test started
  * on it (`undrawTheWindow`). Throws where the window sent a command that its grants don't name,
- * and where a test gave the command `picture` an answer that the copy of the contract doesn't
- * document ({@link checkPicture}), since the stand-in was made.
+ * where a test gave the command `picture` an answer that the copy of the contract doesn't document
+ * ({@link checkPicture}), and where it gave a read of a list a page that the read can't get
+ * ({@link pageAsked}), since the stand-in was made.
  */
 export function removeStandInShell(): void {
   undrawTheWindow();
   clearMocks();
   const sent = ungranted;
   const pictures = undocumentedPictures();
+  const pages = impossiblePages();
   ungranted = [];
   if (sent.length > 0) {
     throw new Error(`the window sent what ${GRANTS} doesn't grant it: ${sent.join(', ')}`);
   }
   if (pictures.length > 0) {
     throw new Error(`the stand-in answered \`picture\` as the copy doesn't document: ${pictures.join('; ')}`);
+  }
+  if (pages.length > 0) {
+    throw new Error(`the stand-in gave a read a page that it can't get: ${pages.join('; ')}`);
   }
 }

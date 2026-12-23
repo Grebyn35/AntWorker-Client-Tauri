@@ -6,6 +6,8 @@ import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
+  expectNoPressTaken,
   expectRightUnder,
   expectStillBars,
   expectWaiting,
@@ -159,25 +161,24 @@ test('sign_in_022_sign_out_of_accept_terms_ends_the_session_and_sign_in_shows_wi
   await expectSignOutShowsSignInWithNoLine(() => termsLineShown());
 });
 
-test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_and_the_link_and_accept_and_continue_wait', async () => {
+test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_and_the_link_and_accept_and_continue_are_disabled', async () => {
   const { shell, root } = await termsLineShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
 
-  await userEvent.click(signOutLink());
   await userEvent.click(signOutLink());
   await userEvent.click(acceptButton());
   await userEvent.click(readLink());
 
   expectWaiting(signOutLink(), true);
-  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
-  expect(acceptButton().hasAttribute('disabled')).toBe(true);
-  expect(readLink().getAttribute('aria-disabled')).toBe('true');
+  await expectNoPressTaken(userEvent.setup(), signOutLink(), () => shell.requestsOf(SIGN_OUT).length, 1);
+  expectDisabled(acceptButton(), true);
+  expectDisabled(readLink(), true);
   expect(shell.requestsOf(ACCEPT_TERMS)).toEqual([]);
   expect(shell.inputsOf('open_terms')).toEqual([]);
   await expectAccessible(root);
 });
 
-test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_waits', async () => {
+test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_is_disabled', async () => {
   const { shell, root } = await termsShown([INTERNAL_ERROR, termsRead()]);
   shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText("Couldn't read the terms");
@@ -186,7 +187,7 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_aga
   const again = screen.getByRole('button', { name: 'Try again' });
   await userEvent.click(again);
 
-  expect(again.hasAttribute('disabled')).toBe(true);
+  expectDisabled(again, true);
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(1);
   await expectAccessible(root);
 });

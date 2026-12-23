@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -147,7 +148,7 @@ test('sign_in_036_turn_on_and_enter_send_the_code_as_it_was_typed', async () => 
   expect(second.shell.requestsOf(TURN_ON)).toEqual([{ operation: TURN_ON, body: { code: '42' } }]);
 });
 
-test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out_wait', async () => {
+test('sign_in_036_while_turn_on_is_under_way_it_works_the_boxes_wait_and_sign_out_is_disabled', async () => {
   const { shell, root } = await scanShown();
   shell.replies(TURN_ON, { kind: 'waits' });
 
@@ -158,7 +159,7 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_and_the_boxes_and_sign_out
 
   expectWorking(turnOnButton(), true);
   expectWaiting(setupCodeBoxes(), true);
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(signOutLink(), true);
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
@@ -229,9 +230,7 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
   shell.replies(TURN_ON, { kind: 'waits' });
 
   await person.type(setupCodeBoxes(), `${CODE}{Enter}`);
-  await act(async () =>
-    shell.answerWaiting(TURN_ON, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(TURN_ON, TOO_MANY));
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), turnOnButton());

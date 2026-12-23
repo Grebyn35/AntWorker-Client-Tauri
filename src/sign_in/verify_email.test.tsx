@@ -2,11 +2,12 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   codeBoxesNamed,
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -102,7 +103,7 @@ test('sign_in_016_verify_and_enter_send_the_code_as_it_was_typed', async () => {
   expect(second.shell.requestsOf(CONFIRM)).toEqual([{ operation: CONFIRM, body: { code: '42' } }]);
 });
 
-test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_button_and_sign_out_wait', async () => {
+test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_other_button_and_sign_out_are_disabled', async () => {
   const { shell, root } = await verifyShown();
   shell.replies(CONFIRM, { kind: 'waits' });
 
@@ -114,8 +115,8 @@ test('sign_in_016_while_verify_is_under_way_it_works_and_the_boxes_the_other_but
 
   expectWorking(verifyButton(), true);
   expectWaiting(codeBoxes(), true);
-  expect(sendButton().hasAttribute('disabled')).toBe(true);
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(sendButton(), true);
+  expectDisabled(signOutLink(), true);
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
@@ -201,12 +202,11 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
 
   await person.keyboard('42');
   await person.click(sendButton());
-  await person.click(sendButton());
   expectWorking(sendButton(), true);
-  expect(verifyButton().hasAttribute('disabled')).toBe(true);
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  await expectNoPressTaken(person, sendButton(), () => shell.requestsOf(SEND), [{ operation: SEND }]);
+  expectDisabled(verifyButton(), true);
+  expectDisabled(signOutLink(), true);
   expectWaiting(codeBoxes(), true);
-  expect(shell.requestsOf(SEND)).toEqual([{ operation: SEND }]);
   await expectAccessible(root);
   await act(async () => shell.answerWaiting(SEND, sent));
 
@@ -219,7 +219,7 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
     ),
   ).toBeDefined();
   expectWorking(sendButton(), false);
-  expect(verifyButton().hasAttribute('disabled')).toBe(false);
+  expectDisabled(verifyButton(), false);
   await expectAccessible(root);
   moveClock(5_000);
   expect(screen.queryByText('A new code is on its way')).toBeNull();
@@ -232,9 +232,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   shell.replies(SEND, { kind: 'waits' });
 
   await person.type(codeBoxes(), `${CODE}{Enter}`);
-  await act(async () =>
-    shell.answerWaiting(CONFIRM, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(CONFIRM, TOO_MANY));
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectWaiting(verifyButton(), true);
   expectRightUnder(screen.getByRole('status'), verifyButton());
@@ -325,7 +323,7 @@ test('sign_in_020_while_the_read_again_is_under_way_the_button_takes_a_press_aga
     await shell.sentTimes('session', 2);
 
     expectWorking(button(), false);
-    expect(button().hasAttribute('disabled'), operation).toBe(false);
+    expectDisabled(button(), false);
     undrawAndRemoveStandInShell();
   }
 });
@@ -412,15 +410,14 @@ test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () =>
 
   await userEvent.keyboard(CODE);
   await userEvent.click(signOutLink());
-  await userEvent.click(signOutLink());
   await userEvent.click(verifyButton());
   await userEvent.click(sendButton());
 
   expectWaiting(signOutLink(), true);
-  expect(verifyButton().hasAttribute('disabled')).toBe(true);
-  expect(sendButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(userEvent.setup(), signOutLink(), () => shell.requestsOf(SIGN_OUT).length, 1);
+  expectDisabled(verifyButton(), true);
+  expectDisabled(sendButton(), true);
   expectWaiting(codeBoxes(), true);
-  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   expect(shell.requestsOf(SEND)).toEqual([]);
   await expectAccessible(root);

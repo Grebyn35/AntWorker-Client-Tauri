@@ -3,7 +3,17 @@ import { conforms, copy, type Json, ofTheCopy } from '../../tests/window/contrac
 import { checkFormat, pattern } from '../../tests/window/formats';
 import { AVATAR_PATH, pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
 import { removeStandInShell, StandInShell } from '../../tests/window/shell';
-import { picture } from './bridge';
+import {
+  ACME,
+  ACME_LABS,
+  LIST,
+  NORTHWIND,
+  SIDE_PROJECT,
+  workspacesPage,
+  workspacesRead,
+} from '../../tests/window/workspaces';
+import type { WorkspaceItem } from '../contract';
+import { picture, send } from './bridge';
 
 afterEach(removeStandInShell);
 
@@ -263,6 +273,16 @@ test('test_04_a_refusal_s_field_errors_are_refused_where_the_copy_s_schema_of_a_
   }
 });
 
+/** What `removeStandInShell` throws as it takes the stand-in for the shell away, or `null` where it throws nothing. */
+function thrownOnRemoval(): string | null {
+  try {
+    removeStandInShell();
+    return null;
+  } catch (why) {
+    return why instanceof Error ? why.message : String(why);
+  }
+}
+
 /**
  * What `removeStandInShell` throws once a stand-in for the shell answered the command `picture` of
  * `path`, which the window asked for, with what `answer` gives, or `null` where it throws nothing.
@@ -272,12 +292,7 @@ async function pictureChecked(path: string, answer: () => unknown): Promise<stri
   shell.answer('picture', answer);
   await Promise.allSettled([picture(path)]);
   await new Promise((turned) => setTimeout(turned));
-  try {
-    removeStandInShell();
-    return null;
-  } catch (why) {
-    return why instanceof Error ? why.message : String(why);
-  }
+  return thrownOnRemoval();
 }
 
 test('test_04_a_picture_s_answer_is_refused_where_its_path_is_of_neither_operation_of_a_picture_or_its_refusal_is_one_the_copy_doesnt_document_for_it', async () => {
@@ -305,4 +320,92 @@ test('test_04_a_picture_s_answer_is_refused_where_its_path_is_of_neither_operati
   expect(await pictureChecked(AVATAR_PATH, () => Promise.reject(notFound))).toContain(
     'for 404 of GET /v1/public/avatars/{avatar_id}, and not request.not_found',
   );
+});
+
+/** What a test asks of a page of the person's workspaces beside how many it holds, 2. */
+interface Asked {
+  readonly search?: string;
+  readonly cursor?: string;
+}
+
+/**
+ * What `removeStandInShell` throws once a stand-in for the shell answered each read of the person's
+ * workspaces of `asked`, in turn, with that of `pages` in its place, or with the last of `pages`,
+ * or `null` where it throws nothing.
+ */
+async function pagesChecked(
+  pages: ReturnType<typeof workspacesPage>[],
+  ...asked: Asked[]
+): Promise<string | null> {
+  const shell = new StandInShell();
+  shell.replies(LIST, ...pages);
+  for (const each of asked) {
+    await send({ operation: LIST, query: { limit: 2, ...each } });
+  }
+  return thrownOnRemoval();
+}
+
+test('test_04_a_page_of_the_workspaces_that_its_request_cant_get_is_refused', async () => {
+  const cursor = 'cursor_of_the_second_page_of_the_list1';
+  const before = workspacesPage(cursor, NORTHWIND, ACME);
+  const together: WorkspaceItem = { ...SIDE_PROJECT, joined_at: ACME.joined_at };
+
+  const taken = [
+    await pagesChecked([workspacesRead(NORTHWIND, ACME)], {}),
+    await pagesChecked([workspacesRead(ACME, together)], {}),
+    await pagesChecked([workspacesRead(ACME, ACME_LABS)], { search: 'AC' }),
+    await pagesChecked([before, workspacesRead(together, ACME_LABS)], {}, { cursor }),
+    await pagesChecked([before, workspacesRead(NORTHWIND)], {}, {}),
+  ];
+
+  expect(taken).toEqual([null, null, null, null, null]);
+  expect(await pagesChecked([workspacesRead(NORTHWIND, ACME, SIDE_PROJECT)], {})).toContain(
+    '3 items, more than 2',
+  );
+  expect(await pagesChecked([workspacesRead(SIDE_PROJECT, ACME)], {})).toContain(
+    'Acme joined after the one above',
+  );
+  expect(await pagesChecked([before, workspacesRead(NORTHWIND)], {}, { cursor })).toContain(
+    'Northwind joined after the one above',
+  );
+  expect(await pagesChecked([workspacesRead(ACME)], { search: 'ac' }, { search: 'side' })).toContain(
+    "Acme doesn't contain the search",
+  );
+});
+
+test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refused', async () => {
+  const member = {
+    user_id: '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a',
+    name: 'Mia Member',
+    email: 'member@example.com',
+    role: 'member',
+    joined_at: '2026-05-19T10:00:00Z',
+  } as const;
+  const checked = async (query: { readonly search?: string; readonly role?: 'admin' | 'member' }) => {
+    const shell = new StandInShell();
+    shell.replies('GET /v1/workspaces/{workspace_id}/members', { kind: 'waits' });
+    const read = send({
+      operation: 'GET /v1/workspaces/{workspace_id}/members',
+      path: { workspace_id: ACME.id },
+      query,
+    });
+    await shell.sentTimes('send', 1);
+    shell.answerWaiting('GET /v1/workspaces/{workspace_id}/members', {
+      kind: 'success',
+      status: 200,
+      body: { items: [member], next_cursor: null },
+    });
+    await read;
+    return thrownOnRemoval();
+  };
+
+  const taken = [
+    await checked({ search: 'mia' }),
+    await checked({ search: 'EXAMPLE' }),
+    await checked({ role: 'member' }),
+  ];
+
+  expect(taken).toEqual([null, null, null]);
+  expect(await checked({ search: 'zoe' })).toContain("Mia Member doesn't contain the search");
+  expect(await checked({ role: 'admin' })).toContain('Mia Member has another role');
 });

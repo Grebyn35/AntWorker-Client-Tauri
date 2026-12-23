@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  button,
   filterNames,
   namesDrawn,
   namesField,
@@ -56,7 +57,7 @@ test('shell_100_while_the_bars_or_the_note_show_a_change_does_nothing', async ()
 
 test('shell_100_a_next_page_comes_under_the_rows_as_they_were_changed_while_it_was_read', async () => {
   const shell = await namesWithNextPage([ACME, SIDE_PROJECT], { kind: 'waits' });
-  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await userEvent.click(button('Load more'));
 
   act(() => namesHeld().change(({ rows }) => [NORTHWIND, ...rows.slice(1)]));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
@@ -71,7 +72,7 @@ test('shell_100_a_page_that_says_what_becomes_of_the_rows_has_the_list_show_it_a
 
   await act(async () => shell.answerWaiting(LIST, workspacesPage(SECOND, NORTHWIND, ACME, SIDE_PROJECT)));
   expect(await namesShown(2)).toEqual(['Side Project', 'Northwind']);
-  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await userEvent.click(button('Load more'));
 
   expect(await namesShown(3)).toEqual(['acme labs', 'Northwind', 'Side Project']);
 });

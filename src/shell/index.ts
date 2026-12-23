@@ -54,7 +54,7 @@ export {
   useLostFocus,
   useTakesFocusBack,
 } from './focus';
-export { type List, type ListPage, type ListShown, type ReadPage, type RowsShown, useList } from './list';
+export { type List, type ListPage, type ListShown, type ReadPage, useList } from './list';
 export { ListFoot, ListSearching, NoneMatch, NothingFound } from './list_parts';
 export { write } from './logger';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';

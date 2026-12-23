@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -74,19 +75,18 @@ test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', 
   ]);
 });
 
-test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_wait', async () => {
+test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_are_disabled', async () => {
   const { shell, root } = await termsLineShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
 
-  await userEvent.click(acceptButton());
   await userEvent.click(acceptButton());
   await userEvent.click(readLink());
   await userEvent.click(signOutLink());
 
   expectWorking(acceptButton(), true);
-  expect(readLink().getAttribute('aria-disabled')).toBe('true');
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(1);
+  await expectNoPressTaken(userEvent.setup(), acceptButton(), () => shell.requestsOf(ACCEPT_TERMS).length, 1);
+  expectDisabled(readLink(), true);
+  expectDisabled(signOutLink(), true);
   expect(shell.inputsOf('open_terms')).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
@@ -240,9 +240,7 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
 
   await person.click(acceptButton());
-  await act(async () =>
-    shell.answerWaiting(ACCEPT_TERMS, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(ACCEPT_TERMS, TOO_MANY));
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), acceptButton());

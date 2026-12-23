@@ -37,8 +37,9 @@ interface Answered {
 
 /**
  * What is held of a member beside their row, each part with a number, of which a later one is the
- * newer: a frame has the number at which it came, and an answer the one at which its read was sent,
- * since it may be older than each frame that came after that.
+ * newer: what a frame said, that they left or which role they were given, has the number at which
+ * the frame came, and an answer the one at which its read was sent, since it may be older than each
+ * such frame that came after that.
  */
 interface Held {
   /** The number of the last that said that they are in the workspace no more, or 0. */
@@ -116,7 +117,7 @@ function withMember(rows: readonly Member[], member: Member): readonly Member[] 
 
 /** The members of one workspace: their reads, and what the frames change of the list that shows them. */
 export class Live {
-  /** The number of the last frame that came, or of the last read that was sent. */
+  /** The last number given, to a frame that said that a member left or gave one a role as it came, or to a read as it was sent. */
   private last = 0;
   /** What is held of each member whom a frame named or a page held, by their ID. */
   private readonly held = new Map<string, Held>();
@@ -213,7 +214,7 @@ export class Live {
     }
   };
 
-  /** The number of a frame that comes now, or of a read that is sent now. */
+  /** The next number, for a frame that says such as it comes, or for a read as it is sent. */
   private number(): number {
     this.last += 1;
     return this.last;
@@ -246,13 +247,16 @@ export class Live {
       this.held.set(id, { ...held, page: at });
       const member = latest(held, { member: item, at })?.member;
       if (member !== undefined && fits(asks, member)) {
-        this.still(id);
-        all = placeOf(all, id) === -1 ? [...all, member] : withMember(all, member);
+        this.stays(id);
+        // A member of whom a newer read says that they joined at another time stands where that has them.
+        const asAnswered = placeOf(all, id) === -1 && member.joined_at === item.joined_at;
+        all = asAnswered ? [...all, member] : withMember(all, member);
       }
     }
-    for (const held of this.held.values()) {
+    for (const [id, held] of this.held) {
       const answered = latest(held, null);
-      if (answered !== null && this.enters(answered, asks)) {
+      if (answered !== null && this.enters(answered, held, asks)) {
+        this.stays(id);
         all = withMember(all, answered.member);
       }
     }
@@ -261,15 +265,18 @@ export class Live {
 
   /**
    * Whether a list that was asked for with `asks` holds the member that a read of them answered, as
-   * `answered` says, whether a row shows them or not: not while it holds a search, since the API alone says whom that finds
-   * (UI-13), not where their role isn't the filter's, and only where the page that would hold them,
-   * by when they joined, was asked for before the read of them. A member who joined before the end
-   * of the last page is given by the read of the next.
+   * `answered` says, whether a row shows them or not: not while it holds a search, since the API
+   * alone says whom that finds (UI-13), not where their role isn't the filter's, and only where the
+   * page that would hold them, by when they joined, and the last page that did hold them, as `held`
+   * says, were asked for before the read of them. A member who joined before the end of the last
+   * page is given by the read of the next.
    */
-  private enters({ member, at }: Answered, asks: Asks): boolean {
+  private enters({ member, at }: Answered, held: Held, asks: Asks): boolean {
     const joined = Date.parse(member.joined_at);
     const page = this.pages.find(({ end }) => joined >= end);
-    return asks.search === '' && fits(asks, member) && page !== undefined && page.at < at;
+    return (
+      asks.search === '' && fits(asks, member) && page !== undefined && Math.max(page.at, held.page) < at
+    );
   }
 
   /** The row that the list shows of the member `id`, or `undefined` where it shows none. */
@@ -374,7 +381,7 @@ export class Live {
     const row = this.rowOf(id);
     if (row === undefined) {
       const answered = said.read === undefined ? null : latest(held, null);
-      if (answered !== null && this.enters(answered, asks)) {
+      if (answered !== null && this.enters(answered, held, asks)) {
         this.move(id, 'in', () => undefined);
         list.change(({ rows }) => withMember(rows, answered.member));
       }
@@ -382,7 +389,7 @@ export class Live {
     }
     const member = latest(held, { member: row, at: held.page })?.member;
     if (member !== undefined && fits(asks, member)) {
-      this.still(id);
+      this.stays(id);
       list.change(({ rows }) => withMember(rows, member));
       return;
     }
@@ -413,6 +420,13 @@ export class Live {
       clearTimeout(moving.wait);
       this.moves.delete(id);
       this.drawMoves();
+    }
+  }
+
+  /** Ends the move of the row of the member `id` where it goes, since they are to stay: one that comes moves on. */
+  private stays(id: string): void {
+    if (this.moves.get(id)?.move === 'out') {
+      this.still(id);
     }
   }
 

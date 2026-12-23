@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -172,14 +173,12 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
   }
 });
 
-test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_the_fields_show_password_the_link_and_continue_wait_until_then', async () => {
+test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_until_then_the_fields_and_continue_wait_and_show_password_and_the_link_are_disabled', async () => {
   const { shell } = await codeAsked([{ kind: 'waits' }]);
   const person = personWithClock();
 
   await person.keyboard(`${CODE}{Enter}`);
-  await act(async () =>
-    shell.answerWaiting(PROVE, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(PROVE, TOO_MANY));
 
   const line = within(dialog()).getByRole('status');
   expect(line.textContent).toBe('Too many tries. You can try again in 12 minutes.');
@@ -187,11 +186,11 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(passwordOf().value).toBe('');
   expectWaiting(passwordOf(), true);
   expectWaiting(codeBoxes(), true);
-  expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
+  expectDisabled(within(dialog()).getByRole('button', { name: 'Show password' }), true);
   expectWaiting(continueButton(), true);
-  expect(cancelButton().hasAttribute('disabled')).toBe(false);
+  expectDisabled(cancelButton(), false);
   const link = within(dialog()).getByRole('link', { name: 'Use a recovery code' });
-  expect(link.getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(link, true);
   await expectAccessible(dialog());
   await person.click(link);
   expect(within(dialog()).queryByRole('textbox', { name: 'Recovery code' })).toBeNull();
@@ -204,8 +203,8 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   );
   expectWaiting(passwordOf(), true);
   expectWaiting(codeBoxes(), true);
-  expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
-  expect(link.getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(within(dialog()).getByRole('button', { name: 'Show password' }), true);
+  expectDisabled(link, true);
   expectWaiting(continueButton(), true);
   await expectNoPressTaken(person, continueButton(), proofs, 2);
   moveClock(1);
@@ -216,7 +215,7 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   await person.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   expectWaiting(recoveryField(), false);
   const show = within(dialog()).getByRole('button', { name: 'Show password' });
-  expect(show.hasAttribute('disabled')).toBe(false);
+  expectDisabled(show, false);
   await person.click(show);
   expect(passwordOf().type).toBe('text');
   await person.click(within(dialog()).getByRole('link', { name: 'Use the authenticator app' }));
@@ -237,22 +236,20 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_the_field_and_its_link_wait_until_then', async () => {
+test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_the_field_wait_and_its_link_disabled_until_then', async () => {
   const { shell } = await recoveryAsked([{ kind: 'waits' }]);
   const person = personWithClock();
 
   await person.keyboard(`${RECOVERY}{Enter}`);
-  await act(async () =>
-    shell.answerWaiting(PROVE, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(PROVE, TOO_MANY));
 
   const link = within(dialog()).getByRole('link', { name: 'Use the authenticator app' });
   expectWaiting(recoveryField(), true);
-  expect(link.getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(link, true);
   await expectAccessible(dialog());
   moveClock(720_000);
   expectWaiting(recoveryField(), false);
-  expect(link.getAttribute('aria-disabled')).not.toBe('true');
+  expectWaiting(link, false);
 
   // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus
   // leaves for the next frame as the dialog goes, which the next test would meet otherwise.

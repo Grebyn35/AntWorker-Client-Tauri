@@ -7,32 +7,45 @@ import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState
 /** Whether no element of the page holds focus but its body, which holds it where nothing else does. */
 const nowhere = (): boolean => document.activeElement === null || document.activeElement === document.body;
 
+/** The dialog that `element` stands in, or `null` where it stands in none, but on the page. */
+const dialogOf = (element: Element | null): Element | null => element?.closest('[role="dialog"]') ?? null;
+
 /** The focus that a button of a screen took with it as it went, which the screen holds for the next element. */
 export interface LostFocus {
-  /** Whether a button went with focus, and the screen was drawn with focus on no element since. */
+  /** Whether a button went with focus, which no element of where it stood has held since. */
   readonly lost: boolean;
-  /** Says that a button goes with the focus that it holds. */
-  readonly lose: () => void;
+  /** Says that `button` goes with the focus that it holds. */
+  readonly lose: (button: Element) => void;
+  /** Says that an element of the screen has taken the focus. */
+  readonly found: () => void;
 }
 
 /**
  * What the screen that calls this holds of the focus of its buttons that go ({@link useLosesFocus}).
- * After each of its drawings from then on, `give` gives focus to an element, where one shows that
- * takes it, until an element holds it, whoever gave it. A screen that gives focus by itself, or
- * whose button takes it back ({@link useTakesFocusBack}), gives no `give`.
+ * After each of its drawings from then on, `give`, where the screen gives one, gives focus to an
+ * element, where one shows that takes it, until an element holds it, whoever gave it. Where a
+ * dialog opened over the screen meanwhile, such as Confirm it's you, and holds it, the focus is
+ * still lost, since the dialog leaves it to the page's body as it closes. A note's or a panel's
+ * button takes the focus by itself where it shows ({@link useTakesFocusBack}).
  */
 export function useLostFocus(give?: () => void): LostFocus {
-  const [lost, setLost] = useState(false);
+  /** The dialog that the button stood in, or `null` for none, while the focus is lost. */
+  const [stood, setStood] = useState<{ readonly dialog: Element | null } | null>(null);
   useLayoutEffect(() => {
-    if (lost && nowhere()) {
+    if (stood !== null && nowhere()) {
       give?.();
     }
-    if (lost && !nowhere()) {
-      setLost(false);
+    if (stood !== null && !nowhere()) {
+      const over = dialogOf(document.activeElement);
+      if (over === null || over === stood.dialog) {
+        setStood(null);
+      }
     }
   });
-  const lose = useCallback(() => setLost(true), []);
-  return useMemo(() => ({ lost, lose }), [lost, lose]);
+  const lose = useCallback((button: Element) => setStood({ dialog: dialogOf(button) }), []);
+  const found = useCallback(() => setStood(null), []);
+  const lost = stood !== null;
+  return useMemo(() => ({ lost, lose, found }), [lost, lose, found]);
 }
 
 /**
@@ -45,8 +58,8 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
     const drawn = button.current;
     // React cleans up before it takes the button from the page, which is when the button still holds focus.
     return () => {
-      if (drawn === document.activeElement) {
-        lose();
+      if (drawn !== null && drawn === document.activeElement) {
+        lose(drawn);
       }
     };
   }, [lose]);
@@ -56,13 +69,17 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
 /**
  * The ref of a button that is drawn and goes as {@link useLosesFocus} says, and that takes the
  * focus that `focus` lost once it shows again, at the first drawing at which it isn't disabled: a
- * button that waits takes it (COMPONENTS-040).
+ * button that waits takes it (COMPONENTS-040). It says so to `focus`, whose screen may be drawn
+ * no more than the button, as the start is not where the panel is of what it draws.
  */
 export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement | null> {
   const button = useLosesFocus(focus);
   useLayoutEffect(() => {
     if (focus.lost && nowhere()) {
       button.current?.focus();
+      if (!nowhere()) {
+        focus.found();
+      }
     }
   });
   return button;

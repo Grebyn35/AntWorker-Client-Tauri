@@ -2,10 +2,11 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectNoBars,
   expectNoPressTaken,
   expectRightUnder,
@@ -60,12 +61,16 @@ test('sign_in_042_start_again_sends_the_start_works_meanwhile_and_shows_the_setu
   shell.replies(START_SETUP, { kind: 'waits' });
 
   await userEvent.click(startAgainButton());
-  await userEvent.click(startAgainButton());
   await userEvent.click(signOutLink());
 
   expectWorking(startAgainButton(), true);
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
-  expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
+  await expectNoPressTaken(
+    userEvent.setup(),
+    startAgainButton(),
+    () => shell.requestsOf(START_SETUP).length,
+    2,
+  );
+  expectDisabled(signOutLink(), true);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);
   await act(async () => shell.answerWaiting(START_SETUP, anotherSetup));
@@ -81,9 +86,7 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   shell.replies(START_SETUP, { kind: 'waits' });
 
   await person.click(startAgainButton());
-  await act(async () =>
-    shell.answerWaiting(START_SETUP, refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting(START_SETUP, TOO_MANY));
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), startAgainButton());
@@ -142,6 +145,23 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
   expect(screen.getByText(RAN_OUT)).toBeDefined();
 });
 
+test('sign_in_043_where_the_start_that_try_again_sent_asked_for_a_proof_and_then_fails_the_note_s_try_again_takes_focus', async () => {
+  const { shell } = await setupShown([
+    INTERNAL_ERROR,
+    refusal(403, 'request.reauthentication_required'),
+    INTERNAL_ERROR,
+  ]);
+  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
+  await dialogShown();
+
+  await proveWith();
+
+  await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(3));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Try again' }));
+});
+
 test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {
   const { shell, root } = await setupShown([INTERNAL_ERROR, { kind: 'waits' }]);
 
@@ -161,7 +181,7 @@ test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_
   expectBarsInPlace('Set up two-step verification');
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(signOutLink(), true);
   await act(async () => shell.answerWaiting(START_SETUP, setupStarted));
   expect(await screen.findByText(SCAN_LINE)).toBeDefined();
 });
@@ -244,18 +264,17 @@ test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_
   await expectSignOutShowsSignInWithNoLine(() => scanShown());
 });
 
-test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_and_the_boxes_turn_on_start_again_and_try_again_wait', async () => {
+test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_no_press_the_boxes_wait_and_turn_on_start_again_and_try_again_are_disabled', async () => {
   const { shell, root } = await scanShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
   shell.replies(TURN_ON, { kind: 'waits' });
 
   await userEvent.click(signOutLink());
-  await userEvent.click(signOutLink());
   await userEvent.click(turnOnButton());
 
   expectWaiting(signOutLink(), true);
-  expect(shell.requestsOf(SIGN_OUT)).toHaveLength(1);
-  expect(turnOnButton().hasAttribute('disabled')).toBe(true);
+  await expectNoPressTaken(userEvent.setup(), signOutLink(), () => shell.requestsOf(SIGN_OUT).length, 1);
+  expectDisabled(turnOnButton(), true);
   expectWaiting(setupCodeBoxes(), true);
   expect(shell.requestsOf(TURN_ON)).toEqual([]);
   await expectAccessible(root);
@@ -270,7 +289,7 @@ test('sign_in_022_while_sign_out_of_set_up_authenticator_is_under_way_it_takes_n
     const again = screen.getByRole('button', { name: /^(Start again|Try again)$/u });
     await userEvent.click(again);
 
-    expect(again.hasAttribute('disabled')).toBe(true);
+    expectDisabled(again, true);
     expect(next.shell.requestsOf(START_SETUP)).toHaveLength(1);
   }
 });

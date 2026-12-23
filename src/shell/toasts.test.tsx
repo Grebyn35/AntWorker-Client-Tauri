@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { TOO_MANY } from '../../tests/window/answers';
 import { draw } from '../../tests/window/draw';
 import {
   expectAccessible,
@@ -108,7 +109,7 @@ test('shell_060_once_the_toast_that_says_there_is_no_connection_is_closed_the_ne
 
 test('shell_064_a_refusal_of_too_many_requests_that_says_when_shows_a_toast_that_stays_and_says_when_with_no_reference', async () => {
   personWithClock();
-  shown({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 });
+  shown({ ...REFUSED, ...TOO_MANY });
 
   moveClock(60_000);
 

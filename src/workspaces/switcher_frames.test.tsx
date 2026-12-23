@@ -52,8 +52,18 @@ test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the
   expect(shell.requestsOf(LIST).slice(1)).toEqual(FRAMES.map(() => FIRST_PAGE));
 });
 
-test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
+test('workspaces_019_a_frame_that_names_the_open_workspace_reads_the_first_page_again', async () => {
   const { shell } = await switcherOfTwo();
+
+  for (const [index, frame] of [workspaceUpdated, workspaceTransferred, membershipCreated].entries()) {
+    await act(() => shell.frame(frame(ACME.id)));
+
+    expect(shell.requestsOf(LIST)).toHaveLength(index + 2);
+  }
+});
+
+test('workspaces_019_that_read_holds_the_search_that_the_field_holds', async () => {
+  const { shell } = await switcherOfTwo(workspacesRead(ACME));
   await searchFor('ac');
   expect(shell.requestsOf(LIST)).toHaveLength(2);
   shell.replies(LIST, workspacesRead(ACME, ACME_LABS));

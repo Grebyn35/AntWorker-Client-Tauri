@@ -142,6 +142,8 @@ test('members_004_while_the_first_page_is_read_three_rows_of_still_bars_stand_un
   await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
   await namesShown(1);
   expectNoBars(screen.getByRole('main'));
+  // What takes the bars' place fades in (UI-09).
+  expect(toolbar().closest('.motion-fade-in')).not.toBeNull();
 });
 
 test('members_004_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_first_page_again', async () => {
@@ -306,7 +308,10 @@ test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', 
   await choose('Admin');
 
   expect(await screen.findByText('Nothing matches this filter')).toBeDefined();
-  expect(screen.getByText('Choose another role, or clear the filter.')).toBeDefined();
+  const line = screen.getByText('Choose another role, or clear the filter.');
+  expect(line.closest('[role="status"]')?.contains(screen.getByText('Nothing matches this filter'))).toBe(
+    true,
+  );
   expect(screen.queryByText(/No members match/)).toBeNull();
   expect(screen.queryByRole('grid')).toBeNull();
   expectRightUnder(
@@ -322,13 +327,21 @@ test('members_008_a_role_that_nobody_has_says_so_and_clear_filter_chooses_all', 
   expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked());
 });
 
+/** Waits until the table of the members shows no row, and fails unless `Load more` stands in its foot then. */
+async function expectNoRowOverTheFoot(): Promise<void> {
+  const more = await screen.findByRole('button', { name: 'Load more' });
+  await waitFor(() => expect(memberRows()).toEqual([]));
+  expect(more.closest('.table__footer')).not.toBeNull();
+}
+
 test('members_008_a_page_with_no_member_that_has_a_next_page_stands_as_the_table_over_its_foot', async () => {
   await membersOf([MIA], membersPage(SECOND), membersRead(ADAM));
 
   await choose('Admin');
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await expectNoRowOverTheFoot();
   expect(screen.queryByText('Nothing matches this filter')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
   expect(await namesShown(1)).toEqual(['Adam Admin']);
 });
 
@@ -354,7 +367,7 @@ test('members_008_while_another_search_or_role_is_read_the_words_stay_those_of_t
   undrawAndRemoveStandInShell();
 
   await membersOf([ADAM], membersRead(), { kind: 'waits' });
-  await choose('Owner');
+  await choose('Admin');
   await screen.findByText('Nothing matches this filter');
 
   await choose('All');
@@ -368,7 +381,9 @@ test('members_008_a_search_that_finds_nobody_on_a_page_that_has_a_next_one_shows
   await membersOf([ADAM], membersPage(SECOND), membersRead());
   await searchFor('zoe');
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await expectNoRowOverTheFoot();
+  expect(screen.queryByText('No members match “zoe”')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
   expect(await screen.findByText('No members match “zoe”')).toBeDefined();
 });

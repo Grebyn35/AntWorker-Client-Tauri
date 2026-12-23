@@ -137,5 +137,5 @@ Code records a span or a metric through the `shell` area alone: through its part
 
 ### CODE-20 The shell reads the time and waits through `Device`
 The shell's code reads the system's clock, and waits for a length of time, through the trait `Device` alone ([The code, by area](../architecture.md#the-code-by-area)). `SystemDevice` is the one place of it that reads that clock or waits on it, and a shell test gives the app a device whose clock shows the time that the test moves it to, and whose waits the test ends (TEST-05). A time limit that a dependency keeps by itself is no wait of this rule. `clippy.toml` bans the reads of a clock and the waits for a length of time that it lists.
-- Why: a test knows the time that the code under test reads, and ends its waits, so no test waits for time to pass.
+- Why: a shell test knows the time that the shell reads, and ends its waits, so it waits for no time to pass.
 - Check: `lint`, for the calls that `clippy.toml` bans, and `review`.

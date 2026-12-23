@@ -235,6 +235,9 @@ export function memberRead(member: Member, changed: Partial<Member> = {}): Succe
   return { kind: 'success', status: 200, body: { ...member, ...changed } };
 }
 
+/** The answer to a read of a member that says that the workspace holds no such member. */
+export const NO_SUCH = { kind: 'refusal', status: 404, code: 'workspaces.member_not_found' } as const;
+
 /** The read of `member` of Acme, as the stand-in takes it. */
 export const readOf = ({ user_id }: Member) => ({
   operation: MEMBER,

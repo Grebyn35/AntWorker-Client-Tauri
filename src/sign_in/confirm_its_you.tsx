@@ -363,8 +363,8 @@ interface CodeFieldProps {
   /** Whether the API refused the code. */
   readonly wrong: boolean;
   /**
-   * Whether the field and the link wait: while the dialog's request is under way, and while
-   * `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
+   * Whether the field waits and the link is disabled: while the dialog's request is under way, and
+   * while `Continue` waits after `request.rate_limited` (SIGN_IN-024, SIGN_IN-028).
    */
   readonly isWaiting: boolean;
   readonly fieldRef: Ref<HTMLInputElement>;

@@ -28,6 +28,7 @@ import {
   barsOf,
   codeBoxesNamed,
   expectAccessible,
+  expectDisabled,
   expectRightUnder,
   expectStillBars,
   holderOf,
@@ -426,7 +427,7 @@ export async function expectBarsWhileTheFirstRequestWaits(
   expectStillBars(root);
   expectBarsInPlace(heading);
   expect(screen.queryByRole('button')).toBeNull();
-  expect(signOutLink().getAttribute('aria-disabled')).toBe('true');
+  expectDisabled(signOutLink(), true);
   await userEvent.click(signOutLink());
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
   await expectAccessible(root);

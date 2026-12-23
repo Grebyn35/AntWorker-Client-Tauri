@@ -8,6 +8,7 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   deferred,
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -160,7 +161,7 @@ test('sign_in_023_a_dialog_opened_after_one_closed_with_its_proof_under_way_open
   expectNoCodeField();
   expectWaiting(passwordOf(), false);
   expectWorking(continueButton(), false);
-  expect(cancelButton().hasAttribute('disabled')).toBe(false);
+  expectDisabled(cancelButton(), false);
 });
 
 test('sign_in_030_cancel_in_a_dialog_opened_after_one_closed_with_its_proof_under_way_ends_the_request_that_waited_for_it', async () => {
@@ -196,7 +197,7 @@ test('sign_in_024_enter_sends_the_password_with_the_code_or_the_recovery_code_as
   ]);
 });
 
-test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_and_cancel_wait_and_esc_closes_nothing', async () => {
+test('sign_in_024_while_continue_is_under_way_it_works_the_fields_wait_the_link_and_cancel_are_disabled_and_esc_closes_nothing', async () => {
   // Each field of a code, the link that shows it where the boxes show first, and the link beside it.
   for (const [field, typed, shownBy, link] of [
     [codeBoxes, CODE, null, 'Use a recovery code'],
@@ -214,12 +215,10 @@ test('sign_in_024_while_continue_is_under_way_it_works_and_the_fields_the_link_a
     expect(dialog()).toBeDefined();
     expectWorking(continueButton(), true);
     expectWaiting(passwordOf(), true);
-    expect(within(dialog()).getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expectDisabled(within(dialog()).getByRole('button', { name: 'Show password' }), true);
     expectWaiting(field(), true);
-    expect(within(dialog()).getByRole('link', { name: link }).getAttribute('aria-disabled')).toBe('true');
-    expect(cancelButton().hasAttribute('disabled')).toBe(true);
+    expectDisabled(within(dialog()).getByRole('link', { name: link }), true);
+    expectDisabled(cancelButton(), true);
     expect(shell.requestsOf(PROVE)).toHaveLength(2);
     await expectAccessible(dialog());
     undrawAndRemoveStandInShell();
@@ -236,7 +235,7 @@ test('sign_in_024_the_answer_of_a_proof_whose_dialog_closed_leaves_the_next_dial
 
   expectWorking(continueButton(), true);
   expectWaiting(passwordOf(), true);
-  expect(cancelButton().hasAttribute('disabled')).toBe(true);
+  expectDisabled(cancelButton(), true);
   expect(outcome.ended).toBe(false);
   await act(async () => shell.answerWaiting(PROVE, PROVED));
   await waitFor(() => expect(outcome.ended).toBe(true));

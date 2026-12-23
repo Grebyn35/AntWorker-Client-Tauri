@@ -14,8 +14,11 @@ import {
   memberRead,
   membersDrawn,
   membersOf,
+  membersOfThree,
+  membersPage,
   membersRead,
   membersWithNextPage,
+  NO_SUCH,
   namesAndRoles,
   namesNow,
   namesShown,
@@ -23,6 +26,7 @@ import {
   readOf,
   roleChanged,
   rowOf,
+  SECOND,
   sends,
   transferredTo,
   ZOE,
@@ -30,6 +34,7 @@ import {
 import { moveClock } from '../../tests/window/page';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
+import type { Member } from '../contract';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -135,24 +140,78 @@ test('members_016_a_member_whom_a_page_holds_stays_where_a_read_of_them_sent_bef
   reduceMotion();
   await sends(shell, memberFrame('member.updated', ADAM), opened(true));
 
-  await act(async () =>
-    shell.answerWaiting(MEMBER, { kind: 'refusal', status: 404, code: 'workspaces.member_not_found' }),
-  );
+  await act(async () => shell.answerWaiting(MEMBER, NO_SUCH));
 
   expect(await namesShown(1)).toEqual(['Adam Admin']);
 });
 
 test('members_016_where_two_pages_hold_a_member_their_row_shows_what_the_later_one_does', async () => {
-  const shell = await membersWithNextPage([MIA, ADAM], membersRead(MIA, OLIVIA));
-  await sends(shell, roleChanged(MIA, 'admin'));
+  const shell = await membersWithNextPage([MIA, ADAM], membersRead({ ...ADAM, name: 'Ada Queen' }, OLIVIA));
+  shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }));
+  await sends(shell, memberFrame('member.updated', ADAM), roleChanged(ADAM, 'member'));
+  expect(await namesAndRoles(2)).toEqual([
+    ['Mia Member', 'Member'],
+    ['Ada King', 'Member'],
+  ]);
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
   expect(await namesAndRoles(3)).toEqual([
     ['Mia Member', 'Member'],
-    ['Adam Admin', 'Admin'],
+    ['Ada Queen', 'Admin'],
     ['Olivia OwnerYou', 'Owner'],
   ]);
+});
+
+test('members_016_a_member_who_joined_as_the_last_of_a_page_did_shows_as_the_next_page_holds_them', async () => {
+  const zoe: Member = { ...ZOE, joined_at: ADAM.joined_at };
+  const shell = await membersDrawn({ kind: 'waits' }, membersRead({ ...zoe, name: 'Zoe Queen' }, OLIVIA));
+  shell.replies(MEMBER, memberRead(zoe));
+  await sends(shell, memberFrame('member.joined', ZOE));
+  await act(async () => shell.answerWaiting(MEMBERS, membersPage(SECOND, MIA, ADAM)));
+  expect(await namesShown(3)).toEqual(['Mia Member', 'Zoe Novak', 'Adam Admin']);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  expect(await namesShown(4)).toEqual(['Mia Member', 'Zoe Queen', 'Adam Admin', 'Olivia OwnerYou']);
+});
+
+test('members_016_a_member_who_left_and_joined_again_stands_where_that_has_them_whichever_answers_first', async () => {
+  const again = memberRead(ADAM, { joined_at: '2026-12-22T10:00:00Z' });
+  for (const memberFirst of [true, false]) {
+    const shell = await membersDrawn({ kind: 'waits' });
+    shell.replies(MEMBER, { kind: 'waits' });
+    await sends(shell, memberFrame('member.left', ADAM), memberFrame('member.joined', ADAM));
+
+    if (memberFirst) {
+      await act(async () => shell.answerWaiting(MEMBER, again));
+    }
+    await act(async () => shell.answerWaiting(MEMBERS, membersRead(MIA, ADAM, OLIVIA)));
+    if (!memberFirst) {
+      await act(async () => shell.answerWaiting(MEMBER, again));
+    }
+
+    expect(await namesShown(3)).toEqual(['Adam Admin', 'Mia Member', 'Olivia OwnerYou']);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('members_016_a_member_whose_row_was_going_and_who_comes_to_hold_the_role_of_the_next_filter_stays', async () => {
+  const shell = await membersOfThree(membersRead(MIA), { kind: 'waits' });
+  await choose('Member');
+  await namesShown(1);
+  await choose('Admin');
+  shell.replies(MEMBER, memberRead(MIA, { role: 'admin' }));
+  vi.useFakeTimers();
+  await sends(shell, roleChanged(MIA, 'admin'));
+  expect(rowOf(MIA)?.classList.contains('motion-row-out')).toBe(true);
+
+  await act(async () => shell.answerWaiting(MEMBERS, membersRead(ADAM)));
+
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
+  expect(rowOf(MIA)?.className).not.toMatch(/motion-row-out/);
+  moveClock(400);
+  expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']);
 });
 
 test('members_016_a_member_who_was_removed_and_the_roles_of_a_transfer_hold_over_a_page_that_was_asked_for_before', async () => {

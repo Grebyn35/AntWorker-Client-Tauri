@@ -10,7 +10,7 @@ import { say } from './words';
 export interface PasswordFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
-  /** Whether the field and its button wait, as while a request is under way. */
+  /** Whether the field waits and its button is disabled, as while a request is under way. */
   readonly isWaiting: boolean;
   /** The line under the field of what the API refused of it, or `null`, where it refused nothing. */
   readonly error: string | null;

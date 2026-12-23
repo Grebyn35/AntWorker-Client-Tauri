@@ -1,0 +1,131 @@
+// What the stand-in for the shell checks of a reply that a window test gives it, against the copy of
+// the contract (TEST-04): that the copy documents the answer for the operation, and that a page of
+// the person's workspaces, or of a workspace's members, is one that the request it answers can get.
+
+import { checkAnswered, checkRefusal, checkSuccess } from './contract';
+import type { Reply, SessionReply } from './shell';
+
+/** The body that `checkSuccess` takes. */
+type Body = Parameters<typeof checkSuccess>[2];
+
+/** Throws where the copy of the contract documents no answer `reply` of `operation` (TEST-04). */
+export function checkReply(operation: string, reply: Reply): void {
+  if (reply.kind === 'success') {
+    checkSuccess(operation, reply.status, reply.body as Body);
+  } else if (reply.kind === 'refusal' && reply.checked !== false) {
+    checkRefusal(operation, reply.status, reply.code, {
+      ...(reply.retry_after === undefined ? {} : { retry_after: reply.retry_after }),
+      ...(reply.errors === undefined ? {} : { errors: reply.errors }),
+    });
+  } else if (reply.kind === 'answered' && reply.checked !== false) {
+    checkAnswered(operation, reply.code);
+  }
+}
+
+/**
+ * Throws where `reply` holds a session that the copy of the contract doesn't document as the answer
+ * of `GET /v1/users/me/sessions/current` (TEST-04).
+ */
+export function checkSession(reply: SessionReply): void {
+  if (reply.kind === 'signed_in') {
+    checkSuccess('GET /v1/users/me/sessions/current', 200, reply.session as unknown as Body);
+  }
+}
+
+/** An item of a page of either list, as far as {@link pageAsked} reads it. */
+interface Item {
+  readonly name: string;
+  readonly email?: string;
+  readonly role: string;
+  readonly joined_at: string;
+}
+
+/** A page of either list. */
+interface Page {
+  readonly items: readonly Item[];
+  readonly next_cursor: string | null;
+}
+
+/** A request of a page, as the window sends it to the shell. */
+interface Asked {
+  readonly operation: string;
+  readonly path?: unknown;
+  readonly query?: {
+    readonly limit?: number;
+    readonly cursor?: string;
+    readonly search?: string;
+    readonly role?: string;
+  };
+}
+
+/** The read of the person's workspaces. */
+const WORKSPACES = 'GET /v1/workspaces';
+
+/** The read of a workspace's members. */
+const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
+
+/** Why each page that a test gave, since the stand-in was made, is one that its request can't get. */
+let impossible: string[] = [];
+
+/** When the last item of the page before joined, of each cursor that a page gave, by what was asked and the cursor. */
+let pagesBefore = new Map<string, string>();
+
+/** Gives why each page that a test gave since the last call is one that its request can't get ({@link pageAsked}), and forgets the pages. */
+export function impossiblePages(): string[] {
+  const each = impossible;
+  impossible = [];
+  pagesBefore = new Map();
+  return each;
+}
+
+/**
+ * Gives what takes the reply to `input`, a request that the window sends now, and checks a page of
+ * the person's workspaces or of a workspace's members in it against what the copy says of the two
+ * reads' order, "the latest joined first", and of their parameters. A page is one that the request
+ * can't get where:
+ *
+ * - it holds more than the request's `limit`;
+ * - it holds an item whose name, and whose email where it has one, doesn't contain the request's
+ *   `search`, ignoring case, or whose role isn't the request's `role`;
+ * - an item joined after the one above it, or after the last of the page whose `next_cursor` the
+ *   request names, as the test had given that page when the window sent the request.
+ *
+ * The window takes the page as it is, and the reason waits for {@link impossiblePages}, of which
+ * `removeStandInShell` throws.
+ */
+export function pageAsked(input: unknown): (reply: Reply) => void {
+  const { operation, path, query = {} } = (input as { request: Asked }).request;
+  if (operation !== WORKSPACES && operation !== MEMBERS) {
+    return () => undefined;
+  }
+  const { limit = 50, cursor, search, role } = query;
+  const asked = `${operation} ${JSON.stringify({ path, search, role })}`;
+  const before = cursor === undefined ? undefined : pagesBefore.get(`${asked} ${cursor}`);
+  return (reply) => {
+    if (reply.kind !== 'success') {
+      return;
+    }
+    const { items, next_cursor: next } = reply.body as Page;
+    const words = search?.toLowerCase() ?? '';
+    const wrong = (why: string) => impossible.push(`${asked}: ${why}`);
+    if (items.length > limit) {
+      wrong(`${items.length} items, more than ${limit}`);
+    }
+    items.forEach(({ name, email = '', role: its, joined_at }, index) => {
+      if (!name.toLowerCase().includes(words) && !email.toLowerCase().includes(words)) {
+        wrong(`${name} doesn't contain the search`);
+      }
+      if (role !== undefined && its !== role) {
+        wrong(`${name} has another role`);
+      }
+      const above = items[index - 1]?.joined_at ?? before;
+      if (above !== undefined && Date.parse(joined_at) > Date.parse(above)) {
+        wrong(`${name} joined after the one above`);
+      }
+    });
+    const last = items.at(-1)?.joined_at ?? before;
+    if (next !== null && last !== undefined) {
+      pagesBefore.set(`${asked} ${next}`, last);
+    }
+  };
+}

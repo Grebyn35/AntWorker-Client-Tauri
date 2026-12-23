@@ -44,8 +44,8 @@ interface ButtonsProps {
 
 /**
  * `Verify`, which sends the form, and `Send a new code`, each working while its request is under
- * way, waiting while the other's is, and waiting with its line under it after
- * `request.rate_limited` (SIGN_IN-016, SIGN_IN-018, SIGN_IN-019).
+ * way, disabled while the other's or `Sign out`'s is, and waiting with its line under it after
+ * `request.rate_limited` (SIGN_IN-016, SIGN_IN-018, SIGN_IN-019, SIGN_IN-022).
  */
 function Buttons({ working, verifyUntil, sendUntil, onSend }: ButtonsProps) {
   return (

@@ -179,7 +179,7 @@ test('shell_096_a_list_that_follows_a_frame_reads_its_first_page_with_the_search
 });
 
 test('shell_096_during_the_wait_after_a_change_of_the_search_it_reads_with_the_fields_words_in_its_place', async () => {
-  const shell = await namesOfTwo();
+  const shell = await namesOfTwo(workspacesRead(ACME));
   await typeInWhileTheSearchWaits(namesField(), 'ac');
 
   await namesFollow(shell);

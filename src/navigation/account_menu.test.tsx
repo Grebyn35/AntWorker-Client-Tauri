@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { TOO_MANY } from '../../tests/window/answers';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   deferred,
@@ -263,10 +264,9 @@ test('navigation_008_sign_out_asks_for_the_sign_out_and_works_until_it_has_ended
   const button = await menuSignOut();
 
   await userEvent.click(button);
-  await userEvent.click(button);
 
-  expect(signOut).toHaveBeenCalledTimes(1);
   expectWorking(button, true);
+  await expectNoPressTaken(userEvent.setup(), button, () => signOut.mock.calls.length, 1);
   await expectAccessible(root.ownerDocument.body);
   await act(async () => end(null));
   expectWorking(button, false);
@@ -289,12 +289,7 @@ test('navigation_008_a_sign_out_that_fails_ends_the_wait_of_its_button', async (
 
 test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_then_with_its_line_under_it', async () => {
   windowFrameShell();
-  const rateLimited: SendFailure = {
-    ...REFUSED,
-    status: 429,
-    code: 'request.rate_limited',
-    retry_after: 720,
-  };
+  const rateLimited: SendFailure = { ...REFUSED, ...TOO_MANY };
   const { signOut, end } = heldSignOut();
   const { root } = draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();

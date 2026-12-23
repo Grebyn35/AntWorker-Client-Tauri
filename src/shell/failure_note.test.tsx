@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TOO_MANY } from '../../tests/window/answers';
 import { draw, undraw } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectRightBeside,
   expectWaiting,
   moveClock,
@@ -118,10 +120,7 @@ test('shell_069_a_refusal_of_too_many_requests_with_a_wait_says_when_and_try_aga
   personWithClock();
   vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
   const pressed = vi.fn();
-  const { root } = shown(
-    { ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 },
-    pressed,
-  );
+  const { root } = shown({ ...REFUSED, ...TOO_MANY }, pressed);
 
   expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 12 minutes.`);
   expectWaiting(tryAgain(), true);
@@ -141,7 +140,7 @@ test('shell_069_a_note_drawn_again_with_a_refusal_of_too_many_requests_with_a_wa
   vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
   const { redraw } = shown(REFUSED);
 
-  redraw(note({ ...REFUSED, status: 429, code: 'request.rate_limited', retry_after: 720 }));
+  redraw(note({ ...REFUSED, ...TOO_MANY }));
 
   expect(alert().textContent).toBe(`${TITLE}Too many tries. You can try again in 12 minutes.`);
   expectWaiting(tryAgain(), true);
@@ -179,7 +178,7 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
 test('shell_069_try_again_is_disabled_while_the_area_says_so', async () => {
   const { root } = shown(REFUSED, () => undefined, true);
 
-  expect(tryAgain().hasAttribute('disabled')).toBe(true);
-  expect(screen.getByRole('button', { name: 'Copy reference' }).hasAttribute('disabled')).toBe(false);
+  expectDisabled(tryAgain(), true);
+  expectDisabled(screen.getByRole('button', { name: 'Copy reference' }), false);
   await expectAccessible(root);
 });

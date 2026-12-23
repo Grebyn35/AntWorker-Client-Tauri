@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible, pressByKey } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
@@ -113,7 +113,7 @@ test('startup_002_a_refusal_of_the_read_shows_the_panel_that_says_the_server_can
 });
 
 test('startup_002_a_refusal_of_another_status_shows_the_panel_too', async () => {
-  const { root } = started([{ kind: 'refusal', status: 429, code: 'request.rate_limited', retry_after: 60 }]);
+  const { root } = started([TOO_MANY]);
 
   await expectUnreachable(root);
 });

@@ -6,11 +6,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
-import { INTERNAL_ERROR } from './answers';
+import { INTERNAL_ERROR, TOO_MANY } from './answers';
 import { undrawAndRemoveStandInShell } from './draw';
 import { NOTHING_CHANGED } from './reference';
 import type { Reply, StandInShell } from './shell';
-import { refusal, SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
+import { SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
 
 /** The sign-out's failure of the kind `answered`, as where the session ended on its way (STARTUP-007). */
 export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
@@ -77,10 +77,7 @@ export const REFUSED_WITH_500: Failure = [INTERNAL_ERROR, NOTHING_CHANGED];
  * line of its toast (SHELL-064), whose words the window's frame shows under its `Sign out` in the
  * toast's place (NAVIGATION-008).
  */
-export const TOO_MANY_TRIES: Failure = [
-  refusal(429, 'request.rate_limited', { retry_after: 720 }),
-  'Too many tries. You can try again in 12 minutes.',
-];
+export const TOO_MANY_TRIES: Failure = [TOO_MANY, 'Too many tries. You can try again in 12 minutes.'];
 
 /** No answer to the sign-out, with the title of its toast, `No connection` (SHELL-060). */
 export const NO_ANSWER: Failure = [{ kind: 'no_answer' }, 'No connection'];

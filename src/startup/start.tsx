@@ -5,6 +5,7 @@
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Capabilities, Frame, Session } from '../contract';
 import {
+  type LostFocus,
   onFeatureDisabled,
   onFrame,
   onSessionEnded,
@@ -38,6 +39,25 @@ const CapabilitiesReader = createContext<(() => void) | null>(null);
 const Frames = createContext<((event: Frame['event'], handler: (frame: Frame) => void) => () => void) | null>(
   null,
 );
+
+/**
+ * What the start holds of the focus of the `Try again` of its panel, and of the panel of what it
+ * draws ({@link useStartsFocus}).
+ */
+const PanelsFocus = createContext<LostFocus | null>(null);
+
+/**
+ * The focus that the `Try again` of the panel `Can't reach the server` lost, which the start holds
+ * for its own panel and for the one of `Waits`, since the second may show again what a press on the
+ * first asked for (STARTUP-003, STARTUP-032). Throws in what `Start` doesn't draw.
+ */
+export function useStartsFocus(): LostFocus {
+  const focus = use(PanelsFocus);
+  if (focus === null) {
+    throw new Error("the focus of the start-up screen's panel is held by the start");
+  }
+  return focus;
+}
 
 /**
  * The capabilities that the window holds (STARTUP-004, STARTUP-022), which hold for what `Start`
@@ -222,7 +242,9 @@ export function Start({ children }: { readonly children: ReactNode }) {
             <Holder value={reads.holdGiven}>
               <Reader value={reads.readAgain}>
                 <CapabilitiesReader value={reads.askedForCapabilities}>
-                  <Frames value={reads.askForFrames}>{children}</Frames>
+                  <Frames value={reads.askForFrames}>
+                    <PanelsFocus value={focus}>{children}</PanelsFocus>
+                  </Frames>
                 </CapabilitiesReader>
               </Reader>
             </Holder>

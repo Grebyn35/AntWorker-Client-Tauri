@@ -234,12 +234,12 @@ export async function pressByKey(control: HTMLElement, key = '{Enter}'): Promise
 }
 
 /**
- * Has `person` press `button`, which works or waits, with the pointer, and then with Enter, once it
- * has given `button` focus, and fails unless `button` takes it, as a disabled element doesn't
- * (COMPONENTS-032, COMPONENTS-040). Where `button` is the one that sends its form, the form's event
- * `submit` comes last, which the screen's handler of the form's sending takes whatever the button
- * says. Fails unless what `sent` reads after each press, and after that event, such as the requests that
- * the stand-in for the shell took, equals `unchanged`.
+ * Has `person` press `button`, a button that works or waits or a link that waits, with the pointer,
+ * and then with Enter, once it has given `button` focus, and fails unless `button` takes it, as a
+ * disabled element doesn't (COMPONENTS-032, COMPONENTS-040, COMPONENTS-043). Where `button` is the
+ * one that sends its form, the form's event `submit` comes last, which the screen's handler of the
+ * form's sending takes whatever the button says. Fails unless what `sent` reads after each press, and
+ * after that event, such as the requests that the stand-in for the shell took, equals `unchanged`.
  */
 export async function expectNoPressTaken(
   person: ReturnType<typeof userEvent.setup>,
@@ -268,12 +268,28 @@ export async function expectNoPressTaken(
 }
 
 /**
- * Fails unless `button`, such as the account menu's `Sign out`, shows the spinner and takes no
- * press, where `working`, and shows none and takes a press otherwise (NAVIGATION-008).
+ * Fails unless `button`, such as the account menu's `Sign out`, works, where `working`, and works no
+ * more otherwise: whether it shows the spinner and says that it takes no press, on an element that
+ * isn't disabled (COMPONENTS-032). {@link expectNoPressTaken} tries the press.
  */
 export function expectWorking(button: HTMLElement, working: boolean): void {
   expect(within(button).queryByRole('status', { hidden: true }) !== null).toBe(working);
   expect(button.getAttribute('aria-disabled')).toBe(working ? 'true' : null);
+  expect(button.hasAttribute('disabled')).toBe(false);
+}
+
+/**
+ * Fails unless `control`, a button or a link, is disabled, where `disabled`, and isn't otherwise, as
+ * its element says it: a button by its attribute `disabled`, and a link, which has none, by saying
+ * that it takes no press and by being no stop of Tab, as one that waits is ({@link expectWaiting}).
+ */
+export function expectDisabled(control: HTMLElement, disabled: boolean): void {
+  if (control instanceof HTMLButtonElement) {
+    expect(control.hasAttribute('disabled')).toBe(disabled);
+    return;
+  }
+  expect(control.getAttribute('aria-disabled')).toBe(disabled ? 'true' : null);
+  expect(control.tabIndex).toBe(disabled ? -1 : 0);
 }
 
 /**

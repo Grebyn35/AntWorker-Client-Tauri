@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectWorking, toastOf } from '../../tests/window/page';
+import { expectAccessible, expectNoPressTaken, expectWorking, toastOf } from '../../tests/window/page';
 import type { SessionReply } from '../../tests/window/shell';
 import {
   CODES,
@@ -114,10 +114,10 @@ test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_
   const { shell, root } = await codesShown([owingTheSetup, { kind: 'waits' }]);
 
   await userEvent.click(savedButton());
-  await userEvent.click(savedButton());
 
   await shell.sentTimes('session', 2);
   expectWorking(savedButton(), true);
+  await expectNoPressTaken(userEvent.setup(), savedButton(), () => shell.inputsOf('session').length, 2);
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
   await expectAccessible(root);
   await act(async () => shell.answerSessionWaiting(signedIn));

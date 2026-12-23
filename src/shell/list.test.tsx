@@ -2,15 +2,17 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
   FAILURES,
   FIRST_PAGE,
+  filterNames,
   NEXT_PAGE,
   namesDrawn,
   namesField,
+  namesFollow,
   namesOf,
   namesOfTwo,
   namesShown,
@@ -30,6 +32,7 @@ import {
   holderOf,
   moveClock,
   personWithTimers,
+  pressByKey,
 } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
@@ -69,6 +72,22 @@ test('shell_092_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_
     await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
     expect(await namesShown(1)).toEqual(['Acme']);
     expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, FIRST_PAGE]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_092_where_the_note_shows_another_read_of_the_first_page_that_fails_has_it_say_that_failure', async () => {
+  for (const readAgain of [namesFollow, () => searchNames('S'), filterNames]) {
+    const shell = namesDrawn(INTERNAL_ERROR, { kind: 'no_answer' });
+    expect((await screen.findByRole('alert')).textContent).toContain('quote reference');
+
+    await readAgain(shell);
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        "Couldn't load the namesCheck your connection, then try again.",
+      ),
+    );
     undrawAndRemoveStandInShell();
   }
 });
@@ -138,9 +157,8 @@ test('shell_093_while_the_first_page_is_read_and_where_its_read_failed_no_load_m
 test('shell_093_enter_and_space_on_load_more_read_the_next_page', async () => {
   for (const key of ['{Enter}', ' ']) {
     await namesWithNextPage([ACME], workspacesRead(SIDE_PROJECT));
-    button('Load more').focus();
 
-    await userEvent.keyboard(key);
+    await pressByKey(button('Load more'), key);
 
     expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
     undrawAndRemoveStandInShell();
@@ -180,14 +198,7 @@ test('shell_094_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_
   const person = personWithTimers();
 
   await person.click(more);
-  await act(async () =>
-    shell.answerWaiting(LIST, {
-      kind: 'refusal',
-      status: 429,
-      code: 'request.rate_limited',
-      retry_after: 720,
-    }),
-  );
+  await act(async () => shell.answerWaiting(LIST, TOO_MANY));
 
   const line = screen.getByText('Too many tries. You can try again in 12 minutes.');
   expect(line.getAttribute('role')).toBe('status');
@@ -232,6 +243,23 @@ test('shell_094_another_failure_shows_couldnt_load_more_whose_try_again_reads_th
     await userEvent.click(button('Try again'));
     expect(await namesShown(3)).toEqual(['Acme', 'Side Project', 'acme labs']);
     expect(shell.requestsOf(LIST).slice(1)).toEqual([NEXT_PAGE, NEXT_PAGE]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_093_a_first_page_read_after_a_next_page_failed_shows_load_more_in_the_place_of_couldnt_load_more_once_it_answers', async () => {
+  for (const readAgain of [namesFollow, () => searchNames('S'), filterNames]) {
+    const shell = await namesWithNextPage([ACME], INTERNAL_ERROR, { kind: 'waits' });
+    await userEvent.click(button('Load more'));
+    await screen.findByText("Couldn't load more.");
+
+    await readAgain(shell);
+
+    expect(screen.getByText("Couldn't load more.")).toBeDefined();
+    await act(async () => shell.answerWaiting(LIST, workspacesPage(THIRD, SIDE_PROJECT)));
+    expect(await namesShown(1)).toEqual(['Side Project']);
+    expect(screen.queryByText("Couldn't load more.")).toBeNull();
+    expectWorking(button('Load more'), false);
     undrawAndRemoveStandInShell();
   }
 });

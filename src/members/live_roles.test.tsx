@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
@@ -109,6 +110,20 @@ test('members_012_where_the_filter_chose_a_role_the_row_of_the_last_member_goes_
   expect(namesNow()).toEqual(['Mia Member']);
   await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Ada King' })));
   expect(namesNow()).toEqual(['Mia Member', 'Ada King']);
+});
+
+test('members_012_a_member_who_comes_to_hold_the_role_of_the_filter_stands_among_the_rows_of_two_pages', async () => {
+  const mia: Member = { ...MIA, role: 'admin' };
+  const between: Member = { ...OLIVIA, role: 'admin' };
+  const shell = await membersOfThree(membersPage(SECOND, mia), membersRead(ADAM));
+  await choose('Admin');
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Adam Admin']));
+  shell.replies(MEMBER, memberRead(between, { joined_at: '2026-04-20T10:00:00Z' }));
+
+  await sends(shell, roleChanged(OLIVIA, 'admin'));
+
+  await waitFor(() => expect(namesNow()).toEqual(['Mia Member', 'Olivia OwnerYou', 'Adam Admin']));
 });
 
 test('members_012_where_the_filter_chose_a_role_a_member_who_is_given_it_and_whom_a_row_shows_is_not_read', async () => {

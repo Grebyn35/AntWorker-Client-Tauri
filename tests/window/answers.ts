@@ -304,6 +304,17 @@ export const INTERNAL_ERROR: Extract<Reply, { kind: 'refusal' }> = {
 };
 
 /**
+ * The refusal of too many requests, `request.rate_limited` of 429, as the stand-in gives it, with a
+ * `Retry-After`, which says when the person can try again: 720 seconds, 12 minutes, from it.
+ */
+export const TOO_MANY: Extract<Reply, { kind: 'refusal' }> = {
+  kind: 'refusal',
+  status: 429,
+  code: 'request.rate_limited',
+  retry_after: 720,
+};
+
+/**
  * A failure of each kind that ARCH-05 names, as the stand-in gives them for a request: a refusal
  * of 500, {@link INTERNAL_ERROR}, no answer, an answer that the copy doesn't document, and a
  * general refusal that an area answered, by `answered`, the code of a refusal that the copy

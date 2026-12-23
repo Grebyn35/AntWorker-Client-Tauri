@@ -54,9 +54,8 @@ test('workspaces_004_enter_and_space_on_the_control_open_the_switcher', async ()
   for (const key of ['{Enter}', ' ']) {
     const shell = shellReplying(workspacesRead(ACME));
     await drawControl(shell);
-    control().focus();
 
-    await userEvent.keyboard(key);
+    await pressByKey(control(), key);
 
     expect(await screen.findByRole('dialog', { name: 'Switch workspace' })).toBeDefined();
     undrawAndRemoveStandInShell();

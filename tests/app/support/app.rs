@@ -151,9 +151,13 @@ impl App {
         if cfg!(target_os = "linux") {
             let own = tempfile::tempdir().expect("the system gives a temporary directory");
             let home = own.path().to_owned();
+            // The app reaches no session bus, and so no store of secrets of the person at the
+            // machine: the socket that the address names isn't there.
+            let bus = format!("unix:path={}", home.join("no-session-bus").display());
             let env = vec![
                 ("HOME".to_owned(), home.display().to_string()),
                 ("XDG_DATA_HOME".to_owned(), String::new()),
+                ("DBUS_SESSION_BUS_ADDRESS".to_owned(), bus),
             ];
             return Self {
                 program,

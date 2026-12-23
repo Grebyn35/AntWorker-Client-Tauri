@@ -2,11 +2,12 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -161,7 +162,7 @@ test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wai
   expectWorking(working, true);
   expectWaiting(emailField(), true);
   expectWaiting(passwordField(), true);
-  expect(screen.getByRole('button', { name: 'Show password' }).hasAttribute('disabled')).toBe(true);
+  expectDisabled(screen.getByRole('button', { name: 'Show password' }), true);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
   await expectAccessible(root);
 });
@@ -277,9 +278,7 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   shell.replies('POST /v1/sessions', { kind: 'waits' });
 
   await signInAs(person);
-  await act(async () =>
-    shell.answerWaiting('POST /v1/sessions', refusal(429, 'request.rate_limited', { retry_after: 720 })),
-  );
+  await act(async () => shell.answerWaiting('POST /v1/sessions', TOO_MANY));
   const button = screen.getByRole('button', { name: 'Sign in' });
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectRightUnder(screen.getByRole('status'), button);

@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
@@ -35,6 +35,18 @@ afterEach(undrawAndRemoveStandInShell);
 
 /** What sends another read of the first page, with the words of the search that the one before it held. */
 const LATER: readonly ((shell: StandInShell) => Promise<void>)[] = [namesFollow, filterNames];
+
+/**
+ * Draws the list of Acme with a next page, whose read waits, presses `Load more` and searches for
+ * `S`: gives the stand-in, which then holds the read of the next page and, after it, the search's.
+ */
+async function nextPageReadThenSearched(): Promise<StandInShell> {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+  await userEvent.click(button('Load more'));
+  await searchNames('S');
+  expect(shell.requestsOf(LIST)).toHaveLength(3);
+  return shell;
+}
 
 test('shell_095_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
   const shell = await namesSearchUnderWay('S');
@@ -89,11 +101,20 @@ test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_t
   expect(shell.requestsOf(LIST).slice(1)).toEqual([FIRST_PAGE, FIRST_PAGE]);
 });
 
+test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_that_is_under_way_is_dropped', async () => {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await namesFollow(shell);
+  await namesFollow(shell);
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  expect(await namesShown(1)).toEqual(['Side Project']);
+});
+
 test('shell_095_the_answer_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
-  await userEvent.click(button('Load more'));
-  await searchNames('S');
-  expect(shell.requestsOf(LIST)).toHaveLength(3);
+  const shell = await nextPageReadThenSearched();
 
   await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   expect(await namesShown(1)).toEqual(['Side Project']);
@@ -103,11 +124,8 @@ test('shell_095_the_answer_of_a_next_page_that_follows_a_first_page_read_before_
 });
 
 test('shell_095_a_failure_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
-  for (const failure of FAILURES) {
-    const shell = await namesWithNextPage([ACME], { kind: 'waits' });
-    await userEvent.click(button('Load more'));
-    await searchNames('S');
-    expect(shell.requestsOf(LIST)).toHaveLength(3);
+  for (const failure of [...FAILURES, TOO_MANY]) {
+    const shell = await nextPageReadThenSearched();
     await act(async () => shell.answerNewestWaiting(LIST, workspacesPage(SECOND, SIDE_PROJECT)));
     expect(await namesShown(1)).toEqual(['Side Project']);
 
@@ -178,4 +196,40 @@ test('shell_095_the_answer_and_the_failure_of_a_next_page_that_was_asked_for_bef
       undrawAndRemoveStandInShell();
     }
   }
+});
+
+test('shell_095_the_answer_and_the_failure_of_a_next_page_that_come_during_the_wait_after_a_change_of_the_search_or_while_a_later_first_page_is_read_are_dropped', async () => {
+  const changes: readonly ((shell: StandInShell) => Promise<unknown>)[] = [
+    () => typeInWhileTheSearchWaits(namesField(), 'S'),
+    ...LATER,
+  ];
+  for (const change of changes) {
+    for (const next of [workspacesRead(ACME_LABS), INTERNAL_ERROR, TOO_MANY]) {
+      const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+      await userEvent.click(button('Load more'));
+      await change(shell);
+
+      await act(async () => shell.answerWaiting(LIST, next));
+
+      expect(await namesShown(1)).toEqual(['Acme']);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(/Too many tries/)).toBeNull();
+      vi.useRealTimers();
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('shell_095_a_next_page_read_before_a_frames_read_that_failed_is_dropped_and_one_read_after_it_adds_its_rows', async () => {
+  const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+  await userEvent.click(button('Load more'));
+  await namesFollow(shell);
+  await act(async () => shell.answerNewestWaiting(LIST, INTERNAL_ERROR));
+
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+
+  expect(await namesShown(1)).toEqual(['Acme']);
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+  await userEvent.click(button('Load more'));
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
 });

@@ -40,7 +40,7 @@ type Shown =
   /** The terms of `version`, where `again` says that a refusal of an older one had them read. */
   | { readonly kind: 'terms'; readonly version: string; readonly again: boolean };
 
-/** The request of the screen's that is under way, and that its other controls wait for. */
+/** The request of the screen that is under way, by the control that sent it, or `null` while none is. */
 type Working = 'accept' | 'sign_out' | null;
 
 /**

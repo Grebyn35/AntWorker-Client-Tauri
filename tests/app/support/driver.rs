@@ -260,11 +260,13 @@ impl Driver {
     ///
     /// # Panics
     ///
-    /// Panics as [`Driver::run_until_done`] does.
+    /// Panics where the page draws none within the bound.
     pub fn wait_for_a_frame(&self) {
-        drop(self.run_until_done(
-            "requestAnimationFrame(() => requestAnimationFrame(() => done(null)));",
+        drop(self.run(
+            "window.frameDrawn = false;
+             requestAnimationFrame(() => requestAnimationFrame(() => { window.frameDrawn = true; }));",
         ));
+        self.wait_until("window.frameDrawn");
     }
 
     /// Waits until `holds`, an expression of JavaScript, is `true` in the window's page, also once
@@ -277,16 +279,24 @@ impl Driver {
     /// Panics where it isn't within the bound, and where the expression throws.
     #[must_use]
     pub fn focused_once(&self, holds: &str) -> Value {
+        // The page reads in the frame's own callback, and keeps what it read until it is asked for,
+        // so that a page that draws its frames late, as on a machine that is busy, has the whole
+        // bound to draw one, and not the 30 seconds that the driver gives a script.
         let script = format!(
             "const holds = () => ({holds}) === true;
-             const read = () => {{
-               const focused = document.activeElement;
-               done(holds() ? [focused.textContent, focused.ariaDisabled] : null);
-             }};
-             if (holds()) requestAnimationFrame(() => requestAnimationFrame(read)); else done(null);",
+             if (window.focusRead === undefined && holds()) {{
+               window.focusRead = null;
+               requestAnimationFrame(() => requestAnimationFrame(() => {{
+                 const focused = document.activeElement;
+                 window.focusRead = holds() ? [focused.textContent, focused.ariaDisabled] : undefined;
+               }}));
+             }}
+             const read = window.focusRead ?? null;
+             if (read !== null) delete window.focusRead;
+             return read;",
         );
         wait_for(holds, || {
-            let read = self.run_until_done(&script);
+            let read = self.run(&script);
             (!read.is_null()).then_some(read)
         })
     }
