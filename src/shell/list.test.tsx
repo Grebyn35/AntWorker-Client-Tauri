@@ -11,7 +11,9 @@ import {
   filterNames,
   NEXT_PAGE,
   namesDrawn,
+  namesFailed,
   namesField,
+  namesFirstReadUnderWay,
   namesFollow,
   namesOf,
   namesOfTwo,
@@ -48,8 +50,7 @@ import {
 afterEach(undrawAndRemoveStandInShell);
 
 test('shell_092_a_list_reads_its_first_page_as_it_is_drawn_with_no_search_and_shows_its_rows_in_the_answers_order', async () => {
-  const shell = namesDrawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
+  const shell = await namesFirstReadUnderWay();
   expect(screen.getByText('Bars')).toBeDefined();
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(NORTHWIND, ACME)));
@@ -104,8 +105,7 @@ test('shell_092_try_again_reads_the_first_page_with_the_search_that_the_field_ho
 });
 
 test('shell_092_try_again_during_the_wait_after_a_change_of_the_search_reads_at_once_in_the_place_of_the_waits_read', async () => {
-  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-  await screen.findByText("Couldn't load the names");
+  const shell = await namesFailed({ kind: 'waits' });
   const person = await typeInWhileTheSearchWaits(namesField(), 'S');
 
   await person.click(button('Try again'));
@@ -145,8 +145,7 @@ test('shell_093_where_the_first_page_holds_no_next_cursor_no_load_more_shows', a
 });
 
 test('shell_093_while_the_first_page_is_read_and_where_its_read_failed_no_load_more_shows', async () => {
-  const shell = namesDrawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
+  const shell = await namesFirstReadUnderWay();
 
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));

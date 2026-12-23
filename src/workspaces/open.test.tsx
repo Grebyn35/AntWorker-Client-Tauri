@@ -6,6 +6,7 @@ import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME,
   ACME_LABS,
+  drawInStart,
   membershipCreated,
   SIDE_PROJECT,
   workspacesRead,
@@ -23,6 +24,7 @@ import {
   shellReplying,
 } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
+import { HeldWorkspace, useOpenWorkspace } from './index';
 import { holdKeptWorkspace } from './kept';
 
 // The window holds the workspace that the device keeps across the drawings of `HeldWorkspace`, as
@@ -145,6 +147,29 @@ test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_h
 
   expect(await screen.findByText('open: Side Project')).toBeDefined();
   expect(kept(shell)).toEqual([]);
+});
+
+/** Each state of the open workspace that {@link State} was drawn with, in turn. */
+let states: string[] = [];
+
+/** What the area draws, which keeps the state that each of its drawings reads. */
+function State() {
+  states.push(useOpenWorkspace().state);
+  return <p>Drawn</p>;
+}
+
+test('workspaces_001_what_the_area_draws_reads_from_its_first_drawing_that_the_workspace_is_read', async () => {
+  states = [];
+
+  drawInStart(
+    shellReplying({ kind: 'waits' }),
+    <HeldWorkspace>
+      <State />
+    </HeldWorkspace>,
+  );
+  await screen.findByText('Drawn');
+
+  expect(states[0]).toBe('reading');
 });
 
 test('workspaces_011_a_workspace_that_opens_while_the_person_is_in_none_is_held_and_kept', async () => {

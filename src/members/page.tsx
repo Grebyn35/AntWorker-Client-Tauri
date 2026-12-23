@@ -89,7 +89,7 @@ function RoleFilter({
   );
 }
 
-/** The bars of the search field, of the role filter and of the table, while the first page is read (MEMBERS-004). */
+/** The bars of the search field, of the role filter and of the table, while the list's place shows bars (SHELL-092, MEMBERS-004). */
 function LoadingBars() {
   return (
     <>
@@ -102,7 +102,7 @@ function LoadingBars() {
   );
 }
 
-/** What the list shows once its first page was read: the note or the rows, and not the bars. */
+/** What the list's place shows but the bars: the note or the rows. */
 type ShownOnceRead = Exclude<ListShown<Member, Asks>, { readonly kind: 'bars' }>;
 
 /** What stands in the list's place once the first page was read: what it takes. */
@@ -180,8 +180,8 @@ interface MembersProps {
 
 /**
  * The page Members: its title, over the search field and the role filter, and over the list of the
- * members of `workspace`, which it reads as it is drawn. While the first page is read, bars stand in
- * the place of all but the title, so that nothing on the page can be pressed (UI-08), and what takes
+ * members of `workspace`, which it reads as it is drawn. While the list's place shows bars
+ * (SHELL-092), bars stand in the place of all but the title, so that nothing on the page can be pressed (UI-08), and what takes
  * their place fades in.
  */
 function Members({ workspace, you }: MembersProps) {

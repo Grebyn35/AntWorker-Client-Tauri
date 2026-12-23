@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import { expectNoCopyAndNoCut } from '../../tests/window/copy';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectDisabled,
@@ -135,7 +135,7 @@ test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_sa
   await userEvent.keyboard(CODE);
   const { shell, outcomes } = await secondWaiting(drawn);
 
-  await new Promise((turned) => setTimeout(turned));
+  await settled();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(passwordOf().value).toBe(PASSWORD);
   expect(codeBoxes().value).toBe(CODE);
@@ -358,7 +358,7 @@ test('sign_in_030_a_press_outside_the_dialog_closes_nothing', async () => {
   await userEvent.click(document.body);
 
   expect(dialog()).toBeDefined();
-  await new Promise((turned) => setTimeout(turned));
+  await settled();
   expect(outcome.ended).toBe(false);
   // The test leaves no dialog open, which React Aria's scopes of focus would hold for the next.
   await userEvent.click(cancelButton());

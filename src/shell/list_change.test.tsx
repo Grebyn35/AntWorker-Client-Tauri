@@ -9,11 +9,14 @@ import {
   filterNames,
   namesDrawn,
   namesField,
+  namesFirstReadUnderWay,
+  namesFollow,
   namesHeld,
   namesOfTwo,
   namesShown,
   namesWithNextPage,
   SECOND,
+  searchNames,
   settleNames,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
@@ -42,17 +45,42 @@ test('shell_100_the_rows_that_an_area_changes_show_at_once_with_no_read', async 
 });
 
 test('shell_100_while_the_bars_or_the_note_show_a_change_does_nothing', async () => {
-  const shell = namesDrawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await namesFirstReadUnderWay();
+  const how = vi.fn(() => [NORTHWIND]);
 
-  act(() => namesHeld().change(() => [NORTHWIND]));
+  act(() => namesHeld().change(how));
   expect(screen.getByText('Bars')).toBeDefined();
   await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
   await screen.findByText("Couldn't load the names");
-  act(() => namesHeld().change(() => [NORTHWIND]));
+  act(() => namesHeld().change(how));
 
+  expect(how).not.toHaveBeenCalled();
   expect(screen.getByText("Couldn't load the names")).toBeDefined();
   expect(screen.queryByText('Northwind')).toBeNull();
+});
+
+test('shell_100_the_rows_change_also_while_the_read_of_a_search_or_of_a_filter_is_under_way', async () => {
+  for (const readAgain of [() => searchNames('S'), filterNames]) {
+    const shell = await namesOfTwo({ kind: 'waits' });
+    await readAgain();
+    expect(screen.getByText('Searching')).toBeDefined();
+
+    act(() => namesHeld().change(({ rows }) => rows.slice(1)));
+
+    expect(await namesShown(1)).toEqual(['Side Project']);
+    expect(shell.requestsOf(LIST)).toHaveLength(2);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_100_rows_that_changed_while_a_frames_read_was_under_way_stay_so_once_that_read_failed', async () => {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await namesFollow(shell);
+  act(() => namesHeld().change(({ rows }) => rows.slice(1)));
+
+  await act(async () => shell.answerWaiting(LIST, INTERNAL_ERROR));
+
+  expect(await namesShown(1)).toEqual(['Side Project']);
 });
 
 test('shell_100_a_next_page_comes_under_the_rows_as_they_were_changed_while_it_was_read', async () => {

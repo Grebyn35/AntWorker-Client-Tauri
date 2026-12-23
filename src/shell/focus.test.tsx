@@ -79,6 +79,16 @@ test('shell_101_the_first_row_that_the_page_added_is_the_first_that_the_list_sho
   expect(focused()).toBe('acme labs');
 });
 
+test('shell_101_a_row_that_the_area_makes_anew_as_the_page_comes_isnt_one_that_the_page_added', async () => {
+  await namesWithNextPage([ACME], workspacesRead(SIDE_PROJECT));
+  settleNames((rows) => rows.map((row) => ({ ...row })));
+
+  await pressByKey(button('Load more'));
+
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(focused()).toBe('Side Project');
+});
+
 test('shell_101_where_the_last_page_added_no_row_focus_goes_to_the_last_row', async () => {
   await namesWithNextPage([ACME, SIDE_PROJECT, ACME_LABS], workspacesRead());
 

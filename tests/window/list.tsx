@@ -21,7 +21,7 @@ import {
   useList,
   useListFocus,
 } from '../../src/shell';
-import { failuresOfEachKind } from './answers';
+import { failuresOfEachKind, INTERNAL_ERROR } from './answers';
 import { draw } from './draw';
 import { moveClock, personWithTimers } from './page';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
@@ -252,6 +252,23 @@ export function namesInDialog(...replies: Reply[]): StandInShell {
     </div>,
     replies,
   );
+}
+
+/** Draws the list of the names whose first read waits, as {@link namesDrawn} does, and waits until that read is sent. */
+export async function namesFirstReadUnderWay(): Promise<StandInShell> {
+  const shell = namesDrawn({ kind: 'waits' });
+  await waitFor(() => expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]));
+  return shell;
+}
+
+/**
+ * Draws the list of the names, as {@link namesDrawn} does, whose first read is refused with
+ * {@link INTERNAL_ERROR}, and whose reads after it give `replies`, in turn, once the note shows.
+ */
+export async function namesFailed(...replies: Reply[]): Promise<StandInShell> {
+  const shell = namesDrawn(INTERNAL_ERROR, ...replies);
+  await screen.findByText("Couldn't load the names");
+  return shell;
 }
 
 /**

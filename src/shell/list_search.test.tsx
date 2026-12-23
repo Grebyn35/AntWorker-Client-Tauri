@@ -13,7 +13,9 @@ import {
   filterNames,
   NEXT_PAGE,
   namesDrawn,
+  namesFailed,
   namesField,
+  namesFirstReadUnderWay,
   namesFollow,
   namesOf,
   namesOfTwo,
@@ -107,8 +109,7 @@ test('shell_095_while_a_search_is_read_the_rows_stay_with_searching_as_a_status'
 });
 
 test('shell_095_where_the_note_shows_it_stays_with_searching_while_a_search_is_read', async () => {
-  namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-  await screen.findByText("Couldn't load the names");
+  await namesFailed({ kind: 'waits' });
 
   await searchNames('S');
 
@@ -128,8 +129,7 @@ test('shell_095_searching_goes_once_the_read_of_a_search_ends_with_a_failure', a
 });
 
 test('shell_095_where_try_again_sends_the_read_of_a_changed_search_the_bars_show_in_the_place_of_searching', async () => {
-  namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-  await screen.findByText("Couldn't load the names");
+  await namesFailed({ kind: 'waits' });
   const person = await typeInWhileTheSearchWaits(namesField(), 'S');
   expect(screen.getByText('Searching')).toBeDefined();
 
@@ -202,8 +202,7 @@ test('shell_096_while_that_read_is_under_way_the_list_shows_what_it_showed', asy
 });
 
 test('shell_096_where_the_note_shows_it_stays_while_that_read_is_under_way', async () => {
-  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-  await screen.findByText("Couldn't load the names");
+  const shell = await namesFailed({ kind: 'waits' });
 
   await namesFollow(shell);
 
@@ -321,8 +320,7 @@ test('shell_096_where_that_read_fails_after_a_next_page_failed_couldnt_load_more
 });
 
 test('shell_096_where_that_read_fails_where_no_rows_showed_the_list_shows_the_note', async () => {
-  const shell = namesDrawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await namesFirstReadUnderWay();
 
   await namesFollow(shell);
   await act(async () => shell.answerNewestWaiting(LIST, { kind: 'no_answer' }));
@@ -383,8 +381,7 @@ test('shell_098_while_that_read_is_under_way_the_rows_stay_with_searching', asyn
 });
 
 test('shell_098_where_the_note_shows_it_stays_with_searching_while_a_choice_is_read', async () => {
-  const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-  await screen.findByText("Couldn't load the names");
+  const shell = await namesFailed({ kind: 'waits' });
 
   await filterNames();
 

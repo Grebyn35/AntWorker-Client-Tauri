@@ -1,7 +1,14 @@
-import { afterEach, expect, test } from 'vitest';
+import { waitFor } from '@testing-library/dom';
+import { afterEach, expect, test, vi } from 'vitest';
 import { heldBlobs, isHeld, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred } from '../../tests/window/page';
-import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
+import {
+  AVATAR_PATH,
+  avatarPath,
+  pictureBytes,
+  picturePath,
+  picturesOfPaths,
+} from '../../tests/window/pictures';
 import { shellTakingLines } from '../../tests/window/shell';
 import { drawHeld, pictureOf, Shows, shownBy } from '../../tests/window/shows_picture';
 import { PicturesWithin } from './pictures';
@@ -141,4 +148,59 @@ test('shell_099_bytes_that_come_after_it_went_leave_no_address_held', async () =
   await settled();
 
   expect(heldBlobs()).toEqual([]);
+});
+
+test('shell_099_bytes_that_come_after_it_went_leave_no_address_held_also_where_another_part_shows_the_picture_again', async () => {
+  const shell = shellTakingLines();
+  const [first, again] = [deferred<ArrayBuffer>(), deferred<ArrayBuffer>()];
+  shell.answer('picture', vi.fn(() => again.promise).mockReturnValueOnce(first.promise));
+  const { redraw } = drawHeld(
+    <PicturesWithin key="first">
+      <Shows name="first" path={AVATAR_PATH} />
+    </PicturesWithin>,
+  );
+  await settled();
+  redraw(<p>Nothing</p>);
+  await settled();
+
+  redraw(
+    <PicturesWithin key="second">
+      <Shows name="again" path={AVATAR_PATH} />
+    </PicturesWithin>,
+  );
+  await settled();
+  first.resolve(pictureBytes('first'));
+  await settled();
+  await settled();
+
+  expect(heldBlobs()).toEqual([]);
+  expect(shownBy('again')).toBe('none');
+  again.resolve(pictureBytes('again'));
+  expect(isHeld(await pictureOf('again'))).toBe(true);
+  expect(shell.inputsOf('picture')).toHaveLength(2);
+});
+
+test('shell_099_asks_that_waited_for_their_place_as_it_went_leave_it_to_the_asks_after_them', async () => {
+  const shell = shellTakingLines();
+  const answers: ((bytes: ArrayBuffer) => void)[] = [];
+  shell.answer('picture', () => new Promise((resolve) => answers.push(resolve)));
+  const partsOf = (from: number) =>
+    Array.from({ length: 12 }, (_, at) => from + at).map((number) => (
+      <Shows key={number} name={`part ${number}`} path={avatarPath(number)} />
+    ));
+  const { redraw } = drawHeld(<PicturesWithin key="first">{partsOf(1)}</PicturesWithin>);
+  await settled();
+  expect(shell.inputsOf('picture')).toHaveLength(6);
+
+  redraw(<PicturesWithin key="second">{partsOf(101)}</PicturesWithin>);
+  await settled();
+  for (let answered = 0; answered < 18; answered += 1) {
+    await waitFor(() => expect(answers.length).toBeGreaterThan(answered));
+    answers[answered]?.(pictureBytes(String(answered)));
+  }
+
+  expect(await pictureOf('part 112')).toMatch(/^blob:/);
+  expect(shell.inputsOf('picture').slice(6)).toEqual(
+    Array.from({ length: 12 }, (_, at) => ({ path: avatarPath(101 + at) })),
+  );
 });

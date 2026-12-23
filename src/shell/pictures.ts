@@ -1,7 +1,7 @@
 // The pictures that the screens show, such as a person's avatar: `HeldPictures` holds each once,
 // by the path that an answer gave it, from the bytes that the shell fetched, and keeps each that it
-// drew after the last part that showed it goes, within a bound, until it goes itself (ARCH-13,
-// ADR-0057).
+// drew after the last part that showed it goes, within a bound, until it goes itself, or until the
+// `PicturesWithin` goes whose parts showed it (ARCH-13, ADR-0057, SHELL-099).
 
 import {
   createContext,

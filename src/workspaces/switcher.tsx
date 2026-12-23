@@ -82,7 +82,7 @@ function Tile({ name, picture_url }: { readonly name: string; readonly picture_u
   );
 }
 
-/** The bars that stand in the list's place while its first page is read: three, in the shape of rows (WORKSPACES-006). */
+/** The bars of the list's place (SHELL-092): three, in the shape of rows (WORKSPACES-006). */
 function Bars() {
   return (
     <div className="flex flex-col gap-px">

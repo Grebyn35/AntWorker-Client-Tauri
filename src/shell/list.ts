@@ -43,7 +43,7 @@ export type ReadPage<Item, Asks extends ListAsks> = (
 
 /**
  * What the list's place shows: the bars, from the list's drawing or a press of the note's
- * `Try again` until the read of the first page that was sent last ends, the note of a failure of a
+ * `Try again` until a read of the first page ends whose answer or failure the list takes, the note of a failure of a
  * read of the first page, as {@link afterFailure} says where, or the rows that the reads of the first
  * page and of each next page read, with the `next_cursor` of the last page's answer, what they were
  * asked for with, the number of the read of the first page that they were read from, or, where the
@@ -70,7 +70,11 @@ export interface RowsShown<Item, Asks extends ListAsks> {
   readonly added: Item | null;
 }
 
-/** Where the read of the next page is: none under way, under way, or ended with a failure that `Try again` takes. */
+/**
+ * What the list's foot says of the read of the next page: that none is under way, that one is, also
+ * where its answer or its failure was dropped, until a read of the first page ends that the list
+ * takes, or that one ended with a failure that `Try again` takes.
+ */
 export type ListMore = 'idle' | 'reading' | 'failed';
 
 /** What a list holds of its reads. */
@@ -94,8 +98,8 @@ export interface List<Item, Asks extends ListAsks> extends Held<Item, Asks> {
   readonly waitsUntil: Date | null;
   /**
    * Reads the first page again with `words`, as a change of the search field does, once 300
-   * milliseconds have passed with no further change (UI-13), and drops the answer of each read that
-   * was sent before.
+   * milliseconds have passed with no further change (UI-13), and drops the answer or the failure of
+   * each read that was sent before.
    */
   readonly search: (words: string) => void;
   /**

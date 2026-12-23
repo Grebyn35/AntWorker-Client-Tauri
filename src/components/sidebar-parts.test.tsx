@@ -275,8 +275,21 @@ function linesOnTheRail(): [HTMLElement, HTMLElement] {
   return [waits, offers];
 }
 
+/** Draws `sidebar`, and beside it the icon that its second line is given, which this gives too. */
+function drawBesideItsIcon(sidebar: ReactNode) {
+  const { root } = draw(
+    <>
+      {sidebar}
+      <span data-given={true}>
+        <Icons.ArrowUpCircle />
+      </span>
+    </>,
+  );
+  return { root, given: root.querySelector('[data-given] > svg') };
+}
+
 test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_reader_then_its_words_and_its_control', async () => {
-  const { root } = draw(sidebarWithLines());
+  const { root, given } = drawBesideItsIcon(sidebarWithLines());
 
   const waits = screen.getByText('Reconnecting').parentElement as HTMLElement;
   const offers = screen.getByText('Update ready').parentElement as HTMLElement;
@@ -286,7 +299,7 @@ test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_r
   const [icon, words, control] = Array.from(offers.children);
   expect(offers.children).toHaveLength(3);
   expect(icon?.getAttribute('aria-hidden')).toBe('true');
-  expect(icon?.querySelector('svg')).not.toBeNull();
+  expect(icon?.querySelector('svg')?.isEqualNode(given)).toBe(true);
   expect(within(offers).queryByRole('status', { hidden: true })).toBeNull();
   expect(words?.textContent).toBe('Update ready');
   expect(control).toBe(within(offers).getByRole('button', { name: 'Restart' }));
@@ -294,14 +307,14 @@ test('components_034_a_line_holds_its_spinner_or_its_icon_hidden_from_a_screen_r
 });
 
 test('components_034_on_the_rail_a_line_holds_its_spinner_or_its_icon_alone', async () => {
-  const { root } = draw(sidebarWithLines({ defaultCollapsed: true }));
+  const { root, given } = drawBesideItsIcon(sidebarWithLines({ defaultCollapsed: true }));
 
   const [waits, offers] = linesOnTheRail();
   expect(waits.children).toHaveLength(1);
   expect(within(waits).getByRole('status', { hidden: true })).toBeDefined();
   expect(waits.textContent).toBe('');
   expect(offers.children).toHaveLength(1);
-  expect(offers.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+  expect(offers.querySelector('[aria-hidden="true"] > svg')?.isEqualNode(given)).toBe(true);
   expect(offers.textContent).toBe('');
   expect(within(offers).queryByRole('button')).toBeNull();
   await expectAccessible(root);

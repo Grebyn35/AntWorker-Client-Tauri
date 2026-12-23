@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { conforms, copy, type Json, ofTheCopy } from '../../tests/window/contract';
+import { settled } from '../../tests/window/draw';
 import { checkFormat, pattern } from '../../tests/window/formats';
 import { SECOND } from '../../tests/window/list';
 import { AVATAR_PATH, pictureBytes, WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
@@ -295,7 +296,7 @@ async function pictureChecked(path: string, answer: () => unknown): Promise<stri
   const shell = new StandInShell();
   shell.answer('picture', answer);
   await Promise.allSettled([picture(path)]);
-  await new Promise((turned) => setTimeout(turned));
+  await settled();
   return thrownOnRemoval();
 }
 

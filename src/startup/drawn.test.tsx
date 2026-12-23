@@ -15,17 +15,10 @@ afterEach(undrawAndRemoveStandInShell);
 /** The line `window.drawn`, as the window sends it. */
 const DRAWN = { line: { level: 'info', event: 'window.drawn', values: {} } };
 
-/** Waits until a timer that was set before this call has run. */
-function aTurn(): Promise<void> {
-  return act(async () => {
-    await new Promise((resolve) => setTimeout(resolve));
-  });
-}
-
 test('startup_033_once_the_reads_have_ended_and_what_shows_then_is_drawn_the_log_says_so', async () => {
   const { shell } = started([{ kind: 'waits' }]);
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
-  await aTurn();
+  await settled();
   expect(shell.inputsOf('log')).toEqual([]);
 
   await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
@@ -41,7 +34,7 @@ test('startup_033_the_panel_that_the_server_cant_be_reached_has_it_said_once_and
 
   await pressByKey(again);
   await screen.findByText('Email is on');
-  await aTurn();
+  await settled();
 
   expect(shell.inputsOf('log')).toEqual([DRAWN]);
 });
@@ -61,7 +54,7 @@ test('startup_033_where_what_shows_then_throws_the_log_doesnt_say_so', async () 
 
     await screen.findByRole('heading', { name: 'Something went wrong' });
     await settled();
-    await aTurn();
+    await settled();
 
     expect(shell.inputsOf('log')).not.toContainEqual(DRAWN);
     undrawAndRemoveStandInShell();

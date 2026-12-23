@@ -1,5 +1,5 @@
-// The table of the members, a row for each, and the still bars that stand in its place while the
-// first page is read (`App-01-Members.dc.html`, `App-02-Members-states.dc.html`, MEMBERS-002,
+// The table of the members, a row for each, and the still bars of its place (SHELL-092,
+// `App-01-Members.dc.html`, `App-02-Members-states.dc.html`, MEMBERS-002,
 // MEMBERS-004).
 
 import { type ReactNode, useState } from 'react';
@@ -158,8 +158,7 @@ function Bar({ width }: { readonly width: string }) {
 }
 
 /**
- * The bars that stand in the table's place while the first page is read: three rows, in the shape of
- * members', of which a screen reader hears `Loading` (MEMBERS-004).
+ * The bars of the table's place (SHELL-092): three rows, in the shape of members', of which a screen reader hears `Loading` (MEMBERS-004).
  */
 export function Bars() {
   return (

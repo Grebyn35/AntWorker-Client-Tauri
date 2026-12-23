@@ -11,7 +11,9 @@ import {
   filterNames,
   NEXT_PAGE,
   namesDrawn,
+  namesFailed,
   namesField,
+  namesFirstReadUnderWay,
   namesFollow,
   namesOfTwo,
   namesSearchUnderWay,
@@ -239,8 +241,7 @@ test('shell_095_a_next_page_read_before_a_frames_read_that_failed_is_dropped_and
 
 test('shell_095_a_change_of_the_search_while_the_bars_of_the_first_read_stand_has_searching_beside_them_and_drops_that_read', async () => {
   for (const answer of [workspacesRead(ACME), INTERNAL_ERROR]) {
-    const shell = namesDrawn({ kind: 'waits' });
-    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+    const shell = await namesFirstReadUnderWay();
     await typeInWhileTheSearchWaits(namesField(), 'S');
     expect(screen.getByText('Bars')).toBeDefined();
     expect(screen.getByText('Searching')).toBeDefined();
@@ -259,8 +260,7 @@ test('shell_095_a_change_of_the_search_while_the_bars_of_the_first_read_stand_ha
 });
 
 test('shell_098_a_choice_of_a_filter_while_the_bars_of_the_first_read_stand_has_searching_beside_them_and_drops_that_read', async () => {
-  const shell = namesDrawn({ kind: 'waits' });
-  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+  const shell = await namesFirstReadUnderWay();
 
   await filterNames();
 
@@ -309,8 +309,7 @@ test('shell_095_a_next_page_that_is_asked_for_during_the_wait_after_a_change_of_
 test('shell_095_a_read_of_a_frame_or_of_a_search_that_a_press_of_try_again_follows_is_dropped', async () => {
   for (const older of [namesFollow, () => searchNames('S')]) {
     for (const answer of [workspacesRead(SIDE_PROJECT), { kind: 'no_answer' } as const]) {
-      const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
-      await screen.findByText("Couldn't load the names");
+      const shell = await namesFailed({ kind: 'waits' });
       await older(shell);
       await userEvent.click(button('Try again'));
       expect(shell.requestsOf(LIST)).toHaveLength(3);
