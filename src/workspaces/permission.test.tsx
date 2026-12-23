@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { answeredOf, DENIED, GONE, refusedOf } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead } from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
@@ -124,7 +124,7 @@ test('workspaces_014_a_refusal_of_a_permission_of_the_areas_own_read_is_its_fail
   const ended = await act(() => members());
 
   expect(ended).toEqual(REFUSED);
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf(BY_ID)).toHaveLength(2);
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   expect(screen.getByText('role: owner; may: workspace.read members.read')).toBeDefined();

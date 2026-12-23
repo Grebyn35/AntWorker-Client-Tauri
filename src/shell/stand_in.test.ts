@@ -10,6 +10,7 @@ import {
   LIST,
   MEMBERS,
   MIA,
+  membersRead,
   NORTHWIND,
   SIDE_PROJECT,
   workspacesPage,
@@ -432,11 +433,7 @@ test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refuse
     shell.replies(MEMBERS, { kind: 'waits' });
     const read = send({ operation: MEMBERS, path: { workspace_id: ACME.id }, query });
     await shell.sentTimes('send', 1);
-    shell.answerWaiting(MEMBERS, {
-      kind: 'success',
-      status: 200,
-      body: { items: [MIA], next_cursor: null },
-    });
+    shell.answerWaiting(MEMBERS, membersRead(MIA));
     await read;
     return thrownOnRemoval();
   };

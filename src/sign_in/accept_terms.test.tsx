@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectDisabled,
@@ -65,7 +65,7 @@ test('sign_in_048_the_line_names_the_version_that_the_read_answers', async () =>
 
 test('sign_in_048_terms_that_the_account_accepted_have_the_window_read_the_session_again_and_others_dont', async () => {
   const unaccepted = await termsLineShown([termsRead()], [owingTheTerms, signedIn]);
-  await act(async () => undefined);
+  await settled();
   expect(unaccepted.shell.inputsOf('session')).toHaveLength(1);
   undrawAndRemoveStandInShell();
 
@@ -128,7 +128,7 @@ test('sign_in_053_while_the_read_of_try_again_is_under_way_its_bars_show_in_the_
 
 test('sign_in_054_a_read_of_another_version_than_the_capabilities_has_them_read_again_and_the_same_doesnt', async () => {
   const same = await termsLineShown();
-  await act(async () => undefined);
+  await settled();
   expect(same.shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
   undrawAndRemoveStandInShell();
 
@@ -152,7 +152,7 @@ test('sign_in_055_a_frame_terms_accepted_while_the_screen_doesnt_show_reads_noth
   const { shell } = await signedInShown();
 
   await act(() => shell.frame(termsAccepted()));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.inputsOf('session')).toHaveLength(1);
 });

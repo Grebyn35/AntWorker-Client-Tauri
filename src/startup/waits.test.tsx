@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { pressByKey } from '../../tests/window/page';
+import { dialogOver, pressByKey } from '../../tests/window/page';
 import { shellTakingLines } from '../../tests/window/shell';
 import { read, signedIn, startedOn } from '../../tests/window/start';
 import { drawInStart } from '../../tests/window/window_frame_reads';
@@ -109,10 +109,7 @@ test('startup_003_where_a_dialog_holds_focus_as_the_panel_shows_again_its_try_ag
   drawInStart(shellTakingLines(), <Waiting />);
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
   stand('read', 'reading');
-  const dialog = document.body.appendChild(document.createElement('div'));
-  dialog.setAttribute('role', 'dialog');
-  dialog.tabIndex = -1;
-  act(() => dialog.focus());
+  const dialog = dialogOver();
   stand('read', 'failed');
   expect(document.activeElement).toBe(dialog);
 

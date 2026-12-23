@@ -8,7 +8,7 @@ import type { List, ListAsks, ListMore } from './list';
 import { WaitLine } from './wait';
 import { say } from './words';
 
-/** What the foot of a list takes: the list, and what the list holds of the focus of its buttons that go (`useListFocus`). */
+/** What the foot of a list takes: the list, and what the list holds of the focus of the foot's button (the foot's of `useListFocus`). */
 export interface ListFootProps<Item, Asks extends ListAsks> {
   readonly list: List<Item, Asks>;
   readonly focus: LostFocus;

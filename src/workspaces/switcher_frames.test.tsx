@@ -95,7 +95,7 @@ test('workspaces_019_stream_closed_of_another_reason_and_a_replay_that_wasnt_cut
     await act(() => shell.frame(streamClosed(reason)));
   }
   await act(() => shell.frame(opened(false)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(LIST)).toHaveLength(1);
 });

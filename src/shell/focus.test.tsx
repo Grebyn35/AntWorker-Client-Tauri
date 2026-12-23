@@ -20,7 +20,7 @@ import {
   settleNames,
   THIRD,
 } from '../../tests/window/list';
-import { expectWaiting, moveClock, personWithClock, pressByKey } from '../../tests/window/page';
+import { dialogOver, expectWaiting, moveClock, personWithClock, pressByKey } from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
 import {
   ACME,
@@ -394,10 +394,7 @@ test('shell_103_focus_that_another_element_took_meanwhile_stays_there', async ()
 test('shell_103_where_the_field_shows_while_a_dialog_holds_focus_that_it_then_gives_to_its_control_the_field_takes_none_later', async () => {
   const shell = namesWhoseFieldWaits(INTERNAL_ERROR, { kind: 'waits' });
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
-  const over = document.body.appendChild(document.createElement('div'));
-  over.setAttribute('role', 'dialog');
-  over.tabIndex = -1;
-  act(() => over.focus());
+  const over = dialogOver();
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
   await namesShown(1);
   expect(document.activeElement).toBe(over);

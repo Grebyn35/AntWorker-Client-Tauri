@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
   codesShownInTheWindow,
@@ -78,7 +79,7 @@ test(
 
       await startTheWindow();
       await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-      await act(async () => undefined);
+      await settled();
 
       expect(screen.queryByRole('button', { name: accountMenuOf() })).toBeNull();
       expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
@@ -236,7 +237,7 @@ test(
 
       await startTheWindow();
       await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-      await act(async () => undefined);
+      await settled();
 
       expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull();
       if (heading !== null) {
@@ -266,7 +267,7 @@ async function expectShownOnceTheCodesMovedOn(
 
   await act(() => shell.frame(opened(true)));
   await shell.sentTimes('session', 2);
-  await act(async () => undefined);
+  await settled();
 
   expect(screen.getByRole('heading', { name: SAVE })).toBeDefined();
   expect(shown()).toBeNull();

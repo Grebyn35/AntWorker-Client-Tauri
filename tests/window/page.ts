@@ -2,7 +2,7 @@
 // check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
 // reads that an element stands right under another, or that elements come in an order, walks the
 // page by its keys, presses a control that works or waits and reads that it took no press, reads
-// that a button works, that a control is disabled, or that it waits, gives a control keyboard focus, waits until focus
+// that a button works, that a control is disabled, or that it waits, puts a dialog over the page, gives a control keyboard focus, waits until focus
 // comes back to a control as the popover that it opened closes, reads the theme that the page
 // shows, finds the tooltip and the toast that show, closes a toast and reads it gone, finds the
 // input of six code boxes, the person whose clock the test moves (TEST-05), and a promise that the
@@ -302,6 +302,18 @@ export function expectWaiting(control: HTMLElement, waiting: boolean): void {
   expect(control.hasAttribute('disabled')).toBe(false);
   expect(control.tabIndex).toBe(0);
   expect(within(control).queryByRole('status', { hidden: true })).toBeNull();
+}
+
+/**
+ * Puts a dialog over the page, as another part of the window opens one, whose going draws nothing of
+ * what the test drew, gives it focus, and gives it, which the test takes away.
+ */
+export function dialogOver(): HTMLElement {
+  const dialog = document.body.appendChild(document.createElement('div'));
+  dialog.setAttribute('role', 'dialog');
+  dialog.tabIndex = -1;
+  act(() => dialog.focus());
+  return dialog;
 }
 
 /**

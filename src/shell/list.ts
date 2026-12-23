@@ -42,13 +42,13 @@ export type ReadPage<Item, Asks extends ListAsks> = (
 ) => Promise<ListPage<Item>>;
 
 /**
- * What the list's place shows: the bars, while the read of the first page that the list's drawing or
- * the note's `Try again` sent is under way, the note of a failure of a read of the first page, as
- * {@link afterFailure} says where, or the rows that the reads of the first page and of each next
- * page read, with the `next_cursor` of the last page's answer, what they were asked for with, the
- * number of the read of the first page that they were read from, or, where
- * the read of {@link List.follow} failed and they stayed, the number of that read, and the first
- * row that the last next page added.
+ * What the list's place shows: the bars, from the list's drawing or a press of the note's
+ * `Try again` until the read of the first page that was sent last ends, the note of a failure of a
+ * read of the first page, as {@link afterFailure} says where, or the rows that the reads of the first
+ * page and of each next page read, with the `next_cursor` of the last page's answer, what they were
+ * asked for with, the number of the read of the first page that they were read from, or, where the
+ * read of {@link List.follow} failed and they stayed, the number of that read, and the row that the
+ * last next page added, as {@link RowsShown.added} says which.
  */
 export type ListShown<Item, Asks extends ListAsks> =
   | { readonly kind: 'bars' }
@@ -85,7 +85,7 @@ interface Held<Item, Asks extends ListAsks> {
   readonly more: ListMore;
 }
 
-/** What a list holds as it is first drawn: the bars, until its first read ends. */
+/** What a list holds as it is first drawn: the bars. */
 const AT_FIRST = { shown: { kind: 'bars' }, searching: false, more: 'idle' } as const;
 
 /** What a list holds, and what reads it. */
@@ -159,7 +159,8 @@ function firstRows<Item, Asks extends ListAsks>(
 
 /**
  * The rows of `shown` once the next page, `page`, came under them, as the page's `settle` leaves
- * them, with the first that `shown` held no row of, by the ID that `idOf` gives of each.
+ * them, with the first that `shown` held no row of, by the ID that `idOf` gives of each, or the last
+ * where it held each.
  */
 function nextRows<Item, Asks extends ListAsks>(
   shown: RowsShown<Item, Asks>,

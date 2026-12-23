@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
@@ -122,7 +122,7 @@ test('workspaces_015_a_read_again_refused_with_another_code_or_another_status_re
   for (const refusal of refusals) {
     const shell = await acmeReadAgain(refusal);
 
-    await act(async () => undefined);
+    await settled();
 
     expect(shell.requestsOf(LIST)).toHaveLength(1);
     expect(screen.getByText('open: Acme')).toBeDefined();
@@ -250,7 +250,7 @@ test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_onc
 
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(3));
-  await act(async () => undefined);
+  await settled();
   expect(screen.getByText('You no longer have access to Acme.')).toBeDefined();
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
 

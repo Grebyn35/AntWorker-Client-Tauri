@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
   changeTheSearch,
@@ -230,7 +230,7 @@ test('shell_096_where_that_read_fails_of_any_kind_the_rows_that_showed_stay', as
   for (const failure of FAILURES) {
     shell.replies(LIST, failure);
     await namesFollow(shell);
-    await act(async () => undefined);
+    await settled();
 
     expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
     expect(screen.queryByText("Couldn't load the names")).toBeNull();
@@ -295,7 +295,7 @@ test('shell_094_load_more_waits_on_with_its_line_while_the_first_page_is_read_ag
 test('shell_096_where_that_read_fails_load_more_pressed_after_it_adds_the_next_pages_rows', async () => {
   const shell = await namesWithNextPage([ACME], { kind: 'no_answer' }, workspacesRead(SIDE_PROJECT));
   await namesFollow(shell);
-  await act(async () => undefined);
+  await settled();
 
   await userEvent.click(button('Load more'));
 
@@ -310,7 +310,7 @@ test('shell_096_where_that_read_fails_after_a_next_page_failed_couldnt_load_more
   expect(await screen.findByText("Couldn't load more.")).toBeDefined();
 
   await namesFollow(shell);
-  await act(async () => undefined);
+  await settled();
 
   expect(screen.getByText("Couldn't load more.")).toBeDefined();
   expect(await namesShown(1)).toEqual(['Acme']);

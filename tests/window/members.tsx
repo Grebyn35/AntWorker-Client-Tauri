@@ -18,10 +18,10 @@ import type { Reply, SessionReply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
 import { giveSystemTheme } from './system';
 import { shellKeeping } from './workspace_again';
-import { ACME, MEMBERS, MIA, workspacesRead } from './workspaces';
+import { ACME, MEMBERS, MIA, membersPage, membersRead, workspacesRead } from './workspaces';
 
 export { SECOND } from './list';
-export { MEMBERS, MIA } from './workspaces';
+export { MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
 /** Olivia Owner, the session's user, who owns Acme, as the copy of the contract documents a member. */
 export const OLIVIA: Member = {
@@ -40,19 +40,6 @@ export const ADAM: Member = {
   role: 'admin',
   joined_at: '2026-04-02T10:00:00Z',
 };
-
-/** A reply of the stand-in that is a success. */
-type Success = Extract<Reply, { kind: 'success' }>;
-
-/** The answer of 200 to a read of the members with `items`, and `nextCursor`, its `next_cursor`. */
-export function membersPage(nextCursor: string | null, ...items: Member[]): Success {
-  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
-}
-
-/** The answer of 200 to a read of the members with `items`, on its last page. */
-export function membersRead(...items: Member[]): Success {
-  return membersPage(null, ...items);
-}
 
 /** The read of a page of the members of the workspace `workspace`, Acme where none is given, with `asked` in its query. */
 export function membersAsked(
@@ -222,7 +209,10 @@ export const ZOE: Member = {
 };
 
 /** The answer of 200 to a read of `member`, with `changed` in its place. */
-export function memberRead(member: Member, changed: Partial<Member> = {}): Success {
+export function memberRead(
+  member: Member,
+  changed: Partial<Member> = {},
+): Extract<Reply, { kind: 'success' }> {
   return { kind: 'success', status: 200, body: { ...member, ...changed } };
 }
 
@@ -271,6 +261,7 @@ export function transferredTo(owner: Member, before: Member, workspace: string =
 export async function sends(shell: StandInShell, ...frames: Frame[]): Promise<void> {
   for (const frame of frames) {
     await act(() => shell.frame(frame));
+    // Not `settled`, whose timer waits for the clock that a test of the live rows moves.
     await act(async () => undefined);
   }
 }

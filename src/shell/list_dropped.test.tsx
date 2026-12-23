@@ -9,6 +9,7 @@ import {
   FAILURES,
   FIRST_PAGE,
   filterNames,
+  NEXT_PAGE,
   namesDrawn,
   namesField,
   namesFollow,
@@ -18,14 +19,16 @@ import {
   namesWithNextPage,
   SECOND,
   searchNames,
+  searchOf,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import { expectWorking } from '../../tests/window/page';
+import { expectWorking, moveClock } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
   LIST,
+  NORTHWIND,
   SIDE_PROJECT,
   workspacesPage,
   workspacesRead,
@@ -232,4 +235,93 @@ test('shell_095_a_next_page_read_before_a_frames_read_that_failed_is_dropped_and
   shell.replies(LIST, workspacesRead(SIDE_PROJECT));
   await userEvent.click(button('Load more'));
   expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+});
+
+test('shell_095_a_change_of_the_search_while_the_bars_of_the_first_read_stand_has_searching_beside_them_and_drops_that_read', async () => {
+  for (const answer of [workspacesRead(ACME), INTERNAL_ERROR]) {
+    const shell = namesDrawn({ kind: 'waits' });
+    await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+    await typeInWhileTheSearchWaits(namesField(), 'S');
+    expect(screen.getByText('Bars')).toBeDefined();
+    expect(screen.getByText('Searching')).toBeDefined();
+
+    await act(async () => shell.answerWaiting(LIST, answer));
+
+    expect(screen.getByText('Bars')).toBeDefined();
+    moveClock(200);
+    vi.useRealTimers();
+    await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+    expect(await namesShown(1)).toEqual(['Side Project']);
+    expect(screen.queryByText('Searching')).toBeNull();
+    expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
+    undrawAndRemoveStandInShell();
+  }
+});
+
+test('shell_098_a_choice_of_a_filter_while_the_bars_of_the_first_read_stand_has_searching_beside_them_and_drops_that_read', async () => {
+  const shell = namesDrawn({ kind: 'waits' });
+  await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(1));
+
+  await filterNames();
+
+  expect(screen.getByText('Bars')).toBeDefined();
+  expect(screen.getByText('Searching')).toBeDefined();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  expect(screen.getByText('Bars')).toBeDefined();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));
+  expect(await namesShown(1)).toEqual(['Side Project']);
+  expect(screen.queryByText('Searching')).toBeNull();
+});
+
+/** Answers the newest waiting read of the list on `shell` with `next`, and fails unless the list of Acme shows nothing of it. */
+async function expectNextPageDropped(
+  shell: StandInShell,
+  next: Parameters<StandInShell['answerNewestWaiting']>[1],
+): Promise<void> {
+  await act(async () => shell.answerNewestWaiting(LIST, next));
+
+  expect(await namesShown(1)).toEqual(['Acme']);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/Too many tries/)).toBeNull();
+}
+
+test('shell_095_a_next_page_that_is_asked_for_during_the_wait_after_a_change_of_the_search_or_while_a_later_first_page_is_read_is_dropped', async () => {
+  for (const next of [workspacesRead(ACME_LABS), INTERNAL_ERROR, TOO_MANY]) {
+    const searched = await namesWithNextPage([ACME], { kind: 'waits' });
+    const person = await typeInWhileTheSearchWaits(namesField(), 'S');
+    await person.click(button('Load more'));
+    expect(searched.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
+    await expectNextPageDropped(searched, next);
+    vi.useRealTimers();
+    undrawAndRemoveStandInShell();
+
+    for (const later of LATER) {
+      const shell = await namesWithNextPage([ACME], { kind: 'waits' });
+      await later(shell);
+      await userEvent.click(button('Load more'));
+      expect(shell.requestsOf(LIST).at(-1)).toEqual(NEXT_PAGE);
+      await expectNextPageDropped(shell, next);
+      undrawAndRemoveStandInShell();
+    }
+  }
+});
+
+test('shell_095_a_read_of_a_frame_or_of_a_search_that_a_press_of_try_again_follows_is_dropped', async () => {
+  for (const older of [namesFollow, () => searchNames('S')]) {
+    for (const answer of [workspacesRead(SIDE_PROJECT), { kind: 'no_answer' } as const]) {
+      const shell = namesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+      await screen.findByText("Couldn't load the names");
+      await older(shell);
+      await userEvent.click(button('Try again'));
+      expect(shell.requestsOf(LIST)).toHaveLength(3);
+
+      await act(async () => shell.answerWaiting(LIST, answer));
+
+      expect(screen.getByText('Bars')).toBeDefined();
+      expect(screen.queryByText("Couldn't load the names")).toBeNull();
+      await act(async () => shell.answerWaiting(LIST, workspacesRead({ ...NORTHWIND, name: 'Northwinds' })));
+      expect(await namesShown(1)).toEqual(['Northwinds']);
+      undrawAndRemoveStandInShell();
+    }
+  }
 });

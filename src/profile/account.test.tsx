@@ -138,7 +138,7 @@ test('profile_002_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_nothi
   const shell = await accountHeld(accountRead);
 
   await act(() => shell.frame(opened(false)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
 });
@@ -147,7 +147,7 @@ test('profile_002_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_t
   for (const failure of failuresOfEachKind('request.email_unverified')) {
     await readAgainSent(failure);
 
-    await act(async () => undefined);
+    await settled();
 
     expect(screen.getByText('read')).toBeDefined();
     expect(screen.getByText(`${THE_ACCOUNT.name} ${THE_ACCOUNT.email}`)).toBeDefined();
@@ -161,7 +161,7 @@ test('profile_002_a_frame_while_the_area_holds_no_account_reads_nothing', async 
 
   await act(() => shell.frame(userUpdated));
   await act(() => shell.frame(opened(true)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
 });
@@ -171,7 +171,7 @@ test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again
 
   await act(() => shell.frame(userUpdated));
   await act(() => shell.frame(opened(true)));
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
@@ -182,7 +182,7 @@ test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3));
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountReadWith({ name: 'Olivia Jones' })));
   expect(await screen.findByText(`Olivia Jones ${THE_ACCOUNT.email}`)).toBeDefined();
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(3);
 });
 
@@ -192,7 +192,7 @@ test('profile_003_a_frame_during_a_first_read_that_fails_reads_nothing_once_it_h
   await act(() => shell.frame(userUpdated));
   await act(async () => shell.answerWaiting('GET /v1/users/me', { kind: 'no_answer' }));
   await screen.findByText('failed');
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
 });

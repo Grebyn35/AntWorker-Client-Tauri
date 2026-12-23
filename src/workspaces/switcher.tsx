@@ -97,8 +97,8 @@ function Bars() {
 }
 
 /**
- * What the rows of the switcher take: those that show, and the one that a page of the list added,
- * where one did, with its ref.
+ * What the rows of the switcher take: those that show, and the one that the list says a page added,
+ * where one came, with its ref.
  */
 interface RowsProps extends SwitcherProps {
   readonly rows: readonly WorkspaceItem[];

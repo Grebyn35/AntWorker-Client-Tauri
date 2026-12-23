@@ -82,7 +82,7 @@ test('workspaces_012_a_frame_that_names_another_workspace_reads_nothing', async 
 
   await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
   await act(() => shell.frame(workspaceTransferred(SIDE_PROJECT.id)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
 });
@@ -100,7 +100,7 @@ test('workspaces_012_a_frame_stream_opened_whose_replay_wasnt_cut_short_reads_no
   const shell = await acmeOpen(workspaceRead(ACME));
 
   await act(() => shell.frame(opened(false)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
 });
@@ -111,7 +111,7 @@ test('workspaces_012_a_frame_that_names_a_workspace_while_no_workspace_is_open_r
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(() => shell.frame(workspaceTransferred(ACME.id)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
   expect(shell.requestsOf(LIST)).toHaveLength(1);
@@ -121,7 +121,7 @@ test('workspaces_012_a_read_again_that_ends_with_a_failure_but_a_refusal_of_not_
   for (const failure of FAILURES) {
     await acmeReadAgain(failure);
 
-    await act(async () => undefined);
+    await settled();
 
     expect(screen.getByText('read')).toBeDefined();
     expect(screen.getByText('open: Acme')).toBeDefined();
@@ -145,14 +145,14 @@ test('workspaces_013_frames_that_come_while_a_read_again_is_under_way_make_one_r
 
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await act(() => shell.frame(opened(true)));
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME, { name: 'Acme Corp' })));
 
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME, { name: 'Acme Labs' })));
   expect(await screen.findByText('open: Acme Labs')).toBeDefined();
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf(BY_ID)).toHaveLength(2);
 });
 
@@ -160,7 +160,7 @@ test('workspaces_013_a_frame_that_names_the_workspace_that_opens_while_it_is_rea
   const shell = await firstReadUnderWay(workspaceRead(ACME, { name: 'Acme Corp' }));
 
   await act(() => shell.frame(workspaceUpdated(ACME.id.toUpperCase())));
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf(BY_ID)).toEqual([]);
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME, SIDE_PROJECT)));
 
@@ -217,8 +217,8 @@ test('workspaces_013_a_frame_that_comes_while_a_read_again_that_is_refused_with_
 
   await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(2));
-  await act(async () => undefined);
-  await act(async () => undefined);
+  await settled();
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
 });

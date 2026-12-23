@@ -16,8 +16,6 @@ export interface LostFocus {
   readonly lost: boolean;
   /** Says that `button` goes with the focus that it holds. */
   readonly lose: (button: Element) => void;
-  /** Says that an element of the screen has taken the focus. */
-  readonly found: () => void;
 }
 
 /** Where focus was lost, and where it is meanwhile. */
@@ -76,14 +74,13 @@ export function useLostFocus(give?: () => void): LostFocus {
     [over],
   );
   const lose = useCallback((button: Element) => setHeld({ stood: dialogOf(button), over: null }), []);
-  const found = useCallback(() => setHeld(null), []);
   // A new object for each change of what is held, so that what is drawn of it is drawn again.
-  return useMemo(() => ({ lost: held !== null, lose, found }), [held, lose, found]);
+  return useMemo(() => ({ lost: held !== null, lose }), [held, lose]);
 }
 
 /**
- * Calls `then` once `dialog` has left the page, after the frame in which React Aria gives focus back
- * to what opened it, or never, once what this gives is called.
+ * Calls `then` once `dialog` has left the page, in the frame in which React Aria gives focus back to
+ * what opened it, after it did, or never, once what this gives is called.
  */
 function onceGone(dialog: Element, then: () => void): () => void {
   let frame = 0;
@@ -120,18 +117,14 @@ export function useLosesFocus({ lose }: LostFocus): RefObject<HTMLButtonElement 
 
 /**
  * The ref of a button that is drawn and goes as {@link useLosesFocus} says, and that takes the
- * focus that `focus` lost once it shows again, at the first drawing at which it isn't disabled: a
- * button that waits takes it (COMPONENTS-040). It says so to `focus`, whose screen may be drawn
- * no more than the button, as the start is not where the panel is of what it draws.
+ * focus that `focus` lost once it shows again, at the first drawing at which it isn't disabled and
+ * no other element holds focus: a button that waits takes it (COMPONENTS-040).
  */
 export function useTakesFocusBack(focus: LostFocus): RefObject<HTMLButtonElement | null> {
   const button = useLosesFocus(focus);
   useLayoutEffect(() => {
     if (focus.lost && nowhere()) {
       button.current?.focus();
-      if (!nowhere()) {
-        focus.found();
-      }
     }
   });
   return button;
@@ -149,7 +142,8 @@ export interface ListFocus {
 
 /**
  * What a list holds of the focus of its buttons that go: focus that its foot's button lost goes to
- * the row that a page added, where the list draws one, and otherwise to `field`, the list's search
+ * the first row that a page added, or the last row where it added none, as the list says which
+ * ({@link ListFocus.addedRow}), and where it draws none, to `field`, the list's search
  * field, and focus that its note's `Try again` lost goes to `field`, each once it shows. The two are
  * held apart, since a note that takes the rows' place takes back only what a note lost.
  */

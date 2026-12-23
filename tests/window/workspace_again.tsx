@@ -250,7 +250,7 @@ export async function expectSideProjectReadAgainOnceItOpens(
   before: readonly unknown[],
 ): Promise<void> {
   shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Side Project Ltd' }));
-  await act(async () => undefined);
+  await settled();
   expect(shell.requestsOf(BY_ID)).toEqual(before);
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(SIDE_PROJECT)));

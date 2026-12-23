@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import type { CloseReason, Frame, Profile, Workspace, WorkspaceItem } from '../../src/contract';
 import type { Reply, StandInShell } from './shell';
 import { read, signedIn, startedOn, USER } from './start';
-import { ACME, LIST, MEMBERS, workspacesRead } from './workspaces';
+import { ACME, LIST, MEMBERS, membersRead, workspacesRead } from './workspaces';
 
 export { ACME, ACME_LABS, SIDE_PROJECT, workspacesPage, workspacesRead } from './workspaces';
 
@@ -117,9 +117,5 @@ export function answerTheWindowFramesReads(
 ): void {
   shell.replies('GET /v1/users/me', account);
   shell.replies(LIST, workspaces);
-  shell.replies(MEMBERS, {
-    kind: 'success',
-    status: 200,
-    body: { items: [], next_cursor: null },
-  });
+  shell.replies(MEMBERS, membersRead());
 }

@@ -1,7 +1,7 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
 // `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too,
 // and Northwind, which the person joined last, and the answers of 200 to that operation, whole or a
-// page of it, and the read of a workspace's members, with one of them. This file imports no area's
+// page of it, and the read of a workspace's members, with its answers and one of them. This file imports no area's
 // code, so that support that names a workspace, such as `answers.ts`, reaches none through it.
 
 import type { Member, WorkspaceItem } from '../../src/contract';
@@ -53,7 +53,7 @@ export const NORTHWIND: WorkspaceItem = {
   joined_at: '2026-12-15T10:00:00Z',
 };
 
-/** Mia Member, a member of Acme, who joined last, as the copy of the contract documents an item of {@link MEMBERS}. */
+/** Mia Member, a member of Acme, as the copy of the contract documents an item of {@link MEMBERS}. */
 export const MIA: Member = {
   user_id: '9c8b7a69-5847-4362-9150-4f3e2d1c0b9a',
   name: 'Mia Member',
@@ -62,15 +62,20 @@ export const MIA: Member = {
   joined_at: '2026-05-19T10:00:00Z',
 };
 
-/** The answer of 200 to a read of {@link LIST}, as the stand-in for the shell takes it. */
-interface WorkspacesRead {
+/** The answer of 200 to a read of a page of a list of `Item`, as the stand-in for the shell takes it. */
+interface PageRead<Item> {
   readonly kind: 'success';
   readonly status: 200;
-  readonly body: { readonly items: readonly WorkspaceItem[]; readonly next_cursor: string | null };
+  readonly body: { readonly items: readonly Item[]; readonly next_cursor: string | null };
+}
+
+/** The answer of 200 to a read of a list of `items`, with `nextCursor`, the cursor of the next page, or `null` on the last. */
+function pageRead<Item>(nextCursor: string | null, items: readonly Item[]): PageRead<Item> {
+  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
 }
 
 /** The answer of 200 to `GET /v1/workspaces` with `items`, on its last page. */
-export function workspacesRead(...items: WorkspaceItem[]): WorkspacesRead {
+export function workspacesRead(...items: WorkspaceItem[]): PageRead<WorkspaceItem> {
   return workspacesPage(null, ...items);
 }
 
@@ -78,6 +83,19 @@ export function workspacesRead(...items: WorkspaceItem[]): WorkspacesRead {
  * The answer of 200 to `GET /v1/workspaces` with `items`, and `nextCursor`, its `next_cursor`, the
  * cursor of the next page, or `null` on the last.
  */
-export function workspacesPage(nextCursor: string | null, ...items: WorkspaceItem[]): WorkspacesRead {
-  return { kind: 'success', status: 200, body: { items, next_cursor: nextCursor } };
+export function workspacesPage(
+  nextCursor: string | null,
+  ...items: WorkspaceItem[]
+): PageRead<WorkspaceItem> {
+  return pageRead(nextCursor, items);
+}
+
+/** The answer of 200 to {@link MEMBERS} with `items`, and `nextCursor`, its `next_cursor`. */
+export function membersPage(nextCursor: string | null, ...items: Member[]): PageRead<Member> {
+  return pageRead(nextCursor, items);
+}
+
+/** The answer of 200 to {@link MEMBERS} with `items`, on its last page. */
+export function membersRead(...items: Member[]): PageRead<Member> {
+  return membersPage(null, ...items);
 }

@@ -87,7 +87,7 @@ test('workspaces_017_where_that_read_answers_none_no_workspace_stays_with_nothin
 
   await act(() => shell.frame(ACCESS_CHANGED));
   await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
-  await act(async () => undefined);
+  await settled();
 
   expect(screen.getByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
   expect(screen.queryByText(/no longer have access/)).toBeNull();
@@ -99,7 +99,7 @@ test('workspaces_017_where_that_read_fails_of_any_kind_the_area_keeps_no_workspa
 
     await act(() => shell.frame(ACCESS_CHANGED));
     await waitFor(() => expect(shell.requestsOf(LIST)).toHaveLength(2));
-    await act(async () => undefined);
+    await settled();
 
     expect(screen.getByText('read')).toBeDefined();
     expect(screen.getByRole('heading', { name: "You're not in a workspace" })).toBeDefined();
@@ -215,13 +215,13 @@ test('workspaces_017_stream_closed_of_another_reason_reads_nothing_with_a_worksp
   for (const reason of OTHER_REASONS) {
     const open = await acmeOpen(workspaceRead(ACME));
     await act(() => open.frame(streamClosed(reason)));
-    await act(async () => undefined);
+    await settled();
     expect(open.requestsOf(BY_ID)).toEqual([]);
     undrawAndRemoveStandInShell();
 
     const none = await inNone(workspacesRead(SIDE_PROJECT));
     await act(() => none.frame(streamClosed(reason)));
-    await act(async () => undefined);
+    await settled();
     expect(none.requestsOf(LIST)).toHaveLength(1);
     undrawAndRemoveStandInShell();
   }
@@ -231,7 +231,7 @@ test('workspaces_017_membership_created_while_a_workspace_is_open_reads_nothing'
   const shell = await acmeOpen(workspaceRead(ACME));
 
   await act(() => shell.frame(membershipCreated(SIDE_PROJECT.id)));
-  await act(async () => undefined);
+  await settled();
 
   expect(shell.requestsOf(BY_ID)).toEqual([]);
   expect(shell.requestsOf(LIST)).toHaveLength(1);
