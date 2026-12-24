@@ -5,10 +5,11 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::Reply;
 
+use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
-    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, Started, USER, answer, change_role, create,
-    empty_page, joined, members, overloaded, refusal, refused, refused_undocumented, remove, reset,
-    send_aside, started, started_with_no_api, workspace,
+    ANSWER_WAIT, CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, Started, USER, answer, change_role,
+    create, empty_page, joined, members, overloaded, refusal, refused, refused_undocumented,
+    remove, reset, seconds, send_aside, started, started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
@@ -243,24 +244,41 @@ fn shell_037_without_a_retry_after_the_wait_is_as_far_into_its_span_as_the_numbe
 }
 
 #[test]
-fn shell_037_where_the_30_seconds_end_during_a_wait_the_request_ends_as_the_try_before_it() {
+fn shell_037_each_wait_without_a_retry_after_is_of_a_number_of_its_own() {
     let started = started();
-    started.api.replies(
-        RESET,
-        vec![overloaded().header("Retry-After", "5"), Reply::empty(202)],
-    );
+    started.device.set_random(Some(0));
+    started.api.reply(RESET, overloaded());
     let sent = send_aside(&started, reset());
 
-    assert_eq!(
-        started.device.wait_until_shell_is_in_waits(2),
-        Duration::from_secs(5)
-    );
-    started.device.pass_the_wait();
-    let ended = joined("the request ends", sent);
+    // The generator gives 0 for the first wait, of 500 milliseconds, and its greatest for the
+    // second, of 2 seconds, which would be of 1 second with the first wait's number.
+    started
+        .device
+        .wait_until_shell_waits_for(Duration::from_millis(500));
+    started.device.set_random(Some(u32::MAX));
+    started.device.pass_the_wait_of(Duration::from_millis(500));
+    started.device.pass_the_next_wait_of(seconds(2));
 
-    assert_eq!(
-        ended,
-        refusal(503, "request.overloaded", &json!({ "retry_after": 5 }))
-    );
-    assert_eq!(started.api.requests().len(), 1);
+    joined("the request ends", sent).expect_err("the request is refused");
+}
+
+#[test]
+fn shell_037_where_the_30_seconds_end_during_a_wait_the_request_ends_as_the_try_before_it() {
+    // The wait after the first try, of 4 seconds, and the one after the second, of 5.
+    for (tries, wait) in [(1, 4), (2, 5)] {
+        let started = turned_away_twice("4", "5");
+        let sent = send_aside(&started, reset());
+        for _ in 1..tries {
+            pass_the_wait_before_a_further_try(&started, 0);
+        }
+        started.device.wait_until_shell_waits_for(seconds(wait));
+
+        started.device.pass_the_wait_of(ANSWER_WAIT);
+
+        assert_eq!(
+            joined("the request ends", sent),
+            refusal(503, "request.overloaded", &json!({ "retry_after": wait }))
+        );
+        assert_eq!(started.api.requests().len(), tries);
+    }
 }

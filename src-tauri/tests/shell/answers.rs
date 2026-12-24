@@ -2,20 +2,22 @@
 //! sends a request again, and when a request ends as answered (SHELL-044, SHELL-045).
 
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
-use crate::support::telemetry::wait_for_the_open;
+use crate::support::telemetry::{
+    pass_the_wait_before_a_further_try, wait_before_a_further_try, wait_for_the_open,
+};
 use crate::support::{
     ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, REFRESH_WAIT, SIGN_OUT_OTHERS,
     Started, answered, authorization_of_a_users_request, create, expired, joined, kept,
-    kept_with_no_end, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal,
-    refused_as_expired_once, refused_undocumented, renewed, send_aside, send_until_taken, sent,
-    sent_again, sent_again_after_a_sign_out, signed_in, signed_in_again, signed_in_and_told,
-    signed_in_with, signed_in_with_opens, signed_out, signed_out_others, started, timed,
-    unauthenticated, wait_for, wait_until_kept, workspace,
+    kept_with_no_end, keys, next_wait_is_for_16_seconds, opens, overloaded, plain, refreshed_by,
+    refreshes, refreshing_aside, refusal, refused_as_unauthenticated, refused_undocumented,
+    renewed, seconds, send_until_taken, sent, sent_again, sent_again_after_a_sign_out, signed_in,
+    signed_in_again, signed_in_and_told, signed_in_with, signed_in_with_opens, signed_out,
+    signed_out_others, started, started_and_signed_in, timed, unauthenticated, wait_for,
+    wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -33,8 +35,7 @@ fn expected(sent: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
 
 #[test]
 fn shell_044_an_expired_access_token_that_is_kept_asks_for_startups_refresh() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     let ended = refreshed_by(&started, renewed("A2", "R2"));
 
@@ -51,11 +52,9 @@ fn shell_044_an_expired_access_token_that_is_kept_asks_for_startups_refresh() {
 
 #[test]
 fn shell_044_unauthenticated_with_the_access_token_that_is_kept_asks_for_startups_answer() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
+    let started = started_and_signed_in();
 
-    let ended = started.send(plain(SIGN_OUT_OTHERS));
+    let ended = refused_as_unauthenticated(&started);
 
     assert_eq!(ended, answered("request.unauthenticated"));
     started.wait_for_line("session.ended");
@@ -71,8 +70,7 @@ fn refused_aside(started: &Started, again: Reply) -> JoinHandle<Result<Value, Va
 
 #[test]
 fn shell_044_a_try_that_carried_another_access_token_is_sent_again_with_the_one_kept() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     let ending = refused_aside(&started, Reply::empty(204));
 
     signed_in_again(&started, "A2", "R2");
@@ -95,10 +93,8 @@ fn shell_044_a_try_that_carried_another_access_token_asks_for_no_answer() {
     started.api.reply(REFRESH, Reply::silent());
     signed_in_with(&started, timed(201, "A2", "R2", 16));
     started.device.wait_until_shell_waits_for(REFRESH_WAIT);
-    started.device.pass_the_wait_of(REFRESH_WAIT);
-    let three_quarters = Duration::from_secs(12);
-    started.device.wait_until_shell_waits_for(three_quarters);
-    started.device.pass_the_wait_of(three_quarters);
+    next_wait_is_for_16_seconds(&started);
+    started.device.pass_the_wait_of(seconds(12));
     assert_eq!(started.api.wait_for_requests(4).len(), 4);
 
     started.api.release();
@@ -107,6 +103,26 @@ fn shell_044_a_try_that_carried_another_access_token_asks_for_no_answer() {
     assert_eq!(
         sent(&started).last(),
         expected(&[(OTHERS_PATH, Some("A2"))]).last()
+    );
+}
+
+#[test]
+fn shell_044_the_access_token_that_the_last_try_carried_is_read_against_the_one_kept() {
+    let started = started_and_signed_in();
+    started.api.reply(REFRESH, renewed("A3", "R3"));
+    let replies = vec![overloaded(), expired(), Reply::empty(204)];
+    let ending = send_until_taken(&started, plain(SIGN_OUT_OTHERS), replies);
+    // The first try, which was turned away, carried A1, and the last carries A2.
+    wait_before_a_further_try(&started);
+    signed_in(&started, "A2", "R2");
+
+    pass_the_wait_before_a_further_try(&started, 0);
+
+    assert_eq!(joined("the request ends", ending), signed_out_others());
+    assert_eq!(refreshes(&started), [json!({ "refresh_token": "R2" })]);
+    assert_eq!(
+        sent(&started).last(),
+        expected(&[(OTHERS_PATH, Some("A3"))]).last()
     );
 }
 
@@ -150,9 +166,8 @@ fn shell_044_a_try_whose_access_token_is_no_longer_kept_ends_as_answered() {
 #[test]
 fn shell_044_a_try_that_carried_none_while_none_is_kept_ends_as_the_refusal() {
     let started = started();
-    started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
 
-    let ended = started.send(plain(SIGN_OUT_OTHERS));
+    let ended = refused_as_unauthenticated(&started);
 
     assert_eq!(ended, refusal(401, "request.unauthenticated", &json!({})));
     assert_eq!(started.api.requests().len(), 1);
@@ -160,8 +175,7 @@ fn shell_044_a_try_that_carried_none_while_none_is_kept_ends_as_the_refusal() {
 
 #[test]
 fn shell_044_a_code_that_the_copy_doesnt_document_for_the_status_asks_for_no_answer() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     started.api.reply(
         SIGN_OUT_OTHERS,
         refused_undocumented(403, "request.access_token_expired"),
@@ -231,15 +245,10 @@ fn shell_045_the_request_sent_again_has_its_own_tries_and_the_key_of_the_first()
 
 #[test]
 fn shell_045_the_request_sent_again_has_its_own_30_seconds() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    let refresh = renewed("A2", "R2").held();
-    refused_as_expired_once(&started, SIGN_OUT_OTHERS, refresh, Reply::silent());
+    let started = started_and_signed_in();
     // The stream's open, whose 30 seconds begin before it reaches the API.
     opens(&started, 1);
-    let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    // The sign-in, the refused request, and the refresh, which the stand-in holds.
-    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    let ending = refreshing_aside(&started, renewed("A2", "R2"), Reply::silent());
     let begun = started.device.waits_begun(ANSWER_WAIT);
 
     started.api.release();
@@ -262,8 +271,7 @@ fn shell_045_the_request_sent_again_has_its_own_30_seconds() {
 
 #[test]
 fn shell_045_a_request_sent_again_that_is_refused_as_expired_ends_as_that_refusal() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     let ended = sent_again(&started, plain(SIGN_OUT_OTHERS), expired());
 
@@ -277,8 +285,7 @@ fn shell_045_a_request_sent_again_that_is_refused_as_expired_ends_as_that_refusa
 
 #[test]
 fn shell_045_a_request_sent_again_that_is_refused_as_unauthenticated_asks_for_startups_answer() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     let ended = sent_again(&started, plain(SIGN_OUT_OTHERS), unauthenticated());
 
@@ -289,8 +296,7 @@ fn shell_045_a_request_sent_again_that_is_refused_as_unauthenticated_asks_for_st
 
 #[test]
 fn shell_045_a_request_sent_again_whose_access_token_is_no_longer_kept_ends_as_answered() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     let ended = sent_again_after_a_sign_out(&started, expired());
 
@@ -302,8 +308,7 @@ fn shell_045_a_request_sent_again_whose_access_token_is_no_longer_kept_ends_as_a
 fn shell_045_a_request_sent_again_that_is_refused_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
  {
     for code in ["request.access_token_expired", "request.unauthenticated"] {
-        let started = started();
-        signed_in(&started, "A1", "R1");
+        let started = started_and_signed_in();
 
         let ended = sent_again_after_a_sign_out(&started, refused_undocumented(403, code));
 
@@ -325,8 +330,7 @@ fn shell_045_a_request_sent_again_that_is_refused_as_unauthenticated_with_a_stat
 
 #[test]
 fn shell_045_a_request_is_sent_again_once_at_most() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     let ending = refused_aside(&started, unauthenticated().held());
     // The first try carried A1, which a sign-in replaces, and the request sent again carries A2,
     // which a second sign-in replaces before its refusal comes.

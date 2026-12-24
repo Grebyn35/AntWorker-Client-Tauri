@@ -44,8 +44,7 @@ fn carries_none(request: &Received) -> bool {
 
 #[test]
 fn shell_056_each_try_that_begins_while_the_shell_may_send_carries_the_traceparent_of_its_span() {
-    let started = sending();
-    session_read_in_two_tries(&started);
+    let started = session_read_in_two_tries();
 
     let spans = spans(&sent(&started, 3)[0]);
 

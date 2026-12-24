@@ -1,14 +1,15 @@
 //! Of the device store, for the shell tests, beside its file, which the stand-in for the device
 //! holds: an app that starts with a store, or with one that the system can't read as a file, what
-//! the command `chosen` answers, the lines that the store's failures give the log, and a store that
-//! the system can't read as a file from a point of a test on.
+//! the command `chosen` answers, the lines that the store's failures give the log, the one of a
+//! store in another form than the shell's among them, and a store that the system can't read as a
+//! file from a point of a test on.
 
 use serde_json::{Value, json};
 
 use super::app::{Start, Started};
 use super::device::TestDevice;
 use super::lines::lines_so_far;
-use super::quiet::{quiet, started_with};
+use super::quiet::{quiet, started, started_with};
 
 /// What the command `chosen` of the app `started` answers.
 ///
@@ -27,6 +28,16 @@ pub fn store_failures(started: &Started) -> Vec<Value> {
     lines_so_far(started, "device_store.failed")
 }
 
+/// Waits until the log of `started` holds a line `device_store.failed`, and fails, naming `held`,
+/// what the store held as the app started, unless the first is of a read at `warn` whose kind says
+/// that the shell found another form than its own in the store.
+pub fn assert_unreadable_store_line(started: &Started, held: &str) {
+    let line = started.wait_for_line("device_store.failed");
+    assert_eq!(line["level"], "warn", "{held}");
+    assert_eq!(line["what"], "read", "{held}");
+    assert_eq!(line["kind"], "Unreadable", "{held}");
+}
+
 /// Each line of [`store_failures`] whose `what` is `write`.
 pub fn store_write_failures(started: &Started) -> Vec<Value> {
     store_failures(started)
@@ -35,8 +46,8 @@ pub fn store_write_failures(started: &Started) -> Vec<Value> {
         .collect()
 }
 
-/// Puts a directory in the place of the device store's file of `started`, which the system then
-/// can't read as a file, nor put the store's new file in the place of.
+/// An app that has started, quietly, after which a directory took the place of its device store's
+/// file: the system can't read it as a file, nor put the store's new file in its place.
 ///
 /// # Panics
 ///
@@ -45,8 +56,10 @@ pub fn store_write_failures(started: &Started) -> Vec<Value> {
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-pub fn store_made_a_directory(started: &Started) {
+pub fn started_with_its_store_made_a_directory() -> Started {
+    let started = started();
     std::fs::create_dir_all(started.device.device_store()).expect("the directory is made");
+    started
 }
 
 /// An app that has started, quietly, with a device store that holds `held`.

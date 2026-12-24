@@ -5,20 +5,19 @@ use serde_json::{Value, json};
 
 use crate::support::{REMOVE_AVATAR, Start, Started, members, quiet, started, started_with};
 
-/// Sends the window's request of [`REMOVE_AVATAR`] whose `If-Match` holds a line feed, ending no
-/// wait of the shell's, and gives its end.
-fn sent_unmade(started: &Started) -> Result<Value, Value> {
+/// An app that has started, whose window sent a request of [`REMOVE_AVATAR`] whose `If-Match` holds a
+/// line feed, ending no wait of the shell's, and how the request ended.
+fn sent_unmade() -> (Started, Result<Value, Value>) {
+    let started = started();
     let request = json!({ "operation": REMOVE_AVATAR, "if_match": "\"7\"\n" });
     let (ended, waits) = started.send_through_waits(request, 0);
     assert!(waits.is_empty());
-    ended
+    (started, ended)
 }
 
 #[test]
 fn shell_024_a_try_that_the_shell_cant_make_ends_the_request_with_no_answer() {
-    let started = started();
-
-    let ended = sent_unmade(&started);
+    let (started, ended) = sent_unmade();
 
     assert_eq!(ended, Err(json!({ "kind": "no_answer" })));
     assert!(started.api.requests().is_empty());
@@ -26,9 +25,8 @@ fn shell_024_a_try_that_the_shell_cant_make_ends_the_request_with_no_answer() {
 
 #[test]
 fn shell_026_a_try_that_the_shell_cant_make_is_one_line_request_unsent_at_error() {
-    let started = started();
+    let (started, _) = sent_unmade();
 
-    sent_unmade(&started).expect_err("the request ends with no answer");
     let line = started.wait_for_line("request.unsent");
 
     assert_eq!(line["level"], "error");
@@ -49,9 +47,8 @@ fn shell_026_a_try_that_the_shell_cant_make_is_one_line_request_unsent_at_error(
 
 #[test]
 fn shell_036_a_try_that_the_shell_cant_make_is_not_tried_again() {
-    let started = started();
+    let (started, _) = sent_unmade();
 
-    sent_unmade(&started).expect_err("the request ends with no answer");
     started.wait_for_line("request.unsent");
 
     let lines = started.log_lines();

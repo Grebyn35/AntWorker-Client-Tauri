@@ -95,12 +95,11 @@ async function expectTheRefusalBackAtOnce(
 }
 
 /**
- * Fails unless `refusal` of a request of Acme comes back where the read of Acme again answers Acme,
- * whose permissions hold `members.read`, with no read of the person's workspaces after the first,
- * while the window shows Acme (WORKSPACES-014, WORKSPACES-020).
+ * Fails unless `refusal` of a request of Acme comes back where the read of Acme again answers `again`,
+ * with one such read, and no read of the person's workspaces after the first.
  */
-export async function expectTheRefusalBackWhereTheReadAnswersTheWorkspace(refusal: AskingRefusal) {
-  const shell = await acmeOpen(workspaceRead(ACME));
+async function expectTheRefusalBackAfterOneReadAgain(refusal: AskingRefusal, again: Reply): Promise<void> {
+  const shell = await acmeOpen(again);
   shell.replies(MEMBERS, refusal);
 
   const ended = await act(() => members());
@@ -108,6 +107,15 @@ export async function expectTheRefusalBackWhereTheReadAnswersTheWorkspace(refusa
   expect(ended).toEqual(refusedOf(refusal));
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
   expect(shell.requestsOf(LIST)).toHaveLength(1);
+}
+
+/**
+ * Fails unless `refusal` of a request of Acme comes back where the read of Acme again answers Acme,
+ * whose permissions hold `members.read`, with no read of the person's workspaces after the first,
+ * while the window shows Acme (WORKSPACES-014, WORKSPACES-020).
+ */
+export async function expectTheRefusalBackWhereTheReadAnswersTheWorkspace(refusal: AskingRefusal) {
+  await expectTheRefusalBackAfterOneReadAgain(refusal, workspaceRead(ACME));
   expect(screen.getByText('open: Acme')).toBeDefined();
 }
 
@@ -116,14 +124,7 @@ export async function expectTheRefusalBackWhereTheReadAnswersTheWorkspace(refusa
  * answer, with no read of the person's workspaces after the first (WORKSPACES-014, WORKSPACES-020).
  */
 export async function expectTheRefusalBackWhereTheReadFails(refusal: AskingRefusal) {
-  const shell = await acmeOpen({ kind: 'no_answer' });
-  shell.replies(MEMBERS, refusal);
-
-  const ended = await act(() => members());
-
-  expect(ended).toEqual(refusedOf(refusal));
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
-  expect(shell.requestsOf(LIST)).toHaveLength(1);
+  await expectTheRefusalBackAfterOneReadAgain(refusal, { kind: 'no_answer' });
 }
 
 /**
@@ -291,6 +292,18 @@ export async function expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWen
 }
 
 /**
+ * Draws the area with Acme open, refuses a request of Acme with `refusal`, as {@link askAbout} does,
+ * and waits until the read of Acme again that the refusal begins is under way: gives the stand-in,
+ * and what `askAbout` gives.
+ */
+async function askedWithTheReadAgainUnderWay(refusal: AskingRefusal) {
+  const shell = await acmeOpen({ kind: 'waits' });
+  const asked = askAbout(shell, refusal);
+  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  return { shell, ...asked };
+}
+
+/**
  * Fails unless the area's answer to `refusal` of a request of Acme ends the request as answered
  * where the read of Acme that it waits for answers `answer` once the switcher opened Side Project,
  * whose permissions hold `members.read`, with no read of the person's workspaces after the first,
@@ -301,9 +314,7 @@ export async function expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnother
   refusal: AskingRefusal,
   answer: Exclude<Reply, { kind: 'waits' }> = GONE,
 ) {
-  const shell = await acmeOpen({ kind: 'waits' });
-  const { end, ending } = askAbout(shell, refusal);
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const { shell, end, ending } = await askedWithTheReadAgainUnderWay(refusal);
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
   await act(async () => shell.answerWaiting(BY_ID, answer));
@@ -315,6 +326,24 @@ export async function expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnother
 }
 
 /**
+ * Stops drawing the area on `shell`, on which Acme's read again is under way, and on which a request
+ * of Acme, whose end `asked` holds, was refused with `refusal`. Fails unless the request hasn't ended
+ * then ({@link expectNotEndedYet}), and unless the refusal comes back once that read has answered as
+ * {@link answeringRead} gives.
+ */
+async function expectTheRefusalBackOnceTheReadAgainEndsUndrawn(
+  shell: StandInShell,
+  refusal: AskingRefusal,
+  { end, ending }: ReturnType<typeof askAbout>,
+): Promise<void> {
+  undraw();
+  await expectNotEndedYet(end);
+  await act(async () => shell.answerWaiting(BY_ID, answeringRead(refusal)));
+  await act(() => ending);
+  expect(end.ended).toEqual(refusedOf(refusal));
+}
+
+/**
  * Fails unless `refusal` of a request of Acme, whose answer begins a read of Acme again, comes back
  * once that read has ended, with the answer that {@link answeringRead} gives, and not before, where
  * the area stops being drawn before it ends, and unless nothing reads the person's workspaces after
@@ -323,16 +352,10 @@ export async function expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnother
 export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnDuringTheReadAgain(
   refusal: AskingRefusal,
 ) {
-  const shell = await acmeOpen({ kind: 'waits' });
-  const { end, ending } = askAbout(shell, refusal);
-  await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
+  const { shell, ...asked } = await askedWithTheReadAgainUnderWay(refusal);
 
-  undraw();
-  await expectNotEndedYet(end);
-  await act(async () => shell.answerWaiting(BY_ID, answeringRead(refusal)));
-  await act(() => ending);
+  await expectTheRefusalBackOnceTheReadAgainEndsUndrawn(shell, refusal, asked);
 
-  expect(end.ended).toEqual(refusedOf(refusal));
   expect(shell.requestsOf(LIST)).toHaveLength(1);
 }
 
@@ -370,15 +393,11 @@ export async function expectTheRefusalBackWhereTheAreaStopsBeingDrawnBeforeTheRe
   refusal: AskingRefusal,
 ) {
   const shell = await acmeReadAgainUnderWay(answeringRead(refusal));
-  const { end, ending } = askAbout(shell, refusal);
+  const asked = askAbout(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
 
-  undraw();
-  await expectNotEndedYet(end);
-  await act(async () => shell.answerWaiting(BY_ID, answeringRead(refusal)));
-  await act(() => ending);
+  await expectTheRefusalBackOnceTheReadAgainEndsUndrawn(shell, refusal, asked);
 
-  expect(end.ended).toEqual(refusedOf(refusal));
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
   expect(shell.requestsOf(LIST)).toHaveLength(1);
 }

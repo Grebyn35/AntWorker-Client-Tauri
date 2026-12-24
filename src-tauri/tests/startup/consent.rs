@@ -11,8 +11,8 @@ use crate::support::telemetry::{
     sent, taking, wait_for_no_wait,
 };
 use crate::support::{
-    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, next_message, opened,
-    opened_again_after_a_second, read_failures, send_line, started_with_a_session,
+    FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opened, opened_again_after_a_second,
+    read_failures, send_a_frame, send_line, started_with_a_session,
 };
 
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
@@ -58,27 +58,26 @@ fn startup_010_a_read_that_ends_with_a_failure_is_unread() {
     }
 }
 
-/// An app that sends its telemetry, as [`sending`] makes one, whose stream, which it opened again
-/// once the first went quiet, sends `events`.
-fn sending_on(events: &Events) -> Started {
+/// An app that sends its telemetry, as [`sending`] makes one, and its stream, which it opened again
+/// once the first went quiet, and which has sent no frame yet.
+fn sending_on() -> (Started, Events) {
     // `sending` opens the stream with the stand-in's stream of no frame, and the next open gets
     // `events`.
     let started = sending();
     assert_eq!(started.api.opens().len(), 1);
-    started.api.reply(OPEN, Reply::events(events));
+    let events = Events::new();
+    started.api.reply(OPEN, Reply::events(&events));
     // The shell takes the next stream once the first goes quiet.
     started
         .device
-        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
-    started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
+        .pass_the_next_wait_of(STREAM_FIRST_FRAME_WAIT);
     assert_eq!(opened_again_after_a_second(&started).len(), 2);
-    started
+    (started, events)
 }
 
 #[test]
 fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consents() {
-    let events = Events::new();
-    let started = sending_on(&events);
+    let (started, events) = sending_on();
 
     events.frame(
         "telemetry_consent.updated",
@@ -99,11 +98,10 @@ fn startup_017_a_frame_of_the_consent_tells_the_shell_whether_the_person_consent
 }
 
 /// An app that [`sending_on`] gives, whose reads of the consent the stand-in answers with `false`
-/// from here on. Gives the app, its stream, as [`sending_on`] takes it, and the messages `frame`
-/// that the shell sends from here on.
+/// from here on. Gives the app, its stream, and the messages `frame` that the shell sends from here
+/// on.
 fn withheld_if_asked() -> (Started, Events, Receiver<Value>) {
-    let events = Events::new();
-    let started = sending_on(&events);
+    let (started, events) = sending_on();
     started.api.reply(CONSENT, consent(false));
     let frames = started.messages("frame");
     (started, events, frames)
@@ -113,8 +111,7 @@ fn withheld_if_asked() -> (Started, Events, Receiver<Value>) {
 fn startup_017_a_replay_cut_short_has_the_shell_ask_for_the_consent_again() {
     let (started, events, frames) = withheld_if_asked();
 
-    events.frame("stream.opened", None, &opened(true, 25));
-    next_message(&frames, "frame");
+    send_a_frame(&events, &frames, "stream.opened", None, &opened(true, 25));
 
     assert_eq!(
         consent_lines(&started, 2),
@@ -128,8 +125,7 @@ fn startup_017_a_stream_opened_whose_replay_wasnt_cut_short_tells_the_shell_noth
 {
     let (started, events, frames) = withheld_if_asked();
 
-    events.frame("stream.opened", None, &opened(false, 25));
-    next_message(&frames, "frame");
+    send_a_frame(&events, &frames, "stream.opened", None, &opened(false, 25));
 
     // A consent that the shell knew nothing of would be asked for before what it holds is sent.
     send_line(&started, "after.frame");

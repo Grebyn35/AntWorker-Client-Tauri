@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, useCallback, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { type Reply, type SessionReply, shellTakingLines } from '../../tests/window/shell';
+import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
   aSession,
   emailOff,
@@ -67,6 +67,27 @@ function Giving({ sessions }: { readonly sessions: readonly (Session | null)[] }
 /** Presses the button that asks the window to read the session again with a function. */
 async function readAndWait(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: 'Read the session again and wait' }));
+}
+
+/**
+ * Presses that button, as {@link readAndWait} does, and waits until the window has asked `shell` for
+ * the session a second time, and a turn of the event loop has passed.
+ */
+async function readAndWaitUntilSent(shell: StandInShell): Promise<void> {
+  await readAndWait();
+  await shell.sentTimes('session', 2);
+  await settled();
+}
+
+/**
+ * Presses the button that asks the window to read the session again with no function, waits until the
+ * window has asked `shell` for it a second time, and presses the one that asks with a function, as
+ * {@link readAndWait} does, while that read is under way.
+ */
+async function readAndWaitDuringOne(shell: StandInShell): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
+  await shell.sentTimes('session', 2);
+  await readAndWait();
 }
 
 /**
@@ -180,9 +201,7 @@ test('startup_027_an_area_s_ask_has_the_window_read_the_session_again_and_hold_w
 test('startup_027_an_ask_s_function_is_called_with_read_once_the_read_has_ended', async () => {
   const { shell } = await givingOn([read()], [owingTheProof, { kind: 'waits' }], []);
 
-  await readAndWait();
-  await shell.sentTimes('session', 2);
-  await settled();
+  await readAndWaitUntilSent(shell);
   expect(screen.getByText('Ends: none')).toBeDefined();
   await act(async () => shell.answerSessionWaiting(signedIn));
 
@@ -192,9 +211,7 @@ test('startup_027_an_ask_s_function_is_called_with_read_once_the_read_has_ended'
 
 test('startup_027_an_ask_s_function_is_called_once_and_a_later_read_of_the_session_calls_it_no_more', async () => {
   const { shell } = await givingOn([read()], [owingTheProof, signedIn, signedIn], []);
-  await readAndWait();
-  await shell.sentTimes('session', 2);
-  await settled();
+  await readAndWaitUntilSent(shell);
   expect(screen.getByText('Ends: read')).toBeDefined();
 
   await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
@@ -207,9 +224,7 @@ test('startup_027_an_ask_s_function_is_called_once_and_a_later_read_of_the_sessi
 test('startup_027_an_ask_s_function_is_called_with_unread_where_the_read_fails', async () => {
   const { shell } = await givingOn([read()], [owingTheProof, { kind: 'unread' }], []);
 
-  await readAndWait();
-  await shell.sentTimes('session', 2);
-  await settled();
+  await readAndWaitUntilSent(shell);
 
   expect(screen.getByText('Ends: unread')).toBeDefined();
   expect(screen.getByText(OWES_THE_PROOF)).toBeDefined();
@@ -217,10 +232,8 @@ test('startup_027_an_ask_s_function_is_called_with_unread_where_the_read_fails',
 
 test('startup_027_an_ask_while_a_read_is_under_way_is_called_once_the_read_after_it_has_ended', async () => {
   const { shell } = await givingOn([read()], [owingTheProof, { kind: 'waits' }, { kind: 'waits' }], []);
-  await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
-  await shell.sentTimes('session', 2);
 
-  await readAndWait();
+  await readAndWaitDuringOne(shell);
   await act(async () => shell.answerSessionWaiting({ kind: 'unread' }));
   await shell.sentTimes('session', 3);
   await settled();
@@ -267,9 +280,7 @@ test('startup_027_an_ask_while_the_window_holds_a_session_that_the_api_answered_
     { givesNone: true, answer: signedIn, shows: 'Session: none' },
   ] as const) {
     const { shell } = await givingOn([read()], [signedIn, { kind: 'waits' }], [null]);
-    await userEvent.click(screen.getByRole('button', { name: 'Read the session again' }));
-    await shell.sentTimes('session', 2);
-    await readAndWait();
+    await readAndWaitDuringOne(shell);
     await settled();
     expect(screen.getByText(`Signed in as ${USER}`)).toBeDefined();
     expect(screen.getByText('Ends: none')).toBeDefined();
@@ -367,9 +378,14 @@ function Asking({ took }: { readonly took: (frame: string) => void }) {
   );
 }
 
-test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
+/** A function `took` for a component that asks for frames, and `taken`, what the component called it with, in turn. */
+function takingFrames() {
   const taken: string[] = [];
-  const took = (frame: string) => taken.push(frame);
+  return { taken, took: (frame: string) => taken.push(frame) };
+}
+
+test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order_while_it_is_drawn_and_no_other', async () => {
+  const { taken, took } = takingFrames();
   const shell = shellTakingLines();
   drawInStart(shell, <Asking took={took} />);
   await screen.findByText('Asking');
@@ -386,29 +402,27 @@ test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order
 });
 
 test('startup_030_two_areas_that_ask_for_one_name_each_get_its_frames_and_one_gets_them_still_once_the_other_has_stopped', async () => {
-  const stopping: string[] = [];
-  const staying: string[] = [];
-  const tookStopping = (frame: string) => stopping.push(frame);
-  const tookStaying = (frame: string) => staying.push(frame);
+  const stopping = takingFrames();
+  const staying = takingFrames();
   const shell = shellTakingLines();
   drawInStart(
     shell,
     <>
-      <Asking took={tookStopping} />
-      <AskingForFrames took={tookStaying} />
+      <Asking took={stopping.took} />
+      <AskingForFrames took={staying.took} />
     </>,
   );
   expect(await screen.findAllByText('Asking')).toHaveLength(2);
 
   await act(() => shell.frame(termsAccepted('2026-11-01')));
-  expect(stopping).toEqual(['terms.accepted 2026-11-01']);
-  expect(staying).toEqual(['terms.accepted 2026-11-01']);
+  expect(stopping.taken).toEqual(['terms.accepted 2026-11-01']);
+  expect(staying.taken).toEqual(['terms.accepted 2026-11-01']);
 
   await userEvent.click(screen.getByRole('button', { name: 'Stop asking' }));
   await screen.findByText('Not asking');
   await act(() => shell.frame(termsAccepted('2026-12-01')));
-  expect(stopping).toEqual(['terms.accepted 2026-11-01']);
-  expect(staying).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
+  expect(stopping.taken).toEqual(['terms.accepted 2026-11-01']);
+  expect(staying.taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
 });
 
 /** Calls `drawn` in the commit that draws it, once what is drawn before it has run its layout effects. */
@@ -418,8 +432,7 @@ function CallsAsDrawn({ drawn }: { readonly drawn: () => void }) {
 }
 
 test('startup_030_an_area_gets_a_frame_that_the_window_takes_in_the_commit_that_draws_what_asks_for_it', async () => {
-  const taken: string[] = [];
-  const took = (frame: string) => taken.push(frame);
+  const { taken, took } = takingFrames();
   const shell = shellTakingLines();
   const sendTheFrame = () => {
     void shell.frame(termsAccepted('2026-11-01'));

@@ -20,6 +20,7 @@ import {
   toastOf,
 } from '../../tests/window/page';
 import { WRONG_CODE } from '../../tests/window/proof';
+import { type CopyingButton, expectFailedCopy, expectPressToCopy } from '../../tests/window/reference';
 import {
   boxesOf,
   CODE,
@@ -110,29 +111,19 @@ test('sign_in_034_the_six_boxes_take_six_characters_and_no_seventh', async () =>
   await expectSixBoxes(setupCodeBoxes);
 });
 
-test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
+/** Shows the setup to scan, to a person whose clock the test moves, and gives its button `Copy key`, which copies a secret. */
+async function copyKeyShown(): Promise<CopyingButton> {
+  const person = personWithClock();
   const { shell, root } = await scanShown();
-  shell.answer('copy_secret', () => null);
+  return { shell, person, holder: () => root, words: 'Copy key', command: 'copy_secret' };
+}
 
-  await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
-
-  expect(shell.inputsOf('copy_secret')).toEqual([{ text: SECRET }]);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  await expectAccessible(root);
+test('sign_in_035_copy_key_copies_the_secret_as_it_was_answered', async () => {
+  await expectPressToCopy(await copyKeyShown(), SECRET);
 });
 
 test('sign_in_035_a_copy_of_the_key_that_fails_shows_the_toast_that_names_it', async () => {
-  const { shell } = await scanShown();
-  shell.refuse('plugin:shell|copy_secret');
-
-  await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
-
-  expect(
-    within(await waitFor(() => toastOf("Couldn't copy the key"))).getByText(
-      'Nothing was changed. Try again.',
-    ),
-  ).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
+  await expectFailedCopy(await copyKeyShown(), "Couldn't copy the key");
 });
 
 test('sign_in_036_turn_on_and_enter_send_the_code_as_it_was_typed', async () => {
@@ -151,11 +142,8 @@ test('sign_in_036_turn_on_and_enter_send_the_code_as_it_was_typed', async () => 
 });
 
 test('sign_in_036_while_turn_on_is_under_way_it_works_the_boxes_wait_and_sign_out_is_disabled', async () => {
-  const { shell, root } = await scanShown();
-  shell.replies(TURN_ON, { kind: 'waits' });
+  const { shell, root } = await turnOnSent({ kind: 'waits' });
 
-  await userEvent.keyboard(CODE);
-  await userEvent.click(turnOnButton());
   await expectNoPressTaken(userEvent.setup(), turnOnButton(), () => shell.requestsOf(TURN_ON).length, 1);
   await userEvent.click(signOutLink());
 
@@ -192,10 +180,9 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
 });
 
 test('sign_in_040_the_next_turn_on_takes_the_mark_and_the_line_away', async () => {
-  const { shell } = await scanShown();
-  shell.replies(TURN_ON, refusal(422, 'auth.wrong_code'), { kind: 'waits' });
-  await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
+  const { shell } = await turnOnSent(refusal(422, 'auth.wrong_code'));
   await screen.findByRole('alert');
+  shell.replies(TURN_ON, { kind: 'waits' });
 
   await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
 
@@ -271,16 +258,16 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
 });
 
 test('sign_in_045_no_answer_of_turn_on_shows_the_toast_of_no_connection_and_an_answered_failure_says_nothing', async () => {
-  const { shell } = await scanShown();
-  shell.replies(TURN_ON, { kind: 'no_answer' }, { kind: 'answered', code: 'request.email_unverified' });
-
-  await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
+  const { shell, root } = await turnOnSent({ kind: 'no_answer' });
   expect(await within(screen.getByRole('region')).findByText('No connection')).toBeDefined();
+  shell.replies(TURN_ON, { kind: 'answered', code: 'request.email_unverified' });
 
   await userEvent.click(turnOnButton());
   await waitFor(() => expect(shell.requestsOf(TURN_ON)).toHaveLength(2));
   await waitFor(() => expectWorking(turnOnButton(), false));
   expect(within(screen.getByRole('region')).queryByText("Couldn't turn on two-step verification")).toBeNull();
+  expect(within(root).queryByRole('alert')).toBeNull();
+  expect(setupCodeBoxes().getAttribute('aria-invalid')).toBe('false');
   expect(setupCodeBoxes().value).toBe(CODE);
 });
 

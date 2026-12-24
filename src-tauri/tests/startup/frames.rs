@@ -7,7 +7,7 @@ use test_support::{Events, TRACE_ID};
 
 use crate::support::{
     FIRST, SECOND, Started, USER, WORKSPACE, lines_so_far, next_message, opened,
-    opened_again_after_a_second, streaming,
+    opened_again_after_a_second, streaming, told_of_the_consent, waiting_to_open_again,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
@@ -239,18 +239,9 @@ fn startup_014_the_id_of_a_frame_that_is_dropped_is_the_last_that_was_read() {
         ),
     ];
     for (case, frame) in dropped.iter().enumerate() {
-        let (started, events, frames) = streaming();
-
-        events.frame("stream.opened", None, &opened(false, 25));
-        events.frame(
-            "telemetry_consent.updated",
-            Some(FIRST),
-            &json!({ "consented": true }),
-        );
+        let events = told_of_the_consent();
         events.raw(frame.as_bytes());
-        events.end();
-        next_message(&frames, "frame");
-        next_message(&frames, "frame");
+        let started = waiting_to_open_again(&events, Vec::new());
 
         let opens = opened_again_after_a_second(&started);
         assert_eq!(opens[1].1.as_deref(), Some(SECOND), "case {case}");

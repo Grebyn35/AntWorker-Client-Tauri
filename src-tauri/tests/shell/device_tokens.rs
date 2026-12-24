@@ -6,7 +6,8 @@ use test_support::Reply;
 
 use crate::support::{
     DEVICE_TOKENS, PROVIDER, SIGN_IN, SecretCall, Started, USER, app, operation_of,
-    provider_sign_in, register, session_with, sign_in, started, wait_for,
+    provider_sign_in, register, sent_refused, session_with, sign_in, sign_in_body, started,
+    wait_for,
 };
 
 const SECOND_FACTOR: &str = "POST /v1/sessions/second-factor";
@@ -34,6 +35,14 @@ fn signed_in(started: &Started, request: Value, user_id: &str, device_token: &st
     let answer = Reply::json(201, &session_of(user_id, device_token));
     started.api.reply(&operation_of(&request), answer);
     started.send(request).expect("the sign-in succeeds");
+}
+
+/// An app that has started, and signed in as `ada@example.com`, whose account [`USER`] got the
+/// device token `D1`.
+fn ada_signed_in() -> Started {
+    let started = started();
+    signed_in(&started, sign_in("ada@example.com"), USER, "D1");
+    started
 }
 
 /// The answer of a sign-in with the password that asks for the second factor of `challenge`.
@@ -86,21 +95,9 @@ fn wait_until_stored(started: &Started, entries: &Value) -> String {
     )
 }
 
-/// The body of the last request that the API took.
-fn last_body(started: &Started) -> Value {
-    started
-        .api
-        .requests()
-        .last()
-        .expect("the API took a request")
-        .json()
-}
-
 #[test]
 fn shell_039_a_device_token_is_kept_as_its_accounts_newest_in_place_of_the_one_before() {
-    let started = started();
-
-    signed_in(&started, sign_in("ada@example.com"), USER, "D1");
+    let started = ada_signed_in();
     signed_in(&started, sign_in("grace@example.com"), GRACE, "G1");
     wait_until_stored(
         &started,
@@ -142,15 +139,9 @@ fn shell_039_a_device_token_of_1_or_64_characters_is_kept_and_none_of_0_or_of_65
         .send(sign_in("ada@example.com"))
         .expect("the sign-in succeeds");
     signed_in(&started, sign_in("ada@example.com"), USER, "");
-    started
-        .api
-        .reply(SIGN_IN, Reply::json(201, &session_of(USER, "D9")));
-    started
-        .send(sign_in("ada@example.com"))
-        .expect("the sign-in succeeds");
 
-    // The last sign-in carries the token of 1 character, which the two before it left.
-    assert_eq!(last_body(&started)["device_token"], "x");
+    // The next sign-in carries the token of 1 character, which the two before it left.
+    assert_eq!(sign_in_body(&started)["device_token"], "x");
 }
 
 #[test]
@@ -249,8 +240,7 @@ fn shell_040_a_sign_in_answered_with_a_session_between_a_challenge_and_its_compl
 
 #[test]
 fn shell_040_another_request_keeps_the_hash_that_its_account_had_and_none_where_it_had_none() {
-    let started = started();
-    signed_in(&started, sign_in("ada@example.com"), USER, "D1");
+    let started = ada_signed_in();
 
     signed_in(&started, provider_sign_in(), USER, "D2");
     signed_in(&started, provider_sign_in(), GRACE, "G1");
@@ -272,18 +262,9 @@ fn shell_041_a_sign_in_carries_the_newest_token_of_its_address_and_none_where_no
             entry(USER, Some(ADA_HASH), "D1"),
         ]),
     );
-    started
-        .api
-        .reply(SIGN_IN, Reply::json(201, &session_with(&json!({}))));
 
-    started
-        .send(sign_in("ADA@example.com "))
-        .expect("the sign-in succeeds");
-    let ada = last_body(&started);
-    started
-        .send(sign_in("bob@example.com"))
-        .expect("the sign-in succeeds");
-    let bob = last_body(&started);
+    let ada = sent_refused(&started, SIGN_IN, sign_in("ADA@example.com "));
+    let bob = sent_refused(&started, SIGN_IN, sign_in("bob@example.com"));
 
     assert_eq!(ada["device_token"], "D2");
     assert_eq!(bob.get("device_token"), None);
@@ -292,30 +273,20 @@ fn shell_041_a_sign_in_carries_the_newest_token_of_its_address_and_none_where_no
 #[test]
 fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_where_none_is_kept() {
     let empty = started();
-    empty
-        .api
-        .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    empty
-        .send(provider_sign_in())
-        .expect("the sign-in succeeds");
+    let none = sent_refused(&empty, PROVIDER, provider_sign_in());
 
-    assert_eq!(last_body(&empty).get("device_tokens"), None);
+    assert_eq!(none.get("device_tokens"), None);
     drop(empty);
     let started = started();
     held(
         &started,
         &json!([entry(GRACE, None, "G1"), entry(USER, Some(ADA_HASH), "D1")]),
     );
-    started
-        .api
-        .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    started
-        .send(provider_sign_in())
-        .expect("the sign-in succeeds");
+    let body = sent_refused(&started, PROVIDER, provider_sign_in());
 
-    assert_eq!(last_body(&started)["device_tokens"], json!(["G1", "D1"]));
+    assert_eq!(body["device_tokens"], json!(["G1", "D1"]));
 }
 
 /// `count` entries of the store's device tokens, `T1` and on, each of an account of its own and
@@ -374,30 +345,18 @@ fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
     let stored = filled(16);
     assert_eq!(stored.to_string().len(), 2560);
     held(&started, &stored);
-    started
-        .api
-        .reply(SIGN_IN, Reply::json(201, &session_with(&json!({}))));
 
-    started
-        .send(sign_in("ada@example.com"))
-        .expect("the sign-in succeeds");
-
-    assert_eq!(last_body(&started)["device_token"], "d".repeat(64));
+    assert_eq!(sign_in_body(&started)["device_token"], "d".repeat(64));
 }
 
 #[test]
 fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_held() {
     let (started, _) = started_with_20();
-    started
-        .api
-        .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-    started
-        .send(provider_sign_in())
-        .expect("the sign-in succeeds");
+    let body = sent_refused(&started, PROVIDER, provider_sign_in());
 
     let tokens: Vec<String> = (1..=20).map(|n| format!("T{n}")).collect();
-    assert_eq!(last_body(&started)["device_tokens"], json!(tokens));
+    assert_eq!(body["device_tokens"], json!(tokens));
 }
 
 #[test]
@@ -431,15 +390,10 @@ fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
         started
             .device
             .keep_secret(&app(&started), DEVICE_TOKENS, &text);
-        started
-            .api
-            .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
 
-        started
-            .send(provider_sign_in())
-            .expect("the sign-in succeeds");
+        let body = sent_refused(&started, PROVIDER, provider_sign_in());
 
-        assert_eq!(last_body(&started).get("device_tokens"), None, "{text}");
+        assert_eq!(body.get("device_tokens"), None, "{text}");
         let line = started.wait_for_line("secrets.failed");
         assert_eq!(line["secret"], DEVICE_TOKENS, "{text}");
         assert_eq!(line["what"], "read", "{text}");
@@ -452,15 +406,8 @@ fn shell_032_a_failed_read_of_the_device_tokens_is_a_line_and_none_is_sent() {
     let started = started();
     held(&started, &json!([entry(USER, Some(ADA_HASH), "D1")]));
     started.device.fail_secrets(SecretCall::Read);
-    started
-        .api
-        .reply(SIGN_IN, Reply::json(201, &session_with(&json!({}))));
 
-    started
-        .send(sign_in("ada@example.com"))
-        .expect("the sign-in succeeds");
-
-    assert_eq!(last_body(&started).get("device_token"), None);
+    assert_eq!(sign_in_body(&started).get("device_token"), None);
     let lines = started.wait_for_lines("secrets.failed", 2);
     let line = lines
         .iter()
@@ -478,17 +425,12 @@ fn shell_032_a_failed_write_of_the_device_tokens_is_a_line_and_leaves_what_the_s
     started.device.fail_secrets(SecretCall::Write);
 
     signed_in(&started, provider_sign_in(), USER, "D1");
-    started
-        .api
-        .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
-    started
-        .send(provider_sign_in())
-        .expect("the sign-in succeeds");
+    let body = sent_refused(&started, PROVIDER, provider_sign_in());
 
     let line = started.wait_for_line("secrets.failed");
     assert_eq!(line["secret"], DEVICE_TOKENS);
     assert_eq!(line["what"], "write");
     assert_eq!(line["kind"], "TestFailure");
     assert_eq!(wait_until_stored(&started, &before), before.to_string());
-    assert_eq!(last_body(&started)["device_tokens"], json!(["D1", "G1"]));
+    assert_eq!(body["device_tokens"], json!(["D1", "G1"]));
 }

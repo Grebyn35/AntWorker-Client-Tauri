@@ -3,12 +3,12 @@
 
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::TRACE_ID;
 
 use crate::support::{
-    OTHER_TRACE_ID, SECRET, assert_cleared_line, assert_uncleared_line, lines_so_far, quiet, start,
-    started, wait_for, with_a_secret,
+    OTHER_TRACE_ID, SECRET, Started, assert_cleared_line, assert_uncleared_line, lines_so_far,
+    quiet, start, started, wait_for, with_a_secret,
 };
 
 #[test]
@@ -57,6 +57,37 @@ fn shell_058_a_copy_whose_text_is_no_text_copies_nothing() {
 /// (SHELL-071).
 const SECRET_KEPT: Duration = Duration::from_secs(60);
 
+/// An app that [`with_a_secret`] gives, since whose copy another program copied something else.
+fn with_a_secret_copied_over() -> Started {
+    let started = with_a_secret();
+    started.device.copy_elsewhere();
+    started
+}
+
+/// An app that [`with_a_secret`] gives, of whose secret no clearing can empty the clipboard.
+fn with_a_secret_that_stays() -> Started {
+    let started = with_a_secret();
+    started.device.fail_clears();
+    started
+}
+
+/// Ends the last minute of a secret that `started` copied, waits until the log holds the line
+/// `clipboard.cleared`, and gives the first.
+fn emptied_after_the_minute(started: &Started) -> Value {
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    started.wait_for_line("clipboard.cleared")
+}
+
+/// Ends the last minute of a secret that `started` copied, waits until the shell has asked for its
+/// first clearing of the clipboard, and fails where a clearing emptied it.
+fn left_after_the_minute(started: &Started) {
+    started.device.pass_the_last_wait_of(SECRET_KEPT);
+    wait_for("the shell's clearing", || {
+        (started.device.clearings() == 1).then_some(())
+    });
+    assert!(started.device.cleared().is_empty());
+}
+
 #[test]
 fn shell_071_a_secret_is_on_the_clipboard_until_its_minute_ends_and_is_emptied_then() {
     let started = start(quiet());
@@ -67,22 +98,15 @@ fn shell_071_a_secret_is_on_the_clipboard_until_its_minute_ends_and_is_emptied_t
     assert_eq!(started.device.copied(), [SECRET]);
     assert_eq!(started.device.waits_of(SECRET_KEPT), 1);
     assert!(started.device.cleared().is_empty());
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
-    assert_cleared_line(&started.wait_for_line("clipboard.cleared"));
+    assert_cleared_line(&emptied_after_the_minute(&started));
     assert_eq!(started.device.cleared(), [SECRET]);
 }
 
 #[test]
 fn shell_071_what_another_program_copied_since_stays_on_the_clipboard() {
-    let started = with_a_secret();
+    let started = with_a_secret_copied_over();
 
-    started.device.copy_elsewhere();
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
-
-    wait_for("the shell's clearing", || {
-        (started.device.clearings() == 1).then_some(())
-    });
-    assert!(started.device.cleared().is_empty());
+    left_after_the_minute(&started);
     assert!(lines_so_far(&started, "clipboard.cleared").is_empty());
 }
 
@@ -93,12 +117,8 @@ fn shell_071_what_the_app_copied_since_stays_on_the_clipboard() {
     started
         .command("copy", json!({ "text": TRACE_ID }))
         .expect("the trace ID is copied");
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
 
-    wait_for("the shell's clearing", || {
-        (started.device.clearings() == 1).then_some(())
-    });
-    assert!(started.device.cleared().is_empty());
+    left_after_the_minute(&started);
 }
 
 #[test]
@@ -114,8 +134,7 @@ fn shell_071_a_second_secret_ends_the_firsts_wait_and_is_emptied_at_the_end_of_i
         (started.device.waits_of(SECRET_KEPT) == 1).then_some(())
     });
     assert!(started.device.cleared().is_empty());
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
-    started.wait_for_line("clipboard.cleared");
+    emptied_after_the_minute(&started);
     assert_eq!(started.device.cleared(), ["ABCD-EFGH"]);
     assert_eq!(started.device.clearings(), 1);
 }
@@ -133,8 +152,7 @@ fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlie
     assert_eq!(line["kind"], "TestFailure");
     assert!(!line.to_string().contains("ABCD-EFGH"), "{line}");
     assert_eq!(started.device.waits_begun(SECRET_KEPT), 1);
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
-    started.wait_for_line("clipboard.cleared");
+    emptied_after_the_minute(&started);
     assert_eq!(started.device.cleared(), [SECRET]);
 }
 
@@ -163,11 +181,7 @@ fn shell_071_a_secret_whose_mark_cant_be_read_is_emptied_fails_and_leaves_the_ea
         };
         assert_eq!(started.device.emptied(), emptied, "{emptying}");
         assert_eq!(started.device.waits_begun(SECRET_KEPT), 1, "{emptying}");
-        started.device.pass_the_last_wait_of(SECRET_KEPT);
-        wait_for("the shell's clearing", || {
-            (started.device.clearings() == 1).then_some(())
-        });
-        assert!(started.device.cleared().is_empty(), "{emptying}");
+        left_after_the_minute(&started);
         assert!(
             lines_so_far(&started, "clipboard.cleared").is_empty(),
             "{emptying}"
@@ -177,8 +191,7 @@ fn shell_071_a_secret_whose_mark_cant_be_read_is_emptied_fails_and_leaves_the_ea
 
 #[test]
 fn shell_071_a_clearing_that_fails_is_a_line_of_the_log() {
-    let started = with_a_secret();
-    started.device.fail_clears();
+    let started = with_a_secret_that_stays();
 
     started.device.pass_the_last_wait_of(SECRET_KEPT);
 
@@ -197,8 +210,7 @@ fn shell_071_the_apps_end_empties_the_clipboard_of_a_secret_whose_minute_runs() 
 
 #[test]
 fn shell_071_a_clearing_at_the_apps_end_that_fails_is_a_line_of_the_log() {
-    let started = with_a_secret();
-    started.device.fail_clears();
+    let started = with_a_secret_that_stays();
 
     let ended = started.end();
 
@@ -208,8 +220,7 @@ fn shell_071_a_clearing_at_the_apps_end_that_fails_is_a_line_of_the_log() {
 #[test]
 fn shell_071_the_apps_end_after_the_minute_empties_nothing_more() {
     let started = with_a_secret();
-    started.device.pass_the_last_wait_of(SECRET_KEPT);
-    started.wait_for_line("clipboard.cleared");
+    emptied_after_the_minute(&started);
 
     let ended = started.end();
 
@@ -219,8 +230,7 @@ fn shell_071_the_apps_end_after_the_minute_empties_nothing_more() {
 
 #[test]
 fn shell_071_the_apps_end_leaves_what_was_copied_since() {
-    let started = with_a_secret();
-    started.device.copy_elsewhere();
+    let started = with_a_secret_copied_over();
 
     let ended = started.end();
 

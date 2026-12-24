@@ -1,17 +1,18 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
-// picture, one or numbered ones, drawn in the pictures that the window holds, also on a stand-in
-// whose answers wait, how a test settles those, reads what each part shows, and waits until one
-// shows a picture, the bounds of a test that draws a picture of 8 mebibytes (MiB) or more, and of
-// its waits, how a test reads that a part whose picture's bytes draw no image shows none, and that
-// the log says so, and how it reads that a part whose picture's ask fails shows none.
+// picture, one or numbered ones, drawn in the pictures that the window holds, also while the picture's
+// decode is held, or on a stand-in whose answers wait, how a test settles those, reads what each part
+// shows, and waits until one shows a picture, the bounds of a test that draws a picture of 8 mebibytes
+// (MiB) or more, and of its waits, how a test reads that a part whose picture's bytes draw no image
+// shows none, and that the log says so, and how it reads that a part whose picture's ask fails shows
+// none.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { HeldPictures, usePicture } from '../../src/shell';
-import { type Drawn, draw, settled } from './draw';
+import { type Drawn, draw, heldBlobs, holdDecodes, settled } from './draw';
 import { deferred } from './page';
-import { AVATAR_PATH, BROKEN_PICTURE, picturePath } from './pictures';
+import { AVATAR_PATH, BROKEN_PICTURE, pictureBytes, picturePath } from './pictures';
 import { type StandInShell, shellTakingLines } from './shell';
 
 /** A part that shows the picture of `path`, as `<name>: <address>`, or `<name>: none` while it has none. */
@@ -132,6 +133,21 @@ export async function drawWithAnswersHeld(
   const drawn = drawHeld(node);
   await settled();
   return { shell, answers, ...drawn };
+}
+
+/**
+ * Draws, in the pictures that the window holds, the part `first`, which shows the picture of
+ * {@link AVATAR_PATH}, whose ask a stand-in for the shell answers with bytes that draw, holds the
+ * decode of its image ({@link holdDecodes}), and waits until the page holds the one `Blob` of the
+ * bytes. Gives what lets the decode go.
+ */
+export async function drawWithTheDecodeHeld(): Promise<() => void> {
+  const shell = shellTakingLines();
+  shell.answer('picture', () => pictureBytes('Olivia'));
+  const letDecodesGo = holdDecodes();
+  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  return letDecodesGo;
 }
 
 /**

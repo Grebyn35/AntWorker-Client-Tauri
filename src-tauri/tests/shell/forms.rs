@@ -11,7 +11,7 @@ use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, Started, USER,
     WORKSPACE, answer, change_role, empty_page, member, members, page, provider_sign_in,
     rate_limited, refresh, register, sent_refused, session, sign_in, signed_in, started,
-    started_keeping,
+    started_answering_the_members, started_keeping,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -94,8 +94,7 @@ fn shell_020_an_answer_gives_the_window_its_etag_where_the_copy_documents_one() 
 
 #[test]
 fn shell_021_a_field_that_the_operation_doesnt_take_in_its_body_path_or_query_sends_nothing() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let started = started_answering_the_members();
     let mut in_body = change_role("admin");
     in_body["body"]["level"] = json!(2);
     let mut in_path = change_role("admin");
@@ -193,17 +192,9 @@ fn shell_021_the_window_sends_no_refresh() {
     assert!(started.api.requests().is_empty());
 }
 
-/// An app that has started, whose requests of [`CHANGE_ROLE`] and of [`MEMBERS`] the stand-in takes.
-fn started_answering_both() -> Started {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
-    started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
-    started
-}
-
 #[test]
 fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
-    let started = started_answering_both();
+    let started = started_answering_the_members();
     let mut body = change_role("admin");
     body["body"] = json!(["admin"]);
     let mut path = change_role("admin");
@@ -224,8 +215,7 @@ fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
 
 #[test]
 fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let started = started_answering_the_members();
     let simple = USER.replace('-', "");
 
     for user in [simple, format!("{{{USER}}}"), format!("urn:uuid:{USER}")] {
@@ -239,7 +229,7 @@ fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
 
 #[test]
 fn shell_021_a_value_of_an_enum_given_as_an_object_that_names_it_sends_nothing() {
-    let started = started_answering_both();
+    let started = started_answering_the_members();
     let in_body = |role: Value| {
         let mut request = change_role("admin");
         request["body"]["role"] = role;

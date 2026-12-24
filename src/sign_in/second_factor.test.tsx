@@ -16,6 +16,7 @@ import {
   personWithClock,
 } from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
+import type { Reply } from '../../tests/window/shell';
 import {
   boxesOf,
   CHALLENGE,
@@ -53,6 +54,35 @@ const codeBoxes = () => codeBoxesNamed(APP_LINE);
 
 /** The field of a recovery code. */
 const recoveryField = () => labeledInput('Recovery code');
+
+/**
+ * Shows the two-step code, types {@link CODE} into its boxes, and presses Enter, which sends
+ * `Verify`, whose requests answer `replies`, in turn.
+ */
+async function codeSent(...replies: Reply[]) {
+  const drawn = await twoStepShown(userEvent);
+  drawn.shell.replies('POST /v1/sessions/second-factor', ...replies);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  return drawn;
+}
+
+/** Shows the two-step code, and in it the field of a recovery code, by its link. */
+async function recoveryShown() {
+  const drawn = await twoStepShown(userEvent);
+  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+  return drawn;
+}
+
+/**
+ * Shows the field of a recovery code, as {@link recoveryShown} does, types `typed` into it, and
+ * presses Enter, which sends `Verify`, whose request waits.
+ */
+async function recoverySent(typed = RECOVERY) {
+  const drawn = await recoveryShown();
+  drawn.shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
+  await userEvent.type(recoveryField(), `${typed}{Enter}`);
+  return drawn;
+}
 
 test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and_focus_starts_on_the_boxes', async () => {
   const { root } = await twoStepShown(userEvent);
@@ -106,8 +136,7 @@ test('sign_in_009_use_a_recovery_code_shows_its_field_and_the_link_back_to_the_a
 });
 
 test('sign_in_009_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_it_holds', async () => {
-  await twoStepShown(userEvent);
-  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+  await recoveryShown();
   await userEvent.type(recoveryField(), RECOVERY);
 
   expectNoCopyAndNoCut(recoveryField());
@@ -132,11 +161,8 @@ test('sign_in_010_verify_and_enter_send_the_challenge_with_the_app_s_code_or_a_r
   ]);
 
   for (const typed of [RECOVERY, ' k7qm 3xdt']) {
-    const { shell: next } = await twoStepShown(userEvent);
-    next.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
-    await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
-    await userEvent.type(recoveryField(), `${typed}{Enter}`);
-    expect(next.requestsOf('POST /v1/sessions/second-factor')).toEqual([
+    const sent = await recoverySent(typed);
+    expect(sent.shell.requestsOf('POST /v1/sessions/second-factor')).toEqual([
       {
         operation: 'POST /v1/sessions/second-factor',
         body: { challenge: CHALLENGE, recovery_code: typed },
@@ -146,12 +172,9 @@ test('sign_in_010_verify_and_enter_send_the_challenge_with_the_app_s_code_or_a_r
 });
 
 test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_more_is_sent', async () => {
-  const { shell, root } = await twoStepShown(userEvent);
-  shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
+  const { shell, root } = await codeSent({ kind: 'waits' });
 
-  await userEvent.keyboard(CODE);
   const verify = verifyButton();
-  await userEvent.click(verify);
   await expectNoPressTaken(
     userEvent.setup(),
     verify,
@@ -166,11 +189,8 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
 });
 
 test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_and_nothing_more_is_sent', async () => {
-  const { shell, root } = await twoStepShown(userEvent);
-  shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
-  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+  const { shell, root } = await recoverySent();
 
-  await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
   await expectNoPressTaken(
     userEvent.setup(),
     verifyButton(),
@@ -185,20 +205,14 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
 });
 
 test('sign_in_010_the_session_that_the_api_answered_is_the_one_that_the_window_holds', async () => {
-  const { shell } = await twoStepShown(userEvent);
-  shell.replies('POST /v1/sessions/second-factor', created);
-
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await codeSent(created);
 
   expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
   expect(screen.queryByRole('heading', { name: 'Two-step verification' })).toBeNull();
 });
 
 test('sign_in_011_a_challenge_that_ran_out_goes_back_to_sign_in_which_says_so_and_keeps_the_email', async () => {
-  const { shell, root } = await twoStepShown(userEvent);
-  shell.replies('POST /v1/sessions/second-factor', refusal(401, 'auth.invalid_challenge'));
-
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  const { root } = await codeSent(refusal(401, 'auth.invalid_challenge'));
 
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
   expect(screen.getByText('The code took too long. Sign in again to carry on.')).toBeDefined();
@@ -267,13 +281,12 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
 });
 
 test('sign_in_012_a_wrong_recovery_code_says_so_under_its_field', async () => {
-  const { shell, root } = await twoStepShown(userEvent);
+  const { shell, root } = await recoveryShown();
   shell.replies(
     'POST /v1/sessions/second-factor',
     refusal(401, 'auth.invalid_second_factor'),
     fieldErrors('/recovery_code'),
   );
-  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
 
   for (const _ of [1, 2]) {
     await typeAndPress(recoveryField(), RECOVERY, verifyButton);
@@ -324,9 +337,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
 });
 
 test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', async () => {
-  const { shell } = await twoStepShown(userEvent);
-  shell.replies(
-    'POST /v1/sessions/second-factor',
+  await codeSent(
     INTERNAL_ERROR,
     fieldErrors('/challenge'),
     // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
@@ -334,7 +345,6 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
     { kind: 'no_answer' },
   );
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
   const region = await screen.findByRole('region');
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);

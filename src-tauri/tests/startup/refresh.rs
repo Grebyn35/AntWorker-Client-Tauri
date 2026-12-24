@@ -7,9 +7,9 @@ use test_support::Reply;
 use crate::support::{
     CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, Started, WORKSPACE, answered,
     app, authorization_of_a_users_request, create, expired, invite, joined, kept, kept_with_no_end,
-    keys, plain, rate_limited, refreshed_by, refreshes, refusal, refused, refused_as_expired_once,
-    renewed, send_aside, sent, signed_in, signed_in_and_told, signed_out_others, started,
-    the_session_ended, unauthenticated, wait_until_kept,
+    keys, plain, rate_limited, refreshed_by, refreshes, refreshing_aside, refusal, refused,
+    refused_as_unauthenticated, renewed, send_aside, sent, signed_in, signed_in_and_told,
+    signed_out_others, started_and_signed_in, the_session_ended, wait_until_kept,
 };
 
 /// Signs an app in with the tokens `A1` and `R1`, and sends two requests of [`SIGN_OUT_OTHERS`] at
@@ -22,8 +22,7 @@ fn refused_at_one_time(
     others: Vec<Reply>,
     refresh: Reply,
 ) -> (Started, Result<Value, Value>, Result<Value, Value>) {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     started.api.replies(SIGN_OUT_OTHERS, others);
     started.api.reply(REFRESH, refresh.held());
     let first = send_aside(&started, plain(SIGN_OUT_OTHERS));
@@ -67,8 +66,7 @@ fn startup_005_an_answer_that_waited_for_a_refresh_that_ended_the_session_sends_
 
 #[test]
 fn startup_006_a_refresh_that_succeeds_keeps_its_tokens_and_the_request_is_sent_again() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     assert_eq!(
         refreshed_by(&started, renewed("A2", "R2")),
@@ -108,8 +106,7 @@ fn startup_006_a_refresh_that_fails_otherwise_keeps_the_tokens_and_ends_the_requ
         (Reply::closed(), Err(json!({ "kind": "no_answer" }))),
     ];
     for (reply, failure) in failures {
-        let started = started();
-        signed_in(&started, "A1", "R1");
+        let started = started_and_signed_in();
 
         let ended = refreshed_by(&started, reply);
 
@@ -129,9 +126,8 @@ fn startup_006_a_refresh_that_fails_otherwise_keeps_the_tokens_and_ends_the_requ
 fn startup_007_unauthenticated_ends_the_session() {
     let (started, told) = signed_in_and_told("session_ended");
     wait_until_kept(&started, Some(&kept("A1", "R1")));
-    started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
 
-    let ended = started.send(plain(SIGN_OUT_OTHERS));
+    let ended = refused_as_unauthenticated(&started);
 
     assert_eq!(ended, answered("request.unauthenticated"));
     let line = the_session_ended(&started, &told);
@@ -142,8 +138,7 @@ fn startup_007_unauthenticated_ends_the_session() {
 
 #[test]
 fn startup_007_the_end_takes_out_each_key_that_is_kept() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     // A wait that the shell doesn't wait for, so that each request ends at its first try, and the
     // shell keeps its key, one for each of the two operations (SHELL-038).
     let limited = rate_limited(&["60"]);
@@ -153,10 +148,7 @@ fn startup_007_the_end_takes_out_each_key_that_is_kept() {
     for request in keyed.clone() {
         started.send(request).expect_err("the request is refused");
     }
-    started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
-    started
-        .send(plain(SIGN_OUT_OTHERS))
-        .expect_err("the request ends as answered");
+    refused_as_unauthenticated(&started).expect_err("the request ends as answered");
 
     for request in keyed {
         started.send(request).expect_err("the request is refused");
@@ -175,10 +167,8 @@ fn startup_007_the_end_takes_out_each_key_that_is_kept() {
 #[test]
 fn startup_007_a_session_whose_tokens_a_sign_in_replaced_meanwhile_doesnt_end() {
     let (started, told) = signed_in_and_told("session_ended");
-    let refresh = refused(401, "auth.invalid_refresh_token").held();
-    refused_as_expired_once(&started, SIGN_OUT_OTHERS, refresh, Reply::empty(204));
-    let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
-    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    let refresh = refused(401, "auth.invalid_refresh_token");
+    let ending = refreshing_aside(&started, refresh, Reply::empty(204));
 
     signed_in(&started, "A2", "R2");
     started.api.release();

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use crate::support::mode;
 use crate::support::{
     DEVICE_NAME, DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, Started,
-    provider_sign_in, register, sent_refused, sign_in, sign_in_body, started, started_keeping,
-    started_with_no_readable_store, store_failures,
+    assert_unreadable_store_line, provider_sign_in, register, sent_refused, sign_in, sign_in_body,
+    started, started_keeping, started_with_no_readable_store, store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -106,10 +106,7 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
             json!({ "installation_id": body["device_id"] }),
             "{held}"
         );
-        let line = started.wait_for_line("device_store.failed");
-        assert_eq!(line["level"], "warn", "{held}");
-        assert_eq!(line["what"], "read", "{held}");
-        assert_eq!(line["kind"], "Unreadable", "{held}");
+        assert_unreadable_store_line(&started, &held);
     }
 }
 

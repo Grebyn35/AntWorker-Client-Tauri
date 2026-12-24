@@ -4,7 +4,6 @@ import {
   blobAt,
   draw,
   heldBlobs,
-  holdDecodes,
   isHeld,
   settled,
   undraw,
@@ -15,6 +14,7 @@ import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/windo
 import {
   drawHeld,
   drawWithAnswersHeld,
+  drawWithTheDecodeHeld,
   expectNoPictureWhereTheAskFails,
   expectNoPictureWhereTheBytesDrawNoImage,
   partsOf,
@@ -49,11 +49,7 @@ test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_
 });
 
 test('shell_088_a_part_shows_no_picture_after_its_bytes_came_until_the_image_has_drawn_them', async () => {
-  const shell = shellTakingLines();
-  shell.answer('picture', () => pictureBytes('Olivia'));
-  const letDecodesGo = holdDecodes();
-  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  const letDecodesGo = await drawWithTheDecodeHeld();
   await settled();
 
   expect(shownBy('first')).toBe('none');

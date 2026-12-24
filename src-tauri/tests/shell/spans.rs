@@ -8,13 +8,14 @@ use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{
     CAPABILITIES, attributes, integer, is_hex, names, path, points, points_of, read_sessions,
-    read_with_no_number, sending, sent, sent_after_a_read, session_read_in_timed_tries, spans,
-    text,
+    read_with_no_number, sending, sent, sent_after_a_read, sent_once, session_read_in_timed_tries,
+    spans, text,
 };
 use crate::support::{
-    ANSWER_WAIT, CHANGE_ROLE, CREATE, CURRENT, MEMBERS, REMOVE_AVATAR, SIGN_IN, SIGN_OUT_OTHERS,
-    Started, WORKSPACE, change_role, create, current, joined, member, nanos_at, overloaded, plain,
-    refused, refused_undocumented, send_aside, session, sign_in, workspace,
+    ANSWER_WAIT, CHANGE_ROLE, CREATE, CURRENT, MEMBERS, OTHER_TRACE_ID, REMOVE_AVATAR, SIGN_IN,
+    SIGN_OUT_OTHERS, Started, WORKSPACE, change_role, create, current, joined, member, nanos_at,
+    overloaded, plain, read_session, refused, refused_undocumented, send_aside, session, sign_in,
+    workspace,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -67,6 +68,19 @@ fn measure_of(points: &[Value], span: &Value) -> BTreeMap<String, Value> {
     of[0].clone()
 }
 
+/// The attributes of the span and of the measure of a read of the session that the stand-in answers
+/// with the session, in its first try.
+fn attributes_of_a_read() -> BTreeMap<String, Value> {
+    [
+        ("http.request.method", text("GET")),
+        ("url.template", text("/v1/users/me/sessions/current")),
+        ("http.response.status_code", integer(200)),
+    ]
+    .into_iter()
+    .map(|(name, value)| (name.to_owned(), value))
+    .collect()
+}
+
 /// The one span of `spans` named `name`.
 fn span_named(spans: &[Value], name: &str) -> Value {
     let named: Vec<&Value> = spans.iter().filter(|span| span["name"] == name).collect();
@@ -93,16 +107,7 @@ fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_
     let id = |name: &str| span[name].as_str().expect("an ID").to_owned();
     assert!(is_hex(&id("traceId"), 32), "{span}");
     assert!(is_hex(&id("spanId"), 16), "{span}");
-    let expected = [
-        ("http.request.method", text("GET")),
-        ("url.template", text("/v1/users/me/sessions/current")),
-        ("http.response.status_code", integer(200)),
-    ];
-    let expected = expected
-        .into_iter()
-        .map(|(name, value)| (name.to_owned(), value))
-        .collect();
-    assert_eq!(attributes(&span), expected);
+    assert_eq!(attributes(&span), attributes_of_a_read());
     assert_eq!(span.get("status"), None);
     // The read of the session carried its span's `traceparent`, whose trace its answer continued.
     assert_eq!(span["links"], json!([]), "{span}");
@@ -190,8 +195,7 @@ fn shell_047_a_try_to_which_no_answer_came_holds_no_status() {
 
 #[test]
 fn shell_047_a_try_of_a_batch_of_the_telemetry_is_no_span() {
-    let started = sending();
-    sent(&started, 3);
+    let started = sent_once();
     read_sessions(&started, 1);
 
     let (spans, points) = tries_sent(&started);
@@ -284,8 +288,7 @@ fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
     let started = sending();
     started.api.reply(CURRENT, Reply::silent());
     let request = send_aside(&started, current());
-    started.device.wait_until_shell_waits_for(ANSWER_WAIT);
-    started.device.pass_the_wait_of(ANSWER_WAIT);
+    started.device.pass_the_next_wait_of(ANSWER_WAIT);
     assert!(joined("the request ends", request).is_err());
 
     let (span, measure) = span_and_measure(&started, CURRENT);
@@ -363,6 +366,32 @@ fn shell_047_each_tries_span_runs_from_its_start_to_its_end_by_the_devices_time(
 }
 
 #[test]
+fn shell_047_the_span_of_each_try_links_to_the_trace_context_of_its_own_answer() {
+    let started = sending();
+    let links = [(TRACE_ID, "1111111111111111"), (OTHER_TRACE_ID, SPAN_ID)];
+    let naming = |reply: Reply, (trace_id, span_id): (&str, &str)| {
+        let timing = format!("trace;desc=00-{trace_id}-{span_id}-01");
+        (reply.untraced().header("Server-Timing", &timing), 0)
+    };
+    let tries = [
+        naming(overloaded(), links[0]),
+        naming(Reply::json(200, &session()), links[1]),
+    ];
+    session_read_in_timed_tries(&started, &tries, 0).expect("the second try succeeds");
+
+    let spans = spans_sent(&started);
+
+    let linked: Vec<Value> = spans
+        .iter()
+        .filter(|span| span["name"] == CURRENT)
+        .map(|span| span["links"].clone())
+        .collect();
+    let expected =
+        links.map(|(trace_id, span_id)| json!([{ "traceId": trace_id, "spanId": span_id }]));
+    assert_eq!(linked, expected);
+}
+
+#[test]
 fn shell_047_a_span_links_to_no_trace_context_that_is_no_id() {
     let zeros_trace = format!("trace;desc=00-{}-{SPAN_ID}-01", "0".repeat(32));
     let zeros_span = format!("trace;desc=00-{TRACE_ID}-{}-01", "0".repeat(16));
@@ -391,8 +420,7 @@ fn shell_047_a_span_links_to_no_trace_context_that_is_no_id() {
         let reply = Reply::json(200, &session())
             .untraced()
             .header("Server-Timing", &timing);
-        started.api.reply(CURRENT, reply);
-        started.send(current()).expect("the session is read");
+        read_session(&started, reply);
 
         let span = span_named(&spans_sent(&started), CURRENT);
 
@@ -411,16 +439,7 @@ fn shell_047_the_length_of_a_try_is_a_measure_with_its_attributes() {
     let points = points_of(&batches[1], "/v1/users/me/sessions/current");
     assert_eq!(points.len(), 1, "{points:?}");
     let point = &points[0];
-    let expected = [
-        ("http.request.method", text("GET")),
-        ("url.template", text("/v1/users/me/sessions/current")),
-        ("http.response.status_code", integer(200)),
-    ];
-    let expected = expected
-        .into_iter()
-        .map(|(name, value)| (name.to_owned(), value))
-        .collect();
-    assert_eq!(attributes(point), expected);
+    assert_eq!(attributes(point), attributes_of_a_read());
     assert_eq!(point["count"], "1");
     assert_eq!(point["sum"], json!(0.25));
     let span = span_named(&spans(&batches[0]), CURRENT);

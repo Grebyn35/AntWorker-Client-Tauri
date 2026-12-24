@@ -1,10 +1,12 @@
 //! What the shell tests of the telemetry share: its operations and the answers that the stand-in
 //! gives them, the apps that the tests start from, the steps that bring the telemetry to a state,
 //! such as the lines that it holds, the reads of the session, the sets of the measures and a batch
-//! that the stand-in refuses, the waits for what the shell did, and, in [`otlp`], what the batches
-//! that the stand-in took hold.
+//! that the stand-in refuses, the waits for what the shell did, in [`tries`], a read of the session
+//! in several tries and the wait before a further one, and in [`otlp`], what the batches that the
+//! stand-in took hold.
 
 mod otlp;
+mod tries;
 
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -16,11 +18,15 @@ pub use otlp::{
     attributes, events, integer, is_hex, metric, names, points, points_of, records, resource,
     spans, text,
 };
+pub use tries::{
+    pass_the_wait_before_a_further_try, session_read_in_timed_tries, session_read_in_two_tries,
+    wait_before_a_further_try,
+};
 
 use super::{
-    ANSWER_WAIT, CURRENT, FIRST, REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT, Started, current, joined,
-    next_message, overloaded, plain, refused, renew, send_aside, send_line, session,
-    started_with_a_session, wait_for, with_a_stream,
+    CURRENT, FIRST, STREAM_FIRST_FRAME_WAIT, Started, current, joined, plain, refused, renew,
+    send_a_frame, send_aside, send_line, session, started, started_with_a_session, wait_for,
+    with_a_stream,
 };
 
 /// The read of the deployment's capabilities.
@@ -75,6 +81,14 @@ pub fn read_capabilities(started: &Started, offered: Option<bool>, terms: &Value
         .expect("the capabilities are read");
 }
 
+/// Sends the read of the capabilities, which offer the telemetry ([`read_capabilities`]), and waits
+/// until the shell of `started` has begun `count` waits of [`SEND_EVERY`] in all
+/// ([`wait_for_waits`]).
+pub fn read_an_offer(started: &Started, count: usize) {
+    read_capabilities(started, Some(true), &Value::Null);
+    wait_for_waits(started, count);
+}
+
 /// Sends the read of the capabilities, which the stand-in refuses with `request.internal_error`,
 /// a refusal that the copy documents for the read, so that the read ends with a failure.
 pub fn fail_to_read_capabilities(started: &Started) {
@@ -94,11 +108,21 @@ pub fn sending() -> Started {
     sending_from(started_with_a_session())
 }
 
-/// An app that [`sending`] gives, whose stream the stand-in answers with `events`, which have
-/// sent no frame yet, and what the window gets of the frames.
-pub fn sending_with_stream(events: &Events) -> (Started, Receiver<Value>) {
-    let (started, frames) = with_a_stream(events);
-    (sending_from(started), frames)
+/// An app that [`sending`] gives, its stream, which has sent no frame yet, and what the window gets
+/// of the frames.
+pub fn sending_with_stream() -> (Started, Events, Receiver<Value>) {
+    let events = Events::new();
+    let (started, frames) = with_a_stream(&events);
+    (sending_from(started), events, frames)
+}
+
+/// An app that has started, and keeps no session yet, whose read of the capabilities offered the
+/// telemetry, and whose reads of the consent the stand-in answers with the person's consent
+/// ([`offered_with_consent`]).
+pub fn offered_with_no_session() -> Started {
+    let started = started();
+    offered_with_consent(&started, vec![consent(true)], Some(true));
+    started
 }
 
 /// `started`, an app whose store of secrets held a session's tokens, brought to what [`sending`]
@@ -122,12 +146,21 @@ fn sending_from(started: Started) -> Started {
 /// has told the shell of the consent by then (STARTUP-017).
 pub fn renew_and_tell_consent(started: &Started, events: &Events, frames: &Receiver<Value>) {
     renew(started);
-    events.frame(
+    let consented = json!({ "consented": true });
+    send_a_frame(
+        events,
+        frames,
         "telemetry_consent.updated",
         Some(FIRST),
-        &json!({ "consented": true }),
+        &consented,
     );
-    next_message(frames, "frame");
+}
+
+/// Renews the session's tokens of `started` to `A1` and `R1` ([`renew`]), whose person's consent
+/// the stand-in answers as `consented` from here on.
+pub fn renew_with_consent(started: &Started, consented: bool) {
+    started.api.reply(CONSENT, consent(consented));
+    renew(started);
 }
 
 /// Waits until the stream's open of `started`, which the stand-in answers with a stream that sends
@@ -204,106 +237,43 @@ pub fn read_with_no_number() -> Started {
     started
 }
 
-/// Reads the session of `started`, an app that [`sending`] started, in two tries: the stand-in
-/// turns the first away with `request.overloaded`, and answers the second with the session.
-pub fn session_read_in_two_tries(started: &Started) {
-    let tries = [(overloaded(), 0), (Reply::json(200, &session()), 0)];
-    session_read_in_timed_tries(started, &tries, 0).expect("the second try succeeds");
-}
-
-/// Reads the session of `started`, an app that [`sending`] started, in a try for each of `tries`,
-/// whose answer, the reply beside it, the stand-in holds while the device's clock moves the
-/// milliseconds beside it, and gives what the read ended with. Before each try after the first,
-/// the clock moves `between` milliseconds during the shell's wait before it
-/// ([`pass_the_wait_before_a_further_try`]).
-///
-/// # Panics
-///
-/// Panics where `tries` holds more than 3, the tries of a request at most (SHELL-036), and where
-/// the shell doesn't make each try within the bound.
-pub fn session_read_in_timed_tries(
-    started: &Started,
-    tries: &[(Reply, u64)],
-    between: u64,
-) -> Result<Value, Value> {
-    assert!(tries.len() <= 3, "a read in 3 tries at most (SHELL-036)");
-    let before = session_reads(started);
-    let replies = tries
-        .iter()
-        .map(|(reply, _)| reply.clone().held())
-        .collect();
-    started.api.replies(CURRENT, replies);
-    let request = send_aside(started, current());
-    for (at, (_, milliseconds)) in tries.iter().enumerate() {
-        if at > 0 {
-            pass_the_wait_before_a_further_try(started, between);
-        }
-        wait_for("the stand-in holds the try", || {
-            (session_reads(started) > before + at).then_some(())
-        });
-        started.device.move_clock(*milliseconds);
-        started.api.release();
-    }
-    joined("the request ends", request)
-}
-
-/// How many reads of the session the stand-in of `started` took.
-fn session_reads(started: &Started) -> usize {
-    started
-        .api
-        .requests()
-        .iter()
-        .filter(|request| request.path == path(CURRENT))
-        .count()
-}
-
-/// The waits that the shell of an app that [`sending`] started may be in beside its wait before a
-/// further try of a request: the stream's for its first frame, the telemetry's to send, the
-/// request's 30 seconds, and `startup`'s of [`REFRESH_WAIT`], which a session's time left begins
-/// (STARTUP-011).
-const BESIDE_A_FURTHER_TRY: [Duration; 4] = [
-    STREAM_FIRST_FRAME_WAIT,
-    SEND_EVERY,
-    ANSWER_WAIT,
-    REFRESH_WAIT,
-];
-
-/// Waits until the shell of `started`, an app that [`sending`] started, waits before a further try
-/// of a request: in a wait that is none of [`BESIDE_A_FURTHER_TRY`].
-pub fn wait_before_a_further_try(started: &Started) {
-    started
-        .device
-        .wait_until_shell_is_in_waits_but(1, &BESIDE_A_FURTHER_TRY);
-}
-
-/// Waits until the shell of `started`, an app that [`sending`] started, waits before a further
-/// try of a request ([`wait_before_a_further_try`]), moves the device's clock `milliseconds`
-/// further, and ends that wait.
-pub fn pass_the_wait_before_a_further_try(started: &Started, milliseconds: u64) {
-    wait_before_a_further_try(started);
-    started.device.move_clock(milliseconds);
-    started.device.pass_the_last_wait_but(&BESIDE_A_FURTHER_TRY);
-}
-
-/// Sends the shell of `started` the window's line `window.long`, whose values hold as many
-/// characters as `lengths` gives, in its order.
-pub fn send_long_line(started: &Started, lengths: &[usize]) {
+/// Sends the shell of `started` the window's line `window.long`, whose values hold `character` as
+/// many times as `lengths` gives, in its order.
+pub fn send_long_line(started: &Started, character: &str, lengths: &[usize]) {
     let values: Map<String, Value> = lengths
         .iter()
         .enumerate()
-        .map(|(at, length)| (format!("value_{at}"), json!("x".repeat(*length))))
+        .map(|(at, length)| (format!("value_{at}"), json!(character.repeat(*length))))
         .collect();
     let line = json!({ "line": { "level": "info", "event": "window.long", "values": values } });
     assert_eq!(started.command("log", line), Ok(Value::Null));
 }
 
-/// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of
-/// `operation` with `refusal`, a refusal that ends the sending (SHELL-050), ends the shell's wait
-/// to send, and waits until the shell has dealt with the refusal ([`wait_until_sending_ends`]).
-pub fn refuse_batch(started: &Started, operation: &str, refusal: Reply) {
+/// An app that [`sending`] started, whose batch of `operation` the stand-in refused with `refusal`,
+/// a refusal that ends the sending (SHELL-050), as it refuses each after it, once the shell has
+/// dealt with the refusal ([`wait_until_sending_ends`]).
+pub fn batch_refused(operation: &str, refusal: Reply) -> Started {
+    let started = sending();
     started.api.reply(operation, refusal);
     started.device.pass_the_wait_of(SEND_EVERY);
-    wait_until_sending_ends(started);
+    wait_until_sending_ends(&started);
+    started
+}
+
+/// An app that [`sending`] started, once it has sent what it held to each of the three operations,
+/// and waits to send again: it has dealt with the batches' answers by then.
+pub fn sent_once() -> Started {
+    let started = sending();
+    sent(&started, 3);
+    started.device.wait_until_shell_waits_for(SEND_EVERY);
+    started
+}
+
+/// An app that [`sent_once`] gives, whose window has given the line `after.sending` since.
+pub fn sent_once_and_given_a_line() -> Started {
+    let started = sent_once();
+    send_line(&started, "after.sending");
+    started
 }
 
 /// Has the stand-in of `started`, an app that [`sending`] started, hold its answer to the shell's
@@ -324,11 +294,18 @@ pub fn hold_refusal_of_batch(started: &Started, operation: &str, refusal: Reply)
 }
 
 /// An app that [`sending`] started, whose stand-in holds its answer to the shell's batch of the
-/// spans, `refusal`, which the stand-in's release sends ([`hold_refusal_of_batch`]), and takes each
-/// batch after it ([`taking`]), while the shell's tokens change to `A1` and `R1` ([`renew`]).
-pub fn refusal_held_through_a_renewal(refusal: Reply) -> Started {
+/// spans, `refusal`, which the stand-in's release sends ([`hold_refusal_of_batch`]).
+pub fn refusal_of_the_spans_held(refusal: Reply) -> Started {
     let started = sending();
     hold_refusal_of_batch(&started, TRACES, refusal);
+    started
+}
+
+/// An app that [`refusal_of_the_spans_held`] gives, whose batches after that one the stand-in takes
+/// ([`taking`]), once the shell's tokens changed to `A1` and `R1` ([`renew`]), while the stand-in
+/// held the refusal.
+pub fn refusal_held_through_a_renewal(refusal: Reply) -> Started {
+    let started = refusal_of_the_spans_held(refusal);
     taking(&started);
     renew(&started);
     started
@@ -435,8 +412,7 @@ pub fn batches(started: &Started) -> Vec<Received> {
 /// after it, once it has taken `count` of them.
 pub fn sent(started: &Started, count: usize) -> Vec<Received> {
     let before = batches(started).len();
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    started.device.pass_the_wait_of(SEND_EVERY);
+    started.device.pass_the_next_wait_of(SEND_EVERY);
     wait_for(&format!("the stand-in took {count} batches"), || {
         let taken = batches(started);
         (taken.len() >= before + count).then(|| taken[before..].to_vec())

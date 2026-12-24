@@ -10,6 +10,7 @@ use test_support::Reply;
 
 use super::app::{Started, joined, next_message, wait_for};
 use super::command::send_in;
+use super::device::seconds;
 use super::lines::lines_so_far;
 use super::quiet::started;
 use super::requests::{
@@ -63,9 +64,15 @@ pub fn started_with_a_session() -> Started {
 /// token that has `seconds` left at the stand-in API's `Date` (SHELL-053).
 pub fn session_read_from_the_store(seconds: u64) -> Started {
     let started = started_with_a_session();
-    started.api.reply(CURRENT, current_for(seconds));
-    started.send(plain(CURRENT)).expect("the session is read");
+    read_session(&started, current_for(seconds));
     started
+}
+
+/// Sends the window's read of the current session, which the stand-in API answers with `answer`,
+/// an answer of 200.
+pub fn read_session(started: &Started, answer: Reply) {
+    started.api.reply(CURRENT, answer);
+    started.send(current()).expect("the session is read");
 }
 
 /// Waits until the store of secrets holds `secret` as the session's, or none where it is `None`.
@@ -114,11 +121,17 @@ pub fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
         .expect("the sign-in succeeds");
 }
 
-/// An app that has signed in with the tokens `A1` and `R1`, and the messages of `name` that its
-/// shell sends from here on.
-pub fn signed_in_and_told(name: &str) -> (Started, Receiver<Value>) {
+/// An app that has started, and signed in with the tokens `A1` and `R1`.
+pub fn started_and_signed_in() -> Started {
     let started = started();
     signed_in(&started, "A1", "R1");
+    started
+}
+
+/// An app that [`started_and_signed_in`] gives, and the messages of `name` that its shell sends from
+/// here on.
+pub fn signed_in_and_told(name: &str) -> (Started, Receiver<Value>) {
+    let started = started_and_signed_in();
     let told = started.messages(name);
     (started, told)
 }
@@ -153,12 +166,17 @@ pub fn signed_out(started: &Started) {
     started.send(plain(SIGN_OUT)).expect("the person signs out");
 }
 
-/// Signs the person of `started` out, waits until the store of secrets holds no session's tokens,
-/// and signs in again, where the API's answer gives `access_token` and `refresh_token`: tokens that
-/// came after a time with none.
-pub fn signed_out_and_in(started: &Started, access_token: &str, refresh_token: &str) {
+/// Signs the person of `started` out, as [`signed_out`] does, and waits until the store of secrets
+/// holds no session's tokens.
+pub fn signed_out_of_the_store(started: &Started) {
     signed_out(started);
     wait_until_kept(started, None);
+}
+
+/// Signs the person of `started` out ([`signed_out_of_the_store`]), and in again, where the API's
+/// answer gives `access_token` and `refresh_token`: tokens that came after a time with none.
+pub fn signed_out_and_in(started: &Started, access_token: &str, refresh_token: &str) {
+    signed_out_of_the_store(started);
     signed_in(started, access_token, refresh_token);
 }
 
@@ -259,13 +277,11 @@ pub fn sent_again(started: &Started, request: Value, again: Reply) -> Result<Val
 /// refreshes the session's tokens to `A2` and `R2` (STARTUP-005), and whose request sent again
 /// (SHELL-045) the stand-in API holds, as `again`, while the person signs out: when the stand-in
 /// lets `again` go, the sender keeps no session's tokens, and so not the access token that the
-/// request sent again carried. The test has signed in before it. Gives the request's answer, or
-/// its failure.
+/// request sent again carried. Gives the request's answer, or its failure.
 pub fn sent_again_after_a_sign_out(started: &Started, again: Reply) -> Result<Value, Value> {
     refused_as_expired_once(started, SIGN_OUT_OTHERS, renewed("A2", "R2"), again.held());
-    let ending = send_aside(started, plain(SIGN_OUT_OTHERS));
-    // The sign-in, the refused request, the refresh, and the request sent again, which is held.
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+    // The refused request, the refresh, and the request sent again, which is held.
+    let ending = send_aside_until(started, plain(SIGN_OUT_OTHERS), 3);
     signed_out(started);
     started.api.release();
     joined("the request ends", ending)
@@ -283,6 +299,20 @@ pub fn send_aside(started: &Started, request: Value) -> JoinHandle<Result<Value,
     thread::spawn(move || send_in(&window, request))
 }
 
+/// Sends `request` from a thread of its own ([`send_aside`]), and gives the thread once the
+/// stand-in API has taken `count` requests since, its first try among them, and fails where it has
+/// taken more by then.
+pub fn send_aside_until(
+    started: &Started,
+    request: Value,
+    count: usize,
+) -> JoinHandle<Result<Value, Value>> {
+    let taken = started.api.requests().len() + count;
+    let ending = send_aside(started, request);
+    assert_eq!(started.api.wait_for_requests(taken).len(), taken);
+    ending
+}
+
 /// Sends `request` from a thread of its own ([`send_aside`]), whose tries the stand-in API answers
 /// with `replies`, one each, in their order, and each after them with the last. Gives the thread
 /// once the stand-in has taken the first try, whose reply it may hold.
@@ -292,10 +322,28 @@ pub fn send_until_taken(
     replies: Vec<Reply>,
 ) -> JoinHandle<Result<Value, Value>> {
     started.api.replies(&operation_of(&request), replies);
-    let taken = started.api.requests().len() + 1;
-    let ending = send_aside(started, request);
-    assert_eq!(started.api.wait_for_requests(taken).len(), taken);
-    ending
+    send_aside_until(started, request, 1)
+}
+
+/// Sends a request of [`SIGN_OUT_OTHERS`] from a thread of its own ([`send_aside`]) that the API
+/// refuses as expired, so that `startup` refreshes the session's tokens (STARTUP-005), and whose
+/// request sent again (SHELL-045) the stand-in API answers with `again`. Gives the thread once the
+/// stand-in has taken the refresh, whose answer, `refresh`, it holds.
+pub fn refreshing_aside(
+    started: &Started,
+    refresh: Reply,
+    again: Reply,
+) -> JoinHandle<Result<Value, Value>> {
+    refused_as_expired_once(started, SIGN_OUT_OTHERS, refresh.held(), again);
+    // The refused request, and the refresh.
+    send_aside_until(started, plain(SIGN_OUT_OTHERS), 2)
+}
+
+/// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses with `request.unauthenticated`, and
+/// gives its answer, or its failure.
+pub fn refused_as_unauthenticated(started: &Started) -> Result<Value, Value> {
+    started.api.reply(SIGN_OUT_OTHERS, unauthenticated());
+    started.send(plain(SIGN_OUT_OTHERS))
 }
 
 /// The failure of the kind `answered` that holds `code`, as the window gets it.
@@ -307,6 +355,13 @@ pub fn answered(code: &str) -> Result<Value, Value> {
 /// or its failure.
 pub fn ask_for_session(started: &Started) -> Result<Value, Value> {
     started.command_of("startup", "session", json!({}))
+}
+
+/// Asks the shell for the session ([`ask_for_session`]), which the API answers from here on with one
+/// whose account owes no step.
+pub fn ask_for_a_session_that_owes_no_step(started: &Started) {
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    ask_for_session(started).expect("the session is read");
 }
 
 /// The time of the stand-in API's `Date` that `seconds` follow, as the copy writes a timestamp:
@@ -334,6 +389,39 @@ pub fn signed_in_with(started: &Started, answer: Reply) {
     started
         .send(sign_in("ada@example.com"))
         .expect("the sign-in succeeds");
+}
+
+/// An app that has started, whose refreshes the stand-in answers with the tokens `A2` and `R2`,
+/// which have 900 seconds left, and which has signed in, where the API's answer is `answer`.
+pub fn signed_in_to_refresh(answer: Reply) -> Started {
+    let started = started();
+    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
+    signed_in_with(&started, answer);
+    started
+}
+
+/// An app that [`signed_in_to_refresh`] gives, signed in with the tokens `A1` and `R1`, which have
+/// 900 seconds left, once the shell is in the longest wait of `startup` for them, [`REFRESH_WAIT`]
+/// (STARTUP-011).
+pub fn signed_in_for_900_seconds() -> Started {
+    let started = signed_in_to_refresh(timed(201, "A1", "R1", 900));
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    started
+}
+
+/// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and waits until
+/// the shell is in the wait of `startup` for three quarters of them, 12 seconds (STARTUP-011).
+pub fn signed_in_for_16_seconds(started: &Started) {
+    signed_in_with(started, timed(201, "A1", "R1", 16));
+    started.device.wait_until_shell_waits_for(seconds(12));
+}
+
+/// Ends the shell's wait of [`REFRESH_WAIT`], and waits until it is in one of 12 seconds, which
+/// `startup` begins where it reads at that wait's end that the tokens which the sender keeps have 16
+/// seconds left: three quarters of them (STARTUP-011).
+pub fn next_wait_is_for_16_seconds(started: &Started) {
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+    started.device.wait_until_shell_waits_for(seconds(12));
 }
 
 /// The answer of 200 of [`CURRENT`], whose access token has `seconds` left at the stand-in API's

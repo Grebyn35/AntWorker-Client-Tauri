@@ -14,9 +14,11 @@ import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
   answerTheUpdate,
+  drawnRestarting,
+  drawnWithAnUpdate,
+  drawnWithNoUpdate,
   heardUnder,
   restartLink,
-  restartThatFails,
   screenBeforeTheApp,
   updateShell,
 } from '../../tests/window/update';
@@ -113,9 +115,7 @@ test('shell_080_a_version_that_the_shell_says_while_the_ask_is_under_way_stays_w
 });
 
 test('shell_080_the_window_asks_once_whatever_screens_it_draws_in_the_update_that_it_holds', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const { redraw } = draw(screenBeforeTheApp('Sign in'));
-  await restartLink();
+  const { shell, redraw } = await drawnWithAnUpdate();
 
   redraw(screenBeforeTheApp('Verify your email'));
 
@@ -150,9 +150,7 @@ test('shell_080_where_the_ask_fails_the_log_says_so', async () => {
 });
 
 test('shell_080_once_undrawn_it_stops_listening_for_the_message', async () => {
-  const shell = updateShell(null);
-  draw(screenBeforeTheApp());
-  await shell.sentTimes('update_status', 1);
+  const { shell } = await drawnWithNoUpdate();
 
   undraw();
 
@@ -171,9 +169,7 @@ test('shell_080_undrawn_before_it_listens_it_stops_listening_once_it_does', asyn
 });
 
 test('shell_080_where_the_stop_fails_the_log_says_so', async () => {
-  const shell = updateShell(null);
-  draw(screenBeforeTheApp());
-  await shell.sentTimes('update_status', 1);
+  const { shell } = await drawnWithNoUpdate();
   shell.refuse('plugin:event|unlisten');
 
   undraw();
@@ -186,10 +182,7 @@ test('shell_080_where_the_stop_fails_the_log_says_so', async () => {
 });
 
 test('shell_081_a_restart_under_way_takes_no_other_ask_where_the_screen_that_asked_for_it_gave_way_to_another', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const fail = restartThatFails(shell);
-  const { redraw } = draw(screenBeforeTheApp('Sign in'));
-  await userEvent.click(await restartLink());
+  const { shell, redraw, fail } = await drawnRestarting();
 
   redraw(screenBeforeTheApp('Verify your email'));
   const link = await restartLink();

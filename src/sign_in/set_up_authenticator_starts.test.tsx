@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
+  aFrameDrawn,
   expectAccessible,
   expectDisabled,
   expectNoBars,
@@ -21,16 +22,8 @@ import {
   pressByKey,
   toastOf,
 } from '../../tests/window/page';
-import {
-  aFrameDrawn,
-  cancelButton,
-  closedFading,
-  dialogShown,
-  PROOF,
-  PROVE,
-  proveWith,
-} from '../../tests/window/proof';
-import type { StandInShell } from '../../tests/window/shell';
+import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
+import type { Reply, StandInShell } from '../../tests/window/shell';
 import {
   expectBarsInPlace,
   expectNoteInPlace,
@@ -157,13 +150,23 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
 });
 
 /**
+ * Shows Set up authenticator, whose starts of a setup answer `starts`, as {@link setupShown} does, on
+ * a stand-in for the shell that takes the proof of Confirm it's you, with a session whose account
+ * owes the setup still: gives the stand-in.
+ */
+async function setupShownTakingTheProof(starts: Reply[]): Promise<StandInShell> {
+  const { shell } = await setupShown(starts);
+  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  return shell;
+}
+
+/**
  * Shows the note of a start that failed, presses its `Try again`, whose start asks for a proof, and
  * waits until Confirm it's you shows, on a stand-in for the shell that takes the proof and then fails
  * the start: gives the stand-in.
  */
 async function proofAskedByTryAgain(): Promise<StandInShell> {
-  const { shell } = await setupShown([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
-  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  const shell = await setupShownTakingTheProof([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
   await dialogShown();
   return shell;
@@ -246,8 +249,7 @@ test('sign_in_043_where_the_start_that_try_again_sent_fails_too_the_note_s_try_a
 
 test('sign_in_043_a_start_refused_for_a_fresh_proof_again_once_the_proof_passed_shows_the_note', async () => {
   // The start that Confirm it's you's proof sent again is refused as the first was (SHELL-067).
-  const { shell } = await setupShown([PROOF, PROOF]);
-  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
+  const shell = await setupShownTakingTheProof([PROOF, PROOF]);
   await dialogShown();
 
   await proveWith();
@@ -288,13 +290,20 @@ test('sign_in_044_start_again_takes_focus_while_the_dialog_still_fades_out_and_k
   await expectStartAgainToHoldFocusAsTheDialogFades();
 });
 
-test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {
-  const { root } = await setupShown([PROOF, setupStarted]);
-
+/**
+ * Shows Set up authenticator, whose start asks for a proof, gives the start up by `Cancel` of Confirm
+ * it's you, and waits until {@link GAVE_UP} shows. Gives what {@link setupShown} gives, and the line.
+ */
+async function startGivenUp() {
+  const drawn = await setupShown([PROOF]);
   await dialogShown();
   await userEvent.click(cancelButton());
+  return { ...drawn, line: await screen.findByText(GAVE_UP) };
+}
 
-  const line = await screen.findByText(GAVE_UP);
+test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {
+  const { root, line } = await startGivenUp();
+
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
   expectStartAgainInPlace(line);
   expect(screen.queryByRole('alert')).toBeNull();
@@ -302,10 +311,8 @@ test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_
 });
 
 test('sign_in_042_start_again_after_a_start_given_up_in_confirm_it_s_you_sends_the_start_and_shows_the_setup', async () => {
-  const { shell } = await setupShown([PROOF, setupStarted]);
-  await dialogShown();
-  await userEvent.click(cancelButton());
-  await screen.findByText(GAVE_UP);
+  const { shell } = await startGivenUp();
+  shell.replies(START_SETUP, setupStarted);
 
   await userEvent.click(startAgainButton());
 

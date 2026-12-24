@@ -2,8 +2,9 @@
 //! its `stream.opened`, two streams that have sent frames, and two that have ended, an app whose
 //! stream sends what the test sends, also with what the window gets of its frames, an app whose
 //! opens of it the stand-in answers with the test's replies, before and after its sign-in, one that
-//! signed out and in again while the stand-in held an open, and the opens of it that the stand-in
-//! took, also once the shell's wait of a second before it opens the stream again has passed.
+//! waits to open it again, one that signed out and in again while the stand-in held an open, a
+//! frame that the window got, and the opens of it that the stand-in took, also once the shell's
+//! wait of a second before it opens the stream again has passed.
 
 use std::sync::mpsc::Receiver;
 
@@ -11,7 +12,9 @@ use serde_json::{Value, json};
 pub use test_support::OPEN;
 use test_support::{Events, Reply};
 
-use super::{Started, seconds, signed_in, signed_out_and_in, started, started_with_a_session};
+use super::{
+    Started, next_message, seconds, signed_in, signed_out_and_in, started, started_with_a_session,
+};
 
 /// The ID of a frame.
 pub const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
@@ -53,9 +56,7 @@ pub fn told_of_the_consent() -> Events {
 ///
 /// Panics where the second open names no [`FIRST`], and as [`opens`] does.
 pub fn signed_out_and_in_during_an_open(second: Reply) -> Started {
-    let first = told_of_the_consent();
-    first.end();
-    let started = signed_in_with_opens(vec![Reply::events(&first), second.held()]);
+    let started = waiting_to_open_again(&told_of_the_consent(), vec![second.held()]);
     assert_eq!(
         opened_again_after_a_second(&started)[1],
         (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
@@ -63,6 +64,33 @@ pub fn signed_out_and_in_during_an_open(second: Reply) -> Started {
 
     signed_out_and_in(&started, "A2", "R2");
     started
+}
+
+/// Ends `first`, and gives an app that [`signed_in_with_opens`] gives, whose first open of the
+/// stream the stand-in answers with `first`, and the opens after it with `next`, as
+/// [`started_with_opens`] says, once its shell is in a wait of a second, as before it opens the
+/// stream again (STARTUP-015).
+pub fn waiting_to_open_again(first: &Events, next: Vec<Reply>) -> Started {
+    first.end();
+    let mut opens = vec![Reply::events(first)];
+    opens.extend(next);
+    let started = signed_in_with_opens(opens);
+    started.device.wait_until_shell_waits_for(seconds(1));
+    started
+}
+
+/// Has the stand-in's stream, which sends `events`, send the frame `event`, of the ID `id` where it
+/// has one and of the payload `data`, and waits until the window, which gets the frames in
+/// `frames`, has got it.
+pub fn send_a_frame(
+    events: &Events,
+    frames: &Receiver<Value>,
+    event: &str,
+    id: Option<&str>,
+    data: &Value,
+) {
+    events.frame(event, id, data);
+    next_message(frames, "frame");
 }
 
 /// An app that has started, whose store of secrets holds the session's tokens `A0` and `R0`, and
@@ -142,7 +170,6 @@ pub fn opens(started: &Started, count: usize) -> Vec<(Option<String>, Option<Str
 /// Waits until the shell of `started` is in a wait of a second, passes it, and gives what [`opens`]
 /// gives of the opens of the stream that the stand-in took, once it has taken two.
 pub fn opened_again_after_a_second(started: &Started) -> Vec<(Option<String>, Option<String>)> {
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
+    started.device.pass_the_next_wait_of(seconds(1));
     opens(started, 2)
 }

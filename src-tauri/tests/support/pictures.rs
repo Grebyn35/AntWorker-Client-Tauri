@@ -1,14 +1,15 @@
 //! The pictures that the API serves, as the window asks the shell for one (SHELL-086): the
-//! command, whose answer is the picture's bytes, and a picture of each kind that the copy
-//! documents for their answers of 200.
+//! command, whose answer is the picture's bytes, a picture of each kind that the copy documents for
+//! their answers of 200, and an app whose requests of an avatar the stand-in answers with one.
 
 use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
 use tauri::ipc::InvokeResponseBody;
+use test_support::Reply;
 
-use super::Started;
 use super::command::answer_of_command_in;
+use super::{Started, started};
 
 /// The operation of a person's avatar.
 pub const AVATAR: &str = "GET /v1/public/avatars/{avatar_id}";
@@ -38,6 +39,17 @@ pub fn picture_of(media: &str) -> Vec<u8> {
         other => panic!("the tests have no picture of `{other}`"),
     };
     [start, b"the rest of the picture".as_slice()].concat()
+}
+
+/// An app that has started, and the bytes of the picture with which the stand-in answers each
+/// request of [`AVATAR`].
+pub fn started_with_an_avatar() -> (Started, Vec<u8>) {
+    let started = started();
+    let png = picture_of("image/png");
+    started
+        .api
+        .reply(AVATAR, Reply::bytes(200, "image/png", png.clone()));
+    (started, png)
 }
 
 /// Sends the shell the command `picture` with `input`, as the window's code would, and gives the

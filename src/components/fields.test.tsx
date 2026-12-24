@@ -322,6 +322,18 @@ test('components_011_a_pasted_code_fills_all_six_boxes_at_once', async () => {
   expect(codeState()).toMatchObject({ code: '421337', shown: ['4', '2', '1', '3', '3', '7'] });
 });
 
+test('components_011_a_pasted_code_fills_all_six_boxes_without_the_whitespace_around_it_or_in_it', async () => {
+  // The contract's codes take U+0085 as whitespace too, which `\s` doesn't.
+  for (const pasted of ['421 337', ' 421337', '421337\n', '\u0085\t421\u00a0337 ']) {
+    draw(codeBoxes());
+    await userEvent.tab();
+
+    await userEvent.paste(pasted);
+
+    expect(codeState().code, JSON.stringify(pasted)).toBe('421337');
+  }
+});
+
 test('components_011_backspace_in_an_empty_box_clears_the_box_before_it_and_moves_to_it', async () => {
   draw(codeBoxes());
   await userEvent.tab();

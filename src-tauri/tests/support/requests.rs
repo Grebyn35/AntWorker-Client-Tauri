@@ -1,8 +1,9 @@
 //! What several tests of the requests to the API share: operations of the copy by their names,
 //! IDs, requests that the window sends, answers that the stand-in API gives and the window gets,
-//! as the copy documents them but for those whose docs name TEST-04's exceptions, the app's
-//! identifier, for which the store of secrets keeps the secrets, and the keys that the requests
-//! carried.
+//! as the copy documents them but for those whose docs name TEST-04's exceptions, an app whose
+//! requests of the members it answers, one of whose it cut the answer, and the line of the log of
+//! one that it answered, the app's identifier, for which the store of secrets keeps the secrets,
+//! and the keys that the requests carried.
 
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use test_support::{Reply, TRACE_ID, problem_body};
 
 pub use test_support::{USER, session, session_with};
 
-use super::Started;
+use super::{Started, started};
 
 /// A workspace's ID.
 pub const WORKSPACE: &str = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -62,6 +63,36 @@ pub fn change_role(role: &str) -> Value {
         "body": { "role": role },
         "if_match": "\"7\"",
     })
+}
+
+/// An app that has started, whose requests of [`CHANGE_ROLE`] the stand-in answers with [`member`],
+/// and whose requests of [`MEMBERS`] with [`empty_page`].
+pub fn started_answering_the_members() -> Started {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
+    started
+}
+
+/// An app that has started, and sent a request of [`CHANGE_ROLE`] whose answer, [`member`], the
+/// stand-in cut in its body, where it closed the connection, and how the request ended.
+pub fn change_cut_in_its_answer() -> (Started, Result<Value, Value>) {
+    let started = started();
+    let cut = Reply::json(200, &member()).closed_in_body();
+    started.api.reply(CHANGE_ROLE, cut);
+    let ended = started.send(change_role("admin"));
+    (started, ended)
+}
+
+/// The line `request.answered` that an app gives its log of a request of [`CHANGE_ROLE`] that the
+/// stand-in answers with `answer`, an answer of 200.
+pub fn line_of_a_change(answer: Reply) -> Value {
+    let started = started();
+    started.api.reply(CHANGE_ROLE, answer);
+    started
+        .send(change_role("admin"))
+        .expect("the request succeeds");
+    started.wait_for_line("request.answered")
 }
 
 /// The window's request of [`MEMBERS`] in [`WORKSPACE`].

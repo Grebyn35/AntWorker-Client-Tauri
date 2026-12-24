@@ -6,17 +6,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::{Reply, problem_body};
 
+use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
-    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, Started, USER,
-    WORKSPACE, answer, change_role, joined, member, members, page, plain, rate_limited, refusal,
-    refused, remove, reset, send_until_taken, session, session_with, sign_in, started,
+    ANSWER_WAIT, CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN,
+    Started, USER, WORKSPACE, answer, change_cut_in_its_answer, change_role, joined, member,
+    members, overloaded, page, plain, rate_limited, refusal, remove, reset, send_aside,
+    send_until_taken, session, session_with, sign_in, started, started_answering_the_members,
     started_with_no_api,
 };
 
 #[test]
 fn shell_020_a_request_reaches_the_api_at_its_path_with_its_body_and_its_etag() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let started = started_answering_the_members();
 
     let answered = started.send(change_role("admin"));
 
@@ -74,8 +75,7 @@ fn shell_020_an_answer_with_no_body_is_null_to_the_window() {
 
 #[test]
 fn shell_021_a_request_that_is_no_request_of_the_copys_is_refused_and_sends_nothing() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let started = started_answering_the_members();
     let mut extra = change_role("admin");
     extra["extra"] = json!(true);
     let mut no_body = change_role("admin");
@@ -119,10 +119,7 @@ fn shell_022_a_problem_is_a_refusal_with_its_code_its_trace_its_fields_and_its_w
         { "field": "/user_id", "code": "unknown" },
     ] });
     assert_eq!(ended, refusal(400, "request.invalid_fields", &fields));
-    started.api.reply(
-        CHANGE_ROLE,
-        refused(429, "request.rate_limited").header("Retry-After", "30"),
-    );
+    started.api.reply(CHANGE_ROLE, rate_limited(&["30"]));
 
     let waited = started.send(change_role("admin"));
 
@@ -333,6 +330,26 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
 }
 
 #[test]
+fn shell_024_the_30_seconds_that_began_with_the_first_try_end_a_request_whose_second_has_no_answer()
+{
+    let started = started();
+    started
+        .api
+        .replies(MEMBERS, vec![overloaded(), Reply::silent()]);
+    let sent = send_aside(&started, members());
+    pass_the_wait_before_a_further_try(&started, 0);
+    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+    assert!(!sent.is_finished());
+
+    started.device.pass_the_wait_of(ANSWER_WAIT);
+
+    let answered = joined("the request ends", sent);
+    assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
+    assert_eq!(started.device.waits_begun(ANSWER_WAIT), 1);
+    assert_eq!(started.api.requests().len(), 2);
+}
+
+#[test]
 fn shell_024_a_body_that_hasnt_ended_30_seconds_after_the_first_try_began_is_no_answer() {
     let stalled = Reply::json(200, &page()).stalled_in_body();
 
@@ -344,12 +361,7 @@ fn shell_024_a_body_that_hasnt_ended_30_seconds_after_the_first_try_began_is_no_
 
 #[test]
 fn shell_024_where_the_connection_ends_in_the_body_the_request_has_no_answer() {
-    let started = started();
-    started
-        .api
-        .reply(CHANGE_ROLE, Reply::json(200, &member()).closed_in_body());
-
-    let answered = started.send(change_role("admin"));
+    let (started, answered) = change_cut_in_its_answer();
 
     assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
     assert_eq!(started.api.requests().len(), 1);

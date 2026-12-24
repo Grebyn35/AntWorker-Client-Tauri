@@ -1,12 +1,12 @@
-// The page that a window test draws the window's code in (TEST-02), the automated accessibility
-// check that each drawn state passes (UI-11), how a test reads still bars, or that none shows,
-// reads that an element stands right under another, or that elements come in an order, walks the
-// page by its keys, presses a control that works or waits and reads that it took no press, reads
-// that a button works, that a control is disabled, or that it waits, puts a dialog over the page, gives a control keyboard focus, waits until focus
-// comes back to a control as the popover that it opened closes, reads the theme that the page
-// shows, finds the tooltip and the toast that show, closes a toast and reads it gone, finds the
-// input of six code boxes, the person whose clock the test moves (TEST-05), and a promise that the
-// test settles.
+// The page that a window test draws the window's code in (TEST-02), the automated accessibility check
+// that each drawn state passes (UI-11), how a test reads still bars, or that none shows, reads that an
+// element stands right under another, or that elements come in an order, walks the page by its keys,
+// presses a control that works or waits and reads that it took no press, reads that a button works,
+// that a control is disabled, or that it waits, puts a dialog over the page, gives a control keyboard
+// focus, waits until focus comes back to a control as the popover that it opened closes, waits until
+// the page has drawn a frame, reads the theme that the page shows, finds the tooltip and the toast
+// that show, closes a toast and reads it gone, finds the input of six code boxes, the person whose
+// clock the test moves (TEST-05), and a promise that the test settles.
 
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -340,6 +340,11 @@ export async function focusByKeyboard(control: HTMLElement): Promise<void> {
 export async function focusComesBackTo(control: () => HTMLElement): Promise<void> {
   await waitFor(() => expect(document.activeElement).toBe(control()));
   expect(screen.queryByRole('dialog')).toBeNull();
+}
+
+/** Waits until the page has drawn a frame, in which React Aria gives focus back as a dialog goes. */
+export async function aFrameDrawn(): Promise<void> {
+  await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
 }
 
 /**

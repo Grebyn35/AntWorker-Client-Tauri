@@ -4,11 +4,11 @@ use serde_json::{Value, json};
 use test_support::Events;
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, fail_to_read_capabilities,
-    read_capabilities, read_sessions, sending, sending_with_stream, sent_and_logged,
+    SEND_EVERY, consent_lines, consent_reads, fail_to_read_capabilities, read_an_offer,
+    read_sessions, renew_with_consent, sending, sending_with_stream, sent_and_logged,
     wait_for_no_wait, wait_for_waits,
 };
-use crate::support::{FIRST, Started, next_message, opened, renew, with_a_stream};
+use crate::support::{FIRST, Started, opened, send_a_frame, with_a_stream};
 
 /// Ends the shell's wait to send of `started`, an app that [`sending`] or [`sending_with_stream`]
 /// started, and reads that the shell, once it waits again after the line of the try of its batch
@@ -24,10 +24,8 @@ fn sent_after_the_first_wait(started: &Started) {
 /// [`SEND_EVERY`], sent the frame `event`, of the ID `id` where it has one and of the payload
 /// `data`, once the window has got the frame.
 fn sending_after_a_frame(event: &str, id: Option<&str>, data: &Value) -> Started {
-    let events = Events::new();
-    let (started, frames) = sending_with_stream(&events);
-    events.frame(event, id, data);
-    next_message(&frames, "frame");
+    let (started, events, frames) = sending_with_stream();
+    send_a_frame(&events, &frames, event, id, data);
     started
 }
 
@@ -48,8 +46,7 @@ fn shell_048_a_frame_that_tells_that_the_person_doesnt_consent_ends_the_wait_and
     // The person of new tokens is asked, and doesn't consent either, so the shell begins no wait
     // after the answer's line: a wait that it began once the frame had ended the first came before
     // that line.
-    started.api.reply(CONSENT, consent(false));
-    renew(&started);
+    renew_with_consent(&started, false);
     assert_eq!(
         consent_lines(&started, 2),
         [json!("given"), json!("withheld")]
@@ -84,12 +81,14 @@ fn shell_048_the_shell_waits_to_send_only_once_it_has_read_the_capabilities_thou
     // (STARTUP-013), before any answer of the capabilities.
     read_sessions(&started, 1);
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
-    events.frame(
+    let consented = json!({ "consented": true });
+    send_a_frame(
+        &events,
+        &frames,
         "telemetry_consent.updated",
         Some(FIRST),
-        &json!({ "consented": true }),
+        &consented,
     );
-    next_message(&frames, "frame");
 
     read_sessions(&started, 1);
 
@@ -104,9 +103,8 @@ fn shell_048_the_shell_waits_to_send_only_once_it_has_read_the_capabilities_thou
     );
     assert_eq!(started.device.waits_begun(SEND_EVERY), 0);
 
-    read_capabilities(&started, Some(true), &Value::Null);
+    read_an_offer(&started, 1);
 
     // The shell holds the consent that the frame told it, so it waits to send, and asks nothing.
-    wait_for_waits(&started, 1);
     assert!(consent_reads(&started).is_empty());
 }

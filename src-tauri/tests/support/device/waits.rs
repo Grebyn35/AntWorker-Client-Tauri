@@ -25,17 +25,6 @@ impl TestDevice {
         })
     }
 
-    /// Waits until the shell is in `count` waits for a length of time, and gives the length of the
-    /// one that began last.
-    pub fn wait_until_shell_is_in_waits(&self, count: usize) -> Duration {
-        wait_for(&format!("the shell is in {count} waits"), || {
-            let state = self.live_waits();
-            (state.waits.len() >= count)
-                .then(|| state.waits.last().map(|(time, _)| *time))
-                .flatten()
-        })
-    }
-
     /// How many waits for a length of time the shell is in.
     pub fn waits(&self) -> usize {
         self.live_waits().waits.len()
@@ -112,6 +101,16 @@ impl TestDevice {
         };
         let (_, ends) = first.expect("the shell is in a wait of the length");
         ends.send(()).expect("the shell still waits");
+    }
+
+    /// Waits until the shell is in a wait of `length`, and ends the first that it is in.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the shell is in no wait of `length` within the bound.
+    pub fn pass_the_next_wait_of(&self, length: Duration) {
+        self.wait_until_shell_waits_for(length);
+        self.pass_the_wait_of(length);
     }
 
     /// Ends the last wait of `length` that the shell began, of those that it is in.

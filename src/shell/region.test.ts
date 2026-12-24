@@ -65,7 +65,6 @@ test(
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow({ kind: 'waits' });
-    shell.answer('region', () => null);
 
     const drawn = await started(shell);
 

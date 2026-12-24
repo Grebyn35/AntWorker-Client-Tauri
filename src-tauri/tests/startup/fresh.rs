@@ -1,32 +1,36 @@
 //! `startup`'s refresh of the session's tokens before their access token expires (STARTUP-011,
 //! STARTUP-012).
 
-use serde_json::json;
+use std::sync::mpsc::Receiver;
+
+use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
-    joined, kept, kept_with_no_end, plain, refreshes, refused, refused_as_expired_once, seconds,
-    send_aside, sent, session_read_from_the_store, signed_in_with, signed_out_others, started,
-    the_session_ended, timed, wait_for, wait_for_refreshes, wait_until_kept,
+    joined, kept, kept_with_no_end, next_wait_is_for_16_seconds, plain, refreshes, refused,
+    refused_as_expired_once, seconds, send_aside_until, sent, session_read_from_the_store,
+    signed_in_for_16_seconds, signed_in_for_900_seconds, signed_in_to_refresh, signed_in_with,
+    signed_out_others, started, the_session_ended, timed, wait_for, wait_for_refreshes,
+    wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
 /// loop's wait for three quarters of them, 12 seconds, at whose end it refreshes them
 /// (STARTUP-011).
 fn refreshed_after_12_seconds(started: &Started) {
-    signed_in_with(started, timed(201, "A1", "R1", 16));
-    started.device.wait_until_shell_waits_for(seconds(12));
+    signed_in_for_16_seconds(started);
     started.device.pass_the_wait_of(seconds(12));
 }
 
-/// An app that has signed in with the tokens `A1` and `R1`, which have `seconds` left, and whose
-/// refreshes the stand-in answers with the tokens `A2` and `R2`, which have 900 seconds left.
-fn signed_in_for(seconds: u64) -> Started {
+/// An app whose loop refreshes the tokens `A1` and `R1` ([`refreshed_after_12_seconds`]), which the
+/// stand-in answers with `refusal`, and the messages `session_ended` that its shell sends.
+fn refused_after_12_seconds(refusal: Reply) -> (Started, Receiver<Value>) {
     let started = started();
-    started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
-    signed_in_with(&started, timed(201, "A1", "R1", seconds));
-    started
+    started.api.reply(REFRESH, refusal);
+    let told = started.messages("session_ended");
+    refreshed_after_12_seconds(&started);
+    (started, told)
 }
 
 /// An app whose loop refreshed the tokens `A1` and `R1` ([`refreshed_after_12_seconds`]) to the
@@ -53,17 +57,15 @@ fn refreshed_to_tokens_for(seconds: u64) -> Started {
 fn refreshing_beside_a_refused_request(refresh: Reply) -> Started {
     let started = started();
     refused_as_expired_once(&started, SIGN_OUT_OTHERS, refresh.held(), Reply::empty(204));
-    signed_in_with(&started, timed(201, "A1", "R1", 16));
-    started.device.wait_until_shell_waits_for(seconds(12));
+    signed_in_for_16_seconds(&started);
     started
 }
 
-/// Ends the shell's first wait of 20 seconds, the loop's once its refresh has ended (STARTUP-012),
-/// waits until the shell waits for 12 seconds, three quarters of the 16 seconds that the tokens
-/// which the sender keeps have left, and fails unless the API has taken one refresh.
+/// Ends the loop's wait once its refresh has ended (STARTUP-012), after which it waits for the 16
+/// seconds that the tokens which the sender keeps have left ([`next_wait_is_for_16_seconds`]), and
+/// fails unless the API has taken one refresh.
 fn counts_16_seconds_after_the_wait(started: &Started) {
-    started.device.pass_the_wait_of(REFRESH_WAIT);
-    started.device.wait_until_shell_waits_for(seconds(12));
+    next_wait_is_for_16_seconds(started);
     assert_eq!(refreshes(started).len(), 1);
 }
 
@@ -71,11 +73,10 @@ fn counts_16_seconds_after_the_wait(started: &Started) {
 fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_waits()
 {
     // Three quarters of 60 seconds are 45: two waits of 20 seconds, and one of 5.
-    let started = signed_in_for(60);
+    let started = signed_in_to_refresh(timed(201, "A1", "R1", 60));
 
     for _ in 0..2 {
-        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
-        started.device.pass_the_wait_of(REFRESH_WAIT);
+        started.device.pass_the_next_wait_of(REFRESH_WAIT);
     }
     started.device.wait_until_shell_waits_for(seconds(5));
     assert!(refreshes(&started).is_empty());
@@ -92,8 +93,7 @@ fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_pa
 fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_passed_by_the_clock()
 {
     // Three quarters of 900 seconds are 675, of which the clock moves 674 as the device sleeps.
-    let started = signed_in_for(900);
-    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    let started = signed_in_for_900_seconds();
     started.device.move_clock(674_000);
     started.device.pass_the_wait_of(REFRESH_WAIT);
 
@@ -111,8 +111,7 @@ fn startup_011_the_tokens_are_refreshed_once_three_quarters_of_their_time_has_pa
 
 #[test]
 fn startup_011_a_wait_ends_no_later_than_20_seconds_and_reads_the_clock_again() {
-    let started = signed_in_for(900);
-    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    let started = signed_in_for_900_seconds();
     // The device slept for an hour, which its waits needn't count.
     started.device.move_clock(3_600_000);
     assert!(refreshes(&started).is_empty());
@@ -123,6 +122,16 @@ fn startup_011_a_wait_ends_no_later_than_20_seconds_and_reads_the_clock_again() 
         wait_for_refreshes(&started, 1),
         [json!({ "refresh_token": "R1" })]
     );
+}
+
+#[test]
+fn startup_011_the_end_of_each_wait_reads_the_time_left_of_the_tokens_that_are_kept_by_then() {
+    let started = signed_in_for_900_seconds();
+
+    signed_in_with(&started, timed(201, "A2", "R2", 16));
+
+    next_wait_is_for_16_seconds(&started);
+    assert!(refreshes(&started).is_empty());
 }
 
 #[test]
@@ -180,9 +189,8 @@ fn startup_011_a_refresh_of_the_loop_beside_an_answer_to_an_expired_token_is_one
     // The sign-in and the loop's refresh, which the stand-in holds.
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
 
-    let request = send_aside(&started, plain(SIGN_OUT_OTHERS));
     // The refused request, whose answer waits for the loop's refresh.
-    assert_eq!(started.api.wait_for_requests(3).len(), 3);
+    let request = send_aside_until(&started, plain(SIGN_OUT_OTHERS), 1);
     started.api.release();
 
     assert_eq!(joined("the request ends", request), signed_out_others());
@@ -213,17 +221,13 @@ fn startup_012_a_refresh_that_succeeds_keeps_its_tokens_whose_time_left_the_loop
 #[test]
 fn startup_012_a_refusal_of_the_refresh_that_ends_the_session_ends_it() {
     for code in ["auth.session_expired", "auth.invalid_refresh_token"] {
-        let started = started();
-        started.api.reply(REFRESH, refused(401, code));
-        let told = started.messages("session_ended");
-        refreshed_after_12_seconds(&started);
+        let (started, told) = refused_after_12_seconds(refused(401, code));
 
         let line = the_session_ended(&started, &told);
         assert_eq!(line["code"], code);
         // Once its wait has passed, the loop has no tokens to refresh: the next that it counts
         // are those of the next sign-in.
-        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
-        started.device.pass_the_wait_of(REFRESH_WAIT);
+        started.device.pass_the_next_wait_of(REFRESH_WAIT);
         signed_in_with(&started, timed(201, "A4", "R4", 8));
         started.device.wait_until_shell_waits_for(seconds(6));
         assert_eq!(refreshes(&started).len(), 1);
@@ -242,23 +246,27 @@ fn startup_012_a_refresh_that_fails_otherwise_keeps_the_tokens_and_is_sent_again
     ];
     for (failure, reply) in failures {
         let started = started();
-        started
-            .api
-            .replies(REFRESH, vec![reply, timed(200, "A2", "R2", 900)]);
+        started.api.replies(
+            REFRESH,
+            vec![reply.clone(), reply, timed(200, "A2", "R2", 900)],
+        );
         refreshed_after_12_seconds(&started);
-        assert_eq!(wait_for_refreshes(&started, 1).len(), 1, "{failure}");
 
-        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
-        assert_eq!(refreshes(&started).len(), 1, "{failure}");
-        wait_until_kept(&started, Some(&kept("A1", "R1")));
-        started.device.pass_the_wait_of(REFRESH_WAIT);
+        for failed in [1, 2] {
+            assert_eq!(
+                wait_for_refreshes(&started, failed).len(),
+                failed,
+                "{failure}"
+            );
+            started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+            assert_eq!(refreshes(&started).len(), failed, "{failure}");
+            wait_until_kept(&started, Some(&kept("A1", "R1")));
+            started.device.pass_the_wait_of(REFRESH_WAIT);
+        }
 
         assert_eq!(
-            wait_for_refreshes(&started, 2),
-            [
-                json!({ "refresh_token": "R1" }),
-                json!({ "refresh_token": "R1" })
-            ],
+            wait_for_refreshes(&started, 3),
+            vec![json!({ "refresh_token": "R1" }); 3],
             "{failure}"
         );
         wait_until_kept(&started, Some(&kept("A2", "R2")));
@@ -267,12 +275,8 @@ fn startup_012_a_refresh_that_fails_otherwise_keeps_the_tokens_and_is_sent_again
 
 #[test]
 fn startup_012_a_session_whose_refreshed_tokens_a_sign_in_replaced_meanwhile_doesnt_end() {
-    let started = started();
-    started
-        .api
-        .reply(REFRESH, refused(401, "auth.invalid_refresh_token").held());
-    let told = started.messages("session_ended");
-    refreshed_after_12_seconds(&started);
+    let refusal = refused(401, "auth.invalid_refresh_token");
+    let (started, told) = refused_after_12_seconds(refusal.held());
     // The sign-in, and the loop's refresh, which the stand-in holds.
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
 
@@ -298,20 +302,16 @@ fn startup_012_the_loop_waits_20_seconds_after_each_refresh_that_it_asked_for() 
         vec![timed(200, "A2", "R2", 0), timed(200, "A3", "R3", 0)],
     );
     signed_in_with(&started, timed(201, "A1", "R1", 0));
-    assert_eq!(wait_for_refreshes(&started, 1).len(), 1);
 
-    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
-    wait_until_kept(&started, Some(&kept("A2", "R2")));
-    assert_eq!(refreshes(&started).len(), 1);
-    started.device.pass_the_wait_of(REFRESH_WAIT);
+    for (count, access_token, refresh_token) in [(1, "A2", "R2"), (2, "A3", "R3")] {
+        wait_until_kept(&started, Some(&kept(access_token, refresh_token)));
+        started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+        assert_eq!(refreshes(&started).len(), count);
+        started.device.pass_the_wait_of(REFRESH_WAIT);
+    }
 
-    assert_eq!(
-        wait_for_refreshes(&started, 2),
-        [
-            json!({ "refresh_token": "R1" }),
-            json!({ "refresh_token": "R2" })
-        ]
-    );
+    let expected = ["R1", "R2", "R3"].map(|token| json!({ "refresh_token": token }));
+    assert_eq!(wait_for_refreshes(&started, 3), expected);
 }
 
 #[test]
@@ -330,9 +330,8 @@ fn startup_012_the_loop_waits_20_seconds_after_a_refresh_that_it_asked_for_which
     ];
     for (refreshed, ended, kept_then) in cases {
         let started = refreshing_beside_a_refused_request(refreshed);
-        let request = send_aside(&started, plain(SIGN_OUT_OTHERS));
-        // The sign-in, the refused request, and its answer's refresh, which the stand-in holds.
-        assert_eq!(started.api.wait_for_requests(3).len(), 3);
+        // The refused request, and its answer's refresh, which the stand-in holds.
+        let request = send_aside_until(&started, plain(SIGN_OUT_OTHERS), 2);
 
         started.device.pass_the_wait_of(seconds(12));
         // Where its wait ends, the loop reads the time left of the tokens `A1`, and then the

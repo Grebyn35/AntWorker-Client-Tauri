@@ -33,8 +33,8 @@ pub use device::{
     with_a_secret,
 };
 pub use device_store::{
-    chosen, started_keeping, started_with_no_readable_store, store_failures,
-    store_made_a_directory, store_write_failures,
+    assert_unreadable_store_line, chosen, started_keeping, started_with_its_store_made_a_directory,
+    started_with_no_readable_store, store_failures, store_write_failures,
 };
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
@@ -42,33 +42,38 @@ pub use lines::{
 };
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
-    picture_of,
+    picture_of, started_with_an_avatar,
 };
 pub use quiet::{
     quiet, started, started_alone_with, started_with, started_with_no_api, wait_for_start,
 };
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
-    REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,
-    create, empty_page, invite, keys, member, members, operation_of, overloaded, page, plain,
-    provider_sign_in, rate_limited, read_failures, refresh, refusal, refused, refused_undocumented,
-    register, remove, reset, sent_refused, session, session_with, sign_in, sign_in_body, workspace,
+    REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app,
+    change_cut_in_its_answer, change_role, create, empty_page, invite, keys, line_of_a_change,
+    member, members, operation_of, overloaded, page, plain, provider_sign_in, rate_limited,
+    read_failures, refresh, refusal, refused, refused_undocumented, register, remove, reset,
+    sent_refused, session, session_with, sign_in, sign_in_body, started_answering_the_members,
+    workspace,
 };
 pub use session::{
     CURRENT, DEVICE_TOKENS, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
-    STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
-    authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
-    kept_with_no_end, refreshed_by, refreshes, refused_as_expired_once, renew, renewed, send_aside,
-    send_until_taken, sent, sent_again, sent_again_after_a_sign_out, session_read_from_the_store,
-    signed_in, signed_in_again, signed_in_and_told, signed_in_with, signed_out, signed_out_and_in,
-    signed_out_others, started_with_a_session, the_session_ended, timed, unauthenticated,
+    STREAM_FIRST_FRAME_WAIT, answered, ask_for_a_session_that_owes_no_step, ask_for_session,
+    authorization, authorization_of_a_users_request, current, current_for, expired, expiring_in,
+    kept, kept_with_no_end, next_wait_is_for_16_seconds, read_session, refreshed_by, refreshes,
+    refreshing_aside, refused_as_expired_once, refused_as_unauthenticated, renew, renewed,
+    send_aside, send_aside_until, send_until_taken, sent, sent_again, sent_again_after_a_sign_out,
+    session_read_from_the_store, signed_in, signed_in_again, signed_in_and_told,
+    signed_in_for_16_seconds, signed_in_for_900_seconds, signed_in_to_refresh, signed_in_with,
+    signed_out, signed_out_and_in, signed_out_of_the_store, signed_out_others,
+    started_and_signed_in, started_with_a_session, the_session_ended, timed, unauthenticated,
     wait_for_refreshes, wait_until_kept,
 };
 pub use stream::{
     FIRST, OPEN, SECOND, ended, opened, opened_again_after_a_second, opened_and_ended,
-    opened_stream, opens, signed_in_streaming, signed_in_with_opens,
+    opened_stream, opens, send_a_frame, signed_in_streaming, signed_in_with_opens,
     signed_out_and_in_during_an_open, started_with_opens, streaming, told_of_the_consent,
-    with_a_stream,
+    waiting_to_open_again, with_a_stream,
 };
 #[cfg(unix)]
 pub use system::mode;

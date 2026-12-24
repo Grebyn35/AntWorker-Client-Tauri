@@ -6,7 +6,7 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, RESET, SIGN_OUT, WORKSPACE, answer, create, invite, joined, keys, overloaded,
-    plain, rate_limited, refusal, refused, reset, send_aside, started, workspace,
+    plain, rate_limited, refusal, refused, reset, send_aside_until, started, workspace,
 };
 
 /// Another workspace's ID.
@@ -82,18 +82,20 @@ fn shell_038_the_next_request_that_is_the_same_takes_the_key_of_one_that_got_no_
     ];
     for (end, tries) in ends {
         let started = started();
-        let mut replies = vec![end; tries];
+        let mut replies = vec![end; 2 * tries];
         replies.push(Reply::json(201, &workspace("Acme")));
         started.api.replies(CREATE, replies);
 
         let (unanswered, _) = started.send_through_waits(create("Acme"), tries - 1);
+        let (again, _) = started.send_through_waits(create("Acme"), tries - 1);
         let made = started.send(create("Acme"));
 
         assert!(unanswered.is_err(), "{unanswered:?}");
+        assert_eq!(again, unanswered);
         assert_eq!(made, answer(CREATE, 201, &workspace("Acme")));
         let keys = keys(&started);
-        assert_eq!(keys.len(), tries + 1);
-        assert_eq!(keys[tries], keys[0], "{unanswered:?}");
+        assert!(keys[0].is_some());
+        assert_eq!(keys, vec![keys[0].clone(); 2 * tries + 1], "{unanswered:?}");
     }
 }
 
@@ -200,8 +202,7 @@ fn shell_038_a_key_is_kept_in_place_of_the_one_before_and_taken_by_one_request()
         started.send(create("Other")),
         started.send(create("Acme")),
     ];
-    let held = send_aside(&started, create("Other"));
-    assert_eq!(started.api.wait_for_requests(4).len(), 4);
+    let held = send_aside_until(&started, create("Other"), 1);
     let beside = started.send(create("Other"));
     started.device.pass_the_wait();
     let unanswered = joined("the request ends", held);

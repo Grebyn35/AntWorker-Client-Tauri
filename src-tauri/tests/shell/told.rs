@@ -6,8 +6,8 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, RESET, answered, create, joined, next_message, plain, refreshes, refusal, refused,
-    refused_undocumented, reset, send_until_taken, sent_again, signed_in, signed_in_again,
-    signed_in_and_told, started, workspace,
+    refused_undocumented, reset, send_until_taken, sent_again, signed_in_again, signed_in_and_told,
+    started, started_and_signed_in, workspace,
 };
 
 /// The request of the proof of the email address, which documents `request.feature_disabled`
@@ -55,8 +55,7 @@ fn shell_055_a_step_that_the_account_owes_ends_the_request_as_answered() {
         "request.email_unverified",
         "request.second_factor_setup_required",
     ] {
-        let started = started();
-        signed_in(&started, "A1", "R1");
+        let started = started_and_signed_in();
         started.api.reply(CREATE, refused(403, code));
 
         assert_eq!(started.send(create("Acme")), answered(code), "{code}");

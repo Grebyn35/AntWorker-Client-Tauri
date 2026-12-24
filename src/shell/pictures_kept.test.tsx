@@ -3,7 +3,6 @@ import { afterEach, expect, test } from 'vitest';
 import {
   type Drawn,
   heldBlobs,
-  holdDecodes,
   isHeld,
   settled,
   undraw,
@@ -22,6 +21,7 @@ import { removeStandInShell, type StandInShell, shellTakingLines } from '../../t
 import {
   drawHeld,
   drawWithAnswersHeld,
+  drawWithTheDecodeHeld,
   expectNoPictureWhereTheAskFails,
   expectNoPictureWhereTheBytesDrawNoImage,
   LARGE_PICTURE_BOUND,
@@ -59,6 +59,18 @@ async function shownInTurn(numbers: readonly number[]): Promise<{
   redraw(<p>Nothing</p>);
   await settled();
   return { addresses, redraw };
+}
+
+/**
+ * Draws the part `first`, which shows the picture of {@link AVATAR_PATH}, whose answer the stand-in
+ * holds, as {@link drawWithAnswersHeld} does, then in its place a paragraph that shows no picture,
+ * and waits a turn of the event loop. Gives what {@link drawWithAnswersHeld} gives.
+ */
+async function goneBeforeItsPictureCame() {
+  const drawn = await drawWithAnswersHeld(<Shows name="first" path={AVATAR_PATH} />);
+  drawn.redraw(<p>Nothing</p>);
+  await settled();
+  return drawn;
 }
 
 /**
@@ -136,12 +148,8 @@ test('shell_089_a_part_whose_path_changed_keeps_the_new_paths_picture_once_the_o
 });
 
 test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_shows_as_it_is_drawn_with_no_read_again', async () => {
-  const { shell, answers, redraw, redrawAndRead } = await drawWithAnswersHeld(
-    <Shows name="first" path={AVATAR_PATH} />,
-  );
+  const { shell, answers, redrawAndRead } = await goneBeforeItsPictureCame();
 
-  redraw(<p>Nothing</p>);
-  await settled();
   answers.get(AVATAR_PATH).resolve(pictureBytes('Olivia'));
   await waitFor(() => expect(heldBlobs()).toHaveLength(1));
   const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
@@ -151,9 +159,7 @@ test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_sho
 });
 
 test('shell_089_a_picture_whose_read_fails_after_no_part_shows_it_is_asked_for_again_once_a_part_shows_it', async () => {
-  const { shell, answers, redraw } = await drawWithAnswersHeld(<Shows name="first" path={AVATAR_PATH} />);
-  redraw(<p>Nothing</p>);
-  await settled();
+  const { shell, answers, redraw } = await goneBeforeItsPictureCame();
 
   answers.get(AVATAR_PATH).reject({ kind: 'no_answer' });
   await settled();
@@ -397,11 +403,7 @@ test('shell_091_every_picture_that_the_window_holds_goes_with_its_address_as_wha
 });
 
 test('shell_091_bytes_whose_image_is_drawn_as_the_pictures_that_the_window_holds_go_leave_no_address_held', async () => {
-  const shell = shellTakingLines();
-  shell.answer('picture', () => pictureBytes('Olivia'));
-  const letDecodesGo = holdDecodes();
-  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  const letDecodesGo = await drawWithTheDecodeHeld();
 
   undraw();
   letDecodesGo();

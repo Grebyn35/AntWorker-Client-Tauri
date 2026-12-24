@@ -25,12 +25,30 @@ fn shell_011_an_installed_app_asks_at_its_start_and_again_once_four_hours_have_p
         1,
         "the shell asks no second time while it waits"
     );
+    assert_eq!(checked_again(&started), client::UPDATE_CHECK_EVERY);
+}
+
+/// Ends the wait of `started`, whose shell asked for a newer version once, waits until it has asked
+/// again and waits for the check after that one, and gives the length of that wait.
+fn checked_again(started: &Started) -> Duration {
     started.device.pass_the_wait();
     started.updates.wait_until_asked_for_newest(2);
-    assert_eq!(
-        started.device.wait_until_shell_waits(),
-        client::UPDATE_CHECK_EVERY
-    );
+    started.device.wait_until_shell_waits()
+}
+
+/// An app that has asked for a newer version once, at its start, and got none, once its shell waits
+/// for the next check.
+fn waiting_with_no_update() -> Started {
+    let started = start(Start::default());
+    started.device.wait_until_shell_waits();
+    started
+}
+
+/// An app that [`started_with_an_update_ready`] gives, once its shell waits for the next check.
+fn waiting_with_an_update_ready() -> Started {
+    let started = started_with_an_update_ready();
+    started.device.wait_until_shell_waits();
+    started
 }
 
 #[test]
@@ -56,6 +74,12 @@ fn assert_asks_for_none_and_says_so_once(started: &Started) {
     let said = lines_so_far(started, "update.unavailable");
     assert_eq!(said.len(), 1, "the log says so once");
     assert_eq!(said[0]["level"], "error");
+    assert_asks_for_none(started);
+}
+
+/// Asserts that `started`, whose shell has decided whether to ask, asks for no update and waits for
+/// no later check.
+fn assert_asks_for_none(started: &Started) {
     assert_eq!(started.updates.asked_for_newest(), 0);
     assert_eq!(
         started.device.waits(),
@@ -66,8 +90,7 @@ fn assert_asks_for_none_and_says_so_once(started: &Started) {
 
 #[test]
 fn shell_011_the_four_hours_start_once_the_download_has_ended() {
-    let started = start(Start::default());
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_no_update();
     started.updates.offer(started.newer(PACKAGE));
     started.updates.hold_package();
 
@@ -98,12 +121,7 @@ fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
 
     // The start has written the line that says why the app asks for none, so a read comes after the
     // decision, as `assert_asks_for_none_and_says_so_once` says.
-    assert_eq!(started.updates.asked_for_newest(), 0);
-    assert_eq!(
-        started.device.waits(),
-        0,
-        "the shell waits for no later check"
-    );
+    assert_asks_for_none(&started);
     assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
 }
 
@@ -129,9 +147,8 @@ fn shell_012_a_newer_version_is_downloaded_unasked_and_is_ready_under_its_versio
 
 #[test]
 fn shell_012_the_window_is_told_when_an_update_gets_ready() {
-    let started = start(Start::default());
+    let started = waiting_with_no_update();
     let messages = started.messages("update_ready");
-    started.device.wait_until_shell_waits();
 
     started.updates.offer(started.newer(PACKAGE));
     started.device.pass_the_wait();
@@ -142,20 +159,16 @@ fn shell_012_the_window_is_told_when_an_update_gets_ready() {
 
 #[test]
 fn shell_012_a_check_that_finds_the_version_that_is_ready_downloads_it_no_more() {
-    let started = started_with_an_update_ready();
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_an_update_ready();
 
-    started.device.pass_the_wait();
-    started.updates.wait_until_asked_for_newest(2);
-    started.device.wait_until_shell_waits();
+    checked_again(&started);
 
     assert_eq!(started.updates.asked_for_package(), 1);
 }
 
 #[test]
 fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downloads_it() {
-    let started = started_with_an_update_ready();
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_an_update_ready();
     let messages = started.messages("update_ready");
     let newest = "999.1.0";
     started
@@ -175,14 +188,11 @@ fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downl
 
 #[test]
 fn shell_012_a_version_that_is_not_newer_is_not_downloaded() {
-    let started = start(Start::default());
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_no_update();
     let same = started.version();
     started.updates.offer(release(&started.key, &same, PACKAGE));
 
-    started.device.pass_the_wait();
-    started.updates.wait_until_asked_for_newest(2);
-    started.device.wait_until_shell_waits();
+    checked_again(&started);
 
     assert_eq!(started.updates.asked_for_package(), 0);
     assert_eq!(started.command("update_status", json!({})), Ok(Value::Null));
@@ -278,8 +288,7 @@ fn shell_013_a_check_whose_answer_is_no_release_is_silent_and_the_next_one_goes_
 
 #[test]
 fn shell_013_a_check_that_reaches_no_place_is_silent_and_the_next_one_goes_on() {
-    let mut started = start(Start::default());
-    started.device.wait_until_shell_waits();
+    let mut started = waiting_with_no_update();
     let messages = started.messages("update_ready");
     // The place goes, and a new one takes its address once the check has failed.
     let port = started.updates.port();
@@ -362,9 +371,7 @@ fn shell_071_a_clearing_at_a_restart_that_fails_is_a_line_of_the_log() {
 
 #[test]
 fn shell_014_nothing_is_installed_until_the_person_restarts() {
-    let started = started_with_an_update_ready();
-
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_an_update_ready();
 
     assert_eq!(started.device.installs(), vec![]);
     assert_eq!(started.device.restarts(), 0);
@@ -372,8 +379,7 @@ fn shell_014_nothing_is_installed_until_the_person_restarts() {
 
 #[test]
 fn shell_014_a_restart_with_no_update_ready_installs_nothing() {
-    let started = start(Start::default());
-    started.device.wait_until_shell_waits();
+    let started = waiting_with_no_update();
 
     let answer = started.command("restart_to_update", json!({}));
 

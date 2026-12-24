@@ -16,6 +16,7 @@ import {
   personWithClock,
   toastOf,
 } from '../../tests/window/page';
+import type { Reply, SessionReply } from '../../tests/window/shell';
 import {
   CODE,
   expectSixBoxes,
@@ -69,6 +70,29 @@ const codeBoxes = (line = SEND_LINE) => codeBoxesNamed(line);
 
 const sendButton = () => screen.getByRole('button', { name: 'Send a new code' });
 
+/**
+ * Shows the screen, whose asks for the session answer `sessions`, as {@link verifyShown} does, types
+ * {@link CODE} into its code boxes, and presses Enter, which sends `Verify`, whose requests answer
+ * `replies`, in turn.
+ */
+async function verifySent(replies: Reply[], sessions?: SessionReply[]) {
+  const drawn = await verifyShown(sessions);
+  drawn.shell.replies(CONFIRM, ...replies);
+  await userEvent.keyboard(`${CODE}{Enter}`);
+  return drawn;
+}
+
+/**
+ * Shows the screen to a person whose clock the test moves, whose `Send a new code` waits for the
+ * answer that the test gives it.
+ */
+async function sendWaiting() {
+  const person = personWithClock();
+  const drawn = await verifyShown();
+  drawn.shell.replies(SEND, { kind: 'waits' });
+  return { ...drawn, person };
+}
+
 test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sign_out_and_focus_starts_on_the_boxes', async () => {
   const { root, shell } = await verifyShown();
 
@@ -103,11 +127,8 @@ test('sign_in_016_verify_and_enter_send_the_code_as_it_was_typed', async () => {
 });
 
 test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_other_button_and_sign_out_are_disabled', async () => {
-  const { shell, root } = await verifyShown();
-  shell.replies(CONFIRM, { kind: 'waits' });
+  const { shell, root } = await verifySent([{ kind: 'waits' }]);
 
-  await userEvent.keyboard(CODE);
-  await userEvent.click(verifyButton());
   await expectNoPressTaken(userEvent.setup(), verifyButton(), () => shell.requestsOf(CONFIRM).length, 1);
   await userEvent.click(sendButton());
   await userEvent.click(signOutLink());
@@ -123,21 +144,15 @@ test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_othe
 });
 
 test('sign_in_016_where_the_session_that_the_confirmation_answered_still_owes_the_proof_verify_takes_a_press_again', async () => {
-  const { shell } = await verifyShown();
   // TEST-04's exception: the copy says that the session of this answer owes no proof.
-  shell.replies(CONFIRM, { kind: 'success', status: 200, body: owingTheProof.session }, { kind: 'waits' });
-
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await verifySent([{ kind: 'success', status: 200, body: owingTheProof.session }]);
 
   await waitFor(() => expectWorking(verifyButton(), false));
   expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeDefined();
 });
 
 test('sign_in_016_the_session_that_the_confirmation_answered_is_the_one_that_the_window_holds', async () => {
-  const { shell } = await verifyShown([owingTheProof, { kind: 'waits' }]);
-  shell.replies(CONFIRM, confirmed);
-
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await verifySent([confirmed], [owingTheProof, { kind: 'waits' }]);
 
   expect(await screen.findByText(`Signed in as ${CONFIRMED_USER}`)).toBeDefined();
   expect(screen.queryByText(OWES_THE_PROOF)).toBeNull();
@@ -175,21 +190,15 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
 });
 
 test('sign_in_017_the_next_verify_and_a_code_sent_take_the_mark_and_the_line_away', async () => {
-  const { shell } = await verifyShown();
-  shell.replies(CONFIRM, refusal(422, 'auth.wrong_code'), { kind: 'waits' });
-  shell.replies(SEND, sent);
-
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  await verifySent([refusal(422, 'auth.wrong_code'), { kind: 'waits' }]);
   await screen.findByRole('alert');
   await userEvent.keyboard(`${CODE}{Enter}`);
   expect(screen.queryByText(WRONG)).toBeNull();
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
 
-  const second = await verifyShown();
-  second.shell.replies(CONFIRM, refusal(422, 'auth.code_expired'));
-  second.shell.replies(SEND, sent);
-  await userEvent.keyboard(`${CODE}{Enter}`);
+  const { shell } = await verifySent([refusal(422, 'auth.code_expired')]);
   await screen.findByRole('alert');
+  shell.replies(SEND, sent);
   await userEvent.click(sendButton());
   await screen.findByText(SENT_LINE);
   expect(screen.queryByText(EXPIRED)).toBeNull();
@@ -214,9 +223,7 @@ test('sign_in_017_the_mark_and_the_line_stay_while_send_a_new_code_is_under_way_
 });
 
 test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toast_that_leaves_by_itself', async () => {
-  const person = personWithClock();
-  const { shell, root } = await verifyShown();
-  shell.replies(SEND, { kind: 'waits' });
+  const { shell, root, person } = await sendWaiting();
 
   await person.keyboard('42');
   await person.click(sendButton());
@@ -244,10 +251,8 @@ test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toa
 });
 
 test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_waits_until_then', async () => {
-  const person = personWithClock();
-  const { shell, root } = await verifyShown();
+  const { shell, root, person } = await sendWaiting();
   shell.replies(CONFIRM, { kind: 'waits' });
-  shell.replies(SEND, { kind: 'waits' });
 
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   await act(async () => shell.answerWaiting(CONFIRM, TOO_MANY));
@@ -279,9 +284,7 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 });
 
 test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alone_waits_until_then', async () => {
-  const person = personWithClock();
-  const { shell, root } = await verifyShown();
-  shell.replies(SEND, { kind: 'waits' });
+  const { shell, root, person } = await sendWaiting();
   shell.replies(CONFIRM, { kind: 'waits' });
 
   await person.click(sendButton());
@@ -314,17 +317,27 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   expectWaiting(sendButton(), false);
 });
 
+/** The two requests of the screen: the operation of each, its button, and the press that sends it. */
+const REQUESTS = [
+  { operation: CONFIRM, button: verifyButton, press: () => userEvent.keyboard(`${CODE}{Enter}`) },
+  { operation: SEND, button: sendButton, press: () => userEvent.click(sendButton()) },
+] as const;
+
+/**
+ * Shows the screen, sends `request`, which the API refuses as the address is proven already, and
+ * waits until the window has asked for the session a second time, which answers `again`.
+ */
+async function refusedAsProven({ operation, press }: (typeof REQUESTS)[number], again: SessionReply) {
+  const { shell } = await verifyShown([owingTheProof, again]);
+  shell.replies(operation, refusal(409, 'auth.email_already_verified'));
+  await press();
+  await shell.sentTimes('session', 2);
+}
+
 test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_again_and_says_nothing', async () => {
-  for (const [operation, press] of [
-    [CONFIRM, () => userEvent.keyboard(`${CODE}{Enter}`)],
-    [SEND, () => userEvent.click(sendButton())],
-  ] as const) {
-    const { shell } = await verifyShown([owingTheProof, signedIn]);
-    shell.replies(operation, refusal(409, 'auth.email_already_verified'));
+  for (const request of REQUESTS) {
+    await refusedAsProven(request, signedIn);
 
-    await press();
-
-    await shell.sentTimes('session', 2);
     expect(await screen.findByText(`Signed in as ${USER}`)).toBeDefined();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -332,27 +345,21 @@ test('sign_in_020_an_address_proven_already_has_the_window_read_the_session_agai
   }
 });
 
-test('sign_in_020_while_the_read_again_is_under_way_the_button_takes_a_press_again', async () => {
-  for (const [operation, button, press] of [
-    [CONFIRM, verifyButton, () => userEvent.keyboard(`${CODE}{Enter}`)],
-    [SEND, sendButton, () => userEvent.click(sendButton())],
-  ] as const) {
-    const { shell } = await verifyShown([owingTheProof, { kind: 'waits' }]);
-    shell.replies(operation, refusal(409, 'auth.email_already_verified'));
+test('sign_in_020_while_the_read_again_is_under_way_the_screen_says_nothing_of_the_refusal_and_the_button_takes_a_press_again', async () => {
+  for (const request of REQUESTS) {
+    await refusedAsProven(request, { kind: 'waits' });
 
-    await press();
-    await shell.sentTimes('session', 2);
-
-    expectWorking(button(), false);
-    expectDisabled(button(), false);
+    expectWorking(request.button(), false);
+    expectDisabled(request.button(), false);
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
     undrawAndRemoveStandInShell();
   }
 });
 
 test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_s_check_and_keeps_the_code', async () => {
-  const { shell } = await verifyShown();
-  shell.replies(
-    CONFIRM,
+  await verifySent([
     INTERNAL_ERROR,
     fieldErrors('/other'),
     refusal(429, 'request.rate_limited'),
@@ -360,9 +367,8 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
     fieldErrorsOfAnotherCode('/code'),
     { kind: 'answered', code: 'request.feature_disabled' },
     { kind: 'no_answer' },
-  );
+  ]);
 
-  await userEvent.keyboard(`${CODE}{Enter}`);
   const region = await screen.findByRole('region');
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   for (const count of [2, 3, 4, 5]) {
@@ -371,6 +377,7 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
   }
   expect(within(region).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   expect(screen.queryByText(WRONG)).toBeNull();
+  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
   await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
   expect(codeBoxes().value).toBe(CODE);
@@ -398,6 +405,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
   expect(within(region).getByText('No connection')).toBeDefined();
   expect(screen.getByText(SEND_LINE)).toBeDefined();
   expect(codeBoxes().value).toBe('42');
+  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
 });
 
 test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', async () => {

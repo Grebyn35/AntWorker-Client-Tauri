@@ -172,15 +172,25 @@ test(
   },
 );
 
+/**
+ * Starts the window with an update ready ({@link updateReady}), on a stand-in for the shell that takes
+ * the sign-out, and waits until the window's frame shows. Gives the stand-in, and the sidebar.
+ */
+async function windowFrameWithAnUpdate(): Promise<{
+  readonly shell: StandInShell;
+  readonly sidebar: HTMLElement;
+}> {
+  const shell = updateReady(shellOfTheWindow(read(), signedIn, { kind: 'none' }));
+  shell.replies(SIGN_OUT, signOutAnswered);
+  await startTheWindow();
+  return { shell, sidebar: await screen.findByRole('complementary') };
+}
+
 test(
   'shell_015_the_window_s_frame_shows_no_line_before_the_app_and_sign_in_after_its_sign_out_does',
   IMPORT_BOUND,
   async () => {
-    const shell = updateReady(shellOfTheWindow(read(), signedIn, { kind: 'none' }));
-    shell.replies(SIGN_OUT, signOutAnswered);
-
-    await startTheWindow();
-    const sidebar = await screen.findByRole('complementary');
+    const { sidebar } = await windowFrameWithAnUpdate();
 
     expect(await within(sidebar).findByText('Update ready')).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Restart to update' })).toBeNull();
@@ -232,10 +242,7 @@ test(
   'shell_081_a_restart_asked_for_in_the_window_s_frame_leaves_the_link_under_sign_in_no_press_after_a_sign_out',
   IMPORT_BOUND,
   async () => {
-    const shell = updateReady(shellOfTheWindow(read(), signedIn, { kind: 'none' }));
-    shell.replies(SIGN_OUT, signOutAnswered);
-    await startTheWindow();
-    const sidebar = await screen.findByRole('complementary');
+    const { shell, sidebar } = await windowFrameWithAnUpdate();
     await userEvent.click(await within(sidebar).findByRole('button', { name: 'Restart' }));
 
     await userEvent.click(await menuSignOut());

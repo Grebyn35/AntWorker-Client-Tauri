@@ -20,6 +20,14 @@ fn terms_at(url: &str) -> Value {
     json!({ "version": "2026-11-01", "url": url })
 }
 
+/// An app that has started, and read the capabilities of a deployment whose terms of service are at
+/// `address`.
+fn offering(address: &str) -> Started {
+    let started = start(quiet());
+    read_capabilities(&started, None, &terms_at(address));
+    started
+}
+
 /// Asserts that no line that the shell gave the log of `started` holds `address`, as JSON writes
 /// it.
 fn assert_no_line_holds(started: &Started, address: &str) {
@@ -32,12 +40,7 @@ fn assert_no_line_holds(started: &Started, address: &str) {
 
 #[test]
 fn shell_072_open_terms_gives_the_opener_the_terms_of_the_last_capabilities_that_the_sender_read() {
-    let started = start(quiet());
-    read_capabilities(
-        &started,
-        None,
-        &terms_at("https://example.com/terms/2026-10-01"),
-    );
+    let started = offering("https://example.com/terms/2026-10-01");
     read_capabilities(&started, None, &terms_at(TERMS));
 
     let answer = started.command("open_terms", json!({}));
@@ -74,8 +77,7 @@ fn shell_072_the_address_that_a_later_read_of_the_users_terms_answers_is_not_the
 
 #[test]
 fn shell_072_an_address_that_the_window_gives_is_not_the_one_that_opens() {
-    let started = start(quiet());
-    read_capabilities(&started, None, &terms_at(TERMS));
+    let started = offering(TERMS);
 
     let answer = started.command(
         "open_terms",
@@ -93,8 +95,7 @@ fn shell_072_a_read_refused_or_unanswered_after_one_of_200_leaves_the_terms_of_t
         ("refusal", refused(500, "request.internal_error"), 0),
         ("no_answer", Reply::closed(), 2),
     ] {
-        let started = start(quiet());
-        read_capabilities(&started, None, &terms_at(TERMS));
+        let started = offering(TERMS);
         started.api.reply(CAPABILITIES, reply);
         let (read, _) = started.send_through_waits(plain(CAPABILITIES), waits);
         assert_eq!(read.expect_err("the read fails")["kind"], failure);
@@ -138,8 +139,7 @@ fn shell_072_an_address_that_sec_07_refuses_opens_nothing_and_no_line_holds_it()
         "example.com/terms",
         "",
     ] {
-        let started = start(quiet());
-        read_capabilities(&started, None, &terms_at(refused));
+        let started = offering(refused);
 
         let answer = started.command("open_terms", json!({}));
         started.wait_for_line("page.refused");
@@ -162,8 +162,7 @@ fn shell_072_an_address_of_https_opens_as_url_writes_it() {
         ),
         ("https://EXAMPLE.com/te\nrms", "https://example.com/terms"),
     ] {
-        let started = start(quiet());
-        read_capabilities(&started, None, &terms_at(given));
+        let started = offering(given);
 
         let answer = started.command("open_terms", json!({}));
 
@@ -176,8 +175,7 @@ fn shell_072_an_address_of_https_opens_as_url_writes_it() {
 
 #[test]
 fn shell_072_http_on_a_loopback_address_opens_in_a_debug_build_alone() {
-    let started = start(quiet());
-    read_capabilities(&started, None, &terms_at("http://127.0.0.1:8080/terms"));
+    let started = offering("http://127.0.0.1:8080/terms");
 
     let answer = started.command("open_terms", json!({}));
 
@@ -203,8 +201,7 @@ fn shell_072_http_on_a_loopback_address_opens_in_a_debug_build_alone() {
 
 #[test]
 fn shell_072_an_opener_that_takes_no_address_fails_the_command_and_the_log_says_so_with_its_kind() {
-    let started = start(quiet());
-    read_capabilities(&started, None, &terms_at(TERMS));
+    let started = offering(TERMS);
     started.device.fail_opens();
 
     let answer = started.command("open_terms", json!({}));

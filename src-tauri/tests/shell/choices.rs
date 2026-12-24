@@ -4,8 +4,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Started, chosen, sign_in_body, started, started_keeping, store_failures,
-    store_made_a_directory, store_write_failures,
+    Started, chosen, sign_in_body, started, started_keeping,
+    started_with_its_store_made_a_directory, store_failures, store_write_failures,
 };
 
 /// Sends the command `choose` with `choice`, and gives what it answers, or its failure.
@@ -176,8 +176,7 @@ fn shell_074_a_choice_in_another_form_is_refused_and_changes_nothing() {
 )]
 fn shell_074_where_the_store_cant_be_written_the_choice_holds_while_the_app_runs_and_the_log_says_so()
  {
-    let started = started();
-    store_made_a_directory(&started);
+    let started = started_with_its_store_made_a_directory();
 
     assert_eq!(
         choose(&started, json!({ "sidebar_folded": true })),

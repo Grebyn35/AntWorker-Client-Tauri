@@ -19,6 +19,7 @@ import {
   settleNames,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
@@ -82,12 +83,20 @@ test('shell_100_rows_that_changed_while_a_frames_read_was_under_way_stay_so_once
   expect(await namesShown(1)).toEqual(['Side Project']);
 });
 
-test('shell_100_a_next_page_comes_under_the_rows_as_they_were_changed_while_it_was_read', async () => {
-  const shell = await namesWithNextPage([ACME, SIDE_PROJECT], { kind: 'waits' });
+/**
+ * Has the list on `shell`, whose next page's read waits, read that page by `Load more`, puts Northwind
+ * in the place of the list's first row while it is read, and then has the page answer acme labs.
+ */
+async function changedWhileTheNextPageIsRead(shell: StandInShell): Promise<void> {
   await userEvent.click(button('Load more'));
-
   act(() => namesHeld().change(({ rows }) => [NORTHWIND, ...rows.slice(1)]));
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+}
+
+test('shell_100_a_next_page_comes_under_the_rows_as_they_were_changed_while_it_was_read', async () => {
+  const shell = await namesWithNextPage([ACME, SIDE_PROJECT], { kind: 'waits' });
+
+  await changedWhileTheNextPageIsRead(shell);
 
   expect(await namesShown(3)).toEqual(['Northwind', 'Side Project', 'acme labs']);
 });
@@ -106,10 +115,8 @@ test('shell_100_a_page_that_says_what_becomes_of_the_rows_has_the_list_show_it_a
 test('shell_100_what_the_area_makes_of_the_rows_as_a_next_page_comes_is_made_of_them_as_they_were_changed_meanwhile', async () => {
   const shell = await namesWithNextPage([ACME, SIDE_PROJECT], { kind: 'waits' });
   settleNames((rows) => [...rows].reverse());
-  await userEvent.click(button('Load more'));
 
-  act(() => namesHeld().change(({ rows }) => [NORTHWIND, ...rows.slice(1)]));
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
+  await changedWhileTheNextPageIsRead(shell);
 
   expect(await namesShown(3)).toEqual(['acme labs', 'Side Project', 'Northwind']);
 });

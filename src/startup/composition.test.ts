@@ -32,6 +32,16 @@ import type { OperationName } from '../contract';
 
 afterEach(removeStandInShell);
 
+/**
+ * Starts the window's composition file, as `startTheWindow` does, and waits until the start-up
+ * screen's spinner shows no more, and a turn of the event loop has passed.
+ */
+async function startedPastTheSpinner(): Promise<void> {
+  await startTheWindow();
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+  await settled();
+}
+
 test(
   'startup_025_the_window_shows_sign_in_where_it_holds_no_session_or_one_that_ended',
   IMPORT_BOUND,
@@ -78,9 +88,7 @@ test(
     ] as const) {
       const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
 
-      await startTheWindow();
-      await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-      await settled();
+      await startedPastTheSpinner();
 
       expect(screen.queryByRole('button', { name: accountMenuOf() })).toBeNull();
       expect(shell.requestsOf('GET /v1/users/me')).toEqual([]);
@@ -167,9 +175,8 @@ test(
     ] as const) {
       const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
 
-      await startTheWindow();
+      await startedPastTheSpinner();
       await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(reads));
-      await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
 
       expect(screen.queryByRole('heading')).toBeNull();
       removeStandInShell();
@@ -197,9 +204,8 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(emailOff), owingTheProofAndTheSetup);
 
-    await startTheWindow();
+    await startedPastTheSpinner();
     await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
 
     expect(screen.queryByRole('heading')).toBeNull();
     expect(shell.requestsOf(START_SETUP)).toEqual([]);
@@ -235,9 +241,7 @@ test(
       const shell = shellOfTheWindow(read(given), { kind: 'signed_in', session });
       shell.replies(START_SETUP, { kind: 'waits' });
 
-      await startTheWindow();
-      await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-      await settled();
+      await startedPastTheSpinner();
 
       expect(screen.queryByRole('heading', { name: 'Updated terms' })).toBeNull();
       if (heading !== null) {

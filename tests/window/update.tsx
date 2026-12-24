@@ -1,12 +1,15 @@
 // What the window tests of the update that the window holds share (TEST-07): what the stand-in for
 // the shell answers its asks, a screen before the app inside it, the line's link and its status
 // that a screen reader hears, how a test reads that the line stands under what a screen before the
-// app shows, and a restart that fails when the test says.
+// app shows, a restart that fails when the test says, and that screen drawn with no update ready,
+// with one, and with its restart under way.
 
 import { screen, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect } from 'vitest';
 import { HeldUpdate, Panel, Toasts } from '../../src/shell';
+import { draw } from './draw';
 import { deferred } from './page';
 import { type StandInShell, shellTakingLines } from './shell';
 
@@ -97,4 +100,37 @@ export function restartThatFails(shell: StandInShell): () => void {
     return restart.promise;
   });
   return () => act(() => fail());
+}
+
+/**
+ * Draws {@link screenBeforeTheApp} on an {@link updateShell} with no update ready, and waits until the
+ * window has asked which one is. Gives the stand-in, and what `draw` gives.
+ */
+export async function drawnWithNoUpdate() {
+  const shell = updateShell(null);
+  const drawn = draw(screenBeforeTheApp());
+  await shell.sentTimes('update_status', 1);
+  return { shell, ...drawn };
+}
+
+/**
+ * Draws {@link screenBeforeTheApp} on an {@link updateShell} with the update 1.5.0 ready, and waits
+ * until the line shows. Gives the stand-in, the line's link, and what `draw` gives.
+ */
+export async function drawnWithAnUpdate() {
+  const shell = updateShell({ version: '1.5.0' });
+  const drawn = draw(screenBeforeTheApp());
+  return { shell, link: await restartLink(), ...drawn };
+}
+
+/**
+ * Draws a screen before the app with the line, as {@link drawnWithAnUpdate} does, and presses its
+ * link, whose restart is under way until `fail`, which this gives beside what `drawnWithAnUpdate`
+ * gives, makes it fail ({@link restartThatFails}).
+ */
+export async function drawnRestarting() {
+  const drawn = await drawnWithAnUpdate();
+  const fail = restartThatFails(drawn.shell);
+  await userEvent.click(drawn.link);
+  return { ...drawn, fail };
 }

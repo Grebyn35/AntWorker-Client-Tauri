@@ -52,6 +52,17 @@ async function nextPageReadThenSearched(): Promise<StandInShell> {
   return shell;
 }
 
+/**
+ * Draws the list of Acme and Side Project, whose reads after the first wait, and has it follow a
+ * frame twice: gives the stand-in, which then holds two reads of the first page.
+ */
+async function namesOfTwoReadTwiceMore(): Promise<StandInShell> {
+  const shell = await namesOfTwo({ kind: 'waits' });
+  await namesFollow(shell);
+  await namesFollow(shell);
+  return shell;
+}
+
 test('shell_095_the_answer_of_a_read_sent_before_a_change_of_the_field_is_dropped', async () => {
   const shell = await namesSearchUnderWay('S');
   await typeInWhileTheSearchWaits(namesField(), 'x');
@@ -93,9 +104,7 @@ test('shell_095_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', 
 });
 
 test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_the_same_words_is_dropped', async () => {
-  const shell = await namesOfTwo({ kind: 'waits' });
-  await namesFollow(shell);
-  await namesFollow(shell);
+  const shell = await namesOfTwoReadTwiceMore();
 
   await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   expect(await namesShown(1)).toEqual(['Side Project']);
@@ -106,9 +115,7 @@ test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_t
 });
 
 test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_that_is_under_way_is_dropped', async () => {
-  const shell = await namesOfTwo({ kind: 'waits' });
-  await namesFollow(shell);
-  await namesFollow(shell);
+  const shell = await namesOfTwoReadTwiceMore();
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
 
@@ -243,9 +250,7 @@ test('shell_095_a_next_page_read_before_a_frames_read_that_failed_is_dropped_and
 });
 
 test('shell_095_the_answer_of_a_first_page_that_comes_once_a_later_read_of_it_failed_is_dropped', async () => {
-  const shell = await namesOfTwo({ kind: 'waits' });
-  await namesFollow(shell);
-  await namesFollow(shell);
+  const shell = await namesOfTwoReadTwiceMore();
   await act(async () => shell.answerNewestWaiting(LIST, INTERNAL_ERROR));
 
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));

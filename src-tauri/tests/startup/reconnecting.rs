@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, Started, ask_for_session, ended, next_message, opened_and_ended, opened_stream, opens,
-    refreshed_by, refused, renewed, seconds, session, signed_in, signed_out, signed_out_and_in,
-    signed_out_and_in_during_an_open, started_with_opens,
+    Started, ask_for_a_session_that_owes_no_step, ended, next_message, opened_and_ended,
+    opened_stream, opens, refreshed_by, refused, renewed, seconds, signed_in, signed_out,
+    signed_out_and_in, signed_out_and_in_during_an_open, started_with_opens,
 };
 
 /// What the shell of `started` answers the window's question of whether the area reconnects the
@@ -93,13 +93,11 @@ fn startup_031_the_window_is_told_once_of_a_row_of_opens_that_ended_and_once_of_
         Reply::events(&opened_stream()),
     ]);
     for wait in [1, 2] {
-        started.device.wait_until_shell_waits_for(seconds(wait));
-        started.device.pass_the_wait_of(seconds(wait));
+        started.device.pass_the_next_wait_of(seconds(wait));
     }
     next_message(&frames, "frame");
     // The stream that read its `stream.opened` ended, and the next is open.
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
+    started.device.pass_the_next_wait_of(seconds(1));
     next_message(&frames, "frame");
 
     let messages: Vec<Value> = told.try_iter().collect();
@@ -130,10 +128,9 @@ fn startup_031_an_open_refused_for_a_step_that_the_account_owes_ends_the_reconne
 fn startup_031_a_first_open_refused_for_a_step_that_the_account_owes_tells_the_window_nothing() {
     let (started, told, _) = told_of_opens(vec![refused(403, "request.email_unverified")]);
     opens(&started, 1);
-    started.api.reply(CURRENT, Reply::json(200, &session()));
 
     // A read of the session that owes no step has the area open the stream again (STARTUP-016).
-    ask_for_session(&started).expect("the session is read");
+    ask_for_a_session_that_owes_no_step(&started);
     opens(&started, 2);
 
     assert!(told.try_recv().is_err());

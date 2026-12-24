@@ -16,7 +16,7 @@ import {
   pressByKey,
   toastOf,
 } from '../../tests/window/page';
-import type { Reply } from '../../tests/window/shell';
+import type { Reply, SessionReply } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
   acceptButton,
@@ -63,6 +63,19 @@ async function refusedReadFailed(...next: Reply[]) {
   return drawn;
 }
 
+/**
+ * Shows Accept terms and the line of its terms, as {@link termsLineShown} does, presses `Accept and
+ * continue`, which accepts them, and waits until the window has asked for the session a second time,
+ * which answers `again`.
+ */
+async function acceptedAndReadAgain(again: SessionReply) {
+  const drawn = await termsLineShown([termsRead()], [owingTheTerms, again]);
+  drawn.shell.replies(ACCEPT_TERMS, acceptedNow);
+  await userEvent.click(acceptButton());
+  await drawn.shell.sentTimes('session', 2);
+  return drawn;
+}
+
 test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', async () => {
   const { shell } = await termsShown([termsRead('2027-01-15')], [owingTheTerms, { kind: 'waits' }]);
   shell.replies(ACCEPT_TERMS, acceptedNow);
@@ -93,11 +106,7 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
 });
 
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
-  const { shell } = await termsLineShown([termsRead()], [owingTheTerms, { kind: 'waits' }]);
-  shell.replies(ACCEPT_TERMS, acceptedNow);
-
-  await userEvent.click(acceptButton());
-  await shell.sentTimes('session', 2);
+  const { shell } = await acceptedAndReadAgain({ kind: 'waits' });
 
   expectWorking(acceptButton(), true);
   await act(async () => shell.answerSessionWaiting(signedIn));
@@ -105,11 +114,7 @@ test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_end
 });
 
 test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the_button_takes_a_press_with_no_toast', async () => {
-  const { shell } = await termsLineShown([termsRead()], [owingTheTerms]);
-  shell.replies(ACCEPT_TERMS, acceptedNow);
-
-  await userEvent.click(acceptButton());
-  await shell.sentTimes('session', 2);
+  await acceptedAndReadAgain(owingTheTerms);
 
   await waitFor(() => expectWorking(acceptButton(), false));
   expect(screen.getByRole('heading', { name: 'Updated terms' })).toBeDefined();
@@ -117,10 +122,7 @@ test('sign_in_050_a_read_that_still_owes_the_acceptance_keeps_the_screen_and_the
 });
 
 test('sign_in_050_a_read_that_fails_says_the_server_can_t_be_reached_and_the_button_takes_a_press', async () => {
-  const { shell } = await termsLineShown([termsRead()], [owingTheTerms, { kind: 'unread' }]);
-  shell.replies(ACCEPT_TERMS, acceptedNow);
-
-  await userEvent.click(acceptButton());
+  await acceptedAndReadAgain({ kind: 'unread' });
 
   expect(
     within(await waitFor(() => toastOf("Can't reach the server"))).getByText(

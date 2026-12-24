@@ -16,6 +16,17 @@ afterEach(undrawAndRemoveStandInShell);
 /** The line `window.drawn`, as the window sends it. */
 const DRAWN = { line: { level: 'info', event: 'window.drawn', values: {} } };
 
+/**
+ * Waits until the page says `Something went wrong` in the place of what threw, and two turns of the
+ * event loop after it, and fails where `shell` then took the line {@link DRAWN}.
+ */
+async function expectNotSaidWhereWhatShowsThrew(shell: StandInShell): Promise<void> {
+  await screen.findByRole('heading', { name: 'Something went wrong' });
+  await settled();
+  await settled();
+  expect(shell.inputsOf('log')).not.toContainEqual(DRAWN);
+}
+
 test('startup_033_once_the_reads_have_ended_and_what_shows_then_is_drawn_the_log_says_so', async () => {
   const { shell } = started([{ kind: 'waits' }]);
   await startListens(shell);
@@ -53,11 +64,7 @@ test('startup_033_where_what_shows_then_throws_the_log_doesnt_say_so', async () 
       </CaughtScreens>,
     );
 
-    await screen.findByRole('heading', { name: 'Something went wrong' });
-    await settled();
-    await settled();
-
-    expect(shell.inputsOf('log')).not.toContainEqual(DRAWN);
+    await expectNotSaidWhereWhatShowsThrew(shell);
     undrawAndRemoveStandInShell();
   }
 });
@@ -75,9 +82,6 @@ test(
 
     await startTheWindow();
 
-    await screen.findByRole('heading', { name: 'Something went wrong' });
-    await settled();
-    await settled();
-    expect(shell.inputsOf('log')).not.toContainEqual(DRAWN);
+    await expectNotSaidWhereWhatShowsThrew(shell);
   },
 );

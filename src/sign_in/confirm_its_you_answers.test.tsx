@@ -33,6 +33,7 @@ import {
   WRONG_PASSWORD,
   WRONG_RECOVERY,
 } from '../../tests/window/proof';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   CODE,
   expectCodeRefused,
@@ -168,6 +169,17 @@ test('sign_in_027_the_next_press_of_continue_takes_the_marks_and_the_lines_away'
   }
 });
 
+/**
+ * Answers the proof that waits on `shell` with {@link PROVED}, which closes the dialog, moves the clock
+ * past what React Aria's scope of focus leaves for the next frame as the dialog goes, and fails unless
+ * no dialog shows: the next test would meet the dialog, or what waits for that frame, otherwise.
+ */
+async function closedByTheProof(shell: StandInShell): Promise<void> {
+  await act(async () => shell.answerWaiting(PROVE, PROVED));
+  moveClock(1_000);
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
 test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_password_and_until_then_the_fields_and_continue_wait_and_show_password_and_the_link_are_disabled', async () => {
   const { shell } = await codeAsked([{ kind: 'waits' }]);
   const person = personWithClock();
@@ -224,11 +236,7 @@ test('sign_in_028_too_many_tries_says_when_above_the_buttons_empties_the_passwor
   expectWaiting(continueButton(), false);
   await person.click(continueButton());
   expect(shell.requestsOf(PROVE)).toHaveLength(4);
-  // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus
-  // leaves for the next frame as the dialog goes, which the next test would meet otherwise.
-  await act(async () => shell.answerWaiting(PROVE, PROVED));
-  moveClock(1_000);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await closedByTheProof(shell);
 });
 
 test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_the_field_wait_and_its_link_disabled_until_then', async () => {
@@ -246,12 +254,8 @@ test('sign_in_028_too_many_tries_where_the_field_of_a_recovery_code_shows_has_th
   expectWaiting(recoveryField(), false);
   expectWaiting(link, false);
 
-  // The test leaves no dialog open, and moves the clock past what React Aria's scope of focus
-  // leaves for the next frame as the dialog goes, which the next test would meet otherwise.
   await person.type(passwordOf(), `${PASSWORD}{Enter}`);
-  await act(async () => shell.answerWaiting(PROVE, PROVED));
-  moveClock(1_000);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await closedByTheProof(shell);
 });
 
 test('sign_in_029_another_refusal_shows_the_line_above_the_buttons_with_the_reference_and_the_dialog_keeps_what_was_typed', async () => {

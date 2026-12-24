@@ -7,9 +7,11 @@ use test_support::Reply;
 
 use crate::support::{
     CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, Started, answer, authorization_of_a_users_request,
-    current_for, expiring_in, joined, plain, refreshes, renewed, seconds, send_until_taken,
-    session_read_from_the_store, session_with, sign_in, signed_in_with, started,
-    started_with_a_session, timed, wait_for_refreshes,
+    current_for, expiring_in, joined, next_wait_is_for_16_seconds, plain, read_session, refreshes,
+    refused_as_expired_once, renewed, seconds, send_until_taken, session_read_from_the_store,
+    session_with, sign_in, signed_in_for_16_seconds, signed_in_for_900_seconds,
+    signed_in_to_refresh, signed_in_with, started, started_with_a_session, timed,
+    wait_for_refreshes,
 };
 
 /// The confirmation of the account's address, whose answer of 200 is the session.
@@ -19,8 +21,7 @@ const CONFIRM_EMAIL: &str = "POST /v1/users/me/email/verification/confirm";
 /// unless the shell then waits for three quarters of them, 6 seconds, and has begun no wait of 12
 /// seconds, three quarters of the 16 of an answer before that read, which `answer` names.
 fn assert_only_a_read_after_it_gives_time_left(started: &Started, answer: &str) {
-    started.api.reply(CURRENT, current_for(8));
-    started.send(plain(CURRENT)).expect("the session is read");
+    read_session(started, current_for(8));
 
     started.device.wait_until_shell_waits_for(seconds(6));
     assert_eq!(started.device.waits_begun(seconds(12)), 0, "{answer}");
@@ -76,6 +77,28 @@ fn shell_053_the_read_of_the_current_session_gives_the_time_left_of_the_tokens_i
 }
 
 #[test]
+fn shell_053_the_read_of_the_current_session_takes_the_place_of_the_time_left_that_was_kept() {
+    let started = signed_in_for_900_seconds();
+
+    read_session(&started, current_for(16));
+
+    next_wait_is_for_16_seconds(&started);
+}
+
+#[test]
+fn shell_053_a_read_of_the_current_session_that_is_sent_again_gives_the_tokens_of_its_last_try_their_time()
+ {
+    let started = started_with_a_session();
+    // The refresh's answer gives its tokens no time left.
+    let refresh = renewed("A1", "R1").without("Date");
+    refused_as_expired_once(&started, CURRENT, refresh, current_for(16));
+
+    started.send(plain(CURRENT)).expect("the session is read");
+
+    started.device.wait_until_shell_waits_for(seconds(12));
+}
+
+#[test]
 fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was() {
     let started = started();
     signed_in_with(&started, timed(201, "A1", "R1", 900).without("Date"));
@@ -92,11 +115,9 @@ fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was(
 fn shell_053_a_read_of_the_current_session_without_a_date_leaves_the_time_left_as_it_was() {
     let started = started();
     started.api.reply(REFRESH, renewed("A2", "R2"));
-    signed_in_with(&started, timed(201, "A1", "R1", 16));
-    started.device.wait_until_shell_waits_for(seconds(12));
+    signed_in_for_16_seconds(&started);
 
-    started.api.reply(CURRENT, current_for(8).without("Date"));
-    started.send(plain(CURRENT)).expect("the session is read");
+    read_session(&started, current_for(8).without("Date"));
 
     // The shell still refreshes the tokens once three quarters of the 16 seconds have passed.
     started.device.pass_the_wait_of(seconds(12));
@@ -152,15 +173,13 @@ fn shell_053_an_answer_whose_date_doesnt_read_keeps_its_tokens_and_gives_no_time
 #[test]
 fn shell_053_a_date_that_is_not_before_the_expiry_leaves_no_time() {
     for expires_at in ["2026-12-11T10:00:00Z", "2026-12-11T09:59:00Z"] {
-        let started = started();
-        started.api.reply(REFRESH, timed(200, "A2", "R2", 900));
         let answer = session_with(&json!({
             "access_token": "A1",
             "refresh_token": "R1",
             "access_token_expires_at": expires_at,
         }));
 
-        signed_in_with(&started, Reply::json(201, &answer));
+        let started = signed_in_to_refresh(Reply::json(201, &answer));
 
         // The refresh comes with no wait passed.
         assert_eq!(

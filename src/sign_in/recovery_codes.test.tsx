@@ -4,7 +4,14 @@ import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectNoPressTaken, expectWorking, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectNoPressTaken,
+  expectWorking,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
+import { type CopyingButton, expectFailedCopy, expectPressToCopy } from '../../tests/window/reference';
 import type { SessionReply } from '../../tests/window/shell';
 import {
   CODES,
@@ -27,10 +34,10 @@ const OWING_THEN_SIGNED_IN: SessionReply[] = [owingTheSetup, signedIn];
 
 /**
  * Shows Set up authenticator, on a stand-in whose asks for the session answer `sessions`, turns
- * the app on with a code, and waits until the recovery codes show.
+ * the app on with a code as `person`, and waits until the recovery codes show.
  */
-async function codesShown(sessions: SessionReply[] = OWING_THEN_SIGNED_IN) {
-  const drawn = await turnOnSent(turnedOn, sessions);
+async function codesShown(sessions: SessionReply[] = OWING_THEN_SIGNED_IN, person?: CopyingButton['person']) {
+  const drawn = await turnOnSent(turnedOn, sessions, person);
   await screen.findByRole('heading', { name: SAVE });
   return drawn;
 }
@@ -88,26 +95,19 @@ test('sign_in_037_the_codes_go_where_the_session_ends_while_they_show_and_sign_i
   expect(screen.queryByRole('heading', { name: SAVE })).toBeNull();
 });
 
+/** Shows the recovery codes, to a person whose clock the test moves, and gives their button `Copy all codes`, which copies a secret. */
+async function copyAllShown(): Promise<CopyingButton> {
+  const person = personWithClock();
+  const { shell, root } = await codesShown(undefined, person);
+  return { shell, person, holder: () => root, words: 'Copy all codes', command: 'copy_secret' };
+}
+
 test('sign_in_038_copy_all_codes_copies_the_codes_one_to_a_line_in_the_answer_s_order', async () => {
-  const { shell, root } = await codesShown();
-  shell.answer('copy_secret', () => null);
-
-  await userEvent.click(copyAllButton());
-
-  expect(shell.inputsOf('copy_secret')).toEqual([{ text: CODES.join('\n') }]);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  await expectAccessible(root);
+  await expectPressToCopy(await copyAllShown(), CODES.join('\n'));
 });
 
 test('sign_in_038_a_copy_of_the_codes_that_fails_shows_the_toast_that_names_it', async () => {
-  const { shell } = await codesShown();
-  shell.refuse('plugin:shell|copy_secret');
-
-  await userEvent.click(copyAllButton());
-
-  const failed = await waitFor(() => toastOf("Couldn't copy the codes"));
-  expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
+  await expectFailedCopy(await copyAllShown(), "Couldn't copy the codes");
 });
 
 test('sign_in_039_i_have_saved_them_reads_the_session_again_works_meanwhile_and_moves_on_once_the_read_ends', async () => {

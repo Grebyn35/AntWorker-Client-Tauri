@@ -5,15 +5,23 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    DEVICE_TOKENS, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, USER,
-    WORKSPACE, answer, app, authorization, authorization_of_a_users_request, kept, plain,
+    DEVICE_TOKENS, REMOVE, RESET, SESSION, SIGN_IN, SIGN_OUT, SIGN_OUT_OTHERS, SecretCall, Started,
+    USER, WORKSPACE, answer, app, authorization, authorization_of_a_users_request, kept, plain,
     refreshed_by, refreshes, refused, remove, renewed, reset, session, session_with, sign_in,
-    signed_in, signed_in_again, signed_in_with, signed_out, started, started_with_a_session,
-    wait_for, wait_until_kept,
+    signed_in, signed_in_again, signed_in_with, signed_out, signed_out_of_the_store, started,
+    started_and_signed_in, started_with_a_session, wait_for, wait_until_kept,
 };
 
 const DELETE_ACCOUNT: &str = "DELETE /v1/users/me";
 const DELETE_WORKSPACE: &str = "DELETE /v1/superadmin/workspaces/{workspace_id}";
+
+/// An app that has started, and signed in with the tokens `A1` and `R1`, once the store of secrets
+/// holds them as the session's.
+fn signed_in_and_kept() -> Started {
+    let started = started();
+    signed_in_again(&started, "A1", "R1");
+    started
+}
 
 #[test]
 fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens() {
@@ -42,8 +50,7 @@ fn shell_027_a_session_response_is_kept_and_the_window_gets_none_of_its_tokens()
 
 #[test]
 fn shell_027_new_tokens_take_the_place_of_those_kept() {
-    let started = started();
-    signed_in_again(&started, "A1", "R1");
+    let started = signed_in_and_kept();
 
     signed_in_again(&started, "A2", "R2");
 
@@ -55,8 +62,7 @@ fn shell_027_new_tokens_take_the_place_of_those_kept() {
 
 #[test]
 fn shell_027_a_session_response_that_lacks_a_token_leaves_the_tokens_kept() {
-    let started = started();
-    signed_in_again(&started, "A1", "R1");
+    let started = signed_in_and_kept();
     for tokens in [
         json!({}),
         json!({ "access_token": "A2" }),
@@ -78,8 +84,7 @@ fn shell_027_a_session_response_that_lacks_a_token_leaves_the_tokens_kept() {
 
 #[test]
 fn shell_028_a_request_of_each_operation_that_is_not_public_carries_the_access_token() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     let requests = [
         (SIGN_OUT_OTHERS, plain(SIGN_OUT_OTHERS)),
         (REMOVE, remove(USER)),
@@ -103,8 +108,7 @@ fn shell_028_a_request_of_each_operation_that_is_not_public_carries_the_access_t
 
 #[test]
 fn shell_028_a_request_of_a_public_operation_carries_no_access_token() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
     started.api.reply(RESET, Reply::empty(202));
 
     started.send(reset()).expect("the request succeeds");
@@ -121,8 +125,7 @@ fn shell_028_a_request_while_no_tokens_are_kept_carries_none() {
 
 #[test]
 fn shell_029_the_refresh_carries_the_refresh_token_that_is_kept() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
+    let started = started_and_signed_in();
 
     refreshed_by(&started, renewed("A2", "R2")).expect("the request sent again succeeds");
     refreshed_by(&started, renewed("A3", "R3")).expect("the request sent again succeeds");
@@ -181,8 +184,7 @@ fn shell_030_what_the_store_held_in_another_form_is_no_session() {
 #[test]
 fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
     for operation in [SIGN_OUT, DELETE_ACCOUNT] {
-        let started = started();
-        signed_in_again(&started, "A1", "R1");
+        let started = signed_in_and_kept();
         started.api.reply(operation, Reply::empty(204));
 
         started
@@ -206,9 +208,9 @@ fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
     let stored = wait_for("the store holds the device token of the sign-in", || {
         started.device.secret(&app, DEVICE_TOKENS)
     });
-    signed_out(&started);
 
-    wait_until_kept(&started, None);
+    signed_out_of_the_store(&started);
+
     assert_eq!(started.device.secret(&app, DEVICE_TOKENS), Some(stored));
     signed_in_with(&started, Reply::json(201, &session()));
     let next = started
@@ -222,8 +224,7 @@ fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
 
 #[test]
 fn shell_031_a_refused_sign_out_and_another_operations_204_leave_the_session() {
-    let started = started();
-    signed_in_again(&started, "A1", "R1");
+    let started = signed_in_and_kept();
     started
         .api
         .reply(SIGN_OUT, refused(500, "request.internal_error"));
@@ -277,8 +278,7 @@ fn shell_032_a_failed_write_keeps_the_tokens_in_memory_and_removes_those_that_th
 
 #[test]
 fn shell_032_a_failed_removal_is_a_line() {
-    let started = started();
-    signed_in_again(&started, "A1", "R1");
+    let started = signed_in_and_kept();
     started.device.fail_secrets(SecretCall::Remove);
 
     signed_out(&started);

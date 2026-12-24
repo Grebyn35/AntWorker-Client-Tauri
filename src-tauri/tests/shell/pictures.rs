@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    AVATAR, AVATAR_ID, AVATAR_PATH, Started, WORKSPACE_PICTURE, picture, picture_at, picture_of,
-    refusal, refused, started,
+    AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_at, picture_of, refusal,
+    refused, started, started_with_an_avatar,
 };
 
 /// The copy of the contract, as the build read it.
@@ -30,17 +30,6 @@ fn documented_kinds(operation: &str) -> Vec<String> {
         .keys()
         .cloned()
         .collect()
-}
-
-/// An app that has started, and the bytes of the picture with which the stand-in answers each
-/// request of [`AVATAR`].
-fn started_with_an_avatar() -> (Started, Vec<u8>) {
-    let started = started();
-    let png = picture_of("image/png");
-    started
-        .api
-        .reply(AVATAR, Reply::bytes(200, "image/png", png.clone()));
-    (started, png)
 }
 
 #[test]

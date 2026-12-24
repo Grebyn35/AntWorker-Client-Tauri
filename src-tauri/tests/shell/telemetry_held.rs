@@ -4,15 +4,15 @@ use serde_json::Value;
 use test_support::{Received, Reply};
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, LOGS, SEND_EVERY, TRACES, attributes, consent, events,
-    fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, names,
-    offered_with_consent, path, points, read_capabilities, read_sessions, records, sending, sent,
-    sent_after_a_read, sets_of_their_own, spans, taking, text, wait_for_the_open, wait_for_waits,
-    wait_until_sending_ends,
+    CAPABILITIES, CONSENT, LOGS, attributes, consent, events, fail_to_read_capabilities,
+    hold_lines, integer, names, offered_with_consent, offered_with_no_session, path, points,
+    read_an_offer, read_capabilities, read_sessions, records, refusal_of_the_spans_held,
+    renew_with_consent, sending, sent, sent_after_a_read, sent_once_and_given_a_line,
+    sets_of_their_own, spans, taking, text, wait_for_the_open, wait_until_sending_ends,
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, kept, quiet, refused, renew, send_line,
-    signed_in, signed_out_and_in, start, started, started_with_a_session,
+    signed_in, signed_out_and_in, start, started_with_a_session,
 };
 
 /// The names of the spans of `batch` but the stream's open, which `startup` sends once the shell
@@ -104,11 +104,9 @@ fn shell_046_a_line_that_the_log_writes_of_itself_is_held() {
 
 #[test]
 fn shell_046_nothing_is_held_while_no_session_is_kept() {
-    let started = started();
-    offered_with_consent(&started, vec![consent(true)], Some(true));
+    let started = offered_with_no_session();
     send_line(&started, "before.signing_in");
     signed_in(&started, "A1", "R1");
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
 
@@ -129,9 +127,8 @@ fn shell_046_what_is_held_goes_where_the_session_ends() {
     let started = sending();
     send_line(&started, "first.session");
     signed_out_and_in(&started, "A1", "R1");
-    // The shell asks for the second session's consent, and then waits to send.
+    // The shell asks for the second session's consent once its wait of the first has ended.
     assert_eq!(started.api.wait_for_requests(5).len(), 5);
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
 
@@ -158,7 +155,6 @@ fn shell_046_nothing_is_held_while_the_capabilities_dont_offer_the_telemetry() {
         }
         send_line(&started, "not.offered");
         read_capabilities(&started, Some(true), &Value::Null);
-        started.device.wait_until_shell_waits_for(SEND_EVERY);
 
         let batches = sent(&started, 3);
 
@@ -185,8 +181,7 @@ fn shell_046_what_is_held_stays_through_a_read_of_the_capabilities_that_fails() 
     // An answer that offers the telemetry, as the one before the failed read did. It ends the
     // shell's wait to send, and the shell sends whatever it holds once its next wait has passed
     // (SHELL-048).
-    read_capabilities(&started, Some(true), &Value::Null);
-    wait_for_waits(&started, 2);
+    read_an_offer(&started, 2);
 
     let batches = sent_after_a_read(&started);
 
@@ -204,7 +199,6 @@ fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
     let line = started.wait_for_line("telemetry.consent");
     assert_eq!(line["consent"], "withheld");
     renew(&started);
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
 
     let batches = sent(&started, 3);
 
@@ -226,10 +220,7 @@ fn shell_046_nothing_is_held_while_the_person_doesnt_consent() {
 
 #[test]
 fn shell_046_no_line_of_a_try_of_a_batch_is_held() {
-    let started = sending();
-    sent(&started, 3);
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    send_line(&started, "after.sending");
+    let started = sent_once_and_given_a_line();
 
     let batches = sent(&started, 1);
 
@@ -328,23 +319,24 @@ fn shell_046_a_measure_of_a_set_that_is_held_is_held_while_1024_sets_are() {
     assert_eq!(twice, [set_of_request(&again[0])]);
 }
 
-/// Has the stand-in of `started`, an app that [`sending`] started, refuse the shell's batch of the
-/// spans with `refusal`. The window gives the line `during.refusal` while the batch is under way,
-/// and `after.refusal` once the shell has dealt with the refusal ([`wait_until_sending_ends`]),
-/// after the line and the span of the read of the session that shows it.
-fn refuse_the_spans(started: &Started, refusal: Reply) {
-    hold_refusal_of_batch(started, TRACES, refusal);
-    send_line(started, "during.refusal");
+/// An app that [`sending`] started, whose batch of the spans the stand-in refused with `refusal`,
+/// and whose batches after it the stand-in takes. The window gave the line `during.refusal` while
+/// the batch was under way, and `after.refusal` once the shell had dealt with the refusal
+/// ([`wait_until_sending_ends`]), after the line and the span of the read of the session that
+/// shows it.
+fn spans_refused(refusal: Reply) -> Started {
+    let started = refusal_of_the_spans_held(refusal);
+    send_line(&started, "during.refusal");
     started.api.release();
-    wait_until_sending_ends(started);
-    send_line(started, "after.refusal");
-    taking(started);
+    wait_until_sending_ends(&started);
+    send_line(&started, "after.refusal");
+    taking(&started);
+    started
 }
 
 #[test]
 fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_feature_disabled() {
-    let started = sending();
-    refuse_the_spans(&started, refused(503, "request.feature_disabled"));
+    let started = spans_refused(refused(503, "request.feature_disabled"));
     read_capabilities(&started, Some(true), &Value::Null);
     send_line(&started, "offered.again");
 
@@ -356,10 +348,8 @@ fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_feat
 
 #[test]
 fn shell_046_nothing_is_held_and_what_was_goes_once_a_batch_is_refused_with_consent_required() {
-    let started = sending();
-    refuse_the_spans(&started, refused(403, "client_telemetry.consent_required"));
-    started.api.reply(CONSENT, consent(true));
-    renew(&started);
+    let started = spans_refused(refused(403, "client_telemetry.consent_required"));
+    renew_with_consent(&started, true);
 
     let batches = sent(&started, 3);
 

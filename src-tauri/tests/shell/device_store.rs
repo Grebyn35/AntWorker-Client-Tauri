@@ -5,8 +5,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    DIRECTORY_NOT_READ, chosen, sign_in_body, started, started_keeping,
-    started_with_no_readable_store, store_failures,
+    DIRECTORY_NOT_READ, assert_unreadable_store_line, chosen, sign_in_body, started,
+    started_keeping, started_with_no_readable_store, store_failures,
 };
 
 #[test]
@@ -19,10 +19,7 @@ fn shell_033_a_store_whose_bytes_are_no_text_gets_a_new_id_and_a_line_of_the_kin
 
         let body = sign_in_body(&started);
 
-        let line = started.wait_for_line("device_store.failed");
-        assert_eq!(line["level"], "warn");
-        assert_eq!(line["what"], "read");
-        assert_eq!(line["kind"], "Unreadable");
+        assert_unreadable_store_line(&started, &String::from_utf8_lossy(held));
         let kept = started.device.device_stored();
         assert!(kept["installation_id"].is_string(), "{kept}");
         assert_eq!(kept["installation_id"], body["device_id"]);
@@ -133,10 +130,7 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
             json!({ "theme": "system", "sidebar_folded": false }),
             "{held}"
         );
-        let line = started.wait_for_line("device_store.failed");
-        assert_eq!(line["level"], "warn", "{held}");
-        assert_eq!(line["what"], "read", "{held}");
-        assert_eq!(line["kind"], "Unreadable", "{held}");
+        assert_unreadable_store_line(&started, held);
     }
 }
 

@@ -54,14 +54,26 @@ export interface InputOtpProps extends Omit<HeroInputOtpProps, 'readOnly' | 'ari
   readonly isWaiting?: boolean;
 }
 
+/** `pasted` with no whitespace, that of the contract's codes, which is `\s` and U+0085. */
+const withoutWhitespace = (pasted: string): string => pasted.replace(/[\s\u0085]/g, '');
+
 /**
  * The boxes of a code, one for each of its characters, which take a typed character and a paste of
- * the whole code (COMPONENTS-011). While `isWaiting` holds, they wait as a text field does
- * (COMPONENTS-042).
+ * the whole code, without its whitespace (COMPONENTS-011). While `isWaiting` holds, they wait as a
+ * text field does (COMPONENTS-042).
  */
 // biome-ignore lint/style/useNamingConvention: the kit's name, which its previews and the boards read
 export function InputOTP({ isWaiting = false, ...props }: InputOtpProps) {
-  return <HeroInputOtp {...props} readOnly={isWaiting} aria-disabled={isWaiting || undefined} />;
+  return (
+    <HeroInputOtp
+      {...props}
+      readOnly={isWaiting}
+      aria-disabled={isWaiting || undefined}
+      // With `pasteTransformer`, input-otp puts a paste into the boxes itself, also into ones that
+      // are `readOnly`.
+      {...(isWaiting ? {} : { pasteTransformer: withoutWhitespace })}
+    />
+  );
 }
 InputOTP.Root = InputOTP;
 InputOTP.Group = HeroInputOtp.Group;

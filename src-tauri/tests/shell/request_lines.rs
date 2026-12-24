@@ -1,13 +1,14 @@
 //! The line of the log that each try of a request to the API gives.
 
 use serde_json::{Value, json};
-use test_support::{Reply, TRACE_ID};
+use test_support::{Reply, SPAN_ID, TRACE_ID};
 
 use crate::support::telemetry::{SEND_EVERY, TRACES, sending};
 use crate::support::{
-    AVATAR, AVATAR_PATH, CHANGE_ROLE, OPEN, OTHER_TRACE_ID, RESET, Started, answer, change_role,
-    member, overloaded, picture_at, picture_of, refused, reset, signed_in_streaming,
-    signed_in_with_opens, started, started_with_no_api, wait_for,
+    AVATAR, AVATAR_PATH, CHANGE_ROLE, OPEN, OTHER_TRACE_ID, RESET, Started, answer,
+    change_cut_in_its_answer, change_role, line_of_a_change, member, overloaded, picture_at,
+    refused, reset, signed_in_streaming, signed_in_with_opens, started,
+    started_answering_the_members, started_with_an_avatar, started_with_no_api, wait_for,
 };
 
 /// Waits until the log of `started` holds a line `event` of a try of `operation`, and gives the
@@ -23,8 +24,7 @@ fn line_of(started: &Started, event: &str, operation: &str) -> Value {
 
 #[test]
 fn shell_026_an_answer_is_a_line_with_its_operation_its_status_and_its_trace_id() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
+    let started = started_answering_the_members();
     started
         .send(change_role("admin"))
         .expect("the request succeeds");
@@ -47,20 +47,29 @@ fn shell_026_an_answer_is_a_line_with_its_operation_its_status_and_its_trace_id(
 }
 
 #[test]
-fn shell_026_each_try_that_is_answered_is_a_line_with_its_number() {
+fn shell_026_each_try_that_is_answered_is_a_line_with_its_number_and_its_answers_trace_id() {
     let started = started();
+    let timing = format!("trace;desc=00-{OTHER_TRACE_ID}-{SPAN_ID}-01");
+    let last = Reply::empty(202).untraced();
+    let last = last.header("Server-Timing", &timing);
     started
         .api
-        .replies(RESET, vec![overloaded(), overloaded(), Reply::empty(202)]);
+        .replies(RESET, vec![overloaded(), overloaded(), last]);
 
     let (ended, _) = started.send_through_waits(reset(), 2);
 
     assert_eq!(ended, answer(RESET, 202, &Value::Null));
     let lines = started.wait_for_lines("request.answered", 3);
-    for (line, (tried, status)) in lines.iter().zip([("1", "503"), ("2", "503"), ("3", "202")]) {
+    let tries = [
+        ("1", "503", TRACE_ID),
+        ("2", "503", TRACE_ID),
+        ("3", "202", OTHER_TRACE_ID),
+    ];
+    for (line, (tried, status, trace_id)) in lines.iter().zip(tries) {
         assert_eq!(line["operation"], RESET);
         assert_eq!(line["try"], tried);
         assert_eq!(line["status"], status);
+        assert_eq!(line["trace_id"], trace_id);
     }
 }
 
@@ -108,15 +117,7 @@ fn shell_026_an_undocumented_answer_whose_problem_names_another_trace_which_the_
 
 #[test]
 fn shell_026_an_answer_that_gives_no_trace_id_is_a_line_without_one() {
-    let started = started();
-    started
-        .api
-        .reply(CHANGE_ROLE, Reply::json(200, &member()).untraced());
-    started
-        .send(change_role("admin"))
-        .expect("the request succeeds");
-
-    let line = started.wait_for_line("request.answered");
+    let line = line_of_a_change(Reply::json(200, &member()).untraced());
 
     assert_eq!(line["status"], "200");
     assert_eq!(line.get("trace_id"), None);
@@ -158,14 +159,8 @@ fn shell_026_an_undocumented_answer_is_an_error_line_and_no_answer_a_warning() {
 
 #[test]
 fn shell_026_a_try_whose_connection_ends_in_the_answers_body_is_a_line_of_no_answer() {
-    let started = started();
-    started
-        .api
-        .reply(CHANGE_ROLE, Reply::json(200, &member()).closed_in_body());
-
-    started
-        .send(change_role("admin"))
-        .expect_err("no whole answer comes");
+    let (started, ended) = change_cut_in_its_answer();
+    ended.expect_err("no whole answer comes");
 
     let line = started.wait_for_line("request.unanswered");
     assert_eq!(line["operation"], CHANGE_ROLE);
@@ -176,9 +171,7 @@ fn shell_026_a_try_whose_connection_ends_in_the_answers_body_is_a_line_of_no_ans
 #[test]
 fn shell_026_an_answered_try_of_a_picture_of_the_streams_open_and_of_a_batch_is_a_line_with_its_status()
  {
-    let pictured = started();
-    let png = Reply::bytes(200, "image/png", picture_of("image/png"));
-    pictured.api.reply(AVATAR, png);
+    let (pictured, _) = started_with_an_avatar();
     picture_at(&pictured, AVATAR_PATH).expect("the picture is read");
     let line = line_of(&pictured, "request.answered", AVATAR);
     assert_eq!(line["status"], "200");

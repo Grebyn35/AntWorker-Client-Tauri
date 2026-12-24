@@ -78,11 +78,19 @@ function Waiting({ second = 'failed' }: { readonly second?: WaitedRead['state'] 
   return <Waits reads={states.map(aRead)}>{WINDOW_FRAME}</Waits>;
 }
 
-test('startup_032_where_the_panel_shows_again_its_try_again_takes_focus_once', async () => {
+/**
+ * Draws {@link Waiting} in the start, presses the panel's `Try again`, and has the read that failed
+ * be under way again, for which the panel goes.
+ */
+async function readAgainByTryAgain(): Promise<void> {
   drawInStart(shellTakingLines(), <Waiting />);
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
-
   stand('read', 'reading');
+}
+
+test('startup_032_where_the_panel_shows_again_its_try_again_takes_focus_once', async () => {
+  await readAgainByTryAgain();
+
   stand('read', 'failed');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
 
@@ -105,9 +113,7 @@ test('startup_003_where_the_starts_own_panel_was_pressed_the_try_again_of_the_pa
 });
 
 test('startup_003_where_a_dialog_holds_focus_as_the_panel_shows_again_its_try_again_takes_it_once_the_dialog_has_gone', async () => {
-  drawInStart(shellTakingLines(), <Waiting />);
-  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
-  stand('read', 'reading');
+  await readAgainByTryAgain();
   const dialog = dialogOver();
   stand('read', 'failed');
   expect(document.activeElement).toBe(dialog);

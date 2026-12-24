@@ -1,7 +1,7 @@
 //! The bound of the bytes of a batch in which the shell sends what it holds (SHELL-048).
 
 use crate::support::Started;
-use crate::support::telemetry::{LOGS, path, records, send_long_line, sending, sent};
+use crate::support::telemetry::{LOGS, path, records, send_long_line, sent, sent_once};
 
 /// The most bytes of a batch.
 const BOUND: usize = 1_048_576;
@@ -20,7 +20,7 @@ const LINES: usize = 500;
 /// bytes of the one batch, of the lines, that it sends once its wait has passed.
 fn bytes_of_least_lines(started: &Started, count: usize) -> usize {
     for _ in 0..count {
-        send_long_line(started, &[1; VALUES]);
+        send_long_line(started, "x", &[1; VALUES]);
     }
     let batches = sent(started, 1);
     assert_eq!(batches[0].path, path(LOGS));
@@ -31,12 +31,11 @@ fn bytes_of_least_lines(started: &Started, count: usize) -> usize {
 #[test]
 fn shell_048_a_batch_of_1048576_bytes_goes_as_one_and_one_of_a_byte_more_as_two() {
     for (bytes, count) in [(BOUND, 1), (BOUND + 1, 2)] {
-        let started = sending();
         // From the second sending on, the shell holds the window's lines alone: a batch of one line
         // whose values hold 1 character each has `one` bytes, and each such line more adds
         // `record`, those of its record and of a comma. A line whose values hold more characters
         // adds as many more bytes.
-        sent(&started, 3);
+        let started = sent_once();
         let one = bytes_of_least_lines(&started, 1);
         let record = bytes_of_least_lines(&started, 2) - one;
         let mut more = bytes - one - (LINES - 1) * record;
@@ -49,7 +48,7 @@ fn shell_048_a_batch_of_1048576_bytes_goes_as_one_and_one_of_a_byte_more_as_two(
                     1 + added
                 })
                 .collect();
-            send_long_line(&started, &lengths);
+            send_long_line(&started, "x", &lengths);
         }
 
         let batches = sent(&started, count);

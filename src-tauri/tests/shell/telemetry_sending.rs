@@ -4,20 +4,21 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply};
+use test_support::Reply;
 
 use crate::support::telemetry::{
-    CONSENT, LOGS, METRICS, SEND_EVERY, TRACES, attributes, batches, consent, consent_lines,
+    LOGS, METRICS, SEND_EVERY, TRACES, attributes, batch_refused, batches, consent_lines,
     consent_reads, fail_to_read_capabilities, hold_lines, hold_refusal_of_batch, integer, metric,
-    path, points_of, read_capabilities, read_sessions, read_with_no_number, records,
-    refusal_held_through_a_renewal, refuse_batch, renew_and_tell_consent, resource, send_long_line,
-    sending, sending_with_stream, sent, sent_after_a_read, sent_and_logged, sent_holding_lines,
-    session_read_in_timed_tries, sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
+    path, points_of, read_an_offer, read_capabilities, read_sessions, read_with_no_number, records,
+    refusal_held_through_a_renewal, renew_and_tell_consent, renew_with_consent, resource,
+    send_long_line, sending, sending_with_stream, sent, sent_after_a_read, sent_and_logged,
+    sent_holding_lines, sent_once_and_given_a_line, session_read_in_timed_tries,
+    session_read_in_two_tries, sets_of_their_own, spans, text, wait_for_no_wait, wait_for_waits,
     wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, Started, app, current, lines_so_far, log_so_far, nanos_at, refused, renew, send_line,
-    session, signed_out, signed_out_and_in,
+    CURRENT, Started, app, current, lines_so_far, log_so_far, nanos_at, refused, renew, session,
+    signed_out, signed_out_and_in,
 };
 
 #[test]
@@ -42,11 +43,7 @@ fn shell_048_the_spans_the_measures_and_the_lines_go_in_that_order_once_the_wait
 #[test]
 fn shell_048_the_shell_waits_again_and_sends_nothing_to_an_operation_of_whose_kind_it_holds_nothing()
  {
-    let started = sending();
-    sent(&started, 3);
-    wait_for_waits(&started, 2);
-    started.device.wait_until_shell_waits_for(SEND_EVERY);
-    send_line(&started, "after.sending");
+    let started = sent_once_and_given_a_line();
 
     let second = sent(&started, 1);
     wait_for_waits(&started, 3);
@@ -58,8 +55,7 @@ fn shell_048_the_shell_waits_again_and_sends_nothing_to_an_operation_of_whose_ki
 #[test]
 fn shell_048_a_change_of_the_tokens_or_an_answer_of_the_capabilities_ends_the_wait() {
     let started = sending();
-    read_capabilities(&started, Some(true), &Value::Null);
-    wait_for_waits(&started, 2);
+    read_an_offer(&started, 2);
     renew(&started);
     // The new tokens end the second wait, and the shell asks for their consent, and waits again.
     wait_for_waits(&started, 3);
@@ -94,8 +90,7 @@ fn shell_048_the_shell_waits_to_send_nothing_once_the_capabilities_dont_offer_th
 
 #[test]
 fn shell_048_the_shell_waits_to_send_nothing_after_a_refusal_of_feature_disabled() {
-    let started = sending();
-    refuse_batch(&started, LOGS, refused(503, "request.feature_disabled"));
+    let started = batch_refused(LOGS, refused(503, "request.feature_disabled"));
 
     read_capabilities(&started, Some(true), &Value::Null);
 
@@ -180,9 +175,9 @@ fn shell_051_a_records_values_are_its_lines_each_cut_to_256_characters() {
 
 #[test]
 fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_record_holds_any() {
-    let started = sending();
+    let started = session_read_in_two_tries();
 
-    let batches = sent_after_a_read(&started);
+    let batches = sent(&started, 3);
 
     let ids = |item: &Value| (item["traceId"].clone(), item["spanId"].clone());
     let spans = spans(&batches[0]);
@@ -191,17 +186,22 @@ fn shell_051_the_record_of_a_line_about_a_try_holds_its_spans_ids_and_no_other_r
         .iter()
         .filter(|record| attributes(record).contains_key("try"))
         .collect();
-    let operations: Vec<Value> = about_tries
+    let of_the_read: Vec<Value> = about_tries
         .iter()
-        .map(|record| attributes(record)["operation"].clone())
+        .map(|record| attributes(record))
+        .filter(|about| about["operation"] == text(CURRENT))
+        .map(|about| about["try"].clone())
         .collect();
-    assert!(operations.contains(&text(CURRENT)), "{operations:?}");
-    // Each operation here was sent once, in one try, whose span is named by the operation.
+    assert_eq!(of_the_read, [text("1"), text("2")]);
+    // Each operation here was sent in one request, the span of each of whose tries is named by the
+    // operation, and holds the try's number less 1 from the second on.
     for record in &about_tries {
-        let operation = &attributes(record)["operation"];
+        let about = attributes(record);
+        let resent = (about["try"] == text("2")).then(|| integer(1));
         let own: Vec<&Value> = spans
             .iter()
-            .filter(|span| text(span["name"].as_str().expect("a name")) == *operation)
+            .filter(|span| text(span["name"].as_str().expect("a name")) == about["operation"])
+            .filter(|span| attributes(span).get("http.request.resend_count") == resent.as_ref())
             .collect();
         assert_eq!(own.len(), 1, "{record}");
         assert_eq!(ids(record), ids(own[0]), "{record}");
@@ -234,7 +234,8 @@ fn shell_051_the_record_of_the_line_of_a_try_that_is_no_span_holds_no_ids() {
 #[test]
 fn shell_051_the_measures_are_a_histogram_of_delta_temporality_in_its_buckets() {
     let started = sending();
-    for milliseconds in [250, 251, 10_000, 10_001] {
+    // The least is not the first, nor the greatest the last.
+    for milliseconds in [251, 250, 10_001, 10_000] {
         let read = [(Reply::json(200, &session()), milliseconds)];
         session_read_in_timed_tries(&started, &read, 0).expect("the session is read");
     }
@@ -302,18 +303,23 @@ fn shell_048_the_lines_go_in_as_few_batches_of_at_most_1048576_bytes_as_hold_the
     started.wait_for_line("telemetry.consent");
     let written = started.log_lines().len();
     for _ in 0..500 {
-        send_long_line(&started, &[256; 8]);
+        // A character of two bytes.
+        send_long_line(&started, "é", &[256; 8]);
     }
 
-    let batches = sent(&started, 4);
+    let batches = sent(&started, 5);
 
     let logs = &batches[2..];
-    assert!(logs.iter().all(|batch| batch.path == path(LOGS)));
-    let first = records(&logs[1]).first().cloned().expect("a record");
-    assert!(logs[0].body.len() <= 1_048_576, "{}", logs[0].body.len());
-    assert!(logs[1].body.len() <= 1_048_576, "{}", logs[1].body.len());
-    assert!(logs[0].body.len() + 1 + first.to_string().len() > 1_048_576);
-    let held = records(&logs[0]).len() + records(&logs[1]).len();
+    assert_eq!(logs.len(), 3);
+    for batch in logs {
+        assert_eq!(batch.path, path(LOGS));
+        assert!(batch.body.len() <= 1_048_576, "{}", batch.body.len());
+    }
+    for pair in logs.windows(2) {
+        let next = records(&pair[1]).first().cloned().expect("a record");
+        assert!(pair[0].body.len() + 1 + next.to_string().len() > 1_048_576);
+    }
+    let held: usize = logs.iter().map(|batch| records(batch).len()).sum();
     assert_eq!(held, written + 500);
 }
 
@@ -335,20 +341,18 @@ fn shell_050_a_batch_that_fails_is_sent_no_more() {
 
 #[test]
 fn shell_050_a_refusal_of_consent_required_ends_the_sending_for_the_tokens() {
-    let started = sending();
-    refuse_batch(
-        &started,
-        TRACES,
-        refused(403, "client_telemetry.consent_required"),
-    );
-    started.api.reply(CONSENT, consent(false));
-    renew(&started);
-    // The new tokens' consent is asked, which the loop asks only once it has dealt with the
-    // refusal.
-    started.wait_for_lines("telemetry.consent", 2);
+    // The first batch of the three is refused, or the second.
+    for (operation, count) in [(TRACES, 1), (METRICS, 2)] {
+        let refusal = refused(403, "client_telemetry.consent_required");
+        let started = batch_refused(operation, refusal);
+        renew_with_consent(&started, false);
+        // The new tokens' consent is asked, which the loop asks only once it has dealt with the
+        // refusal.
+        started.wait_for_lines("telemetry.consent", 2);
 
-    assert_eq!(batches(&started).len(), 1);
-    assert_eq!(started.device.waits_begun(SEND_EVERY), 1);
+        assert_eq!(batches(&started).len(), count, "{operation}");
+        assert_eq!(started.device.waits_begun(SEND_EVERY), 1, "{operation}");
+    }
 }
 
 #[test]
@@ -369,8 +373,7 @@ fn shell_050_a_refusal_of_consent_required_holds_for_the_tokens_that_the_batch_w
 /// batch of the spans, `refusal`, which the stand-in's release sends, while the shell's tokens
 /// change to `A1` and `R1`, whose person a frame of the stream then tells `startup` consents.
 fn refusal_held_for_other_tokens(refusal: Reply) -> Started {
-    let events = Events::new();
-    let (started, frames) = sending_with_stream(&events);
+    let (started, events, frames) = sending_with_stream();
     hold_refusal_of_batch(&started, TRACES, refusal);
     renew_and_tell_consent(&started, &events, &frames);
     started
@@ -404,15 +407,13 @@ fn shell_050_a_refusal_of_feature_disabled_holds_whatever_tokens_the_shell_keeps
 #[test]
 fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_through_a_failed_read_until_the_next_capabilities()
  {
-    let started = sending();
-    refuse_batch(&started, TRACES, refused(503, "request.feature_disabled"));
+    let started = batch_refused(TRACES, refused(503, "request.feature_disabled"));
     // A read of the capabilities that fails is no answer of 200 to them: the shell still may not
     // send, so a read of the session after it carries no `traceparent` (SHELL-056).
     fail_to_read_capabilities(&started);
     wait_until_sending_ends(&started);
     started.api.reply(TRACES, Reply::json(200, &json!({})));
-    read_capabilities(&started, Some(true), &Value::Null);
-    wait_for_waits(&started, 2);
+    read_an_offer(&started, 2);
 
     assert_eq!(batches(&started).len(), 1);
     assert_eq!(consent_reads(&started).len(), 1);

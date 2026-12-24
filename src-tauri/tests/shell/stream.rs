@@ -16,8 +16,7 @@ fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_bod
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
 
     // The head of the first open doesn't come within its 30 seconds.
-    started.device.wait_until_shell_waits_for(ANSWER_WAIT);
-    started.device.pass_the_wait_of(ANSWER_WAIT);
+    started.device.pass_the_next_wait_of(ANSWER_WAIT);
     let unanswered = started.wait_for_line("request.unanswered");
     assert_eq!(unanswered["operation"], OPEN);
     assert_eq!(opened_again_after_a_second(&started).len(), 2);

@@ -21,8 +21,14 @@ import {
   settleNames,
   THIRD,
 } from '../../tests/window/list';
-import { dialogOver, expectWaiting, moveClock, personWithClock, pressByKey } from '../../tests/window/page';
-import { aFrameDrawn } from '../../tests/window/proof';
+import {
+  aFrameDrawn,
+  dialogOver,
+  expectWaiting,
+  moveClock,
+  personWithClock,
+  pressByKey,
+} from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
 import {
   ACME,
@@ -234,6 +240,27 @@ function AskedPage() {
   );
 }
 
+/** Draws {@link Page}, gives its note's `Try again` focus, and has the note go. */
+function noteGoneWithFocus(): void {
+  draw(<Page />);
+  act(() => button('Try again').focus());
+  show(null);
+}
+
+/** Draws {@link Page}, presses `Try again`, for which the note goes, and gives focus to `Elsewhere`. */
+async function noteGoneThenElsewhere(): Promise<void> {
+  draw(<Page />);
+  await pressByKey(button('Try again'));
+  act(() => button('Elsewhere').focus());
+}
+
+/** Draws {@link AskedPage}, presses `Try again`, for which the note goes, and has the dialog open, which takes focus. */
+async function noteGoneThenAsked(): Promise<void> {
+  draw(<AskedPage />);
+  await pressByKey(button('Try again'));
+  ask(true);
+}
+
 test('shell_102_where_a_press_of_try_again_took_the_note_away_the_try_again_of_the_next_note_takes_focus', async () => {
   draw(<Page />);
   const first = button('Try again');
@@ -248,9 +275,7 @@ test('shell_102_where_a_press_of_try_again_took_the_note_away_the_try_again_of_t
 });
 
 test('shell_102_where_the_next_note_asks_to_wait_its_try_again_takes_focus_while_it_waits_and_keeps_it', () => {
-  draw(<Page />);
-  act(() => button('Try again').focus());
-  show(null);
+  noteGoneWithFocus();
   personWithClock();
 
   show({ ...REFUSED, ...TOO_MANY });
@@ -264,9 +289,7 @@ test('shell_102_where_the_next_note_asks_to_wait_its_try_again_takes_focus_while
 });
 
 test('shell_102_where_the_area_has_the_next_try_again_disabled_it_takes_focus_once_the_area_does_no_more', () => {
-  draw(<Page />);
-  act(() => button('Try again').focus());
-  show(null);
+  noteGoneWithFocus();
 
   show(REFUSED, true);
   expect(document.activeElement).toBe(document.body);
@@ -286,11 +309,9 @@ test('shell_102_a_note_that_follows_none_or_one_whose_try_again_held_no_focus_ta
 });
 
 test('shell_102_where_a_dialog_held_focus_meanwhile_and_closed_the_next_try_again_takes_it', async () => {
-  draw(<AskedPage />);
-  await pressByKey(button('Try again'));
-
-  ask(true);
+  await noteGoneThenAsked();
   expect(document.activeElement).toBe(button('Continue'));
+
   ask(false);
   expect(document.activeElement).toBe(document.body);
   show(REFUSED);
@@ -299,9 +320,7 @@ test('shell_102_where_a_dialog_held_focus_meanwhile_and_closed_the_next_try_agai
 });
 
 test('shell_102_where_the_next_note_shows_while_a_dialog_holds_focus_its_try_again_takes_it_once_the_dialog_has_gone', async () => {
-  draw(<AskedPage />);
-  await pressByKey(button('Try again'));
-  ask(true);
+  await noteGoneThenAsked();
   show(REFUSED);
   expect(document.activeElement).toBe(button('Continue'));
 
@@ -311,9 +330,7 @@ test('shell_102_where_the_next_note_shows_while_a_dialog_holds_focus_its_try_aga
 });
 
 test('shell_102_focus_that_a_dialog_gives_to_another_element_as_it_goes_stays_there', async () => {
-  draw(<AskedPage />);
-  await pressByKey(button('Try again'));
-  ask(true);
+  await noteGoneThenAsked();
   show(REFUSED);
 
   // As React Aria does: in the frame after the dialog went, where nothing holds focus then.
@@ -330,9 +347,7 @@ test('shell_102_focus_that_a_dialog_gives_to_another_element_as_it_goes_stays_th
 });
 
 test('shell_102_focus_that_another_element_took_meanwhile_stays_there', async () => {
-  draw(<Page />);
-  await pressByKey(button('Try again'));
-  act(() => button('Elsewhere').focus());
+  await noteGoneThenElsewhere();
 
   show(REFUSED);
 
@@ -340,9 +355,7 @@ test('shell_102_focus_that_another_element_took_meanwhile_stays_there', async ()
 });
 
 test('shell_102_once_another_element_held_focus_meanwhile_and_gave_it_up_the_next_try_again_takes_none', async () => {
-  draw(<Page />);
-  await pressByKey(button('Try again'));
-  act(() => button('Elsewhere').focus());
+  await noteGoneThenElsewhere();
   act(() => button('Elsewhere').blur());
 
   show(REFUSED);

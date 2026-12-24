@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, personWithClock } from '../../tests/window/page';
+import { personWithClock } from '../../tests/window/page';
 import {
+  copyingButton,
   expectFailedCopy,
   expectPressToCopy,
   expectTheValueDrawnLastToBeCopied,
@@ -36,25 +36,24 @@ function shown() {
 }
 
 test('shell_068_a_press_copies_the_value_and_the_button_says_copied_for_2_seconds', async () => {
-  // The element that the button is drawn in, once the helper has drawn it, before it reads the button.
+  // The element that the button is drawn in, once the helper has drawn it, before the button is read.
   let root = document.body;
 
-  const shell = await expectPressToCopy(
+  const button = copyingButton(
     () => {
       root = shown().root;
     },
     () => root,
     'Copy key',
-    VALUE,
   );
 
-  expect(shell.inputsOf('copy_secret')).toEqual([]);
+  await expectPressToCopy(button, VALUE);
+
+  expect(button.shell.inputsOf('copy_secret')).toEqual([]);
 });
 
 test('shell_068_a_button_of_a_secret_asks_the_shell_to_copy_it_as_a_secret', async () => {
   const shell = shellTakingLines();
-  shell.answer('copy', () => null);
-  shell.answer('copy_secret', () => null);
   const person = personWithClock();
   const { root } = draw(
     <CopyButton value={VALUE} secret failedTitle={FAILED} size="sm">
@@ -62,16 +61,19 @@ test('shell_068_a_button_of_a_secret_asks_the_shell_to_copy_it_as_a_secret', asy
     </CopyButton>,
   );
 
-  await person.click(screen.getByRole('button', { name: 'Copy key' }));
+  await expectPressToCopy(
+    { shell, person, holder: () => root, words: 'Copy key', command: 'copy_secret' },
+    VALUE,
+  );
 
-  expect(shell.inputsOf('copy_secret')).toEqual([{ text: VALUE }]);
   expect(shell.inputsOf('copy')).toEqual([]);
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeDefined();
-  await expectAccessible(root);
 });
 
 test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toast_of_its_title', async () => {
-  await expectFailedCopy(shown, () => document.body, 'Copy key', FAILED);
+  await expectFailedCopy(
+    copyingButton(shown, () => document.body, 'Copy key'),
+    FAILED,
+  );
 });
 
 test('shell_068_a_button_drawn_again_with_another_value_copies_that_value', async () => {

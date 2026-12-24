@@ -6,11 +6,12 @@ use std::sync::mpsc::Receiver;
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
+use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
-    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message,
-    opened_again_after_a_second, opens, refused, seconds, session, session_with, signed_in,
-    signed_in_with_opens, signed_out_and_in, signed_out_and_in_during_an_open, unauthenticated,
-    wait_until_kept,
+    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_a_session_that_owes_no_step,
+    ask_for_session, next_message, opened_again_after_a_second, opens, refused, seconds, session,
+    session_with, signed_in, signed_in_with_opens, signed_out_and_in,
+    signed_out_and_in_during_an_open, unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -68,9 +69,7 @@ fn opened_again_for_the_next_tokens_alone(started: &Started, case: &str) {
 #[test]
 fn startup_016_an_open_refused_as_owing_a_step_opens_again_once_a_read_of_the_session_owes_none() {
     let started = owing_a_step();
-    started.api.reply(CURRENT, Reply::json(200, &session()));
-
-    ask_for_session(&started).expect("the session is read");
+    ask_for_a_session_that_owes_no_step(&started);
 
     assert_eq!(opens(&started, 2)[1].0.as_deref(), Some("Bearer A1"));
 }
@@ -114,8 +113,7 @@ fn startup_016_a_read_of_the_session_that_fails_opens_nothing() {
 fn startup_016_a_read_of_the_session_that_owes_no_step_and_ended_before_the_refusal_opens_nothing()
 {
     let started = owing_a_step_after(|started| {
-        started.api.reply(CURRENT, Reply::json(200, &session()));
-        ask_for_session(started).expect("the session is read");
+        ask_for_a_session_that_owes_no_step(started);
     });
 
     opened_again_for_the_next_tokens_alone(&started, "a read before the refusal");
@@ -164,8 +162,7 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_waits_
     next_message(&owed, "step_owed");
     assert_eq!(opens(&started, 3).len(), 3);
     ask_for_session(&started).expect("the session is read");
-    started.device.wait_until_shell_waits_for(seconds(2));
-    started.device.pass_the_wait_of(seconds(2));
+    started.device.pass_the_next_wait_of(seconds(2));
 
     assert_eq!(opens(&started, 4).len(), 4);
 }
@@ -218,8 +215,7 @@ fn startup_016_a_refusal_as_owing_a_step_after_another_end_opens_at_once_after_t
         Reply::events(&Events::new()),
     ]);
     ask_for_session(&started).expect("the session is read");
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
+    started.device.pass_the_next_wait_of(seconds(1));
     next_message(&owed, "step_owed");
 
     ask_for_session(&started).expect("the session is read");
@@ -260,14 +256,12 @@ fn startup_016_an_open_that_gets_no_answer_once_the_tries_end_opens_again_after_
     let started = signed_in_with_opens(vec![Reply::closed(); 6]);
 
     // Two opens in a row whose three tries each get no answer, after which the area waits 1 second
-    // and then 2 before it opens the stream again. The waits before a second try and a third are
-    // of none of the lengths of the open's 30 seconds and of the wait of the refresh before the
-    // access token expires, which the shell is in too.
+    // and then 2 before it opens the stream again. The shell is in the wait of the refresh before
+    // the access token expires too, and in the open's 30 seconds while its tries last.
     let others = [ANSWER_WAIT, REFRESH_WAIT];
     for (open, wait) in [1, 2].into_iter().enumerate() {
         for _ in 0..2 {
-            started.device.wait_until_shell_is_in_waits_but(1, &others);
-            started.device.pass_the_last_wait_but(&others);
+            pass_the_wait_before_a_further_try(&started, 0);
         }
         let length = started.device.wait_until_shell_is_in_waits_but(1, &others);
         assert_eq!(length, seconds(wait));

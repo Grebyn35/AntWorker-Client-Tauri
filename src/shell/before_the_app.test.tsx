@@ -11,10 +11,12 @@ import {
 } from '../../tests/window/page';
 import {
   columnOf,
+  drawnRestarting,
+  drawnWithAnUpdate,
+  drawnWithNoUpdate,
   expectLineUnder,
   heardUnder,
   restartLink,
-  restartThatFails,
   screenBeforeTheApp,
   updateShell,
 } from '../../tests/window/update';
@@ -24,10 +26,7 @@ import { BeforeTheApp, HeldUpdate } from './index';
 afterEach(undrawAndRemoveStandInShell);
 
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
-  const shell = updateShell(null);
-  const { root } = draw(screenBeforeTheApp());
-
-  await shell.sentTimes('update_status', 1);
+  const { root } = await drawnWithNoUpdate();
 
   expect(screen.queryByText('A new version is ready.')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
@@ -36,10 +35,7 @@ test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
 });
 
 test('shell_015_an_update_that_is_ready_shows_the_line_and_its_link_under_the_panel', async () => {
-  updateShell({ version: '1.5.0' });
-  const { root } = draw(screenBeforeTheApp());
-
-  const link = await restartLink();
+  const { root, link } = await drawnWithAnUpdate();
 
   const heading = screen.getByRole('heading', { name: 'Sign in' });
   await expectLineUnder(heading);
@@ -64,9 +60,7 @@ test('shell_015_the_line_shows_under_what_the_column_before_the_app_holds_such_a
 });
 
 test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_link', async () => {
-  const shell = updateShell(null);
-  const { root } = draw(screenBeforeTheApp());
-  await shell.sentTimes('update_status', 1);
+  const { shell, root } = await drawnWithNoUpdate();
 
   await shell.send('update_ready', { version: '2.3.4' });
 
@@ -77,9 +71,7 @@ test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_link', as
 });
 
 test('shell_015_the_status_stays_under_the_panel_while_it_takes_its_words', async () => {
-  const shell = updateShell(null);
-  draw(screenBeforeTheApp());
-  await shell.sentTimes('update_status', 1);
+  const { shell } = await drawnWithNoUpdate();
   const status = heardUnder();
   const removed: Node[] = [];
   const watching = new MutationObserver((changes) => {
@@ -98,10 +90,7 @@ test('shell_015_the_status_stays_under_the_panel_while_it_takes_its_words', asyn
 });
 
 test('shell_015_a_screen_reader_hears_the_version_as_a_status_and_not_the_line_s_words', async () => {
-  updateShell({ version: '1.5.0' });
-  draw(screenBeforeTheApp());
-
-  const link = await restartLink();
+  const { link } = await drawnWithAnUpdate();
 
   const status = heardUnder();
   expect(status.textContent).toBe('Version 1.5.0 is ready');
@@ -111,9 +100,7 @@ test('shell_015_a_screen_reader_hears_the_version_as_a_status_and_not_the_line_s
 });
 
 test('shell_016_a_press_asks_for_the_restart_and_the_link_takes_no_press_while_it_is_under_way', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const { root } = draw(screenBeforeTheApp());
-  const link = await restartLink();
+  const { shell, root, link } = await drawnWithAnUpdate();
 
   await userEvent.click(link);
 
@@ -124,17 +111,16 @@ test('shell_016_a_press_asks_for_the_restart_and_the_link_takes_no_press_while_i
 });
 
 test('shell_016_enter_on_the_link_asks_for_the_restart', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  draw(screenBeforeTheApp());
-  await pressByKey(await restartLink());
+  const { shell, link } = await drawnWithAnUpdate();
+
+  await pressByKey(link);
 
   expect(shell.inputsOf('restart_to_update')).toHaveLength(1);
 });
 
 test('shell_016_the_shell_saying_again_that_the_update_is_ready_gives_the_link_no_press_while_the_restart_is_under_way', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  draw(screenBeforeTheApp());
-  await userEvent.click(await restartLink());
+  const { shell, link } = await drawnWithAnUpdate();
+  await userEvent.click(link);
 
   await shell.send('update_ready', { version: '1.5.0' });
 
@@ -148,11 +134,7 @@ test('shell_016_the_shell_saying_again_that_the_update_is_ready_gives_the_link_n
 });
 
 test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_takes_a_press_again', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const fail = restartThatFails(shell);
-  const { root } = draw(screenBeforeTheApp());
-  const link = await restartLink();
-  await userEvent.click(link);
+  const { shell, root, link, fail } = await drawnRestarting();
 
   fail();
 
@@ -169,11 +151,7 @@ test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_ta
 });
 
 test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_body_holds_it', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const fail = restartThatFails(shell);
-  draw(screenBeforeTheApp());
-  const link = await restartLink();
-  await pressByKey(link);
+  const { link, fail } = await drawnRestarting();
   await waitFor(() => expectWaiting(link, true));
   link.blur();
   expect(document.activeElement).toBe(document.body);
@@ -184,9 +162,7 @@ test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_bo
 });
 
 test('shell_016_where_no_restart_failed_focus_stays_on_the_page_s_body_as_another_screen_draws_the_line', async () => {
-  updateShell({ version: '1.5.0' });
-  const { redraw } = draw(screenBeforeTheApp('Sign in'));
-  await restartLink();
+  const { redraw } = await drawnWithAnUpdate();
   expect(document.activeElement).toBe(document.body);
 
   redraw(screenBeforeTheApp('Verify your email'));
@@ -197,11 +173,7 @@ test('shell_016_where_no_restart_failed_focus_stays_on_the_page_s_body_as_anothe
 });
 
 test('shell_016_once_a_restart_failed_focus_that_is_on_another_control_stays_there', async () => {
-  const shell = updateShell({ version: '1.5.0' });
-  const fail = restartThatFails(shell);
-  draw(screenBeforeTheApp());
-  const link = await restartLink();
-  await userEvent.click(link);
+  const { link, fail } = await drawnRestarting();
   const other = screen.getByRole('button', { name: 'Continue' });
   other.focus();
 
