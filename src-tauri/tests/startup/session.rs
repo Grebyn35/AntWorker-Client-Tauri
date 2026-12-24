@@ -4,7 +4,7 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, REFRESH, ask_for_session, expired, read_failures, renewed, session, started,
+    CURRENT, ask_for_session, read_failures, refused_as_expired_once, renewed, session, started,
     started_with_a_session, unauthenticated,
 };
 
@@ -45,10 +45,8 @@ fn startup_008_a_read_that_ended_as_answered_is_a_session_that_ended() {
 #[test]
 fn startup_008_an_expired_token_is_refreshed_before_the_session_is_answered() {
     let started = started_with_a_session();
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
+    let again = Reply::json(200, &session());
+    refused_as_expired_once(&started, CURRENT, renewed("A1", "R1"), again);
 
     assert_eq!(
         ask_for_session(&started),

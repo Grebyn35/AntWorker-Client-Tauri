@@ -3,14 +3,13 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    SECRET, assert_cleared_line, command_while_the_log_waits, quiet, start, start_alone,
-    with_a_secret, with_newer,
+    SECRET, assert_cleared_line, command_while_the_log_waits, quiet, start_alone,
+    started_with_an_update_ready, with_a_secret,
 };
 
 #[test]
 fn shell_106_a_restart_opens_the_app_again_and_installs_no_update_that_is_ready() {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
 
     let answer = started.command("restart", json!({}));
 

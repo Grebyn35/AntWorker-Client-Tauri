@@ -13,7 +13,8 @@ use super::command::send_in;
 use super::lines::lines_so_far;
 use super::quiet::started;
 use super::requests::{
-    REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,
+    REFRESH, SIGN_IN, SIGN_OUT, answer, app, operation_of, plain, refused, session, session_with,
+    sign_in,
 };
 
 /// The name under which the store of secrets holds the session's tokens.
@@ -113,6 +114,15 @@ pub fn signed_in(started: &Started, access_token: &str, refresh_token: &str) {
         .expect("the sign-in succeeds");
 }
 
+/// An app that has signed in with the tokens `A1` and `R1`, and the messages of `name` that its
+/// shell sends from here on.
+pub fn signed_in_and_told(name: &str) -> (Started, Receiver<Value>) {
+    let started = started();
+    signed_in(&started, "A1", "R1");
+    let told = started.messages(name);
+    (started, told)
+}
+
 /// Signs in as [`signed_in`] does, where the API's answer gives `access_token` and
 /// `refresh_token`, and waits until the store of secrets holds them as the session's.
 pub fn signed_in_again(started: &Started, access_token: &str, refresh_token: &str) {
@@ -128,10 +138,12 @@ pub fn current() -> Value {
 /// Renews the session's tokens of `started` to `A1` and `R1`, by a read of the session that the
 /// API refuses with `request.access_token_expired`, and a refresh.
 pub fn renew(started: &Started) {
-    started
-        .api
-        .replies(CURRENT, vec![expired(), Reply::json(200, &session())]);
-    started.api.reply(REFRESH, renewed("A1", "R1"));
+    refused_as_expired_once(
+        started,
+        CURRENT,
+        renewed("A1", "R1"),
+        Reply::json(200, &session()),
+    );
     started.send(current()).expect("the session is read");
 }
 
@@ -139,6 +151,15 @@ pub fn renew(started: &Started) {
 pub fn signed_out(started: &Started) {
     started.api.reply(SIGN_OUT, Reply::empty(204));
     started.send(plain(SIGN_OUT)).expect("the person signs out");
+}
+
+/// Signs the person of `started` out, waits until the store of secrets holds no session's tokens,
+/// and signs in again, where the API's answer gives `access_token` and `refresh_token`: tokens that
+/// came after a time with none.
+pub fn signed_out_and_in(started: &Started, access_token: &str, refresh_token: &str) {
+    signed_out(started);
+    wait_until_kept(started, None);
+    signed_in(started, access_token, refresh_token);
 }
 
 /// A refusal of `request.access_token_expired`.
@@ -209,16 +230,29 @@ pub fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
     })
 }
 
+/// Has the stand-in API refuse the next request of `operation` as expired, after which `startup`
+/// refreshes the session's tokens (STARTUP-005), answer each refresh with `refresh`, and each
+/// request of `operation` after the first, as the first sent again (SHELL-045), with `again`.
+pub fn refused_as_expired_once(started: &Started, operation: &str, refresh: Reply, again: Reply) {
+    started.api.replies(operation, vec![expired(), again]);
+    started.api.reply(REFRESH, refresh);
+}
+
 /// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
 /// refreshes the session's tokens with the refresh that `refresh` answers (STARTUP-005), and gives
 /// the request's answer, or its failure. Where the refresh succeeds, the request is sent again,
 /// which the API answers 204.
 pub fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started.api.reply(REFRESH, refresh);
+    refused_as_expired_once(started, SIGN_OUT_OTHERS, refresh, Reply::empty(204));
     started.send(plain(SIGN_OUT_OTHERS))
+}
+
+/// Sends `request`, which the API refuses as expired, so that `startup` refreshes the session's
+/// tokens to `A2` and `R2` (STARTUP-005), and whose request sent again (SHELL-045) it answers with
+/// `again`. Gives the request's answer, or its failure.
+pub fn sent_again(started: &Started, request: Value, again: Reply) -> Result<Value, Value> {
+    refused_as_expired_once(started, &operation_of(&request), renewed("A2", "R2"), again);
+    started.send(request)
 }
 
 /// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`
@@ -228,10 +262,7 @@ pub fn refreshed_by(started: &Started, refresh: Reply) -> Result<Value, Value> {
 /// request sent again carried. The test has signed in before it. Gives the request's answer, or
 /// its failure.
 pub fn sent_again_after_a_sign_out(started: &Started, again: Reply) -> Result<Value, Value> {
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), again.held()]);
-    started.api.reply(REFRESH, renewed("A2", "R2"));
+    refused_as_expired_once(started, SIGN_OUT_OTHERS, renewed("A2", "R2"), again.held());
     let ending = send_aside(started, plain(SIGN_OUT_OTHERS));
     // The sign-in, the refused request, the refresh, and the request sent again, which is held.
     assert_eq!(started.api.wait_for_requests(4).len(), 4);
@@ -250,6 +281,21 @@ pub fn signed_out_others() -> Result<Value, Value> {
 pub fn send_aside(started: &Started, request: Value) -> JoinHandle<Result<Value, Value>> {
     let window = started.window();
     thread::spawn(move || send_in(&window, request))
+}
+
+/// Sends `request` from a thread of its own ([`send_aside`]), whose tries the stand-in API answers
+/// with `replies`, one each, in their order, and each after them with the last. Gives the thread
+/// once the stand-in has taken the first try, whose reply it may hold.
+pub fn send_until_taken(
+    started: &Started,
+    request: Value,
+    replies: Vec<Reply>,
+) -> JoinHandle<Result<Value, Value>> {
+    started.api.replies(&operation_of(&request), replies);
+    let taken = started.api.requests().len() + 1;
+    let ending = send_aside(started, request);
+    assert_eq!(started.api.wait_for_requests(taken).len(), taken);
+    ending
 }
 
 /// The failure of the kind `answered` that holds `code`, as the window gets it.

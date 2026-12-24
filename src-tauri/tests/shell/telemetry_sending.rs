@@ -17,7 +17,7 @@ use crate::support::telemetry::{
 };
 use crate::support::{
     CURRENT, Started, app, current, lines_so_far, log_so_far, nanos_at, refused, renew, send_line,
-    session, signed_in, signed_out,
+    session, signed_out, signed_out_and_in,
 };
 
 #[test]
@@ -152,6 +152,8 @@ fn shell_051_a_line_is_a_log_record_of_its_time_severity_event_half_and_values()
 #[test]
 fn shell_051_a_records_values_are_its_lines_each_cut_to_256_characters() {
     let started = sending();
+    // An answer that the copy doesn't document, whose problem gives another trace ID than its
+    // `Server-Timing` does (TEST-04): one of 257 characters, a character past the bound.
     let trace_id = "é".repeat(257);
     let problem = json!({ "trace_id": trace_id });
     started.api.reply(
@@ -437,8 +439,7 @@ fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_
 fn shell_050_lines_that_went_before_the_shell_last_began_to_hold_them_are_not_counted() {
     let started = sending();
     hold_lines(&started, 513);
-    signed_out(&started);
-    signed_in(&started, "A1", "R1");
+    signed_out_and_in(&started, "A1", "R1");
     // The shell holds again, asks for the second session's consent, and then waits to send.
     started.wait_for_lines("telemetry.consent", 2);
 

@@ -196,6 +196,23 @@ test('sign_in_017_the_next_verify_and_a_code_sent_take_the_mark_and_the_line_awa
   expect(codeBoxes(SENT_LINE).getAttribute('aria-invalid')).toBe('false');
 });
 
+test('sign_in_017_the_mark_and_the_line_stay_while_send_a_new_code_is_under_way_and_where_it_fails', async () => {
+  const { shell } = await verifyShown();
+  shell.replies(CONFIRM, refusal(422, 'auth.wrong_code'));
+  shell.replies(SEND, { kind: 'waits' });
+  await expectWrongCode(codeBoxes, WRONG);
+
+  await userEvent.click(sendButton());
+  expect(shell.requestsOf(SEND)).toHaveLength(1);
+  expect(screen.getByText(WRONG)).toBeDefined();
+  expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+  await act(async () => shell.answerWaiting(SEND, INTERNAL_ERROR));
+
+  expect(toastOf("Couldn't send the code")).toBeDefined();
+  expect(screen.getByText(WRONG)).toBeDefined();
+  expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+});
+
 test('sign_in_018_send_a_new_code_asks_for_one_and_says_where_it_went_with_a_toast_that_leaves_by_itself', async () => {
   const person = personWithClock();
   const { shell, root } = await verifyShown();

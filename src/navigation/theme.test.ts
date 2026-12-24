@@ -14,7 +14,7 @@ import {
   startTheWindow,
   startUpScreen,
 } from '../../tests/window/window';
-import { answerTheWindowFrame, chosenIn, menuTheme, windowFrameProps } from '../../tests/window/window_frame';
+import { chosenIn, menuTheme, windowFrameProps } from '../../tests/window/window_frame';
 import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 
 afterEach(removeStandInShell);
@@ -108,7 +108,6 @@ test(
     ] as const) {
       const shell = shellOfTheWindow(read());
       shell.answer('chosen', () => kept);
-      answerTheWindowFrame(shell);
       if (refused) {
         shell.refuse('plugin:shell|chosen');
       }

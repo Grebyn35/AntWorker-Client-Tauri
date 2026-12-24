@@ -2,7 +2,8 @@
 // refuses for a fresh proof, with that refusal and the request's answer, which this file gives from
 // `answers.ts`, where the shell's tests of the bridge's ask for a proof take them, the answers of the
 // proof that they give, a control that holds focus as the dialog opens, the dialog's fields, buttons
-// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
+// and lines, the dialog shown on a signed-in window, with or without the field of a code, its fade as
+// it closes, and the wait of a frame of the page, in which focus comes back as a dialog goes.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -149,4 +150,9 @@ export async function closedFading(close: () => Promise<unknown>): Promise<() =>
   await close();
   animations.mockRestore();
   return () => act(async () => fade.resolve());
+}
+
+/** Waits until the page has drawn a frame, in which React Aria gives focus back as a dialog goes. */
+export async function aFrameDrawn(): Promise<void> {
+  await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
 }

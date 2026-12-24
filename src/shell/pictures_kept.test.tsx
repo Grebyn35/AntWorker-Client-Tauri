@@ -2,11 +2,11 @@ import { waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import {
   type Drawn,
-  draw,
   heldBlobs,
   holdDecodes,
   isHeld,
   settled,
+  undraw,
   undrawAndRemoveStandInShell,
 } from '../../tests/window/draw';
 import {
@@ -20,9 +20,9 @@ import {
 } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
-  answersHeld,
   drawHeld,
   drawWithAnswersHeld,
+  expectNoPictureWhereTheAskFails,
   expectNoPictureWhereTheBytesDrawNoImage,
   LARGE_PICTURE_BOUND,
   LARGE_PICTURE_WAIT,
@@ -32,7 +32,6 @@ import {
   ShowsElsewhere,
   shownBy,
 } from '../../tests/window/shows_picture';
-import { HeldPictures } from './pictures';
 
 afterEach(removeStandInShell);
 
@@ -60,20 +59,6 @@ async function shownInTurn(numbers: readonly number[]): Promise<{
   redraw(<p>Nothing</p>);
   await settled();
   return { addresses, redraw };
-}
-
-/**
- * Draws, in the pictures that the window holds, the part `first`, which shows the picture of
- * {@link AVATAR_PATH}, whose ask `shell` fails with no answer, and fails unless the part shows none
- * once the failure came. Gives how the test draws another node there.
- */
-async function drawnWithItsReadFailed(shell: StandInShell): Promise<Drawn['redraw']> {
-  shell.answer('picture', () => Promise.reject({ kind: 'no_answer' }));
-  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-  await settled();
-  await settled();
-  expect(shownBy('first')).toBe('none');
-  return redraw;
 }
 
 /**
@@ -223,7 +208,7 @@ test(
 
 test('shell_089_a_picture_whose_read_failed_is_asked_for_again_once_a_part_shows_it_after_none_did', async () => {
   const shell = shellTakingLines();
-  const redraw = await drawnWithItsReadFailed(shell);
+  const redraw = await expectNoPictureWhereTheAskFails(shell, { kind: 'no_answer' });
 
   redraw(<p>Nothing</p>);
   await settled();
@@ -243,7 +228,7 @@ test('shell_089_a_picture_whose_bytes_drew_no_image_is_asked_for_again_once_a_pa
 
 test('shell_089_a_picture_whose_read_failed_is_kept_while_a_part_shows_it_so_a_part_drawn_beside_it_asks_for_none', async () => {
   const shell = shellTakingLines();
-  const redraw = await drawnWithItsReadFailed(shell);
+  const redraw = await expectNoPictureWhereTheAskFails(shell, { kind: 'no_answer' });
 
   redraw(
     <>
@@ -374,19 +359,16 @@ test(
 );
 
 test('shell_091_the_pictures_that_the_window_holds_go_with_what_holds_them', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = draw(
-    <HeldPictures>
+  const { answers } = await drawWithAnswersHeld(
+    <>
       <Shows name="first" path={AVATAR_PATH} />
       <Shows name="late" path={WORKSPACE_PICTURE_PATH} />
-    </HeldPictures>,
+    </>,
   );
-  await settled();
   answers.get(AVATAR_PATH).resolve(pictureBytes('Olivia'));
   const first = await pictureOf('first');
 
-  redraw(<p>Nothing</p>);
+  undraw();
   answers.get(WORKSPACE_PICTURE_PATH).resolve(pictureBytes('Acme'));
   await settled();
   await settled();
@@ -398,16 +380,16 @@ test('shell_091_the_pictures_that_the_window_holds_go_with_what_holds_them', asy
 test('shell_091_every_picture_that_the_window_holds_goes_with_its_address_as_what_holds_them_goes', async () => {
   const shell = shellTakingLines();
   picturesOfPaths(shell);
-  const { redraw } = draw(
-    <HeldPictures>
+  drawHeld(
+    <>
       <Shows name="first" path={AVATAR_PATH} />
       <Shows name="second" path={WORKSPACE_PICTURE_PATH} />
-    </HeldPictures>,
+    </>,
   );
   const addresses = [await pictureOf('first'), await pictureOf('second')];
   expect(addresses.map(isHeld)).toEqual([true, true]);
 
-  redraw(<p>Nothing</p>);
+  undraw();
   await settled();
 
   expect(addresses.map(isHeld)).toEqual([false, false]);
@@ -418,14 +400,10 @@ test('shell_091_bytes_whose_image_is_drawn_as_the_pictures_that_the_window_holds
   const shell = shellTakingLines();
   shell.answer('picture', () => pictureBytes('Olivia'));
   const letDecodesGo = holdDecodes();
-  const { redraw } = draw(
-    <HeldPictures>
-      <Shows name="first" path={AVATAR_PATH} />
-    </HeldPictures>,
-  );
+  drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   await waitFor(() => expect(heldBlobs()).toHaveLength(1));
 
-  redraw(<p>Nothing</p>);
+  undraw();
   letDecodesGo();
   await settled();
 

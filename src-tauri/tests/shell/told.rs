@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CREATE, REFRESH, RESET, answered, create, expired, joined, next_message, plain, refreshes,
-    refusal, refused, refused_undocumented, renewed, reset, send_aside, signed_in, signed_in_again,
-    started, workspace,
+    CREATE, RESET, answered, create, joined, next_message, plain, refreshes, refusal, refused,
+    refused_undocumented, reset, send_until_taken, sent_again, signed_in, signed_in_again,
+    signed_in_and_told, started, workspace,
 };
 
 /// The request of the proof of the email address, which documents `request.feature_disabled`
@@ -75,18 +75,12 @@ fn shell_055_a_feature_that_is_off_ends_the_request_as_answered_also_where_it_ca
 
 #[test]
 fn shell_055_a_try_that_carried_another_access_token_than_the_one_kept_ends_as_answered() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    let owed = started.messages("step_owed");
-    started.api.replies(
-        CREATE,
-        vec![
-            refused(403, "request.email_unverified").held(),
-            Reply::json(201, &workspace("Acme")),
-        ],
-    );
-    let ending = send_aside(&started, create("Acme"));
-    assert_eq!(started.api.wait_for_requests(2).len(), 2);
+    let (started, owed) = signed_in_and_told("step_owed");
+    let replies = vec![
+        refused(403, "request.email_unverified").held(),
+        Reply::json(201, &workspace("Acme")),
+    ];
+    let ending = send_until_taken(&started, create("Acme"), replies);
 
     signed_in_again(&started, "A2", "R2");
     started.api.release();
@@ -104,15 +98,11 @@ fn shell_055_a_try_that_carried_another_access_token_than_the_one_kept_ends_as_a
 fn shell_055_a_try_that_carried_none_while_a_token_is_kept_ends_as_answered() {
     let started = started();
     let off = started.messages("feature_disabled");
-    started.api.replies(
-        VERIFICATION,
-        vec![
-            refused(503, "request.feature_disabled").held(),
-            refused(500, "request.internal_error"),
-        ],
-    );
-    let ending = send_aside(&started, plain(VERIFICATION));
-    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+    let replies = vec![
+        refused(503, "request.feature_disabled").held(),
+        refused(500, "request.internal_error"),
+    ];
+    let ending = send_until_taken(&started, plain(VERIFICATION), replies);
 
     signed_in_again(&started, "A1", "R1");
     started.api.release();
@@ -128,9 +118,7 @@ fn shell_055_a_try_that_carried_none_while_a_token_is_kept_ends_as_answered() {
 
 #[test]
 fn shell_055_a_code_that_the_copy_doesnt_document_for_the_operation_ends_as_the_refusal() {
-    let started = started();
-    signed_in(&started, "A1", "R1");
-    let told = started.messages("feature_disabled");
+    let (started, told) = signed_in_and_told("feature_disabled");
     started.api.reply(
         CREATE,
         refused_undocumented(503, "request.feature_disabled"),
@@ -146,16 +134,10 @@ fn shell_055_a_code_that_the_copy_doesnt_document_for_the_operation_ends_as_the_
 fn shell_055_the_request_sent_again_after_a_refresh_tells_startup_and_ends_as_answered_where_it_is_refused_so()
  {
     for case in cases() {
-        let started = started();
-        signed_in(&started, "A1", "R1");
-        let messages = started.messages(case.message);
-        started.api.replies(
-            case.operation,
-            vec![expired(), refused(case.status, case.code)],
-        );
-        started.api.reply(REFRESH, renewed("A2", "R2"));
+        let (started, messages) = signed_in_and_told(case.message);
+        let again = refused(case.status, case.code);
 
-        let ended = started.send(case.request);
+        let ended = sent_again(&started, case.request, again);
 
         assert_eq!(ended, answered(case.code), "{}", case.code);
         assert_eq!(refreshes(&started).len(), 1, "{}", case.code);
@@ -167,9 +149,7 @@ fn shell_055_the_request_sent_again_after_a_refresh_tells_startup_and_ends_as_an
 fn shell_055_a_refusal_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
  {
     for case in cases() {
-        let started = started();
-        signed_in(&started, "A1", "R1");
-        let messages = started.messages(case.message);
+        let (started, messages) = signed_in_and_told(case.message);
         started
             .api
             .reply(case.operation, refused_undocumented(case.other, case.code));
@@ -190,16 +170,10 @@ fn shell_055_a_refusal_with_a_status_that_the_copy_doesnt_document_for_its_code_
 fn shell_055_a_refusal_of_the_request_sent_again_with_a_status_that_the_copy_doesnt_document_for_its_code_ends_as_the_refusal()
  {
     for case in cases() {
-        let started = started();
-        signed_in(&started, "A1", "R1");
-        let messages = started.messages(case.message);
-        started.api.replies(
-            case.operation,
-            vec![expired(), refused_undocumented(case.other, case.code)],
-        );
-        started.api.reply(REFRESH, renewed("A2", "R2"));
+        let (started, messages) = signed_in_and_told(case.message);
+        let again = refused_undocumented(case.other, case.code);
 
-        let ended = started.send(case.request);
+        let ended = sent_again(&started, case.request, again);
 
         assert_eq!(
             ended,

@@ -22,6 +22,7 @@ import {
   THIRD,
 } from '../../tests/window/list';
 import { dialogOver, expectWaiting, moveClock, personWithClock, pressByKey } from '../../tests/window/page';
+import { aFrameDrawn } from '../../tests/window/proof';
 import { REFUSED } from '../../tests/window/shell';
 import {
   ACME,
@@ -38,11 +39,6 @@ afterEach(() => {
   settleNames();
   undrawAndRemoveStandInShell();
 });
-
-/** Waits until the page has drawn a frame, in which React Aria gives focus back as a dialog goes. */
-async function aFrameDrawn(): Promise<void> {
-  await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
-}
 
 /** The words of the element that holds focus. */
 function focused(): string | null | undefined {

@@ -4,7 +4,14 @@ import { act, type ReactElement, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { dateParts, startDate } from '../../tests/window/locale';
-import { codeBoxesNamed, expectAccessible, expectWaiting, pressByKey } from '../../tests/window/page';
+import {
+  codeBoxesNamed,
+  expectAccessible,
+  expectWaiting,
+  moveClock,
+  personWithClock,
+  pressByKey,
+} from '../../tests/window/page';
 import { codeBoxesOf } from '../../tests/window/typing';
 import {
   Button,
@@ -272,10 +279,13 @@ function codeState(): { code: string; shown: (string | null)[]; on: number[] } {
 /**
  * Presses `keys` in the code boxes, and sends the page the event `selectionchange`, which the boxes
  * follow: a webview sends it as the caret of a field moves, and the page of a window test doesn't
- * (TEST-03).
+ * (TEST-03). `person` presses them, where it is given.
  */
-async function pressInBoxes(keys: string): Promise<void> {
-  await userEvent.keyboard(keys);
+async function pressInBoxes(
+  keys: string,
+  person: { readonly keyboard: (keys: string) => Promise<unknown> } = userEvent,
+): Promise<void> {
+  await person.keyboard(keys);
   act(() => {
     document.dispatchEvent(new Event('selectionchange'));
   });
@@ -312,7 +322,7 @@ test('components_011_a_pasted_code_fills_all_six_boxes_at_once', async () => {
   expect(codeState()).toMatchObject({ code: '421337', shown: ['4', '2', '1', '3', '3', '7'] });
 });
 
-test('components_011_backspace_clears_a_box_and_steps_back', async () => {
+test('components_011_backspace_in_an_empty_box_clears_the_box_before_it_and_moves_to_it', async () => {
   draw(codeBoxes());
   await userEvent.tab();
   await pressInBoxes('421');
@@ -320,6 +330,45 @@ test('components_011_backspace_clears_a_box_and_steps_back', async () => {
   await pressInBoxes('{Backspace}');
 
   expect(codeState()).toEqual({ code: '42', shown: ['4', '2', '', '', '', ''], on: [2] });
+});
+
+test('components_011_backspace_in_a_box_that_holds_the_last_character_clears_it_and_stays_on_it', async () => {
+  for (const [typed, code, shown, on] of [
+    ['421337', '42133', ['4', '2', '1', '3', '3', ''], 5],
+    ['421{ArrowLeft}', '42', ['4', '2', '', '', '', ''], 2],
+  ] as const) {
+    draw(codeBoxes());
+    await userEvent.tab();
+    await pressInBoxes(typed);
+    expect(codeState().on).toEqual([on]);
+
+    await pressInBoxes('{Backspace}');
+
+    expect(codeState()).toEqual({ code, shown, on: [on] });
+  }
+});
+
+test('components_011_backspace_in_a_box_with_characters_after_it_moves_them_one_box_back_and_moves_to_the_box_before_or_stays_on_the_first', async () => {
+  // For 50 milliseconds after the code changes, input-otp's timers read where the caret is: one that
+  // came between an arrow and its `selectionchange` would leave the keys on their box, so the test
+  // moves the clock past them.
+  const person = personWithClock();
+  draw(codeBoxes());
+  await person.tab();
+  await pressInBoxes('421337', person);
+  moveClock(50);
+  await pressInBoxes('{ArrowLeft}', person);
+  await pressInBoxes('{ArrowLeft}', person);
+  expect(codeState().on).toEqual([3]);
+
+  await pressInBoxes('{Backspace}', person);
+  expect(codeState()).toEqual({ code: '42137', shown: ['4', '2', '1', '3', '7', ''], on: [2] });
+  await pressInBoxes('{Backspace}', person);
+  await pressInBoxes('{Backspace}', person);
+  expect(codeState()).toEqual({ code: '437', shown: ['4', '3', '7', '', '', ''], on: [0] });
+
+  await pressInBoxes('{Backspace}', person);
+  expect(codeState()).toEqual({ code: '37', shown: ['3', '7', '', '', '', ''], on: [0] });
 });
 
 /** The field of an email address, which waits where `waiting`. */

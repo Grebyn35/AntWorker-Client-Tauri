@@ -203,9 +203,8 @@ function HeldTooltip({ hold }: { readonly hold: (tooltip: TooltipTriggerState | 
  * Opens a tooltip of its own, outside the page, which ends each wait of React Aria's to show a
  * tooltip or to forget one, and gives what closes it, runs the timers that wait on the clock that
  * the test's end moves, by which React Aria forgets it, and takes it away. React Aria's module holds
- * whether a tooltip showed lately, while the next shows at once: from the opening of one until some
- * time after one closed, and so for good where a tooltip went with its page, or where the clock that
- * counted that time stopped.
+ * whether a tooltip showed lately, while the next shows at once (COMPONENTS-017), and so for good
+ * where a tooltip went with its page, or where the clock that counted that time stopped.
  */
 function openTooltip(): () => void {
   const root = createRoot(document.createElement('div'));

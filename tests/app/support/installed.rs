@@ -280,24 +280,17 @@ impl Drop for Installed {
 /// Ends every process that runs the program at `program`, also one that the app started when
 /// it opened itself again.
 pub fn end_all(program: &Path) {
-    // A program that no process runs needs no end, so what the system's tool answers is left.
-    if cfg!(windows) {
-        let script = format!(
-            "Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq '{}' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}",
-            program.display()
-        );
-        drop(
-            Command::new("powershell")
-                .args(["-NoProfile", "-Command", &script])
-                .status(),
-        );
-    } else {
+    #[cfg(windows)]
+    crate::processes::end_processes_of(program);
+    #[cfg(not(windows))]
+    {
         // On Linux the program that runs is inside the mounted `.AppImage`, under its own name.
         let pattern = if cfg!(target_os = "linux") {
             "/usr/bin/client".to_owned()
         } else {
             program.display().to_string()
         };
+        // A program that no process runs needs no end, so what the system's tool answers is left.
         drop(
             Command::new("pkill")
                 .args(["-KILL", "-f", &pattern])

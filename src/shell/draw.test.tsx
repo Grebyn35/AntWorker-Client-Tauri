@@ -2,7 +2,15 @@ import { screen } from '@testing-library/dom';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { draw, endTheTest } from '../../tests/window/draw';
-import { moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  moveClock,
+  personWithClock,
+  pointerWithClock,
+  tabTo,
+  toastOf,
+  tooltip,
+} from '../../tests/window/page';
+import { workspaceSidebar } from '../../tests/window/sidebar';
 import { Toast, toast } from '../components';
 
 /** The title of a toast that leaves by itself after 4 seconds. */
@@ -28,4 +36,18 @@ test('test_05_a_toast_leaves_by_itself_once_the_end_of_a_test_took_away_the_regi
   moveClock(1_000);
 
   expect(screen.queryByText(DONE)).toBeNull();
+});
+
+test('test_05_a_tooltip_waits_to_show_once_the_end_of_a_test_took_away_the_page_of_one_that_showed', async () => {
+  const collapse = () => screen.getByRole('button', { name: 'Collapse sidebar' });
+  draw(workspaceSidebar());
+  await tabTo(collapse());
+  expect(tooltip()).toBe('Collapse sidebar');
+
+  await endTheTest();
+  const { root } = draw(workspaceSidebar());
+  const person = await pointerWithClock(root);
+  await person.hover(collapse());
+
+  expect(tooltip()).toBeNull();
 });

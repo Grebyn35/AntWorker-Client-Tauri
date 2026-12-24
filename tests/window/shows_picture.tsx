@@ -2,8 +2,8 @@
 // picture, one or numbered ones, drawn in the pictures that the window holds, also on a stand-in
 // whose answers wait, how a test settles those, reads what each part shows, and waits until one
 // shows a picture, the bounds of a test that draws a picture of 8 mebibytes (MiB) or more, and of
-// its waits, and how a test reads that a part whose picture's bytes draw no image shows none, and
-// that the log says so.
+// its waits, how a test reads that a part whose picture's bytes draw no image shows none, and that
+// the log says so, and how it reads that a part whose picture's ask fails shows none.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
@@ -148,6 +148,25 @@ export async function expectNoPictureWhereTheBytesDrawNoImage(shell: StandInShel
       line: { level: 'warn', event: 'picture.undrawn', values: {} },
     }),
   );
+  expect(shownBy('first')).toBe('none');
+  return redraw;
+}
+
+/**
+ * Draws, in the pictures that the window holds, the part `first`, which shows the picture of
+ * {@link AVATAR_PATH}, whose ask `shell` fails with `failure`, and fails unless the window asked for
+ * the picture once, and the part shows none once the failure came. Gives how the test draws another
+ * node there.
+ */
+export async function expectNoPictureWhereTheAskFails(
+  shell: StandInShell,
+  failure: unknown,
+): Promise<Drawn['redraw']> {
+  shell.answer('picture', () => Promise.reject(failure));
+  const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
+  await settled();
+  await settled();
+  expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
   expect(shownBy('first')).toBe('none');
   return redraw;
 }

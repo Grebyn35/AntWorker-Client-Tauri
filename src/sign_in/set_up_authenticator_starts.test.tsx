@@ -21,7 +21,15 @@ import {
   pressByKey,
   toastOf,
 } from '../../tests/window/page';
-import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
+import {
+  aFrameDrawn,
+  cancelButton,
+  closedFading,
+  dialogShown,
+  PROOF,
+  PROVE,
+  proveWith,
+} from '../../tests/window/proof';
 import type { StandInShell } from '../../tests/window/shell';
 import {
   expectBarsInPlace,
@@ -251,6 +259,35 @@ test('sign_in_043_a_start_refused_for_a_fresh_proof_again_once_the_proof_passed_
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
 });
 
+/**
+ * Gives up, by `Cancel` of Confirm it's you, the start that asks for a proof, and fails unless
+ * the line of a start that was given up shows, with `Start again`, which has focus while the dialog
+ * still fades out, and still once the dialog has gone and the page has drawn the frame after it.
+ */
+async function expectStartAgainToHoldFocusAsTheDialogFades(): Promise<void> {
+  await dialogShown();
+  const endTheFade = await closedFading(async () => {
+    await userEvent.click(cancelButton());
+    await screen.findByText(GAVE_UP);
+  });
+  const startAgain = startAgainButton();
+  expect(screen.getByRole('dialog')).toBeDefined();
+  expect(document.activeElement).toBe(startAgain);
+
+  await endTheFade();
+  await aFrameDrawn();
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(startAgainButton()).toBe(startAgain);
+  expect(document.activeElement).toBe(startAgain);
+}
+
+test('sign_in_044_start_again_takes_focus_while_the_dialog_still_fades_out_and_keeps_it_once_it_has_gone', async () => {
+  await setupShown([PROOF]);
+
+  await expectStartAgainToHoldFocusAsTheDialogFades();
+});
+
 test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {
   const { root } = await setupShown([PROOF, setupStarted]);
 
@@ -276,15 +313,11 @@ test('sign_in_042_start_again_after_a_start_given_up_in_confirm_it_s_you_sends_t
   expect(shell.requestsOf(START_SETUP)).toHaveLength(2);
 });
 
-test('sign_in_044_a_start_of_the_note_s_try_again_given_up_shows_the_line_and_start_again', async () => {
+test('sign_in_044_a_start_of_the_note_s_try_again_given_up_shows_the_line_and_start_again_which_takes_focus_and_keeps_it', async () => {
   await setupShown([INTERNAL_ERROR, PROOF]);
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
-  await dialogShown();
-  await userEvent.click(cancelButton());
-
-  expect(await screen.findByText(GAVE_UP)).toBeDefined();
-  expect(startAgainButton()).toBeDefined();
+  await expectStartAgainToHoldFocusAsTheDialogFades();
 });
 
 test('sign_in_022_sign_out_of_set_up_authenticator_ends_the_session_and_sign_in_shows_with_no_line', async () => {

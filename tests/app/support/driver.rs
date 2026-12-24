@@ -346,6 +346,15 @@ impl Driver {
         ))
     }
 
+    /// Sends the shell `command`, which takes no input and ends the app, from the window's page, as
+    /// the window's code would, and waits for no answer of the shell's. The app may end before the
+    /// driver has the script's end, so what the driver answers says nothing, and is left.
+    pub fn send_command_to_the_end(&self, command: &str) {
+        let script = format!("window.__TAURI_INTERNALS__.invoke('{command}', {{}});");
+        let body = json!({ "script": script, "args": [] });
+        drop(self.send("POST", "/execute/sync", Some(&body)));
+    }
+
     /// Sends the driver `presses`, each a key of the WebDriver protocol that goes down or up.
     fn send_presses(&self, presses: &[Value]) {
         self.send(

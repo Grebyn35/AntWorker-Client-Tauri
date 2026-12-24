@@ -23,7 +23,8 @@ pub mod telemetry;
 
 pub use app::{
     NEWER_VERSION, PACKAGE, Start, Started, build_with_updater, joined, joined_panicked,
-    next_message, release, send_line, start, start_alone, wait_for, with_newer,
+    next_message, release, send_line, start, start_alone, started_with_an_update_ready, wait_for,
+    with_newer,
 };
 pub use command::command_in;
 pub use device::{
@@ -37,6 +38,7 @@ pub use device_store::{
 };
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
+    send_two_lines, the_file_alone_took_the_two_lines,
 };
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
@@ -48,18 +50,19 @@ pub use quiet::{
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
     REMOVE, REMOVE_AVATAR, RESET, SIGN_IN, SIGN_OUT, USER, WORKSPACE, answer, app, change_role,
-    create, empty_page, invite, keys, member, members, overloaded, page, plain, provider_sign_in,
-    read_failures, refresh, refusal, refused, refused_undocumented, register, remove, reset,
-    sent_refused, session, session_with, sign_in, sign_in_body, workspace,
+    create, empty_page, invite, keys, member, members, operation_of, overloaded, page, plain,
+    provider_sign_in, rate_limited, read_failures, refresh, refusal, refused, refused_undocumented,
+    register, remove, reset, sent_refused, session, session_with, sign_in, sign_in_body, workspace,
 };
 pub use session::{
     CURRENT, DEVICE_TOKENS, OTHERS_PATH, REFRESH_PATH, REFRESH_WAIT, SESSION, SIGN_OUT_OTHERS,
     STREAM_FIRST_FRAME_WAIT, answered, ask_for_session, authorization,
     authorization_of_a_users_request, current, current_for, expired, expiring_in, kept,
-    kept_with_no_end, refreshed_by, refreshes, renew, renewed, send_aside, sent,
-    sent_again_after_a_sign_out, session_read_from_the_store, signed_in, signed_in_again,
-    signed_in_with, signed_out, signed_out_others, started_with_a_session, the_session_ended,
-    timed, unauthenticated, wait_for_refreshes, wait_until_kept,
+    kept_with_no_end, refreshed_by, refreshes, refused_as_expired_once, renew, renewed, send_aside,
+    send_until_taken, sent, sent_again, sent_again_after_a_sign_out, session_read_from_the_store,
+    signed_in, signed_in_again, signed_in_and_told, signed_in_with, signed_out, signed_out_and_in,
+    signed_out_others, started_with_a_session, the_session_ended, timed, unauthenticated,
+    wait_for_refreshes, wait_until_kept,
 };
 pub use stream::{
     FIRST, OPEN, SECOND, ended, opened, opened_again_after_a_second, opened_and_ended,

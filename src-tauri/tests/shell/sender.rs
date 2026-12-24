@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use test_support::{Reply, problem_body};
 
 use crate::support::{
-    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER,
-    WORKSPACE, answer, change_role, joined, member, members, page, plain, refusal, refused, remove,
-    reset, send_aside, session, session_with, sign_in, started, started_with_no_api,
+    CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, Started, USER,
+    WORKSPACE, answer, change_role, joined, member, members, page, plain, rate_limited, refusal,
+    refused, remove, reset, send_until_taken, session, session_with, sign_in, started,
+    started_with_no_api,
 };
 
 #[test]
@@ -160,11 +161,7 @@ fn shell_022_a_problem_whose_retry_after_is_no_number_of_seconds_which_the_copy_
     let mut answers = Vec::new();
 
     for waits in [&["30"][..], &["soon"], &["30", "30"]] {
-        let mut reply = refused(429, "request.rate_limited");
-        for wait in waits {
-            reply = reply.header("Retry-After", wait);
-        }
-        started.api.reply(CHANGE_ROLE, reply);
+        started.api.reply(CHANGE_ROLE, rate_limited(waits));
         answers.push(started.send(change_role("admin")));
     }
 
@@ -307,20 +304,29 @@ fn shell_024_where_the_connection_ends_before_the_answer_the_request_has_no_answ
     assert_eq!(started.api.requests().len(), 1);
 }
 
-#[test]
-fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_further_try() {
+/// Sends a request of [`MEMBERS`] of an app that has just started, whose tries the stand-in answers
+/// with `reply`, which doesn't end, and passes the shell's one wait. Gives the app, and the
+/// request's answer, or its failure.
+///
+/// # Panics
+///
+/// Panics where the shell's wait is not of 30 seconds, and where the request ends before that wait.
+fn sent_through_30_seconds(reply: Reply) -> (Started, Result<Value, Value>) {
     let started = started();
-    started.api.reply(MEMBERS, Reply::silent());
-
-    let sent = send_aside(&started, members());
+    let sent = send_until_taken(&started, members(), vec![reply]);
     assert_eq!(
         started.device.wait_until_shell_waits(),
         Duration::from_secs(30)
     );
-    assert_eq!(started.api.wait_for_requests(1).len(), 1);
     assert!(!sent.is_finished());
     started.device.pass_the_wait();
     let answered = joined("the request ends", sent);
+    (started, answered)
+}
+
+#[test]
+fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_further_try() {
+    let (started, answered) = sent_through_30_seconds(Reply::silent());
 
     assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
     assert_eq!(started.api.requests().len(), 1);
@@ -328,20 +334,9 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
 
 #[test]
 fn shell_024_a_body_that_hasnt_ended_30_seconds_after_the_first_try_began_is_no_answer() {
-    let started = started();
-    started
-        .api
-        .reply(MEMBERS, Reply::json(200, &page()).stalled_in_body());
+    let stalled = Reply::json(200, &page()).stalled_in_body();
 
-    let sent = send_aside(&started, members());
-    assert_eq!(
-        started.device.wait_until_shell_waits(),
-        Duration::from_secs(30)
-    );
-    assert_eq!(started.api.wait_for_requests(1).len(), 1);
-    assert!(!sent.is_finished());
-    started.device.pass_the_wait();
-    let answered = joined("the request ends", sent);
+    let (started, answered) = sent_through_30_seconds(stalled);
 
     assert_eq!(answered, Err(json!({ "kind": "no_answer" })));
     assert_eq!(started.api.requests().len(), 1);

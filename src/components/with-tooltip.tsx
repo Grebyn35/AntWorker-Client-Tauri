@@ -6,9 +6,8 @@ import type { ComponentProps } from 'react';
 import { Focusable } from 'react-aria-components';
 
 /**
- * `control` with HeroUI's tooltip of `words` at its `placement`, which shows at once when keyboard
- * focus reaches it, and after a moment under the pointer, or with none, where `words` is
- * `undefined`. The control keeps its own `tabIndex`.
+ * `control` with HeroUI's tooltip of `words` at its `placement`, which shows as COMPONENTS-017
+ * says, or with none, where `words` is `undefined`. The control keeps its own `tabIndex`.
  */
 export function WithTooltip({
   words,

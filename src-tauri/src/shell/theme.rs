@@ -1,7 +1,8 @@
 //! The theme of the window itself, which the shell gives it before it shows: the one that the
 //! person chose on this device, or the system's. The webview gives it to the page as the media
 //! query `prefers-color-scheme`, so the page shows it from its first frame, and the window's
-//! background has the page's color of it before the page has drawn anything (ADR-0065).
+//! background has the page's color of it before the page has drawn anything (ADR-0065), but on the
+//! desktops where the webview reads another setting of the system's than Tauri (SHELL-107).
 
 use std::sync::Arc;
 

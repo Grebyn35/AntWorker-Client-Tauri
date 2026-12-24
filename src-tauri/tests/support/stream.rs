@@ -11,9 +11,7 @@ use serde_json::{Value, json};
 pub use test_support::OPEN;
 use test_support::{Events, Reply};
 
-use super::{
-    Started, seconds, signed_in, signed_out, started, started_with_a_session, wait_until_kept,
-};
+use super::{Started, seconds, signed_in, signed_out_and_in, started, started_with_a_session};
 
 /// The ID of a frame.
 pub const FIRST: &str = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
@@ -63,9 +61,7 @@ pub fn signed_out_and_in_during_an_open(second: Reply) -> Started {
         (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
     );
 
-    signed_out(&started);
-    wait_until_kept(&started, None);
-    signed_in(&started, "A2", "R2");
+    signed_out_and_in(&started, "A2", "R2");
     started
 }
 

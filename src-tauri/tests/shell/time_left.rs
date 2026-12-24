@@ -7,7 +7,7 @@ use test_support::Reply;
 
 use crate::support::{
     CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, Started, answer, authorization_of_a_users_request,
-    current_for, expiring_in, joined, plain, refreshes, renewed, seconds, send_aside,
+    current_for, expiring_in, joined, plain, refreshes, renewed, seconds, send_until_taken,
     session_read_from_the_store, session_with, sign_in, signed_in_with, started,
     started_with_a_session, timed, wait_for_refreshes,
 };
@@ -26,6 +26,15 @@ fn assert_only_a_read_after_it_gives_time_left(started: &Started, answer: &str) 
     assert_eq!(started.device.waits_begun(seconds(12)), 0, "{answer}");
 }
 
+/// An app that has signed in with the tokens `A1` and `R1`, which have 16 seconds left at the
+/// stand-in API's `Date` ([`timed`]), by an answer whose `Date` is `date` in its place.
+fn signed_in_at(date: &str) -> Started {
+    let started = started();
+    let answer = timed(201, "A1", "R1", 16).without("Date");
+    signed_in_with(&started, answer.header("Date", date));
+    started
+}
+
 #[test]
 fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_in_each_form() {
     let dates = [
@@ -34,9 +43,7 @@ fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_
         "Fri Dec 11 10:00:00 2026",
     ];
     for date in dates {
-        let started = started();
-        let answer = timed(201, "A1", "R1", 16).without("Date");
-        signed_in_with(&started, answer.header("Date", date));
+        let started = signed_in_at(date);
         // Three quarters of the 16 seconds.
         started.device.wait_until_shell_waits_for(seconds(12));
     }
@@ -44,13 +51,7 @@ fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_
 
 #[test]
 fn shell_053_a_date_of_1970_reads() {
-    let started = started();
-    let answer = timed(201, "A1", "R1", 16).without("Date");
-
-    signed_in_with(
-        &started,
-        answer.header("Date", "Thu, 01 Jan 1970 00:00:00 GMT"),
-    );
+    let started = signed_in_at("Thu, 01 Jan 1970 00:00:00 GMT");
 
     // Far more time is left than the loop's longest wait.
     started.device.wait_until_shell_waits_for(REFRESH_WAIT);
@@ -58,13 +59,8 @@ fn shell_053_a_date_of_1970_reads() {
 
 #[test]
 fn shell_053_the_time_left_is_counted_from_the_answers_date() {
-    let started = started();
     // 12 of the 16 seconds are left at the answer's `Date`.
-    let answer = timed(201, "A1", "R1", 16).without("Date");
-    signed_in_with(
-        &started,
-        answer.header("Date", "Fri, 11 Dec 2026 10:00:04 GMT"),
-    );
+    let started = signed_in_at("Fri, 11 Dec 2026 10:00:04 GMT");
 
     started.device.wait_until_shell_waits_for(seconds(9));
 }
@@ -110,9 +106,7 @@ fn shell_053_a_read_of_the_current_session_without_a_date_leaves_the_time_left_a
 #[test]
 fn shell_053_a_read_of_the_current_session_for_tokens_kept_no_more_gives_no_time_left() {
     let started = started_with_a_session();
-    started.api.reply(CURRENT, current_for(16).held());
-    let read = send_aside(&started, plain(CURRENT));
-    assert_eq!(started.api.wait_for_requests(1).len(), 1);
+    let read = send_until_taken(&started, plain(CURRENT), vec![current_for(16).held()]);
     // A sign-in whose answer gives no time left replaces the tokens while the read is on its way.
     signed_in_with(&started, timed(201, "A1", "R1", 900).without("Date"));
     started.api.release();

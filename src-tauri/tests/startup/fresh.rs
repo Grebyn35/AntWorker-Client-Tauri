@@ -6,9 +6,9 @@ use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
-    expired, joined, kept, kept_with_no_end, plain, refreshes, refused, seconds, send_aside, sent,
-    session_read_from_the_store, signed_in_with, signed_out_others, started, the_session_ended,
-    timed, wait_for, wait_for_refreshes, wait_until_kept,
+    joined, kept, kept_with_no_end, plain, refreshes, refused, refused_as_expired_once, seconds,
+    send_aside, sent, session_read_from_the_store, signed_in_with, signed_out_others, started,
+    the_session_ended, timed, wait_for, wait_for_refreshes, wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
@@ -52,10 +52,7 @@ fn refreshed_to_tokens_for(seconds: u64) -> Started {
 /// seconds (STARTUP-011).
 fn refreshing_beside_a_refused_request(refresh: Reply) -> Started {
     let started = started();
-    started
-        .api
-        .replies(SIGN_OUT_OTHERS, vec![expired(), Reply::empty(204)]);
-    started.api.reply(REFRESH, refresh.held());
+    refused_as_expired_once(&started, SIGN_OUT_OTHERS, refresh.held(), Reply::empty(204));
     signed_in_with(&started, timed(201, "A1", "R1", 16));
     started.device.wait_until_shell_waits_for(seconds(12));
     started

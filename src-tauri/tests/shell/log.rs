@@ -5,8 +5,9 @@ use serde_json::Value;
 #[cfg(unix)]
 use crate::support::mode;
 use crate::support::{
-    DIRECTORY_NOT_REMOVED, Start, events_printed, joined_panicked, quiet, send_line, start,
-    start_alone, started, started_alone_with, started_with, wait_for_start,
+    DIRECTORY_NOT_REMOVED, Start, events_printed, joined_panicked, quiet, send_line,
+    send_two_lines, start, start_alone, started, started_alone_with, started_with,
+    the_file_alone_took_the_two_lines, wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -161,16 +162,9 @@ fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_fi
     // would show.
     started.device.fail_next_print();
 
-    send_line(&started, "window.first");
-    send_line(&started, "window.second");
+    send_two_lines(&started);
 
-    started.wait_for_line("window.second");
-    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
-    assert_eq!(
-        events_printed(&started, 2),
-        ["app.started", "update.off"],
-        "no line came to the standard output once a write to it failed"
-    );
+    the_file_alone_took_the_two_lines(&started);
 }
 
 #[test]

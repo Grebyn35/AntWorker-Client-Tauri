@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    DEVICE_TOKENS, PROVIDER, SIGN_IN, SecretCall, Started, USER, app, provider_sign_in, register,
-    session_with, sign_in, started, wait_for,
+    DEVICE_TOKENS, PROVIDER, SIGN_IN, SecretCall, Started, USER, app, operation_of,
+    provider_sign_in, register, session_with, sign_in, started, wait_for,
 };
 
 const SECOND_FACTOR: &str = "POST /v1/sessions/second-factor";
@@ -31,12 +31,8 @@ fn session_of(user_id: &str, device_token: &str) -> Value {
 /// Sends `request`, a sign-in, where the API answers it with a session of the account `user_id`
 /// with `device_token`.
 fn signed_in(started: &Started, request: Value, user_id: &str, device_token: &str) {
-    let operation = request["operation"]
-        .as_str()
-        .expect("a request names its operation")
-        .to_owned();
-    let answer = session_of(user_id, device_token);
-    started.api.reply(&operation, Reply::json(201, &answer));
+    let answer = Reply::json(201, &session_of(user_id, device_token));
+    started.api.reply(&operation_of(&request), answer);
     started.send(request).expect("the sign-in succeeds");
 }
 
@@ -322,13 +318,25 @@ fn shell_041_a_providers_sign_in_carries_each_token_the_newest_first_and_none_wh
     assert_eq!(last_body(&started)["device_tokens"], json!(["G1", "D1"]));
 }
 
+/// `count` entries of the store's device tokens, `T1` and on, each of an account of its own and
+/// beside no hash.
+fn entries(count: usize) -> Vec<Value> {
+    (1..=count)
+        .map(|n| entry(&user(n), None, &format!("T{n}")))
+        .collect()
+}
+
+/// An app that has started, whose store of secrets holds 20 device tokens, and their [`entries`].
+fn started_with_20() -> (Started, Vec<Value>) {
+    let started = started();
+    let kept = entries(20);
+    held(&started, &json!(kept));
+    (started, kept)
+}
+
 #[test]
 fn shell_042_the_store_keeps_20_device_tokens_the_newest() {
-    let started = started();
-    let kept: Vec<Value> = (1..=20)
-        .map(|n| entry(&user(n), None, &format!("T{n}")))
-        .collect();
-    held(&started, &json!(kept));
+    let (started, kept) = started_with_20();
 
     signed_in(&started, provider_sign_in(), USER, "D1");
 
@@ -379,11 +387,7 @@ fn shell_043_the_first_request_carries_the_device_tokens_that_the_store_held() {
 
 #[test]
 fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_held() {
-    let started = started();
-    let kept: Vec<Value> = (1..=20)
-        .map(|n| entry(&user(n), None, &format!("T{n}")))
-        .collect();
-    held(&started, &json!(kept));
+    let (started, _) = started_with_20();
     started
         .api
         .reply(PROVIDER, Reply::json(201, &session_with(&json!({}))));
@@ -399,9 +403,7 @@ fn shell_043_the_first_request_carries_each_of_20_device_tokens_that_the_store_h
 #[test]
 fn shell_043_what_the_store_held_in_another_form_is_no_device_tokens() {
     let one = entry(USER, Some(ADA_HASH), "D1").to_string();
-    let many: Vec<Value> = (1..=21)
-        .map(|n| entry(&user(n), None, &format!("T{n}")))
-        .collect();
+    let many = entries(21);
     let long = filled(17).to_string();
     assert_eq!(long.len(), 2561);
     for text in [

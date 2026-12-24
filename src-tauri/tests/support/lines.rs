@@ -1,6 +1,6 @@
 //! What the shell tests read of the lines that the shell gave its log by a point of a test, such
 //! as that it gave none of an event, or that none holds a text, and of those that it wrote to the
-//! standard output.
+//! standard output, with two lines that a test gives the log, and where they went.
 
 use serde_json::Value;
 
@@ -45,6 +45,26 @@ pub fn log_so_far(started: &Started) -> Vec<Value> {
     send_line(started, MARK);
     started.wait_for_lines(MARK, marks + 1);
     started.log_lines()
+}
+
+/// Gives the log of `started` the lines `window.first` and `window.second` of the window's logger,
+/// in that order.
+pub fn send_two_lines(started: &Started) {
+    send_line(started, "window.first");
+    send_line(started, "window.second");
+}
+
+/// Waits until the log file of `started`, a quiet app, holds the two lines of [`send_two_lines`],
+/// and fails unless the standard output holds the two lines of the start, and no other
+/// (SHELL-005).
+pub fn the_file_alone_took_the_two_lines(started: &Started) {
+    started.wait_for_line("window.second");
+    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
+    assert_eq!(
+        events_printed(started, 2),
+        ["app.started", "update.off"],
+        "the standard output took no line after the start's"
+    );
 }
 
 /// Waits until the shell has written `count` lines to the standard output, and gives the event

@@ -12,7 +12,7 @@ use crate::support::telemetry::{
 };
 use crate::support::{
     CURRENT, OPEN, REFRESH, SESSION, Start, Started, app, kept, quiet, refused, renew, send_line,
-    signed_in, signed_out, start, started, started_with_a_session,
+    signed_in, signed_out_and_in, start, started, started_with_a_session,
 };
 
 /// The names of the spans of `batch` but the stream's open, which `startup` sends once the shell
@@ -128,8 +128,7 @@ fn shell_046_nothing_is_held_while_no_session_is_kept() {
 fn shell_046_what_is_held_goes_where_the_session_ends() {
     let started = sending();
     send_line(&started, "first.session");
-    signed_out(&started);
-    signed_in(&started, "A1", "R1");
+    signed_out_and_in(&started, "A1", "R1");
     // The shell asks for the second session's consent, and then waits to send.
     assert_eq!(started.api.wait_for_requests(5).len(), 5);
     started.device.wait_until_shell_waits_for(SEND_EVERY);

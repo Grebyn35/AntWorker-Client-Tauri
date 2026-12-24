@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 #[cfg(unix)]
 use crate::support::mode;
 use crate::support::{
-    DEVICE_NAME, DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN,
+    DEVICE_NAME, DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, Started,
     provider_sign_in, register, sent_refused, sign_in, sign_in_body, started, started_keeping,
     started_with_no_readable_store, store_failures,
 };
@@ -33,18 +33,36 @@ fn is_uuid_v4(id: &Value) -> bool {
         })
 }
 
+/// The ID that two sign-ins of `started` carry, one after the other.
+///
+/// # Panics
+///
+/// Panics where the two carry no one ID, and where it is no UUID of version 4 ([`is_uuid_v4`]).
+fn id_of_two_sign_ins(started: &Started) -> Value {
+    let first = sign_in_body(started);
+    let second = sign_in_body(started);
+    assert!(is_uuid_v4(&first["device_id"]), "{first}");
+    assert_eq!(second["device_id"], first["device_id"]);
+    first["device_id"].clone()
+}
+
+/// What each line of [`store_failures`] of `started` says that failed, with the failure's kind.
+fn failed(started: &Started) -> Vec<Value> {
+    store_failures(started)
+        .into_iter()
+        .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
+        .collect()
+}
+
 #[test]
 fn shell_033_the_first_sign_in_makes_the_id_and_the_next_sends_the_same() {
     let started = started();
 
-    let first = sign_in_body(&started);
-    let second = sign_in_body(&started);
+    let id = id_of_two_sign_ins(&started);
 
-    assert!(is_uuid_v4(&first["device_id"]), "{first}");
-    assert_eq!(second["device_id"], first["device_id"]);
     assert_eq!(
         started.device.device_stored(),
-        json!({ "installation_id": first["device_id"] })
+        json!({ "installation_id": id })
     );
 }
 
@@ -99,14 +117,12 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
 fn shell_033_a_store_that_cant_be_read_keeps_the_id_that_the_shell_makes_while_the_app_runs() {
     let started = started_with_no_readable_store();
 
-    let first = sign_in_body(&started);
-    let second = sign_in_body(&started);
+    id_of_two_sign_ins(&started);
 
-    assert!(is_uuid_v4(&first["device_id"]), "{first}");
-    assert_eq!(second["device_id"], first["device_id"]);
-    let line = &store_failures(&started)[0];
-    assert_eq!(line["what"], "read");
-    assert_eq!(line["kind"], DIRECTORY_NOT_READ);
+    assert_eq!(
+        failed(&started)[0],
+        json!({ "what": "read", "kind": DIRECTORY_NOT_READ })
+    );
 }
 
 #[test]
@@ -122,18 +138,14 @@ fn shell_033_a_store_that_cant_be_written_keeps_its_id_while_the_app_runs() {
         .expect("the directory above is made");
     std::fs::write(&data_dir, b"").expect("a file takes the directory's place");
 
-    let first = sign_in_body(&started);
-    let second = sign_in_body(&started);
+    id_of_two_sign_ins(&started);
 
-    assert!(is_uuid_v4(&first["device_id"]), "{first}");
-    assert_eq!(second["device_id"], first["device_id"]);
     // The shell read the store as it started, when nothing stood in the directory's place, so the
     // write alone fails, where the system says that a file stands where the directory would be made.
-    let lines: Vec<Value> = store_failures(&started)
-        .into_iter()
-        .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
-        .collect();
-    assert_eq!(lines, [json!({ "what": "write", "kind": "AlreadyExists" })]);
+    assert_eq!(
+        failed(&started),
+        [json!({ "what": "write", "kind": "AlreadyExists" })]
+    );
 }
 
 #[test]
@@ -147,17 +159,10 @@ fn shell_033_a_store_whose_new_file_cant_be_made_keeps_its_id_while_the_app_runs
     let new = started.device.device_store().with_extension("json.new");
     std::fs::create_dir_all(new).expect("the directory is made");
 
-    let first = sign_in_body(&started);
-    let second = sign_in_body(&started);
+    id_of_two_sign_ins(&started);
 
-    assert!(is_uuid_v4(&first["device_id"]), "{first}");
-    assert_eq!(second["device_id"], first["device_id"]);
-    let lines: Vec<Value> = store_failures(&started)
-        .into_iter()
-        .map(|line| json!({ "what": line["what"], "kind": line["kind"] }))
-        .collect();
     assert_eq!(
-        lines,
+        failed(&started),
         [json!({ "what": "write", "kind": DIRECTORY_NOT_REMOVED })]
     );
 }

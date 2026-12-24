@@ -110,6 +110,18 @@ pub fn sign_in_body(started: &Started) -> Value {
     sent_refused(started, SIGN_IN, sign_in("ada@example.com"))
 }
 
+/// The operation that the window's request `request` names.
+///
+/// # Panics
+///
+/// Panics where the request names none.
+pub fn operation_of(request: &Value) -> String {
+    request["operation"]
+        .as_str()
+        .expect("a request names its operation")
+        .to_owned()
+}
+
 /// The window's request of `operation`, which takes no parameter and no body.
 pub fn plain(operation: &str) -> Value {
     json!({ "operation": operation })
@@ -181,6 +193,16 @@ pub fn refused(status: u16, code: &str) -> Reply {
 /// A refusal of `request.overloaded`, which turns a request away, with no `Retry-After`.
 pub fn overloaded() -> Reply {
     refused(503, "request.overloaded")
+}
+
+/// A refusal of `request.rate_limited` with a line of `Retry-After` for each of `waits`, in their
+/// order.
+pub fn rate_limited(waits: &[&str]) -> Reply {
+    waits
+        .iter()
+        .fold(refused(429, "request.rate_limited"), |reply, wait| {
+            reply.header("Retry-After", wait)
+        })
 }
 
 /// A refusal of `code`, of `status`, that the stand-in API sends as it is, without the check of

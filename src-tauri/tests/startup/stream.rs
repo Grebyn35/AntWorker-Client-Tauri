@@ -10,8 +10,8 @@ use crate::support::{
     FIRST, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, ended, expired, lines_so_far,
     next_message, opened, opened_again_after_a_second, opened_and_ended, opened_stream, opens,
     refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_streaming,
-    signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, started_with_opens,
-    streaming, told_of_the_consent, wait_for, wait_until_kept,
+    signed_in_with_opens, signed_out, signed_out_and_in, signed_out_and_in_during_an_open,
+    started_with_opens, streaming, told_of_the_consent, wait_for, wait_until_kept,
 };
 
 /// An app that [`signed_in_streaming`] gives, whose stream has sent `stream.opened`, with a
@@ -49,11 +49,12 @@ fn opened_after_each_wait(started: &Started, waits: &[u64]) {
     }
 }
 
-/// Waits until the log of `started` holds a line `stream.quiet`, and reads that the first is at
-/// `warn`.
-fn went_quiet(started: &Started) {
+/// Waits until the log of `started` holds a line `stream.quiet`, reads that the first is at `warn`,
+/// and waits until the area has closed `stream`, the app's first, which the test never ended.
+fn went_quiet(started: &Started, stream: &Events) {
     let line = started.wait_for_line("stream.quiet");
     assert_eq!(line["level"], "warn");
+    stream.wait_until_the_client_closes();
 }
 
 #[test]
@@ -105,11 +106,11 @@ fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_nam
     );
     signed_in(&started, "A2", "R2");
 
-    // The second open came while the first stream was still open on the stand-in's side, which the
-    // area holds one of at a time.
     let opens = opens(&started, 2);
     assert_eq!(opens[1], (Some("Bearer A2".to_owned()), None));
     assert!(frames.try_recv().is_err());
+    // The test never ended the first stream, so its connection ends as the area closes it.
+    first.wait_until_the_client_closes();
 }
 
 #[test]
@@ -150,6 +151,8 @@ fn startup_013_a_sign_out_and_new_tokens_during_an_open_have_its_stream_closed_u
         1,
         "the next open came with no wait"
     );
+    // The test never ended the second stream, so its connection ends as the area closes it.
+    second.wait_until_the_client_closes();
 }
 
 #[test]
@@ -224,20 +227,20 @@ fn startup_015_no_frame_for_twice_the_heartbeat_ends_the_stream() {
     started.device.wait_until_shell_waits_for(seconds(80));
     started.device.pass_the_wait_of(seconds(80));
 
-    went_quiet(&started);
+    went_quiet(&started, &first);
     assert_eq!(opened_again_after_a_second(&started).len(), 2);
 }
 
 #[test]
 fn startup_015_no_frame_for_45_seconds_before_the_stream_opened_ends_the_stream() {
-    let (started, _) = signed_in_streaming();
+    let (started, first) = signed_in_streaming();
     started
         .device
         .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
 
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
 
-    went_quiet(&started);
+    went_quiet(&started, &first);
     // A stream that read no `stream.opened` is the first open in a row that ended so.
     assert_eq!(opened_again_after_a_second(&started).len(), 2);
 }
@@ -255,7 +258,7 @@ fn startup_015_a_heartbeat_of_0_waits_45_seconds_for_a_frame() {
     });
     started.device.pass_the_wait_of(STREAM_FIRST_FRAME_WAIT);
 
-    went_quiet(&started);
+    went_quiet(&started, &events);
 }
 
 #[test]
@@ -277,13 +280,13 @@ fn startup_015_a_frame_dropped_with_a_line_begins_the_wait_for_a_frame_again_and
 
 #[test]
 fn startup_015_a_change_of_the_tokens_while_the_stream_is_open_begins_no_new_wait_for_a_frame() {
-    let (started, _) = beating();
+    let (started, events) = beating();
 
     // A refresh changes the session's tokens.
     renew(&started);
     started.device.pass_the_wait_of(seconds(50));
 
-    went_quiet(&started);
+    went_quiet(&started, &events);
     started.device.wait_until_shell_waits_for(seconds(1));
     assert_eq!(started.device.waits_begun(seconds(50)), 1);
 }
@@ -323,9 +326,7 @@ fn startup_015_a_time_with_no_tokens_ends_the_row_of_opens_that_ended_otherwise(
     opened_after_each_wait(&started, &[1, 2]);
     opens(&started, 3);
 
-    signed_out(&started);
-    wait_until_kept(&started, None);
-    signed_in(&started, "A2", "R2");
+    signed_out_and_in(&started, "A2", "R2");
 
     // The open with the new tokens ended otherwise, and is the first of a row.
     started.device.wait_until_shell_waits_for(seconds(1));

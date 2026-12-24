@@ -3,7 +3,7 @@
 //! (TEST-04).
 
 use std::collections::VecDeque;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -27,11 +27,13 @@ const QUIET: Duration = Duration::from_secs(30);
 #[derive(Clone, Default)]
 pub struct Events(Arc<Mutex<Feed>>);
 
-/// What a test has sent that the stand-in hasn't written yet, and whether the stream has ended.
+/// What a test has sent that the stand-in hasn't written yet, whether the stream has ended, and
+/// whether a client closed a connection that the stand-in sent it on.
 #[derive(Default)]
 struct Feed {
     chunks: VecDeque<Chunk>,
     ended: bool,
+    left: bool,
 }
 
 /// What a test sends through a stream.
@@ -92,10 +94,30 @@ impl Events {
         locked(&self.0).ended = true;
     }
 
+    /// Waits until the client has closed a connection on which the stand-in answered it with this
+    /// stream, before the stand-in closed it, as [`Events::end`] has it do.
+    ///
+    /// # Panics
+    ///
+    /// Panics where that doesn't happen within 20 seconds.
+    pub fn wait_until_the_client_closes(&self) {
+        wait_for(
+            "the client closes the stream's connection",
+            Duration::from_secs(20),
+            || locked(&self.0).left.then_some(()),
+        );
+    }
+
     /// What the test sent next, once it sent it, or `None` where the stream has ended and nothing
-    /// is left, or where nothing came for [`QUIET`].
-    pub(super) fn next(&self) -> Option<Chunk> {
+    /// is left, where the client has closed `stream`, the connection that this is sent on, which
+    /// this keeps for [`Events::wait_until_the_client_closes`], or where nothing came for
+    /// [`QUIET`].
+    fn next(&self, stream: &TcpStream) -> Option<Chunk> {
         try_for(QUIET, || {
+            if has_left(stream) {
+                self.leave();
+                return Some(None);
+            }
             let mut feed = locked(&self.0);
             match feed.chunks.pop_front() {
                 Some(chunk) => Some(Some(chunk)),
@@ -103,6 +125,24 @@ impl Events {
             }
         })
         .flatten()
+    }
+
+    /// Keeps that a client has closed a connection that the stand-in sent this stream on.
+    fn leave(&self) {
+        locked(&self.0).left = true;
+    }
+}
+
+/// Whether the client of `stream`, which sends nothing after its request, has closed the
+/// connection, once the stand-in has read that request.
+fn has_left(stream: &TcpStream) -> bool {
+    let looked = stream
+        .set_nonblocking(true)
+        .and_then(|()| stream.peek(&mut [0]));
+    // A write waits for the client to read.
+    match stream.set_nonblocking(false).and(looked) {
+        Ok(read) => read == 0,
+        Err(error) => error.kind() != ErrorKind::WouldBlock,
     }
 }
 
@@ -170,8 +210,7 @@ fn check(event: &str, id: Option<&str>, payload: &Value) {
 
 /// Sends on `stream` the head of `reply`, with no `Content-Length`, and then what the test sends
 /// through `events` as it comes, with `trace_id`, the trace ID of the open that the stream
-/// answers, where [`Events::frame`] says, until [`Events::next`] gives nothing or the client is
-/// gone.
+/// answers, where [`Events::frame`] says, until [`Events::next`] gives nothing or a write fails.
 pub(super) fn send(stream: &mut TcpStream, reply: &Reply, events: &Events, trace_id: &str) {
     let mut head = format!("HTTP/1.1 {} Reply\r\nConnection: close\r\n", reply.status);
     for (name, value) in &reply.headers {
@@ -179,9 +218,10 @@ pub(super) fn send(stream: &mut TcpStream, reply: &Reply, events: &Events, trace
     }
     head.push_str("\r\n");
     if stream.write_all(head.as_bytes()).is_err() {
+        events.leave();
         return;
     }
-    while let Some(chunk) = events.next() {
+    while let Some(chunk) = events.next(stream) {
         let bytes = match chunk {
             Chunk::Frame { event, id, data } => {
                 text(&event, id.as_deref(), &payload(&event, &data, trace_id)).into_bytes()
@@ -194,6 +234,7 @@ pub(super) fn send(stream: &mut TcpStream, reply: &Reply, events: &Events, trace
             .and_then(|()| stream.flush())
             .is_err()
         {
+            events.leave();
             return;
         }
     }

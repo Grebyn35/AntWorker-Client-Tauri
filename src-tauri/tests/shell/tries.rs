@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, USER, answer, change_role, create, empty_page,
-    joined, members, overloaded, refusal, refused, refused_undocumented, remove, reset, send_aside,
-    started, started_with_no_api, workspace,
+    CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, Started, USER, answer, change_role, create,
+    empty_page, joined, members, overloaded, refusal, refused, refused_undocumented, remove, reset,
+    send_aside, started, started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
@@ -187,13 +187,19 @@ fn shell_036_a_refusal_that_the_copy_doesnt_document_for_the_operation_ends_the_
     assert_eq!(started.api.requests().len(), 3);
 }
 
-#[test]
-fn shell_037_a_retry_after_of_5_seconds_is_waited_and_one_of_6_ends_the_request() {
+/// An app that has started, whose requests of [`RESET`] the stand-in turns away twice, with a
+/// `Retry-After` of `first` seconds and then of `second`, and then takes.
+fn turned_away_twice(first: &str, second: &str) -> Started {
     let started = started();
     let after = |seconds: &str| overloaded().header("Retry-After", seconds);
+    let replies = vec![after(first), after(second), Reply::empty(202)];
+    started.api.replies(RESET, replies);
     started
-        .api
-        .replies(RESET, vec![after("5"), after("6"), Reply::empty(202)]);
+}
+
+#[test]
+fn shell_037_a_retry_after_of_5_seconds_is_waited_and_one_of_6_ends_the_request() {
+    let started = turned_away_twice("5", "6");
 
     let (ended, waits) = started.send_through_waits(reset(), 1);
 
@@ -207,11 +213,7 @@ fn shell_037_a_retry_after_of_5_seconds_is_waited_and_one_of_6_ends_the_request(
 
 #[test]
 fn shell_037_a_retry_after_is_waited_before_the_third_try_as_before_the_second() {
-    let started = started();
-    let after = |seconds: &str| overloaded().header("Retry-After", seconds);
-    started
-        .api
-        .replies(RESET, vec![after("3"), after("5"), Reply::empty(202)]);
+    let started = turned_away_twice("3", "5");
 
     let (ended, waits) = started.send_through_waits(reset(), 2);
 

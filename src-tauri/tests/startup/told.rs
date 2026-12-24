@@ -1,7 +1,9 @@
 //! What `startup`'s part of the shell tells the window of a refusal of a step that the account
 //! owes or of a feature that is off (STARTUP-020).
 
-use crate::support::{CREATE, RESET, create, next_message, refused, reset, signed_in, started};
+use crate::support::{
+    CREATE, RESET, create, next_message, refused, reset, signed_in_and_told, started,
+};
 
 #[test]
 fn startup_020_a_step_that_the_account_owes_tells_the_window_so() {
@@ -9,9 +11,7 @@ fn startup_020_a_step_that_the_account_owes_tells_the_window_so() {
         "request.email_unverified",
         "request.second_factor_setup_required",
     ] {
-        let started = started();
-        signed_in(&started, "A1", "R1");
-        let owed = started.messages("step_owed");
+        let (started, owed) = signed_in_and_told("step_owed");
         let off = started.messages("feature_disabled");
         started.api.reply(CREATE, refused(403, code));
 

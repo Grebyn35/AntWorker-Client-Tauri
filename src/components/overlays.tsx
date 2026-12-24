@@ -1,5 +1,5 @@
 // The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
-// right of the window (`Desk-01-Window.dc.html`), takes no key of the app's own
+// right of the window (`Desk-01-Window.dc.html`), is given focus by no key of its own
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
 // are a status (UI-10), and the toasts and the two dialogs, whose close buttons are named in the
 // area's words (UI-03, ADR-0029) and carry a tooltip (UI-10). The other overlays are HeroUI's parts
@@ -73,10 +73,11 @@ function queuedToast({ toast }: QueuedToast) {
 
 /**
  * The region that holds the toasts, mounted once: at the bottom right of the window, over
- * everything else, and with no key that moves focus to it, where HeroUI's has Alt and T
- * (COMPONENTS-018). It draws each toast as `queuedToast` does, where a screen gives it no
- * `children`. Once HeroUI's queue, the one that `toast` adds to, holds no toast that shows, it lets
- * the time of the toasts run again (COMPONENTS-033).
+ * everything else, and with no key of its own that moves focus to it, where HeroUI's has Alt and T,
+ * and React Aria's F6 (COMPONENTS-018): while it is drawn, no element of the page hears F6. It draws
+ * each toast as `queuedToast` does, where a screen gives it no `children`. Once HeroUI's queue, the
+ * one that `toast` adds to, holds no toast that shows, it lets the time of the toasts run again
+ * (COMPONENTS-033).
  */
 function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps) {
   // React Aria's region holds the time of the queue's toasts while the pointer or focus is in it,
@@ -90,6 +91,18 @@ function ToastProvider({ children = queuedToast, ...props }: ToastProviderProps)
         toast.resumeAll();
       }
     });
+  }, []);
+  // React Aria takes F6, whatever is held with it but Alt, on the document, before the element that
+  // has focus hears it, and moves focus to the region: the window hears the key before. What the
+  // webview or the system does with F6 stays, since its default isn't prevented.
+  useEffect(() => {
+    const keepF6FromThePage = (event: KeyboardEvent): void => {
+      if (event.key === 'F6') {
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', keepF6FromThePage, { capture: true });
+    return () => window.removeEventListener('keydown', keepF6FromThePage, { capture: true });
   }, []);
   return (
     <HeroToast.Provider placement="bottom end" hotkey={[]} {...props}>

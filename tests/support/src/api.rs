@@ -184,8 +184,8 @@ impl Reply {
 
     /// The answer of 200 of the stream, `text/event-stream`, after whose head the stand-in sends
     /// the frames that the test sends through `events`, and keeps the connection open until the
-    /// test ends `events` ([`Events::end`]) and the stand-in has sent what came through it, or
-    /// until the stand-in has had nothing to send for 30 seconds.
+    /// test ends `events` ([`Events::end`]) and the stand-in has sent what came through it, until
+    /// the client has closed it, or until the stand-in has had nothing to send for 30 seconds.
     #[must_use]
     pub fn events(events: &Events) -> Self {
         let mut reply = Self::of(200, "text/event-stream", Vec::new());

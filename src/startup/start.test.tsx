@@ -18,6 +18,7 @@ import {
   tryAgainOnThePanel,
   USER,
 } from '../../tests/window/start';
+import { expectStoppedWithNoLine } from '../../tests/window/told';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -203,7 +204,7 @@ test('startup_004_what_the_start_draws_once_it_has_read_the_capabilities_reads_t
   await screen.findByText('Email is off');
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
   expect(screen.queryByRole('heading', { name: "Can't reach the server" })).toBeNull();
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
+  expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
 });
 
 test('startup_004_what_the_start_draws_reads_a_feature_that_is_on_where_the_read_gave_it_on', async () => {
@@ -251,7 +252,7 @@ test('startup_009_the_message_that_the_session_ended_ends_the_session_that_the_w
 });
 
 test('startup_009_a_message_while_the_window_asks_for_the_session_ends_the_session_that_it_answers', async () => {
-  for (const answer of [signedIn, { kind: 'none' as const }]) {
+  for (const answer of [signedIn, { kind: 'none' as const }, { kind: 'ended' as const }]) {
     const { shell } = started([read()], { kind: 'waits' });
     await shell.sentTimes('session', 1);
 
@@ -276,15 +277,15 @@ function errorsOf(shell: StandInShell): { readonly level: string }[] {
 }
 
 /**
- * Waits until the window has stopped listening for as many messages as {@link MESSAGES} holds, and
- * fails unless it stopped listening for each of them, in their order, and the log got no line at `error`.
+ * Waits until the window has stopped listening for each of {@link MESSAGES}, and fails unless the log
+ * has no line of any of them then, as {@link expectStoppedWithNoLine} reads each, and the window
+ * stopped listening for them once each, in their order.
  */
 async function expectEachStoppedWithNoLine(shell: StandInShell): Promise<void> {
-  // The stops' answers, and a line that the end of a stop would write, come before `waitFor` hands
-  // back: `asyncWrapper` in `tests/window/draw.ts` runs a turn of the event loop after it.
-  await waitFor(() => expect(shell.stopped).toHaveLength(MESSAGES.length));
+  for (const message of MESSAGES) {
+    await expectStoppedWithNoLine(shell, message);
+  }
   expect(shell.stopped).toEqual(MESSAGES);
-  expect(errorsOf(shell)).toEqual([]);
 }
 
 test('startup_023_a_message_that_the_window_can_t_listen_for_is_a_line_of_the_log_and_the_start_reads_all_the_same', async () => {

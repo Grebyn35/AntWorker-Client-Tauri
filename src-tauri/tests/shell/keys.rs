@@ -6,7 +6,7 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, RESET, SIGN_OUT, WORKSPACE, answer, create, invite, joined, keys, overloaded,
-    plain, refusal, refused, reset, send_aside, started, workspace,
+    plain, rate_limited, refusal, refused, reset, send_aside, started, workspace,
 };
 
 /// Another workspace's ID.
@@ -73,10 +73,7 @@ fn shell_038_the_next_request_that_is_the_same_takes_the_key_of_one_that_got_no_
         (Reply::closed(), 3),
         (refused(409, "request.idempotency_key_in_flight"), 3),
         (refused(503, "request.timed_out"), 3),
-        (
-            refused(429, "request.rate_limited").header("Retry-After", "60"),
-            1,
-        ),
+        (rate_limited(&["60"]), 1),
         (overloaded_long(), 1),
         (
             refused(503, "request.unavailable").header("Retry-After", "60"),

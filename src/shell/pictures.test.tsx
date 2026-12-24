@@ -7,21 +7,21 @@ import {
   holdDecodes,
   isHeld,
   settled,
+  undraw,
   undrawAndRemoveStandInShell,
 } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
-  answersHeld,
   drawHeld,
   drawWithAnswersHeld,
+  expectNoPictureWhereTheAskFails,
   expectNoPictureWhereTheBytesDrawNoImage,
   partsOf,
   pictureOf,
   Shows,
   shownBy,
 } from '../../tests/window/shows_picture';
-import { HeldPictures } from './pictures';
 
 afterEach(removeStandInShell);
 
@@ -129,13 +129,10 @@ test('shell_088_an_ask_that_waited_takes_the_place_of_the_one_that_ended_and_six
 });
 
 test('shell_091_an_ask_that_waited_for_its_place_as_what_holds_the_pictures_went_is_never_sent', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = draw(<HeldPictures>{partsOf(1, 7)}</HeldPictures>);
-  await settled();
+  const { shell, answers } = await drawWithAnswersHeld(partsOf(1, 7));
   expect(shell.inputsOf('picture')).toHaveLength(6);
 
-  redraw(<p>Nothing</p>);
+  undraw();
   answers.get(picturePath(1)).resolve(pictureBytes('1'));
   await settled();
 
@@ -145,13 +142,8 @@ test('shell_091_an_ask_that_waited_for_its_place_as_what_holds_the_pictures_went
 test('shell_088_a_part_shows_no_picture_where_the_shell_gives_a_failure_and_the_log_gets_no_line_of_it', async () => {
   for (const failure of [REFUSED, { kind: 'no_answer' }, { kind: 'undocumented' }]) {
     const shell = shellTakingLines();
-    shell.answer('picture', () => Promise.reject(failure));
-    drawHeld(<Shows name="first" path={AVATAR_PATH} />);
-    await settled();
-    await settled();
+    await expectNoPictureWhereTheAskFails(shell, failure);
 
-    expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
-    expect(shownBy('first')).toBe('none');
     expect(shell.inputsOf('log')).toEqual([]);
     undrawAndRemoveStandInShell();
   }

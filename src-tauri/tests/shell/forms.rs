@@ -9,8 +9,9 @@ use test_support::Reply;
 
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, Started, USER,
-    WORKSPACE, answer, change_role, empty_page, member, members, page, provider_sign_in, refresh,
-    refused, register, sent_refused, session, sign_in, signed_in, started, started_keeping,
+    WORKSPACE, answer, change_role, empty_page, member, members, page, provider_sign_in,
+    rate_limited, refresh, register, sent_refused, session, sign_in, signed_in, started,
+    started_keeping,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -192,11 +193,17 @@ fn shell_021_the_window_sends_no_refresh() {
     assert!(started.api.requests().is_empty());
 }
 
-#[test]
-fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
+/// An app that has started, whose requests of [`CHANGE_ROLE`] and of [`MEMBERS`] the stand-in takes.
+fn started_answering_both() -> Started {
     let started = started();
     started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
     started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
+    started
+}
+
+#[test]
+fn shell_021_a_list_where_the_copy_gives_an_object_sends_nothing() {
+    let started = started_answering_both();
     let mut body = change_role("admin");
     body["body"] = json!(["admin"]);
     let mut path = change_role("admin");
@@ -232,9 +239,7 @@ fn shell_021_a_uuid_in_another_form_than_rfc_9562s_text_sends_nothing() {
 
 #[test]
 fn shell_021_a_value_of_an_enum_given_as_an_object_that_names_it_sends_nothing() {
-    let started = started();
-    started.api.reply(CHANGE_ROLE, Reply::json(200, &member()));
-    started.api.reply(MEMBERS, Reply::json(200, &empty_page()));
+    let started = started_answering_both();
     let in_body = |role: Value| {
         let mut request = change_role("admin");
         request["body"]["role"] = role;
@@ -319,11 +324,7 @@ fn shell_023_a_retry_after_that_is_no_number_of_seconds_is_undocumented() {
     let mut answers = Vec::new();
 
     for waits in [&["+30"][..], &["30", "30"], &["30s"], &[""]] {
-        let mut reply = refused(429, "request.rate_limited");
-        for wait in waits {
-            reply = reply.header("Retry-After", wait);
-        }
-        started.api.reply(CHANGE_ROLE, reply);
+        started.api.reply(CHANGE_ROLE, rate_limited(waits));
         answers.push(started.send(change_role("admin")));
     }
 

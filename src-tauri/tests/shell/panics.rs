@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::log_lines;
 
 use crate::support::{
-    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, events_printed, joined_panicked,
-    quiet, send_line, start_alone, started_alone_with,
+    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, joined_panicked, quiet,
+    send_line, send_two_lines, start_alone, started_alone_with, the_file_alone_took_the_two_lines,
 };
 
 #[test]
@@ -70,13 +70,12 @@ fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_pa
 
 /// An app started alone from `start`, a quiet one, whose next write to the standard output, on the
 /// log's writer's own thread, panics, once the log has its two lines of the start, and once it was
-/// given the lines `window.first` and `window.second` after them.
+/// given two lines after them ([`send_two_lines`]).
 fn a_print_panicked(start: Start) -> Started {
     let started = started_alone_with(start);
     started.device.panic_next_print();
 
-    send_line(&started, "window.first");
-    send_line(&started, "window.second");
+    send_two_lines(&started);
     started
 }
 
@@ -85,13 +84,7 @@ fn shell_005_once_a_write_to_the_standard_output_panicked_it_takes_no_more_lines
  {
     let started = a_print_panicked(quiet());
 
-    started.wait_for_line("window.second");
-    assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
-    assert_eq!(
-        events_printed(&started, 2),
-        ["app.started", "update.off"],
-        "no line came to the standard output once a write to it panicked"
-    );
+    the_file_alone_took_the_two_lines(&started);
 }
 
 #[test]

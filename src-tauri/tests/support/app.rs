@@ -412,6 +412,13 @@ pub fn with_newer() -> Start {
     }
 }
 
+/// An app that has started from [`with_newer`], once its update is ready.
+pub fn started_with_an_update_ready() -> Started {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started
+}
+
 /// A release of [`NEWER_VERSION`] whose package is `package`, signed for that version with `key`.
 pub fn newer(key: &SigningKey, package: &[u8]) -> Offer {
     release(key, NEWER_VERSION, package)

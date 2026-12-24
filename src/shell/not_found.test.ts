@@ -61,7 +61,10 @@ test('shell_085_a_refusal_of_not_found_of_an_operation_whose_path_names_no_works
   // TEST-04's exception: the copy documents `request.not_found` of no operation whose path names
   // no workspace, so the test gives it as a refusal of the read of the person's account that the
   // copy doesn't document, which the bridge answers as it answers each such refusal: it asks for no
-  // answer. No answer of the copy reaches the bridge's check of the path.
+  // answer. No refusal that the copy documents has the bridge's check of the path decide anything:
+  // of an operation whose path names no workspace, the copy documents `request.permission_denied`
+  // only where the operation names no `x-permission`, and the bridge asks for no answer to that
+  // refusal whatever the path.
   const shell = shellTakingLines();
   shell.replies('GET /v1/users/me', { ...GONE, checked: false });
   const asked = answering(true);

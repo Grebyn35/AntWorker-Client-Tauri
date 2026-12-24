@@ -135,10 +135,10 @@ type Mark = isize;
 #[cfg(target_os = "linux")]
 type Mark = [u8; 32];
 
-/// How many times Windows' clipboard is opened, 5 milliseconds apart, before a clearing fails, as
-/// arboard does.
+/// How many times more a clearing tries to open Windows' clipboard where it can't, 5 milliseconds
+/// apart, before it fails, as arboard's copies do.
 #[cfg(windows)]
-const OPEN_ATTEMPTS: usize = 5;
+const OPEN_RETRIES: usize = 5;
 
 /// `set`, with the format `ExcludeClipboardContentFromMonitorProcessing`, which Microsoft's
 /// documentation names for keeping a copy out of the history of the clipboard and out of its sync
@@ -202,7 +202,7 @@ fn clear_if_unchanged(
     _clipboard: &mut arboard::Clipboard,
     mark: &Mark,
 ) -> Result<Cleared, FailureKind> {
-    let _open = clipboard_win::Clipboard::new_attempts(OPEN_ATTEMPTS)
+    let _open = clipboard_win::Clipboard::new_attempts(OPEN_RETRIES)
         .map_err(|error| FailureKind::of_system_code(error.raw_code()))?;
     if clipboard_win::raw::seq_num() != Some(*mark) {
         return Ok(Cleared::CopiedSince);

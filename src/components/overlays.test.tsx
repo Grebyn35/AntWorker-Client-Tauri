@@ -2,14 +2,15 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
-import { draw, endTheTest } from '../../tests/window/draw';
+import { draw } from '../../tests/window/draw';
 import {
   expectAccessible,
   focusComesBackTo,
   moveClock,
   personWithClock,
-  pointerWithClock,
   pressByKey,
+  tabTo,
+  toastOf,
   tooltip,
 } from '../../tests/window/page';
 import {
@@ -21,9 +22,9 @@ import {
   ListBox,
   Modal,
   Popover,
+  SearchField,
   TextField,
   Toast,
-  Tooltip,
   toast,
 } from './index';
 
@@ -137,6 +138,44 @@ test('components_013_esc_closes_the_topmost_of_a_popover_in_a_dialog_then_the_di
   moveClock(1000);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Invite people' }));
+});
+
+test('components_013_esc_closes_the_tooltip_that_shows_of_a_dialog_s_close_alone_and_then_the_dialog', async () => {
+  draw(inviteDialog(<Modal.CloseTrigger />));
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  await tabTo(screen.getByRole('button', { name: 'Close' }));
+  expect(tooltip()).toBe('Close');
+
+  await userEvent.keyboard('{Escape}');
+  expect(tooltip()).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+
+  await userEvent.keyboard('{Escape}');
+  await focusComesBackTo(() => screen.getByRole('button', { name: 'Invite people' }));
+});
+
+test('components_013_esc_in_a_search_field_that_holds_words_empties_it_alone_and_then_closes_the_dialog', async () => {
+  draw(
+    inviteDialog(
+      <SearchField aria-label="Search members">
+        <SearchField.Group>
+          <SearchField.Input />
+        </SearchField.Group>
+      </SearchField>,
+    ),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  const field = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search members' });
+  await userEvent.type(field, 'Ada');
+  expect(field.value).toBe('Ada');
+
+  await userEvent.keyboard('{Escape}');
+  expect(field.value).toBe('');
+  expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+
+  await userEvent.keyboard('{Escape}');
+  await focusComesBackTo(() => screen.getByRole('button', { name: 'Invite people' }));
 });
 
 test('components_014_tab_and_shift_tab_stay_inside_an_open_dialog', async () => {
@@ -346,53 +385,7 @@ test('components_016_a_typed_letter_that_no_choice_starts_with_moves_nothing', a
   expectOnRow('option', 'Northwind');
 });
 
-/** A control with no words, which a tooltip names. */
-function copyLink() {
-  return (
-    <Tooltip>
-      <Tooltip.Trigger aria-label="Copy link">
-        <svg aria-hidden="true" width={16} height={16} />
-      </Tooltip.Trigger>
-      <Tooltip.Content>Copy link</Tooltip.Content>
-    </Tooltip>
-  );
-}
-
-test('components_017_a_tooltip_shows_1_5_seconds_after_the_pointer_comes_over_its_control', async () => {
-  const { root } = draw(copyLink());
-  const user = await pointerWithClock(root);
-
-  await user.hover(screen.getByRole('button', { name: 'Copy link' }));
-  moveClock(1499);
-  expect(tooltip()).toBeNull();
-
-  moveClock(1);
-  expect(tooltip()).toBe('Copy link');
-});
-
-test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus', async () => {
-  const { root } = draw(copyLink());
-
-  await userEvent.tab();
-
-  expect(tooltip()).toBe('Copy link');
-  await expectAccessible(root);
-});
-
-test('test_05_a_tooltip_waits_to_show_once_the_end_of_a_test_took_away_the_page_of_one_that_showed', async () => {
-  draw(copyLink());
-  await userEvent.tab();
-  expect(tooltip()).toBe('Copy link');
-
-  await endTheTest();
-  const { root } = draw(copyLink());
-  const user = await pointerWithClock(root);
-  await user.hover(screen.getByRole('button', { name: 'Copy link' }));
-
-  expect(tooltip()).toBeNull();
-});
-
-test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts', async () => {
+test('components_018_a_toast_takes_no_focus_and_neither_alt_with_t_nor_f6_moves_focus_to_the_toasts', async () => {
   draw(
     <div>
       <Button>Rename</Button>
@@ -407,12 +400,14 @@ test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts
   expect(screen.getByText('Workspace renamed')).toBeDefined();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
 
-  await userEvent.keyboard('{Alt>}t{/Alt}');
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename' }));
+  for (const keys of ['{Alt>}t{/Alt}', '{F6}', '{Shift>}{F6}{/Shift}']) {
+    await userEvent.keyboard(keys);
+    expect(document.activeElement, keys).toBe(screen.getByRole('button', { name: 'Rename' }));
+  }
   await expectAccessible(screen.getByRole('region'));
 });
 
-test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_nothing_of_the_window_outside_it', async () => {
+test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_no_control_of_the_window_under_it', async () => {
   draw(
     <div>
       <Button>Members</Button>
@@ -427,4 +422,57 @@ test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_nothing_of_t
 
   await userEvent.keyboard('{Escape}');
   expect(screen.getByRole('button', { name: 'Members' })).toBeDefined();
+});
+
+test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_a_popover_that_the_dialog_opened', async () => {
+  draw(inviteDialog());
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Plan details' }));
+
+  expect(screen.getByRole('dialog', { name: 'Team plan' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+});
+
+/** Draws a control, the dialog of {@link inviteDialog} and the region of the toasts, as the window holds them. */
+function drawWithToasts(): void {
+  draw(
+    <div>
+      <Button>Members</Button>
+      {inviteDialog(null)}
+      <Toast.Provider />
+    </div>,
+  );
+}
+
+/** Shows a toast of `Workspace renamed`, which stays. */
+async function showRenamed(): Promise<void> {
+  await act(async () => {
+    toast('Workspace renamed', { timeout: 0 });
+  });
+}
+
+/** Fails unless a screen reader reaches the open dialog and the toast, and not `Members` under them. */
+function expectDialogAndToastAlone(): void {
+  expect(screen.getByRole('dialog', { name: 'Invite someone to Acme' })).toBeDefined();
+  expect(toastOf('Workspace renamed')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Members' })).toBeNull();
+}
+
+test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_a_toast_that_showed_before_it_opened', async () => {
+  drawWithToasts();
+  await showRenamed();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+
+  expectDialogAndToastAlone();
+});
+
+test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_a_toast_that_comes_meanwhile', async () => {
+  drawWithToasts();
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+
+  await showRenamed();
+
+  expectDialogAndToastAlone();
 });

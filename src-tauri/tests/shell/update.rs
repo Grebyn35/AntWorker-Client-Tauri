@@ -9,7 +9,7 @@ use test_support::{Offer, SigningKey};
 use crate::support::{
     NEWER_VERSION, PACKAGE, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
     command_while_the_log_waits, copy_a_secret, lines_so_far, next_message, release, start,
-    start_alone, started_with, wait_for, with_newer,
+    start_alone, started_with, started_with_an_update_ready, wait_for, with_newer,
 };
 
 #[test]
@@ -142,8 +142,7 @@ fn shell_012_the_window_is_told_when_an_update_gets_ready() {
 
 #[test]
 fn shell_012_a_check_that_finds_the_version_that_is_ready_downloads_it_no_more() {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
     started.device.wait_until_shell_waits();
 
     started.device.pass_the_wait();
@@ -155,8 +154,7 @@ fn shell_012_a_check_that_finds_the_version_that_is_ready_downloads_it_no_more()
 
 #[test]
 fn shell_012_a_check_that_finds_a_version_newer_than_the_one_that_is_ready_downloads_it() {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
     started.device.wait_until_shell_waits();
     let messages = started.messages("update_ready");
     let newest = "999.1.0";
@@ -313,8 +311,7 @@ fn shell_013_a_download_that_fails_is_silent_and_the_next_check_goes_on() {
 
 #[test]
 fn shell_014_a_restart_installs_the_ready_update_and_opens_the_app_again() {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
 
     let answer = started.command("restart_to_update", json!({}));
 
@@ -328,8 +325,7 @@ fn shell_014_a_restart_installs_the_ready_update_and_opens_the_app_again() {
 
 /// An app whose update is ready, and which copied [`SECRET`] as a secret.
 fn ready_with_a_secret() -> Started {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
     copy_a_secret(&started);
     started
 }
@@ -366,9 +362,8 @@ fn shell_071_a_clearing_at_a_restart_that_fails_is_a_line_of_the_log() {
 
 #[test]
 fn shell_014_nothing_is_installed_until_the_person_restarts() {
-    let started = start(with_newer());
+    let started = started_with_an_update_ready();
 
-    started.wait_until_ready();
     started.device.wait_until_shell_waits();
 
     assert_eq!(started.device.installs(), vec![]);
@@ -389,8 +384,7 @@ fn shell_014_a_restart_with_no_update_ready_installs_nothing() {
 
 #[test]
 fn shell_014_an_install_that_fails_leaves_the_app_running_and_the_update_ready() {
-    let started = start(with_newer());
-    started.wait_until_ready();
+    let started = started_with_an_update_ready();
     started.device.fail_installs();
 
     let answer = started.command("restart_to_update", json!({}));

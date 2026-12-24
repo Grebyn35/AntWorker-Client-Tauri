@@ -173,16 +173,22 @@ test('startup_019_a_read_again_that_answers_a_session_that_ended_or_none_holds_i
   }
 });
 
-test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_session_that_it_answers', async () => {
-  for (const answer of [signedIn, { kind: 'none' as const }]) {
+test('startup_009_a_message_while_the_window_reads_the_session_again_ends_the_session_at_once_and_whatever_the_read_answers', async () => {
+  for (const answer of [
+    signedIn,
+    { kind: 'none' as const },
+    { kind: 'ended' as const },
+    { kind: 'unread' as const },
+  ]) {
     const { shell } = await readingAgain({ kind: 'waits' });
 
-    await act(async () => shell.send('session_ended', null));
-    await act(async () => shell.answerSessionWaiting(answer));
-    await settled();
+    for (const step of [() => shell.send('session_ended', null), () => shell.answerSessionWaiting(answer)]) {
+      await act(async () => step());
+      await settled();
 
-    expect(screen.getByText('Session: ended')).toBeDefined();
-    expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+      expect(screen.getByText('Session: ended')).toBeDefined();
+      expect(screen.queryByText(`Signed in as ${USER}`)).toBeNull();
+    }
     undrawAndRemoveStandInShell();
   }
 });

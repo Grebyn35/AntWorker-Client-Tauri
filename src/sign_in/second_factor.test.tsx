@@ -114,7 +114,7 @@ test('sign_in_009_the_field_of_a_recovery_code_gives_no_copy_and_no_cut_of_what_
   expect(recoveryField().value).toBe(RECOVERY);
 });
 
-test('sign_in_010_verify_sends_the_challenge_with_the_app_s_code_or_with_a_recovery_code', async () => {
+test('sign_in_010_verify_and_enter_send_the_challenge_with_the_app_s_code_or_a_recovery_code_that_was_typed', async () => {
   const { shell } = await twoStepShown(userEvent);
   shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
 
@@ -126,14 +126,23 @@ test('sign_in_010_verify_sends_the_challenge_with_the_app_s_code_or_with_a_recov
 
   const second = await twoStepShown(userEvent);
   second.shell.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
-  await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
-  await userEvent.type(recoveryField(), `${RECOVERY}{Enter}`);
+  await userEvent.keyboard('42{Enter}');
   expect(second.shell.requestsOf('POST /v1/sessions/second-factor')).toEqual([
-    {
-      operation: 'POST /v1/sessions/second-factor',
-      body: { challenge: CHALLENGE, recovery_code: RECOVERY },
-    },
+    { operation: 'POST /v1/sessions/second-factor', body: { challenge: CHALLENGE, code: '42' } },
   ]);
+
+  for (const typed of [RECOVERY, ' k7qm 3xdt']) {
+    const { shell: next } = await twoStepShown(userEvent);
+    next.replies('POST /v1/sessions/second-factor', { kind: 'waits' });
+    await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
+    await userEvent.type(recoveryField(), `${typed}{Enter}`);
+    expect(next.requestsOf('POST /v1/sessions/second-factor')).toEqual([
+      {
+        operation: 'POST /v1/sessions/second-factor',
+        body: { challenge: CHALLENGE, recovery_code: typed },
+      },
+    ]);
+  }
 });
 
 test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_more_is_sent', async () => {
@@ -245,7 +254,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
   await userEvent.keyboard(`${CODE}{Enter}`);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
-  const bodies = shell.requestsOf('POST /v1/sessions/second-factor').map((request) => request);
+  const bodies = shell.requestsOf('POST /v1/sessions/second-factor');
   expect(bodies).toHaveLength(4);
   expect(new Set(bodies.map((request) => JSON.stringify(request)))).toEqual(
     new Set([

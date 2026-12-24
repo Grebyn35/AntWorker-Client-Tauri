@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_at, picture_of, refusal,
-    refused, started,
+    AVATAR, AVATAR_ID, AVATAR_PATH, Started, WORKSPACE_PICTURE, picture, picture_at, picture_of,
+    refusal, refused, started,
 };
 
 /// The copy of the contract, as the build read it.
@@ -32,13 +32,20 @@ fn documented_kinds(operation: &str) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn shell_086_the_shell_asks_for_the_picture_of_a_path_and_gives_the_window_its_bytes() {
+/// An app that has started, and the bytes of the picture with which the stand-in answers each
+/// request of [`AVATAR`].
+fn started_with_an_avatar() -> (Started, Vec<u8>) {
     let started = started();
     let png = picture_of("image/png");
     started
         .api
         .reply(AVATAR, Reply::bytes(200, "image/png", png.clone()));
+    (started, png)
+}
+
+#[test]
+fn shell_086_the_shell_asks_for_the_picture_of_a_path_and_gives_the_window_its_bytes() {
+    let (started, png) = started_with_an_avatar();
     started.api.reply(
         WORKSPACE_PICTURE,
         Reply::bytes(200, "image/png", png.clone()),
@@ -71,11 +78,7 @@ fn shell_086_the_shell_asks_for_the_picture_of_a_path_and_gives_the_window_its_b
 
 #[test]
 fn shell_086_the_shell_asks_for_the_picture_of_a_path_whose_uuid_is_in_capitals() {
-    let started = started();
-    let png = picture_of("image/png");
-    started
-        .api
-        .reply(AVATAR, Reply::bytes(200, "image/png", png.clone()));
+    let (started, png) = started_with_an_avatar();
     let capitals = format!("/v1/public/avatars/{}", AVATAR_ID.to_uppercase());
 
     let ended = picture_at(&started, &capitals);
