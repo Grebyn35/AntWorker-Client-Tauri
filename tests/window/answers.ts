@@ -53,7 +53,7 @@ export const WORKSPACE = ACME.id;
 export const deletion = { operation: DELETE, path: { workspace_id: WORKSPACE } } as const;
 
 /** The answer of 204 to {@link DELETE}. */
-export const DELETED = { kind: 'success', status: 204, body: null } as const;
+const DELETED = { kind: 'success', status: 204, body: null } as const;
 
 /**
  * An operation of a workspace whose request has a path and a body, whose `x-permission` is

@@ -30,6 +30,11 @@ fn shell_107_the_background_is_the_color_of_the_pages_canvas_in_each_theme() {
             "--canvas:oklch( 0.65 0.12 330 );",
             [[255, 0, 0], [184, 115, 178]],
         ),
+        (
+            "--canvas: oklch(0.1 0 0);",
+            "--canvas: oklch(0.09 0.02 200);",
+            [[3, 3, 3], [0, 3, 4]],
+        ),
     ] {
         assert_eq!(made::canvases(&tokens(light, dark)), Ok(colors), "{light}");
     }
@@ -44,6 +49,8 @@ fn shell_107_tokens_with_no_one_canvas_of_three_numbers_in_each_theme_make_no_bu
         (canvas, "--canvas: #1c1d1f;", "the dark theme"),
         (canvas, "--canvas: oklch(23% 0.004 264);", "the dark theme"),
         (canvas, "--canvas: oklch(0.2 0.004);", "the dark theme"),
+        (canvas, "--canvas: oklch(nan 0 0);", "the dark theme"),
+        (canvas, "--canvas: oklch(0.2 inf 0);", "the dark theme"),
         (canvas, "--canvas: var(--page);", "the dark theme"),
         (
             canvas,

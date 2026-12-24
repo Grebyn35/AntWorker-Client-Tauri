@@ -5,7 +5,7 @@
 const CANVAS: &str = "--canvas:";
 
 /// What starts the dark theme's tokens, after the light theme's.
-const DARK: &str = "\n[data-theme=\"dark\"] {";
+const DARK: &str = "[data-theme=\"dark\"] {";
 
 /// The colors of the token `canvas` of `tokens`, the text of `src/components/tokens.css`, in the
 /// light theme and in the dark, each as its red, green and blue of sRGB.
@@ -42,9 +42,10 @@ fn canvas(tokens: &str, theme: &str) -> Result<[u8; 3], String> {
         .and_then(|rest| rest.strip_suffix(')'))
         .ok_or_else(unread)?
         .split_whitespace()
-        .map(str::parse::<f64>)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| unread())?;
+        // `parse` takes `nan` and `inf` too, which are no numbers of a color.
+        .map(|number| number.parse::<f64>().ok().filter(|read| read.is_finite()))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(unread)?;
     let [lightness, chroma, hue] = numbers.as_slice() else {
         return Err(unread());
     };

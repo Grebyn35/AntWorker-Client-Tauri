@@ -67,7 +67,7 @@ export function askAbout(shell: StandInShell, refusal: AskingRefusal, shows = 'o
  * Fails unless the request whose end `end` holds hasn't ended once a turn of the event loop has
  * passed ({@link settled}), in which an answer given at once would have ended it.
  */
-export async function expectNotEndedYet(end: RequestEnd): Promise<void> {
+async function expectNotEndedYet(end: RequestEnd): Promise<void> {
   await settled();
   expect(end.ended).toBeNull();
 }

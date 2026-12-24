@@ -159,11 +159,15 @@ test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', 
 });
 
 test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace', IMPORT_BOUND, async () => {
-  shellOfTheWindow(read(), signedIn);
+  const shell = shellOfTheWindow(read(), signedIn);
+  // A workspace of which the person may read nothing else gives the sidebar no page (UI-04), in whose
+  // place No workspace would show.
+  shell.replies(LIST, workspacesRead({ ...ACME, role: 'member', permissions: ['workspace.read'] }));
 
   await startTheWindow();
   await sidebar();
 
+  expect(screen.queryByRole('navigation', { name: 'This workspace' })).toBeNull();
   expect(screen.queryByRole('heading', { name: "You're not in a workspace" })).toBeNull();
 });
 

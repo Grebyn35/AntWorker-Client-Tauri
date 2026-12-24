@@ -46,7 +46,7 @@ test('startup_034_the_page_gets_its_theme_and_its_stylesheet_before_the_window_s
   expect(loaded).toEqual(['/theme.js', '/src/components/start.css', '/src/main.ts']);
   const theme = page.querySelector('script');
   expect(theme?.closest('head')).not.toBeNull();
-  // Nothing of these has the page wait for it no more.
+  // With one of these, the page could draw before the script has run.
   for (const later of ['defer', 'async', 'type']) {
     expect(theme?.hasAttribute(later)).toBe(false);
   }
