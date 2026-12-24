@@ -263,6 +263,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Owed step | A screen before the app that an account must pass: proving its email address, setting up an authenticator app, or accepting the terms of service |
 | Permission | A name, such as `members.read`, that a workspace's answer lists for what the person's role may do there, and that an operation of a workspace names as its `x-permission` |
 | Person | Whoever uses the app |
+| Portal | On Linux, a desktop's service on the session bus that gives an app what it asks of the desktop, such as its setting of light or dark, and says when that changes |
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |

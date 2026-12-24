@@ -11,7 +11,7 @@ use super::log::Log;
 
 /// The code of a region, as a language tag holds it: two capital letters, as `SE`, or three
 /// digits, as `419`.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Serialize)]
 #[serde(transparent)]
 pub struct Region(String);
 

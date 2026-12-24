@@ -1,9 +1,9 @@
 //! What the shell tests of the stream share: its operation, the IDs of two frames, the payload of
 //! its `stream.opened`, two streams that have sent frames, and two that have ended, an app whose
-//! stream sends what the test sends, an app whose opens of it the stand-in answers with the test's
-//! replies, before and after its sign-in, one that signed out and in again while the stand-in held
-//! an open, and the opens of it that the stand-in took, also once the shell's wait of a second
-//! before it opens the stream again has passed.
+//! stream sends what the test sends, also with what the window gets of its frames, an app whose
+//! opens of it the stand-in answers with the test's replies, before and after its sign-in, one that
+//! signed out and in again while the stand-in held an open, and the opens of it that the stand-in
+//! took, also once the shell's wait of a second before it opens the stream again has passed.
 
 use std::sync::mpsc::Receiver;
 
@@ -115,6 +115,13 @@ pub fn signed_in_streaming() -> (Started, Events) {
     let first = Events::new();
     let started = signed_in_with_opens(vec![Reply::events(&first)]);
     (started, first)
+}
+
+/// An app that [`signed_in_streaming`] gives, its stream, and what the window gets of its frames.
+pub fn streaming() -> (Started, Events, Receiver<Value>) {
+    let (started, events) = signed_in_streaming();
+    let frames = started.messages("frame");
+    (started, events, frames)
 }
 
 /// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took,

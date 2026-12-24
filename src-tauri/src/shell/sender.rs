@@ -71,7 +71,7 @@ pub const ANSWER_BOUND: usize = 4 * 1024 * 1024;
 pub const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 /// The area's settings in the build's settings, `plugins.shell`.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     /// The API's address, which the path of each request follows.
@@ -83,7 +83,7 @@ pub struct Settings {
 /// the answer's `ETag`, where the copy documents that header for the status and the answer
 /// carries one (ARCH-13). The window doesn't get the time of the answer's `date`, which the sender
 /// keeps the time left of the session's access token by (SHELL-053).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Serialize)]
 pub struct OperationAnswer {
     operation: &'static str,
     status: u16,
@@ -110,7 +110,7 @@ impl Success for OperationAnswer {
 
 /// How a request that the window sent ends where it doesn't succeed: one of the four kinds of
 /// ARCH-05.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SendFailure {
     /// A refusal: an answer of 400 or more whose body is a problem, and whose `Retry-After`,
@@ -159,7 +159,6 @@ struct Sent<'a, T> {
 }
 
 /// What the body of a request that the sender sends is made of.
-#[derive(Clone, Copy)]
 enum Body<'a> {
     /// A request of [`OperationRequest`], with the fields that the sender adds of the device,
     /// where the operation takes them.

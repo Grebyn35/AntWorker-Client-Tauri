@@ -17,7 +17,8 @@ type OpenRead = OpenState & {
   readonly again: () => void;
   /**
    * Holds `workspace` as the workspace that is open, in the place of the one that was, and reads it
-   * again where `changed` says that a frame may have changed it since it was read (WORKSPACES-005).
+   * again where `changed` says that a frame that may have changed it came since the switcher opened
+   * (WORKSPACES-005).
    */
   readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
 };

@@ -1,13 +1,19 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act, createElement } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { expectFolded } from '../../tests/window/sidebar';
 import { read, signedIn } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
-import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
+import {
+  IMPORT_BOUND,
+  shellOfTheWindow,
+  startListens,
+  startTheWindow,
+  startUpScreen,
+} from '../../tests/window/window';
 import { answerTheWindowFrame, chosenIn, menuTheme, windowFrameProps } from '../../tests/window/window_frame';
 import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 
@@ -31,6 +37,21 @@ function unanswered(shell: StandInShell): unknown[] {
     .filter((input) => (input as { line: { event: string } }).line.event === 'chosen.unanswered');
 }
 
+/**
+ * Starts the window's composition file on `shell`, whose read of the capabilities waits, on a system
+ * whose setting is dark where `systemDark` holds, and gives the start-up screen's spinner once it
+ * shows, and `first`, the theme that the page showed as the window's first element came into it.
+ */
+async function startUp(
+  shell: StandInShell,
+  systemDark: boolean,
+): Promise<{ readonly spinner: HTMLElement; readonly first: string | null | undefined }> {
+  const first = vi.fn(() => shownTheme());
+  await startTheWindow({ systemDark, atFirstDrawing: first });
+  const spinner = await startUpScreen(shell);
+  return { spinner, first: first.mock.results[0]?.value };
+}
+
 test(
   'navigation_001_the_window_is_drawn_once_the_shell_has_answered_what_the_person_chose_in_its_theme',
   IMPORT_BOUND,
@@ -38,17 +59,18 @@ test(
     const shell = shellOfTheWindow({ kind: 'waits' });
     const chosen = deferred<unknown>();
     shell.answer('chosen', () => chosen.promise);
+    const first = vi.fn(() => shownTheme());
 
-    await startTheWindow();
+    await startTheWindow({ atFirstDrawing: first });
     await shell.sentTimes('chosen', 1);
 
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
     expect(shownTheme()).toBeNull();
     chosen.resolve({ theme: 'dark', sidebar_folded: false });
-    await screen.findByRole('status', { name: 'Starting' });
-    expect(shownTheme()).toBe('dark');
-    await startListens(shell);
+    const spinner = await startUpScreen(shell);
+    expect(first).toHaveReturnedWith('dark');
+    expect(shownTheme(spinner)).toBe('dark');
     expect(unanswered(shell)).toEqual([]);
   },
 );
@@ -62,11 +84,11 @@ test(
       shell.answer('chosen', () => ({ theme: 'light', sidebar_folded: false }));
       shell.refuse('plugin:shell|chosen');
 
-      await startTheWindow({ systemDark });
+      const { spinner, first } = await startUp(shell, systemDark);
 
-      await screen.findByRole('status', { name: 'Starting' });
-      expect(shownTheme()).toBe(systemDark ? 'dark' : 'light');
-      await startListens(shell);
+      const theme = systemDark ? 'dark' : 'light';
+      expect(first).toBe(theme);
+      expect(shownTheme(spinner)).toBe(theme);
       expect(unanswered(shell)).toEqual([
         { line: { level: 'error', event: 'chosen.unanswered', values: {} } },
       ]);
@@ -103,18 +125,6 @@ test(
   },
 );
 
-/**
- * Starts the window's composition file on `shell`, whose read of the capabilities waits, on a system
- * whose setting is dark where `systemDark` holds, and gives the start-up screen's spinner once it
- * shows.
- */
-async function startUpScreen(shell: StandInShell, systemDark: boolean): Promise<HTMLElement> {
-  await startTheWindow({ systemDark });
-  const spinner = await screen.findByRole('status', { name: 'Starting' });
-  await startListens(shell);
-  return spinner;
-}
-
 /** Answers the waiting read of the capabilities on `shell`, and gives Sign in's heading once it shows. */
 async function signInScreen(shell: StandInShell): Promise<HTMLElement> {
   await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
@@ -130,8 +140,9 @@ test(
     shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
     shell.refuse('plugin:shell|region');
 
-    const spinner = await startUpScreen(shell, false);
+    const { spinner, first } = await startUp(shell, false);
 
+    expect(first).toBe('dark');
     expect(shownTheme(spinner)).toBe('dark');
     await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
     expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
@@ -151,7 +162,7 @@ test(
       const shell = shellOfTheWindow({ kind: 'waits' });
       shell.answer('chosen', () => ({ theme, sidebar_folded: false }));
 
-      const spinner = await startUpScreen(shell, systemDark);
+      const { spinner } = await startUp(shell, systemDark);
 
       expect(shownTheme(spinner)).toBe(theme);
       act(() => changeSystemTheme(!systemDark));
@@ -174,7 +185,7 @@ test(
       const [setting, other] = systemDark ? (['dark', 'light'] as const) : (['light', 'dark'] as const);
       const shell = shellOfTheWindow({ kind: 'waits' });
 
-      const spinner = await startUpScreen(shell, systemDark);
+      const { spinner } = await startUp(shell, systemDark);
 
       expect(shownTheme(spinner)).toBe(setting);
       act(() => changeSystemTheme(!systemDark));

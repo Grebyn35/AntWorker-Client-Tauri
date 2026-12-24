@@ -5,6 +5,9 @@
 #[cfg(windows)]
 use std::process::Command;
 
+#[cfg(windows)]
+use test_support::output_of;
+
 use super::App;
 
 /// A desktop whose setting is light or dark.
@@ -36,19 +39,19 @@ impl Desktop {
     ///
     /// # Panics
     ///
-    /// Panics where the system's program that reads the registry doesn't run.
+    /// Panics where the system's program that reads the registry doesn't run, and as [`output_of`]
+    /// does.
     #[cfg(windows)]
     #[must_use]
     pub fn each() -> Vec<Self> {
-        let read = Command::new("reg")
-            .args([
-                "query",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                "/v",
-                "AppsUseLightTheme",
-            ])
-            .output()
-            .expect("the system's program reads the registry");
+        let mut query = Command::new("reg");
+        query.args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "/v",
+            "AppsUseLightTheme",
+        ]);
+        let read = output_of(query).expect("the system's program reads the registry");
         // As in `AppsUseLightTheme    REG_DWORD    0x0`, which a system that is light has as `0x1`,
         // or not at all.
         let dark = String::from_utf8_lossy(&read.stdout)

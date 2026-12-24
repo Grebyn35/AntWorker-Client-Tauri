@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { deferred } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
-import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
+import { IMPORT_BOUND, shellOfTheWindow, startTheWindow, startUpScreen } from '../../tests/window/window';
 import type { formatDate } from '../components';
 
 afterEach(removeStandInShell);
@@ -11,18 +11,21 @@ afterEach(removeStandInShell);
 const AT = new Date('2026-12-03T14:02:00Z');
 
 /**
- * Waits until the window that the test started on `shell`, whose read of the capabilities waits,
- * shows the start-up screen's spinner, and its start listens for the shell's messages, and gives
- * how its `formatDate` writes {@link AT} as a date, and each line `region.unanswered` that the
- * window gave the log by then.
+ * Starts the window on `shell`, whose read of the capabilities waits, and gives a function that waits
+ * until the start-up screen shows ({@link startUpScreen}), and gives how the window's `formatDate`
+ * wrote {@link AT} as a date as the window's first element came into the page, `first`, and how it
+ * writes it then, and each line `region.unanswered` that the window gave the log by then.
  */
-async function drawn(shell: StandInShell, format: typeof formatDate) {
-  await screen.findByRole('status', { name: 'Starting' });
-  await startListens(shell);
-  const unanswered = shell
-    .inputsOf('log')
-    .filter((input) => (input as { line: { event: string } }).line.event === 'region.unanswered');
-  return { date: format(AT, 'date'), unanswered };
+async function started(shell: StandInShell) {
+  const first = vi.fn((format: typeof formatDate) => format(AT, 'date'));
+  const format = await startTheWindow({ atFirstDrawing: first });
+  return async () => {
+    await startUpScreen(shell);
+    const unanswered = shell
+      .inputsOf('log')
+      .filter((input) => (input as { line: { event: string } }).line.event === 'region.unanswered');
+    return { first: first.mock.results[0]?.value, date: format(AT, 'date'), unanswered };
+  };
 }
 
 test(
@@ -33,13 +36,13 @@ test(
     const region = deferred<string | null>();
     shell.answer('region', () => region.promise);
 
-    const formatDate = await startTheWindow();
+    const drawn = await started(shell);
     await shell.sentTimes('region', 1);
 
     expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
     expect(shell.inputsOf('send')).toEqual([]);
     region.resolve('SE');
-    expect(await drawn(shell, formatDate)).toEqual({ date: '3 Dec 2026', unanswered: [] });
+    expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
   },
 );
 
@@ -51,9 +54,9 @@ test(
     shell.answer('region', () => 'SE');
     shell.refuse('plugin:shell|chosen');
 
-    const formatDate = await startTheWindow();
+    const drawn = await started(shell);
 
-    expect(await drawn(shell, formatDate)).toEqual({ date: '3 Dec 2026', unanswered: [] });
+    expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
   },
 );
 
@@ -64,9 +67,9 @@ test(
     const shell = shellOfTheWindow({ kind: 'waits' });
     shell.answer('region', () => null);
 
-    const formatDate = await startTheWindow();
+    const drawn = await started(shell);
 
-    expect(await drawn(shell, formatDate)).toEqual({ date: 'Dec 3, 2026', unanswered: [] });
+    expect(await drawn()).toEqual({ first: 'Dec 3, 2026', date: 'Dec 3, 2026', unanswered: [] });
   },
 );
 
@@ -78,9 +81,10 @@ test(
     shell.answer('region', () => 'SE');
     shell.refuse('plugin:shell|region');
 
-    const formatDate = await startTheWindow();
+    const drawn = await started(shell);
 
-    expect(await drawn(shell, formatDate)).toEqual({
+    expect(await drawn()).toEqual({
+      first: 'Dec 3, 2026',
       date: 'Dec 3, 2026',
       unanswered: [{ line: { level: 'error', event: 'region.unanswered', values: {} } }],
     });

@@ -423,6 +423,7 @@ export async function expectBarsWhileTheFirstRequestWaits(
   operation: OperationName,
   heading: string,
 ): Promise<void> {
+  // The screen's effect sends the request, which can be a turn of the event loop after the heading shows.
   await waitFor(() => expect(shell.requestsOf(operation)).toEqual([{ operation }]));
   expectStillBars(root);
   expectBarsInPlace(heading);

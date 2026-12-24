@@ -182,7 +182,7 @@ impl Driver {
     ///
     /// # Panics
     ///
-    /// Panics where the display holds no window, and where the first isn't read within the bound.
+    /// Panics where the display holds no window, or the first theme isn't read, within the bound.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn window_themes(&self) -> WindowThemes {

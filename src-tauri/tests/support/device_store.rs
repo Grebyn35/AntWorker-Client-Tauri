@@ -5,9 +5,10 @@
 
 use serde_json::{Value, json};
 
-use super::app::{Start, Started, quiet, started_with};
+use super::app::{Start, Started};
 use super::device::TestDevice;
 use super::lines::lines_so_far;
+use super::quiet::{quiet, started_with};
 
 /// What the command `chosen` of the app `started` answers.
 ///

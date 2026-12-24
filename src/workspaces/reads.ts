@@ -104,11 +104,11 @@ export class Reads {
   private drawn = false;
   /** Whether a read of the person's workspaces is under way. */
   private listing = false;
-  /** How many workspaces the switcher opened, so that a read of the person's workspaces that ends after it opened one holds nothing. */
+  /** How many workspaces the switcher opened, so that a read, of the person's workspaces or of the open one, that ends after it opened one holds nothing. */
   private chosen = 0;
   /** The workspace that went, whose message waits for the read of the person's workspaces that follows (WORKSPACES-016). */
   private went: WorkspaceItem | null = null;
-  /** The IDs, in small letters, that frames named while a read of the person's workspaces was under way. */
+  /** The IDs, in small letters, of the workspaces that `workspaceChanged` took while a read of the person's workspaces was under way. */
   private readonly named = new Set<string>();
   /** Whether a frame said, while that read was under way, that the replay was cut short, or that the person's access changed. */
   private changed = false;
@@ -155,8 +155,8 @@ export class Reads {
 
   /**
    * Holds `workspace`, which the switcher opened, as the open one (WORKSPACES-005), which the
-   * device keeps (WORKSPACES-011), and reads it again, as where a frame names it, where a frame may
-   * have changed it since the switcher read it, as `changed` says.
+   * device keeps (WORKSPACES-011), and reads it again, as where a frame names it, where a frame that
+   * may have changed it came since the switcher opened, as `changed` says.
    */
   readonly choose = (workspace: WorkspaceItem, changed: boolean): void => {
     this.chosen += 1;
@@ -231,7 +231,10 @@ export class Reads {
     (now ? this.draws.drawNow : this.draws.draw)(state);
   }
 
-  /** Reads the open workspace again where a frame named it, `id`, or holds the frame until the read of the person's workspaces ends. */
+  /**
+   * Reads the open workspace again where it is the one of the ID `id`, which a frame may have
+   * changed, or holds the ID until the read of the person's workspaces under way ends.
+   */
   private workspaceChanged(id: string): void {
     if (this.listing) {
       this.named.add(id.toLowerCase());
@@ -351,9 +354,10 @@ export class Reads {
 
   /**
    * Reads what the frames that came while the read of the person's workspaces was under way ask
-   * for, by what the area holds now: the open workspace again, where one named it or said that the
-   * replay was cut short or that the person's access changed, and the person's workspaces where they
-   * are in none, and one of those or `membership.created` came (WORKSPACES-013, WORKSPACES-017).
+   * for, by what the area holds now: the open workspace again, where `workspaceChanged` took its ID,
+   * or a frame said that the replay was cut short or that the person's access changed, and the
+   * person's workspaces where they are in none, and one of the latter two or `membership.created`
+   * came (WORKSPACES-013, WORKSPACES-017).
    */
   private readFramesHeld(): void {
     const named = [...this.named];
@@ -395,36 +399,39 @@ export class Reads {
     }
     this.reading = true;
     const { id } = open;
+    const chosen = this.chosen;
     this.answering = ofWorkspace(waiting, id);
     sendAsIs({ operation: 'GET /v1/workspaces/{workspace_id}', path: { workspace_id: id } }).then(
-      (answer) => this.readEnded(id, { kind: 'read', workspace: answer.body }),
-      (failure: SendFailure) => this.readEnded(id, isGone(failure) ? { kind: 'gone' } : { kind: 'failed' }),
+      (answer) => this.readEnded(chosen, { kind: 'read', workspace: answer.body }),
+      (failure: SendFailure) =>
+        this.readEnded(chosen, isGone(failure) ? { kind: 'gone' } : { kind: 'failed' }),
     );
   }
 
   /**
-   * Holds how the read again of the workspace `id` ended, `ended`, where that workspace is still
-   * the open one: what it read in the open one's place, or, where it went, the read of the person's
-   * workspaces, for which the answers of that read and those that wait for the next one of that
-   * workspace then wait (WORKSPACES-015). A failure of another kind leaves the area what it holds
-   * (WORKSPACES-012). Otherwise gives the read's answers how it ended, or, where the area isn't
-   * drawn, that no read of theirs ended (WORKSPACES-023), and reads the open workspace again where a
-   * frame or an answer asked for it meanwhile.
+   * Holds how the read again of the open workspace that was sent where the switcher had opened
+   * `chosen` workspaces ended, `ended`, where the switcher opened none since: what it read in the
+   * open one's place, or, where it went, the read of the person's workspaces, for which the answers
+   * of that read and those that wait for the next one of that workspace then wait (WORKSPACES-015).
+   * A failure of another kind leaves the area what it holds (WORKSPACES-012). Otherwise gives the
+   * read's answers how it ended, or, where the area isn't drawn, that no read of theirs ended
+   * (WORKSPACES-023), and reads the open workspace again where a frame or an answer asked for it
+   * meanwhile.
    */
-  private readEnded(id: string, ended: Ended): void {
+  private readEnded(chosen: number, ended: Ended): void {
     this.reading = false;
     const answering = this.answering;
     this.answering = [];
-    const open = this.openOne();
-    if (open !== null && open.id === id && ended.kind === 'gone') {
+    const open = chosen === this.chosen ? this.openOne() : null;
+    if (open !== null && ended.kind === 'gone') {
       this.went = open;
-      this.going = [...answering, ...ofWorkspace(this.waiting, id)];
+      this.going = [...answering, ...ofWorkspace(this.waiting, open.id)];
       this.waiting = [];
       this.more = false;
       this.readWorkspaces(false);
       return;
     }
-    if (open !== null && open.id === id && ended.kind === 'read') {
+    if (open !== null && ended.kind === 'read') {
       this.hold({ state: 'read', open: withRead(open, ended.workspace), went: null }, true);
     }
     give(answering, this.drawn ? ended : { kind: 'failed' });

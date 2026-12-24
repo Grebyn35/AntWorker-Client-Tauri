@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::TestDevice;
-use crate::support::{Started, command_in, wait_for};
+use crate::support::{Started, command_in, joined, wait_for};
 
 /// What the device held at such a moment.
 #[derive(Clone)]
@@ -66,5 +66,5 @@ pub fn command_while_the_log_waits(started: &Started, name: &'static str) -> Res
     let version = started.command("version", json!({}));
     started.device.let_print_go();
     assert!(version.is_ok(), "{version:?}");
-    asked.join().expect("the command is answered")
+    joined("the command is answered", asked)
 }

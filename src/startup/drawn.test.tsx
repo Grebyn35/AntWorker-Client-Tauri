@@ -6,7 +6,7 @@ import { pressByKey } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { answerTheStart, Next, owingTheProof, read, started } from '../../tests/window/start';
 import { ThrowsAsDrawn, ThrowsInAnEffect, throwingOnPurpose } from '../../tests/window/throws';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import { CaughtScreens } from '../shell';
 import { Start } from './index';
 
@@ -18,7 +18,7 @@ const DRAWN = { line: { level: 'info', event: 'window.drawn', values: {} } };
 
 test('startup_033_once_the_reads_have_ended_and_what_shows_then_is_drawn_the_log_says_so', async () => {
   const { shell } = started([{ kind: 'waits' }]);
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
+  await startListens(shell);
   await settled();
   expect(shell.inputsOf('log')).toEqual([]);
 

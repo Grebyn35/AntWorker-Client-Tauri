@@ -9,7 +9,7 @@ use super::sender::SendFailure;
 
 /// The session's tokens at one change of them, which the sender gives each change, so that the
 /// tokens that a try carried and those that the sender keeps are compared without a token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Stamp {
     /// How many times the tokens had changed, with this change, which tells it from each other.
     pub(super) change: u64,
@@ -27,7 +27,7 @@ impl Stamp {
 }
 
 /// A general refusal that the sender asks for an answer to (SHELL-044, SHELL-045).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Asked {
     /// `request.access_token_expired`.
     AccessTokenExpired,
@@ -55,7 +55,7 @@ impl Asked {
 
 /// A general refusal that the sender tells an area of, which answers it by itself, after which the
 /// request ends as answered (SHELL-055).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub enum Told {
     /// `request.email_unverified`.
     EmailUnverified,
@@ -89,7 +89,6 @@ impl Told {
 }
 
 /// How an area answered a refusal, which says how the request goes on.
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     /// The sender keeps other tokens than those that the refused try carried, as after a
     /// refresh, so the request is sent again with them (SHELL-045).

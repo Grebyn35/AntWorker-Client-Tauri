@@ -1,14 +1,14 @@
 //! `startup`'s refresh of the session's tokens before their access token expires (STARTUP-011,
 //! STARTUP-012).
 
-use serde_json::{Value, json};
+use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
     expired, joined, kept, kept_with_no_end, plain, refreshes, refused, seconds, send_aside, sent,
     session_read_from_the_store, signed_in_with, signed_out_others, started, the_session_ended,
-    timed, wait_for, wait_until_kept,
+    timed, wait_for, wait_for_refreshes, wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
@@ -59,14 +59,6 @@ fn refreshing_beside_a_refused_request(refresh: Reply) -> Started {
     signed_in_with(&started, timed(201, "A1", "R1", 16));
     started.device.wait_until_shell_waits_for(seconds(12));
     started
-}
-
-/// Waits until the API has taken `count` refreshes, and gives their bodies.
-fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
-    wait_for(&format!("the API takes {count} refreshes"), || {
-        let refreshes = refreshes(started);
-        (refreshes.len() >= count).then_some(refreshes)
-    })
 }
 
 /// Ends the shell's first wait of 20 seconds, the loop's once its refresh has ended (STARTUP-012),

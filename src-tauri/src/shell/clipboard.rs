@@ -22,7 +22,7 @@ use super::system_clipboard::Cleared;
 pub const SECRET_KEPT: Duration = Duration::from_secs(60);
 
 /// How a copy fails for the window, of which the log has a line.
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CopyFailure {
     /// The system's clipboard didn't take the text, or, of a secret, took it, and the mark of the

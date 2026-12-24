@@ -75,16 +75,18 @@ test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_se
 
   const restart = await restartButton();
 
-  const line = screen.getByText('Update ready');
+  const words = screen.getByText('Update ready');
+  const line = words.closest('.sidebar__line') as HTMLElement;
+  expectIcon(line, 'ArrowUpCircle');
   const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
   expectInOrder(
     within(sidebar).getByRole('navigation', { name: 'Every workspace' }),
-    line,
+    line.querySelector('[aria-hidden="true"] svg') as Element,
+    words,
     restart,
     within(sidebar).getByRole('button', { name: accountMenuOf() }),
   );
-  expect(line.closest('.sidebar__line')?.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
-  expect(line.closest('.motion-fade-in')).not.toBeNull();
+  expect(words.closest('.motion-fade-in')).not.toBeNull();
   await expectAccessible(root);
 });
 

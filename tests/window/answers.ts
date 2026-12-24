@@ -1,22 +1,21 @@
 // What the window tests of the general refusals that the bridge asks the window's areas to answer
-// share (TEST-07): the operations and the workspace that their requests name, the deletion of the
-// workspace, its transfer, whose request has a path and a body, and the request of `OTHERS`, each
-// with its answer of 204, the refusals of a permission, of a workspace of which the person is no
-// member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, what the code
-// that sent a request gets back where such a refusal comes back to it or the request ends as
-// answered, the answers that a test gives the bridge, which keep what each was asked, how a test
+// share (TEST-07): the operations and the workspaces that their requests name, the deletion of a
+// workspace, the transfer of another, whose request has a path and a body, and the request of
+// `OTHERS`, each with its answer of 204, the refusals of a permission, of a workspace of which the
+// person is no member and of a request that needs a fresh proof, `DENIED`, `GONE` and `PROOF`, what
+// the code that sent a request gets back where such a refusal comes back to it or the request ends
+// as answered, the answers that a test gives the bridge, which keep what each was asked, how a test
 // reads that a request waits for its answer, the tests that the bridge's answers to `DENIED` and to
 // `GONE` share, which take the refusal, and the test of a refusal of another code, which they share
 // with the answer to `PROOF`; and the refusal of 500, `INTERNAL_ERROR`, the one of too many
 // requests, `TOO_MANY`, and a failure of each kind that ARCH-05 names, `failuresOfEachKind`, which
-// other tests share too. Of the window's code, this
-// file imports `shell`'s alone.
+// other tests share too. Of the window's code, this file imports `shell`'s alone.
 
 import { expect, vi } from 'vitest';
 import { answerWith, send } from '../../src/shell';
 import { deferred } from './page';
 import { type Reply, type StandInShell, shellTakingLines, TRACE_ID } from './shell';
-import { ACME } from './workspaces';
+import { ACME, SIDE_PROJECT } from './workspaces';
 
 /**
  * An operation of a workspace, whose `x-permission` is `workspace.delete`, for which the copy
@@ -46,7 +45,7 @@ export const ENDED = { kind: 'success', status: 204, body: null } as const;
  */
 export const SIGN_OUT = 'DELETE /v1/users/me/sessions/current';
 
-/** The workspace that the requests name, Acme. */
+/** The workspace that {@link deletion} names, Acme. */
 export const WORKSPACE = ACME.id;
 
 /** The request of {@link DELETE} of {@link WORKSPACE}. */
@@ -62,10 +61,10 @@ const DELETED = { kind: 'success', status: 204, body: null } as const;
  */
 export const TRANSFER = 'POST /v1/workspaces/{workspace_id}/transfer';
 
-/** The request of {@link TRANSFER} of {@link WORKSPACE}, to the member whose ID its body names. */
+/** The request of {@link TRANSFER} of Side Project, to the member whose ID its body names. */
 export const transfer = {
   operation: TRANSFER,
-  path: { workspace_id: WORKSPACE },
+  path: { workspace_id: SIDE_PROJECT.id },
   body: { user_id: '5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716' },
 } as const;
 
@@ -196,66 +195,78 @@ export async function expectTheRequestWaitsForItsAnswer(
 }
 
 /**
- * What {@link answering} gives once the bridge has asked the answer to `refusal` of
- * {@link deletion} once, and the answer to a refusal of the proof `proofs` times, none where none is
- * given: the deletion's workspace and its permission, `workspace.delete`, where `refusal` is
- * {@link DENIED}, and its workspace where it is {@link GONE}.
+ * Two requests whose refusals have the bridge ask an answer, {@link deletion} and {@link transfer},
+ * each of an operation that names a permission of its own, and of a workspace of its own, with that
+ * permission and the answer of 204 to the request.
  */
-function askedOnce(refusal: AskingRefusal, proofs = 0): Asked {
+const ASKING = [
+  { request: deletion, permission: 'workspace.delete', success: DELETED },
+  { request: transfer, permission: 'workspace.transfer', success: TRANSFERRED },
+] as const;
+
+/**
+ * Sends each request of {@link ASKING}, in turn, which the stand-in refuses with `refusal`, and would
+ * answer with its success after that, and fails unless each ends with `ends`. The answer to `refusal`
+ * says that what the request needs went, or that it didn't where `went` is `false`. Fails, too,
+ * unless the bridge asked that answer once of each request, of its workspace and its permission where
+ * `refusal` is {@link DENIED}, and of its workspace where it is {@link GONE}, and sent each once.
+ * Where `proven` holds, the stand-in refuses each request with {@link PROOF} first, each proof that
+ * the bridge asks for passes, and this fails unless the bridge asked for as many proofs as there are
+ * requests, and sent each request twice.
+ */
+async function expectEachAsked(
+  refusal: AskingRefusal,
+  ends: unknown,
+  { went = true, proven = false }: { readonly went?: boolean; readonly proven?: boolean } = {},
+): Promise<void> {
+  const shell = shellTakingLines();
+  for (const { request, success } of ASKING) {
+    shell.replies(request.operation, ...(proven ? [PROOF] : []), refusal, success);
+  }
+  const asked = answering(went);
+
+  for (const { request } of ASKING) {
+    await expect(send(request)).rejects.toEqual(ends);
+  }
+
   const denied = refusal.code === DENIED.code;
-  return {
-    permissions: denied ? [[WORKSPACE, 'workspace.delete']] : [],
-    workspaces: denied ? [] : [WORKSPACE],
-    proofs,
-  };
+  expect(asked).toEqual({
+    permissions: denied
+      ? ASKING.map(({ request, permission }) => [request.path.workspace_id, permission])
+      : [],
+    workspaces: denied ? [] : ASKING.map(({ request }) => request.path.workspace_id),
+    proofs: proven ? ASKING.length : 0,
+  });
+  for (const { request } of ASKING) {
+    expect(shell.requestsOf(request.operation)).toHaveLength(proven ? 2 : 1);
+  }
 }
 
 /**
- * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, ends as answered, with
- * the refusal's code, where the answer to it says that what the request needs went, once the
- * bridge has asked the answer as {@link askedOnce} says, with the deletion sent once (SHELL-082,
+ * Fails unless a request that is refused with `refusal` ends as answered, with the refusal's code,
+ * where the answer to it says that what the request needs went, as {@link expectEachAsked} reads it
+ * (SHELL-082, SHELL-085).
+ */
+export function expectAnsweredWhereTheAnswerSaysItWent(refusal: AskingRefusal): Promise<void> {
+  return expectEachAsked(refusal, answeredOf(refusal));
+}
+
+/**
+ * Fails unless a request that is refused with `refusal` ends with that refusal, where the answer to
+ * it says that what the request needs didn't go, as {@link expectEachAsked} reads it (SHELL-082,
  * SHELL-085).
  */
-export async function expectAnsweredWhereTheAnswerSaysItWent(refusal: AskingRefusal): Promise<void> {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, refusal, DELETED);
-  const asked = answering(true);
-
-  await expect(send(deletion)).rejects.toEqual(answeredOf(refusal));
-  expect(asked).toEqual(askedOnce(refusal));
-  expect(shell.requestsOf(DELETE)).toHaveLength(1);
+export function expectTheRefusalWhereTheAnswerSaysItDidntGo(refusal: AskingRefusal): Promise<void> {
+  return expectEachAsked(refusal, refusedOf(refusal), { went: false });
 }
 
 /**
- * Fails unless {@link deletion}, which the stand-in refuses with `refusal`, ends with that refusal,
- * where the answer to it says that what the request needs didn't go, once the bridge has asked the
- * answer as {@link askedOnce} says, with the deletion sent once (SHELL-082, SHELL-085).
+ * Fails unless a request that is refused with `refusal` once the bridge has sent it again after a
+ * proof ends as answered, with the refusal's code, where the answer to it says that what the request
+ * needs went, as {@link expectEachAsked} reads it (SHELL-082, SHELL-085).
  */
-export async function expectTheRefusalWhereTheAnswerSaysItDidntGo(refusal: AskingRefusal): Promise<void> {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, refusal, DELETED);
-  const asked = answering(false);
-
-  await expect(send(deletion)).rejects.toEqual(refusedOf(refusal));
-  expect(asked).toEqual(askedOnce(refusal));
-  expect(shell.requestsOf(DELETE)).toHaveLength(1);
-}
-
-/**
- * Fails unless {@link deletion}, which the stand-in refuses with {@link PROOF}, and with `refusal`
- * once the bridge has sent it again after the proof passed, ends as answered, with the refusal's
- * code, where the answer to it says that what the request needs went, once the bridge has asked
- * the answers as {@link askedOnce} says, of one proof, with the deletion sent twice (SHELL-082,
- * SHELL-085).
- */
-export async function expectAnsweredWhereSentAgainAfterTheProof(refusal: AskingRefusal): Promise<void> {
-  const shell = shellTakingLines();
-  shell.replies(DELETE, PROOF, refusal);
-  const asked = answering(true);
-
-  await expect(send(deletion)).rejects.toEqual(answeredOf(refusal));
-  expect(asked).toEqual(askedOnce(refusal, 1));
-  expect(shell.requestsOf(DELETE)).toHaveLength(2);
+export function expectAnsweredWhereSentAgainAfterTheProof(refusal: AskingRefusal): Promise<void> {
+  return expectEachAsked(refusal, answeredOf(refusal), { proven: true });
 }
 
 /**

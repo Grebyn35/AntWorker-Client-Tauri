@@ -5,8 +5,8 @@ use serde_json::Value;
 #[cfg(unix)]
 use crate::support::mode;
 use crate::support::{
-    DIRECTORY_NOT_REMOVED, Start, events_printed, quiet, send_line, start, start_alone, started,
-    started_with, wait_for_start,
+    DIRECTORY_NOT_REMOVED, Start, events_printed, joined_panicked, quiet, send_line, start,
+    start_alone, started, started_alone_with, started_with, wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -177,21 +177,20 @@ fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_fi
 fn shell_005_once_a_write_to_the_standard_output_failed_no_line_says_that_the_file_takes_no_more_lines()
  {
     let log = filled(SIZE - bytes_of_a_start());
-    let started = start_alone(Start {
+    let started = started_alone_with(Start {
         log: Some(log),
         cut_place_taken: true,
         ..quiet()
     });
-    wait_for_start(&started);
     started.device.fail_next_print();
 
     // The file is full, and its oldest lines can't go, so it takes no more from this line on.
     send_line(&started, "window.last");
     // The handling of a panic returns once the lines given before it are written, the line that
     // would say that the file stopped among them.
-    let panicked = std::thread::spawn(|| panic!("the lines before this are written")).join();
+    let panics = std::thread::spawn(|| panic!("the lines before this are written"));
+    joined_panicked("the lines before the panic are written", panics);
 
-    assert!(panicked.is_err());
     assert_eq!(
         events_printed(&started, 2),
         ["app.started", "update.off"],
@@ -328,9 +327,9 @@ fn message_of_a_panic_of(characters: usize) -> Value {
     let started = start_alone(quiet());
     let message: &'static str = "x".repeat(characters).leak();
 
-    let panicked = std::thread::spawn(move || std::panic::panic_any(message)).join();
+    let panics = std::thread::spawn(move || std::panic::panic_any(message));
 
-    assert!(panicked.is_err());
+    joined_panicked("the panic is handled", panics);
     started.wait_for_line("shell.panicked")["message"].clone()
 }
 

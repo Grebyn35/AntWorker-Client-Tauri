@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    SECRET, assert_cleared_line, command_while_the_log_waits, copy_a_secret, quiet, start,
-    start_alone, with_newer,
+    SECRET, assert_cleared_line, command_while_the_log_waits, quiet, start, start_alone,
+    with_a_secret, with_newer,
 };
 
 #[test]
@@ -38,8 +38,7 @@ fn shell_106_a_restart_that_doesnt_open_the_app_again_fails_and_is_a_line_of_the
 
 #[test]
 fn shell_106_the_line_of_a_restart_is_in_the_file_before_the_app_is_opened_again() {
-    let started = start(quiet());
-    copy_a_secret(&started);
+    let started = with_a_secret();
 
     let answer = command_while_the_log_waits(&started, "restart");
 
@@ -52,8 +51,7 @@ fn shell_106_the_line_of_a_restart_is_in_the_file_before_the_app_is_opened_again
 
 #[test]
 fn shell_071_a_restart_that_the_window_asks_for_empties_the_clipboard_of_a_secret_first() {
-    let started = start(quiet());
-    copy_a_secret(&started);
+    let started = with_a_secret();
 
     let answer = started.command("restart", json!({}));
 

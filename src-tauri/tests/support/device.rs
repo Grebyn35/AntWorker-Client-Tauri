@@ -32,7 +32,9 @@ use tauri_plugin_updater::Update;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
-pub use clipboard::{SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret};
+pub use clipboard::{
+    SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret, with_a_secret,
+};
 use left::Left;
 pub use left::command_while_the_log_waits;
 use prints::HeldPrint;

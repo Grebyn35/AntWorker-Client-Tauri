@@ -65,8 +65,6 @@ const HEADING = 'Set up two-step verification';
 test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const drawn = await setupShown([{ kind: 'waits' }]);
 
-  // The screen's effect sends the start once the heading has drawn, which can be in a later turn
-  // of the event loop than the one in which the heading shows.
   await expectBarsWhileTheFirstRequestWaits(drawn, START_SETUP, HEADING);
   expect(screen.queryByRole('textbox')).toBeNull();
 });

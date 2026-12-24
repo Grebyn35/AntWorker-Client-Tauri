@@ -25,7 +25,6 @@ use crate::shell::telemetry::Telemetry;
 const SESSION: &str = "session";
 
 /// The session's tokens.
-#[derive(Clone)]
 struct Tokens {
     access_token: Secret,
     refresh_token: Secret,
@@ -58,7 +57,7 @@ impl Serialize for Tokens {
 
 /// The time that the access token of the tokens of `stamp` had left, `left`, as an answer that the
 /// sender read when the device's clock said `at` gave it (SHELL-053).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct TimeLeft {
     pub stamp: Stamp,
     pub left: Duration,
@@ -95,7 +94,7 @@ impl Kept {
 }
 
 /// What an end of the session that an area asks for did (STARTUP-007).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(PartialEq)]
 pub enum Ending {
     /// The session ended: the sender kept the tokens of the stamp, and keeps none from then on.
     Ended,

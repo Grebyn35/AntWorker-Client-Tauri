@@ -14,6 +14,7 @@ import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/windo
 import {
   answersHeld,
   drawHeld,
+  drawWithAnswersHeld,
   expectNoPictureWhereTheBytesDrawNoImage,
   partsOf,
   pictureOf,
@@ -25,19 +26,16 @@ import { HeldPictures } from './pictures';
 afterEach(removeStandInShell);
 
 test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_its_bytes_draw_an_image', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  drawHeld(
+  const { shell, answers } = await drawWithAnswersHeld(
     <>
       <Shows name="first" path={AVATAR_PATH} />
       <Shows name="second" path={AVATAR_PATH} />
     </>,
   );
-  await settled();
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
   expect([shownBy('first'), shownBy('second')]).toEqual(['none', 'none']);
-  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
+  answers.get(AVATAR_PATH).resolve(pictureBytes('Olivia'));
   const first = await pictureOf('first');
 
   expect(shownBy('second')).toBe(first);
@@ -85,18 +83,15 @@ test('shell_088_a_part_drawn_in_no_pictures_that_the_window_holds_asks_for_no_pi
 });
 
 test('shell_088_at_most_six_reads_of_pictures_are_under_way_at_once', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  drawHeld(partsOf(1, 8));
-  await settled();
+  const { shell, answers } = await drawWithAnswersHeld(partsOf(1, 8));
 
   expect(shell.inputsOf('picture')).toEqual(
     [1, 2, 3, 4, 5, 6].map((number) => ({ path: picturePath(number) })),
   );
-  answers.get(picturePath(2))?.resolve(pictureBytes('2'));
+  answers.get(picturePath(2)).resolve(pictureBytes('2'));
   await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(7));
   expect(shell.inputsOf('picture')[6]).toEqual({ path: picturePath(7) });
-  answers.get(picturePath(3))?.reject({ kind: 'no_answer' });
+  answers.get(picturePath(3)).reject({ kind: 'no_answer' });
   await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(8));
   expect(shell.inputsOf('picture')[7]).toEqual({ path: picturePath(8) });
   await settled();
@@ -119,19 +114,16 @@ test('shell_088_an_ask_that_ended_while_none_waited_leaves_its_place_to_the_next
 });
 
 test('shell_088_an_ask_that_waited_takes_the_place_of_the_one_that_ended_and_six_stay_under_way', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = drawHeld(partsOf(1, 8));
-  await settled();
-  answers.get(picturePath(1))?.resolve(pictureBytes('1'));
-  answers.get(picturePath(2))?.resolve(pictureBytes('2'));
+  const { shell, answers, redraw } = await drawWithAnswersHeld(partsOf(1, 8));
+  answers.get(picturePath(1)).resolve(pictureBytes('1'));
+  answers.get(picturePath(2)).resolve(pictureBytes('2'));
   await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(8));
 
   redraw(partsOf(1, 9));
   await settled();
 
   expect(shell.inputsOf('picture')).toHaveLength(8);
-  answers.get(picturePath(3))?.resolve(pictureBytes('3'));
+  answers.get(picturePath(3)).resolve(pictureBytes('3'));
   await waitFor(() => expect(shell.inputsOf('picture')).toHaveLength(9));
   expect(shell.inputsOf('picture')[8]).toEqual({ path: picturePath(9) });
 });
@@ -144,7 +136,7 @@ test('shell_091_an_ask_that_waited_for_its_place_as_what_holds_the_pictures_went
   expect(shell.inputsOf('picture')).toHaveLength(6);
 
   redraw(<p>Nothing</p>);
-  answers.get(picturePath(1))?.resolve(pictureBytes('1'));
+  answers.get(picturePath(1)).resolve(pictureBytes('1'));
   await settled();
 
   expect(shell.inputsOf('picture')).toHaveLength(6);

@@ -24,7 +24,7 @@ struct System {
 }
 
 /// What a clearing of the clipboard did (SHELL-071).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub enum Cleared {
     /// The clipboard held the secret of the app's last copy of one, and is now empty.
     Emptied,

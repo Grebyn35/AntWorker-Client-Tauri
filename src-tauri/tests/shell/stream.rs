@@ -2,14 +2,12 @@
 //! head within the request's 30 seconds (SHELL-024), and its body bounded by its frames alone
 //! (SHELL-025).
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
+use crate::support::telemetry::wait_for_the_open;
 use crate::support::{
-    ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, next_message, signed_in_streaming,
-    signed_in_with_opens,
+    ANSWER_WAIT, OPEN, next_message, opened_again_after_a_second, signed_in_with_opens, streaming,
 };
 
 #[test]
@@ -22,23 +20,16 @@ fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_bod
     started.device.pass_the_wait_of(ANSWER_WAIT);
     let unanswered = started.wait_for_line("request.unanswered");
     assert_eq!(unanswered["operation"], OPEN);
-    started
-        .device
-        .wait_until_shell_waits_for(Duration::from_secs(1));
-    started.device.pass_the_wait_of(Duration::from_secs(1));
-    assert_eq!(started.api.wait_for_opens(2).len(), 2);
+    assert_eq!(opened_again_after_a_second(&started).len(), 2);
 
     // The second's head came, and no wait of 30 seconds bounds its body.
-    started
-        .device
-        .wait_until_shell_waits_for(STREAM_FIRST_FRAME_WAIT);
+    wait_for_the_open(&started);
     assert_eq!(started.device.waits_of(ANSWER_WAIT), 0);
 }
 
 #[test]
 fn shell_025_the_streams_body_is_bounded_by_its_frames_alone() {
-    let (started, events) = signed_in_streaming();
-    let frames = started.messages("frame");
+    let (_started, events, frames) = streaming();
     let more = "x".repeat(900 * 1024);
 
     // Five frames of 900 KiB each, more than 4,194,304 bytes in all.

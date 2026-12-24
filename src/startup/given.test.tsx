@@ -230,6 +230,25 @@ test('startup_027_an_ask_while_a_read_is_under_way_is_called_once_the_read_after
   expect(screen.getByText('Ends: read')).toBeDefined();
 });
 
+test('startup_027_an_ask_s_function_is_called_with_read_where_an_area_gave_a_session_or_none_while_its_read_was_under_way', async () => {
+  for (const [given, shows] of [
+    [null, 'Session: none'],
+    [owingTheProof.session, OWES_THE_PROOF],
+  ] as const) {
+    const { shell } = await givingOn([read()], [signedIn, { kind: 'waits' }], [given]);
+    await readAndWait();
+    await shell.sentTimes('session', 2);
+    await give(0);
+    expect(screen.getByText('Ends: none')).toBeDefined();
+
+    await act(async () => shell.answerSessionWaiting(signedIn));
+
+    expect(screen.getByText('Ends: read')).toBeDefined();
+    expect(screen.getByText(shows)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('startup_027_an_ask_where_the_window_holds_no_session_that_the_api_answered_reads_nothing_and_is_called_with_read', async () => {
   const { shell } = await givingOn([read()], [owingTheProof], [null]);
   await give(0);

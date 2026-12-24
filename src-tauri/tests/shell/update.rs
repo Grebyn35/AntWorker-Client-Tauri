@@ -9,7 +9,7 @@ use test_support::{Offer, SigningKey};
 use crate::support::{
     NEWER_VERSION, PACKAGE, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
     command_while_the_log_waits, copy_a_secret, lines_so_far, next_message, release, start,
-    start_alone, wait_for, with_newer,
+    start_alone, started_with, wait_for, with_newer,
 };
 
 #[test]
@@ -91,15 +91,13 @@ fn shell_011_the_four_hours_start_once_the_download_has_ended() {
 
 #[test]
 fn shell_011_an_app_that_no_installer_installed_asks_for_no_update() {
-    let started = start(Start {
+    let started = started_with(Start {
         installed: false,
         ..with_newer()
     });
 
-    // A read after the line comes after the decision, as `assert_asks_for_none_and_says_so_once`
-    // says.
-    started.wait_for_line("update.off");
-
+    // The start has written the line that says why the app asks for none, so a read comes after the
+    // decision, as `assert_asks_for_none_and_says_so_once` says.
     assert_eq!(started.updates.asked_for_newest(), 0);
     assert_eq!(
         started.device.waits(),

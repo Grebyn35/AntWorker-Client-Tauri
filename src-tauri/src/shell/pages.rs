@@ -34,7 +34,7 @@ impl Pages {
 }
 
 /// How the opening of a page fails for the window, of which the log has a line.
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenFailure {
     /// The capabilities that the sender read last named no address that the shell may open.

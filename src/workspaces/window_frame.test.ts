@@ -14,7 +14,7 @@ import {
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
-import { chooseInTheSwitcher, tileOf } from '../../tests/window/switcher';
+import { chooseInTheSwitcher, openSwitcher, tileOf } from '../../tests/window/switcher';
 import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown } from '../../tests/window/window_frame';
 import {
@@ -22,9 +22,11 @@ import {
   ACME_LABS,
   SIDE_PROJECT,
   streamClosed,
+  workspaceRead,
   workspacesRead,
+  workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
-import { BY_ID, kept, LIST, LIST_READ, MEMBERS, WITHOUT } from '../../tests/window/workspace_again';
+import { BY_ID, kept, LIST, LIST_READ, MEMBERS, readOf, WITHOUT } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
 
 afterEach(removeStandInShell);
@@ -124,15 +126,23 @@ test('workspaces_002_off_the_rail_the_control_shows_no_tooltip', IMPORT_BOUND, a
   expect(tooltip()).toBeNull();
 });
 
+/**
+ * Starts the window on `shell`, and waits until its frame shows, with Acme open: the first read of
+ * the person's workspaces answers Acme, and each after it, as the switcher's, Acme and Side Project.
+ */
+async function startWithSideProjectInTheSwitcher(shell: StandInShell): Promise<void> {
+  shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+  await startTheWindow();
+  await sidebar();
+}
+
 test(
   'workspaces_005_the_workspace_whose_row_the_switcher_pressed_opens_in_the_window_s_frame',
   IMPORT_BOUND,
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
+    await startWithSideProjectInTheSwitcher(shell);
 
-    await startTheWindow();
-    await sidebar();
     await chooseInTheSwitcher(SIDE_PROJECT.name);
 
     const control = await within(await sidebar()).findByRole('button', {
@@ -140,6 +150,25 @@ test(
     });
     await focusComesBackTo(() => control);
     expect(within(control).getByText(SIDE_PROJECT.name)).toBeDefined();
+    expect(shell.requestsOf(BY_ID)).toEqual([]);
+  },
+);
+
+test(
+  'workspaces_005_a_workspace_that_a_frame_changed_since_the_switcher_opened_is_read_again_as_it_opens_in_the_window_s_frame',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow(read(), signedIn);
+    shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Moonshot' }));
+    await startWithSideProjectInTheSwitcher(shell);
+    const switcher = await openSwitcher();
+    await within(switcher).findByRole('option', { name: SIDE_PROJECT.name });
+
+    await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+    await userEvent.click(await within(switcher).findByRole('option', { name: SIDE_PROJECT.name }));
+
+    expect(await screen.findByRole('button', { name: 'Moonshot, switch workspace' })).toBeDefined();
+    expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
   },
 );
 
@@ -298,9 +327,7 @@ test(
   async () => {
     const shell = shellOfTheWindow(read(), signedIn);
     shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
-    shell.replies(LIST, workspacesRead(ACME), workspacesRead(ACME, SIDE_PROJECT));
-    await startTheWindow();
-    await sidebar();
+    await startWithSideProjectInTheSwitcher(shell);
     await chooseInTheSwitcher(SIDE_PROJECT.name);
     await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' });
     await waitFor(() =>

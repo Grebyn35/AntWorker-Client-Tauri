@@ -11,7 +11,7 @@ use crate::support::{
     next_message, opened, opened_again_after_a_second, opened_and_ended, opened_stream, opens,
     refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_streaming,
     signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, started_with_opens,
-    told_of_the_consent, wait_for, wait_until_kept,
+    streaming, told_of_the_consent, wait_for, wait_until_kept,
 };
 
 /// An app that [`signed_in_streaming`] gives, whose stream has sent `stream.opened`, with a
@@ -88,8 +88,7 @@ fn startup_013_a_stream_opened_again_names_the_last_frames_id() {
 
 #[test]
 fn startup_013_once_the_shell_keeps_no_tokens_the_stream_closes_and_the_next_names_no_id() {
-    let (started, first) = signed_in_streaming();
-    let frames = started.messages("frame");
+    let (started, first, frames) = streaming();
     first.frame(
         "telemetry_consent.updated",
         Some(FIRST),

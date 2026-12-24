@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
-import { draw } from '../../tests/window/draw';
+import { draw, endTheTest } from '../../tests/window/draw';
 import {
   expectAccessible,
   focusComesBackTo,
@@ -377,6 +377,19 @@ test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus
 
   expect(tooltip()).toBe('Copy link');
   await expectAccessible(root);
+});
+
+test('test_05_a_tooltip_waits_to_show_once_the_end_of_a_test_took_away_the_page_of_one_that_showed', async () => {
+  draw(copyLink());
+  await userEvent.tab();
+  expect(tooltip()).toBe('Copy link');
+
+  await endTheTest();
+  const { root } = draw(copyLink());
+  const user = await pointerWithClock(root);
+  await user.hover(screen.getByRole('button', { name: 'Copy link' }));
+
+  expect(tooltip()).toBeNull();
 });
 
 test('components_018_a_toast_takes_no_focus_and_no_key_moves_focus_to_the_toasts', async () => {

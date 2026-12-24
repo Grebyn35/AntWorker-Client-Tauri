@@ -8,6 +8,9 @@ use std::process::Child;
 #[cfg(target_os = "linux")]
 use std::process::Command;
 
+#[cfg(target_os = "linux")]
+use test_support::{PROGRAM_BOUND, output_of, try_for};
+
 /// The file in which `Xvfb` keeps what its first screen shows, in the directory that it is given.
 #[cfg(target_os = "linux")]
 const SHOWN: &str = "Xvfb_screen0";
@@ -141,21 +144,22 @@ impl Display {
     }
 
     /// The themes that the one window on this display gives the window manager for its frame, from
-    /// now on.
+    /// now on, once the display holds one.
     ///
     /// # Panics
     ///
-    /// Panics where `xprop` doesn't run, and where the display holds no window.
+    /// Panics where `xprop` doesn't run, and where the display holds no window within the bound.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn window_themes(&self) -> WindowThemes {
-        let windows = self.windows();
-        let id = windows.first().expect("the display holds the app's window");
+        let id = super::wait_for("the display holds the app's window", || {
+            self.windows().into_iter().next()
+        });
         let told = tempfile::NamedTempFile::new().expect("the system gives a temporary file");
         let writes = told.reopen().expect("the file is there");
         let reader = self
             .xprop()
-            .args(["-id", id, "-spy", "_GTK_THEME_VARIANT"])
+            .args(["-id", &id, "-spy", "_GTK_THEME_VARIANT"])
             .stdout(writes)
             .spawn()
             .expect("xprop runs: tools/linux/packages.txt names its package");
@@ -180,11 +184,10 @@ impl Display {
     /// What `xprop` says of a window's property, which `arguments` name.
     #[cfg(target_os = "linux")]
     fn property(&self, arguments: &[&str]) -> String {
-        let answer = self
-            .xprop()
-            .args(arguments)
-            .output()
-            .expect("xprop runs: tools/linux/packages.txt names its package");
+        let mut program = self.xprop();
+        program.args(arguments);
+        let answer =
+            output_of(program).expect("xprop runs: tools/linux/packages.txt names its package");
         String::from_utf8_lossy(&answer.stdout).into_owned()
     }
 
@@ -215,8 +218,8 @@ impl WindowThemes {
     /// Panics where the file that the reader writes to can't be read.
     #[must_use]
     pub fn seen(&self) -> Vec<bool> {
-        // As in `_GTK_THEME_VARIANT(UTF8_STRING) = "dark"`, and `_GTK_THEME_VARIANT:  not found.`
-        // of a window whose theme is light.
+        // As in `_GTK_THEME_VARIANT(UTF8_STRING) = "dark"`, whose text is empty, with no quotes, for
+        // a window whose theme is light.
         std::fs::read_to_string(self.told.path())
             .expect("the reader's file is there")
             .split_inclusive('\n')
@@ -239,9 +242,16 @@ impl Drop for Display {
     fn drop(&mut self) {
         #[cfg(target_os = "linux")]
         for program in self.programs.iter_mut().rev() {
-            // A program that has ended already needs no end.
-            drop(program.kill());
-            drop(program.wait());
+            // A server that is asked to end removes its lock and its socket from `/tmp`, where one
+            // that is killed leaves them (OPS-06).
+            let mut ask = Command::new("kill");
+            ask.args(["-TERM", &program.id().to_string()]);
+            drop(output_of(ask));
+            let ended = try_for(PROGRAM_BOUND, || program.try_wait().ok().flatten());
+            if ended.is_none() {
+                drop(program.kill());
+                drop(program.wait());
+            }
         }
     }
 }

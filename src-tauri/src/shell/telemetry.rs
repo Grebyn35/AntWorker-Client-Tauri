@@ -27,7 +27,7 @@ pub use sending::run;
 use held::{Held, Line, Span, Taken};
 
 /// The session, as the telemetry knows it.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Session {
     /// The sender hasn't read the store of secrets yet (SHELL-030).
     Unread,
@@ -38,7 +38,7 @@ enum Session {
 }
 
 /// What the shell knows of the person's consent, for the tokens of a stamp.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Known {
     /// The shell asked, and no answer has come yet.
     Asking,

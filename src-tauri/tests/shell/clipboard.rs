@@ -7,8 +7,8 @@ use serde_json::json;
 use test_support::TRACE_ID;
 
 use crate::support::{
-    OTHER_TRACE_ID, SECRET, Started, assert_cleared_line, assert_uncleared_line, copy_a_secret,
-    lines_so_far, quiet, start, started, wait_for,
+    OTHER_TRACE_ID, SECRET, assert_cleared_line, assert_uncleared_line, lines_so_far, quiet, start,
+    started, wait_for, with_a_secret,
 };
 
 #[test]
@@ -56,13 +56,6 @@ fn shell_058_a_copy_whose_text_is_no_text_copies_nothing() {
 /// How long the clipboard keeps a secret that the app copied, where nothing else is copied since
 /// (SHELL-071).
 const SECRET_KEPT: Duration = Duration::from_secs(60);
-
-/// An app that has started, quietly, and copied [`SECRET`] as a secret.
-fn with_a_secret() -> Started {
-    let started = start(quiet());
-    copy_a_secret(&started);
-    started
-}
 
 #[test]
 fn shell_071_a_secret_is_on_the_clipboard_until_its_minute_ends_and_is_emptied_then() {
@@ -129,8 +122,7 @@ fn shell_071_a_second_secret_ends_the_firsts_wait_and_is_emptied_at_the_end_of_i
 
 #[test]
 fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlier_ones_wait() {
-    let started = started();
-    copy_a_secret(&started);
+    let started = with_a_secret();
     started.device.fail_copies();
 
     let answer = started.command("copy_secret", json!({ "text": "ABCD-EFGH" }));
@@ -150,8 +142,7 @@ fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlie
 fn shell_071_a_secret_whose_mark_cant_be_read_is_emptied_fails_and_leaves_the_earlier_wait_nothing()
 {
     for emptying in ["empties", "fails"] {
-        let started = started();
-        copy_a_secret(&started);
+        let started = with_a_secret();
         started.device.fail_marks();
         if emptying == "fails" {
             started.device.fail_clears();

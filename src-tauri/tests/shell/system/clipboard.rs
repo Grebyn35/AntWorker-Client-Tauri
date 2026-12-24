@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use client::{Cleared, Device, SystemDevice};
-use test_support::wait_for;
+use test_support::{PROGRAM_BOUND, wait_for};
 
 use crate::support::{SECRET, printed_by};
 
@@ -94,7 +94,9 @@ fn copy_from_another_program() {
         .expect("the program reads what it is given")
         .write_all(OTHERS.as_bytes())
         .expect("the program takes the text");
-    let ended = other.wait().expect("the program ends");
+    let ended = wait_for("the other program ends", PROGRAM_BOUND, || {
+        other.try_wait().expect("the system knows the program")
+    });
     assert!(ended.success(), "{program} ended with {ended}");
     wait_for(
         "the clipboard holds the other program's copy",

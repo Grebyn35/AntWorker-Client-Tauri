@@ -45,16 +45,22 @@ test('components_023_enter_and_space_on_the_collapse_button_fold_and_unfold_the_
   expect(changed).toHaveBeenLastCalledWith(false);
 });
 
-test('components_023_a_sidebar_that_a_screen_holds_folds_once_the_screen_says_so', async () => {
+test('components_023_a_sidebar_that_a_screen_holds_folds_and_unfolds_once_the_screen_says_so', async () => {
   const changed = vi.fn();
   const { redraw } = draw(workspaceSidebar({ collapsed: false, onCollapsedChange: changed }));
 
   await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-  expect(changed).toHaveBeenCalledWith(true);
+  expect(changed).toHaveBeenLastCalledWith(true);
   expectFolded(false);
 
   redraw(workspaceSidebar({ collapsed: true, onCollapsedChange: changed }));
   expectFolded(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+  expect(changed).toHaveBeenLastCalledWith(false);
+  expectFolded(true);
+
+  redraw(workspaceSidebar({ collapsed: false, onCollapsedChange: changed }));
+  expectFolded(false);
 });
 
 test('components_023_a_sidebar_folds_not_by_itself_as_when_the_window_narrows', () => {

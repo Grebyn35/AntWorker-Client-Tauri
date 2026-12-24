@@ -7,7 +7,7 @@ use std::fmt::Debug;
 /// is what the shell's code passes on of such an error (ARCH-15), and what a line of the log
 /// holds of it: the rest of the error's text, which may hold a path or a name, stays out
 /// (SEC-11).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct FailureKind(String);
 
 impl FailureKind {

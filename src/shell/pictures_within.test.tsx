@@ -3,7 +3,14 @@ import { afterEach, expect, test } from 'vitest';
 import { heldBlobs, isHeld, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { shellTakingLines } from '../../tests/window/shell';
-import { answersHeld, drawHeld, partsOf, pictureOf, Shows, shownBy } from '../../tests/window/shows_picture';
+import {
+  drawHeld,
+  drawWithAnswersHeld,
+  partsOf,
+  pictureOf,
+  Shows,
+  shownBy,
+} from '../../tests/window/shows_picture';
 import { PicturesWithin } from './pictures';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -123,19 +130,16 @@ test('shell_099_a_picture_that_no_part_of_it_showed_stays_as_it_goes', async () 
 });
 
 test('shell_099_bytes_that_come_after_it_went_leave_no_address_held', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = drawHeld(
+  const { shell, answers, redraw } = await drawWithAnswersHeld(
     <PicturesWithin>
       <Shows name="first" path={AVATAR_PATH} />
     </PicturesWithin>,
   );
-  await settled();
   expect(shell.inputsOf('picture')).toHaveLength(1);
 
   redraw(<p>Nothing</p>);
   await settled();
-  answers.get(AVATAR_PATH)?.resolve(pictureBytes('first'));
+  answers.get(AVATAR_PATH).resolve(pictureBytes('first'));
   await settled();
   await settled();
 
@@ -143,14 +147,11 @@ test('shell_099_bytes_that_come_after_it_went_leave_no_address_held', async () =
 });
 
 test('shell_099_bytes_that_come_after_it_went_leave_no_address_held_also_where_another_part_shows_the_picture_again', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = drawHeld(
+  const { shell, answers, redraw } = await drawWithAnswersHeld(
     <PicturesWithin key="first">
       <Shows name="first" path={AVATAR_PATH} />
     </PicturesWithin>,
   );
-  await settled();
   const first = answers.get(AVATAR_PATH);
   redraw(<p>Nothing</p>);
   await settled();
@@ -161,30 +162,29 @@ test('shell_099_bytes_that_come_after_it_went_leave_no_address_held_also_where_a
     </PicturesWithin>,
   );
   await settled();
-  first?.resolve(pictureBytes('first'));
+  first.resolve(pictureBytes('first'));
   await settled();
   await settled();
 
   expect(heldBlobs()).toEqual([]);
   expect(shownBy('again')).toBe('none');
-  answers.get(AVATAR_PATH)?.resolve(pictureBytes('again'));
+  answers.get(AVATAR_PATH).resolve(pictureBytes('again'));
   expect(isHeld(await pictureOf('again'))).toBe(true);
   expect(shell.inputsOf('picture')).toHaveLength(2);
 });
 
 test('shell_099_asks_that_waited_for_their_place_as_it_went_are_never_sent_and_leave_it_to_the_asks_after_them', async () => {
-  const shell = shellTakingLines();
-  const answers = answersHeld(shell);
-  const { redraw } = drawHeld(<PicturesWithin key="first">{partsOf(1, 12)}</PicturesWithin>);
-  await settled();
+  const { shell, answers, redraw } = await drawWithAnswersHeld(
+    <PicturesWithin key="first">{partsOf(1, 12)}</PicturesWithin>,
+  );
   expect(shell.inputsOf('picture')).toHaveLength(6);
 
   redraw(<PicturesWithin key="second">{partsOf(101, 12)}</PicturesWithin>);
   await settled();
   const asked = [1, 2, 3, 4, 5, 6, ...Array.from({ length: 12 }, (_, at) => 101 + at)];
   for (const number of asked) {
-    await waitFor(() => expect(answers.has(picturePath(number))).toBe(true));
-    answers.get(picturePath(number))?.resolve(pictureBytes(String(number)));
+    const answer = await waitFor(() => answers.get(picturePath(number)));
+    answer.resolve(pictureBytes(String(number)));
   }
 
   expect(await pictureOf('part 112')).toMatch(/^blob:/);

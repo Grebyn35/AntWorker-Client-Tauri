@@ -6,14 +6,25 @@ use serde_json::json;
 use test_support::Reply;
 
 use crate::support::{
-    CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, answer, authorization_of_a_users_request, current_for,
-    expiring_in, joined, plain, refreshes, renewed, seconds, send_aside,
+    CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, Started, answer, authorization_of_a_users_request,
+    current_for, expiring_in, joined, plain, refreshes, renewed, seconds, send_aside,
     session_read_from_the_store, session_with, sign_in, signed_in_with, started,
-    started_with_a_session, timed, wait_for,
+    started_with_a_session, timed, wait_for_refreshes,
 };
 
 /// The confirmation of the account's address, whose answer of 200 is the session.
 const CONFIRM_EMAIL: &str = "POST /v1/users/me/email/verification/confirm";
+
+/// Has a read of the current session give the tokens that `started` keeps 8 seconds, and fails
+/// unless the shell then waits for three quarters of them, 6 seconds, and has begun no wait of 12
+/// seconds, three quarters of the 16 of an answer before that read, which `answer` names.
+fn assert_only_a_read_after_it_gives_time_left(started: &Started, answer: &str) {
+    started.api.reply(CURRENT, current_for(8));
+    started.send(plain(CURRENT)).expect("the session is read");
+
+    started.device.wait_until_shell_waits_for(seconds(6));
+    assert_eq!(started.device.waits_begun(seconds(12)), 0, "{answer}");
+}
 
 #[test]
 fn shell_053_the_answer_that_gives_the_tokens_gives_their_time_left_by_its_date_in_each_form() {
@@ -72,16 +83,13 @@ fn shell_053_the_read_of_the_current_session_gives_the_time_left_of_the_tokens_i
 fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was() {
     let started = started();
     signed_in_with(&started, timed(201, "A1", "R1", 900).without("Date"));
-    // The answer gives its session 16 seconds, and the read after it gives the tokens' own 8.
+    // The answer gives its session 16 seconds.
     started.api.reply(CONFIRM_EMAIL, current_for(16));
     let confirm = json!({ "operation": CONFIRM_EMAIL, "body": { "code": "123456" } });
+
     started.send(confirm).expect("the address is confirmed");
 
-    started.api.reply(CURRENT, current_for(8));
-    started.send(plain(CURRENT)).expect("the session is read");
-
-    started.device.wait_until_shell_waits_for(seconds(6));
-    assert_eq!(started.device.waits_begun(seconds(12)), 0);
+    assert_only_a_read_after_it_gives_time_left(&started, "the confirmation's answer");
 }
 
 #[test]
@@ -96,9 +104,7 @@ fn shell_053_a_read_of_the_current_session_without_a_date_leaves_the_time_left_a
 
     // The shell still refreshes the tokens once three quarters of the 16 seconds have passed.
     started.device.pass_the_wait_of(seconds(12));
-    wait_for("the shell refreshes the tokens", || {
-        (refreshes(&started).len() == 1).then_some(())
-    });
+    assert_eq!(wait_for_refreshes(&started, 1).len(), 1);
 }
 
 #[test]
@@ -112,11 +118,7 @@ fn shell_053_a_read_of_the_current_session_for_tokens_kept_no_more_gives_no_time
     started.api.release();
     joined("the read ends", read).expect("the session is read");
 
-    started.api.reply(CURRENT, current_for(8));
-    started.send(plain(CURRENT)).expect("the session is read");
-
-    started.device.wait_until_shell_waits_for(seconds(6));
-    assert_eq!(started.device.waits_begun(seconds(12)), 0);
+    assert_only_a_read_after_it_gives_time_left(&started, "the read of the tokens before");
 }
 
 #[test]
@@ -149,10 +151,7 @@ fn shell_053_an_answer_whose_date_doesnt_read_keeps_its_tokens_and_gives_no_time
             authorization_of_a_users_request(&started).as_deref(),
             Some("Bearer A1")
         );
-        started.api.reply(CURRENT, current_for(8));
-        started.send(plain(CURRENT)).expect("the session is read");
-        started.device.wait_until_shell_waits_for(seconds(6));
-        assert_eq!(started.device.waits_begun(seconds(12)), 0, "{date:?}");
+        assert_only_a_read_after_it_gives_time_left(&started, &format!("{date:?}"));
     }
 }
 
@@ -170,10 +169,9 @@ fn shell_053_a_date_that_is_not_before_the_expiry_leaves_no_time() {
         signed_in_with(&started, Reply::json(201, &answer));
 
         // The refresh comes with no wait passed.
-        let refreshed = wait_for("the tokens are refreshed", || {
-            let refreshes = refreshes(&started);
-            (!refreshes.is_empty()).then_some(refreshes)
-        });
-        assert_eq!(refreshed, [json!({ "refresh_token": "R1" })]);
+        assert_eq!(
+            wait_for_refreshes(&started, 1),
+            [json!({ "refresh_token": "R1" })]
+        );
     }
 }

@@ -122,12 +122,12 @@ fn shell_108_the_window_takes_each_theme_that_the_person_chooses() {
     }
 }
 
-/// Makes the page of `driver` see-through, and waits until `color`, the window's own background,
-/// shows.
+/// Makes the page of `driver` see-through, so that the window's own background shows. Under a page
+/// whose `color-scheme` is dark from its load, or turned, WebKitGTK draws a color of its own, in the
+/// place of the one that the shell gave the webview, until the shell gives it another.
 #[cfg(target_os = "linux")]
-fn see_through(driver: &Driver, color: [u8; 3]) {
-    // The page's `color-scheme` stays what it is, since WebKitGTK draws a color of its own under a
-    // page whose scheme turned, in the place of the one that the shell gave the webview.
+fn see_through(driver: &Driver) {
+    // The page's `color-scheme` stays what it is as the window's theme turns.
     drop(driver.run(
         "const clear = new CSSStyleSheet();
          const scheme = getComputedStyle(document.documentElement).colorScheme;
@@ -135,7 +135,6 @@ fn see_through(driver: &Driver, color: [u8; 3]) {
            *, *::before, *::after { background: transparent !important }`);
          document.adoptedStyleSheets = [clear];",
     ));
-    wait_for_background(driver, color);
 }
 
 /// Waits until the window of `driver`, whose page is see-through ([`see_through`]), has `color` as
@@ -166,7 +165,7 @@ fn shell_108_the_windows_background_is_the_pages_in_the_theme_that_the_person_ch
         let (own, other, other_theme) = own_and_other(&desktop);
         let app = app_on(&desktop, None);
         let driver = Driver::start(&app);
-        see_through(&driver, own);
+        see_through(&driver);
 
         for (theme, color) in [(other_theme, other), ("system", own)] {
             assert_eq!(choose(&driver, theme), json!(["ok", null]), "{theme}");
@@ -180,10 +179,10 @@ fn shell_108_the_windows_background_is_the_pages_in_the_theme_that_the_person_ch
 #[test]
 fn shell_108_the_windows_background_follows_the_systems_setting_while_the_store_keeps_no_theme() {
     for mut desktop in Desktop::each() {
-        let (before, after, _) = own_and_other(&desktop);
+        let (_, after, _) = own_and_other(&desktop);
         let app = app_on(&desktop, None);
         let driver = Driver::start(&app);
-        see_through(&driver, before);
+        see_through(&driver);
 
         desktop.change();
 
@@ -195,20 +194,46 @@ fn shell_108_the_windows_background_follows_the_systems_setting_while_the_store_
 #[test]
 fn shell_108_the_window_ends_in_the_theme_that_the_store_keeps_once_the_systems_setting_changed() {
     for mut desktop in Desktop::each() {
-        // The kept theme is the setting's, so the change turns the window away from it.
+        // The theme that the store keeps is the setting's, so that a change turns the window away from
+        // it. The person chooses it once the page has loaded in the other, so that the shell gives the
+        // webview another background than before, which then shows ([`see_through`]).
         let kept = desktop.is_dark();
-        let app = app_on(&desktop, Some(if kept { "dark" } else { "light" }));
+        let (own, _, other_theme) = own_and_other(&desktop);
+        let app = app_on(&desktop, Some(other_theme));
         let driver = Driver::start(&app);
+        // The display can show an earlier frame again while the page starts, so the page has drawn what
+        // follows its start's reads first (STARTUP-033).
+        assert_eq!(app.wait_for_lines("window.drawn", 1).len(), 1);
+        see_through(&driver);
         let themes = driver.window_themes();
-        assert_eq!(themes.seen(), [kept]);
+        let mut given = 1;
+        let mut wait_for_given = |more: usize, change: &str| {
+            given += more;
+            wait_for(&format!("the window has its theme after {change}"), || {
+                let seen = themes.seen();
+                (seen.len() == given && seen.last() == Some(&kept)).then_some(())
+            });
+        };
+        let choice = choose(&driver, if kept { "dark" } else { "light" });
+        assert_eq!(choice, json!(["ok", null]));
+        wait_for_given(1, "the choice");
+        wait_for_background(&driver, own);
 
-        desktop.change();
+        // GTK gives the theme once each time that it is asked to, whether the window turns or not.
+        // The app has it take each setting that the system changes to, and the shell then has it take
+        // the kept theme where that setting is another. The app takes the changes in their order, so
+        // what it does of the first two is done once the window has turned back after the third.
+        for (more, change) in [
+            (2, "a change away from it"),
+            (1, "a change to it"),
+            (2, "a second change away from it"),
+        ] {
+            desktop.change();
+            wait_for_given(more, change);
+        }
 
-        // The window takes the setting, and then its own theme again.
-        wait_for("the window turned, and turned back", || {
-            let seen = themes.seen();
-            (seen.len() == 3 && seen.last() == Some(&kept)).then_some(())
-        });
+        driver.wait_for_a_frame();
+        assert_eq!(driver.color_at(POINT.0, POINT.1), own);
         wait_for("the page reads the kept theme", || {
             (dark(&driver) == kept).then_some(())
         });

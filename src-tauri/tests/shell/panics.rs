@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::log_lines;
 
 use crate::support::{
-    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, events_printed, quiet, send_line,
-    start_alone, wait_for_start,
+    DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, events_printed, joined_panicked,
+    quiet, send_line, start_alone, started_alone_with,
 };
 
 #[test]
@@ -16,9 +16,9 @@ fn shell_008_a_panic_is_a_line_with_its_place_and_its_own_message() {
     let started = start_alone(quiet());
 
     let place = format!("{}:{}:", file!(), line!() + 1);
-    let panicked = std::thread::spawn(|| panic!("a message of the code's own")).join();
+    let panics = std::thread::spawn(|| panic!("a message of the code's own"));
 
-    assert!(panicked.is_err());
+    joined_panicked("the panic is handled", panics);
     let line = started.wait_for_line("shell.panicked");
     assert_eq!(line["level"], "error");
     assert!(
@@ -52,11 +52,10 @@ fn telling_of_the_line() -> (Start, Receiver<bool>) {
 #[test]
 fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_panic_goes_on() {
     let (start, told) = telling_of_the_line();
-    let started = start_alone(start);
-    wait_for_start(&started);
+    let started = started_alone_with(start);
     started.device.hold_next_print();
 
-    let panicked = std::thread::spawn(|| panic!("a message of the code's own"));
+    let panics = std::thread::spawn(|| panic!("a message of the code's own"));
     started.device.wait_until_print_is_held();
     send_line(&started, "window.after");
     let while_held = told.try_recv();
@@ -64,7 +63,7 @@ fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_pa
 
     // A panic of this test's own while the write is held would wait for the write too, so the
     // test asserts once it is let go.
-    assert!(panicked.join().is_err());
+    joined_panicked("the panic is handled", panics);
     assert_eq!(while_held, Err(TryRecvError::Empty));
     assert_eq!(told.try_recv(), Ok(true));
 }
@@ -73,8 +72,7 @@ fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_pa
 /// log's writer's own thread, panics, once the log has its two lines of the start, and once it was
 /// given the lines `window.first` and `window.second` after them.
 fn a_print_panicked(start: Start) -> Started {
-    let started = start_alone(start);
-    wait_for_start(&started);
+    let started = started_alone_with(start);
     started.device.panic_next_print();
 
     send_line(&started, "window.first");
@@ -129,9 +127,9 @@ fn shell_008_a_panic_once_a_setting_of_the_updater_that_doesnt_parse_failed_the_
     assert!(failed, "the build fails");
 
     // The app's `run` panics where the build fails, and a panic returns once its line is written.
-    let panicked = std::thread::spawn(|| panic!("the app could not be built")).join();
+    let panics = std::thread::spawn(|| panic!("the app could not be built"));
 
-    assert!(panicked.is_err());
+    joined_panicked("the panic is handled", panics);
     let lines = log_lines(&log_file);
     let messages: Vec<&Value> = lines
         .iter()
@@ -146,9 +144,9 @@ fn shell_008_a_panic_whose_message_was_put_together_leaves_the_message_out() {
     let started = start_alone(quiet());
     let name = String::from("Olivia Owner");
 
-    let panicked = std::thread::spawn(move || panic!("no profile for {name}")).join();
+    let panics = std::thread::spawn(move || panic!("no profile for {name}"));
 
-    assert!(panicked.is_err());
+    joined_panicked("the panic is handled", panics);
     let line = started.wait_for_line("shell.panicked");
     assert_eq!(line["message"], "");
     assert!(!started.log_text().contains("Olivia"));

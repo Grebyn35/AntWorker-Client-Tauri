@@ -1,11 +1,11 @@
 //! What a test reads of the stand-in for the system's clipboard, and of the lines of the log that
 //! the shell's clearings of it give, what it copies there as the window and as another program
-//! would, and how it makes the clipboard fail.
+//! would, an app that has copied a secret there, and how it makes the clipboard fail.
 
 use serde_json::{Value, json};
 
 use super::TestDevice;
-use crate::support::Started;
+use crate::support::{Started, quiet, start};
 
 /// A secret that the window copies: the key of an authenticator app's setup, as an area copies
 /// it.
@@ -20,6 +20,13 @@ pub fn copy_a_secret(started: &Started) {
     started
         .command("copy_secret", json!({ "text": SECRET }))
         .expect("the secret is copied");
+}
+
+/// An app that has started, quietly, and copied [`SECRET`] as a secret.
+pub fn with_a_secret() -> Started {
+    let started = start(quiet());
+    copy_a_secret(&started);
+    started
 }
 
 /// Fails where `line`, a line `clipboard.cleared`, is not the shell's at `info`, or holds

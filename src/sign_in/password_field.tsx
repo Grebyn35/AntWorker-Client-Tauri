@@ -48,7 +48,7 @@ export function PasswordField({
       <InputGroup>
         <InputGroup.Input
           ref={inputRef}
-          // The password goes on no clipboard, also while it shows (V3.4.3).
+          // The field gives no copy and no cut of the password, also while it shows (V3.4.3).
           {...NO_COPY}
         />
         <InputGroup.Suffix>

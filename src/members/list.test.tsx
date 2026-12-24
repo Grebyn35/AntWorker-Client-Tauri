@@ -98,7 +98,7 @@ test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_t
   expect(pictureShownIn(mia)).toBeUndefined();
   expect(mia?.querySelector('.avatar')?.textContent).toBe('MM');
   expect(adam?.querySelector('.avatar')?.textContent).toBe('AA');
-  await act(async () => answers.get(AVATAR_PATH)?.resolve(pictureBytes('Mia')));
+  await act(async () => answers.get(AVATAR_PATH).resolve(pictureBytes('Mia')));
 
   await waitFor(() => expect(pictureShownIn(mia)).toMatch(/^blob:/));
   expect(pictureShownIn(adam)).toBeUndefined();

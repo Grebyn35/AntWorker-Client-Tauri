@@ -3,7 +3,8 @@
 
 import { DEFAULT_EXIT_DURATION } from '@heroui/react';
 import { configure } from '@testing-library/dom';
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, type ReactNode, use } from 'react';
+import { TooltipTrigger, type TooltipTriggerState, TooltipTriggerStateContext } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
@@ -192,19 +193,53 @@ interface LeavingToasts {
   readonly destroy: () => void;
 }
 
+/** A part of a tooltip that shows nothing, and gives `hold` what opens and closes the tooltip. */
+function HeldTooltip({ hold }: { readonly hold: (tooltip: TooltipTriggerState | null) => void }): null {
+  hold(use(TooltipTriggerStateContext));
+  return null;
+}
+
+/**
+ * Opens a tooltip of its own, outside the page, which ends each wait of React Aria's to show a
+ * tooltip or to forget one, and gives what closes it, runs the timers that wait on the clock that
+ * the test's end moves, by which React Aria forgets it, and takes it away. React Aria's module holds
+ * whether a tooltip showed lately, while the next shows at once: from the opening of one until some
+ * time after one closed, and so for good where a tooltip went with its page, or where the clock that
+ * counted that time stopped.
+ */
+function openTooltip(): () => void {
+  const root = createRoot(document.createElement('div'));
+  const held: { tooltip: TooltipTriggerState | null } = { tooltip: null };
+  const hold = (tooltip: TooltipTriggerState | null): void => {
+    held.tooltip = tooltip;
+  };
+  act(() => root.render(createElement(TooltipTrigger, null, createElement(HeldTooltip, { hold }))));
+  act(() => held.tooltip?.open(true));
+  return () => {
+    act(() => {
+      held.tooltip?.close(true);
+      vi.runOnlyPendingTimers();
+    });
+    act(() => root.unmount());
+  };
+}
+
 /**
  * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it: on
  * a clock of its own, which takes the place of the one that the test moved where it moved one, what
  * the test drew goes, in `act`, and then a hold of the decodes ({@link holdDecodes}), the toasts
- * that it showed, and a hold of their time, and then the real clock is back. A commit that React
- * made outside `act`, as for an event that no action of the test sent, queues in React's own
- * scheduler a flush of its effects, which reads the page's `window` first: the turn of the event
- * loop in which that scheduler runs comes before the test ends, while the page is there. It fails
- * where an event `submit` of a form reached the page's window with its default action not
- * prevented, since the test before it ended.
+ * that it showed, a hold of their time, and what React Aria holds of a tooltip that showed
+ * ({@link openTooltip}), and then the real clock is back. A commit that React made outside `act`,
+ * as for an event that no action of the test sent, queues in React's own scheduler a flush of its
+ * effects, which reads the page's `window` first: the turn of the event loop in which that
+ * scheduler runs comes before the test ends, while the page is there. It fails where an event
+ * `submit` of a form reached the page's window with its default action not prevented, since the
+ * test before it ended.
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
+  // A wait of React Aria's tooltips that the test left on the real clock is ended on that clock.
+  const closeTooltip = openTooltip();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
   // with the test, so that no test meets another's (TEST-05). A toast that closes stays in the
   // queue while it leaves, for the queue's `DEFAULT_EXIT_DURATION`, which the clock moves past, so
@@ -224,6 +259,7 @@ export async function endTheTest(): Promise<void> {
     vi.advanceTimersByTime(DEFAULT_EXIT_DURATION);
     toast.resumeAll();
   });
+  closeTooltip();
   vi.useRealTimers();
   expect(toast.getQueue().visibleToasts).toEqual([]);
   const submitted = formsSubmitted;

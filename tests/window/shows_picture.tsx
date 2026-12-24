@@ -1,16 +1,18 @@
 // What the window tests of the pictures that the window holds share (TEST-07): parts that show a
-// picture, one or numbered ones, drawn in the pictures that the window holds, answers that wait, how a test reads what each shows, and waits
-// until one shows a picture, the bound of a wait for a picture of several MiB, and how a test reads
-// that a part whose picture's bytes draw no image shows none, and that the log says so.
+// picture, one or numbered ones, drawn in the pictures that the window holds, also on a stand-in
+// whose answers wait, how a test settles those, reads what each part shows, and waits until one
+// shows a picture, the bounds of a test that draws a picture of 8 mebibytes (MiB) or more, and of
+// its waits, and how a test reads that a part whose picture's bytes draw no image shows none, and
+// that the log says so.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { HeldPictures, usePicture } from '../../src/shell';
-import { type Drawn, draw } from './draw';
+import { type Drawn, draw, settled } from './draw';
 import { deferred } from './page';
 import { AVATAR_PATH, BROKEN_PICTURE, picturePath } from './pictures';
-import type { StandInShell } from './shell';
+import { type StandInShell, shellTakingLines } from './shell';
 
 /** A part that shows the picture of `path`, as `<name>: <address>`, or `<name>: none` while it has none. */
 export function Shows({ name, path }: { readonly name: string; readonly path?: string }) {
@@ -34,18 +36,48 @@ export function partsOf(from: number, count: number): ReactNode {
   ));
 }
 
+/** What settles the answer of an ask for a picture that the stand-in holds ({@link answersHeld}). */
+type HeldAnswer = Omit<ReturnType<typeof deferred<ArrayBuffer>>, 'promise'>;
+
+/** The answers that the stand-in holds ({@link answersHeld}). */
+interface HeldAnswers {
+  /**
+   * What settles the answer of the last ask for the picture of `path`. Throws where the stand-in
+   * doesn't hold that answer: no such ask came, or the test settled it.
+   */
+  readonly get: (path: string) => HeldAnswer;
+}
+
 /**
  * Has `shell` hold the answer of each ask for a picture until the test settles it, and gives what
  * settles each, by the path that the ask names.
  */
-export function answersHeld(shell: StandInShell): Map<string, ReturnType<typeof deferred<ArrayBuffer>>> {
-  const answers = new Map<string, ReturnType<typeof deferred<ArrayBuffer>>>();
+export function answersHeld(shell: StandInShell): HeldAnswers {
+  const held = new Map<string, HeldAnswer>();
   shell.answer('picture', (input) => {
-    const answer = deferred<ArrayBuffer>();
-    answers.set((input as { path: string }).path, answer);
-    return answer.promise;
+    const { path } = input as { path: string };
+    const { promise, resolve, reject } = deferred<ArrayBuffer>();
+    const settles =
+      <Given,>(settle: (given: Given) => void) =>
+      (given: Given): void => {
+        if (held.get(path) === answer) {
+          held.delete(path);
+        }
+        settle(given);
+      };
+    const answer: HeldAnswer = { resolve: settles(resolve), reject: settles(reject) };
+    held.set(path, answer);
+    return promise;
   });
-  return answers;
+  return {
+    get: (path) => {
+      const answer = held.get(path);
+      if (answer === undefined) {
+        throw new Error(`the stand-in holds no answer of an ask for the picture of ${path}`);
+      }
+      return answer;
+    },
+  };
 }
 
 /** The address that the part `name` shows, or `none`. */
@@ -55,18 +87,21 @@ export function shownBy(name: string): string {
 }
 
 /**
- * The bound of a wait for the way of a picture of several MiB from the shell's bytes to a part, as
- * past the 20 MiB that the window keeps, which can outlast `waitFor`'s own second on a slow machine.
- * It stays below vitest's 5 seconds of a test, so that a wait that fails prints the page.
+ * The bound of a test that draws a picture of 8 MiB or more, and the bound of a wait in such a test
+ * for what comes once the picture's bytes are drawn: on a slow machine, their way from the shell to
+ * a part can outlast vitest's own 5 seconds of a test, and `waitFor`'s own second. The wait's bound
+ * is the lower, so that a wait that fails can print the page before the test's bound ends the test.
  */
-export const LARGE_PICTURE_BOUND = { timeout: 4_000 };
+export const LARGE_PICTURE_BOUND = { timeout: 30_000 };
+export const LARGE_PICTURE_WAIT = { timeout: 20_000 };
 
 /**
- * Waits until the part `name` shows a picture, within {@link LARGE_PICTURE_BOUND}, since its picture
- * may be of several MiB, and gives its address ({@link shownBy}).
+ * Waits until the part `name` shows a picture, within `bound`, for which a test gives
+ * {@link LARGE_PICTURE_WAIT} where the picture is of 8 MiB or more, and gives its address
+ * ({@link shownBy}). Where none is given, the bound is 4 seconds, below vitest's own 5 of a test.
  */
-export async function pictureOf(name: string): Promise<string> {
-  await waitFor(() => expect(shownBy(name)).not.toBe('none'), LARGE_PICTURE_BOUND);
+export async function pictureOf(name: string, bound = { timeout: 4_000 }): Promise<string> {
+  await waitFor(() => expect(shownBy(name)).not.toBe('none'), bound);
   return shownBy(name);
 }
 
@@ -81,6 +116,22 @@ export function drawHeld(node: ReactNode): Drawn {
     redraw: (next) => drawn.redraw(<HeldPictures>{next}</HeldPictures>),
     redrawAndRead: (next, read) => drawn.redrawAndRead(<HeldPictures>{next}</HeldPictures>, read),
   };
+}
+
+/**
+ * Draws `node` in the pictures that the window holds, as {@link drawHeld} does, on a stand-in for
+ * the shell that takes each line of the log and holds the answer of each ask for a picture, and
+ * waits a turn of the event loop, so that the window's first asks have come. Gives the stand-in, the
+ * answers that it holds ({@link answersHeld}), and what {@link drawHeld} gives.
+ */
+export async function drawWithAnswersHeld(
+  node: ReactNode,
+): Promise<Drawn & { readonly shell: StandInShell; readonly answers: HeldAnswers }> {
+  const shell = shellTakingLines();
+  const answers = answersHeld(shell);
+  const drawn = drawHeld(node);
+  await settled();
+  return { shell, answers, ...drawn };
 }
 
 /**

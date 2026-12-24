@@ -10,7 +10,7 @@ use crate::shell::{self, SendFailure};
 
 /// The session, as the window gets it: none, one that ended as it was read, or the session that
 /// the API answered, which holds no token (SEC-02).
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionRead {
     /// The sender keeps no session's tokens.
@@ -25,7 +25,7 @@ pub enum SessionRead {
 }
 
 /// How the read of the session failed (ARCH-15).
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionFailure {
     /// The read of `GET /v1/users/me/sessions/current` ended with a failure of another kind than

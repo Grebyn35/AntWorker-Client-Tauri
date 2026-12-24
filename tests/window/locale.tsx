@@ -3,18 +3,43 @@
 
 import { screen } from '@testing-library/dom';
 import { act } from 'react';
-import { vi } from 'vitest';
+import { useLocale } from 'react-aria-components';
+import { createRoot } from 'react-dom/client';
+import { onTestFinished, vi } from 'vitest';
 import { DateField, Label } from '../../src/components';
 
+/** A part that reads the locale, as React Aria's own do, and shows nothing. */
+function ReadsTheLocale(): null {
+  useLocale();
+  return null;
+}
+
 /**
- * Gives the page a webview whose language is Swedish, which React Aria reads again as the page says
- * that the language changed. React Aria carries Swedish, in which the region of one toast would be
- * named `1 meddelande.`. The test gives the page its own language back by `vi.restoreAllMocks()`.
+ * Has React Aria read the webview's language again. It does so as the page says that the language
+ * changed, while a part that reads the locale is drawn, so this draws one of its own, outside the
+ * page, and takes it away.
  */
-export function webviewInSwedish(): void {
-  vi.spyOn(navigator, 'language', 'get').mockReturnValue('sv-SE');
+function readTheLanguageAgain(): void {
+  const root = createRoot(document.createElement('div'));
+  act(() => root.render(<ReadsTheLocale />));
   act(() => {
     window.dispatchEvent(new Event('languagechange'));
+  });
+  act(() => root.unmount());
+}
+
+/**
+ * Gives the page a webview whose language is Swedish, which React Aria then reads, whether or not
+ * the test has drawn anything, and gives the page its own language back, which React Aria reads
+ * again, as the test ends. React Aria carries Swedish, in which the region of one toast would be
+ * named `1 meddelande.`.
+ */
+export function webviewInSwedish(): void {
+  const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('sv-SE');
+  readTheLanguageAgain();
+  onTestFinished(() => {
+    language.mockRestore();
+    readTheLanguageAgain();
   });
 }
 

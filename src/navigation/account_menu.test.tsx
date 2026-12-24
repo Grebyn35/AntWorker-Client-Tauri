@@ -88,15 +88,13 @@ test('navigation_006_the_account_menu_shows_the_name_the_address_account_the_the
   const email = within(menu).getByText('owner@example.com');
   const account = within(menu).getByRole('button', { name: 'Account' });
   const theme = themeIn(menu);
+  const label = within(theme).getByText('Theme');
+  const themes = within(theme).getAllByRole('tab');
   const signOut = within(menu).getByRole('button', { name: 'Sign out' });
   const version = within(menu).getByText('Version 1.4.2');
-  expect(
-    within(theme)
-      .getAllByRole('tab')
-      .map((tab) => tab.textContent),
-  ).toEqual(['System', 'Light', 'Dark']);
+  expect(themes.map((tab) => tab.textContent)).toEqual(['System', 'Light', 'Dark']);
   expect(version.closest('button')).toBeNull();
-  expectInOrder(name, email, account, theme, signOut, version);
+  expectInOrder(name, email, account, label, ...themes, signOut, version);
   await waitFor(() => expect(document.activeElement).toBe(account));
   await expectAccessible(root.ownerDocument.body);
 

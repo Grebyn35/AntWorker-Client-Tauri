@@ -74,7 +74,6 @@ impl Ids {
 
 /// The trace context of a try's answer, which its `Server-Timing` gave: its trace ID, of 32 digits
 /// of hexadecimal in small letters, and its span's ID, of 16.
-#[derive(Clone)]
 pub struct Link {
     pub trace_id: String,
     pub span_id: String,
@@ -134,7 +133,7 @@ pub struct Span {
 }
 
 /// The values of the attributes of a series of [`REQUEST_DURATION`].
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub struct Series {
     pub method: &'static str,
     pub template: &'static str,

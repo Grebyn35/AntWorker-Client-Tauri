@@ -1,6 +1,7 @@
 //! The app as a shell test starts it: the shell's own code, built on Tauri's runtime that opens
 //! no window, with the test in the window's place.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
@@ -16,6 +17,7 @@ use super::TestDevice;
 use super::apart::Apart;
 use super::command::{command_in, send_in};
 use super::device_store::keep_the_device_store;
+use super::quiet::quiet;
 use super::requests::ANSWER_WAIT;
 use super::session::{REFRESH_WAIT, STREAM_FIRST_FRAME_WAIT};
 
@@ -79,41 +81,6 @@ impl Default for Start {
             handling: None,
         }
     }
-}
-
-/// The start with the fewest lines: an app that no installer installed asks for no update, so
-/// its log holds the line of its start and the line that says so.
-pub fn quiet() -> Start {
-    Start {
-        installed: false,
-        ..Start::default()
-    }
-}
-
-/// Waits until `started`, a quiet app, has written the two lines of its start.
-pub fn wait_for_start(started: &Started) {
-    started.wait_for_line("update.off");
-}
-
-/// An app that has started, quietly: [`started_with`] of [`quiet`].
-pub fn started() -> Started {
-    started_with(quiet())
-}
-
-/// An app that has started from `start_with`, a start of an app that no installer installed, as
-/// [`quiet`] is, once it has written the two lines of its start.
-pub fn started_with(start_with: Start) -> Started {
-    let started = start(start_with);
-    wait_for_start(&started);
-    started
-}
-
-/// An app that has started, quietly, whose API's address nothing answers at.
-pub fn started_with_no_api() -> Started {
-    started_with(Start {
-        api_reachable: false,
-        ..quiet()
-    })
 }
 
 /// A started app, with what stands in around it.
@@ -492,4 +459,24 @@ pub fn joined<T>(what: &str, thread: JoinHandle<T>) -> T {
     thread
         .join()
         .unwrap_or_else(|_| panic!("{what}: its thread panicked"))
+}
+
+/// Waits until `thread`, which is to panic, has ended. Where it doesn't end within the bound, this
+/// says so, naming `what`, and ends the tests' process: the thread is in the handling of its panic
+/// still, for which the panic of any other test, and the start of any other app, would wait with
+/// no bound, since the shell's handling waits for the log's writer (SHELL-008), and each app's start
+/// changes the process's handling.
+///
+/// # Panics
+///
+/// Panics, naming `what`, where the thread ended with no panic.
+pub fn joined_panicked<T>(what: &str, thread: JoinHandle<T>) {
+    let ended = test_support::try_for(BOUND, || thread.is_finished().then_some(()));
+    if ended.is_none() {
+        let test = thread::current().name().unwrap_or_default().to_owned();
+        // The tests' own output shows only once a test has ended, so this goes past it.
+        drop(writeln!(std::io::stderr(), "{test} waited for: {what}"));
+        std::process::exit(101);
+    }
+    assert!(thread.join().is_err(), "{what}: its thread didn't panic");
 }

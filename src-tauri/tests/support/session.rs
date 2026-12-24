@@ -8,9 +8,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use super::app::{Started, joined, next_message, started, wait_for};
+use super::app::{Started, joined, next_message, wait_for};
 use super::command::send_in;
 use super::lines::lines_so_far;
+use super::quiet::started;
 use super::requests::{
     REFRESH, SIGN_IN, SIGN_OUT, answer, app, plain, refused, session, session_with, sign_in,
 };
@@ -198,6 +199,14 @@ pub fn refreshes(started: &Started) -> Vec<Value> {
         .filter(|request| request.path == REFRESH_PATH)
         .map(test_support::Received::json)
         .collect()
+}
+
+/// Waits until the API has taken `count` refreshes, and gives their bodies, as [`refreshes`] does.
+pub fn wait_for_refreshes(started: &Started, count: usize) -> Vec<Value> {
+    wait_for(&format!("the API takes {count} refreshes"), || {
+        let refreshes = refreshes(started);
+        (refreshes.len() >= count).then_some(refreshes)
+    })
 }
 
 /// Sends a request of [`SIGN_OUT_OTHERS`] that the API refuses as expired, so that `startup`

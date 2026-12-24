@@ -7,18 +7,11 @@ use test_support::{Events, TRACE_ID};
 
 use crate::support::{
     FIRST, SECOND, Started, USER, WORKSPACE, lines_so_far, next_message, opened,
-    opened_again_after_a_second, signed_in_streaming,
+    opened_again_after_a_second, streaming,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
 const FRAME_BOUND: usize = 1024 * 1024;
-
-/// An app that [`signed_in_streaming`] gives, its stream, and what the window gets of its frames.
-fn streaming() -> (Started, Events, Receiver<Value>) {
-    let (started, events) = signed_in_streaming();
-    let frames = started.messages("frame");
-    (started, events, frames)
-}
 
 /// Sends `stream.beat` on `events`, fails unless the next frame that `frames` takes is that beat,
 /// and gives the lines `stream.unreadable` of the log of `started` by then, as [`lines_so_far`]

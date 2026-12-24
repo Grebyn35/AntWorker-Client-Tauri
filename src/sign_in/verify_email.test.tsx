@@ -124,6 +124,7 @@ test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_othe
 
 test('sign_in_016_where_the_session_that_the_confirmation_answered_still_owes_the_proof_verify_takes_a_press_again', async () => {
   const { shell } = await verifyShown();
+  // TEST-04's exception: the copy says that the session of this answer owes no proof.
   shell.replies(CONFIRM, { kind: 'success', status: 200, body: owingTheProof.session }, { kind: 'waits' });
 
   await userEvent.keyboard(`${CODE}{Enter}`);

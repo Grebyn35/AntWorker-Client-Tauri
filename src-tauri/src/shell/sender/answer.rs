@@ -41,7 +41,7 @@ pub struct Answered {
 /// field and the code of each of its field errors, where it has them, and the seconds that the
 /// answer's `Retry-After` asks to wait, where it has one. It holds no `title`, `detail` or
 /// `message`, which are for humans (ARCH-06).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Serialize)]
 pub struct Refusal {
     status: u16,
     code: String,
@@ -70,7 +70,7 @@ impl Refusal {
 }
 
 /// A field error of a refusal: the JSON Pointer of the field that the API refused, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Serialize)]
 pub struct FieldError {
     field: String,
     code: String,

@@ -56,7 +56,11 @@ function stylesheet(path: string): string {
   );
 }
 
-/** Each selector of the rules of `css`, a stylesheet's text, those of a rule that has several each by itself. */
+/**
+ * What stands before each `{` in `css`, a stylesheet's text, once its comments are left out, split
+ * at its commas: the selectors of a rule, each by itself, and what an at-rule says there, such as
+ * `@keyframes <name>`.
+ */
 function selectorsOf(css: string): string[] {
   const preludes = css.replace(/\/\*.*?\*\//gs, '').matchAll(/([^{};]+)\{/g);
   return [...preludes].flatMap(([, prelude = '']) => prelude.split(',').map((each) => each.trim()));

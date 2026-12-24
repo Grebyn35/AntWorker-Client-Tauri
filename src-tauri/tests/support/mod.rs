@@ -1,10 +1,10 @@
-//! What the shell tests share (TEST-07): the app as a test starts it and ends it, what keeps a
-//! test's app apart from the others', the commands that a test sends as the window's code would,
-//! the stand-in for the device, which holds the device store's file, more of the device store for
-//! its tests, the lines that the shell gave its log by a point of a test, what the system's own
-//! programs print and whom the system lets at a file, and what the tests of the requests to the API,
-//! of the pictures, of the session's tokens and the device tokens, of the stream and of the
-//! telemetry share.
+//! What the shell tests share (TEST-07): the app as a test starts it and ends it, its quiet starts,
+//! what keeps a test's app apart from the others', the commands that a test sends as the window's
+//! code would, the stand-in for the device, which holds the device store's file, more of the device
+//! store for its tests, the lines that the shell gave its log by a point of a test, what the
+//! system's own programs print and whom the system lets at a file, and what the tests of the
+//! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
+//! stream and of the telemetry share.
 
 mod apart;
 mod app;
@@ -14,6 +14,7 @@ mod device_store;
 mod ended;
 mod lines;
 mod pictures;
+mod quiet;
 mod requests;
 mod session;
 mod stream;
@@ -21,14 +22,14 @@ mod system;
 pub mod telemetry;
 
 pub use app::{
-    NEWER_VERSION, PACKAGE, Start, Started, build_with_updater, joined, next_message, quiet,
-    release, send_line, start, start_alone, started, started_with, started_with_no_api, wait_for,
-    wait_for_start, with_newer,
+    NEWER_VERSION, PACKAGE, Start, Started, build_with_updater, joined, joined_panicked,
+    next_message, release, send_line, start, start_alone, wait_for, with_newer,
 };
 pub use command::command_in;
 pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
     assert_uncleared_line, command_while_the_log_waits, copy_a_secret, nanos_at, seconds,
+    with_a_secret,
 };
 pub use device_store::{
     chosen, started_keeping, started_with_no_readable_store, store_failures,
@@ -40,6 +41,9 @@ pub use lines::{
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
     picture_of,
+};
+pub use quiet::{
+    quiet, started, started_alone_with, started_with, started_with_no_api, wait_for_start,
 };
 pub use requests::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, INVITE, MEMBERS, OTHER_TRACE_ID, PROVIDER, REFRESH, REGISTER,
@@ -55,12 +59,13 @@ pub use session::{
     kept_with_no_end, refreshed_by, refreshes, renew, renewed, send_aside, sent,
     sent_again_after_a_sign_out, session_read_from_the_store, signed_in, signed_in_again,
     signed_in_with, signed_out, signed_out_others, started_with_a_session, the_session_ended,
-    timed, unauthenticated, wait_until_kept,
+    timed, unauthenticated, wait_for_refreshes, wait_until_kept,
 };
 pub use stream::{
     FIRST, OPEN, SECOND, ended, opened, opened_again_after_a_second, opened_and_ended,
     opened_stream, opens, signed_in_streaming, signed_in_with_opens,
-    signed_out_and_in_during_an_open, started_with_opens, told_of_the_consent, with_a_stream,
+    signed_out_and_in_during_an_open, started_with_opens, streaming, told_of_the_consent,
+    with_a_stream,
 };
 #[cfg(unix)]
 pub use system::mode;

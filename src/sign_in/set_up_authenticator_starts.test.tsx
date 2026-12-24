@@ -14,6 +14,7 @@ import {
   expectToastToGoOnceClosed,
   expectWaiting,
   expectWorking,
+  focusComesBackTo,
   moveClock,
   personWithClock,
   personWithTimers,
@@ -21,6 +22,7 @@ import {
   toastOf,
 } from '../../tests/window/page';
 import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   expectBarsInPlace,
   expectNoteInPlace,
@@ -146,24 +148,35 @@ test('sign_in_042_no_answer_of_start_again_shows_the_toast_of_no_connection_and_
   expect(screen.getByText(RAN_OUT)).toBeDefined();
 });
 
-test('sign_in_043_where_the_start_that_try_again_sent_asked_for_a_proof_and_then_fails_the_note_s_try_again_takes_focus', async () => {
+/**
+ * Shows the note of a start that failed, presses its `Try again`, whose start asks for a proof, and
+ * waits until Confirm it's you shows, on a stand-in for the shell that takes the proof and then fails
+ * the start: gives the stand-in.
+ */
+async function proofAskedByTryAgain(): Promise<StandInShell> {
   const { shell } = await setupShown([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
   shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
   await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
   await dialogShown();
+  return shell;
+}
+
+/** Waits until focus is on the note's `Try again`, and fails unless no dialog shows then, as {@link focusComesBackTo} does. */
+function focusOnTryAgain(): Promise<void> {
+  return focusComesBackTo(() => screen.getByRole('button', { name: 'Try again' }));
+}
+
+test('sign_in_043_where_the_start_that_try_again_sent_asked_for_a_proof_and_then_fails_the_note_s_try_again_takes_focus', async () => {
+  const shell = await proofAskedByTryAgain();
 
   await proveWith();
 
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(3));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(document.activeElement).toBe(await screen.findByRole('button', { name: 'Try again' }));
+  await focusOnTryAgain();
 });
 
 test('sign_in_043_where_the_start_fails_while_the_dialog_of_the_proof_still_fades_out_the_note_s_try_again_takes_focus_once_it_has_gone', async () => {
-  const { shell } = await setupShown([INTERNAL_ERROR, PROOF, INTERNAL_ERROR]);
-  shell.replies(PROVE, { kind: 'success', status: 200, body: owingTheSetup.session });
-  await pressByKey(await screen.findByRole('button', { name: 'Try again' }));
-  await dialogShown();
+  await proofAskedByTryAgain();
   const endTheFade = await closedFading(async () => {
     await proveWith();
     await screen.findByText(COULDNT_START);
@@ -173,7 +186,7 @@ test('sign_in_043_where_the_start_fails_while_the_dialog_of_the_proof_still_fade
   await endTheFade();
 
   expect(screen.queryByRole('dialog')).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' })));
+  await focusOnTryAgain();
 });
 
 test('sign_in_043_a_start_that_fails_shows_the_note_of_the_failure_in_the_place_of_the_bars_beside_sign_out_and_try_again_sends_it_again_with_its_bars', async () => {

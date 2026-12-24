@@ -6,7 +6,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 /// Whether the person whose session the sender keeps consents to the sending of their telemetry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub enum Consent {
     /// They consent.
     Given,

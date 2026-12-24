@@ -3,7 +3,7 @@
 // it drew, which the stand-in takes away as it goes, and the bound of such a test, which this file
 // gives too.
 
-import { waitFor } from '@testing-library/dom';
+import { screen, waitFor } from '@testing-library/dom';
 import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
@@ -38,20 +38,38 @@ export function shellOfTheWindow(reads: Reply, ...sessions: SessionReply[]): Sta
 }
 
 /**
+ * Calls `read` once, as React has put the first node of a first drawing into `app`, which it does by
+ * `appendChild`, before any effect of that drawing runs.
+ */
+function readAtTheFirstNode(app: HTMLElement, read: () => void): void {
+  const append = app.appendChild.bind(app);
+  app.appendChild = <T extends Node>(node: T): T => {
+    app.appendChild = append;
+    append(node);
+    read();
+    return node;
+  };
+}
+
+/**
  * Starts the window's composition file anew, in a page that holds the element that it draws the
  * app in, and whose root holds no theme, on the stand-in for the shell that the test made, and on
  * a system whose setting is dark where `systemDark` holds, and light otherwise (`system.ts`), with
- * `shows`, where it is given, in that element, as the page holds its own spinner, and
- * gives the `formatDate` that it draws the window with. The composition file draws the window
- * outside `act`, so the effects of what it drew can run after a test's next step: a test waits for
- * what that step shows, with `findBy` or `waitFor`, rather than reading the page at once.
+ * `shows`, where it is given, in that element, as the page holds its own spinner, and gives the
+ * `formatDate` that it draws the window with. It calls `atFirstDrawing`, where it is given, with
+ * that `formatDate`, as the first element that the window draws comes into the page, before any
+ * effect of that drawing runs. The composition file draws the window outside `act`, so the effects
+ * of what it drew can run after a test's next step: a test waits for what that step shows, with
+ * `findBy` or `waitFor`, rather than reading the page at once.
  */
 export async function startTheWindow({
   systemDark = false,
   shows,
+  atFirstDrawing,
 }: {
   readonly systemDark?: boolean;
   readonly shows?: Element;
+  readonly atFirstDrawing?: (format: typeof formatDate) => void;
 } = {}): Promise<typeof formatDate> {
   const app = document.createElement('div');
   app.id = 'app';
@@ -74,12 +92,17 @@ export async function startTheWindow({
     };
   });
   try {
+    // The window may be drawn before the import of its composition file ends, so what it is drawn
+    // with is imported first.
+    const { formatDate: format } = await import('../../src/components');
+    if (atFirstDrawing !== undefined) {
+      readAtTheFirstNode(app, () => atFirstDrawing(format));
+    }
     await import('../../src/main');
+    return format;
   } finally {
     vi.doUnmock('react-dom/client');
   }
-  const components = await import('../../src/components');
-  return components.formatDate;
 }
 
 /**
@@ -89,4 +112,15 @@ export async function startTheWindow({
  */
 export async function startListens(shell: StandInShell): Promise<void> {
   await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
+}
+
+/**
+ * Waits until the window that the test started on `shell`, whose read of the capabilities waits,
+ * shows the start-up screen's spinner, and its start listens for the shell's messages
+ * ({@link startListens}), and gives the spinner.
+ */
+export async function startUpScreen(shell: StandInShell): Promise<HTMLElement> {
+  const spinner = await screen.findByRole('status', { name: 'Starting' });
+  await startListens(shell);
+  return spinner;
 }

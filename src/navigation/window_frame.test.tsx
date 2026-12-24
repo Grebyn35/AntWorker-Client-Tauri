@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder, pressByKey } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, expectRightBeside, pressByKey } from '../../tests/window/page';
 import { expectFolded, expectIcon } from '../../tests/window/sidebar';
 import {
   ALL_WORKSPACES,
@@ -114,6 +114,7 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
     expect(bell !== null).toBe(given);
     if (bell !== null) {
       expectInOrder(account, bell);
+      expectRightBeside(account, bell);
       expect(account.parentElement).toBe(bell.parentElement);
     }
     expect(account.querySelector('.sidebar__chevron') !== null).toBe(!given);
