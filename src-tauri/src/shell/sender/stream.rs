@@ -13,6 +13,7 @@ use super::{Body, SendFailure, Sender, Sent};
 use crate::contract::frames::{EVENTS, Frame};
 use crate::contract::operations::{OPERATIONS, Operation};
 use crate::contract::{Json, Uuid, from_json};
+use crate::shell::answers::Stamp;
 use crate::shell::device::Device;
 use crate::shell::log::Log;
 
@@ -51,19 +52,16 @@ impl Sender {
     /// Opens the stream through `device`, with `last_id` as its `Last-Event-ID` where it is
     /// given, through the tries and the answers of any request (SHELL-036, SHELL-044), once the
     /// sender has read the store of secrets (SHELL-030, SHELL-043). Its answer reads as [`opened`]
-    /// says.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`SendFailure`] says.
+    /// says, and an open that fails fails as [`SendFailure`] says. Its end comes with the stamp of
+    /// the tokens whose access token its last try carried, where it carried one.
     pub async fn open_stream(
         &self,
         last_id: Option<&str>,
         device: &Arc<dyn Device>,
         log: &Arc<Log>,
-    ) -> Result<Stream, SendFailure> {
+    ) -> (Result<Stream, SendFailure>, Option<Stamp>) {
         let Some(operation) = OPERATIONS.iter().find(|operation| operation.name == OPEN) else {
-            return Err(SendFailure::Undocumented);
+            return (Err(SendFailure::Undocumented), None);
         };
         self.read_secrets(device, log).await;
         let parts = last_id.map_or_else(|| json!({}), |id| json!({ "last_event_id": id }));
@@ -75,8 +73,9 @@ impl Sender {
             read: opened,
         };
         let attempted = self.attempt(&sent, device, log).await;
-        let (ended, _) = self.answered(&sent, attempted, device, log).await;
-        ended.map(|opened| Stream::new(opened.connection, last_id))
+        let (ended, carried) = self.answered(&sent, attempted, device, log).await;
+        let stream = ended.map(|opened| Stream::new(opened.connection, last_id));
+        (stream, carried)
     }
 }
 

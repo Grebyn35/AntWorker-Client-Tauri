@@ -6,7 +6,7 @@ import { pressByKey } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { answerTheStart, Next, owingTheProof, read, started } from '../../tests/window/start';
 import { ThrowsAsDrawn, ThrowsInAnEffect, throwingOnPurpose } from '../../tests/window/throws';
-import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
+import { shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import { CaughtScreens } from '../shell';
 import { Start } from './index';
 
@@ -69,19 +69,15 @@ test('startup_033_where_what_shows_then_throws_the_log_doesnt_say_so', async () 
   }
 });
 
-test(
-  'startup_033_where_the_first_screen_that_the_window_draws_throws_the_log_doesnt_say_so',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read());
-    // An address to prove that is no text, nor can be made one, which Verify your email throws on as it
-    // is drawn. The copy of the contract documents no such session: the test proves what the window
-    // does with a screen that throws, whatever has it throw (TEST-04).
-    const session = { ...owingTheProof.session, email_to_verify: Object.create(null) };
-    shell.answer('session', () => ({ ...owingTheProof, session }));
+test('startup_033_where_the_first_screen_that_the_window_draws_throws_the_log_doesnt_say_so', async () => {
+  const shell = shellOfTheWindow(read());
+  // An address to prove that is no text, nor can be made one, which Verify your email throws on as it
+  // is drawn. The copy of the contract documents no such session: the test proves what the window
+  // does with a screen that throws, whatever has it throw (TEST-04).
+  const session = { ...owingTheProof.session, email_to_verify: Object.create(null) };
+  shell.answer('session', () => ({ ...owingTheProof, session }));
 
-    await startTheWindow();
+  await startTheWindow();
 
-    await expectNotSaidWhereWhatShowsThrew(shell);
-  },
-);
+  await expectNotSaidWhereWhatShowsThrew(shell);
+});

@@ -112,6 +112,20 @@ fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was(
 }
 
 #[test]
+fn shell_053_new_tokens_whose_answer_has_no_date_keep_no_time_left_of_the_tokens_before_them() {
+    let started = started();
+    signed_in_for_16_seconds(&started);
+
+    signed_in_with(&started, timed(201, "A2", "R2", 900).without("Date"));
+
+    // The wait for the tokens before ends, and the next is for the time left of the read's answer.
+    started.device.pass_the_wait_of(seconds(12));
+    read_session(&started, current_for(8));
+    started.device.wait_until_shell_waits_for(seconds(6));
+    assert!(refreshes(&started).is_empty());
+}
+
+#[test]
 fn shell_053_a_read_of_the_current_session_without_a_date_leaves_the_time_left_as_it_was() {
     let started = started();
     started.api.reply(REFRESH, renewed("A2", "R2"));

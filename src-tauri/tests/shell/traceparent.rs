@@ -4,8 +4,9 @@ use serde_json::Value;
 use test_support::Received;
 
 use crate::support::telemetry::{
-    CAPABILITIES, CONSENT, consent, consent_lines, is_hex, path, read_capabilities, read_sessions,
-    read_with_no_number, sending, sent, session_read_in_two_tries, spans,
+    CAPABILITIES, CONSENT, consent, consent_lines, is_hex, offered_with_consent, path,
+    read_capabilities, read_sessions, read_with_no_number, sending, sent,
+    session_read_in_two_tries, spans,
 };
 use crate::support::{CURRENT, Started, signed_out, started_with_a_session};
 
@@ -92,8 +93,7 @@ fn shell_056_no_try_carries_one_with_no_session_where_the_telemetry_isnt_offered
     drop(unoffered);
 
     let withheld = started_with_a_session();
-    withheld.api.reply(CONSENT, consent(false));
-    read_capabilities(&withheld, Some(true), &Value::Null);
+    offered_with_consent(&withheld, vec![consent(false)], Some(true));
     assert_eq!(consent_lines(&withheld, 1), ["withheld"]);
     read_sessions(&withheld, 1);
     assert_eq!(carried(&withheld, CURRENT), [None]);

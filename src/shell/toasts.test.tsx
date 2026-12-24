@@ -16,7 +16,7 @@ import {
   NOTHING_CHANGED,
 } from '../../tests/window/reference';
 import { REFUSED, removeStandInShell } from '../../tests/window/shell';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
 
 afterEach(removeStandInShell);
@@ -266,7 +266,7 @@ test('shell_084_the_toast_of_something_that_happened_to_the_person_goes_once_the
   expect(screen.queryByText(NEWS)).toBeNull();
 });
 
-test('shell_062_the_window_draws_the_region_of_the_toasts_once', IMPORT_BOUND, async () => {
+test('shell_062_the_window_draws_the_region_of_the_toasts_once', async () => {
   shellOfTheWindow({ kind: 'waits' });
 
   await startTheWindow();

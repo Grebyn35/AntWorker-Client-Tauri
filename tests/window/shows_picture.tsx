@@ -88,18 +88,16 @@ export function shownBy(name: string): string {
 }
 
 /**
- * The bound of a test that draws a picture of 8 MiB or more, and the bound of a wait in such a test
- * for what comes once the picture's bytes are drawn: on a slow machine, their way from the shell to
- * a part can outlast vitest's own 5 seconds of a test, and `waitFor`'s own second. The wait's bound
- * is the lower, so that a wait that fails can print the page before the test's bound ends the test.
+ * The bound of a wait for what comes once a picture of 8 MiB or more is drawn: on a slow machine, its
+ * bytes' way from the shell to a part can outlast `waitFor`'s own second. It is lower than a test's
+ * bound (`vite.config.ts`), so that a wait that fails can print the page before that ends the test.
  */
-export const LARGE_PICTURE_BOUND = { timeout: 30_000 };
 export const LARGE_PICTURE_WAIT = { timeout: 20_000 };
 
 /**
  * Waits until the part `name` shows a picture, within `bound`, for which a test gives
  * {@link LARGE_PICTURE_WAIT} where the picture is of 8 MiB or more, and gives its address
- * ({@link shownBy}). Where none is given, the bound is 4 seconds, below vitest's own 5 of a test.
+ * ({@link shownBy}). Where none is given, the bound is 4 seconds.
  */
 export async function pictureOf(name: string, bound = { timeout: 4_000 }): Promise<string> {
   await waitFor(() => expect(shownBy(name)).not.toBe('none'), bound);

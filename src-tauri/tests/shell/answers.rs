@@ -10,14 +10,14 @@ use crate::support::telemetry::{
     pass_the_wait_before_a_further_try, wait_before_a_further_try, wait_for_the_open,
 };
 use crate::support::{
-    ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, REFRESH_WAIT, SIGN_OUT_OTHERS,
-    Started, answered, authorization_of_a_users_request, create, expired, joined, kept,
-    kept_with_no_end, keys, next_wait_is_for_16_seconds, opens, overloaded, plain, refreshed_by,
-    refreshes, refreshing_aside, refusal, refused_as_unauthenticated, refused_undocumented,
-    renewed, seconds, send_until_taken, sent, sent_again, sent_again_after_a_sign_out, signed_in,
-    signed_in_again, signed_in_and_told, signed_in_with, signed_in_with_opens, signed_out,
-    signed_out_others, started, started_and_signed_in, timed, unauthenticated, wait_for,
-    wait_until_kept, workspace,
+    ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, SIGN_OUT_OTHERS, Started, answered,
+    authorization_of_a_users_request, create, expired, joined, kept, kept_with_no_end, keys,
+    next_wait_is_for_16_seconds, opens, overloaded, plain, refreshed_by, refreshes,
+    refreshing_aside, refusal, refused_as_unauthenticated, refused_undocumented, renewed, seconds,
+    send_until_taken, sent, sent_again, sent_again_after_a_sign_out, signed_in, signed_in_again,
+    signed_in_and_told, signed_in_for_900_seconds, signed_in_with, signed_in_with_opens,
+    signed_out, signed_out_others, started, started_and_signed_in, timed, unauthenticated,
+    wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -84,15 +84,13 @@ fn shell_044_a_try_that_carried_another_access_token_is_sent_again_with_the_one_
 
 #[test]
 fn shell_044_a_try_that_carried_another_access_token_asks_for_no_answer() {
-    let started = started();
-    signed_in_with(&started, timed(201, "A1", "R1", 900));
+    let started = signed_in_for_900_seconds();
     let ending = refused_aside(&started, Reply::empty(204));
     // An answer to the refusal would wait while a refresh is under way (STARTUP-005): that of the
     // next tokens, once 12 of their 16 seconds have passed (STARTUP-011), which the API never
     // answers.
     started.api.reply(REFRESH, Reply::silent());
     signed_in_with(&started, timed(201, "A2", "R2", 16));
-    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
     next_wait_is_for_16_seconds(&started);
     started.device.pass_the_wait_of(seconds(12));
     assert_eq!(started.api.wait_for_requests(4).len(), 4);

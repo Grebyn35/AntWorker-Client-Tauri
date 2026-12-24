@@ -15,7 +15,7 @@ import { removeStandInShell, type StandInShell } from '../../tests/window/shell'
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher, openSwitcher, tileOf } from '../../tests/window/switcher';
-import { IMPORT_BOUND, NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { NOTHING_CHOSEN, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown } from '../../tests/window/window_frame';
 import {
   ACME,
@@ -58,43 +58,35 @@ function folded(shell: StandInShell): void {
   shell.answer('chosen', () => ({ theme: 'system', sidebar_folded: true }));
 }
 
-test(
-  'workspaces_002_the_workspaces_control_shows_the_open_workspaces_name_and_says_that_it_opens_a_dialog',
-  IMPORT_BOUND,
-  async () => {
-    shellOfTheWindow(read(), signedIn);
+test('workspaces_002_the_workspaces_control_shows_the_open_workspaces_name_and_says_that_it_opens_a_dialog', async () => {
+  shellOfTheWindow(read(), signedIn);
 
-    await startTheWindow();
+  await startTheWindow();
 
-    const control = within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' });
-    expect(within(control).getByText(ACME.name)).toBeDefined();
-    expect(control.dataset.placeholder).toBeUndefined();
-    expect(control.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(control.getAttribute('aria-expanded')).toBe('false');
-    expect(within(await sidebar()).queryByRole('button', { name: 'No workspace' })).toBeNull();
-    await expectTheWindowAccessible();
-  },
-);
+  const control = within(await sidebar()).getByRole('button', { name: 'Acme, switch workspace' });
+  expect(within(control).getByText(ACME.name)).toBeDefined();
+  expect(control.dataset.placeholder).toBeUndefined();
+  expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(control.getAttribute('aria-expanded')).toBe('false');
+  expect(within(await sidebar()).queryByRole('button', { name: 'No workspace' })).toBeNull();
+  await expectTheWindowAccessible();
+});
 
-test(
-  'workspaces_002_where_no_workspace_is_open_the_control_is_the_placeholder_no_workspace',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies(LIST, workspacesRead());
+test('workspaces_002_where_no_workspace_is_open_the_control_is_the_placeholder_no_workspace', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies(LIST, workspacesRead());
 
-    await startTheWindow();
+  await startTheWindow();
 
-    const control = within(await sidebar()).getByRole('button', { name: 'No workspace' });
-    expect(within(control).getByText('No workspace')).toBeDefined();
-    expect(control.dataset.placeholder).toBe('true');
-    expect(tileOf(control)?.textContent).toBe('');
-    expect(control.getAttribute('aria-haspopup')).toBe('dialog');
-    await expectTheWindowAccessible();
-  },
-);
+  const control = within(await sidebar()).getByRole('button', { name: 'No workspace' });
+  expect(within(control).getByText('No workspace')).toBeDefined();
+  expect(control.dataset.placeholder).toBe('true');
+  expect(tileOf(control)?.textContent).toBe('');
+  expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+  await expectTheWindowAccessible();
+});
 
-test('workspaces_002_on_the_rail_the_control_shows_the_name_in_a_tooltip', IMPORT_BOUND, async () => {
+test('workspaces_002_on_the_rail_the_control_shows_the_name_in_a_tooltip', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   folded(shell);
 
@@ -105,7 +97,7 @@ test('workspaces_002_on_the_rail_the_control_shows_the_name_in_a_tooltip', IMPOR
   await expectTheWindowAccessible();
 });
 
-test('workspaces_002_on_the_rail_the_placeholder_shows_no_workspace_in_a_tooltip', IMPORT_BOUND, async () => {
+test('workspaces_002_on_the_rail_the_placeholder_shows_no_workspace_in_a_tooltip', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   folded(shell);
   shell.replies(LIST, workspacesRead());
@@ -117,7 +109,7 @@ test('workspaces_002_on_the_rail_the_placeholder_shows_no_workspace_in_a_tooltip
   await expectTheWindowAccessible();
 });
 
-test('workspaces_002_off_the_rail_the_control_shows_no_tooltip', IMPORT_BOUND, async () => {
+test('workspaces_002_off_the_rail_the_control_shows_no_tooltip', async () => {
   shellOfTheWindow(read(), signedIn);
 
   await startTheWindow();
@@ -136,43 +128,35 @@ async function startWithSideProjectInTheSwitcher(shell: StandInShell): Promise<v
   await sidebar();
 }
 
-test(
-  'workspaces_005_the_workspace_whose_row_the_switcher_pressed_opens_in_the_window_s_frame',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    await startWithSideProjectInTheSwitcher(shell);
+test('workspaces_005_the_workspace_whose_row_the_switcher_pressed_opens_in_the_window_s_frame', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  await startWithSideProjectInTheSwitcher(shell);
 
-    await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
 
-    const control = await within(await sidebar()).findByRole('button', {
-      name: 'Side Project, switch workspace',
-    });
-    await focusComesBackTo(() => control);
-    expect(within(control).getByText(SIDE_PROJECT.name)).toBeDefined();
-    expect(shell.requestsOf(BY_ID)).toEqual([]);
-  },
-);
+  const control = await within(await sidebar()).findByRole('button', {
+    name: 'Side Project, switch workspace',
+  });
+  await focusComesBackTo(() => control);
+  expect(within(control).getByText(SIDE_PROJECT.name)).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([]);
+});
 
-test(
-  'workspaces_005_a_workspace_that_a_frame_changed_since_the_switcher_opened_is_read_again_as_it_opens_in_the_window_s_frame',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Moonshot' }));
-    await startWithSideProjectInTheSwitcher(shell);
-    const switcher = await openSwitcher();
-    await within(switcher).findByRole('option', { name: SIDE_PROJECT.name });
+test('workspaces_005_a_workspace_that_a_frame_changed_since_the_switcher_opened_is_read_again_as_it_opens_in_the_window_s_frame', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies(BY_ID, workspaceRead(SIDE_PROJECT, { name: 'Moonshot' }));
+  await startWithSideProjectInTheSwitcher(shell);
+  const switcher = await openSwitcher();
+  await within(switcher).findByRole('option', { name: SIDE_PROJECT.name });
 
-    await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
-    await userEvent.click(await within(switcher).findByRole('option', { name: SIDE_PROJECT.name }));
+  await act(() => shell.frame(workspaceUpdated(SIDE_PROJECT.id)));
+  await userEvent.click(await within(switcher).findByRole('option', { name: SIDE_PROJECT.name }));
 
-    expect(await screen.findByRole('button', { name: 'Moonshot, switch workspace' })).toBeDefined();
-    expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
-  },
-);
+  expect(await screen.findByRole('button', { name: 'Moonshot, switch workspace' })).toBeDefined();
+  expect(shell.requestsOf(BY_ID)).toEqual([readOf(SIDE_PROJECT.id)]);
+});
 
-test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', IMPORT_BOUND, async () => {
+test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   shell.replies(LIST, workspacesRead());
 
@@ -187,7 +171,7 @@ test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', 
   await expectAccessible(column);
 });
 
-test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace', IMPORT_BOUND, async () => {
+test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   // A workspace of which the person may read nothing else gives the sidebar no page (UI-04), in whose
   // place No workspace would show.
@@ -213,77 +197,61 @@ async function acmeWentInTheWindowFrame(shell: StandInShell, next: WorkspaceItem
   await act(() => shell.frame(streamClosed('access_changed')));
 }
 
-test(
-  'workspaces_016_the_window_s_frame_shows_the_toast_that_says_which_workspace_went_and_which_opened',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
+test('workspaces_016_the_window_s_frame_shows_the_toast_that_says_which_workspace_went_and_which_opened', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
 
-    await acmeWentInTheWindowFrame(shell, [SIDE_PROJECT]);
+  await acmeWentInTheWindowFrame(shell, [SIDE_PROJECT]);
 
-    expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
-    expect(
-      within(toastOf('You no longer have access to Acme')).getByText("You're now in Side Project."),
-    ).toBeDefined();
-  },
-);
+  expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
+  expect(
+    within(toastOf('You no longer have access to Acme')).getByText("You're now in Side Project."),
+  ).toBeDefined();
+});
 
-test(
-  'workspaces_003_no_workspace_shows_the_sentence_that_says_which_workspace_went_above_its_heading',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
+test('workspaces_003_no_workspace_shows_the_sentence_that_says_which_workspace_went_above_its_heading', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
 
-    await acmeWentInTheWindowFrame(shell, []);
+  await acmeWentInTheWindowFrame(shell, []);
 
-    const column = screen.getByRole('main');
-    const sentence = await within(column).findByText('You no longer have access to Acme.');
-    const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
-    expectInOrder(sentence, heading);
-    await expectAccessible(column);
-  },
-);
+  const column = screen.getByRole('main');
+  const sentence = await within(column).findByText('You no longer have access to Acme.');
+  const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
+  expectInOrder(sentence, heading);
+  await expectAccessible(column);
+});
 
-test(
-  'workspaces_021_the_window_gives_the_bridge_the_areas_answers_to_a_refused_permission_and_to_a_workspace_not_found',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    await startTheWindow();
-    await sidebar();
-    const areaOfTheWindow = await import('../shell');
-    const sendMembers = () =>
-      areaOfTheWindow
-        .send({ operation: MEMBERS, path: { workspace_id: ACME.id } })
-        .catch((failure: unknown) => failure);
-    shell.replies(MEMBERS, DENIED);
-    shell.replies(BY_ID, WITHOUT, GONE);
-    shell.replies(LIST, workspacesRead(SIDE_PROJECT));
+test('workspaces_021_the_window_gives_the_bridge_the_areas_answers_to_a_refused_permission_and_to_a_workspace_not_found', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  await startTheWindow();
+  await sidebar();
+  const areaOfTheWindow = await import('../shell');
+  const sendMembers = () =>
+    areaOfTheWindow
+      .send({ operation: MEMBERS, path: { workspace_id: ACME.id } })
+      .catch((failure: unknown) => failure);
+  shell.replies(MEMBERS, DENIED);
+  shell.replies(BY_ID, WITHOUT, GONE);
+  shell.replies(LIST, workspacesRead(SIDE_PROJECT));
 
-    expect(await act(sendMembers)).toEqual(answeredOf(DENIED));
-    shell.replies(MEMBERS, GONE);
-    expect(await act(sendMembers)).toEqual(answeredOf(GONE));
-    expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
-  },
-);
+  expect(await act(sendMembers)).toEqual(answeredOf(DENIED));
+  shell.replies(MEMBERS, GONE);
+  expect(await act(sendMembers)).toEqual(answeredOf(GONE));
+  expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
+});
 
-test(
-  'workspaces_011_the_window_opens_the_workspace_that_the_shell_answered_that_the_device_keeps',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: SIDE_PROJECT.id }));
-    shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
+test('workspaces_011_the_window_opens_the_workspace_that_the_shell_answered_that_the_device_keeps', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: SIDE_PROJECT.id }));
+  shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
 
-    await startTheWindow();
+  await startTheWindow();
 
-    expect(
-      await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
-    ).toBeDefined();
-    expect(shell.requestsOf(LIST)).toEqual([LIST_READ]);
-    expect(kept(shell)).toEqual([]);
-  },
-);
+  expect(
+    await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
+  ).toBeDefined();
+  expect(shell.requestsOf(LIST)).toEqual([LIST_READ]);
+  expect(kept(shell)).toEqual([]);
+});
 
 /**
  * Has `shell` answer the read of the person's workspaces with Acme and Side Project, starts the
@@ -299,52 +267,40 @@ async function expectTheFirstToOpenAndBeKept(shell: StandInShell): Promise<void>
   await waitFor(() => expect(kept(shell)).toEqual([{ choice: { workspace_id: ACME.id } }]));
 }
 
-test(
-  'workspaces_011_where_the_ask_of_what_the_person_chose_fails_the_first_opens_and_the_device_keeps_it',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.refuse('plugin:shell|chosen');
+test('workspaces_011_where_the_ask_of_what_the_person_chose_fails_the_first_opens_and_the_device_keeps_it', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.refuse('plugin:shell|chosen');
 
-    await expectTheFirstToOpenAndBeKept(shell);
-  },
-);
+  await expectTheFirstToOpenAndBeKept(shell);
+});
 
-test(
-  'workspaces_011_where_what_the_person_chose_names_no_workspace_the_first_opens_and_the_device_keeps_it',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.answer('chosen', () => NOTHING_CHOSEN);
+test('workspaces_011_where_what_the_person_chose_names_no_workspace_the_first_opens_and_the_device_keeps_it', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.answer('chosen', () => NOTHING_CHOSEN);
 
-    await expectTheFirstToOpenAndBeKept(shell);
-  },
-);
+  await expectTheFirstToOpenAndBeKept(shell);
+});
 
-test(
-  'workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_window_s_frame_after_a_sign_out_and_a_sign_in',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
-    await startWithSideProjectInTheSwitcher(shell);
-    await chooseInTheSwitcher(SIDE_PROJECT.name);
-    await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' });
-    await waitFor(() =>
-      expect(kept(shell)).toEqual([
-        { choice: { workspace_id: ACME.id } },
-        { choice: { workspace_id: SIDE_PROJECT.id } },
-      ]),
-    );
+test('workspaces_011_the_workspace_that_the_switcher_opened_opens_in_the_window_s_frame_after_a_sign_out_and_a_sign_in', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.answer('chosen', () => ({ ...NOTHING_CHOSEN, workspace_id: ACME_LABS.id }));
+  await startWithSideProjectInTheSwitcher(shell);
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' });
+  await waitFor(() =>
+    expect(kept(shell)).toEqual([
+      { choice: { workspace_id: ACME.id } },
+      { choice: { workspace_id: SIDE_PROJECT.id } },
+    ]),
+  );
 
-    await act(async () => shell.send('session_ended', null));
-    await screen.findByRole('heading', { name: 'Sign in' });
-    shell.replies('POST /v1/sessions', created);
-    await signInAs(userEvent);
+  await act(async () => shell.send('session_ended', null));
+  await screen.findByRole('heading', { name: 'Sign in' });
+  shell.replies('POST /v1/sessions', created);
+  await signInAs(userEvent);
 
-    // The first of the answer is Acme, and the shell answered Acme Labs as the window started.
-    expect(
-      await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
-    ).toBeDefined();
-  },
-);
+  // The first of the answer is Acme, and the shell answered Acme Labs as the window started.
+  expect(
+    await within(await sidebar()).findByRole('button', { name: 'Side Project, switch workspace' }),
+  ).toBeDefined();
+});

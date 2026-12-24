@@ -8,6 +8,7 @@ import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy'
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
+  expectCodeKept,
   expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
@@ -243,7 +244,7 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
     fieldErrorsOfAnotherCode('/code'),
   ];
   const person = personWithTimers();
-  const { shell } = await scanShown();
+  const { shell, root } = await scanShown();
   shell.replies(TURN_ON, ...failures);
 
   for (const _failure of failures) {
@@ -252,7 +253,7 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
 
     const shown = await waitFor(() => toastOf("Couldn't turn on two-step verification"));
     expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
-    expect(setupCodeBoxes().value).toBe(CODE);
+    expectCodeKept(root, setupCodeBoxes(), CODE);
     await expectToastToGoOnceClosed(person, "Couldn't turn on two-step verification");
   }
 });
@@ -266,9 +267,7 @@ test('sign_in_045_no_answer_of_turn_on_shows_the_toast_of_no_connection_and_an_a
   await waitFor(() => expect(shell.requestsOf(TURN_ON)).toHaveLength(2));
   await waitFor(() => expectWorking(turnOnButton(), false));
   expect(within(screen.getByRole('region')).queryByText("Couldn't turn on two-step verification")).toBeNull();
-  expect(within(root).queryByRole('alert')).toBeNull();
-  expect(setupCodeBoxes().getAttribute('aria-invalid')).toBe('false');
-  expect(setupCodeBoxes().value).toBe(CODE);
+  expectCodeKept(root, setupCodeBoxes(), CODE);
 });
 
 test('sign_in_046_a_selection_that_holds_a_part_of_the_qr_code_its_line_the_key_or_copy_key_gives_no_copy_and_no_cut', async () => {

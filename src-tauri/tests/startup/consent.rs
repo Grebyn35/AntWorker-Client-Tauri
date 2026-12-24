@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::telemetry::{
-    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, path, read_capabilities, sending,
-    sent, taking, wait_for_no_wait,
+    CONSENT, SEND_EVERY, consent, consent_lines, consent_reads, offered_with_consent, sending,
+    sent, wait_for_no_wait,
 };
 use crate::support::{
     FIRST, OPEN, SECOND, STREAM_FIRST_FRAME_WAIT, Started, opened, opened_again_after_a_second,
@@ -18,9 +18,7 @@ use crate::support::{
 /// Has the shell of `started` ask for the consent, which the stand-in answers with `reply`, and
 /// gives what the log says that `startup` answered.
 fn answered(started: &Started, reply: Reply) -> Value {
-    started.api.reply(CONSENT, reply);
-    taking(started);
-    read_capabilities(started, Some(true), &Value::Null);
+    offered_with_consent(started, vec![reply], Some(true));
     started.wait_for_line("telemetry.consent")["consent"].clone()
 }
 
@@ -30,14 +28,10 @@ fn startup_010_the_consent_is_read_through_the_sender_and_given_where_it_is_true
 
     assert_eq!(answered(&started, consent(true)), json!("given"));
     started.device.wait_until_shell_waits_for(SEND_EVERY);
-    let read = started
-        .api
-        .requests()
-        .into_iter()
-        .find(|request| request.path == path(CONSENT))
-        .expect("the consent is read");
-    assert_eq!(read.method, "GET");
-    assert_eq!(read.header("authorization"), Some("Bearer A0"));
+    let reads = consent_reads(&started);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(reads[0].method, "GET");
+    assert_eq!(reads[0].header("authorization"), Some("Bearer A0"));
 }
 
 #[test]

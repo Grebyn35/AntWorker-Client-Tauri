@@ -8,11 +8,11 @@ use test_support::Reply;
 
 use crate::support::{
     REFRESH, REFRESH_WAIT, SIGN_OUT_OTHERS, Started, answered, authorization_of_a_users_request,
-    joined, kept, kept_with_no_end, next_wait_is_for_16_seconds, plain, refreshes, refused,
-    refused_as_expired_once, seconds, send_aside_until, sent, session_read_from_the_store,
-    signed_in_for_16_seconds, signed_in_for_900_seconds, signed_in_to_refresh, signed_in_with,
-    signed_out_others, started, the_session_ended, timed, wait_for, wait_for_refreshes,
-    wait_until_kept,
+    current_for, joined, kept, kept_with_no_end, next_wait_is_for_16_seconds, plain, read_session,
+    refreshes, refused, refused_as_expired_once, seconds, send_aside_until, sent,
+    session_read_from_the_store, signed_in_for_16_seconds, signed_in_for_900_seconds,
+    signed_in_to_refresh, signed_in_with, signed_out_others, started, the_session_ended, timed,
+    wait_for, wait_for_refreshes, wait_until_kept,
 };
 
 /// Signs `started` in with the tokens `A1` and `R1`, which have 16 seconds left, and ends the
@@ -180,6 +180,29 @@ fn startup_011_the_loop_counts_the_clock_from_the_answer_that_gave_the_time_left
     });
     assert_eq!(refreshes(&started).len(), 1);
     assert_eq!(started.device.waits_begun(seconds(16)), 1);
+}
+
+/// Signs an app in with tokens that have 900 seconds left, and moves the clock 674 of the 675
+/// seconds that are three quarters of them. Fails unless the loop counts the clock from the answer
+/// that `answered` then has the API give, whose tokens have 900 seconds left too.
+fn counts_the_clock_from(answered: impl FnOnce(&Started)) {
+    let started = signed_in_for_900_seconds();
+    started.device.move_clock(674_000);
+    answered(&started);
+
+    started.device.pass_the_wait_of(REFRESH_WAIT);
+
+    // Counted from the sign-in's answer, one second would be left.
+    started.device.wait_until_shell_waits_for(REFRESH_WAIT);
+    assert!(refreshes(&started).is_empty());
+}
+
+#[test]
+fn startup_011_the_loop_counts_the_clock_from_the_last_answer_that_gave_a_time_left() {
+    counts_the_clock_from(|started| signed_in_with(started, timed(201, "A2", "R2", 900)));
+    counts_the_clock_from(|started| {
+        read_session(started, current_for(900));
+    });
 }
 
 #[test]

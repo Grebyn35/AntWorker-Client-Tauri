@@ -8,6 +8,8 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   codeBoxesNamed,
   expectAccessible,
+  expectCodeKept,
+  expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
   expectWaiting,
@@ -204,6 +206,28 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   await expectAccessible(root);
 });
 
+test('sign_in_010_while_verify_is_under_way_the_two_links_are_disabled_and_a_press_of_them_changes_nothing', async () => {
+  for (const [sent, field, typed, other] of [
+    [() => codeSent({ kind: 'waits' }), codeBoxes, CODE, 'Use a recovery code'],
+    [recoverySent, recoveryField, RECOVERY, 'Use the authenticator app'],
+  ] as const) {
+    const { shell } = await sent();
+    const links = [other, 'Back to sign in'].map((name) => screen.getByRole('link', { name }));
+
+    for (const link of links) {
+      expectDisabled(link, true);
+      await userEvent.click(link);
+      expect(field().value).toBe(typed);
+    }
+
+    await act(async () => shell.answerWaiting('POST /v1/sessions/second-factor', INTERNAL_ERROR));
+    for (const link of links) {
+      expectDisabled(link, false);
+    }
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('sign_in_010_the_session_that_the_api_answered_is_the_one_that_the_window_holds', async () => {
   await codeSent(created);
 
@@ -337,7 +361,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
 });
 
 test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', async () => {
-  await codeSent(
+  const { root } = await codeSent(
     INTERNAL_ERROR,
     fieldErrors('/challenge'),
     // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
@@ -348,33 +372,30 @@ test('sign_in_013_another_failure_shows_the_toast_that_names_the_code_s_check', 
   const region = await screen.findByRole('region');
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);
+  expectCodeKept(root, codeBoxes(), CODE);
 
   for (const count of [2, 3]) {
     await userEvent.click(verifyButton());
     expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
-    expect(screen.queryByText(/That code is not right/)).toBeNull();
-    expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
+    expectCodeKept(root, codeBoxes(), CODE);
   }
 
   await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
-  expect(codeBoxes().value).toBe(CODE);
+  expectCodeKept(root, codeBoxes(), CODE);
 });
 
 test('sign_in_013_a_field_error_of_the_code_that_doesnt_show_shows_the_toast_and_the_field_keeps_what_was_typed', async () => {
-  const { shell } = await twoStepShown(userEvent);
+  const { shell, root } = await twoStepShown(userEvent);
   shell.replies('POST /v1/sessions/second-factor', fieldErrors('/recovery_code'), fieldErrors('/code'));
 
   await typeAndPress(codeBoxes(), CODE, verifyButton);
   const region = await screen.findByRole('region');
   expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(1);
-  expect(codeBoxes().value).toBe(CODE);
-  expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+  expectCodeKept(root, codeBoxes(), CODE);
 
   await userEvent.click(screen.getByRole('link', { name: 'Use a recovery code' }));
   await typeAndPress(recoveryField(), RECOVERY, verifyButton);
   await waitFor(() => expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(2));
-  expect(recoveryField().value).toBe(RECOVERY);
-  expect(recoveryField().getAttribute('aria-invalid')).not.toBe('true');
-  expect(screen.queryByText(/That code is not right/)).toBeNull();
+  expectCodeKept(root, recoveryField(), RECOVERY);
 });

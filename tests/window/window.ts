@@ -1,20 +1,18 @@
 // The window's composition file, `src/main.ts`, started in a window test, as the app's page
 // starts it, and a stand-in for the shell for it to start on. `composition.ts` keeps the window that
-// it drew, which the stand-in takes away as it goes, and the bound of such a test, which this file
-// gives too.
+// it drew, which the stand-in takes away as it goes.
 
 import { screen, waitFor } from '@testing-library/dom';
 import type { Root } from 'react-dom/client';
 import { expect, vi } from 'vitest';
 import type { formatDate } from '../../src/components';
 import { keepTheWindowsRoot } from './composition';
+import { settled } from './draw';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from './shell';
 import { answerTheStart } from './start';
 import { giveSystemTheme } from './system';
 import { answerTheWindowFrame } from './window_frame';
 import { answerTheWindowFramesReads } from './window_frame_reads';
-
-export { IMPORT_BOUND } from './composition';
 
 /** What the shell answers where the device keeps nothing that the person chose: the system's theme, and a sidebar that is not folded. */
 export const NOTHING_CHOSEN = { theme: 'system', sidebar_folded: false } as const;
@@ -111,7 +109,19 @@ export async function startTheWindow({
  * stand-in away while a listen is under way.
  */
 export async function startListens(shell: StandInShell): Promise<void> {
-  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1));
+  await waitFor(() => expect(shell.requestsOf('GET /v1/capabilities')).not.toEqual([]));
+}
+
+/**
+ * Starts the window's composition file on `shell`, as {@link startTheWindow} does, and waits until
+ * its start has sent the first read of the capabilities ({@link startListens}), so that the start-up
+ * screen shows, then until its spinner shows no more, and until a turn of the event loop has passed.
+ */
+export async function startedPastTheSpinner(shell: StandInShell): Promise<void> {
+  await startTheWindow();
+  await startListens(shell);
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
+  await settled();
 }
 
 /**

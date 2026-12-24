@@ -390,6 +390,16 @@ export function codeBoxesNamed(name: string): HTMLInputElement {
 }
 
 /**
+ * Fails unless `field`, a field of a code, holds `typed` and no mark of a code that the API refused,
+ * and no alert, such as the line of such a code, shows in `root`.
+ */
+export function expectCodeKept(root: HTMLElement, field: HTMLInputElement, typed: string): void {
+  expect(field.value).toBe(typed);
+  expect(field.getAttribute('aria-invalid')).not.toBe('true');
+  expect(within(root).queryByRole('alert')).toBeNull();
+}
+
+/**
  * The words of the tooltip that shows, or `null` where none does. A tooltip of a control in an open
  * dialog stands outside the dialog, where React Aria hides it from a screen reader, so the tooltip
  * is read whether or not it is hidden so.

@@ -202,9 +202,8 @@ fn shell_031_a_sign_out_and_a_deleted_account_end_the_session() {
 
 #[test]
 fn shell_031_a_sign_out_keeps_the_device_tokens_in_memory_and_in_the_store() {
-    let started = started();
+    let started = signed_in_and_kept();
     let app = app(&started);
-    signed_in_again(&started, "A1", "R1");
     let stored = wait_for("the store holds the device token of the sign-in", || {
         started.device.secret(&app, DEVICE_TOKENS)
     });

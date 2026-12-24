@@ -123,15 +123,13 @@ pub async fn session<R: Runtime>(app: &AppHandle<R>) -> Option<Stamp> {
 }
 
 /// Opens the stream through the app's sender, with `last_id` as its `Last-Event-ID` where it is
-/// given (STARTUP-013), and gives the stream, whose frames its reader reads (STARTUP-014).
-///
-/// # Errors
-///
-/// Fails as [`SendFailure`] says.
+/// given (STARTUP-013), and gives the stream, whose frames its reader reads (STARTUP-014), or the
+/// failure that [`SendFailure`] says, with the stamp of the tokens whose access token the open's
+/// last try carried, where it carried one (STARTUP-016).
 pub async fn open_stream<R: Runtime>(
     app: &AppHandle<R>,
     last_id: Option<&str>,
-) -> Result<Stream, SendFailure> {
+) -> (Result<Stream, SendFailure>, Option<Stamp>) {
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     app.state::<Sender>()

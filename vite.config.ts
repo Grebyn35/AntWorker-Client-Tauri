@@ -462,6 +462,10 @@ export default defineConfig({
     // biome-ignore lint/style/useNamingConvention: the name of the variable that sets the time zone.
     env: { TZ: 'UTC' },
     include: ['src/**/*.test.{ts,tsx}'],
+    // The bound of a test (TEST-05). On a slow machine, a test that reads the window's whole code,
+    // draws a large picture or types in several fields can take longer than vitest's own 5 seconds,
+    // and vitest leaves a test's code running past its bound, on the page of the next test.
+    testTimeout: 30_000,
     restoreMocks: true,
     // HeroUI's modules go through the build's plugins, as the window's build takes them, so that
     // `kitIcons` puts the kit's icons in the place of HeroUI's own in the window tests too.

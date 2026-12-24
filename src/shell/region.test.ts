@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import { afterEach, expect, test, vi } from 'vitest';
 import { deferred } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow, startUpScreen } from '../../tests/window/window';
+import { shellOfTheWindow, startTheWindow, startUpScreen } from '../../tests/window/window';
 import type { formatDate } from '../components';
 
 afterEach(removeStandInShell);
@@ -28,64 +28,48 @@ async function started(shell: StandInShell) {
   };
 }
 
-test(
-  'shell_057_the_window_is_drawn_once_the_shell_has_answered_the_region_and_its_dates_follow_it',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow({ kind: 'waits' });
-    const region = deferred<string | null>();
-    shell.answer('region', () => region.promise);
+test('shell_057_the_window_is_drawn_once_the_shell_has_answered_the_region_and_its_dates_follow_it', async () => {
+  const shell = shellOfTheWindow({ kind: 'waits' });
+  const region = deferred<string | null>();
+  shell.answer('region', () => region.promise);
 
-    const drawn = await started(shell);
-    await shell.sentTimes('region', 1);
+  const drawn = await started(shell);
+  await shell.sentTimes('region', 1);
 
-    expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
-    expect(shell.inputsOf('send')).toEqual([]);
-    region.resolve('SE');
-    expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
-  },
-);
+  expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
+  expect(shell.inputsOf('send')).toEqual([]);
+  region.resolve('SE');
+  expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
+});
 
-test(
-  'shell_057_the_window_s_dates_follow_the_region_where_the_ask_for_what_the_person_chose_fails',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow({ kind: 'waits' });
-    shell.answer('region', () => 'SE');
-    shell.refuse('plugin:shell|chosen');
+test('shell_057_the_window_s_dates_follow_the_region_where_the_ask_for_what_the_person_chose_fails', async () => {
+  const shell = shellOfTheWindow({ kind: 'waits' });
+  shell.answer('region', () => 'SE');
+  shell.refuse('plugin:shell|chosen');
 
-    const drawn = await started(shell);
+  const drawn = await started(shell);
 
-    expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
-  },
-);
+  expect(await drawn()).toEqual({ first: '3 Dec 2026', date: '3 Dec 2026', unanswered: [] });
+});
 
-test(
-  'shell_057_where_the_shell_answers_no_region_the_window_s_dates_follow_its_language_alone',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow({ kind: 'waits' });
+test('shell_057_where_the_shell_answers_no_region_the_window_s_dates_follow_its_language_alone', async () => {
+  const shell = shellOfTheWindow({ kind: 'waits' });
 
-    const drawn = await started(shell);
+  const drawn = await started(shell);
 
-    expect(await drawn()).toEqual({ first: 'Dec 3, 2026', date: 'Dec 3, 2026', unanswered: [] });
-  },
-);
+  expect(await drawn()).toEqual({ first: 'Dec 3, 2026', date: 'Dec 3, 2026', unanswered: [] });
+});
 
-test(
-  'shell_057_where_the_ask_for_the_region_fails_the_window_is_drawn_all_the_same_and_the_log_says_so',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow({ kind: 'waits' });
-    shell.answer('region', () => 'SE');
-    shell.refuse('plugin:shell|region');
+test('shell_057_where_the_ask_for_the_region_fails_the_window_is_drawn_all_the_same_and_the_log_says_so', async () => {
+  const shell = shellOfTheWindow({ kind: 'waits' });
+  shell.answer('region', () => 'SE');
+  shell.refuse('plugin:shell|region');
 
-    const drawn = await started(shell);
+  const drawn = await started(shell);
 
-    expect(await drawn()).toEqual({
-      first: 'Dec 3, 2026',
-      date: 'Dec 3, 2026',
-      unanswered: [{ line: { level: 'error', event: 'region.unanswered', values: {} } }],
-    });
-  },
-);
+  expect(await drawn()).toEqual({
+    first: 'Dec 3, 2026',
+    date: 'Dec 3, 2026',
+    unanswered: [{ line: { level: 'error', event: 'region.unanswered', values: {} } }],
+  });
+});

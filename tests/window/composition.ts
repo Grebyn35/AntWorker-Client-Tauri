@@ -1,18 +1,10 @@
-// What the window tests that start the window's composition file share: the bound of such a test,
-// and the roots that the composition file drew the window in, as `startTheWindow` of `window.ts`
-// keeps them, with their taking away, which the stand-in for the shell does before it goes. This
-// file imports no area's code, so that the stand-in, which `draw.ts` imports, reaches none through
-// it.
+// The roots that the window's composition file drew the window in, as `startTheWindow` of
+// `window.ts` keeps them, with their taking away, which the stand-in for the shell does before it
+// goes. This file imports no area's code, so that the stand-in, which `draw.ts` imports, reaches
+// none through it.
 
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
-
-/**
- * The bound of a test that imports the window's composition file within the test, which so reads
- * the window's whole code, where a file's own imports are read before its tests start: such an
- * import can outlast vitest's own 5 seconds of a test on a slow machine.
- */
-export const IMPORT_BOUND = { timeout: 30_000 };
 
 /** The roots that the window's composition file drew the window in, since `undrawTheWindow` last took it away. */
 const roots: Root[] = [];

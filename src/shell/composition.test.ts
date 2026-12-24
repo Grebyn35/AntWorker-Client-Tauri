@@ -1,12 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
-import { IMPORT_BOUND } from '../../tests/window/composition';
 import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 
 afterEach(removeStandInShell);
 
 // The window's composition file starts the area in the page that a file's tests share, and the
 // area's handlers of errors stay on that page, so this file holds this one test.
-test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', IMPORT_BOUND, async () => {
+test('shell_010_an_error_that_the_window_throws_once_the_area_started_is_a_line', async () => {
   const shell = shellTakingLines();
   // The page holds no element for the app, so the window's composition file throws.
   document.body.replaceChildren();

@@ -8,10 +8,11 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
-    ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_a_session_that_owes_no_step,
-    ask_for_session, next_message, opened_again_after_a_second, opens, refused, seconds, session,
-    session_with, signed_in, signed_in_with_opens, signed_out_and_in,
-    signed_out_and_in_during_an_open, unauthenticated, wait_until_kept,
+    ANSWER_WAIT, CURRENT, OPEN, REFRESH, REFRESH_WAIT, Started,
+    ask_for_a_session_that_owes_no_step, ask_for_session, expired, next_message,
+    opened_again_after_a_second, opens, refused, renewed, seconds, session, session_with,
+    signed_in, signed_in_with_opens, signed_out_and_in, signed_out_and_in_during_an_open,
+    unauthenticated, wait_until_kept,
 };
 
 #[test]
@@ -222,6 +223,52 @@ fn startup_016_a_refusal_as_owing_a_step_after_another_end_opens_at_once_after_t
 
     assert_eq!(opens(&started, 4).len(), 4);
     assert_eq!(started.device.waits_begun(seconds(1)), 1);
+}
+
+/// An app whose open of the stream was refused as expired, so that it refreshed the tokens `A1` to
+/// `A2`, and was then refused with `request.email_unverified`, once the window was told that the
+/// account owes a step. The stand-in answers the opens after it with `next`, and then with a stream
+/// that sends no frame, and each read of the session with one that owes no step. It gives the
+/// messages `step_owed` that the shell sends from here on.
+fn owing_a_step_after_a_refresh(next: Vec<Reply>) -> (Started, Receiver<Value>) {
+    let mut replies = vec![expired().held(), refused(403, "request.email_unverified")];
+    replies.extend(next);
+    let started = signed_in_with_opens(replies);
+    started.api.reply(REFRESH, renewed("A2", "R2"));
+    started.api.reply(CURRENT, Reply::json(200, &session()));
+    let owed = started.messages("step_owed");
+    started.api.release();
+    next_message(&owed, "step_owed");
+    (started, owed)
+}
+
+#[test]
+fn startup_016_an_open_refused_as_owing_a_step_after_its_own_refresh_opens_again_only_once_the_tokens_change()
+ {
+    let (started, _owed) = owing_a_step_after_a_refresh(Vec::new());
+
+    signed_in(&started, "A3", "R3");
+
+    let opened: Vec<_> = opens(&started, 3).into_iter().map(|open| open.0).collect();
+    let expected = ["Bearer A1", "Bearer A2", "Bearer A3"].map(|token| Some(token.to_owned()));
+    assert_eq!(opened, expected);
+}
+
+#[test]
+fn startup_016_an_open_refused_as_owing_a_step_again_with_the_tokens_of_its_own_refresh_waits_before_it_opens()
+ {
+    let (started, owed) =
+        owing_a_step_after_a_refresh(vec![refused(403, "request.email_unverified")]);
+    // The first read that owes no step opens the stream at once, with the tokens of the refresh.
+    ask_for_session(&started).expect("the session is read");
+    next_message(&owed, "step_owed");
+    assert_eq!(opens(&started, 3).len(), 3);
+    assert_eq!(started.device.waits_begun(seconds(1)), 0);
+
+    ask_for_session(&started).expect("the session is read");
+
+    started.device.wait_until_shell_waits_for(seconds(1));
+    assert_eq!(started.api.opens().len(), 3);
 }
 
 #[test]

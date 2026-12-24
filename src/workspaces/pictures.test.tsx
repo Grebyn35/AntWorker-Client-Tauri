@@ -14,7 +14,7 @@ import type { StandInShell } from '../../tests/window/shell';
 import { answersHeld } from '../../tests/window/shows_picture';
 import { read, signedIn } from '../../tests/window/start';
 import { control, drawControl, openSwitcher, rowsShown, rowTiles, tileOf } from '../../tests/window/switcher';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import {
   ACME,
   ACME_LABS,
@@ -160,27 +160,20 @@ test('workspaces_022_the_switcher_opened_again_shows_its_rows_pictures_with_no_r
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
 });
 
-test(
-  'workspaces_022_a_read_again_that_gives_the_open_workspace_another_picture_has_the_control_show_it',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), signedIn);
-    shell.replies(LIST, workspacesRead(ACME_PICTURED));
-    shell.replies(BY_ID, workspaceRead(ACME, { picture_url: NEW_PICTURE_PATH }));
-    picturesOfPaths(shell);
-    await startTheWindow();
-    await waitFor(() => expect(pictureShownIn(controlTile())).toMatch(/^blob:/));
-    const first = pictureShownIn(controlTile());
+test('workspaces_022_a_read_again_that_gives_the_open_workspace_another_picture_has_the_control_show_it', async () => {
+  const shell = shellOfTheWindow(read(), signedIn);
+  shell.replies(LIST, workspacesRead(ACME_PICTURED));
+  shell.replies(BY_ID, workspaceRead(ACME, { picture_url: NEW_PICTURE_PATH }));
+  picturesOfPaths(shell);
+  await startTheWindow();
+  await waitFor(() => expect(pictureShownIn(controlTile())).toMatch(/^blob:/));
+  const first = pictureShownIn(controlTile());
 
-    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+  await act(() => shell.frame(workspaceUpdated(ACME.id)));
 
-    await waitFor(() =>
-      expect(shell.inputsOf('picture')).toEqual([
-        { path: WORKSPACE_PICTURE_PATH },
-        { path: NEW_PICTURE_PATH },
-      ]),
-    );
-    await waitFor(() => expect(pictureShownIn(controlTile())).not.toBe(first));
-    expect(pictureShownIn(controlTile())).toMatch(/^blob:/);
-  },
-);
+  await waitFor(() =>
+    expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: NEW_PICTURE_PATH }]),
+  );
+  await waitFor(() => expect(pictureShownIn(controlTile())).not.toBe(first));
+  expect(pictureShownIn(controlTile())).toMatch(/^blob:/);
+});

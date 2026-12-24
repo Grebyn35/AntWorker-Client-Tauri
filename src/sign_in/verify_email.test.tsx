@@ -7,6 +7,7 @@ import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   codeBoxesNamed,
   expectAccessible,
+  expectCodeKept,
   expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
@@ -359,7 +360,7 @@ test('sign_in_020_while_the_read_again_is_under_way_the_screen_says_nothing_of_t
 });
 
 test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_s_check_and_keeps_the_code', async () => {
-  await verifySent([
+  const { root } = await verifySent([
     INTERNAL_ERROR,
     fieldErrors('/other'),
     refusal(429, 'request.rate_limited'),
@@ -371,20 +372,20 @@ test('sign_in_021_another_failure_of_verify_shows_the_toast_that_names_the_code_
 
   const region = await screen.findByRole('region');
   expect(within(region).getByText(NOTHING_CHANGED)).toBeDefined();
+  expectCodeKept(root, codeBoxes(), CODE);
   for (const count of [2, 3, 4, 5]) {
     await userEvent.click(verifyButton());
     expect(within(region).getAllByText("Couldn't verify the code")).toHaveLength(count);
+    expectCodeKept(root, codeBoxes(), CODE);
   }
   expect(within(region).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
-  expect(screen.queryByText(WRONG)).toBeNull();
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
   await userEvent.click(verifyButton());
   expect(within(region).getByText('No connection')).toBeDefined();
-  expect(codeBoxes().value).toBe(CODE);
+  expectCodeKept(root, codeBoxes(), CODE);
 });
 
 test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_the_sending_of_the_code', async () => {
-  const { shell } = await verifyShown();
+  const { shell, root } = await verifyShown();
   shell.replies(
     SEND,
     INTERNAL_ERROR,
@@ -404,8 +405,7 @@ test('sign_in_021_another_failure_of_send_a_new_code_shows_the_toast_that_names_
   await userEvent.click(sendButton());
   expect(within(region).getByText('No connection')).toBeDefined();
   expect(screen.getByText(SEND_LINE)).toBeDefined();
-  expect(codeBoxes().value).toBe('42');
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('false');
+  expectCodeKept(root, codeBoxes(), '42');
 });
 
 test('sign_in_022_sign_out_ends_the_session_and_sign_in_shows_with_no_line', async () => {

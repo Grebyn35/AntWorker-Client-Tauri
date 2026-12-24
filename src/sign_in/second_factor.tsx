@@ -146,10 +146,12 @@ export function SecondFactor({ challenge, signedIn, back }: SecondFactorProps) {
         </div>
       </form>
       <div className="flex flex-col items-start gap-2">
-        <Link onPress={() => switchTo(kind === 'app' ? 'recovery' : 'app')}>
+        <Link isDisabled={working} onPress={() => switchTo(kind === 'app' ? 'recovery' : 'app')}>
           {kind === 'app' ? say.useRecoveryCode : say.useApp}
         </Link>
-        <Link onPress={() => back(false)}>{say.backToSignIn}</Link>
+        <Link isDisabled={working} onPress={() => back(false)}>
+          {say.backToSignIn}
+        </Link>
       </div>
     </Panel>
   );

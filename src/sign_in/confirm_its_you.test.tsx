@@ -59,7 +59,7 @@ import {
   typeAndPress,
 } from '../../tests/window/sign_in';
 import { owingTheSetup, read, USER } from '../../tests/window/start';
-import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
+import { shellOfTheWindow, startedPastTheSpinner } from '../../tests/window/window';
 
 afterEach(undrawAndRemoveStandInShell);
 
@@ -456,24 +456,18 @@ test('sign_in_002_the_password_of_confirm_its_you_gives_no_copy_and_no_cut_wheth
   }
 });
 
-test(
-  'sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once_over_the_screen_that_it_shows',
-  IMPORT_BOUND,
-  async () => {
-    const shell = shellOfTheWindow(read(), owingTheSetup);
-    shell.replies(START_SETUP, { kind: 'waits' });
-    shell.replies(OTHERS, PROOF, ENDED);
+test('sign_in_032_the_window_gives_the_bridge_confirm_its_you_and_draws_it_once_over_the_screen_that_it_shows', async () => {
+  const shell = shellOfTheWindow(read(), owingTheSetup);
+  shell.replies(START_SETUP, { kind: 'waits' });
+  shell.replies(OTHERS, PROOF, ENDED);
 
-    await startTheWindow();
-    await startListens(shell);
-    const areaOfTheWindow = await import('../shell');
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull());
-    sendOthers(areaOfTheWindow.send);
+  await startedPastTheSpinner(shell);
+  const areaOfTheWindow = await import('../shell');
+  sendOthers(areaOfTheWindow.send);
 
-    expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
-    // The screen stands outside the dialog, where React Aria hides it from a screen reader while the
-    // dialog is open.
-    expect(screen.getByRole('heading', { name: 'Set up two-step verification', hidden: true })).toBeDefined();
-    await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(1));
-  },
-);
+  expect(await screen.findAllByRole('dialog', { name: "Confirm it's you" })).toHaveLength(1);
+  // The screen stands outside the dialog, where React Aria hides it from a screen reader while the
+  // dialog is open.
+  expect(screen.getByRole('heading', { name: 'Set up two-step verification', hidden: true })).toBeDefined();
+  await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(1));
+});

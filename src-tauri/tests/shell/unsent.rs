@@ -25,7 +25,8 @@ fn shell_024_a_try_that_the_shell_cant_make_ends_the_request_with_no_answer() {
 
 #[test]
 fn shell_026_a_try_that_the_shell_cant_make_is_one_line_request_unsent_at_error() {
-    let (started, _) = sent_unmade();
+    let (started, ended) = sent_unmade();
+    ended.expect_err("the request ends with no answer");
 
     let line = started.wait_for_line("request.unsent");
 
@@ -47,7 +48,8 @@ fn shell_026_a_try_that_the_shell_cant_make_is_one_line_request_unsent_at_error(
 
 #[test]
 fn shell_036_a_try_that_the_shell_cant_make_is_not_tried_again() {
-    let (started, _) = sent_unmade();
+    let (started, ended) = sent_unmade();
+    ended.expect_err("the request ends with no answer");
 
     started.wait_for_line("request.unsent");
 

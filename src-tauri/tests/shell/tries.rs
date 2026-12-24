@@ -9,7 +9,7 @@ use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, MEMBERS, REMOVE, RESET, Started, USER, answer, change_role,
     create, empty_page, joined, members, overloaded, refusal, refused, refused_undocumented,
-    remove, reset, seconds, send_aside, started, started_with_no_api, workspace,
+    remove, reset, seconds, send_aside, send_until_taken, started, started_with_no_api, workspace,
 };
 
 const CONSENT: &str = "PUT /v1/users/me/telemetry-consent";
@@ -236,8 +236,9 @@ fn shell_037_without_a_retry_after_the_wait_is_as_far_into_its_span_as_the_numbe
         started.device.set_random(number);
         started.api.reply(RESET, overloaded());
 
-        let (_, waits) = started.send_through_waits(reset(), 2);
+        let (ended, waits) = started.send_through_waits(reset(), 2);
 
+        ended.expect_err("the request is refused");
         let waited: Vec<u128> = waits.iter().map(Duration::as_millis).collect();
         assert_eq!(waited, expected, "{number:?}");
     }
@@ -247,8 +248,7 @@ fn shell_037_without_a_retry_after_the_wait_is_as_far_into_its_span_as_the_numbe
 fn shell_037_each_wait_without_a_retry_after_is_of_a_number_of_its_own() {
     let started = started();
     started.device.set_random(Some(0));
-    started.api.reply(RESET, overloaded());
-    let sent = send_aside(&started, reset());
+    let sent = send_until_taken(&started, reset(), vec![overloaded()]);
 
     // The generator gives 0 for the first wait, of 500 milliseconds, and its greatest for the
     // second, of 2 seconds, which would be of 1 second with the first wait's number.

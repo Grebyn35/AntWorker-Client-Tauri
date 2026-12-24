@@ -4,7 +4,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
+import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { Starting } from './start_screen';
 
 afterEach(undrawAndRemoveStandInShell);
@@ -93,17 +93,13 @@ test('startup_034_the_stylesheet_that_the_page_links_draws_its_spinner_with_no_o
   expect(rules).toMatch(/--canvas:/);
 });
 
-test(
-  'startup_034_the_window_s_first_drawing_takes_the_place_of_the_page_s_own_spinner',
-  IMPORT_BOUND,
-  async () => {
-    const start = document.importNode(startOf(thePage()), true);
-    shellOfTheWindow({ kind: 'waits' });
+test('startup_034_the_window_s_first_drawing_takes_the_place_of_the_page_s_own_spinner', async () => {
+  const start = document.importNode(startOf(thePage()), true);
+  shellOfTheWindow({ kind: 'waits' });
 
-    await startTheWindow({ shows: start });
+  await startTheWindow({ shows: start });
 
-    await waitFor(() => expect(start.isConnected).toBe(false));
-    expect(screen.getAllByRole('status', { name: 'Starting' })).toHaveLength(1);
-    await expectAccessible(document.getElementById('app') as HTMLElement);
-  },
-);
+  await waitFor(() => expect(start.isConnected).toBe(false));
+  expect(screen.getAllByRole('status', { name: 'Starting' })).toHaveLength(1);
+  await expectAccessible(document.getElementById('app') as HTMLElement);
+});

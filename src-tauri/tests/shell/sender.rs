@@ -10,9 +10,8 @@ use crate::support::telemetry::pass_the_wait_before_a_further_try;
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN,
     Started, USER, WORKSPACE, answer, change_cut_in_its_answer, change_role, joined, member,
-    members, overloaded, page, plain, rate_limited, refusal, remove, reset, send_aside,
-    send_until_taken, session, session_with, sign_in, started, started_answering_the_members,
-    started_with_no_api,
+    members, overloaded, page, plain, rate_limited, refusal, remove, reset, send_until_taken,
+    session, session_with, sign_in, started, started_answering_the_members, started_with_no_api,
 };
 
 #[test]
@@ -333,10 +332,8 @@ fn shell_024_an_answer_that_doesnt_end_within_30_seconds_is_no_answer_and_no_fur
 fn shell_024_the_30_seconds_that_began_with_the_first_try_end_a_request_whose_second_has_no_answer()
 {
     let started = started();
-    started
-        .api
-        .replies(MEMBERS, vec![overloaded(), Reply::silent()]);
-    let sent = send_aside(&started, members());
+    let replies = vec![overloaded(), Reply::silent()];
+    let sent = send_until_taken(&started, members(), replies);
     pass_the_wait_before_a_further_try(&started, 0);
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
     assert!(!sent.is_finished());

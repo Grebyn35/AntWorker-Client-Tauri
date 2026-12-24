@@ -13,9 +13,9 @@ use crate::support::telemetry::{
 };
 use crate::support::{
     ANSWER_WAIT, CHANGE_ROLE, CREATE, CURRENT, MEMBERS, OTHER_TRACE_ID, REMOVE_AVATAR, SIGN_IN,
-    SIGN_OUT_OTHERS, Started, WORKSPACE, change_role, create, current, joined, member, nanos_at,
-    overloaded, plain, read_session, refused, refused_undocumented, send_aside, session, sign_in,
-    workspace,
+    SIGN_OUT_OTHERS, Started, WORKSPACE, change_role, create, current, joined, member, members,
+    nanos_at, overloaded, plain, read_session, refused, refused_undocumented, send_until_taken,
+    session, sign_in, workspace,
 };
 
 /// The spans that the sending after the wait holds, of an app that [`sending`] started.
@@ -124,11 +124,10 @@ fn shell_047_each_try_is_a_span_with_its_attributes_and_a_link_where_its_answer_
 #[test]
 fn shell_047_the_template_is_the_operations_path_with_no_id() {
     let started = sending();
-    let request = json!({ "operation": MEMBERS, "path": { "workspace_id": WORKSPACE } });
     started
         .api
         .reply(MEMBERS, refused(500, "request.internal_error"));
-    assert!(started.send(request).is_err());
+    assert!(started.send(members()).is_err());
 
     let span = span_named(&spans_sent(&started), MEMBERS);
 
@@ -286,8 +285,7 @@ fn shell_052_a_connection_that_ends_first_is_a_connection_error_and_a_try_that_c
 #[test]
 fn shell_052_a_try_during_which_the_requests_30_seconds_ended_is_a_timeout() {
     let started = sending();
-    started.api.reply(CURRENT, Reply::silent());
-    let request = send_aside(&started, current());
+    let request = send_until_taken(&started, current(), vec![Reply::silent()]);
     started.device.pass_the_next_wait_of(ANSWER_WAIT);
     assert!(joined("the request ends", request).is_err());
 
