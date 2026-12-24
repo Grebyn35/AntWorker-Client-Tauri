@@ -24,4 +24,4 @@ The other design: the installers of the template's releases name the owner's ser
 
 ## Status
 
-Proposed.
+Accepted.
