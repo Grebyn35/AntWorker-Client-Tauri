@@ -44,6 +44,20 @@ test(
 );
 
 test(
+  'shell_057_the_window_s_dates_follow_the_region_where_the_ask_for_what_the_person_chose_fails',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow({ kind: 'waits' });
+    shell.answer('region', () => 'SE');
+    shell.refuse('plugin:shell|chosen');
+
+    const formatDate = await startTheWindow();
+
+    expect(await drawn(shell, formatDate)).toEqual({ date: '3 Dec 2026', unanswered: [] });
+  },
+);
+
+test(
   'shell_057_where_the_shell_answers_no_region_the_window_s_dates_follow_its_language_alone',
   IMPORT_BOUND,
   async () => {

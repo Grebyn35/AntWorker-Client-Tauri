@@ -1,13 +1,13 @@
 //! The line of the log that each try of a request to the API gives.
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply, TRACE_ID};
+use test_support::{Reply, TRACE_ID};
 
 use crate::support::telemetry::{SEND_EVERY, TRACES, sending};
 use crate::support::{
     AVATAR, AVATAR_PATH, CHANGE_ROLE, OPEN, OTHER_TRACE_ID, RESET, Started, answer, change_role,
-    member, overloaded, picture_at, picture_of, reset, signed_in, started, started_with_no_api,
-    wait_for,
+    member, overloaded, picture_at, picture_of, refused, reset, signed_in_streaming,
+    signed_in_with_opens, started, started_with_no_api, wait_for,
 };
 
 /// Waits until the log of `started` holds a line `event` of a try of `operation`, and gives the
@@ -28,10 +28,9 @@ fn shell_026_an_answer_is_a_line_with_its_operation_its_status_and_its_trace_id(
     started
         .send(change_role("admin"))
         .expect("the request succeeds");
-    started.api.reply(
-        CHANGE_ROLE,
-        Reply::problem(412, "request.precondition_failed", &json!({})),
-    );
+    started
+        .api
+        .reply(CHANGE_ROLE, refused(412, "request.precondition_failed"));
     started
         .send(change_role("admin"))
         .expect_err("the request is refused");
@@ -185,9 +184,7 @@ fn shell_026_an_answered_try_of_a_picture_of_the_streams_open_and_of_a_batch_is_
     assert_eq!(line["status"], "200");
     drop(pictured);
 
-    let streaming = started();
-    streaming.api.reply(OPEN, Reply::events(&Events::new()));
-    signed_in(&streaming, "A1", "R1");
+    let (streaming, _) = signed_in_streaming();
     let line = line_of(&streaming, "request.answered", OPEN);
     assert_eq!(line["status"], "200");
     drop(streaming);
@@ -201,11 +198,9 @@ fn shell_026_an_answered_try_of_a_picture_of_the_streams_open_and_of_a_batch_is_
 #[test]
 fn shell_026_an_answer_to_the_streams_open_which_the_copy_doesnt_document_is_an_undocumented_line()
 {
-    let started = started();
     let page = Reply::undocumented(200, "text/html", b"<html></html>".to_vec());
-    started.api.reply(OPEN, page);
 
-    signed_in(&started, "A1", "R1");
+    let started = signed_in_with_opens(vec![page]);
 
     let line = line_of(&started, "request.undocumented", OPEN);
     assert_eq!(line["status"], "200");

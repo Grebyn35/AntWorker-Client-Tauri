@@ -182,14 +182,22 @@ test('components_015_down_and_up_move_through_a_menus_rows', async () => {
   expectOnRow('menuitem', 'Edit role');
 });
 
+/**
+ * Types `letters` in the open menu or the list, one after another, on a clock that stands still
+ * meanwhile, and from one call of this in a test to the next.
+ */
+async function typeInTime(letters: string): Promise<void> {
+  await personWithClock().keyboard(letters);
+}
+
 test('components_015_a_typed_letter_moves_to_the_next_row_of_a_menu_that_starts_with_it', async () => {
   await openMenuByKey();
   expectOnRow('menuitem', 'Edit role');
 
-  await userEvent.keyboard('r');
+  await typeInTime('r');
   expectOnRow('menuitem', 'Resend invite');
 
-  await userEvent.keyboard('r');
+  await typeInTime('r');
   expectOnRow('menuitem', 'Remove from workspace');
 });
 
@@ -203,11 +211,6 @@ test('components_015_a_typed_letter_with_no_row_after_the_one_with_focus_moves_t
   expectOnRow('menuitem', 'Edit role');
 });
 
-/** Types `letters` in the open menu or the list, one after another, on a clock that stands still meanwhile. */
-async function typeInTime(letters: string): Promise<void> {
-  await personWithClock().keyboard(letters);
-}
-
 test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words_start_with_them_all', async () => {
   await openMenuByKey();
   expectOnRow('menuitem', 'Edit role');
@@ -220,10 +223,10 @@ test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words
 test('components_015_a_letter_with_which_the_letters_typed_start_no_row_moves_nothing_and_the_next_starts_anew', async () => {
   await openMenuByKey();
 
-  await userEvent.keyboard('rx');
+  await typeInTime('rx');
   expectOnRow('menuitem', 'Resend invite');
 
-  await userEvent.keyboard('c');
+  await typeInTime('c');
   expectOnRow('menuitem', 'Copy email');
 });
 
@@ -300,10 +303,10 @@ test('components_016_a_typed_letter_moves_to_the_next_choice_that_starts_with_it
 
 test('components_016_a_typed_letter_with_no_choice_after_the_one_with_focus_moves_to_the_first_that_starts_with_it', async () => {
   await tabToList();
-  await userEvent.keyboard('n');
+  await typeInTime('n');
   expectOnRow('option', 'Nordic');
 
-  await userEvent.keyboard('n');
+  await typeInTime('n');
 
   expectOnRow('option', 'Northwind');
 });
@@ -320,10 +323,10 @@ test('components_016_letters_typed_one_after_another_move_to_the_choice_whose_wo
 test('components_016_a_letter_with_which_the_letters_typed_start_no_choice_moves_nothing_and_the_next_starts_anew', async () => {
   await tabToList();
 
-  await userEvent.keyboard('nx');
+  await typeInTime('nx');
   expectOnRow('option', 'Nordic');
 
-  await userEvent.keyboard('a');
+  await typeInTime('a');
   expectOnRow('option', 'Acme Labs');
 });
 

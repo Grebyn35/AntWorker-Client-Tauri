@@ -248,8 +248,9 @@ export class StandInShell {
 
   /**
    * Gives each request of `operation` that the window sends from here on the next of `replies`,
-   * and each after the last the last. Each reply is checked against the copy of the contract here,
-   * so that the test fails where the copy documents no such answer of the operation (TEST-04).
+   * and each after the last the last. Each reply is checked here as `checkReply` in
+   * `reply_checks.ts` says, which fails the test where the copy of the contract doesn't document an
+   * answer that it checks (TEST-04).
    */
   replies(operation: OperationName, ...replies: Reply[]): void {
     for (const reply of replies) {

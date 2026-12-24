@@ -5,7 +5,7 @@ use test_support::Reply;
 
 use crate::support::telemetry::{CAPABILITIES, read_capabilities};
 use crate::support::{
-    Started, lines_so_far, log_so_far, plain, quiet, refused, signed_in, start, wait_for_start,
+    Started, lines_so_far, log_so_far, plain, quiet, refused, signed_in, start, started,
 };
 
 /// The read of the terms of service and of the caller's acceptance, whose answer holds an address
@@ -110,8 +110,7 @@ fn shell_072_a_read_refused_or_unanswered_after_one_of_200_leaves_the_terms_of_t
 #[test]
 fn shell_072_with_no_read_or_null_terms_in_the_last_read_nothing_opens_and_the_log_says_so() {
     for what in ["no read", "terms that are null after terms"] {
-        let started = start(quiet());
-        wait_for_start(&started);
+        let started = started();
         if what != "no read" {
             read_capabilities(&started, None, &terms_at(TERMS));
             read_capabilities(&started, None, &Value::Null);

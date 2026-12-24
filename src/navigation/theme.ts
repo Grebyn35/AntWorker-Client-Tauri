@@ -1,7 +1,7 @@
 // The theme that the window's page shows: the one that the person chose on this device, or the
 // system's light or dark, which the media query `prefers-color-scheme` says once the shell has given
-// the window it (NAVIGATION-002, SHELL-108). Of the window's areas, `navigation` alone reads which
-// theme is on (UI-01).
+// the window it (NAVIGATION-002, SHELL-108). It is the code of `navigation` that reads which theme is
+// on, as UI-01 lets it.
 
 import type { Theme } from '../shell';
 

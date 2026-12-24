@@ -18,6 +18,14 @@ pub const DIRECTORY_NOT_REMOVED: &str = if cfg!(target_os = "linux") {
     "PermissionDenied"
 };
 
+/// The kind that a line names where the system refused to read a directory as a file: Windows says
+/// that it doesn't permit it.
+pub const DIRECTORY_NOT_READ: &str = if cfg!(windows) {
+    "PermissionDenied"
+} else {
+    "IsADirectory"
+};
+
 /// The lines of `event` that the log of `started` holds once the line [`MARK`] that this gives it
 /// is written ([`log_so_far`]): each line of `event` that the shell gave it before this call.
 pub fn lines_so_far(started: &Started, event: &str) -> Vec<Value> {

@@ -7,7 +7,7 @@
 // fills the sign-in's form in and types a code that the screen refuses, how the code boxes show a
 // refused code, and how a person turns an authenticator app on, on these screens and in the window
 // that the composition file starts. It gives `REFERENCE` and `NOTHING_CHANGED` of `reference.ts`,
-// and what `typing.ts` holds, too.
+// and what `typing.ts` holds but `codeBoxesOf`, too.
 
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';

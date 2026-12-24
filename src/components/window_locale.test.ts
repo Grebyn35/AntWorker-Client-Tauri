@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { webviewInSwedish } from '../../tests/window/locale';
 import { removeStandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { answerTheUpdate } from '../../tests/window/update';
@@ -22,12 +22,7 @@ test(
     shell.answer('restart_to_update', () => Promise.reject('install_failed'));
     await startTheWindow();
     const restart = await screen.findByRole('button', { name: 'Restart' });
-    // A webview whose language is Swedish, which React Aria reads again when the page says that the
-    // language changed, and in which the toasts' region would be `1 meddelande.`.
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('sv-SE');
-    act(() => {
-      window.dispatchEvent(new Event('languagechange'));
-    });
+    webviewInSwedish();
 
     await userEvent.click(restart);
 

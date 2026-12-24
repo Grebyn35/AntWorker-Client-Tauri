@@ -77,7 +77,7 @@ function Shows() {
           Try again
         </button>
       ) : null}
-      <button type="button" onClick={() => read.choose(SIDE_PROJECT)}>
+      <button type="button" onClick={() => read.choose(SIDE_PROJECT, false)}>
         Open Side Project
       </button>
     </>

@@ -65,7 +65,7 @@ fn sec_03_the_window_writes_no_style_element_which_the_policy_would_refuse() {
 fn shell_003_the_page_loads_nothing_from_an_address_outside_the_app() {
     let app = App::built();
     let outside = UpdatePlace::start();
-    let address = outside.endpoint().replace("/latest.json", "");
+    let address = outside.address();
     let driver = Driver::start(&app);
 
     let settled = driver.run_until_done(&format!(

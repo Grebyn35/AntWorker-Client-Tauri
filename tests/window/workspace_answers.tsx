@@ -79,6 +79,22 @@ async function expectNotEndedYet(end: RequestEnd): Promise<void> {
 }
 
 /**
+ * Has `shell` refuse a request of the workspace `workspace`, Acme where none is given, with
+ * `refusal`, sends it as {@link askAbout} does, and fails unless the refusal has come back once a
+ * turn of the event loop has passed.
+ */
+async function expectTheRefusalBackAtOnce(
+  shell: StandInShell,
+  refusal: AskingRefusal,
+  workspace?: string,
+): Promise<void> {
+  const { end, ending } = askAbout(shell, refusal, undefined, workspace);
+  await settled();
+  expect(end.ended).toEqual(refusedOf(refusal));
+  await act(() => ending);
+}
+
+/**
  * Fails unless `refusal` of a request of Acme comes back where the read of Acme again answers Acme,
  * whose permissions hold `members.read`, with no read of the person's workspaces after the first,
  * while the window shows Acme (WORKSPACES-014, WORKSPACES-020).
@@ -139,19 +155,23 @@ export async function expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcme
 
 /**
  * Fails unless `refusal` of a request of Side Project, asked while the person's workspaces are read
- * after Acme went, comes back at once, with no read of a workspace by its ID after the ask
- * (WORKSPACES-018).
+ * after Acme went, comes back at once, with no read of a workspace by its ID after the ask, both
+ * while the window still shows Acme and once the switcher opened Side Project (WORKSPACES-018).
  */
 export async function expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(
   refusal: AskingRefusal,
 ) {
   const shell = await acmeWent();
-  shell.replies(MEMBERS, refusal);
 
-  const ended = await act(() => members(SIDE_PROJECT.id));
+  for (const open of ['Acme', 'Side Project']) {
+    if (open === 'Side Project') {
+      await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+    }
+    expect(screen.getByText(`open: ${open}`)).toBeDefined();
 
-  expect(ended).toEqual(refusedOf(refusal));
-  expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+    await expectTheRefusalBackAtOnce(shell, refusal, SIDE_PROJECT.id);
+    expect(shell.requestsOf(BY_ID)).toHaveLength(1);
+  }
 }
 
 /**
@@ -189,11 +209,8 @@ export async function expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFail
   await act(async () => shell.answerWaiting(LIST, { kind: 'no_answer' }));
   await screen.findByText('failed');
 
-  const { end, ending } = askAbout(shell, refusal);
-  await settled();
+  await expectTheRefusalBackAtOnce(shell, refusal);
 
-  expect(end.ended).toEqual(refusedOf(refusal));
-  await act(() => ending);
   expect(shell.requestsOf(BY_ID)).toHaveLength(1);
   expect(shell.requestsOf(LIST)).toHaveLength(2);
 }
@@ -275,17 +292,21 @@ export async function expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWen
 
 /**
  * Fails unless the area's answer to `refusal` of a request of Acme ends the request as answered
- * where the read of Acme that it waits for is refused as of a workspace that the person is in no
- * more once the switcher opened Side Project, with no read of the person's workspaces
- * (WORKSPACES-018).
+ * where the read of Acme that it waits for answers `answer` once the switcher opened Side Project,
+ * whose permissions hold `members.read`, with no read of the person's workspaces after the first,
+ * while the window shows Side Project: `GONE` where none is given (WORKSPACES-018), and for `DENIED`
+ * also {@link WITHOUT} (WORKSPACES-014).
  */
-export async function expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened(refusal: AskingRefusal) {
+export async function expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened(
+  refusal: AskingRefusal,
+  answer: Exclude<Reply, { kind: 'waits' }> = GONE,
+) {
   const shell = await acmeOpen({ kind: 'waits' });
   const { end, ending } = askAbout(shell, refusal);
   await waitFor(() => expect(shell.requestsOf(BY_ID)).toHaveLength(1));
 
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
-  await act(async () => shell.answerWaiting(BY_ID, GONE));
+  await act(async () => shell.answerWaiting(BY_ID, answer));
 
   await waitFor(() => expect(end.ended).toEqual(answeredOf(refusal)));
   await act(() => ending);

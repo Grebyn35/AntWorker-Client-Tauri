@@ -2,7 +2,13 @@ import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectToastToGoOnceClosed,
+  moveClock,
+  personWithClock,
+  toastOf,
+} from '../../tests/window/page';
 import { screenDrawnToasts } from '../../tests/window/toasts';
 import { Toast, toast } from './index';
 
@@ -28,6 +34,10 @@ function shown(isShown: boolean): void {
 const DONE = 'Workspace renamed';
 const ALSO_DONE = 'Member invited';
 const LATER = 'File uploaded';
+
+/** The title and the line of a toast that stays until it is closed. */
+const FAILED = 'Couldn’t rename the workspace';
+const FAILED_LINE = 'Nothing was changed. Try again.';
 
 /**
  * Draws the region of the toasts, and shows two toasts that leave by themselves after 4 seconds,
@@ -134,21 +144,16 @@ test('components_033_once_a_press_took_the_last_toast_with_the_pointer_in_the_re
   const person = personWithClock();
   draw(<Toast.Provider />);
   act(() => {
-    toast.danger('Couldn’t rename the workspace', { timeout: 0 });
+    toast.danger(FAILED, { timeout: 0 });
   });
 
-  await person.click(within(screen.getByRole('region')).getByRole('button', { name: 'Close' }));
-  moveClock(1_000);
+  await expectToastToGoOnceClosed(person, FAILED);
   expect(screen.queryByRole('region')).toBeNull();
   showDone();
   moveClock(5_000);
 
   expect(screen.queryByText(DONE)).toBeNull();
 });
-
-/** The title and the line of a toast that stays until it is closed. */
-const FAILED = 'Couldn’t rename the workspace';
-const FAILED_LINE = 'Nothing was changed. Try again.';
 
 /**
  * Fails unless the toast of `title` shows its words, `title` and `line`, where it is given, in an

@@ -100,6 +100,12 @@ pub fn held_failure() -> Reply {
     Reply::problem(500, "request.internal_error", &json!({})).held()
 }
 
+/// The API's refusal of one request too many, whose `Retry-After` is `seconds`.
+#[must_use]
+pub fn too_many(seconds: &str) -> Reply {
+    Reply::problem(429, "request.rate_limited", &json!({})).header("Retry-After", seconds)
+}
+
 /// The API's answer to a sign-in of an account that has an authenticator app.
 #[must_use]
 pub fn challenge() -> Reply {

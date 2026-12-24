@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 use crate::app::{App, end_with_what_it_started, start_apart, try_for, wait_for};
 use crate::display::Display;
+#[cfg(target_os = "linux")]
+use crate::display::WindowThemes;
 use crate::http::request;
 
 /// Two loopback ports that no socket of the device holds as the system picks them, for
@@ -36,7 +38,7 @@ pub struct Driver {
     session: String,
     #[cfg_attr(
         not(target_os = "linux"),
-        expect(dead_code, reason = "only Linux reads the windows of the display")
+        expect(dead_code, reason = "only Linux's display is the test's own to read")
     )]
     display: Display,
     /// The directory of the file that this driver's programs and its app write what they say to.
@@ -173,6 +175,34 @@ impl Driver {
             let titles = self.display.window_titles();
             (!titles.is_empty()).then_some(titles)
         })
+    }
+
+    /// The themes that the app's window gives the window manager for its frame, from now on, once the
+    /// first is read.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the display holds no window, and where the first isn't read within the bound.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn window_themes(&self) -> WindowThemes {
+        let themes = self.display.window_themes();
+        wait_for("the window's theme is read", || {
+            (!themes.seen().is_empty()).then_some(())
+        });
+        themes
+    }
+
+    /// The red, the green and the blue of the point of the app's display that is `x` from its left
+    /// and `y` from its top, as it shows now.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the display's server doesn't say what it shows.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn color_at(&self, x: u32, y: u32) -> [u8; 3] {
+        self.display.color_at(x, y)
     }
 
     /// How many windows the app has open.

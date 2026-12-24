@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{quiet, start, wait_for_start};
+use crate::support::{log_so_far, quiet, start, started};
 
 #[test]
 fn shell_009_a_line_of_the_windows_logger_is_in_the_log_as_the_windows() {
@@ -50,7 +50,7 @@ fn line_of(event: usize, values: usize, name: usize, value: usize) -> Value {
 
 #[test]
 fn shell_009_a_line_at_each_bound_is_taken_and_one_past_any_bound_is_refused() {
-    let started = start(quiet());
+    let started = started();
 
     assert_eq!(
         started.command("log", line_of(64, 8, 32, 256)),
@@ -68,17 +68,17 @@ fn shell_009_a_line_at_each_bound_is_taken_and_one_past_any_bound_is_refused() {
     ] {
         assert!(started.command("log", past).is_err());
     }
-    wait_for_start(&started);
+    // The start's two lines, the two that were taken, and the one that `log_so_far` gives the log.
     assert_eq!(
-        started.log_lines().len(),
-        4,
+        log_so_far(&started).len(),
+        5,
         "a refused line is not written"
     );
 }
 
 #[test]
 fn shell_009_a_line_that_is_not_as_the_command_takes_it_is_refused() {
-    let started = start(quiet());
+    let started = started();
     let refused = [
         json!({ "line": { "level": "fatal", "event": "window.error", "values": {} } }),
         json!({ "line": { "level": { "error": null }, "event": "window.error", "values": {} } }),
@@ -100,10 +100,10 @@ fn shell_009_a_line_that_is_not_as_the_command_takes_it_is_refused() {
     for line in refused {
         assert!(started.command("log", line.clone()).is_err(), "{line}");
     }
-    wait_for_start(&started);
+    // The start's two lines, and the one that `log_so_far` gives the log.
     assert_eq!(
-        started.log_lines().len(),
-        2,
+        log_so_far(&started).len(),
+        3,
         "a refused line is not written"
     );
 }

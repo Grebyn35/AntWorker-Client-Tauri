@@ -3,10 +3,12 @@
 
 use serde_json::{Value, json};
 
+#[cfg(unix)]
+use crate::support::mode;
 use crate::support::{
-    DEVICE_NAME, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, Start, provider_sign_in,
-    quiet, register, sent_refused, sign_in, sign_in_body, start, started, started_keeping,
-    store_failures,
+    DEVICE_NAME, DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN,
+    provider_sign_in, register, sent_refused, sign_in, sign_in_body, started, started_keeping,
+    started_with_no_readable_store, store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -95,17 +97,16 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
 
 #[test]
 fn shell_033_a_store_that_cant_be_read_keeps_the_id_that_the_shell_makes_while_the_app_runs() {
-    let started = start(Start {
-        device_store_taken: true,
-        ..quiet()
-    });
+    let started = started_with_no_readable_store();
 
     let first = sign_in_body(&started);
     let second = sign_in_body(&started);
 
     assert!(is_uuid_v4(&first["device_id"]), "{first}");
     assert_eq!(second["device_id"], first["device_id"]);
-    assert_eq!(store_failures(&started)[0]["what"], "read");
+    let line = &store_failures(&started)[0];
+    assert_eq!(line["what"], "read");
+    assert_eq!(line["kind"], DIRECTORY_NOT_READ);
 }
 
 #[test]
@@ -239,24 +240,11 @@ fn shell_034_no_name_an_empty_one_and_a_failed_read_leave_the_name_out() {
 
 #[cfg(unix)]
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
 fn shell_035_the_store_and_its_directory_are_the_accounts_alone() {
-    use std::os::unix::fs::PermissionsExt;
-
     let started = started();
 
     sign_in_body(&started);
 
-    let mode = |path: &std::path::Path| {
-        std::fs::metadata(path)
-            .expect("the path is there")
-            .permissions()
-            .mode()
-            & 0o777
-    };
     assert_eq!(mode(&started.device.device_store()), 0o600);
     assert_eq!(mode(&started.device.data_dir()), 0o700);
 }

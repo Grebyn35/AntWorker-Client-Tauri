@@ -13,6 +13,7 @@ import {
   membershipCreated,
   SIDE_PROJECT,
   streamClosed,
+  workspaceRead,
   workspacesRead,
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
@@ -173,6 +174,22 @@ test('workspaces_016_where_another_workspace_opens_a_toast_says_which_went_and_w
   expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
 });
 
+test('workspaces_016_a_workspace_that_a_read_again_renamed_before_it_went_is_named_as_the_area_held_it_then', async () => {
+  for (const [answer, says] of [
+    [workspacesRead(), 'You no longer have access to Acme Ltd.'],
+    [workspacesRead(SIDE_PROJECT), 'You no longer have access to Acme Ltd'],
+  ] as const) {
+    const shell = await acmeReadAgain(workspaceRead(ACME, { name: 'Acme Ltd' }), GONE);
+    await screen.findByText('open: Acme Ltd');
+    shell.replies(LIST, answer);
+
+    await act(() => shell.frame(workspaceUpdated(ACME.id)));
+
+    expect(await screen.findByText(says)).toBeDefined();
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspaces_016_each_toast_that_says_which_went_goes_once_the_area_stops_being_drawn', async () => {
   // Each read again of a workspace by its ID is refused as of one that the person is in no more.
   const shell = await acmeWent();
@@ -265,12 +282,19 @@ test('workspaces_016_the_sentence_stays_while_the_person_is_in_none_and_goes_onc
 /**
  * Fails unless `frame`, sent while the person's workspaces are read after Acme went, reads nothing
  * while that read is under way, and has the area read Side Project again once that read answered
- * Side Project and it opened (WORKSPACES-013, WORKSPACES-017).
+ * Side Project, which it opens, or which the switcher opened meanwhile, after the frame, where
+ * `switcherOpens` is true (WORKSPACES-013, WORKSPACES-017).
  */
-async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(frame: Frame): Promise<void> {
+async function expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(
+  frame: Frame,
+  switcherOpens = false,
+): Promise<void> {
   const shell = await acmeWent();
 
   await act(() => shell.frame(frame));
+  if (switcherOpens) {
+    await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
+  }
   await expectSideProjectReadAgainOnceItOpens(shell, [readOf(ACME.id)]);
 }
 
@@ -284,6 +308,14 @@ test('workspaces_013_a_replay_cut_short_after_one_went_while_the_persons_workspa
 
 test('workspaces_017_access_changed_after_one_went_while_the_persons_workspaces_are_read_has_the_workspace_that_opens_read_again_once_it_opened', async () => {
   await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(streamClosed('access_changed'));
+});
+
+test('workspaces_013_a_frame_that_names_the_workspace_that_the_switcher_opens_after_it_while_the_persons_workspaces_are_read_has_it_read_again_once_that_read_ends', async () => {
+  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(workspaceUpdated(SIDE_PROJECT.id), true);
+});
+
+test('workspaces_017_access_changed_before_the_switcher_opens_another_while_the_persons_workspaces_are_read_has_that_one_read_again_once_that_read_ends', async () => {
+  await expectSideProjectReadAgainOnceItOpenedAfterAcmeWent(streamClosed('access_changed'), true);
 });
 
 test('workspaces_017_membership_created_after_one_went_while_the_persons_workspaces_are_read_has_them_read_again_where_that_read_answers_none', async () => {

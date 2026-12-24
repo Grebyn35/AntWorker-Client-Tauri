@@ -1,10 +1,22 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder, pressByKey, tabTo, tooltip } from '../../tests/window/page';
+import {
+  expectAccessible,
+  expectInOrder,
+  focusByKeyboard,
+  pressByKey,
+  tabTo,
+  tooltip,
+} from '../../tests/window/page';
 import { expectFolded, hiddenByTheStylesheet, workspaceSidebar } from '../../tests/window/sidebar';
 import { Sidebar } from './index';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {
   const changed = vi.fn();
@@ -46,10 +58,14 @@ test('components_023_a_sidebar_that_a_screen_holds_folds_once_the_screen_says_so
 });
 
 test('components_023_a_sidebar_folds_not_by_itself_as_when_the_window_narrows', () => {
+  // From the width in which the window opens to its smallest (SHELL-001).
+  const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
   draw(workspaceSidebar());
 
-  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1100);
-  window.dispatchEvent(new Event('resize'));
+  width.mockReturnValue(1100);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
 
   expectFolded(false);
 });
@@ -63,8 +79,7 @@ test('components_024_the_collapse_button_is_named_and_shows_its_name_in_a_toolti
   await expectAccessible(root);
 
   await userEvent.keyboard('{Enter}');
-  await userEvent.tab({ shift: true });
-  await userEvent.tab();
+  await focusByKeyboard(screen.getByRole('button', { name: 'Expand sidebar' }));
   expect(tooltip()).toBe('Expand sidebar');
 });
 

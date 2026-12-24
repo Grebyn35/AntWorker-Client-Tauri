@@ -223,13 +223,10 @@ pub fn sent_again_after_a_sign_out(started: &Started, again: Reply) -> Result<Va
         .api
         .replies(SIGN_OUT_OTHERS, vec![expired(), again.held()]);
     started.api.reply(REFRESH, renewed("A2", "R2"));
-    started.api.reply(SIGN_OUT, Reply::empty(204));
     let ending = send_aside(started, plain(SIGN_OUT_OTHERS));
     // The sign-in, the refused request, the refresh, and the request sent again, which is held.
     assert_eq!(started.api.wait_for_requests(4).len(), 4);
-    started
-        .send(plain(SIGN_OUT))
-        .expect("the sign-out succeeds");
+    signed_out(started);
     started.api.release();
     joined("the request ends", ending)
 }

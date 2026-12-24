@@ -2,8 +2,9 @@
 //! test's app apart from the others', the commands that a test sends as the window's code would,
 //! the stand-in for the device, which holds the device store's file, more of the device store for
 //! its tests, the lines that the shell gave its log by a point of a test, what the system's own
-//! programs print, and what the tests of the requests to the API, of the pictures, of the session's
-//! tokens and the device tokens, of the stream and of the telemetry share.
+//! programs print and whom the system lets at a file, and what the tests of the requests to the API,
+//! of the pictures, of the session's tokens and the device tokens, of the stream and of the
+//! telemetry share.
 
 mod apart;
 mod app;
@@ -20,8 +21,9 @@ mod system;
 pub mod telemetry;
 
 pub use app::{
-    NEWER_VERSION, Start, Started, build_with_updater, joined, newer, next_message, quiet, release,
-    send_line, start, start_alone, started, started_with_no_api, wait_for, wait_for_start,
+    NEWER_VERSION, PACKAGE, Start, Started, build_with_updater, joined, next_message, quiet,
+    release, send_line, start, start_alone, started, started_with, started_with_no_api, wait_for,
+    wait_for_start, with_newer,
 };
 pub use command::command_in;
 pub use device::{
@@ -29,9 +31,12 @@ pub use device::{
     assert_uncleared_line, command_while_the_log_waits, copy_a_secret, nanos_at, seconds,
 };
 pub use device_store::{
-    chosen, started_keeping, store_failures, store_made_a_directory, store_write_failures,
+    chosen, started_keeping, started_with_no_readable_store, store_failures,
+    store_made_a_directory, store_write_failures,
 };
-pub use lines::{DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far};
+pub use lines::{
+    DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,
+};
 pub use pictures::{
     AVATAR, AVATAR_ID, AVATAR_PATH, WORKSPACE_PICTURE, picture, picture_aside, picture_at,
     picture_of,
@@ -57,4 +62,6 @@ pub use stream::{
     opened_stream, opens, signed_in_streaming, signed_in_with_opens,
     signed_out_and_in_during_an_open, started_with_opens, told_of_the_consent, with_a_stream,
 };
+#[cfg(unix)]
+pub use system::mode;
 pub use system::printed_by;

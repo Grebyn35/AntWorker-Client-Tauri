@@ -9,7 +9,6 @@ import {
   settled,
   undrawAndRemoveStandInShell,
 } from '../../tests/window/draw';
-import { deferred } from '../../tests/window/page';
 import {
   AVATAR_PATH,
   pictureBytes,
@@ -131,16 +130,15 @@ test('shell_089_a_part_whose_path_changes_shows_no_picture_until_the_new_paths_i
 
 test('shell_089_a_part_whose_path_changed_keeps_the_new_paths_picture_once_the_old_paths_bytes_come', async () => {
   const shell = shellTakingLines();
-  const late = deferred<ArrayBuffer>();
-  shell.answer('picture', (input) =>
-    (input as { path: string }).path === AVATAR_PATH ? late.promise : pictureBytes('Acme'),
-  );
+  const answers = answersHeld(shell);
   const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   await settled();
   redraw(<Shows name="first" path={WORKSPACE_PICTURE_PATH} />);
+  await settled();
+  answers.get(WORKSPACE_PICTURE_PATH)?.resolve(pictureBytes('Acme'));
   const shown = await pictureOf('first');
 
-  late.resolve(pictureBytes('Olivia'));
+  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
   await waitFor(() => expect(heldBlobs()).toHaveLength(2));
   await settled();
 
@@ -180,12 +178,10 @@ test('shell_089_a_picture_whose_read_fails_after_no_part_shows_it_is_asked_for_a
 test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_taken_last_longest_ago_past_the_bound', async () => {
   const shell = shellTakingLines();
   const length = 12 * 1024 * 1024;
-  const late = deferred<ArrayBuffer>();
-  shell.answer('picture', (input) => {
-    const { path } = input as { path: string };
-    return path === picturePath(1) ? pictureOfLength(path, length) : late.promise;
-  });
+  const answers = answersHeld(shell);
   const { redraw } = drawHeld(<Shows name="part 1" path={picturePath(1)} />);
+  await settled();
+  answers.get(picturePath(1))?.resolve(pictureOfLength(picturePath(1), length));
   const first = await pictureOf('part 1');
   redraw(<Shows name="part 2" path={picturePath(2)} />);
   await settled();
@@ -193,7 +189,7 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_t
   await settled();
   expect(isHeld(first)).toBe(true);
 
-  late.resolve(pictureOfLength(picturePath(2), length));
+  answers.get(picturePath(2))?.resolve(pictureOfLength(picturePath(2), length));
 
   await waitFor(() => expect(isHeld(first)).toBe(false), LARGE_PICTURE_BOUND);
   expect(heldBlobs()).toHaveLength(1);
@@ -201,20 +197,18 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_drop_the_one_t
 
 test('shell_089_bytes_that_come_after_no_part_shows_their_picture_are_kept_where_the_bound_dropped_another_while_they_were_read', async () => {
   const shell = shellTakingLines();
-  const late = deferred<ArrayBuffer>();
-  shell.answer('picture', (input) => {
-    const { path } = input as { path: string };
-    return path === AVATAR_PATH ? late.promise : pictureOfLength(path, KEPT + 1);
-  });
+  const answers = answersHeld(shell);
   const { redraw, redrawAndRead } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   await settled();
   redraw(<Shows name="large" path={WORKSPACE_PICTURE_PATH} />);
+  await settled();
+  answers.get(WORKSPACE_PICTURE_PATH)?.resolve(pictureOfLength(WORKSPACE_PICTURE_PATH, KEPT + 1));
   const large = await pictureOf('large');
   redraw(<p>Nothing</p>);
   await settled();
   expect(isHeld(large)).toBe(false);
 
-  late.resolve(pictureBytes('Olivia'));
+  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
   await waitFor(() => expect(heldBlobs()).toHaveLength(1));
   const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
 
@@ -335,20 +329,19 @@ test('shell_089_a_picture_that_a_part_shows_stays_whatever_the_bytes_of_those_th
 
 test('shell_091_the_pictures_that_the_window_holds_go_with_what_holds_them', async () => {
   const shell = shellTakingLines();
-  const late = deferred<ArrayBuffer>();
-  shell.answer('picture', (input) =>
-    (input as { path: string }).path === AVATAR_PATH ? pictureBytes('Olivia') : late.promise,
-  );
+  const answers = answersHeld(shell);
   const { redraw } = draw(
     <HeldPictures>
       <Shows name="first" path={AVATAR_PATH} />
       <Shows name="late" path={WORKSPACE_PICTURE_PATH} />
     </HeldPictures>,
   );
+  await settled();
+  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
   const first = await pictureOf('first');
 
   redraw(<p>Nothing</p>);
-  late.resolve(pictureBytes('Acme'));
+  answers.get(WORKSPACE_PICTURE_PATH)?.resolve(pictureBytes('Acme'));
   await settled();
   await settled();
 

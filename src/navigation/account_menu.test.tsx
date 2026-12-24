@@ -196,6 +196,8 @@ test('navigation_006_in_the_account_sidebar_the_account_s_control_shows_no_toolt
 
 test('navigation_007_a_theme_chosen_in_the_menu_shows_at_once_and_is_kept_on_the_device', async () => {
   const shell = windowFrameShell();
+  // The shell's answer of a choice never comes, so each theme that the test reads shows before it.
+  shell.answer('choose', () => deferred<null>().promise);
   giveSystemTheme(window, true);
   showChosen(window, null);
   draw(windowFrameOf());

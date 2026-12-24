@@ -7,10 +7,10 @@ use test_support::{Events, Reply};
 
 use crate::support::telemetry::read_capabilities;
 use crate::support::{
-    FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, ended, expired, lines_so_far,
+    FIRST, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, ended, expired, lines_so_far,
     next_message, opened, opened_again_after_a_second, opened_and_ended, opened_stream, opens,
     refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_streaming,
-    signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, started,
+    signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, started_with_opens,
     told_of_the_consent, wait_for, wait_until_kept,
 };
 
@@ -58,8 +58,7 @@ fn went_quiet(started: &Started) {
 
 #[test]
 fn startup_013_the_stream_opens_with_the_access_token_once_the_shell_keeps_tokens() {
-    let started = started();
-    started.api.reply(OPEN, Reply::events(&Events::new()));
+    let started = started_with_opens(Vec::new());
     // The first request reads what the store of secrets holds (SHELL-030): no session's tokens.
     read_capabilities(&started, Some(false), &Value::Null);
     assert!(started.api.opens().is_empty());

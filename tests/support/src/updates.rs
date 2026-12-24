@@ -168,10 +168,22 @@ impl UpdatePlace {
         }
     }
 
+    /// The place's address, with no path.
+    #[must_use]
+    pub fn address(&self) -> String {
+        format!("http://{}", self.address)
+    }
+
+    /// The loopback port that the place answers on.
+    #[must_use]
+    pub const fn port(&self) -> u16 {
+        self.address.port()
+    }
+
     /// The address that a build asks for the newest version.
     #[must_use]
     pub fn endpoint(&self) -> String {
-        format!("http://{}{NEWEST_PATH}", self.address)
+        format!("{}{NEWEST_PATH}", self.address())
     }
 
     /// Sets what the place answers from here on.

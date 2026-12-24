@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import { answersHeld } from '../../tests/window/shows_picture';
 import {
   accountControl,
   startWindowFrameTest,
@@ -39,7 +40,7 @@ test('navigation_019_the_accounts_control_shows_the_initials_where_the_window_co
 
 test('navigation_019_the_accounts_control_shows_the_initials_while_the_picture_is_read_and_where_it_is_given_none', async () => {
   const shell = windowFrameShell();
-  shell.answer('picture', () => new Promise(() => undefined));
+  answersHeld(shell);
   const { redraw } = draw(windowFrameOf({ avatar_url: AVATAR_PATH }));
   await settled();
 

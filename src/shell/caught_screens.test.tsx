@@ -6,6 +6,7 @@ import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   deferred,
   expectAccessible,
+  expectNoPressTaken,
   expectRightUnder,
   expectWorking,
   pressByKey,
@@ -134,9 +135,8 @@ test('shell_105_restart_asks_the_shell_once_to_open_the_app_again_and_works_unti
 
   await pressByKey(restart);
   expectWorking(restart, true);
-  await userEvent.keyboard('{Enter}');
 
-  expect(shell.inputsOf('restart')).toEqual([{}]);
+  await expectNoPressTaken(userEvent.setup(), restart, () => shell.inputsOf('restart'), [{}]);
   expect(shell.inputsOf('restart_to_update')).toEqual([]);
 });
 

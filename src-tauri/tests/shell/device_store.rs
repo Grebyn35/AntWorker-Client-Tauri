@@ -5,7 +5,8 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Start, chosen, quiet, sign_in_body, start, started, started_keeping, store_failures,
+    DIRECTORY_NOT_READ, chosen, sign_in_body, started, started_keeping,
+    started_with_no_readable_store, store_failures,
 };
 
 #[test]
@@ -141,10 +142,7 @@ fn shell_073_a_store_in_another_form_reads_as_nothing_chosen_with_a_line() {
 
 #[test]
 fn shell_073_a_store_that_cant_be_read_reads_as_nothing_chosen_with_a_line() {
-    let started = start(Start {
-        device_store_taken: true,
-        ..quiet()
-    });
+    let started = started_with_no_readable_store();
 
     assert_eq!(
         chosen(&started),
@@ -152,10 +150,5 @@ fn shell_073_a_store_that_cant_be_read_reads_as_nothing_chosen_with_a_line() {
     );
     let line = started.wait_for_line("device_store.failed");
     assert_eq!(line["what"], "read");
-    let kind = if cfg!(windows) {
-        "PermissionDenied"
-    } else {
-        "IsADirectory"
-    };
-    assert_eq!(line["kind"], kind);
+    assert_eq!(line["kind"], DIRECTORY_NOT_READ);
 }

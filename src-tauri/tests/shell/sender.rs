@@ -8,8 +8,8 @@ use test_support::{Reply, problem_body};
 
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, OPEN, OTHER_TRACE_ID, REMOVE, RESET, SIGN_IN, USER,
-    WORKSPACE, answer, change_role, joined, member, members, page, plain, refusal, remove, reset,
-    send_aside, session, session_with, sign_in, started, started_with_no_api,
+    WORKSPACE, answer, change_role, joined, member, members, page, plain, refusal, refused, remove,
+    reset, send_aside, session, session_with, sign_in, started, started_with_no_api,
 };
 
 #[test]
@@ -111,16 +111,16 @@ fn shell_022_a_problem_is_a_refusal_with_its_code_its_trace_its_fields_and_its_w
         Reply::problem(400, "request.invalid_fields", &errors),
     );
 
-    let refused = started.send(change_role("admin"));
+    let ended = started.send(change_role("admin"));
 
     let fields = json!({ "errors": [
         { "field": "/role", "code": "too_high" },
         { "field": "/user_id", "code": "unknown" },
     ] });
-    assert_eq!(refused, refusal(400, "request.invalid_fields", &fields));
+    assert_eq!(ended, refusal(400, "request.invalid_fields", &fields));
     started.api.reply(
         CHANGE_ROLE,
-        Reply::problem(429, "request.rate_limited", &json!({})).header("Retry-After", "30"),
+        refused(429, "request.rate_limited").header("Retry-After", "30"),
     );
 
     let waited = started.send(change_role("admin"));
@@ -160,7 +160,7 @@ fn shell_022_a_problem_whose_retry_after_is_no_number_of_seconds_which_the_copy_
     let mut answers = Vec::new();
 
     for waits in [&["30"][..], &["soon"], &["30", "30"]] {
-        let mut reply = Reply::problem(429, "request.rate_limited", &json!({}));
+        let mut reply = refused(429, "request.rate_limited");
         for wait in waits {
             reply = reply.header("Retry-After", wait);
         }

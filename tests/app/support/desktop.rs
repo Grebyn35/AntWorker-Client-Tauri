@@ -64,6 +64,15 @@ impl Desktop {
         self.dark
     }
 
+    /// Changes the desktop's setting, from light to dark or from dark to light, as the person at it
+    /// would: the portal tells the apps that listen of the new setting, and gives it to each later
+    /// read.
+    #[cfg(target_os = "linux")]
+    pub fn change(&mut self) {
+        self.dark = !self.dark;
+        self.portal.change(self.dark);
+    }
+
     /// `app`, which opens on this desktop.
     #[must_use]
     pub fn opens(&self, app: App) -> App {
@@ -79,19 +88,22 @@ mod portal {
 
     use std::process::{Child, Command};
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::thread::{self, JoinHandle};
     use std::time::Duration;
 
     use dbus::arg::Variant;
     use dbus::blocking::Connection;
     use dbus::channel::{Channel, MatchingReceiver, Sender};
-    use dbus::message::MatchRule;
+    use dbus::message::{MatchRule, Message};
 
     use super::super::wait_for;
 
     /// The name that a desktop's portal has on the session bus.
     const NAME: &str = "org.freedesktop.portal.Desktop";
+
+    /// The interface of a portal that gives a desktop's settings, and tells of their changes.
+    const INTERFACE: &str = "org.freedesktop.portal.Settings";
 
     /// The bus's settings, but for the socket that it listens on, which takes the place of
     /// `SOCKET`. They name no directory of services, so that no program of the machine starts on
@@ -112,13 +124,16 @@ mod portal {
     pub struct Portal {
         bus: Child,
         address: String,
+        /// The setting that the portal gives, as [`setting_of`] writes it.
+        setting: Arc<AtomicU32>,
         ended: Arc<AtomicBool>,
         answers: Option<JoinHandle<()>>,
         _own: tempfile::TempDir,
     }
 
     impl Portal {
-        /// A portal that gives the setting dark where `dark` holds, and light otherwise.
+        /// A portal that gives the setting dark where `dark` holds, and light otherwise, until
+        /// [`Portal::change`] changes it.
         ///
         /// # Panics
         ///
@@ -137,20 +152,29 @@ mod portal {
             wait_for("the session bus is there", || socket.exists().then_some(()));
             let address = format!("unix:path={}", socket.display());
             let ended = Arc::new(AtomicBool::new(false));
-            let portal = answering(&address, dark);
+            let setting = Arc::new(AtomicU32::new(setting_of(dark)));
+            let portal = answering(&address, Arc::clone(&setting));
             let answers = thread::spawn({
+                let setting = Arc::clone(&setting);
                 let ended = Arc::clone(&ended);
+                let mut told = setting_of(dark);
                 move || {
                     while !ended.load(Ordering::Relaxed) {
                         portal
                             .process(Duration::from_millis(50))
                             .expect("the bus stays until the portal has ended");
+                        let now = setting.load(Ordering::Relaxed);
+                        if now != told {
+                            portal.send(changed_to(now)).expect("the bus takes it");
+                            told = now;
+                        }
                     }
                 }
             });
             Self {
                 bus,
                 address,
+                setting,
                 ended,
                 answers: Some(answers),
                 _own: own,
@@ -161,11 +185,37 @@ mod portal {
         pub fn address(&self) -> &str {
             &self.address
         }
+
+        /// Makes the setting dark where `dark` holds, and light otherwise, for each read from here
+        /// on, and has the portal tell of it.
+        pub fn change(&self, dark: bool) {
+            self.setting.store(setting_of(dark), Ordering::Relaxed);
+        }
+    }
+
+    /// The portal's number for dark, where `dark` holds, and otherwise for light.
+    const fn setting_of(dark: bool) -> u32 {
+        if dark { 1 } else { 2 }
+    }
+
+    /// The portal's signal that the setting of light or dark is `setting` from now on.
+    fn changed_to(setting: u32) -> Message {
+        Message::new_signal(
+            "/org/freedesktop/portal/desktop",
+            INTERFACE,
+            "SettingChanged",
+        )
+        .expect("the names are of D-Bus's form")
+        .append3(
+            "org.freedesktop.appearance",
+            "color-scheme",
+            Variant(setting),
+        )
     }
 
     /// The connection of the portal to the bus at `address`, which answers each read of a setting
-    /// with the one of light or dark: 1 for dark, where `dark` holds, and otherwise 2 for light.
-    fn answering(address: &str, dark: bool) -> Connection {
+    /// with the one of light or dark, `setting`.
+    fn answering(address: &str, setting: Arc<AtomicU32>) -> Connection {
         let mut channel = Channel::open_private(address).expect("the bus takes a connection");
         channel.register().expect("the bus names the connection");
         let portal = Connection::from(channel);
@@ -173,12 +223,12 @@ mod portal {
             .request_name(NAME, false, false, true)
             .expect("the bus gives the portal its name");
         let mut reads = MatchRule::new_method_call();
-        reads.interface = Some("org.freedesktop.portal.Settings".into());
+        reads.interface = Some(INTERFACE.into());
         reads.member = Some("Read".into());
-        let setting: u32 = if dark { 1 } else { 2 };
         portal.start_receive(
             reads,
             Box::new(move |read, portal| {
+                let setting = setting.load(Ordering::Relaxed);
                 let answer = read.method_return().append1(Variant(Variant(setting)));
                 // A reader that has gone takes no answer.
                 let _taken = portal.send(answer);

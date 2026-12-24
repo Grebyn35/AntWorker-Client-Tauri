@@ -102,7 +102,7 @@ pub fn started() -> Started {
 
 /// An app that has started from `start_with`, a start of an app that no installer installed, as
 /// [`quiet`] is, once it has written the two lines of its start.
-pub(super) fn started_with(start_with: Start) -> Started {
+pub fn started_with(start_with: Start) -> Started {
     let started = start(start_with);
     wait_for_start(&started);
     started
@@ -277,11 +277,11 @@ pub struct Kept {
     _apart: Apart,
 }
 
-/// Builds the app as [`start`] does, for an app that no installer installed, with `updater` in
-/// the place of the updater's settings, and gives whether the build failed, the path of its log
+/// Builds the app as [`start_alone`] does, for an app that no installer installed, with `updater`
+/// in the place of the updater's settings, and gives whether the build failed, the path of its log
 /// file, and what keeps both.
 pub fn build_with_updater(updater: Value) -> (bool, PathBuf, Kept) {
-    let apart = Apart::beside();
+    let apart = Apart::alone();
     let mut prepared = prepare(quiet());
     prepared
         .context
@@ -432,6 +432,18 @@ impl Started {
 
 /// The version that the tests' releases have, which is newer than any that the app has.
 pub const NEWER_VERSION: &str = "999.0.0";
+
+/// A package's bytes. A shell test's package is never installed, so it needs no form.
+pub const PACKAGE: &[u8] = b"the package of a newer version";
+
+/// A start at which the place that serves updates offers [`NEWER_VERSION`], whose package is
+/// [`PACKAGE`].
+pub fn with_newer() -> Start {
+    Start {
+        offer: Box::new(|key| newer(key, PACKAGE)),
+        ..Start::default()
+    }
+}
 
 /// A release of [`NEWER_VERSION`] whose package is `package`, signed for that version with `key`.
 pub fn newer(key: &SigningKey, package: &[u8]) -> Offer {

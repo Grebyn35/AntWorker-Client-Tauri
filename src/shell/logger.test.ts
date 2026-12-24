@@ -5,8 +5,8 @@ import { write } from './logger';
 
 afterEach(removeStandInShell);
 
-// The first line that the window gives the log is that of its start (SHELL-018), so each test
-// reads the lines after it.
+// The first line that the window gives the log is that of its start (SHELL-018), so each test that
+// starts the window reads the lines after it.
 
 test('shell_010_an_error_that_nothing_caught_is_a_line_with_its_kind_and_its_place', async () => {
   const { shell, page } = startOnStandIn(start);

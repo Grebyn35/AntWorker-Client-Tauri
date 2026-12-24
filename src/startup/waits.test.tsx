@@ -1,11 +1,10 @@
 import { screen, waitFor } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { dialogOver, pressByKey } from '../../tests/window/page';
 import { shellTakingLines } from '../../tests/window/shell';
-import { read, signedIn, startedOn } from '../../tests/window/start';
+import { panelShown, read, signedIn, startedOn, tryAgainOnThePanel } from '../../tests/window/start';
 import { drawInStart } from '../../tests/window/window_frame_reads';
 import { type WaitedRead, Waits } from './waits';
 
@@ -51,17 +50,17 @@ test('startup_032_the_spinner_shows_while_a_read_is_under_way_also_where_another
 test('startup_032_the_panel_shows_once_no_read_is_under_way_and_one_failed', async () => {
   await waitsDrawn([aRead('read'), aRead('failed')]);
 
-  expect(screen.getByRole('heading', { name: "Can't reach the server" })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
   expect(screen.queryByText("The window's frame")).toBeNull();
+  await panelShown();
 });
 
 test('startup_032_try_again_sends_again_each_read_that_failed_and_none_that_ended_with_what_the_window_s_frame_shows', async () => {
   const reads = [aRead('failed'), aRead('read'), aRead('failed')];
   await waitsDrawn(reads);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
 
   expect(reads.map((read) => vi.mocked(read.again).mock.calls.length)).toEqual([1, 0, 1]);
 });

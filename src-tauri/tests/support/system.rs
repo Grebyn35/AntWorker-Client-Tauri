@@ -1,5 +1,8 @@
-//! What the tests of the system that the app runs on ask of its own programs.
+//! What the tests ask of the system that the app runs on: what its own programs print, and, on macOS
+//! and Linux, whom it lets at a file.
 
+#[cfg(unix)]
+use std::path::Path;
 use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -29,4 +32,22 @@ pub fn printed_by(program: &str, arguments: &[&str]) -> String {
     );
     let printed = String::from_utf8(output.stdout).expect("the program prints text in UTF-8");
     printed.trim_end_matches(['\r', '\n']).to_owned()
+}
+
+/// The mode of the file or the directory at `path`, in the 9 bits that say what its owner, its group
+/// and everyone else may do with it.
+///
+/// # Panics
+///
+/// Panics where nothing is at `path`.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+)]
+pub fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+
+    let held = std::fs::metadata(path).expect("the file or the directory is there");
+    held.permissions().mode() & 0o777
 }

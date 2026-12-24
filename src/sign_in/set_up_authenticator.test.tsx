@@ -11,10 +11,12 @@ import {
   expectDisabled,
   expectNoPressTaken,
   expectRightUnder,
+  expectToastToGoOnceClosed,
   expectWaiting,
   expectWorking,
   moveClock,
   personWithClock,
+  personWithTimers,
   toastOf,
 } from '../../tests/window/page';
 import { WRONG_CODE } from '../../tests/window/proof';
@@ -255,18 +257,18 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
     // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
     fieldErrorsOfAnotherCode('/code'),
   ];
+  const person = personWithTimers();
   const { shell } = await scanShown();
   shell.replies(TURN_ON, ...failures);
 
   for (const _failure of failures) {
-    await userEvent.clear(setupCodeBoxes());
-    await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
+    await person.clear(setupCodeBoxes());
+    await person.type(setupCodeBoxes(), `${CODE}{Enter}`);
 
     const shown = await waitFor(() => toastOf("Couldn't turn on two-step verification"));
     expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
     expect(setupCodeBoxes().value).toBe(CODE);
-    await act(async () => within(shown).getByRole('button', { name: 'Close' }).click());
-    await waitFor(() => expect(screen.queryByText("Couldn't turn on two-step verification")).toBeNull());
+    await expectToastToGoOnceClosed(person, "Couldn't turn on two-step verification");
   }
 });
 

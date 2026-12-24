@@ -1,6 +1,6 @@
-//! Builds what Tauri generates for the shell: the context, and a permission for each command, and
-//! the color of the window's background in each theme, and fails where the build's settings name no
-//! API's address that the build may send to.
+//! Builds what Tauri generates for the shell before its code compiles, such as a permission for each
+//! command, and the color of the window's background in each theme, and fails where the build's
+//! settings name no API's address that the build may send to.
 
 #[path = "build/address.rs"]
 mod address;

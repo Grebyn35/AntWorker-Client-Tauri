@@ -9,7 +9,7 @@ import {
   askAbout,
   expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
-  expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
+  expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened,
   expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
@@ -87,7 +87,7 @@ test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_of_not_found
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(GONE, ACME.id.toUpperCase());
 });
 
-test('workspaces_018_an_ask_of_not_found_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {
+test('workspaces_018_an_ask_of_not_found_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once_also_once_the_switcher_opened_that_one', async () => {
   await expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(GONE);
 });
 
@@ -112,7 +112,7 @@ test('workspaces_018_where_the_read_under_way_as_the_bridge_asks_of_not_found_is
 });
 
 test('workspaces_018_where_the_read_that_an_answer_to_not_found_waits_for_is_refused_so_once_another_workspace_opened_the_request_ends_as_answered_with_nothing_read', async () => {
-  await expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened(GONE);
+  await expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened(GONE);
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_read_again_that_an_answer_to_not_found_waits_for_is_under_way_the_refusal_comes_back_once_it_ends', async () => {

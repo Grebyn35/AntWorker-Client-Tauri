@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
@@ -166,7 +165,7 @@ test('startup_003_a_try_again_that_fails_shows_the_panel_again_whose_button_read
   await shell.sentTimes('send', 2);
   await expectUnreachable(root);
 
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
   await screen.findByText('Email is on');
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);
 });

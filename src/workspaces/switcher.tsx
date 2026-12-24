@@ -18,6 +18,7 @@ import {
   usePicture,
 } from '../shell';
 import { useFrames } from '../startup';
+import { sameWorkspace } from './kept';
 import { say } from './words';
 
 /** How many workspaces a page of the list holds: the contract's default for `limit`. */
@@ -58,11 +59,22 @@ function changesTheList(frame: Frame): boolean {
   }
 }
 
+/**
+ * Whether `frame`, one of those that {@link changesTheList} names, may have changed the workspace
+ * `id`: one that names it, or that names none.
+ */
+function mayChange(frame: Frame, id: string): boolean {
+  return !('workspace_id' in frame.data) || sameWorkspace(frame.data.workspace_id, id);
+}
+
 /** What the switcher takes: the open workspace, or `null`, what opens another, and what closes it. */
 export interface SwitcherProps {
   readonly open: WorkspaceItem | null;
-  /** Opens `workspace` in the open one's place. */
-  readonly onOpen: (workspace: WorkspaceItem) => void;
+  /**
+   * Opens `workspace` in the open one's place, which a frame may have changed since the switcher
+   * opened where `changed` is true, so that its row may be older than the frame (WORKSPACES-005).
+   */
+  readonly onOpen: (workspace: WorkspaceItem, changed: boolean) => void;
   /** Closes the switcher, with focus back on the workspace's control. */
   readonly close: () => void;
 }
@@ -100,7 +112,8 @@ function Bars() {
  * What the rows of the switcher take: those that show, and the one that the list says a page added,
  * where one came, with its ref.
  */
-interface RowsProps extends SwitcherProps {
+interface RowsProps extends Omit<SwitcherProps, 'onOpen'> {
+  readonly onOpen: (workspace: WorkspaceItem) => void;
   readonly rows: readonly WorkspaceItem[];
   readonly added: WorkspaceItem | null;
   readonly addedRow: (row: HTMLElement | null) => void;
@@ -153,9 +166,12 @@ function Rows({ rows, added, addedRow, open, onOpen, close }: RowsProps) {
 export function Switcher(props: SwitcherProps) {
   const list = useList(readPage, EVERY_ONE, ({ id }) => id);
   const { follow } = list;
+  /** The frames that may have changed the person's workspaces since the switcher opened. */
+  const came = useRef<Frame[]>([]);
   const follows = useCallback(
     (frame: Frame) => {
       if (changesTheList(frame)) {
+        came.current.push(frame);
         follow();
       }
     },
@@ -187,7 +203,20 @@ export function Switcher(props: SwitcherProps) {
       />
     );
   } else if (shown.rows.length > 0) {
-    place = <Rows {...props} rows={shown.rows} added={shown.added} addedRow={focus.addedRow} />;
+    place = (
+      <Rows
+        {...props}
+        onOpen={(row) =>
+          props.onOpen(
+            row,
+            came.current.some((frame) => mayChange(frame, row.id)),
+          )
+        }
+        rows={shown.rows}
+        added={shown.added}
+        addedRow={focus.addedRow}
+      />
+    );
   } else if (shown.asks.search === '') {
     place = <EmptyState>{say.notInWorkspace}</EmptyState>;
   } else {

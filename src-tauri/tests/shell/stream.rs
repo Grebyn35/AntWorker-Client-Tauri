@@ -8,18 +8,13 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, next_message, signed_in, started,
+    ANSWER_WAIT, OPEN, STREAM_FIRST_FRAME_WAIT, next_message, signed_in_streaming,
+    signed_in_with_opens,
 };
 
 #[test]
 fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_body() {
-    let started = started();
-    let events = Events::new();
-    started.api.replies(
-        OPEN,
-        vec![Reply::events(&Events::new()).held(), Reply::events(&events)],
-    );
-    signed_in(&started, "A1", "R1");
+    let started = signed_in_with_opens(vec![Reply::events(&Events::new()).held()]);
     assert_eq!(started.api.wait_for_opens(1).len(), 1);
 
     // The head of the first open doesn't come within its 30 seconds.
@@ -42,11 +37,8 @@ fn shell_024_the_streams_open_waits_30_seconds_for_its_head_and_none_for_its_bod
 
 #[test]
 fn shell_025_the_streams_body_is_bounded_by_its_frames_alone() {
-    let started = started();
-    let events = Events::new();
-    started.api.reply(OPEN, Reply::events(&events));
+    let (started, events) = signed_in_streaming();
     let frames = started.messages("frame");
-    signed_in(&started, "A1", "R1");
     let more = "x".repeat(900 * 1024);
 
     // Five frames of 900 KiB each, more than 4,194,304 bytes in all.

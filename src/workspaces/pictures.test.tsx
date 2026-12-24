@@ -10,6 +10,8 @@ import {
   picturesOfPaths,
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
+import type { StandInShell } from '../../tests/window/shell';
+import { answersHeld } from '../../tests/window/shows_picture';
 import { read, signedIn } from '../../tests/window/start';
 import { control, drawControl, openSwitcher, rowsShown, rowTiles, tileOf } from '../../tests/window/switcher';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -43,6 +45,11 @@ function controlTile(name?: string): Element | null {
   return tileOf(control(name));
 }
 
+/** Has `shell` fail each ask for a picture as one whose answer the copy of the contract doesn't document. */
+function picturesUndocumented(shell: StandInShell): void {
+  shell.answer('picture', () => Promise.reject({ kind: 'undocumented' }));
+}
+
 test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_the_window_holds_it', async () => {
   const shell = shellReplying(workspacesRead(ACME_PICTURED));
   picturesOfPaths(shell);
@@ -56,7 +63,7 @@ test('workspaces_022_the_controls_tile_shows_the_open_workspaces_picture_once_th
 
 test('workspaces_022_the_controls_tile_shows_the_first_letter_in_capitals_while_the_picture_is_read_and_where_there_is_none', async () => {
   const shell = shellReplying(workspacesRead(ACME_PICTURED));
-  shell.answer('picture', () => new Promise(() => undefined));
+  answersHeld(shell);
   await drawControl(shell, ACME_PICTURED);
 
   expect(pictureShownIn(controlTile())).toBeUndefined();
@@ -89,7 +96,7 @@ test('workspaces_022_the_controls_tile_and_a_rows_tile_show_the_first_letter_of_
 
 test('workspaces_022_the_controls_tile_shows_the_first_letter_where_the_window_couldnt_draw_the_picture', async () => {
   const shell = shellReplying(workspacesRead(ACME_PICTURED));
-  shell.answer('picture', () => Promise.reject({ kind: 'undocumented' }));
+  picturesUndocumented(shell);
   await drawControl(shell, ACME_PICTURED);
   await waitFor(() => expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }]));
   await settled();
@@ -117,10 +124,10 @@ test('workspaces_022_each_row_of_the_switcher_shows_its_workspaces_picture_or_it
 
 test('workspaces_022_a_rows_tile_shows_the_first_letter_in_capitals_while_its_picture_is_read_where_the_window_couldnt_draw_it_and_where_it_has_none', async () => {
   const side: WorkspaceItem = { ...SIDE_PROJECT, name: 'side project' };
-  const asks = [() => new Promise(() => undefined), () => Promise.reject({ kind: 'undocumented' })];
-  for (const ask of asks) {
+  const answering = [answersHeld, picturesUndocumented];
+  for (const answerPictures of answering) {
     const shell = shellReplying(workspacesRead(side, LABS_PICTURED));
-    shell.answer('picture', ask);
+    answerPictures(shell);
     await drawControl(shell);
     const switcher = await openSwitcher();
     expect(await rowsShown(2)).toEqual(['side project', ACME_LABS.name]);

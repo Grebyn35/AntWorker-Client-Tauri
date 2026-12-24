@@ -155,12 +155,16 @@ export class Reads {
 
   /**
    * Holds `workspace`, which the switcher opened, as the open one (WORKSPACES-005), which the
-   * device keeps (WORKSPACES-011).
+   * device keeps (WORKSPACES-011), and reads it again, as where a frame names it, where a frame may
+   * have changed it since the switcher read it, as `changed` says.
    */
-  readonly choose = (workspace: WorkspaceItem): void => {
+  readonly choose = (workspace: WorkspaceItem, changed: boolean): void => {
     this.chosen += 1;
     keep(workspace.id);
     this.hold({ state: 'read', open: workspace, went: null }, false);
+    if (changed) {
+      this.workspaceChanged(workspace.id);
+    }
   };
 
   /**

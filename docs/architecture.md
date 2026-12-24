@@ -97,7 +97,7 @@ The areas in the two halves:
 | `components` | None | The components, and the functions that format a date or a time, that read an area's words, and that give the letters that stand for a name |
 | Each other area | None | Its screens |
 
-An area is used from outside its directory through its index file alone, but by the build's settings and a task's code, which may name and read any file of it (ARCH-10), and which area may use which is a short list (ARCH-11):
+An area is used from outside its directory through its index file alone, but for what ARCH-10 lets reach another file of it, and which area may use which is a short list (ARCH-11):
 
 | Area | May use |
 |---|---|
@@ -250,7 +250,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Frame | One event of the stream, with a name that the contract's event catalog lists |
 | General board | A board that says what holds for every screen, or for every screen of a kind, such as every list |
 | General refusal | A refusal whose code starts with `request.`, which the contract documents for operations of several areas |
-| Index file | The one file of an area's directory through which code outside the directory uses the area, but for the build's settings and a task's code, which may name and read any file of it (ARCH-10) |
+| Index file | The one file of an area's directory through which code outside the directory uses the area, but for what ARCH-10 names |
 | Kit | The set of components that the design's boards are built with, in `design/kit/` |
 | Loopback address | An address that reaches only the device itself |
 | Measure | One value that the app records of a metric, such as how long one try of a request took, with the values of the metric's attributes (SHELL-047) |

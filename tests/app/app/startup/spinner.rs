@@ -1,7 +1,7 @@
 //! The page's own spinner beside the one that the window's code draws, read through a driver, on
 //! Linux and on Windows (ADR-0068).
 
-use app_support::{App, Driver, api_port, wait_for};
+use app_support::{api_port, in_each_theme, wait_for};
 use serde_json::{Value, json};
 use test_support::{Reply, StandInApi};
 
@@ -16,7 +16,8 @@ const LOOK: &str = "const look = (spinner, on) => {
   const { x, y, width, height } = spinner.getBoundingClientRect();
   const middle = [x + width / 2, y + height / 2].map(Math.round);
   const style = getComputedStyle(spinner);
-  const moves = ['animationName', 'animationDuration', 'animationTimingFunction', 'animationIterationCount'];
+  const moves = ['Name', 'Duration', 'TimingFunction', 'IterationCount', 'Direction', 'Delay', 'FillMode', 'PlayState']
+    .map((part) => 'animation' + part);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sides = ['Top', 'Right', 'Bottom', 'Left'].flatMap((side) =>
     ['Width', 'Style', 'Color'].map((part) => 'border' + side + part));
@@ -29,10 +30,7 @@ fn startup_034_the_pages_own_spinner_is_the_start_up_screens_in_place_and_look_i
     // An API that doesn't answer the start's first read, so that the start-up screen stays.
     let api = StandInApi::start_on(api_port());
     api.reply("GET /v1/capabilities", Reply::silent());
-    for theme in ["light", "dark"] {
-        let app = App::built();
-        app.keep_device_store(json!({ "theme": theme }).to_string().as_bytes());
-        let driver = Driver::start(&app);
+    in_each_theme(|driver, theme| {
         let loaded = wait_for("the start-up screen shows its spinner", || {
             let look = driver.run(&format!(
                 "{LOOK} const spinner = document.querySelector('#app [role=status].spinner');
@@ -55,5 +53,5 @@ fn startup_034_the_pages_own_spinner_is_the_start_up_screens_in_place_and_look_i
         assert_eq!(own[1], json!(20), "{own}");
         // The width of the first side, so that the border is read and not an empty text.
         assert_eq!(own[5], json!("2px"), "{own}");
-    }
+    });
 }

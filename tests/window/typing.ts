@@ -1,7 +1,7 @@
 // What the window tests of the screens that a person types into share: how a person types into six
-// code boxes and into a field and then presses a button, what holds the code boxes, the fields of
-// the email address and of the password, the row of the password, the input that a label names, and
-// the button `Verify`. `sign_in.tsx` gives each of them too.
+// code boxes and into a field and then presses a button, the code boxes and what holds them, the
+// fields of the email address and of the password, the row of the password, the input that a label
+// names, and the button `Verify`. `sign_in.tsx` gives them too, but the code boxes (`codeBoxesOf`).
 
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';

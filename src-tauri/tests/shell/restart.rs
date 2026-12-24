@@ -3,16 +3,13 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    SECRET, Start, assert_cleared_line, command_while_the_log_waits, copy_a_secret, newer, quiet,
-    start, start_alone,
+    SECRET, assert_cleared_line, command_while_the_log_waits, copy_a_secret, quiet, start,
+    start_alone, with_newer,
 };
 
 #[test]
 fn shell_106_a_restart_opens_the_app_again_and_installs_no_update_that_is_ready() {
-    let started = start(Start {
-        offer: Box::new(|key| newer(key, b"the package of a newer version")),
-        ..Start::default()
-    });
+    let started = start(with_newer());
     started.wait_until_ready();
 
     let answer = started.command("restart", json!({}));

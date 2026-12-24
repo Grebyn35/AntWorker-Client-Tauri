@@ -2,7 +2,7 @@
 //! whose colors are read on Linux, where the tests' display is their own (ADR-0068).
 
 use app_support::{App, Desktop, Driver, wait_for};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// The colors of the page's background, the token `canvas` in each theme, in sRGB, as the build of
 /// the shell makes them of the tokens.
@@ -18,29 +18,29 @@ const TOKENS: &str = include_str!("../../../../src/components/tokens.css");
 #[cfg(target_os = "linux")]
 const NO_WINDOW: [u8; 3] = [0, 0, 0];
 
-/// A device store that keeps the light theme, and one that keeps the dark one.
-const KEEPS_LIGHT: &[u8] = br#"{"theme":"light"}"#;
-const KEEPS_DARK: &[u8] = br#"{"theme":"dark"}"#;
+/// A point of the display near the window's corner, from its left and from its top, which no screen
+/// before the app draws on.
+#[cfg(target_os = "linux")]
+const POINT: (u32, u32) = (400, 300);
 
-/// A built app that opens on `desktop`, whose device store holds `kept`, or isn't there.
-fn app_on(desktop: &Desktop, kept: Option<&[u8]>) -> App {
+/// A built app that opens on `desktop`, whose device store keeps the theme `kept`, or isn't there.
+fn app_on(desktop: &Desktop, kept: Option<&str>) -> App {
     let app = desktop.opens(App::built());
-    if let Some(kept) = kept {
-        app.keep_device_store(kept);
+    match kept {
+        Some(theme) => app.keeping_theme(theme),
+        None => app,
     }
-    app
 }
 
 /// Each color that a point of the window's background showed, from the start of an app that
 /// [`app_on`] gives until the window has drawn what follows its start's reads (STARTUP-033).
 #[cfg(target_os = "linux")]
-fn backgrounds(desktop: &Desktop, kept: Option<&[u8]>) -> Vec<[u8; 3]> {
+fn backgrounds(desktop: &Desktop, kept: Option<&str>) -> Vec<[u8; 3]> {
     let app = app_on(desktop, kept);
     let running = app.start();
     let mut seen = Vec::new();
     wait_for("the window is drawn", || {
-        // A point near the window's corner, which no screen before the app draws on.
-        let color = running.color_at(400, 300);
+        let color = running.color_at(POINT.0, POINT.1);
         if seen.last() != Some(&color) {
             seen.push(color);
         }
@@ -59,8 +59,8 @@ fn shell_107_each_frame_of_the_window_has_the_background_of_the_kept_theme_or_of
     for desktop in Desktop::each() {
         let of_the_system = if desktop.is_dark() { dark } else { light };
         for (kept, color) in [
-            (Some(KEEPS_DARK), dark),
-            (Some(KEEPS_LIGHT), light),
+            (Some("dark"), dark),
+            (Some("light"), light),
             (None, of_the_system),
         ] {
             assert_eq!(backgrounds(&desktop, kept), [NO_WINDOW, color]);
@@ -77,11 +77,12 @@ fn dark(driver: &Driver) -> bool {
 fn shell_107_the_page_reads_the_windows_theme_as_the_systems_from_its_start() {
     for desktop in Desktop::each() {
         for (kept, expected) in [
-            (Some(KEEPS_DARK), true),
-            (Some(KEEPS_LIGHT), false),
+            (Some("dark"), true),
+            (Some("light"), false),
             (None, desktop.is_dark()),
         ] {
-            let driver = Driver::start(&app_on(&desktop, kept));
+            let app = app_on(&desktop, kept);
+            let driver = Driver::start(&app);
 
             assert_eq!(dark(&driver), expected);
             // What `public/theme.js` made of it before the page drew anything, which the window's
@@ -92,10 +93,18 @@ fn shell_107_the_page_reads_the_windows_theme_as_the_systems_from_its_start() {
     }
 }
 
+/// Sends the shell the person's choice of `theme` from the page of `driver`, as [`Driver::invoke`]
+/// does, and gives what it gives.
+fn choose(driver: &Driver, theme: &str) -> Value {
+    let choice = format!("{{ choice: {{ theme: '{theme}' }} }}");
+    driver.invoke("plugin:shell|choose", &choice)
+}
+
 #[test]
 fn shell_108_the_window_takes_each_theme_that_the_person_chooses() {
     for desktop in Desktop::each() {
-        let driver = Driver::start(&app_on(&desktop, None));
+        let app = app_on(&desktop, None);
+        let driver = Driver::start(&app);
 
         for (theme, expected) in [
             ("dark", true),
@@ -104,15 +113,104 @@ fn shell_108_the_window_takes_each_theme_that_the_person_chooses() {
             ("dark", true),
             ("system", desktop.is_dark()),
         ] {
-            let answer = driver.invoke(
-                "plugin:shell|choose",
-                &format!("{{ choice: {{ theme: '{theme}' }} }}"),
-            );
+            assert_eq!(choose(&driver, theme), json!(["ok", null]), "{theme}");
 
-            assert_eq!(answer, json!(["ok", null]), "{theme}");
             wait_for(&format!("the window takes the theme {theme}"), || {
                 (dark(&driver) == expected).then_some(())
             });
         }
+    }
+}
+
+/// Makes the page of `driver` see-through, and waits until `color`, the window's own background,
+/// shows.
+#[cfg(target_os = "linux")]
+fn see_through(driver: &Driver, color: [u8; 3]) {
+    // The page's `color-scheme` stays what it is, since WebKitGTK draws a color of its own under a
+    // page whose scheme turned, in the place of the one that the shell gave the webview.
+    drop(driver.run(
+        "const clear = new CSSStyleSheet();
+         const scheme = getComputedStyle(document.documentElement).colorScheme;
+         clear.replaceSync(`:root { color-scheme: ${scheme} !important }
+           *, *::before, *::after { background: transparent !important }`);
+         document.adoptedStyleSheets = [clear];",
+    ));
+    wait_for_background(driver, color);
+}
+
+/// Waits until the window of `driver`, whose page is see-through ([`see_through`]), has `color` as
+/// its background.
+#[cfg(target_os = "linux")]
+fn wait_for_background(driver: &Driver, color: [u8; 3]) {
+    wait_for(&format!("the window's background is {color:?}"), || {
+        (driver.color_at(POINT.0, POINT.1) == color).then_some(())
+    });
+}
+
+/// The colors of the page's background in the theme of the setting of `desktop`, and in the other
+/// theme, with the name of that other theme.
+#[cfg(target_os = "linux")]
+fn own_and_other(desktop: &Desktop) -> ([u8; 3], [u8; 3], &'static str) {
+    let [light, dark] = canvas::canvases(TOKENS).expect("the tokens hold the two colors");
+    if desktop.is_dark() {
+        (dark, light, "light")
+    } else {
+        (light, dark, "dark")
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn shell_108_the_windows_background_is_the_pages_in_the_theme_that_the_person_chooses() {
+    for desktop in Desktop::each() {
+        let (own, other, other_theme) = own_and_other(&desktop);
+        let app = app_on(&desktop, None);
+        let driver = Driver::start(&app);
+        see_through(&driver, own);
+
+        for (theme, color) in [(other_theme, other), ("system", own)] {
+            assert_eq!(choose(&driver, theme), json!(["ok", null]), "{theme}");
+
+            wait_for_background(&driver, color);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn shell_108_the_windows_background_follows_the_systems_setting_while_the_store_keeps_no_theme() {
+    for mut desktop in Desktop::each() {
+        let (before, after, _) = own_and_other(&desktop);
+        let app = app_on(&desktop, None);
+        let driver = Driver::start(&app);
+        see_through(&driver, before);
+
+        desktop.change();
+
+        wait_for_background(&driver, after);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn shell_108_the_window_ends_in_the_theme_that_the_store_keeps_once_the_systems_setting_changed() {
+    for mut desktop in Desktop::each() {
+        // The kept theme is the setting's, so the change turns the window away from it.
+        let kept = desktop.is_dark();
+        let app = app_on(&desktop, Some(if kept { "dark" } else { "light" }));
+        let driver = Driver::start(&app);
+        let themes = driver.window_themes();
+        assert_eq!(themes.seen(), [kept]);
+
+        desktop.change();
+
+        // The window takes the setting, and then its own theme again.
+        wait_for("the window turned, and turned back", || {
+            let seen = themes.seen();
+            (seen.len() == 3 && seen.last() == Some(&kept)).then_some(())
+        });
+        wait_for("the page reads the kept theme", || {
+            (dark(&driver) == kept).then_some(())
+        });
     }
 }

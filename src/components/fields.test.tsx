@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { act, type ReactElement, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
+import { dateParts, startDate } from '../../tests/window/locale';
 import { codeBoxesNamed, expectAccessible, expectWaiting, pressByKey } from '../../tests/window/page';
 import { codeBoxesOf } from '../../tests/window/typing';
 import {
   Button,
   Checkbox,
-  DateField,
   FieldError,
   followRegion,
   Icons,
@@ -406,23 +406,6 @@ test('components_042_tab_gives_a_field_that_waits_focus', async () => {
   await userEvent.tab();
   expect(document.activeElement).toBe(codeBoxesNamed('Two-step code'));
 });
-
-/** A date field with no date in it, whose parts are named for a person. */
-function startDate() {
-  return (
-    <DateField>
-      <Label>From</Label>
-      <DateField.Group>
-        <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
-      </DateField.Group>
-    </DateField>
-  );
-}
-
-/** The parts of the date field, as a screen reader names them, in their order. */
-function dateParts(): string[] {
-  return screen.getAllByRole('spinbutton').map((part) => part.getAttribute('aria-label') ?? '');
-}
 
 test('components_012_a_date_field_writes_its_parts_in_the_order_of_the_device_s_region', async () => {
   followRegion('SE');

@@ -6,6 +6,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use serde_json::Value;
+#[cfg(any(target_os = "linux", windows))]
+use serde_json::json;
 
 use crate::display::Display;
 
@@ -243,6 +245,18 @@ impl App {
         let dir = self.data_dir();
         std::fs::create_dir_all(&dir).expect("the directory of the app's data is made");
         std::fs::write(dir.join("device.json"), bytes).expect("the device store is written");
+    }
+
+    /// This app with a device store that keeps `theme`, `light` or `dark`, and nothing else.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`App::keep_device_store`] does.
+    #[cfg(any(target_os = "linux", windows))]
+    #[must_use]
+    pub fn keeping_theme(self, theme: &str) -> Self {
+        self.keep_device_store(json!({ "theme": theme }).to_string().as_bytes());
+        self
     }
 
     /// The directory that the app takes for the person's own.

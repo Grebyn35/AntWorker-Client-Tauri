@@ -3,11 +3,12 @@
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use serde_json::json;
+use serde_json::{Value, json};
+use test_support::log_lines;
 
 use crate::support::{
     DEVICE_FILE, PRINT_PANIC, Start, Started, build_with_updater, events_printed, quiet, send_line,
-    start_alone, wait_for, wait_for_start,
+    start_alone, wait_for_start,
 };
 
 #[test]
@@ -123,19 +124,21 @@ fn shell_008_the_line_of_a_panic_on_the_log_writers_own_thread_is_written_once_t
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
-fn shell_008_the_log_is_open_when_a_setting_of_the_updater_that_doesnt_parse_fails_the_start() {
-    let (failed, log_file, _own) = build_with_updater(json!({ "endpoints": 7 }));
-
+fn shell_008_a_panic_once_a_setting_of_the_updater_that_doesnt_parse_failed_the_start_is_a_line() {
+    let (failed, log_file, _kept) = build_with_updater(json!({ "endpoints": 7 }));
     assert!(failed, "the build fails");
-    // The log's writer makes the file on its own thread, once the log is open.
-    wait_for(
-        "the log was open, so the panic that ends such a start is a line of it",
-        || log_file.exists().then_some(()),
-    );
+
+    // The app's `run` panics where the build fails, and a panic returns once its line is written.
+    let panicked = std::thread::spawn(|| panic!("the app could not be built")).join();
+
+    assert!(panicked.is_err());
+    let lines = log_lines(&log_file);
+    let messages: Vec<&Value> = lines
+        .iter()
+        .filter(|line| line["event"] == "shell.panicked")
+        .map(|line| &line["message"])
+        .collect();
+    assert_eq!(messages, ["the app could not be built"], "{lines:?}");
 }
 
 #[test]

@@ -56,17 +56,35 @@ function stylesheet(path: string): string {
   );
 }
 
+/** Each selector of the rules of `css`, a stylesheet's text, those of a rule that has several each by itself. */
+function selectorsOf(css: string): string[] {
+  const preludes = css.replace(/\/\*.*?\*\//gs, '').matchAll(/([^{};]+)\{/g);
+  return [...preludes].flatMap(([, prelude = '']) => prelude.split(',').map((each) => each.trim()));
+}
+
+/** The first word of each `animation` of `css`, a stylesheet's text, which names the animation there, but `none`. */
+function animationsOf(css: string): string[] {
+  const named = css.matchAll(/\banimation:\s*([\w-]+)/g);
+  return [...named].map(([, name = '']) => name).filter((name) => name !== 'none');
+}
+
 test('startup_034_the_stylesheet_that_the_page_links_draws_its_spinner_with_no_other', () => {
   const page = thePage();
   const linked = page.querySelector('link')?.getAttribute('href') ?? '';
   const start = startOf(page);
 
   const rules = stylesheet(`.${linked}`);
+  const selectors = selectorsOf(rules);
 
   const classes = [start, ...start.children].flatMap((each) => [...each.classList]);
   expect(classes).toHaveLength(4);
   for (const each of classes) {
-    expect(rules).toMatch(new RegExp(`\\.${each}\\b[^{}]*\\{`));
+    expect(selectors).toContain(`.${each}`);
+  }
+  const animations = animationsOf(rules);
+  expect(animations).not.toEqual([]);
+  for (const each of animations) {
+    expect(selectors).toContain(`@keyframes ${each}`);
   }
   expect(rules).toMatch(/--canvas:/);
 });

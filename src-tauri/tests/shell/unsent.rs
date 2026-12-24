@@ -3,9 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{
-    REMOVE_AVATAR, Start, Started, members, quiet, start, started, wait_for_start,
-};
+use crate::support::{REMOVE_AVATAR, Start, Started, members, quiet, started, started_with};
 
 /// Sends the window's request of [`REMOVE_AVATAR`] whose `If-Match` holds a line feed, ending no
 /// wait of the shell's, and gives its end.
@@ -64,11 +62,10 @@ fn shell_036_a_try_that_the_shell_cant_make_is_not_tried_again() {
 
 #[test]
 fn shell_024_a_try_to_an_address_that_can_hold_no_path_ends_the_request_with_no_answer() {
-    let started = start(Start {
+    let started = started_with(Start {
         api_address: Some("data:,api"),
         ..quiet()
     });
-    wait_for_start(&started);
 
     let (ended, waits) = started.send_through_waits(members(), 0);
 

@@ -11,10 +11,12 @@ import {
   expectNoPressTaken,
   expectRightUnder,
   expectStillBars,
+  expectToastToGoOnceClosed,
   expectWaiting,
   expectWorking,
   moveClock,
   personWithClock,
+  personWithTimers,
   pressByKey,
   toastOf,
 } from '../../tests/window/page';
@@ -112,20 +114,20 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
 });
 
 test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_and_an_answered_one_says_nothing', async () => {
-  const { shell } = await ranOutShown();
+  const person = personWithTimers();
+  const { shell } = await ranOutShown(person);
   shell.replies(START_SETUP, INTERNAL_ERROR, {
     kind: 'answered',
     code: 'request.reauthentication_required',
   });
 
-  await userEvent.click(startAgainButton());
+  await person.click(startAgainButton());
   const shown = await waitFor(() => toastOf(COULDNT_START));
   expect(within(shown).getByText(NOTHING_CHANGED)).toBeDefined();
-  await act(async () => within(shown).getByRole('button', { name: 'Close' }).click());
-  await waitFor(() => expect(screen.queryByText(COULDNT_START)).toBeNull());
+  await expectToastToGoOnceClosed(person, COULDNT_START);
   await waitFor(() => expectWorking(startAgainButton(), false));
 
-  await userEvent.click(startAgainButton());
+  await person.click(startAgainButton());
   await waitFor(() => expect(shell.requestsOf(START_SETUP)).toHaveLength(3));
   await waitFor(() => expectWorking(startAgainButton(), false));
   expect(screen.getByText(RAN_OUT)).toBeDefined();

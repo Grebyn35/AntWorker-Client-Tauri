@@ -5,10 +5,11 @@ import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import { expectFolded } from '../../tests/window/sidebar';
-import { read } from '../../tests/window/start';
+import { read, signedIn } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
 import { answerTheWindowFrame, chosenIn, menuTheme, windowFrameProps } from '../../tests/window/window_frame';
+import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
 
 afterEach(removeStandInShell);
 
@@ -119,6 +120,25 @@ async function signInScreen(shell: StandInShell): Promise<HTMLElement> {
   await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
   return screen.findByRole('heading', { name: 'Sign in' });
 }
+
+test(
+  'navigation_001_where_the_ask_for_the_region_fails_the_window_holds_the_theme_the_fold_and_the_workspace_that_the_shell_answered',
+  IMPORT_BOUND,
+  async () => {
+    const shell = shellOfTheWindow({ kind: 'waits' }, signedIn);
+    shell.answer('chosen', () => ({ theme: 'dark', sidebar_folded: true, workspace_id: SIDE_PROJECT.id }));
+    shell.replies(LIST, workspacesRead(ACME, SIDE_PROJECT));
+    shell.refuse('plugin:shell|region');
+
+    const spinner = await startUpScreen(shell, false);
+
+    expect(shownTheme(spinner)).toBe('dark');
+    await act(async () => shell.answerWaiting('GET /v1/capabilities', read()));
+    expect(await screen.findByRole('button', { name: 'Side Project, switch workspace' })).toBeDefined();
+    expectFolded(true);
+    expect(shownTheme()).toBe('dark');
+  },
+);
 
 test(
   'navigation_002_the_window_shows_the_light_or_the_dark_theme_that_it_holds_whatever_the_system_says',

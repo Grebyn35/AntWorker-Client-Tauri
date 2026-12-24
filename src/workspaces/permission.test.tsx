@@ -20,7 +20,7 @@ import {
   askedAsAnotherOpensBeforeTheReadAfterTheAsk,
   expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
-  expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
+  expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened,
   expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentOnceTheReadAfterItFailedToComeBackAtOnce,
   expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead,
@@ -117,6 +117,10 @@ test('workspaces_014_where_the_read_after_the_ask_is_of_a_workspace_that_another
   expect(shell.requestsOf(BY_ID)).toEqual([readOf(ACME.id), readOf(SIDE_PROJECT.id)]);
 });
 
+test('workspaces_014_where_the_switcher_opens_another_while_the_read_after_the_ask_is_under_way_the_permissions_of_that_reads_answer_say_whether_the_permission_went', async () => {
+  await expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened(DENIED, WITHOUT);
+});
+
 test('workspaces_014_a_refusal_of_a_permission_of_the_areas_own_read_is_its_failure_and_reads_nothing_more', async () => {
   const shell = await acmeReadAgain(DENIED);
   shell.replies(MEMBERS, DENIED);
@@ -157,7 +161,7 @@ test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_names_whatev
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(DENIED, ACME.id.toUpperCase());
 });
 
-test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {
+test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once_also_once_the_switcher_opened_that_one', async () => {
   await expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBackAtOnce(DENIED);
 });
 
@@ -178,7 +182,7 @@ test('workspaces_018_where_the_read_under_way_as_the_bridge_asks_is_refused_with
 });
 
 test('workspaces_018_where_the_read_that_the_answer_waits_for_is_refused_with_not_found_once_another_workspace_opened_the_request_ends_as_answered_with_nothing_read', async () => {
-  await expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened(DENIED);
+  await expectAnAnswerWithNothingReadWhereAcmesReadEndsOnceAnotherOpened(DENIED);
 });
 
 test('workspaces_023_where_the_area_stops_being_drawn_while_the_read_again_that_an_answer_to_a_refused_permission_waits_for_is_under_way_the_refusal_comes_back_once_it_ends', async () => {

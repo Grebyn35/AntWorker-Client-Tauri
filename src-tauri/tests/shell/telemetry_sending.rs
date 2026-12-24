@@ -16,8 +16,8 @@ use crate::support::telemetry::{
     wait_until_sending_ends,
 };
 use crate::support::{
-    CURRENT, Started, app, current, log_so_far, nanos_at, refused, renew, send_line, session,
-    signed_in, signed_out,
+    CURRENT, Started, app, current, lines_so_far, log_so_far, nanos_at, refused, renew, send_line,
+    session, signed_in, signed_out,
 };
 
 #[test]
@@ -418,20 +418,18 @@ fn shell_050_a_refusal_of_feature_disabled_ends_the_sending_through_a_failed_rea
 
 #[test]
 fn shell_050_lines_that_went_are_counted_in_one_line_as_the_shell_takes_what_it_holds() {
-    for (more, dropped) in [(0, None), (1, Some("1"))] {
+    for (more, dropped) in [(0, &[][..]), (1, &[json!("1")])] {
         let started = sending();
 
         sent_holding_lines(&started, 512 + more);
 
-        let line = started
-            .log_lines()
-            .into_iter()
-            .find(|line| line["event"] == "telemetry.dropped");
-        let count = line.as_ref().map(|line| line["count"].clone());
-        assert_eq!(count, dropped.map(Value::from), "{more}");
-        if let Some(line) = line {
-            assert_eq!(line["level"], "warn");
-        }
+        let lines = lines_so_far(&started, "telemetry.dropped");
+        let counts: Vec<Value> = lines.iter().map(|line| line["count"].clone()).collect();
+        assert_eq!(counts, dropped, "{more}");
+        assert!(
+            lines.iter().all(|line| line["level"] == "warn"),
+            "{lines:?}"
+        );
     }
 }
 
@@ -446,11 +444,7 @@ fn shell_050_lines_that_went_before_the_shell_last_began_to_hold_them_are_not_co
 
     sent_and_logged(&started);
 
-    let dropped: Vec<Value> = started
-        .log_lines()
-        .into_iter()
-        .filter(|line| line["event"] == "telemetry.dropped")
-        .collect();
+    let dropped = lines_so_far(&started, "telemetry.dropped");
     assert_eq!(dropped, Vec::<Value>::new());
 }
 

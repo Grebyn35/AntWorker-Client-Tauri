@@ -49,8 +49,7 @@ fn shell_079_the_window_opens_at_the_zoom_that_the_device_keeps() {
 
 #[test]
 fn shell_079_the_window_opens_at_100_where_the_device_keeps_no_zoom() {
-    let app = App::built();
-    app.keep_device_store(br#"{"theme":"dark"}"#);
+    let app = App::built().keeping_theme("dark");
     let driver = Driver::start(&app);
 
     let size = size_once_drawn(&driver);

@@ -10,7 +10,7 @@ use test_support::Reply;
 use crate::support::{
     CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, Started, USER,
     WORKSPACE, answer, change_role, empty_page, member, members, page, provider_sign_in, refresh,
-    register, sent_refused, session, sign_in, signed_in, started, started_keeping,
+    refused, register, sent_refused, session, sign_in, signed_in, started, started_keeping,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -319,7 +319,7 @@ fn shell_023_a_retry_after_that_is_no_number_of_seconds_is_undocumented() {
     let mut answers = Vec::new();
 
     for waits in [&["+30"][..], &["30", "30"], &["30s"], &[""]] {
-        let mut reply = Reply::problem(429, "request.rate_limited", &json!({}));
+        let mut reply = refused(429, "request.rate_limited");
         for wait in waits {
             reply = reply.header("Retry-After", wait);
         }

@@ -76,7 +76,7 @@ function Drawn({
   readonly account: Profile;
   readonly open: WorkspaceItem | null;
   readonly went: string | null;
-  readonly choose: (workspace: WorkspaceItem) => void;
+  readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
   const members = useMembersPage();

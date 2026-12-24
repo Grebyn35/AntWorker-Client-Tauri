@@ -1,6 +1,7 @@
 //! Of the device store, for the shell tests, beside its file, which the stand-in for the device
-//! holds: an app that starts with a store, what the command `chosen` answers, the lines that the
-//! store's failures give the log, and a store that the system can't read as a file.
+//! holds: an app that starts with a store, or with one that the system can't read as a file, what
+//! the command `chosen` answers, the lines that the store's failures give the log, and a store that
+//! the system can't read as a file from a point of a test on.
 
 use serde_json::{Value, json};
 
@@ -51,6 +52,15 @@ pub fn store_made_a_directory(started: &Started) {
 pub fn started_keeping(held: &[u8]) -> Started {
     started_with(Start {
         device_store: Some(held.to_vec()),
+        ..quiet()
+    })
+}
+
+/// An app that has started, quietly, whose device store the system can't read as a file, since a
+/// directory stands in the place of the store's file.
+pub fn started_with_no_readable_store() -> Started {
+    started_with(Start {
+        device_store_taken: true,
         ..quiet()
     })
 }

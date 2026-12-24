@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act, useCallback, useState } from 'react';
+import { act, useCallback, useLayoutEffect, useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { type Reply, type SessionReply, shellTakingLines } from '../../tests/window/shell';
@@ -364,4 +364,56 @@ test('startup_030_an_area_gets_each_frame_of_the_name_that_it_asked_for_in_order
   await screen.findByText('Not asking');
   await act(() => shell.frame(termsAccepted('2027-01-01')));
   expect(taken).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
+});
+
+test('startup_030_two_areas_that_ask_for_one_name_each_get_its_frames_and_one_gets_them_still_once_the_other_has_stopped', async () => {
+  const stopping: string[] = [];
+  const staying: string[] = [];
+  const tookStopping = (frame: string) => stopping.push(frame);
+  const tookStaying = (frame: string) => staying.push(frame);
+  const shell = shellTakingLines();
+  drawInStart(
+    shell,
+    <>
+      <Asking took={tookStopping} />
+      <AskingForFrames took={tookStaying} />
+    </>,
+  );
+  expect(await screen.findAllByText('Asking')).toHaveLength(2);
+
+  await act(() => shell.frame(termsAccepted('2026-11-01')));
+  expect(stopping).toEqual(['terms.accepted 2026-11-01']);
+  expect(staying).toEqual(['terms.accepted 2026-11-01']);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Stop asking' }));
+  await screen.findByText('Not asking');
+  await act(() => shell.frame(termsAccepted('2026-12-01')));
+  expect(stopping).toEqual(['terms.accepted 2026-11-01']);
+  expect(staying).toEqual(['terms.accepted 2026-11-01', 'terms.accepted 2026-12-01']);
+});
+
+/** Calls `drawn` in the commit that draws it, once what is drawn before it has run its layout effects. */
+function CallsAsDrawn({ drawn }: { readonly drawn: () => void }) {
+  useLayoutEffect(drawn, [drawn]);
+  return null;
+}
+
+test('startup_030_an_area_gets_a_frame_that_the_window_takes_in_the_commit_that_draws_what_asks_for_it', async () => {
+  const taken: string[] = [];
+  const took = (frame: string) => taken.push(frame);
+  const shell = shellTakingLines();
+  const sendTheFrame = () => {
+    void shell.frame(termsAccepted('2026-11-01'));
+  };
+
+  drawInStart(
+    shell,
+    <>
+      <AskingForFrames took={took} />
+      <CallsAsDrawn drawn={sendTheFrame} />
+    </>,
+  );
+  await screen.findByText('Asking');
+
+  expect(taken).toEqual(['terms.accepted 2026-11-01']);
 });

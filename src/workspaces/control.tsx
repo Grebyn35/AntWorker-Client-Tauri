@@ -15,8 +15,8 @@ export interface WorkspaceControlProps {
   readonly open: WorkspaceItem | null;
   /** Whether the sidebar is folded to its rail, where the control carries a tooltip of the name. */
   readonly folded: boolean;
-  /** Opens `workspace` in the open one's place, as a press of its row in the switcher asks. */
-  readonly onOpen: (workspace: WorkspaceItem) => void;
+  /** Opens `workspace` in the open one's place, as a press of its row in the switcher asks (`SwitcherProps`). */
+  readonly onOpen: (workspace: WorkspaceItem, changed: boolean) => void;
 }
 
 /**

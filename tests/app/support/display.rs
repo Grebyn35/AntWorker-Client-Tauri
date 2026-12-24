@@ -127,32 +127,111 @@ impl Display {
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn window_titles(&self) -> Vec<String> {
-        let read = |arguments: &[&str]| {
-            let answer = Command::new("xprop")
-                .envs(self.env.iter().cloned())
-                .args(arguments)
-                .output()
-                .expect("xprop runs: tools/linux/packages.txt names its package");
-            String::from_utf8_lossy(&answer.stdout).into_owned()
-        };
-        // As in `_NET_CLIENT_LIST(WINDOW): window id # 0x1200003, 0x1400007`, which has no `#`
-        // while the list is empty.
-        let clients = read(&["-root", "_NET_CLIENT_LIST"]);
-        let Some((_, ids)) = clients.split_once('#') else {
-            return Vec::new();
-        };
-        ids.split(',')
-            .map(str::trim)
-            .filter(|id| !id.is_empty())
+        self.windows()
+            .iter()
             .map(|id| {
                 // As in `_NET_WM_NAME(UTF8_STRING) = "The Product"`.
-                let name = read(&["-id", id, "_NET_WM_NAME"]);
+                let name = self.property(&["-id", id, "_NET_WM_NAME"]);
                 name.split_once('"')
                     .and_then(|(_, rest)| rest.rsplit_once('"'))
                     .map(|(title, _)| title.to_owned())
                     .unwrap_or_default()
             })
             .collect()
+    }
+
+    /// The themes that the one window on this display gives the window manager for its frame, from
+    /// now on.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xprop` doesn't run, and where the display holds no window.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn window_themes(&self) -> WindowThemes {
+        let windows = self.windows();
+        let id = windows.first().expect("the display holds the app's window");
+        let told = tempfile::NamedTempFile::new().expect("the system gives a temporary file");
+        let writes = told.reopen().expect("the file is there");
+        let reader = self
+            .xprop()
+            .args(["-id", id, "-spy", "_GTK_THEME_VARIANT"])
+            .stdout(writes)
+            .spawn()
+            .expect("xprop runs: tools/linux/packages.txt names its package");
+        WindowThemes { reader, told }
+    }
+
+    /// The IDs of the windows that the window manager holds on this display, as `xprop` writes them.
+    #[cfg(target_os = "linux")]
+    fn windows(&self) -> Vec<String> {
+        // As in `_NET_CLIENT_LIST(WINDOW): window id # 0x1200003, 0x1400007`, which has no `#`
+        // while the list is empty.
+        let clients = self.property(&["-root", "_NET_CLIENT_LIST"]);
+        let Some((_, ids)) = clients.split_once('#') else {
+            return Vec::new();
+        };
+        ids.split(',')
+            .map(|id| id.trim().to_owned())
+            .filter(|id| !id.is_empty())
+            .collect()
+    }
+
+    /// What `xprop` says of a window's property, which `arguments` name.
+    #[cfg(target_os = "linux")]
+    fn property(&self, arguments: &[&str]) -> String {
+        let answer = self
+            .xprop()
+            .args(arguments)
+            .output()
+            .expect("xprop runs: tools/linux/packages.txt names its package");
+        String::from_utf8_lossy(&answer.stdout).into_owned()
+    }
+
+    /// `xprop`, of the system's package `x11-utils`, on this display.
+    #[cfg(target_os = "linux")]
+    fn xprop(&self) -> Command {
+        let mut program = Command::new("xprop");
+        program.envs(self.env.iter().cloned());
+        program
+    }
+}
+
+/// The themes that a window gives the window manager for its frame, until this is dropped.
+#[cfg(target_os = "linux")]
+pub struct WindowThemes {
+    reader: Child,
+    told: tempfile::NamedTempFile,
+}
+
+#[cfg(target_os = "linux")]
+impl WindowThemes {
+    /// Whether the window's theme was dark, as the reader came to read it: the first, and one for
+    /// each time that the window gave a theme since. Of two that the window gave one right after the
+    /// other, the reader can come to both once the second is there, and then reads that one twice.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the file that the reader writes to can't be read.
+    #[must_use]
+    pub fn seen(&self) -> Vec<bool> {
+        // As in `_GTK_THEME_VARIANT(UTF8_STRING) = "dark"`, and `_GTK_THEME_VARIANT:  not found.`
+        // of a window whose theme is light.
+        std::fs::read_to_string(self.told.path())
+            .expect("the reader's file is there")
+            .split_inclusive('\n')
+            .filter(|line| line.ends_with('\n'))
+            .map(|line| line.contains("\"dark\""))
+            .collect()
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for WindowThemes {
+    fn drop(&mut self) {
+        // A reader that has ended already needs no end.
+        drop(self.reader.kill());
+        drop(self.reader.wait());
     }
 }
 

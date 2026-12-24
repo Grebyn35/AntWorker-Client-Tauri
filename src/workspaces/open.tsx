@@ -15,8 +15,11 @@ import { type OpenState, Reads } from './reads';
 type OpenRead = OpenState & {
   /** Sends the read again, as where it failed. */
   readonly again: () => void;
-  /** Holds `workspace` as the workspace that is open, in the place of the one that was. */
-  readonly choose: (workspace: WorkspaceItem) => void;
+  /**
+   * Holds `workspace` as the workspace that is open, in the place of the one that was, and reads it
+   * again where `changed` says that a frame may have changed it since it was read (WORKSPACES-005).
+   */
+  readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
 };
 
 /** The read of the workspace that opens, which `HeldWorkspace` holds. */

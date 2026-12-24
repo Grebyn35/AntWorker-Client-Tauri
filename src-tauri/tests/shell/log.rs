@@ -2,9 +2,11 @@
 
 use serde_json::Value;
 
+#[cfg(unix)]
+use crate::support::mode;
 use crate::support::{
-    DIRECTORY_NOT_REMOVED, Start, events_printed, quiet, send_line, start, start_alone,
-    wait_for_start,
+    DIRECTORY_NOT_REMOVED, Start, events_printed, quiet, send_line, start, start_alone, started,
+    started_with, wait_for_start,
 };
 
 /// The size that the log file never grows past, as SHELL-007 gives it.
@@ -34,15 +36,12 @@ fn filled(bytes: usize) -> Vec<u8> {
 
 /// How many bytes the two lines of a quiet start add to the log file.
 fn bytes_of_a_start() -> usize {
-    let started = start(quiet());
-    wait_for_start(&started);
-    started.log_bytes().len()
+    started().log_bytes().len()
 }
 
 #[test]
 fn shell_005_each_line_is_in_the_file_and_on_the_standard_output_as_one_json_object() {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
 
     let file = started.log_text();
     let in_file: Vec<&str> = file.lines().collect();
@@ -100,8 +99,7 @@ fn shell_005_where_the_file_cant_be_opened_each_line_is_on_the_standard_output_a
 )]
 fn shell_005_once_a_write_to_the_file_failed_each_line_is_on_the_standard_output_after_one_that_says_so()
  {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
     // The file can't be opened for the next line once a directory has taken its place.
     std::fs::remove_file(started.log_file()).expect("the log file is removed");
     std::fs::create_dir(started.log_file()).expect("a directory takes the log file's place");
@@ -158,8 +156,7 @@ fn shell_005_once_the_oldest_lines_cant_go_each_line_is_on_the_standard_output_a
 
 #[test]
 fn shell_005_once_a_write_to_the_standard_output_failed_each_line_goes_to_the_file_alone() {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
     // The standard output takes the lines after the one that it fails, so a line that went to it
     // would show.
     started.device.fail_next_print();
@@ -211,23 +208,9 @@ fn shell_005_once_a_write_to_the_standard_output_failed_no_line_says_that_the_fi
 
 #[cfg(unix)]
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
 fn shell_006_the_file_and_each_directory_made_for_it_are_the_persons_alone() {
-    use std::os::unix::fs::PermissionsExt;
+    let started = started();
 
-    let started = start(quiet());
-    wait_for_start(&started);
-
-    let mode = |path: &std::path::Path| {
-        std::fs::metadata(path)
-            .expect("what the shell made is there")
-            .permissions()
-            .mode()
-            & 0o777
-    };
     let file = started.log_file();
     let directory = file.parent().expect("the file has a directory");
     let above = directory.parent().expect("the directory has one above it");
@@ -238,24 +221,16 @@ fn shell_006_the_file_and_each_directory_made_for_it_are_the_persons_alone() {
 
 #[cfg(unix)]
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-)]
 fn shell_006_the_file_that_the_shell_makes_when_the_oldest_lines_go_is_the_persons_alone() {
-    use std::os::unix::fs::PermissionsExt;
-
     // The file that the test writes has the system's mode for a new file, which the shell
     // didn't make.
-    let started = start(Start {
+    let started = started_with(Start {
         log: Some(filled(SIZE - bytes_of_a_start() + 1)),
         ..quiet()
     });
-    wait_for_start(&started);
 
-    let file = std::fs::metadata(started.log_file()).expect("the log file is there");
     assert!(started.log_bytes().len() < SIZE, "the oldest lines went");
-    assert_eq!(file.permissions().mode() & 0o777, 0o600);
+    assert_eq!(mode(&started.log_file()), 0o600);
 }
 
 #[test]
@@ -293,11 +268,10 @@ fn shell_007_a_part_of_a_line_at_the_files_end_goes_and_the_lines_before_it_stay
 
 #[test]
 fn shell_007_a_file_that_a_line_fills_to_the_size_keeps_its_oldest_line() {
-    let started = start(Start {
+    let started = started_with(Start {
         log: Some(filled(SIZE - bytes_of_a_start())),
         ..quiet()
     });
-    wait_for_start(&started);
 
     let held = started.log_bytes();
     assert_eq!(held.len(), SIZE);
@@ -316,11 +290,10 @@ fn shell_007_a_line_that_would_take_the_file_past_the_size_drops_the_oldest_half
         .max()
         .expect("the file had lines")
         + 1;
-    let started = start(Start {
+    let started = started_with(Start {
         log: Some(before),
         ..quiet()
     });
-    wait_for_start(&started);
 
     let held = started.log_bytes();
     let lines = started.log_lines();

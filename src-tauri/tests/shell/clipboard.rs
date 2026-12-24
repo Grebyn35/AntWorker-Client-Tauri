@@ -8,7 +8,7 @@ use test_support::TRACE_ID;
 
 use crate::support::{
     OTHER_TRACE_ID, SECRET, Started, assert_cleared_line, assert_uncleared_line, copy_a_secret,
-    lines_so_far, quiet, start, wait_for, wait_for_start,
+    lines_so_far, quiet, start, started, wait_for,
 };
 
 #[test]
@@ -25,8 +25,7 @@ fn shell_058_each_copy_puts_its_text_on_the_clipboard() {
 
 #[test]
 fn shell_058_a_copy_that_the_clipboard_doesnt_take_fails_and_is_a_line_of_the_log() {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
     started.device.fail_copies();
 
     let answer = started.command("copy", json!({ "text": TRACE_ID }));
@@ -130,8 +129,7 @@ fn shell_071_a_second_secret_ends_the_firsts_wait_and_is_emptied_at_the_end_of_i
 
 #[test]
 fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlier_ones_wait() {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
     copy_a_secret(&started);
     started.device.fail_copies();
 
@@ -152,8 +150,7 @@ fn shell_071_a_secret_that_the_clipboard_doesnt_take_fails_and_leaves_the_earlie
 fn shell_071_a_secret_whose_mark_cant_be_read_is_emptied_fails_and_leaves_the_earlier_wait_nothing()
 {
     for emptying in ["empties", "fails"] {
-        let started = start(quiet());
-        wait_for_start(&started);
+        let started = started();
         copy_a_secret(&started);
         started.device.fail_marks();
         if emptying == "fails" {

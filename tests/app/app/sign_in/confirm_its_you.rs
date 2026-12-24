@@ -3,7 +3,7 @@
 //! while it holds focus, and the page of a window test leaves focus on a field that turned
 //! disabled, which a webview's page doesn't.
 
-use app_support::{Key, PASSWORD, SignIn, signed_in};
+use app_support::{Key, PASSWORD, SignIn, signed_in, too_many};
 use serde_json::json;
 use test_support::Reply;
 
@@ -15,12 +15,11 @@ fn sign_in_030_esc_closes_the_dialog_after_a_proof_sent_by_enter_failed_and_whil
         "POST /v1/users/me/second-factors/totp/setup",
         Reply::problem(403, "request.reauthentication_required", &json!({})),
     );
-    let too_many = Reply::problem(429, "request.rate_limited", &json!({}));
     window.api.replies(
         "POST /v1/users/me/sessions/current/reauthenticate",
         vec![
             Reply::problem(500, "request.internal_error", &json!({})),
-            too_many.header("Retry-After", "720"),
+            too_many("720"),
         ],
     );
     window.sign_in();

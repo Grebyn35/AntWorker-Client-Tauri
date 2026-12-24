@@ -54,14 +54,18 @@ pub fn show_held<R: Runtime>(window: &WebviewWindow<R>) {
     unshown(window.app_handle(), asked);
 }
 
-/// Gives each window of `app` the background of `theme`, which the system's setting changed to,
-/// while the window follows the system's.
+/// Answers Tauri's word that a window of `app` shows `theme` from now on, as after a change of the
+/// system's setting. While the store keeps no theme, each window gets the background of `theme`.
+/// While it keeps another than `theme`, each window gets the kept one again: on Linux, a window
+/// takes the system's setting as it changes, whatever theme the shell gave it.
 pub fn follow<R: Runtime>(app: &AppHandle<R>, theme: tauri::Theme) {
-    if !matches!(app.state::<Arc<DeviceStore>>().theme(), Theme::System) {
-        return;
-    }
+    let kept = app.state::<Arc<DeviceStore>>().theme();
     for window in app.webview_windows().values() {
-        unshown(app, window.set_background_color(Some(background(theme))));
+        match of(kept) {
+            None => unshown(app, window.set_background_color(Some(background(theme)))),
+            Some(chosen) if chosen != theme => show(window, kept),
+            Some(_) => {}
+        }
     }
 }
 

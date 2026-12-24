@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{Started, quiet, start, wait_for_start};
+use crate::support::{Started, quiet, start, started};
 
 /// What the `region` command answers while the device's setting is `setting`.
 fn region_of(started: &Started, setting: Option<&str>) -> Value {
@@ -91,8 +91,7 @@ fn shell_019_a_setting_that_names_no_region_answers_none() {
 
 #[test]
 fn shell_019_a_setting_that_cant_be_read_answers_none_and_is_a_line_of_the_log() {
-    let started = start(quiet());
-    wait_for_start(&started);
+    let started = started();
     started.device.fail_region_setting();
 
     let answer = started.command("region", json!({}));

@@ -386,8 +386,7 @@ test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_wher
   await endTheFade();
   await userEvent.click(cancelButton());
 
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(control));
+  await focusComesBackTo(() => control);
 });
 
 test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_each_request_that_waited_ends_as_answered', async () => {

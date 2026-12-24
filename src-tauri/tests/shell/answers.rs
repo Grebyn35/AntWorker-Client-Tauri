@@ -7,12 +7,12 @@ use serde_json::{Value, json};
 use test_support::{Events, Reply};
 
 use crate::support::{
-    ANSWER_WAIT, CREATE, OPEN, OTHERS_PATH, REFRESH, REFRESH_PATH, REFRESH_WAIT, SIGN_OUT,
-    SIGN_OUT_OTHERS, STREAM_FIRST_FRAME_WAIT, answered, authorization_of_a_users_request, create,
-    expired, joined, kept, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal,
-    refused_undocumented, renewed, send_aside, sent, sent_again_after_a_sign_out, signed_in,
-    signed_in_again, signed_in_with, signed_out_others, started, timed, unauthenticated, wait_for,
-    wait_until_kept, workspace,
+    ANSWER_WAIT, CREATE, OTHERS_PATH, REFRESH, REFRESH_PATH, REFRESH_WAIT, SIGN_OUT_OTHERS,
+    STREAM_FIRST_FRAME_WAIT, answered, authorization_of_a_users_request, create, expired, joined,
+    kept, keys, opens, overloaded, plain, refreshed_by, refreshes, refusal, refused_undocumented,
+    renewed, send_aside, sent, sent_again_after_a_sign_out, signed_in, signed_in_again,
+    signed_in_with, signed_in_with_opens, signed_out, signed_out_others, started, timed,
+    unauthenticated, wait_for, wait_until_kept, workspace,
 };
 
 /// Each request that the API took, as its path and its `Authorization`, of the paths and the
@@ -138,13 +138,10 @@ fn shell_044_a_try_whose_access_token_is_no_longer_kept_ends_as_answered() {
     signed_in(&started, "A1", "R1");
     let told = started.messages("session_ended");
     started.api.reply(SIGN_OUT_OTHERS, expired().held());
-    started.api.reply(SIGN_OUT, Reply::empty(204));
     let ending = send_aside(&started, plain(SIGN_OUT_OTHERS));
     assert_eq!(started.api.wait_for_requests(2).len(), 2);
 
-    started
-        .send(plain(SIGN_OUT))
-        .expect("the sign-out succeeds");
+    signed_out(&started);
     started.api.release();
 
     assert_eq!(
@@ -190,14 +187,10 @@ fn shell_044_a_code_that_the_copy_doesnt_document_for_the_status_asks_for_no_ans
 
 #[test]
 fn shell_045_the_request_sent_again_has_its_own_tries_and_the_key_of_the_first() {
-    let started = started();
     // The stand-in holds the head of the stream's open, so that the open's 30 seconds are under
     // way once the sign-in has ended, as they may be without the hold. The request is sent once
     // the head has come, since those 30 seconds would count as one of the request's waits.
-    started
-        .api
-        .reply(OPEN, Reply::events(&Events::new()).held());
-    signed_in(&started, "A1", "R1");
+    let started = signed_in_with_opens(vec![Reply::events(&Events::new()).held()]);
     opens(&started, 1);
     started.api.release();
     started

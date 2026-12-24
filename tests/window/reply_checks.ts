@@ -9,7 +9,12 @@ import { LIST, MEMBERS } from './workspaces';
 /** The body that `checkSuccess` takes. */
 type Body = Parameters<typeof checkSuccess>[2];
 
-/** Throws where the copy of the contract documents no answer `reply` of `operation` (TEST-04). */
+/**
+ * Throws where `reply` is a success, a refusal or a general refusal that an area answered that the
+ * copy of the contract doesn't document for `operation` (TEST-04). A reply of another kind, and one
+ * that holds `checked: false`, which a test of one of TEST-04's exceptions gives, is checked of
+ * nothing.
+ */
 export function checkReply(operation: string, reply: Reply): void {
   if (reply.kind === 'success' && reply.checked !== false) {
     checkSuccess(operation, reply.status, reply.body as Body);

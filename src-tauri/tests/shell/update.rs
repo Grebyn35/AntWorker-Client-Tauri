@@ -7,21 +7,10 @@ use serde_json::{Value, json};
 use test_support::{Offer, SigningKey};
 
 use crate::support::{
-    NEWER_VERSION, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
-    command_while_the_log_waits, copy_a_secret, lines_so_far, newer, next_message, release, start,
-    wait_for,
+    NEWER_VERSION, PACKAGE, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
+    command_while_the_log_waits, copy_a_secret, lines_so_far, next_message, release, start,
+    start_alone, wait_for, with_newer,
 };
-
-/// A package's bytes. A shell test's package is never installed, so it needs no form.
-const PACKAGE: &[u8] = b"the package of a newer version";
-
-/// A start at which the place that serves updates offers a newer version.
-fn with_newer() -> Start {
-    Start {
-        offer: Box::new(|key| newer(key, PACKAGE)),
-        ..Start::default()
-    }
-}
 
 #[test]
 fn shell_011_an_installed_app_asks_at_its_start_and_again_once_four_hours_have_passed() {
@@ -297,13 +286,7 @@ fn shell_013_a_check_that_reaches_no_place_is_silent_and_the_next_one_goes_on() 
     started.device.wait_until_shell_waits();
     let messages = started.messages("update_ready");
     // The place goes, and a new one takes its address once the check has failed.
-    let endpoint = started.updates.endpoint();
-    let port: u16 = endpoint
-        .trim_end_matches("/latest.json")
-        .rsplit(':')
-        .next()
-        .and_then(|port| port.parse().ok())
-        .expect("the address has a port");
+    let port = started.updates.port();
     drop(std::mem::replace(
         &mut started.updates,
         test_support::UpdatePlace::start(),
@@ -436,11 +419,13 @@ fn shell_014_the_line_of_an_install_is_in_the_file_before_the_install_which_may_
         panic!("the update was installed once");
     };
     assert!(left.log.contains("update.installing"), "{}", left.log);
+    let line = started.wait_for_line("update.installing");
+    assert_eq!(line["level"], "info");
 }
 
 #[test]
 fn shell_014_an_app_that_isnt_opened_again_once_the_update_is_in_place_runs_on_with_it_ready() {
-    let started = start(with_newer());
+    let started = start_alone(with_newer());
     started.wait_until_ready();
     started.device.panic_next_restart();
 
