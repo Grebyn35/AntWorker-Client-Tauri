@@ -49,14 +49,20 @@ interface RequestEnd {
 }
 
 /**
- * Has `shell` refuse {@link members} with `refusal`, sends it of Acme, and gives how the request
- * ended, as {@link RequestEnd} holds it, with whether the window showed the text `shows`,
- * `open: Side Project` where none is given, as it ended, and the promise of that end.
+ * Has `shell` refuse {@link members} with `refusal`, sends it of the workspace `workspace`, Acme
+ * where none is given, and gives how the request ended, as {@link RequestEnd} holds it, with whether
+ * the window showed the text `shows`, `open: Side Project` where none is given, as it ended, and the
+ * promise of that end.
  */
-export function askAbout(shell: StandInShell, refusal: AskingRefusal, shows = 'open: Side Project') {
+export function askAbout(
+  shell: StandInShell,
+  refusal: AskingRefusal,
+  shows = 'open: Side Project',
+  workspace?: string,
+) {
   shell.replies(MEMBERS, refusal);
   const end: RequestEnd = { ended: null, shownAsItEnded: null };
-  const ending = members().then((ended) => {
+  const ending = members(workspace).then((ended) => {
     end.ended = ended;
     end.shownAsItEnded = screen.queryByText(shows) !== null;
   });
@@ -149,14 +155,17 @@ export async function expectAnAskAboutAnotherWorkspaceThanTheOneThatWentToComeBa
 }
 
 /**
- * Fails unless the area's answer to `refusal` of a request of Acme, asked while the person's
- * workspaces are read after Acme went, waits for that read, and ends the request as answered once
- * it has ended, as the window shows Side Project, which it opened, with no read of Acme again
- * (WORKSPACES-018).
+ * Fails unless the area's answer to `refusal` of a request of Acme, which names Acme's ID as
+ * `named`, as the area holds it where none is given, asked while the person's workspaces are read
+ * after Acme went, waits for that read, and ends the request as answered once it has ended, as the
+ * window shows Side Project, which it opened, with no read of Acme again (WORKSPACES-018).
  */
-export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(refusal: AskingRefusal) {
+export async function expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(
+  refusal: AskingRefusal,
+  named?: string,
+) {
   const shell = await acmeWent();
-  const { end, ending } = askAbout(shell, refusal);
+  const { end, ending } = askAbout(shell, refusal, undefined, named);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
   await expectNotEndedYet(end);
 

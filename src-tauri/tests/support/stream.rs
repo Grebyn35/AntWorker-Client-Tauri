@@ -58,10 +58,8 @@ pub fn signed_out_and_in_during_an_open(second: Reply) -> Started {
     let first = told_of_the_consent();
     first.end();
     let started = signed_in_with_opens(vec![Reply::events(&first), second.held()]);
-    started.device.wait_until_shell_waits_for(seconds(1));
-    started.device.pass_the_wait_of(seconds(1));
     assert_eq!(
-        opens(&started, 2)[1],
+        opened_again_after_a_second(&started)[1],
         (Some("Bearer A1".to_owned()), Some(FIRST.to_owned()))
     );
 
@@ -109,6 +107,14 @@ pub fn signed_in_with_opens(opens: Vec<Reply>) -> Started {
     let started = started_with_opens(opens);
     signed_in(&started, "A1", "R1");
     started
+}
+
+/// An app that [`signed_in_with_opens`] gives, whose first open of the stream the stand-in answers
+/// with a stream that has sent no frame yet. Gives the app and that stream.
+pub fn signed_in_streaming() -> (Started, Events) {
+    let first = Events::new();
+    let started = signed_in_with_opens(vec![Reply::events(&first)]);
+    (started, first)
 }
 
 /// The `Authorization` and the `Last-Event-ID` of each open of the stream that the stand-in took,

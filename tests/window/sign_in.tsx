@@ -4,10 +4,10 @@
 // of the API that they take, the codes that a person types, the lines and the controls of the
 // screens that tests of more than one file read, where the note of a failure and the still bars
 // stand under a screen's heading, the test of a screen whose first request waits, how a person
-// fills the sign-in's form in and types a code that the screen refuses as wrong, and how a person
-// turns an authenticator app on, on these screens and in the window that the composition file
-// starts. It gives `REFERENCE` and `NOTHING_CHANGED` of `reference.ts`, and what `typing.ts` holds,
-// too.
+// fills the sign-in's form in and types a code that the screen refuses, how the code boxes show a
+// refused code, and how a person turns an authenticator app on, on these screens and in the window
+// that the composition file starts. It gives `REFERENCE` and `NOTHING_CHANGED` of `reference.ts`,
+// and what `typing.ts` holds, too.
 
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
@@ -454,13 +454,20 @@ export async function signedInShown() {
 }
 
 /**
- * Types {@link CODE} into the code boxes that `boxes` gives and presses `Verify`, as
- * {@link typeAndPress} does, and fails unless the alert that shows says `line` and stands right
- * under the boxes, and the boxes are empty, marked invalid and described by the alert, and take
- * focus (SIGN_IN-012, SIGN_IN-017).
+ * Types {@link CODE} into the code boxes that `boxes` gives and presses `button`, `Verify` where
+ * none is given, and fails unless the boxes show it refused with `line` ({@link expectCodeRefused}).
  */
-export async function expectWrongCode(boxes: () => HTMLInputElement, line: string): Promise<void> {
-  await typeAndPress(boxes(), CODE, verifyButton);
+export async function expectWrongCode(boxes: () => HTMLInputElement, line: string, button = verifyButton) {
+  await typeAndPress(boxes(), CODE, button);
+  await expectCodeRefused(boxes, line);
+}
+
+/**
+ * Fails unless an alert shows that says `line` and stands right under the code boxes that `boxes`
+ * gives, and the boxes are empty, marked invalid and described by the alert, and take focus
+ * (SIGN_IN-012, SIGN_IN-017, SIGN_IN-027, SIGN_IN-040).
+ */
+export async function expectCodeRefused(boxes: () => HTMLInputElement, line: string): Promise<void> {
   expect((await screen.findByRole('alert')).textContent).toBe(line);
   expectRightUnder(screen.getByRole('alert'), boxes());
   expect(boxes().value).toBe('');

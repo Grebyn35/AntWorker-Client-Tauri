@@ -3,22 +3,19 @@
 use std::sync::mpsc::Receiver;
 
 use serde_json::{Value, json};
-use test_support::{Events, Reply, TRACE_ID};
+use test_support::{Events, TRACE_ID};
 
 use crate::support::{
     FIRST, SECOND, Started, USER, WORKSPACE, lines_so_far, next_message, opened,
-    opened_again_after_a_second, signed_in_with_opens,
+    opened_again_after_a_second, signed_in_streaming,
 };
 
 /// The most bytes of a line of a frame, or of its data with a line feed after each of its lines.
 const FRAME_BOUND: usize = 1024 * 1024;
 
-/// An app that [`signed_in_with_opens`] gives, whose first open of the stream the stand-in answers
-/// with a stream that has sent no frame yet. Gives the app, that stream, and what the window gets
-/// of its frames.
+/// An app that [`signed_in_streaming`] gives, its stream, and what the window gets of its frames.
 fn streaming() -> (Started, Events, Receiver<Value>) {
-    let events = Events::new();
-    let started = signed_in_with_opens(vec![Reply::events(&events)]);
+    let (started, events) = signed_in_streaming();
     let frames = started.messages("frame");
     (started, events, frames)
 }

@@ -21,6 +21,7 @@ import {
 } from '../../tests/window/pictures';
 import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
+  answersHeld,
   drawHeld,
   expectNoPictureWhereTheBytesDrawNoImage,
   LARGE_PICTURE_BOUND,
@@ -148,14 +149,13 @@ test('shell_089_a_part_whose_path_changed_keeps_the_new_paths_picture_once_the_o
 
 test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_shows_as_it_is_drawn_with_no_read_again', async () => {
   const shell = shellTakingLines();
-  const answer = deferred<ArrayBuffer>();
-  shell.answer('picture', () => answer.promise);
+  const answers = answersHeld(shell);
   const { redraw, redrawAndRead } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   await settled();
 
   redraw(<p>Nothing</p>);
   await settled();
-  answer.resolve(pictureBytes('Olivia'));
+  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
   await waitFor(() => expect(heldBlobs()).toHaveLength(1));
   const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
 
@@ -165,14 +165,13 @@ test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_sho
 
 test('shell_089_a_picture_whose_read_fails_after_no_part_shows_it_is_asked_for_again_once_a_part_shows_it', async () => {
   const shell = shellTakingLines();
-  const answer = deferred<ArrayBuffer>();
-  shell.answer('picture', () => answer.promise);
+  const answers = answersHeld(shell);
   const { redraw } = drawHeld(<Shows name="first" path={AVATAR_PATH} />);
   await settled();
   redraw(<p>Nothing</p>);
   await settled();
 
-  answer.reject({ kind: 'no_answer' });
+  answers.get(AVATAR_PATH)?.reject({ kind: 'no_answer' });
   await settled();
 
   await expectAskedAgain(shell, redraw);

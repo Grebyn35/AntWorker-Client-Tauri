@@ -9,7 +9,8 @@ use test_support::{Events, Reply};
 use crate::support::{
     ANSWER_WAIT, CURRENT, OPEN, REFRESH_WAIT, Started, ask_for_session, next_message,
     opened_again_after_a_second, opens, refused, seconds, session, session_with, signed_in,
-    signed_in_with_opens, signed_out_and_in_during_an_open, unauthenticated, wait_until_kept,
+    signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, unauthenticated,
+    wait_until_kept,
 };
 
 #[test]
@@ -179,6 +180,19 @@ fn startup_016_an_open_refused_as_owing_a_step_again_with_the_same_tokens_opens_
     // The stream opened again for the new tokens, and began no wait to open it again.
     assert_eq!(opens(&started, 3)[2].0.as_deref(), Some("Bearer A2"));
     assert_eq!(started.device.waits_begun(seconds(1)), 0);
+}
+
+#[test]
+fn startup_013_new_tokens_during_the_wait_after_a_second_refusal_as_owing_a_step_open_it_at_once() {
+    let (started, _owed) = owing_a_step_twice(vec![Reply::events(&Events::new())]);
+    ask_for_session(&started).expect("the session is read");
+    started.device.wait_until_shell_waits_for(seconds(1));
+
+    signed_out(&started);
+    signed_in(&started, "A2", "R2");
+
+    // No test passed the wait of a second.
+    assert_eq!(opens(&started, 3)[2].0.as_deref(), Some("Bearer A2"));
 }
 
 #[test]

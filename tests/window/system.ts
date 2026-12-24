@@ -1,4 +1,5 @@
-// The system's setting of light or dark in a window test, as the webview gives it to the page: the
+// The theme that the webview gives the page in a window test, which is the window's own: the system's
+// setting of light or dark, where the shell gave the window no other (SHELL-107). It is the
 // media query `(prefers-color-scheme: dark)`, whose match a test sets, and whose listeners of the
 // event `change` hear each change (TEST-03). jsdom gives the page no `matchMedia`, so a test that
 // draws the window gives it this one, which holds the setting that reduces motion too,

@@ -396,10 +396,13 @@ export function tooltip(): string | null {
 /**
  * A person at the page whose timers the test moves, as TEST-05 asks where the code counts time: the
  * page's `setTimeout`, `clearTimeout` and `Date` wait until `moveClock` moves them, while the frames
- * of animation, which React Aria waits for to give focus back as a popover or a menu closes, run as
- * they do. A test that moves the clock while a popover or a menu is open, or closes, takes this
- * person in place of {@link personWithClock}'s. The test gives the real clock back, by
- * `vi.useRealTimers()`, once it has moved the clock, or its end does.
+ * of animation come by themselves. React Aria gives focus back in such a frame as a popover, a menu
+ * or a dialog closes, so a test waits for that focus, as {@link focusComesBackTo} does, before it
+ * moves the clock on. One that moves the clock at once takes {@link personWithClock}'s person: with
+ * this one, the timers would run before the frame, and a dialog that a popover closed in takes focus
+ * by one of them, half a second after it opened, so that the popover's control gets none.
+ * The test gives the real clock back, by `vi.useRealTimers()`, once it has moved the clock, or its
+ * end does.
  */
 export function personWithTimers(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -411,9 +414,11 @@ export function personWithTimers(): ReturnType<typeof userEvent.setup> {
  * the page's timers wait until `moveClock` moves them. A reply that a test gives the stand-in for
  * the shell before the request settles in a turn of the event loop that the person's actions don't
  * run while the clock is moved, so such a test gives the request `waits`, and answers it with
- * `answerWaiting` in an `act` that awaits it. It fakes the frames of animation too, which React
- * Aria waits for to give focus back as a popover closes: where they are faked while a menu is open,
- * focus doesn't come back as the menu closes, so such a test takes {@link personWithTimers}' person.
+ * `answerWaiting` in an `act` that awaits it. The frames of animation wait for `moveClock` too, and
+ * come in their order among the timers. React Aria gives focus back in such a frame as a popover, a
+ * menu or a dialog closes: the test moves the clock past it before it reads where focus is, and
+ * before it gives the real clock back, after which that focus doesn't come. A test that waits for it
+ * while the clock stands still takes {@link personWithTimers}' person.
  */
 export function personWithClock(): ReturnType<typeof userEvent.setup> {
   vi.useFakeTimers();

@@ -13,7 +13,7 @@ use super::clipboard;
 use super::failure::FailureKind;
 use super::lock::Held;
 use super::log::Log;
-use super::restart;
+use super::restart::{OpenFailure, open_again};
 
 /// How long the app waits after a check, with the download that it made, has ended, before it
 /// asks for a newer version again.
@@ -52,7 +52,7 @@ pub struct ReadyUpdate {
     version: String,
 }
 
-/// Why a restart installed nothing.
+/// Why a restart to an update didn't open the app as the new version.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RestartFailure {
@@ -60,6 +60,16 @@ pub enum RestartFailure {
     NothingReady,
     /// The update could not be put in place. The installed app is as it was.
     InstallFailed,
+    /// The update was put in place, and the app was not opened again.
+    NotOpenedAgain,
+}
+
+impl From<OpenFailure> for RestartFailure {
+    fn from(failure: OpenFailure) -> Self {
+        match failure {
+            OpenFailure::NotOpenedAgain => Self::NotOpenedAgain,
+        }
+    }
 }
 
 /// Whether the app asks for updates: with the updater that it asks, or for none, and why.
@@ -182,8 +192,8 @@ pub fn update_status(updates: State<'_, Updates>) -> Option<ReadyUpdate> {
 ///
 /// # Errors
 ///
-/// Fails where no update is ready, and where the update can't be put in place. The app then
-/// runs on as it was, and the update stays ready.
+/// Fails where no update is ready, where the update can't be put in place, and, once it is in
+/// place, as [`open_again`] does. The app then runs on, and an update that was ready stays so.
 #[tauri::command]
 pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), RestartFailure> {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
@@ -194,7 +204,7 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
     log.info("update.installing", &[("version", &ready.update.version)]);
     let installing = tauri::async_runtime::spawn_blocking({
         let log = Arc::clone(&log);
-        let app = app.clone();
+        let device = Arc::clone(&device);
         move || {
             // A secret that the app copied leaves the clipboard before the installer may end
             // this process (SHELL-071), and the lines above are in the file.
@@ -202,16 +212,15 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
             log.flush();
             device.install(&ready.update, &ready.package)?;
             log.info("update.installed", &[("version", &ready.update.version)]);
-            log.flush();
-            restart::open_again(&app, device.as_ref());
             Ok::<(), FailureKind>(())
         }
     });
-    let kind = match installing.await {
-        Ok(Ok(())) => return Ok(()),
-        Ok(Err(kind)) => kind,
-        Err(error) => FailureKind::of(&error),
-    };
-    log.error("update.install_failed", &[("kind", kind.name())]);
-    Err(RestartFailure::InstallFailed)
+    let installed = installing
+        .await
+        .unwrap_or_else(|error| Err(FailureKind::of(&error)));
+    if let Err(kind) = installed {
+        log.error("update.install_failed", &[("kind", kind.name())]);
+        return Err(RestartFailure::InstallFailed);
+    }
+    Ok(open_again(app, device, log).await?)
 }

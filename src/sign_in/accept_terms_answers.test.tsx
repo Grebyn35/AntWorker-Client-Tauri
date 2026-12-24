@@ -47,7 +47,7 @@ const notCurrent = refusal(409, 'accounts.terms_version_not_current');
 const NEWER = '2026-12-01';
 const withNewer = read({ ...withTerms, terms_of_service: { version: NEWER, url: TERMS_URL } });
 
-/** The reads of the capabilities that the window sent. */
+/** The operation that reads the capabilities. */
 const CAPABILITIES = 'GET /v1/capabilities';
 
 /**

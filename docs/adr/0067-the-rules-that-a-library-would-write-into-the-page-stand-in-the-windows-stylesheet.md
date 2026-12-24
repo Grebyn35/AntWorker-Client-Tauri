@@ -10,7 +10,7 @@ Runs of the built app, with WebKitGTK 2.50.4 on Linux, WebView2 158 on Windows a
 
 - **The rules stand in the components' stylesheet,** as the rest of the look does (ADR-0014), and the policy stays as it is.
 - **The libraries write no element.** Each looks first for an element of its own ID, and writes none where the page holds one, so the page `index.html` holds an empty element of each ID.
-- **The build of the window fails where another module of its bundle holds code that writes a style element,** and an app test shows that the page holds none.
+- **The build of the window fails where a module of its bundle holds code that writes a style element,** but for the modules that `vite.config.ts` lists with the reason that each writes none in the window's page: the two libraries', React's and React Aria's for iOS and iPadOS, and an app test shows that the page holds none.
 
 The other designs:
 

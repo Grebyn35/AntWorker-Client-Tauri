@@ -1,7 +1,7 @@
 //! A panic: its line of the log, and when the line is written (SHELL-008), and a panic of the
 //! shell's write to the standard output (SHELL-005).
 
-use std::sync::mpsc::{self, TryRecvError};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use serde_json::json;
 
@@ -27,23 +27,31 @@ fn shell_008_a_panic_is_a_line_with_its_place_and_its_own_message() {
     assert_eq!(line["message"], "a message of the code's own");
 }
 
-#[test]
+/// A quiet start whose process's own handling of a panic tells whether the log file held the line
+/// of a panic as it ran.
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_panic_goes_on() {
+fn telling_of_the_line() -> (Start, Receiver<bool>) {
     let (tell, told) = mpsc::channel();
-    let started = start_alone(Start {
+    let start = Start {
         handling: Some(Box::new(move |log_file| {
             let written =
                 std::fs::read_to_string(log_file).is_ok_and(|log| log.contains("shell.panicked"));
-            // The panics of the tests after this one are handled here too, and this test hears
-            // none of them.
+            // The panics of the tests after the one that starts the app are handled here too, and
+            // that test hears none of them.
             let _ended = tell.send(written);
         })),
         ..quiet()
-    });
+    };
+    (start, told)
+}
+
+#[test]
+fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_panic_goes_on() {
+    let (start, told) = telling_of_the_line();
+    let started = start_alone(start);
     wait_for_start(&started);
     started.device.hold_next_print();
 
@@ -60,11 +68,11 @@ fn shell_008_a_panics_line_is_written_before_the_processs_own_handling_of_the_pa
     assert_eq!(told.try_recv(), Ok(true));
 }
 
-/// An app started alone, whose next write to the standard output, on the log's writer's own
-/// thread, panics, once the log has its two lines of the start, and once it was given the lines
-/// `window.first` and `window.second` after them.
-fn a_print_panicked() -> Started {
-    let started = start_alone(quiet());
+/// An app started alone from `start`, a quiet one, whose next write to the standard output, on the
+/// log's writer's own thread, panics, once the log has its two lines of the start, and once it was
+/// given the lines `window.first` and `window.second` after them.
+fn a_print_panicked(start: Start) -> Started {
+    let started = start_alone(start);
     wait_for_start(&started);
     started.device.panic_next_print();
 
@@ -76,7 +84,7 @@ fn a_print_panicked() -> Started {
 #[test]
 fn shell_005_once_a_write_to_the_standard_output_panicked_it_takes_no_more_lines_and_the_file_takes_them()
  {
-    let started = a_print_panicked();
+    let started = a_print_panicked(quiet());
 
     started.wait_for_line("window.second");
     assert_eq!(started.wait_for_lines("window.first", 1).len(), 1);
@@ -89,7 +97,7 @@ fn shell_005_once_a_write_to_the_standard_output_panicked_it_takes_no_more_lines
 
 #[test]
 fn shell_008_a_panic_on_the_log_writers_own_thread_is_a_line_with_its_place_and_its_own_message() {
-    let started = a_print_panicked();
+    let started = a_print_panicked(quiet());
 
     let line = started.wait_for_line("shell.panicked");
 
@@ -101,6 +109,17 @@ fn shell_008_a_panic_on_the_log_writers_own_thread_is_a_line_with_its_place_and_
         "the line names the stand-in device's print: {line}"
     );
     assert_eq!(line["message"], PRINT_PANIC);
+}
+
+#[test]
+fn shell_008_the_line_of_a_panic_on_the_log_writers_own_thread_is_written_once_the_handling_ended()
+{
+    let (start, told) = telling_of_the_line();
+
+    let started = a_print_panicked(start);
+
+    started.wait_for_line("shell.panicked");
+    assert_eq!(told.try_recv(), Ok(false));
 }
 
 #[test]

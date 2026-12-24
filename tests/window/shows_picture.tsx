@@ -56,9 +56,8 @@ export function shownBy(name: string): string {
 
 /**
  * The bound of a wait for the way of a picture of several MiB from the shell's bytes to a part, as
- * past the 20 MiB that the window keeps: on CI's macOS on Intel's chips, the way of one of 20 MiB and
- * 1 byte took longer than `waitFor`'s 1 second. It stays below vitest's 5 seconds of a test, so that
- * a wait that fails prints the page.
+ * past the 20 MiB that the window keeps, which can outlast `waitFor`'s own second on a slow machine.
+ * It stays below vitest's 5 seconds of a test, so that a wait that fails prints the page.
  */
 export const LARGE_PICTURE_BOUND = { timeout: 4_000 };
 

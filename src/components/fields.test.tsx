@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import { act, type ReactElement, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { codeBoxesNamed, expectAccessible, expectWaiting } from '../../tests/window/page';
+import { codeBoxesNamed, expectAccessible, expectWaiting, pressByKey } from '../../tests/window/page';
+import { codeBoxesOf } from '../../tests/window/typing';
 import {
   Button,
   Checkbox,
@@ -104,33 +105,29 @@ test('components_009_each_click_flips_a_checkbox', async () => {
 
 test('components_009_each_space_flips_a_checkbox_that_has_focus', async () => {
   draw(summaryCheckbox());
-  await userEvent.tab();
-  expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Weekly summary' }));
 
-  await userEvent.keyboard(' ');
+  await pressByKey(screen.getByRole('checkbox', { name: 'Weekly summary' }), ' ');
   expect(chosen('checkbox', 'Weekly summary')).toBe(true);
 
   await userEvent.keyboard(' ');
   expect(chosen('checkbox', 'Weekly summary')).toBe(false);
 });
 
-/** The roles of the dialog that invites someone, as radios, with `defaultValue` chosen, or none. */
-function roles(defaultValue?: string) {
+/**
+ * The radios of a role, one for each of the words of `roles`, which follow `icon` where it is given,
+ * with the radio of `chosen` chosen, or none where it isn't given.
+ */
+function roleRadios(roles: readonly string[], chosen?: string, icon?: ReactNode) {
   return (
-    <RadioGroup name="role" {...(defaultValue === undefined ? {} : { defaultValue })}>
+    <RadioGroup name="role" {...(chosen === undefined ? {} : { defaultValue: chosen })}>
       <Label>Role</Label>
-      {(
-        [
-          ['admin', 'Admin'],
-          ['member', 'Member'],
-          ['viewer', 'Viewer'],
-        ] as const
-      ).map(([value, words]) => (
-        <Radio key={value} value={value}>
+      {roles.map((words) => (
+        <Radio key={words} value={words}>
           <Radio.Content>
             <Radio.Control>
               <Radio.Indicator />
             </Radio.Control>
+            {icon === undefined ? null : <>{icon} </>}
             {words}
           </Radio.Content>
         </Radio>
@@ -138,6 +135,12 @@ function roles(defaultValue?: string) {
     </RadioGroup>
   );
 }
+
+/** The roles of the dialog that invites someone. */
+const ROLES = ['Admin', 'Member', 'Viewer'];
+
+/** Roles whose words share their first letters, and one that holds a letter not at its start. */
+const SHARED_LETTERS = ['Admin', 'Commenter', 'Member', 'Moderator', 'Viewer'];
 
 /** Fails unless the radio named `name` has focus and is the one chosen. */
 function expectOnAndChosen(name: string): void {
@@ -148,7 +151,7 @@ function expectOnAndChosen(name: string): void {
 }
 
 test('components_010_down_and_up_move_to_the_next_radio_and_the_one_before_and_choose_it', async () => {
-  const { root } = draw(roles('member'));
+  const { root } = draw(roleRadios(ROLES, 'Member'));
   await userEvent.tab();
   expectOnAndChosen('Member');
 
@@ -161,7 +164,7 @@ test('components_010_down_and_up_move_to_the_next_radio_and_the_one_before_and_c
 });
 
 test('components_010_space_chooses_the_radio_that_has_focus', async () => {
-  draw(roles());
+  draw(roleRadios(ROLES));
   await userEvent.tab();
   expect(chosen('radio', 'Admin')).toBe(false);
 
@@ -170,27 +173,8 @@ test('components_010_space_chooses_the_radio_that_has_focus', async () => {
   expectOnAndChosen('Admin');
 });
 
-/** Radios whose words share their first letters, and one that holds a letter not at its start. */
-function sharedLetters() {
-  return (
-    <RadioGroup name="role" defaultValue="Admin">
-      <Label>Role</Label>
-      {['Admin', 'Commenter', 'Member', 'Moderator', 'Viewer'].map((words) => (
-        <Radio key={words} value={words}>
-          <Radio.Content>
-            <Radio.Control>
-              <Radio.Indicator />
-            </Radio.Control>
-            {words}
-          </Radio.Content>
-        </Radio>
-      ))}
-    </RadioGroup>
-  );
-}
-
 test('components_010_a_typed_letter_moves_to_the_next_radio_whose_words_start_with_it_and_chooses_it', async () => {
-  draw(sharedLetters());
+  draw(roleRadios(SHARED_LETTERS, 'Admin'));
   await userEvent.tab();
   expectOnAndChosen('Admin');
 
@@ -202,7 +186,7 @@ test('components_010_a_typed_letter_moves_to_the_next_radio_whose_words_start_wi
 });
 
 test('components_010_a_typed_letter_with_no_radio_after_the_one_with_focus_moves_to_the_first_whose_words_start_with_it', async () => {
-  draw(sharedLetters());
+  draw(roleRadios(SHARED_LETTERS, 'Admin'));
   await userEvent.tab();
   await userEvent.keyboard('m');
   await userEvent.keyboard('m');
@@ -217,21 +201,7 @@ test('components_010_a_typed_letter_with_no_radio_after_the_one_with_focus_moves
 });
 
 test('components_010_a_typed_letter_moves_to_a_radio_whose_words_follow_an_icon', async () => {
-  draw(
-    <RadioGroup name="role" defaultValue="Admin">
-      <Label>Role</Label>
-      {['Admin', 'Viewer'].map((words) => (
-        <Radio key={words} value={words}>
-          <Radio.Content>
-            <Radio.Control>
-              <Radio.Indicator />
-            </Radio.Control>
-            <Icons.User /> {words}
-          </Radio.Content>
-        </Radio>
-      ))}
-    </RadioGroup>,
-  );
+  draw(roleRadios(ROLES, 'Admin', <Icons.User />));
   await userEvent.tab();
 
   await userEvent.keyboard('v');
@@ -240,7 +210,7 @@ test('components_010_a_typed_letter_moves_to_a_radio_whose_words_follow_an_icon'
 });
 
 test('components_010_a_letter_typed_with_ctrl_command_or_alt_or_one_that_starts_no_radio_s_words_moves_nothing', async () => {
-  draw(sharedLetters());
+  draw(roleRadios(SHARED_LETTERS, 'Admin'));
   await userEvent.tab();
 
   for (const keys of ['{Control>}m{/Control}', '{Meta>}m{/Meta}', '{Alt>}m{/Alt}', 'z']) {
@@ -252,19 +222,7 @@ test('components_010_a_letter_typed_with_ctrl_command_or_alt_or_one_that_starts_
 test('components_010_tab_which_types_no_letter_chooses_no_radio_whose_words_start_with_its_name', async () => {
   draw(
     <>
-      <RadioGroup name="role" defaultValue="Admin">
-        <Label>Role</Label>
-        {['Admin', 'Tablet'].map((words) => (
-          <Radio key={words} value={words}>
-            <Radio.Content>
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
-              {words}
-            </Radio.Content>
-          </Radio>
-        ))}
-      </RadioGroup>
+      {roleRadios(['Admin', 'Tablet'], 'Admin')}
       <Button>Save</Button>
     </>,
   );
@@ -296,10 +254,31 @@ function codeBoxes(waits: { readonly isWaiting?: boolean } = {}) {
   );
 }
 
-/** The code that the boxes hold, and the box that the next character goes into. */
-function codeState(): { code: string; box: number | null } {
+/**
+ * The code that the boxes' input takes, the character that each box shows, an empty text where it
+ * shows none, and which boxes the keys are on, counted from 0, by the `data-active` that a box's look
+ * follows.
+ */
+function codeState(): { code: string; shown: (string | null)[]; on: number[] } {
   const input = codeBoxesNamed('Two-step code');
-  return { code: input.value, box: input.selectionStart };
+  const boxes = codeBoxesOf(input);
+  return {
+    code: input.value,
+    shown: boxes.map((box) => box.textContent),
+    on: boxes.flatMap((box, at) => (box.getAttribute('data-active') === 'true' ? [at] : [])),
+  };
+}
+
+/**
+ * Presses `keys` in the code boxes, and sends the page the event `selectionchange`, which the boxes
+ * follow: a webview sends it as the caret of a field moves, and the page of a window test doesn't
+ * (TEST-03).
+ */
+async function pressInBoxes(keys: string): Promise<void> {
+  await userEvent.keyboard(keys);
+  act(() => {
+    document.dispatchEvent(new Event('selectionchange'));
+  });
 }
 
 test('components_011_a_typed_character_fills_the_box_that_has_focus_and_moves_to_the_next', async () => {
@@ -307,21 +286,21 @@ test('components_011_a_typed_character_fills_the_box_that_has_focus_and_moves_to
   await expectAccessible(root);
   await userEvent.tab();
 
-  await userEvent.keyboard('4');
+  await pressInBoxes('4');
 
-  expect(codeState()).toEqual({ code: '4', box: 1 });
+  expect(codeState()).toEqual({ code: '4', shown: ['4', '', '', '', '', ''], on: [1] });
 });
 
 test('components_011_left_and_right_move_between_the_boxes', async () => {
   draw(codeBoxes());
   await userEvent.tab();
-  await userEvent.keyboard('421');
+  await pressInBoxes('421');
 
-  await userEvent.keyboard('{ArrowLeft}');
-  expect(codeState().box).toBe(2);
+  await pressInBoxes('{ArrowLeft}');
+  expect(codeState()).toEqual({ code: '421', shown: ['4', '2', '1', '', '', ''], on: [2] });
 
-  await userEvent.keyboard('{ArrowRight}');
-  expect(codeState().box).toBe(3);
+  await pressInBoxes('{ArrowRight}');
+  expect(codeState()).toEqual({ code: '421', shown: ['4', '2', '1', '', '', ''], on: [3] });
 });
 
 test('components_011_a_pasted_code_fills_all_six_boxes_at_once', async () => {
@@ -330,17 +309,17 @@ test('components_011_a_pasted_code_fills_all_six_boxes_at_once', async () => {
 
   await userEvent.paste('421337');
 
-  expect(codeState().code).toBe('421337');
+  expect(codeState()).toMatchObject({ code: '421337', shown: ['4', '2', '1', '3', '3', '7'] });
 });
 
 test('components_011_backspace_clears_a_box_and_steps_back', async () => {
   draw(codeBoxes());
   await userEvent.tab();
-  await userEvent.keyboard('421');
+  await pressInBoxes('421');
 
-  await userEvent.keyboard('{Backspace}');
+  await pressInBoxes('{Backspace}');
 
-  expect(codeState()).toEqual({ code: '42', box: 2 });
+  expect(codeState()).toEqual({ code: '42', shown: ['4', '2', '', '', '', ''], on: [2] });
 });
 
 /** The field of an email address, which waits where `waiting`. */

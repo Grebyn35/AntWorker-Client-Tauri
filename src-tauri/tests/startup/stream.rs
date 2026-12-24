@@ -9,17 +9,10 @@ use crate::support::telemetry::read_capabilities;
 use crate::support::{
     FIRST, OPEN, REFRESH, SECOND, STREAM_FIRST_FRAME_WAIT, Started, ended, expired, lines_so_far,
     next_message, opened, opened_again_after_a_second, opened_and_ended, opened_stream, opens,
-    refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_with_opens, signed_out,
-    signed_out_and_in_during_an_open, started, told_of_the_consent, wait_for, wait_until_kept,
+    refreshed_by, refused, renew, renewed, seconds, signed_in, signed_in_streaming,
+    signed_in_with_opens, signed_out, signed_out_and_in_during_an_open, started,
+    told_of_the_consent, wait_for, wait_until_kept,
 };
-
-/// An app that [`signed_in_with_opens`] gives, whose first open of the stream the stand-in answers
-/// with a stream that has sent no frame yet. Gives the app and that stream.
-fn signed_in_streaming() -> (Started, Events) {
-    let first = Events::new();
-    let started = signed_in_with_opens(vec![Reply::events(&first)]);
-    (started, first)
-}
 
 /// An app that [`signed_in_streaming`] gives, whose stream has sent `stream.opened`, with a
 /// heartbeat of 25 seconds, once the shell waits 50 seconds, twice the heartbeat, for its next

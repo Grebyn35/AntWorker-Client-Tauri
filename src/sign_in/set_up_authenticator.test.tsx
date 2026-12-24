@@ -24,10 +24,12 @@ import {
   expectBarsWhileTheFirstRequestWaits,
   expectSixBoxes,
   expectStartAgainInPlace,
+  expectWrongCode,
   fieldErrors,
   fieldErrorsOfAnotherCode,
   NOTHING_CHANGED,
   RAN_OUT,
+  ranOutShown,
   refusal,
   SCAN_LINE,
   SECRET,
@@ -43,7 +45,7 @@ import {
   startAgainButton,
   TURN_ON,
   turnOnButton,
-  typeAndPress,
+  turnOnSent,
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { QrCode } from '../components';
@@ -182,13 +184,7 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
   );
 
   for (let tried = 0; tried < 3; tried += 1) {
-    await typeAndPress(setupCodeBoxes(), CODE, turnOnButton);
-
-    expect((await screen.findByRole('alert')).textContent).toBe(WRONG_CODE);
-    expectRightUnder(screen.getByRole('alert'), setupCodeBoxes());
-    expect(setupCodeBoxes().value).toBe('');
-    expect(setupCodeBoxes().getAttribute('aria-invalid')).toBe('true');
-    await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
+    await expectWrongCode(setupCodeBoxes, WRONG_CODE, turnOnButton);
     expect(qrCode()).toBeDefined();
     expect(screen.getByText(KEY)).toBeDefined();
   }
@@ -208,12 +204,9 @@ test('sign_in_040_the_next_turn_on_takes_the_mark_and_the_line_away', async () =
 });
 
 test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_which_takes_focus_beside_sign_out', async () => {
-  const { shell, root } = await scanShown();
-  shell.replies(TURN_ON, refusal(422, 'auth.setup_expired'));
+  const { root } = await ranOutShown();
 
-  await userEvent.type(setupCodeBoxes(), `${CODE}{Enter}`);
-
-  expect((await screen.findByRole('alert')).textContent).toBe(RAN_OUT);
+  expect(screen.getByRole('alert').textContent).toBe(RAN_OUT);
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
   expectStartAgainInPlace(screen.getByRole('alert'));
   expect(screen.queryByText(SCAN_LINE)).toBeNull();
@@ -226,10 +219,8 @@ test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_whic
 
 test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_and_it_waits_until_then', async () => {
   const person = personWithClock();
-  const { shell, root } = await scanShown();
-  shell.replies(TURN_ON, { kind: 'waits' });
+  const { shell, root } = await turnOnSent({ kind: 'waits' }, undefined, person);
 
-  await person.type(setupCodeBoxes(), `${CODE}{Enter}`);
   await act(async () => shell.answerWaiting(TURN_ON, TOO_MANY));
 
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');

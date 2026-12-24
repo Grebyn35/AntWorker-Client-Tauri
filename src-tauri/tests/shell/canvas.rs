@@ -49,6 +49,7 @@ fn shell_107_tokens_with_no_one_canvas_of_three_numbers_in_each_theme_make_no_bu
         (canvas, "--canvas: #1c1d1f;", "the dark theme"),
         (canvas, "--canvas: oklch(23% 0.004 264);", "the dark theme"),
         (canvas, "--canvas: oklch(0.2 0.004);", "the dark theme"),
+        (canvas, "--canvas: oklch(0.2 0.1 100 5);", "the dark theme"),
         (canvas, "--canvas: oklch(nan 0 0);", "the dark theme"),
         (canvas, "--canvas: oklch(0.2 inf 0);", "the dark theme"),
         (canvas, "--canvas: var(--page);", "the dark theme"),

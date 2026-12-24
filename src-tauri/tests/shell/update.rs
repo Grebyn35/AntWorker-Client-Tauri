@@ -8,7 +8,8 @@ use test_support::{Offer, SigningKey};
 
 use crate::support::{
     NEWER_VERSION, SECRET, Start, Started, assert_cleared_line, assert_uncleared_line,
-    copy_a_secret, lines_so_far, newer, next_message, release, start, wait_for,
+    command_while_the_log_waits, copy_a_secret, lines_so_far, newer, next_message, release, start,
+    wait_for,
 };
 
 /// A package's bytes. A shell test's package is never installed, so it needs no form.
@@ -360,7 +361,14 @@ fn shell_071_a_restart_to_an_update_empties_the_clipboard_of_a_secret_before_the
 
     assert_eq!(answer, Ok(Value::Null));
     assert_eq!(started.device.cleared(), [SECRET]);
-    assert_eq!(started.device.cleared_at_installs(), [1]);
+    let at_installs = started.device.left_at_installs();
+    assert_eq!(
+        at_installs
+            .iter()
+            .map(|left| left.cleared)
+            .collect::<Vec<_>>(),
+        [1]
+    );
     assert_cleared_line(&started.wait_for_line("clipboard.cleared"));
 }
 
@@ -411,6 +419,38 @@ fn shell_014_an_install_that_fails_leaves_the_app_running_and_the_update_ready()
     let line = started.wait_for_line("update.install_failed");
     assert_eq!(line["level"], "error");
     assert_eq!(line["kind"], "TestFailure");
+    assert_eq!(
+        started.command("update_status", json!({})),
+        Ok(json!({ "version": NEWER_VERSION }))
+    );
+}
+
+#[test]
+fn shell_014_the_line_of_an_install_is_in_the_file_before_the_install_which_may_end_the_process() {
+    let started = ready_with_a_secret();
+
+    let answer = command_while_the_log_waits(&started, "restart_to_update");
+
+    assert_eq!(answer, Ok(Value::Null));
+    let [left] = &started.device.left_at_installs()[..] else {
+        panic!("the update was installed once");
+    };
+    assert!(left.log.contains("update.installing"), "{}", left.log);
+}
+
+#[test]
+fn shell_014_an_app_that_isnt_opened_again_once_the_update_is_in_place_runs_on_with_it_ready() {
+    let started = start(with_newer());
+    started.wait_until_ready();
+    started.device.panic_next_restart();
+
+    let answer = started.command("restart_to_update", json!({}));
+
+    assert_eq!(answer, Err(json!("not_opened_again")));
+    assert_eq!(started.device.installs().len(), 1);
+    assert_eq!(started.device.restarts(), 0);
+    started.wait_for_line("app.restart_failed");
+    assert!(lines_so_far(&started, "update.install_failed").is_empty());
     assert_eq!(
         started.command("update_status", json!({})),
         Ok(json!({ "version": NEWER_VERSION }))

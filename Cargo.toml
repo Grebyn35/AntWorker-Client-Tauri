@@ -24,6 +24,9 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # something was copied since a copy of a secret, and the emptying of the clipboard while the shell
 # holds it open (SHELL-071, ADR-0043).
 clipboard-win = { version = "5.5.0", default-features = false }
+# The session bus of an app test on Linux, on which the test answers for a desktop's portal, of
+# which the app reads the system's setting of light or dark (TEST-03). Tauri's `dbus` already takes it.
+dbus = { version = "0.9.12", default-features = false }
 # The Secret Service on Linux, over libdbus, which Tauri's `dbus` already links, the store of
 # secrets that the shell keeps the session's tokens and the device tokens in (SEC-01). No feature
 # of its cryptography, since the shell's session is `plain`, as the `shell` spec's Design says.

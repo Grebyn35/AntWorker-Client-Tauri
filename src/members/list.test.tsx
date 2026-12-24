@@ -29,7 +29,6 @@ import {
   table,
 } from '../../tests/window/members';
 import {
-  deferred,
   expectAccessible,
   expectNoBars,
   expectRightBeside,
@@ -38,6 +37,7 @@ import {
   pressByKey,
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import { answersHeld } from '../../tests/window/shows_picture';
 import { followRegion } from '../components';
 
 afterEach(() => {
@@ -90,8 +90,7 @@ test('members_017_you_stands_beside_the_persons_name_whatever_the_case_of_the_le
 
 test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_their_initials_until_then', async () => {
   const shell = await membersDrawn({ kind: 'waits' });
-  const bytes = deferred<ArrayBuffer>();
-  shell.answer('picture', () => bytes.promise);
+  const answers = answersHeld(shell);
   await act(async () => shell.answerWaiting(MEMBERS, membersRead({ ...MIA, avatar_url: AVATAR_PATH }, ADAM)));
   await namesShown(2);
   const [mia, adam] = memberRows();
@@ -99,7 +98,7 @@ test('members_003_a_row_shows_the_members_picture_once_the_window_holds_it_and_t
   expect(pictureShownIn(mia)).toBeUndefined();
   expect(mia?.querySelector('.avatar')?.textContent).toBe('MM');
   expect(adam?.querySelector('.avatar')?.textContent).toBe('AA');
-  await act(async () => bytes.resolve(pictureBytes('Mia')));
+  await act(async () => answers.get(AVATAR_PATH)?.resolve(pictureBytes('Mia')));
 
   await waitFor(() => expect(pictureShownIn(mia)).toMatch(/^blob:/));
   expect(pictureShownIn(adam)).toBeUndefined();

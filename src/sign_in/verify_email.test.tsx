@@ -26,7 +26,6 @@ import {
   refusal,
   SIGN_OUT,
   signOutLink,
-  typeAndPress,
   UNAVAILABLE,
   verifyButton,
   verifyShown,
@@ -144,6 +143,13 @@ test('sign_in_016_the_session_that_the_confirmation_answered_is_the_one_that_the
   expect(screen.queryByRole('heading', { name: 'Verify your email' })).toBeNull();
 });
 
+test('sign_in_017_the_code_boxes_show_unmarked_with_no_line_until_the_api_refuses_a_code', async () => {
+  await verifyShown();
+
+  expect(codeBoxes().getAttribute('aria-invalid')).not.toBe('true');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focus_goes_to_them', async () => {
   const { shell, root } = await verifyShown();
   shell.replies(
@@ -163,13 +169,7 @@ test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_o
   const { shell, root } = await verifyShown();
   shell.replies(CONFIRM, refusal(422, 'auth.code_expired'));
 
-  await typeAndPress(codeBoxes(), CODE, verifyButton);
-
-  expect((await screen.findByRole('alert')).textContent).toBe(EXPIRED);
-  expectRightUnder(screen.getByRole('alert'), codeBoxes());
-  expect(codeBoxes().value).toBe('');
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
+  await expectWrongCode(codeBoxes, EXPIRED);
   await expectAccessible(root);
 });
 
@@ -242,7 +242,10 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
   const confirms = () => shell.requestsOf(CONFIRM).length;
   await expectNoPressTaken(person, verifyButton(), confirms, 1);
+  await person.click(sendButton());
+  expect(shell.requestsOf(SEND)).toHaveLength(1);
 
+  await act(async () => shell.answerWaiting(SEND, sent));
   moveClock(719_999);
   expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(verifyButton(), true);

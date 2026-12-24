@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, pressByKey, tabTo, tooltip } from '../../tests/window/page';
-import { expectFolded, workspaceSidebar } from '../../tests/window/sidebar';
+import { expectAccessible, expectInOrder, pressByKey, tabTo, tooltip } from '../../tests/window/page';
+import { expectFolded, hiddenByTheStylesheet, workspaceSidebar } from '../../tests/window/sidebar';
 import { Sidebar } from './index';
 
 test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {
@@ -70,24 +69,16 @@ test('components_024_the_collapse_button_is_named_and_shows_its_name_in_a_toolti
 });
 
 /**
- * Hides what `sidebar.css` hides, as a webview does with the stylesheet, which the page of a window
- * test doesn't apply (TEST-03): each element that a rule of it which sets `visibility: hidden`
- * matches, such as the words of the rail. A control of the rail is then named by what names it
- * apart from its words.
+ * Hides what `sidebar.css` hides ({@link hiddenByTheStylesheet}), such as the words of the rail. A
+ * control of the rail is then named by what names it apart from its words.
  */
 function hideWordsAsTheRailDoes(): void {
-  // The window tests run from the repository's root, as `just test` starts them.
-  const rail = readFileSync('src/components/sidebar.css', 'utf8');
-  const rules = rail.replaceAll(/\/\*[\s\S]*?\*\//g, '');
-  let count = 0;
-  for (const [, selector] of rules.matchAll(/([^{}]+)\{[^{}]*visibility:\s*hidden[^{}]*\}/g)) {
-    for (const hidden of document.querySelectorAll<HTMLElement>(selector?.trim() ?? '')) {
-      hidden.style.visibility = 'hidden';
-      count += 1;
-    }
-  }
-  if (count === 0) {
+  const hidden = hiddenByTheStylesheet();
+  if (hidden.length === 0) {
     throw new Error('sidebar.css hides nothing of the sidebar that is drawn');
+  }
+  for (const words of hidden) {
+    words.style.visibility = 'hidden';
   }
 }
 
@@ -368,8 +359,14 @@ test('components_037_a_section_with_a_label_or_a_name_is_a_navigation_named_by_i
     "The fork's own pages",
     null,
   ]);
-  for (const words of ['Workspace', 'Superadmin', 'Pinned']) {
-    expect(screen.getByText(words).closest('[aria-hidden="true"]'), words).not.toBeNull();
+  for (const [words, row] of [
+    ['Workspace', 'Members'],
+    ['Superadmin', 'Workspaces'],
+    ['Pinned', 'Files'],
+  ] as const) {
+    const label = screen.getByText(words);
+    expect(label.closest('[aria-hidden="true"]'), words).not.toBeNull();
+    expectInOrder(label, screen.getByRole('button', { name: row }));
   }
   expect(screen.getByRole('button', { name: 'Settings' }).closest('nav')).toBeNull();
 });

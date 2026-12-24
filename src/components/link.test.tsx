@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectWaiting } from '../../tests/window/page';
+import { expectAccessible, expectWaiting, pressByKey } from '../../tests/window/page';
 import { Button, Link } from './index';
 
 /** The link of the page. */
@@ -16,9 +16,7 @@ test('components_043_a_link_that_waits_takes_no_click_and_no_enter_and_tab_gives
     </Link>,
   );
 
-  await userEvent.tab();
-  expect(document.activeElement).toBe(link());
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(link());
   await userEvent.click(link());
 
   expectWaiting(link(), true);

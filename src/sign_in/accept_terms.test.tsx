@@ -40,17 +40,23 @@ test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhi
   await expectBarsWhileTheFirstRequestWaits(drawn, READ_TERMS, 'Updated terms');
 });
 
-test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out', async () => {
-  const { root } = await termsShown();
+test('sign_in_048_the_terms_show_their_version_the_link_accept_and_continue_which_takes_focus_and_sign_out_whether_the_account_accepted_them_or_not', async () => {
+  for (const accepted of [null, '2026-12-11T10:00:00Z']) {
+    const { root } = await termsShown(
+      [termsRead(TERMS_VERSION, accepted)],
+      [owingTheTerms, { kind: 'waits' }],
+    );
 
-  expectRightUnder(
-    await screen.findByText(TERMS_LINE),
-    screen.getByRole('heading', { name: 'Updated terms' }),
-  );
-  expect(readLink()).toBeDefined();
-  expectWaiting(signOutLink(), false);
-  await waitFor(() => expect(document.activeElement).toBe(acceptButton()));
-  await expectAccessible(root);
+    expectRightUnder(
+      await screen.findByText(TERMS_LINE),
+      screen.getByRole('heading', { name: 'Updated terms' }),
+    );
+    expect(readLink()).toBeDefined();
+    expectWaiting(signOutLink(), false);
+    await waitFor(() => expect(document.activeElement).toBe(acceptButton()));
+    await expectAccessible(root);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('sign_in_048_the_line_names_the_version_that_the_read_answers', async () => {

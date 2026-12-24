@@ -49,13 +49,19 @@ export const REFUSED: Extract<SendFailure, { kind: 'refusal' }> = {
  * with the status and the body that the copy of the contract documents for the operation, a
  * refusal of a status and a code that the copy documents for it, with the wait and the field
  * errors that the test gives it, where the copy documents them for that answer, as `checkRefusal`
- * in `contract.ts` says, or a refusal that it doesn't document, where a test of TEST-04's exception
- * says so, no answer, an answer that the copy doesn't document, a general refusal that an area
+ * in `contract.ts` says, or a success or a refusal that it doesn't document, where a test of
+ * TEST-04's exception says so, no answer, an answer that the copy doesn't document, a general refusal that an area
  * answered, by a code of a refusal that the copy documents for the operation (ARCH-05), or nothing
  * until the test gives the request its reply ({@link StandInShell.answerWaiting}).
  */
 export type Reply =
-  | { readonly kind: 'success'; readonly status: number; readonly body: unknown }
+  | {
+      readonly kind: 'success';
+      readonly status: number;
+      readonly body: unknown;
+      /** `false` where the copy need not document the answer: only a test of one of TEST-04's exceptions gives one, and says so. */
+      readonly checked?: false;
+    }
   | {
       readonly kind: 'refusal';
       readonly status: number;

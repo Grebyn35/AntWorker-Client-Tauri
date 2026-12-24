@@ -15,27 +15,42 @@ use super::log::Log;
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenFailure {
-    /// The app runs on as it was.
+    /// The code that opens it panicked. The app runs on.
     NotOpenedAgain,
 }
 
-/// Opens the app again, the version that is installed, and ends this process, once the clipboard
-/// holds no secret that the app copied, and the lines of the log are in the file (SHELL-106).
+/// Opens the app again, the version that is installed, and ends this process (SHELL-106).
 ///
 /// # Errors
 ///
-/// Fails where the code that opens the app again panics. The app then runs on as it was.
+/// Fails as [`open_again`] does.
 #[tauri::command]
 pub async fn restart<R: Runtime>(app: AppHandle<R>) -> Result<(), OpenFailure> {
     let log = Arc::clone(app.state::<Arc<Log>>().inner());
     let device = Arc::clone(app.state::<Arc<dyn Device>>().inner());
     log.info("app.restarting", &[]);
+    open_again(app, device, log).await
+}
+
+/// Opens the app again on `device`, and ends this process, where the async runtime puts blocking
+/// work. Before that, it empties the clipboard of a secret that the app copied, as
+/// [`clipboard::clear`] does, and has the lines of `log` in the file.
+///
+/// # Errors
+///
+/// Fails where the code that opens the app again panics, which the log gets the line
+/// `app.restart_failed` of. The app then runs on.
+pub async fn open_again<R: Runtime>(
+    app: AppHandle<R>,
+    device: Arc<dyn Device>,
+    log: Arc<Log>,
+) -> Result<(), OpenFailure> {
     let opening = tauri::async_runtime::spawn_blocking({
         let log = Arc::clone(&log);
         move || {
             clipboard::clear(device.as_ref(), &log);
             log.flush();
-            open_again(&app, device.as_ref());
+            device.restart(&app.env());
         }
     });
     opening.await.map_err(|error| {
@@ -43,11 +58,4 @@ pub async fn restart<R: Runtime>(app: AppHandle<R>) -> Result<(), OpenFailure> {
         log.error("app.restart_failed", &[("kind", kind.name())]);
         OpenFailure::NotOpenedAgain
     })
-}
-
-/// Opens the app again on `device`, and ends this process, once Tauri has cleaned up what it holds
-/// of `app`.
-pub fn open_again<R: Runtime>(app: &AppHandle<R>, device: &dyn Device) {
-    app.cleanup_before_exit();
-    device.restart(&app.env());
 }

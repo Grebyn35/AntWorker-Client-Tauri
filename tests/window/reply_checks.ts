@@ -11,7 +11,7 @@ type Body = Parameters<typeof checkSuccess>[2];
 
 /** Throws where the copy of the contract documents no answer `reply` of `operation` (TEST-04). */
 export function checkReply(operation: string, reply: Reply): void {
-  if (reply.kind === 'success') {
+  if (reply.kind === 'success' && reply.checked !== false) {
     checkSuccess(operation, reply.status, reply.body as Body);
   } else if (reply.kind === 'refusal' && reply.checked !== false) {
     checkRefusal(operation, reply.status, reply.code, {

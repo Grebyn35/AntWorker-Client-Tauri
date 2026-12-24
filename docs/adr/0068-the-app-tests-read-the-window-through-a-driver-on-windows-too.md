@@ -27,7 +27,7 @@ The other designs:
 ## Consequences
 
 - The version of the driver is no pin of the repository's (CODE-01): it follows the webview, which Windows updates by itself, and a driver of another version opens no session.
-- On Windows the tests' apps share the places that the system gives their identifier: the log, the device store and the session in the Credential Manager. A test starts from none of the three.
+- On Windows the tests' apps share the places that the system gives their identifier: the log, the device store, and the session's tokens and the device tokens in the Credential Manager. A test starts from none of them.
 - While the tests run in an elevated terminal, the webview of each other app whose program is named `client.exe` that starts opens a port for debugging on the loopback address.
 - WebView2's driver lets a script that it runs itself run a text as code, whatever the page's content policy says, so the test of that policy makes its tries in a timer of the page's.
 - macOS has no driver, as ADR-0021 says.

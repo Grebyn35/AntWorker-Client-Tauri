@@ -7,8 +7,9 @@ use test_support::Reply;
 
 use crate::support::{
     CURRENT, REFRESH, REFRESH_WAIT, SIGN_IN, answer, authorization_of_a_users_request, current_for,
-    expiring_in, joined, plain, refreshes, seconds, send_aside, session_read_from_the_store,
-    session_with, sign_in, signed_in_with, started, started_with_a_session, timed, wait_for,
+    expiring_in, joined, plain, refreshes, renewed, seconds, send_aside,
+    session_read_from_the_store, session_with, sign_in, signed_in_with, started,
+    started_with_a_session, timed, wait_for,
 };
 
 /// The confirmation of the account's address, whose answer of 200 is the session.
@@ -81,6 +82,23 @@ fn shell_053_another_answer_that_gives_a_session_leaves_the_time_left_as_it_was(
 
     started.device.wait_until_shell_waits_for(seconds(6));
     assert_eq!(started.device.waits_begun(seconds(12)), 0);
+}
+
+#[test]
+fn shell_053_a_read_of_the_current_session_without_a_date_leaves_the_time_left_as_it_was() {
+    let started = started();
+    started.api.reply(REFRESH, renewed("A2", "R2"));
+    signed_in_with(&started, timed(201, "A1", "R1", 16));
+    started.device.wait_until_shell_waits_for(seconds(12));
+
+    started.api.reply(CURRENT, current_for(8).without("Date"));
+    started.send(plain(CURRENT)).expect("the session is read");
+
+    // The shell still refreshes the tokens once three quarters of the 16 seconds have passed.
+    started.device.pass_the_wait_of(seconds(12));
+    wait_for("the shell refreshes the tokens", || {
+        (refreshes(&started).len() == 1).then_some(())
+    });
 }
 
 #[test]

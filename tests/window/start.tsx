@@ -1,8 +1,11 @@
 // What the window tests of the start share: the capabilities, the sessions and the frames
 // `stream.opened` and `terms.accepted` that the stand-in for the shell gives, a stand-in that
-// answers the start's reads of the capabilities and of the session, and the start drawn on it, with
-// what it draws once it has read them.
+// answers the start's reads of the capabilities and of the session, the start drawn on it, with
+// what it draws once it has read them, and the panel that says the server can't be reached, with
+// its `Try again`.
 
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import type { Capabilities, Frame, Session } from '../../src/contract';
 import { Start, useCapabilities, useSession } from '../../src/startup';
@@ -147,6 +150,15 @@ export function startedOnPrepared(prepare: (shell: StandInShell) => void, replie
   const shell = shellTakingLines();
   prepare(shell);
   return startedOn(shell, replies, []);
+}
+
+/** Waits until the page shows the panel that says the server can't be reached, and gives its heading. */
+export const panelShown = () => screen.findByRole('heading', { name: "Can't reach the server" });
+
+/** Presses `Try again` of that panel, once the page shows it ({@link panelShown}). */
+export async function tryAgainOnThePanel(): Promise<void> {
+  await panelShown();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 }
 
 /**

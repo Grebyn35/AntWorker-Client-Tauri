@@ -8,16 +8,20 @@ use test_support::{Reply, StandInApi};
 /// The window's page as the repository holds it, whose own spinner the build leaves as it is.
 const PAGE: &str = include_str!("../../../../index.html");
 
-/// What a script reads of a spinner: where it is, how large, and each property that draws it, with
-/// the background that it stands on. While the system's setting reduces motion, as on CI's Windows,
+/// What a script reads of a spinner: where its middle is, how large it is, which a turn of it
+/// doesn't change, and each property that draws it, its border by each side's, with the background
+/// that it stands on. While the system's setting reduces motion, as on CI's Windows,
 /// the spinner stands still, by whichever of its properties of motion, which it then leaves out.
 const LOOK: &str = "const look = (spinner, on) => {
   const { x, y, width, height } = spinner.getBoundingClientRect();
+  const middle = [x + width / 2, y + height / 2].map(Math.round);
   const style = getComputedStyle(spinner);
   const moves = ['animationName', 'animationDuration', 'animationTimingFunction', 'animationIterationCount'];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const drawn = ['display', 'border', 'borderRadius', 'color', 'opacity', ...(still ? [] : moves)];
-  return [x, y, width, height, getComputedStyle(on).backgroundColor, ...drawn.map((name) => style[name])];
+  const sides = ['Top', 'Right', 'Bottom', 'Left'].flatMap((side) =>
+    ['Width', 'Style', 'Color'].map((part) => 'border' + side + part));
+  const drawn = ['display', ...sides, 'borderRadius', 'color', 'opacity', ...(still ? [] : moves)];
+  return [middle, spinner.offsetWidth, spinner.offsetHeight, getComputedStyle(on).backgroundColor, ...drawn.map((name) => style[name])];
 };";
 
 #[test]
@@ -48,6 +52,8 @@ fn startup_034_the_pages_own_spinner_is_the_start_up_screens_in_place_and_look_i
         ));
 
         assert_eq!(own, loaded, "{theme}");
-        assert_eq!(own[2], json!(20), "{own}");
+        assert_eq!(own[1], json!(20), "{own}");
+        // The width of the first side, so that the border is read and not an empty text.
+        assert_eq!(own[5], json!("2px"), "{own}");
     }
 }

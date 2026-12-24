@@ -10,16 +10,21 @@ import { holderOf } from './page';
 
 /**
  * Types seven characters into the input of six code boxes that `boxes` gives, and fails unless the
- * input holds the first six, each of which a box shows, and no box shows the seventh.
+ * input holds the first six, and the boxes show them in their order.
  */
 export async function expectSixBoxes(boxes: () => HTMLInputElement): Promise<void> {
   await userEvent.type(boxes(), '1234567');
 
   expect(boxes().value).toBe('123456');
-  for (const typed of ['1', '2', '3', '4', '5', '6']) {
-    expect(screen.getByText(typed)).toBeDefined();
-  }
-  expect(screen.queryByText('7')).toBeNull();
+  expect(codeBoxesOf(boxes()).map((box) => box.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+}
+
+/**
+ * The code boxes whose code `input` takes, in their order, each with the character that it shows, or
+ * no text. A box has no role, so a test finds it by the class that the component gives it (TEST-06).
+ */
+export function codeBoxesOf(input: HTMLInputElement): Element[] {
+  return Array.from(boxesOf(input).querySelectorAll('.input-otp__slot'));
 }
 
 /**

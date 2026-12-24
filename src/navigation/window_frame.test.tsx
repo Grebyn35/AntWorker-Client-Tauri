@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, pressByKey } from '../../tests/window/page';
 import { expectFolded, expectIcon } from '../../tests/window/sidebar';
 import {
   ALL_WORKSPACES,
@@ -149,10 +149,7 @@ test('navigation_004_a_press_of_an_entry_opens_its_page_and_focus_stays_on_the_e
   expect(entry('Members').getAttribute('aria-current')).toBeNull();
   expect(document.activeElement).toBe(entry('Files'));
 
-  entry('Files').focus();
-  await userEvent.tab();
-  expect(document.activeElement).toBe(entry('All workspaces'));
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(entry('All workspaces'));
   expect(openTitle()).toBe('All workspaces');
   expect(document.activeElement).toBe(entry('All workspaces'));
   await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
@@ -353,18 +350,11 @@ test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_w
 });
 
 test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_way_back_shows_the_first_page_given_then', async () => {
-  windowFrameShell();
-  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
-  await toAccount();
-  redraw(windowFrameOfWorkspace('side', 'Side Project'));
+  const redraw = await accountSidebarDrawn();
+  const side = { workspaceKey: 'side', workspaceName: 'Side Project' };
+  redraw(side);
 
-  redraw(
-    windowFrameOf({
-      pages: pagesWith({ workspace: [FILES, MEMBERS] }),
-      workspaceKey: 'side',
-      workspaceName: 'Side Project',
-    }),
-  );
+  redraw({ ...side, pages: { workspace: [FILES, MEMBERS] } });
   await userEvent.click(screen.getByRole('button', { name: 'Back to Side Project' }));
 
   expect(openTitle()).toBe('Files');
@@ -419,12 +409,9 @@ test('navigation_009_where_the_window_s_frame_is_given_no_workspace_s_name_or_an
 });
 
 test('navigation_009_while_the_account_sidebar_holds_no_page_the_column_is_empty', async () => {
-  windowFrameShell();
-  const noPage = <h1>No workspace</h1>;
-  const { redraw } = draw(windowFrameOf({ pages: pagesWith(), noPage }));
-  await toAccount();
+  const redraw = await accountSidebarDrawn();
 
-  redraw(windowFrameOf({ pages: pagesWith({ account: [] }), noPage }));
+  redraw({ pages: { account: [] }, noPage: <h1>No workspace</h1> });
 
   expect(screen.getByRole('complementary', { name: 'Account sidebar' })).toBeDefined();
   expect(screen.getByRole('main').textContent).toBe('');

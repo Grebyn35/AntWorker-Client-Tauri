@@ -4,6 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { expectFolded } from '../../tests/window/sidebar';
 import { read } from '../../tests/window/start';
 import { changeSystemTheme, systemThemeListeners } from '../../tests/window/system';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
@@ -13,16 +14,13 @@ afterEach(removeStandInShell);
 
 /**
  * Draws the window's frame of the window's code as the window's composition file started it, of the
- * workspace Acme and the account of Olivia Owner, and gives whether its sidebar is folded and the
- * theme that the choice of its account menu shows.
+ * workspace Acme and the account of Olivia Owner.
  */
-async function windowFrameStarts(): Promise<{ folded: boolean; theme: string | null }> {
+async function drawWindowFrame(): Promise<void> {
   const { WindowFrame } = await import('./window_frame');
   // The window's code that the composition file started holds what the shell answered, so the
   // window's frame is that code's, and its workspace's control none of another copy of `components`.
   draw(createElement(WindowFrame, { ...windowFrameProps(), workspace: () => null }));
-  const folded = screen.queryByRole('button', { name: 'Expand sidebar' }) !== null;
-  return { folded, theme: chosenIn(await menuTheme()) };
 }
 
 /** Each line `chosen.unanswered` that the window gave the log on `shell`. */
@@ -95,7 +93,9 @@ test(
       await startTheWindow();
 
       await screen.findByRole('heading', { name: 'Sign in' });
-      expect(await windowFrameStarts()).toEqual({ folded, theme });
+      await drawWindowFrame();
+      expectFolded(folded);
+      expect(chosenIn(await menuTheme())).toBe(theme);
       await startListens(shell);
       undrawAndRemoveStandInShell();
     }

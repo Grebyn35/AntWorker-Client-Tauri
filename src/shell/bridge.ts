@@ -39,7 +39,7 @@ export function updateStatus(): Promise<ReadyUpdate | null> {
 
 /**
  * Asks the shell to install the update that is ready, and to open the app again. The promise
- * settles only where that fails: it rejects, and the app runs on as it was.
+ * settles only where one of the two fails: it rejects, and the app runs on (SHELL-014).
  */
 export function restartToUpdate(): Promise<void> {
   return invoke<void>('plugin:shell|restart_to_update');
@@ -47,7 +47,7 @@ export function restartToUpdate(): Promise<void> {
 
 /**
  * Asks the shell to open the app again as it is, and to install nothing (SHELL-106). The promise
- * settles only where that fails: it rejects, and the app runs on as it was.
+ * settles only where that fails: it rejects, and the app runs on.
  */
 export function restart(): Promise<void> {
   return invoke<void>('plugin:shell|restart');

@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { deferred, expectAccessible, expectWorking, pressByKey, toastOf } from '../../tests/window/page';
+import {
+  deferred,
+  expectAccessible,
+  expectRightUnder,
+  expectWorking,
+  pressByKey,
+  toastOf,
+} from '../../tests/window/page';
 import {
   FAULT_TEXT,
   fault,
@@ -35,14 +42,16 @@ function drawn(screens: ReactNode, ready: { version: string } | null = null) {
   return { shell, root };
 }
 
-/** Fails unless the panel `Something went wrong` shows, whose heading and line a screen reader hears as an alert, over `Restart`, and gives that button. */
+/** Fails unless the panel `Something went wrong` shows, whose heading and line a screen reader hears as an alert, right over `Restart`, and gives that button. */
 function expectWentWrong(): HTMLElement {
   const alert = screen.getByRole('alert');
   expect(within(alert).getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong');
   expect(
     within(alert).getByText('Restart the app. If it keeps happening, install the latest version.'),
   ).toBeDefined();
-  return screen.getByRole('button', { name: 'Restart' });
+  const restart = screen.getByRole('button', { name: 'Restart' });
+  expectRightUnder(restart, alert);
+  return restart;
 }
 
 /** A screen that throws as a press has it drawn again, and one whose press throws in its handler. */
@@ -110,7 +119,8 @@ test('shell_010_an_error_that_a_screen_throws_as_it_is_drawn_is_one_line_with_no
       line: {
         level: 'error',
         event: 'window.error',
-        values: { name: 'ScreenFault', at: expect.stringMatching(/:\d+:\d+$/) },
+        // The page of a window test gives the place that reports the error.
+        values: { name: 'ScreenFault', at: expect.stringMatching(/^\w+\.tsx:[1-9]\d*:[1-9]\d*$/) },
       },
     },
   ]);

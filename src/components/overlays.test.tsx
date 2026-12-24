@@ -1,9 +1,17 @@
-import { screen, waitFor } from '@testing-library/dom';
+import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, personWithClock, pointerWithClock } from '../../tests/window/page';
+import {
+  expectAccessible,
+  focusComesBackTo,
+  moveClock,
+  personWithClock,
+  pointerWithClock,
+  pressByKey,
+  tooltip,
+} from '../../tests/window/page';
 import {
   Button,
   buttonVariants,
@@ -34,7 +42,7 @@ function planPopover() {
   );
 }
 
-/** A menu of a member's actions, which a button opens. */
+/** A menu of a member's actions, which the button `Member actions` opens. */
 function memberMenu() {
   return (
     <Dropdown>
@@ -53,6 +61,9 @@ function memberMenu() {
     </Dropdown>
   );
 }
+
+/** The button that opens the menu of {@link memberMenu}. */
+const memberActions = () => screen.getByRole('button', { name: 'Member actions' });
 
 /** A dialog that invites someone, which a button opens, and which holds `inside`. */
 function inviteDialog(inside: ReactNode = planPopover()) {
@@ -90,24 +101,19 @@ test('components_013_esc_closes_an_open_popover_and_focus_returns_to_its_control
 
   await userEvent.keyboard('{Escape}');
 
-  expect(screen.queryByRole('dialog')).toBeNull();
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Plan details' })),
-  );
+  await focusComesBackTo(() => screen.getByRole('button', { name: 'Plan details' }));
   await expectAccessible(root);
 });
 
 test('components_013_esc_closes_an_open_menu_and_focus_returns_to_its_control', async () => {
   draw(memberMenu());
-  await userEvent.click(screen.getByRole('button', { name: 'Member actions' }));
+  await userEvent.click(memberActions());
   await expectAccessible(screen.getByRole('menu'));
 
   await userEvent.keyboard('{Escape}');
 
   expect(screen.queryByRole('menu')).toBeNull();
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Member actions' })),
-  );
+  await focusComesBackTo(memberActions);
 });
 
 test('components_013_esc_closes_the_topmost_of_a_popover_in_a_dialog_then_the_dialog', async () => {
@@ -159,10 +165,14 @@ function expectOnRow(role: 'menuitem' | 'option', name: string): void {
   expect(document.activeElement).toBe(screen.getByRole(role, { name }));
 }
 
-test('components_015_down_and_up_move_through_a_menus_rows', async () => {
+/** Draws the menu of a member's actions, and opens it by the keys. */
+async function openMenuByKey(): Promise<void> {
   draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(memberActions());
+}
+
+test('components_015_down_and_up_move_through_a_menus_rows', async () => {
+  await openMenuByKey();
   expectOnRow('menuitem', 'Edit role');
 
   await userEvent.keyboard('{ArrowDown}');
@@ -173,9 +183,7 @@ test('components_015_down_and_up_move_through_a_menus_rows', async () => {
 });
 
 test('components_015_a_typed_letter_moves_to_the_next_row_of_a_menu_that_starts_with_it', async () => {
-  draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await openMenuByKey();
   expectOnRow('menuitem', 'Edit role');
 
   await userEvent.keyboard('r');
@@ -186,9 +194,7 @@ test('components_015_a_typed_letter_moves_to_the_next_row_of_a_menu_that_starts_
 });
 
 test('components_015_a_typed_letter_with_no_row_after_the_one_with_focus_moves_to_the_first_that_starts_with_it', async () => {
-  draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await openMenuByKey();
   await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
   expectOnRow('menuitem', 'Remove from workspace');
 
@@ -197,21 +203,22 @@ test('components_015_a_typed_letter_with_no_row_after_the_one_with_focus_moves_t
   expectOnRow('menuitem', 'Edit role');
 });
 
+/** Types `letters` in the open menu or the list, one after another, on a clock that stands still meanwhile. */
+async function typeInTime(letters: string): Promise<void> {
+  await personWithClock().keyboard(letters);
+}
+
 test('components_015_letters_typed_one_after_another_move_to_the_row_whose_words_start_with_them_all', async () => {
-  draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await openMenuByKey();
   expectOnRow('menuitem', 'Edit role');
 
-  await userEvent.keyboard('rem');
+  await typeInTime('rem');
 
   expectOnRow('menuitem', 'Remove from workspace');
 });
 
 test('components_015_a_letter_with_which_the_letters_typed_start_no_row_moves_nothing_and_the_next_starts_anew', async () => {
-  draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await openMenuByKey();
 
   await userEvent.keyboard('rx');
   expectOnRow('menuitem', 'Resend invite');
@@ -221,33 +228,29 @@ test('components_015_a_letter_with_which_the_letters_typed_start_no_row_moves_no
 });
 
 /**
- * Opens `page`'s menu or list by the keys, then types `first`, moves the clock by `wait`
- * milliseconds, and types `second`, as a person does, with the clock in the test's hands.
+ * Has `open` open the menu or the list, then types `first`, moves the clock by `wait` milliseconds,
+ * and types `second`, as a person does, with the clock in the test's hands, and gives the real
+ * clock back.
  */
-async function typeApart(page: ReactNode, opens: boolean, first: string, wait: number, second: string) {
+async function typeApart(open: () => Promise<void>, first: string, wait: number, second: string) {
+  await open();
   const user = personWithClock();
-  draw(page);
-  await user.tab();
-  if (opens) {
-    await user.keyboard('{Enter}');
-  }
   await user.keyboard(first);
   moveClock(wait);
   await user.keyboard(second);
+  vi.useRealTimers();
 }
 
 test('components_015_a_letter_typed_within_a_second_of_the_last_adds_to_the_search_and_one_typed_a_second_after_starts_anew', async () => {
-  await typeApart(memberMenu(), true, 'r', 999, 'e');
+  await typeApart(openMenuByKey, 'r', 999, 'e');
   expectOnRow('menuitem', 'Resend invite');
 
-  await typeApart(memberMenu(), true, 'r', 1000, 'e');
+  await typeApart(openMenuByKey, 'r', 1000, 'e');
   expectOnRow('menuitem', 'Edit role');
 });
 
 test('components_015_a_typed_letter_that_no_row_of_a_menu_starts_with_moves_nothing', async () => {
-  draw(memberMenu());
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await openMenuByKey();
 
   await userEvent.keyboard('v');
 
@@ -267,6 +270,12 @@ function workspaceList() {
   );
 }
 
+/** Draws the list of workspaces, and gives it focus by Tab. */
+async function tabToList(): Promise<void> {
+  draw(workspaceList());
+  await userEvent.tab();
+}
+
 test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
   const { root } = draw(workspaceList());
   await userEvent.tab();
@@ -281,8 +290,7 @@ test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
 });
 
 test('components_016_a_typed_letter_moves_to_the_next_choice_that_starts_with_it', async () => {
-  draw(workspaceList());
-  await userEvent.tab();
+  await tabToList();
   expectOnRow('option', 'Northwind');
 
   await userEvent.keyboard('n');
@@ -291,8 +299,7 @@ test('components_016_a_typed_letter_moves_to_the_next_choice_that_starts_with_it
 });
 
 test('components_016_a_typed_letter_with_no_choice_after_the_one_with_focus_moves_to_the_first_that_starts_with_it', async () => {
-  draw(workspaceList());
-  await userEvent.tab();
+  await tabToList();
   await userEvent.keyboard('n');
   expectOnRow('option', 'Nordic');
 
@@ -302,18 +309,16 @@ test('components_016_a_typed_letter_with_no_choice_after_the_one_with_focus_move
 });
 
 test('components_016_letters_typed_one_after_another_move_to_the_choice_whose_words_start_with_them_all', async () => {
-  draw(workspaceList());
-  await userEvent.tab();
+  await tabToList();
   expectOnRow('option', 'Northwind');
 
-  await userEvent.keyboard('nort');
+  await typeInTime('nort');
 
   expectOnRow('option', 'Northwind');
 });
 
 test('components_016_a_letter_with_which_the_letters_typed_start_no_choice_moves_nothing_and_the_next_starts_anew', async () => {
-  draw(workspaceList());
-  await userEvent.tab();
+  await tabToList();
 
   await userEvent.keyboard('nx');
   expectOnRow('option', 'Nordic');
@@ -323,16 +328,15 @@ test('components_016_a_letter_with_which_the_letters_typed_start_no_choice_moves
 });
 
 test('components_016_a_letter_typed_within_a_second_of_the_last_adds_to_the_search_and_one_typed_a_second_after_starts_anew', async () => {
-  await typeApart(workspaceList(), false, 'n', 999, 'g');
+  await typeApart(tabToList, 'n', 999, 'g');
   expectOnRow('option', 'Nordic');
 
-  await typeApart(workspaceList(), false, 'n', 1000, 'g');
+  await typeApart(tabToList, 'n', 1000, 'g');
   expectOnRow('option', 'Globex');
 });
 
 test('components_016_a_typed_letter_that_no_choice_starts_with_moves_nothing', async () => {
-  draw(workspaceList());
-  await userEvent.tab();
+  await tabToList();
 
   await userEvent.keyboard('b');
 
@@ -357,10 +361,10 @@ test('components_017_a_tooltip_shows_1_5_seconds_after_the_pointer_comes_over_it
 
   await user.hover(screen.getByRole('button', { name: 'Copy link' }));
   moveClock(1499);
-  expect(screen.queryByRole('tooltip')).toBeNull();
+  expect(tooltip()).toBeNull();
 
   moveClock(1);
-  expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
+  expect(tooltip()).toBe('Copy link');
 });
 
 test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus', async () => {
@@ -368,7 +372,7 @@ test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus
 
   await userEvent.tab();
 
-  expect(screen.getByRole('tooltip').textContent).toBe('Copy link');
+  expect(tooltip()).toBe('Copy link');
   await expectAccessible(root);
 });
 

@@ -9,7 +9,6 @@ import {
   settled,
   undrawAndRemoveStandInShell,
 } from '../../tests/window/draw';
-import { deferred } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
@@ -27,8 +26,7 @@ afterEach(removeStandInShell);
 
 test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_its_bytes_draw_an_image', async () => {
   const shell = shellTakingLines();
-  const answer = deferred<ArrayBuffer>();
-  shell.answer('picture', () => answer.promise);
+  const answers = answersHeld(shell);
   drawHeld(
     <>
       <Shows name="first" path={AVATAR_PATH} />
@@ -39,7 +37,7 @@ test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
   expect([shownBy('first'), shownBy('second')]).toEqual(['none', 'none']);
-  answer.resolve(pictureBytes('Olivia'));
+  answers.get(AVATAR_PATH)?.resolve(pictureBytes('Olivia'));
   const first = await pictureOf('first');
 
   expect(shownBy('second')).toBe(first);

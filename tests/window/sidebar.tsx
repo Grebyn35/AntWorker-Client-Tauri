@@ -1,19 +1,49 @@
 // What the window tests of the components' sidebar share, among themselves and with those of the
-// window's frame that draws it: the sidebar of a workspace, and how a test reads whether the
-// sidebar is folded, and which icon a part of it holds.
+// window's frame that draws it: the sidebar of a workspace, what the sidebar's stylesheet hides, and
+// how a test reads whether the sidebar is folded, and which icon a part of it holds.
 
+import { readFileSync } from 'node:fs';
 import { within } from '@testing-library/dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect } from 'vitest';
 import { Icons, Popover, Sidebar } from '../../src/components';
 
 /**
- * Fails unless the collapse button in `scope`, the page's body where none is given, says that the
- * sidebar is folded, where `folded`, or unfolded.
+ * What `sidebar.css` hides, as a webview does with the stylesheet, which the page of a window test
+ * doesn't apply (TEST-03): each element of the page that a rule of it which sets
+ * `visibility: hidden` matches, such as the words of the rail.
+ */
+export function hiddenByTheStylesheet(): HTMLElement[] {
+  // The window tests run from the repository's root, as `just test` starts them.
+  const css = readFileSync('src/components/sidebar.css', 'utf8');
+  const rules = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+  const hiding = rules.matchAll(/([^{}]+)\{[^{}]*visibility:\s*hidden[^{}]*\}/g);
+  const selectors = Array.from(hiding, ([, selector]) => selector?.trim());
+  return Array.from(document.querySelectorAll<HTMLElement>(selectors.join(', ')));
+}
+
+/**
+ * Fails unless the sidebar in `scope`, the page's body where none is given, is folded, where
+ * `folded`, or unfolded: its collapse button says so, and its stylesheet hides the words of each
+ * item of its sections, or of none ({@link hiddenByTheStylesheet}).
  */
 export function expectFolded(folded: boolean, scope: HTMLElement = document.body): void {
   const button = within(scope).getByRole('button', { name: folded ? 'Expand sidebar' : 'Collapse sidebar' });
   expect(button.getAttribute('aria-expanded')).toBe(folded ? 'false' : 'true');
+  const items = within(scope)
+    .getAllByRole('navigation')
+    .flatMap((section) => [
+      ...within(section).queryAllByRole('link'),
+      ...within(section).queryAllByRole('button'),
+    ]);
+  expect(items.length).toBeGreaterThan(0);
+  const hidden = hiddenByTheStylesheet();
+  for (const item of items) {
+    const words = item.textContent;
+    expect(words).not.toBe('');
+    const hiddenWords = hidden.filter((part) => item.contains(part)).map((part) => part.textContent);
+    expect(hiddenWords.join(''), `the words that the rail hides of ${words}`).toBe(folded ? words : '');
+  }
 }
 
 /**

@@ -1,5 +1,4 @@
 import { screen, waitFor } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
@@ -10,9 +9,11 @@ import {
   OWES_THE_PROOF,
   opened,
   owingTheProof,
+  panelShown,
   read,
   signedIn,
   started,
+  tryAgainOnThePanel,
   USER,
 } from '../../tests/window/start';
 
@@ -239,11 +240,11 @@ test('startup_022_a_message_while_the_start_reads_has_the_window_read_the_capabi
 
 test('startup_022_a_message_after_the_start_failed_has_the_window_read_the_capabilities_again_once_it_holds_them', async () => {
   const { shell } = started([{ kind: 'no_answer' }, read(), read(emailOff)], signedIn);
-  await screen.findByRole('heading', { name: "Can't reach the server" });
+  await panelShown();
 
   await featureOffAndSettled(shell);
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(1);
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await tryAgainOnThePanel();
 
   await screen.findByText('Email is off');
   expect(shell.requestsOf('GET /v1/capabilities')).toHaveLength(3);

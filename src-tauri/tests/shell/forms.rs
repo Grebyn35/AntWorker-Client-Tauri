@@ -8,9 +8,9 @@ use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, USER, WORKSPACE,
-    answer, change_role, empty_page, member, members, page, provider_sign_in, refresh, register,
-    sent_refused, session, sign_in, signed_in, started, started_keeping,
+    CHANGE_ROLE, DEVICE_NAME, MEMBERS, PROVIDER, REFRESH, REGISTER, SIGN_IN, Started, USER,
+    WORKSPACE, answer, change_role, empty_page, member, members, page, provider_sign_in, refresh,
+    register, sent_refused, session, sign_in, signed_in, started, started_keeping,
 };
 
 const AUDIT: &str = "GET /v1/workspaces/{workspace_id}/audit-entries";
@@ -330,6 +330,24 @@ fn shell_023_a_retry_after_that_is_no_number_of_seconds_is_undocumented() {
     assert_eq!(answers, vec![Err(json!({ "kind": "undocumented" })); 4]);
 }
 
+/// Has the stand-in answer a request with `member` as its body, in the place of a member, and
+/// another with a page whose one item it is, and gives how each ended.
+fn as_a_body_and_in_a_page(started: &Started, member: &Value) -> [Result<Value, Value>; 2] {
+    let page = json!({ "items": [member], "next_cursor": null });
+    [
+        (CHANGE_ROLE, member, change_role("admin")),
+        (MEMBERS, &page, members()),
+    ]
+    .map(|(operation, body, request)| {
+        let body = body.to_string().into_bytes();
+        started.api.reply(
+            operation,
+            Reply::undocumented(200, "application/json", body),
+        );
+        started.send(request)
+    })
+}
+
 #[test]
 fn shell_023_a_body_that_is_a_list_where_the_copy_gives_an_object_is_undocumented() {
     let started = started();
@@ -341,20 +359,12 @@ fn shell_023_a_body_that_is_a_list_where_the_copy_gives_an_object_is_undocumente
         "admin",
         USER
     ]);
-    started.api.reply(
-        CHANGE_ROLE,
-        Reply::undocumented(200, "application/json", listed.to_string().into_bytes()),
-    );
-    let whole = started.send(change_role("admin"));
-    let page = json!({ "items": [listed], "next_cursor": null });
-    started.api.reply(
-        MEMBERS,
-        Reply::undocumented(200, "application/json", page.to_string().into_bytes()),
-    );
-    let inside = started.send(members());
+    let answers = as_a_body_and_in_a_page(&started, &listed);
 
-    assert_eq!(whole, Err(json!({ "kind": "undocumented" })));
-    assert_eq!(inside, Err(json!({ "kind": "undocumented" })));
+    assert_eq!(
+        answers,
+        [(); 2].map(|()| Err(json!({ "kind": "undocumented" })))
+    );
 }
 
 #[test]
@@ -362,20 +372,12 @@ fn shell_023_a_value_of_an_enum_given_as_an_object_that_names_it_is_undocumented
     let started = started();
     let mut named = member();
     named["role"] = json!({ "admin": null });
-    started.api.reply(
-        CHANGE_ROLE,
-        Reply::undocumented(200, "application/json", named.to_string().into_bytes()),
-    );
-    let whole = started.send(change_role("admin"));
-    let page = json!({ "items": [named], "next_cursor": null });
-    started.api.reply(
-        MEMBERS,
-        Reply::undocumented(200, "application/json", page.to_string().into_bytes()),
-    );
-    let inside = started.send(members());
+    let answers = as_a_body_and_in_a_page(&started, &named);
 
-    assert_eq!(whole, Err(json!({ "kind": "undocumented" })));
-    assert_eq!(inside, Err(json!({ "kind": "undocumented" })));
+    assert_eq!(
+        answers,
+        [(); 2].map(|()| Err(json!({ "kind": "undocumented" })))
+    );
 }
 
 #[test]

@@ -2,7 +2,7 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectWaiting, expectWorking } from '../../tests/window/page';
+import { expectAccessible, expectWaiting, expectWorking, pressByKey } from '../../tests/window/page';
 import { Button } from './index';
 
 test('components_001_a_click_presses_a_button_once', async () => {
@@ -18,10 +18,8 @@ test('components_001_a_click_presses_a_button_once', async () => {
 test('components_001_enter_and_space_each_press_a_button_that_has_focus_once', async () => {
   const pressed = vi.fn();
   draw(<Button onPress={pressed}>Save changes</Button>);
-  await userEvent.tab();
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save changes' }));
 
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(screen.getByRole('button', { name: 'Save changes' }));
   expect(pressed).toHaveBeenCalledTimes(1);
 
   await userEvent.keyboard(' ');
@@ -122,10 +120,8 @@ test('components_032_a_working_button_that_tab_gives_focus_to_takes_no_enter_and
       Signing in
     </Button>,
   );
-  await userEvent.tab();
-  expect(document.activeElement).toBe(expectWorkingNamed('Signing in'));
 
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(expectWorkingNamed('Signing in'));
   await userEvent.keyboard(' ');
 
   expect(document.activeElement).toBe(expectWorkingNamed('Signing in'));
@@ -174,8 +170,7 @@ test('components_040_a_button_that_waits_takes_focus_by_tab_and_no_enter_and_no_
   );
   const button = screen.getByRole('button', { name: 'Sign in' });
 
-  await userEvent.tab();
-  await userEvent.keyboard('{Enter}');
+  await pressByKey(button);
   await userEvent.keyboard(' ');
 
   expect(document.activeElement).toBe(button);

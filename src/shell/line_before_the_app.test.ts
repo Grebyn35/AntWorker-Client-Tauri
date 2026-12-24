@@ -18,8 +18,10 @@ import {
   owingTheProof,
   owingTheSetup,
   owingTheTerms,
+  panelShown,
   read,
   signedIn,
+  tryAgainOnThePanel,
   withTerms,
 } from '../../tests/window/start';
 import { expectLineUnder, holdingRestarts, restartLink } from '../../tests/window/update';
@@ -87,7 +89,7 @@ test('shell_015_the_line_shows_under_can_t_reach_the_server_at_the_start', IMPOR
 
   await startTheWindow();
 
-  await expectLineUnder(await screen.findByRole('heading', { name: "Can't reach the server" }));
+  await expectLineUnder(await panelShown());
 });
 
 test('shell_015_the_line_shows_under_sign_in', IMPORT_BOUND, async () => {
@@ -166,7 +168,7 @@ test(
 
     await startTheWindow();
 
-    await expectLineUnder(await screen.findByRole('heading', { name: "Can't reach the server" }));
+    await expectLineUnder(await panelShown());
   },
 );
 
@@ -211,10 +213,10 @@ test(
     const shell = updateReady(shellOfTheWindow(read(), signedIn));
     shell.replies('GET /v1/users/me', { kind: 'no_answer' }, { kind: 'waits' });
     await startTheWindow();
-    await screen.findByRole('heading', { name: "Can't reach the server" });
+    await panelShown();
     await userEvent.click(await restartLink());
 
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await tryAgainOnThePanel();
     await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
 
     const sidebar = await screen.findByRole('complementary');

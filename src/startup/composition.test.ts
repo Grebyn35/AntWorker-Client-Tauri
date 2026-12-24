@@ -22,6 +22,7 @@ import {
   owingTheTerms,
   read,
   signedIn,
+  tryAgainOnThePanel,
   withTerms,
 } from '../../tests/window/start';
 import { IMPORT_BOUND, shellOfTheWindow, startListens, startTheWindow } from '../../tests/window/window';
@@ -119,8 +120,7 @@ test(
       shell.replies(failed, { kind: 'no_answer' }, { kind: 'waits' });
 
       await startTheWindow();
-      await screen.findByRole('heading', { name: "Can't reach the server" });
-      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await tryAgainOnThePanel();
 
       expect(await screen.findByRole('status', { name: 'Starting' })).toBeDefined();
       expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(failed === 'GET /v1/users/me' ? 2 : 1);

@@ -4,8 +4,9 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    DEVICE_NAME, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, provider_sign_in, register,
-    sent_refused, sign_in, sign_in_body, started, started_keeping, store_failures,
+    DEVICE_NAME, DIRECTORY_NOT_REMOVED, PROVIDER, REGISTER, SIGN_IN, Start, provider_sign_in,
+    quiet, register, sent_refused, sign_in, sign_in_body, start, started, started_keeping,
+    store_failures,
 };
 
 /// The window's request of each operation that carries the device's fields.
@@ -90,6 +91,21 @@ fn shell_033_a_store_in_another_form_gets_a_new_id_and_a_line() {
         assert_eq!(line["what"], "read", "{held}");
         assert_eq!(line["kind"], "Unreadable", "{held}");
     }
+}
+
+#[test]
+fn shell_033_a_store_that_cant_be_read_keeps_the_id_that_the_shell_makes_while_the_app_runs() {
+    let started = start(Start {
+        device_store_taken: true,
+        ..quiet()
+    });
+
+    let first = sign_in_body(&started);
+    let second = sign_in_body(&started);
+
+    assert!(is_uuid_v4(&first["device_id"]), "{first}");
+    assert_eq!(second["device_id"], first["device_id"]);
+    assert_eq!(store_failures(&started)[0]["what"], "read");
 }
 
 #[test]

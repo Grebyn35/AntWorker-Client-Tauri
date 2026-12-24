@@ -30,9 +30,9 @@ const POINTER: &str = "/plugins/shell/api";
 /// - reqwest, with which the sender sends, gives a request the user name and the password of its
 ///   address as a header of its own, and the address is in the built app, which holds no
 ///   credential (SEC-14).
-/// - The sender adds the query of a request to the query of the address (`url` in
-///   `src-tauri/src/shell/sender/address.rs`), so that a query of the address would go with every
-///   request, and a fragment names a part of a page, which an API's address has no use for.
+/// - The sender puts the query of a request in the place of the address's (`url` in
+///   `src-tauri/src/shell/sender/address.rs`), so that a query of the address would go with none,
+///   and a fragment names a part of a page, which an API's address has no use for.
 ///
 /// # Errors
 ///

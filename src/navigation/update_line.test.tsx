@@ -12,7 +12,12 @@ import {
 } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { expectIcon } from '../../tests/window/sidebar';
-import { holdingRestarts, restartLink, restartThatFails } from '../../tests/window/update';
+import {
+  holdingRestarts,
+  restartLink,
+  restartThatFails,
+  screenBeforeTheApp,
+} from '../../tests/window/update';
 import {
   accountMenuOf,
   heardOf,
@@ -20,12 +25,10 @@ import {
   startWindowFrameTest,
   toAccount,
   windowFrameOf,
-  windowFrameProps,
   windowFrameShell,
 } from '../../tests/window/window_frame';
-import { HeldUpdate, Panel, Toasts } from '../shell';
+import { Toasts } from '../shell';
 import { showChosen } from './chosen';
-import { WindowFrame } from './window_frame';
 
 beforeEach(startWindowFrameTest);
 afterEach(undrawAndRemoveStandInShell);
@@ -248,19 +251,8 @@ test('navigation_012_space_on_the_rail_s_button_asks_for_the_restart', async () 
  * window's frame in its place, inside the same update.
  */
 function drawBeforeTheApp(): () => void {
-  const { redraw } = draw(
-    <HeldUpdate>
-      <Panel>
-        <h1>Can't reach the server</h1>
-      </Panel>
-    </HeldUpdate>,
-  );
-  return () =>
-    redraw(
-      <HeldUpdate>
-        <WindowFrame {...windowFrameProps()} />
-      </HeldUpdate>,
-    );
+  const { redraw } = draw(screenBeforeTheApp());
+  return () => redraw(windowFrame());
 }
 
 test('navigation_012_a_restart_that_the_line_before_the_app_asked_for_shows_restarting_in_the_window_s_frame_with_no_button', async () => {

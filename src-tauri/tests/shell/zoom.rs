@@ -136,7 +136,7 @@ fn answer_around_the_main_threads(
     let (_ended, (answered, asked)) = started.end_after(move |window| {
         let asking = window.clone();
         let asked = thread::spawn(move || command_in(&asking, name, input));
-        // These need nothing of the main thread, so each answers while it is held, after the
+        // These wait for nothing of the main thread's, so each answers while it is held, after the
         // command's own turn at the device store.
         for theme in ["dark", "light"] {
             let choice = json!({ "choice": { "theme": theme } });

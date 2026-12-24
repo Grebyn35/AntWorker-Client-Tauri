@@ -35,6 +35,8 @@ import {
 } from '../../tests/window/proof';
 import {
   CODE,
+  expectCodeRefused,
+  expectWrongCode,
   fieldErrors,
   fieldErrorsOfAnotherCode,
   PASSWORD,
@@ -87,14 +89,9 @@ test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_t
   await codeAsked([refusal(403, 'auth.wrong_second_factor'), fieldErrors('/code')]);
 
   for (let tried = 0; tried < 2; tried += 1) {
-    await typeAndPress(codeBoxes(), CODE, continueButton);
-    await waitFor(() => expect(codeBoxes().value).toBe(''));
-    expect(within(dialog()).getByRole('alert').textContent).toBe(WRONG_CODE);
-    expectRightUnder(within(dialog()).getByRole('alert'), codeBoxes());
-    expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
+    await expectWrongCode(codeBoxes, WRONG_CODE, continueButton);
     expect(passwordOf().value).toBe(PASSWORD);
     expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
-    await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   }
   await expectAccessible(dialog());
 });
@@ -118,10 +115,8 @@ test('sign_in_027_a_wrong_code_where_no_field_of_a_code_showed_shows_the_boxes_m
 
   await proveWith();
 
-  expect((await within(dialog()).findByRole('alert')).textContent).toBe(WRONG_CODE);
+  await expectCodeRefused(codeBoxes, WRONG_CODE);
   expect(within(dialog()).getByText(APP_LINE)).toBeDefined();
-  expect(codeBoxes().getAttribute('aria-invalid')).toBe('true');
-  await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
 });
 
 test('sign_in_027_field_errors_of_the_password_and_of_the_code_mark_both_and_focus_goes_to_the_password', async () => {

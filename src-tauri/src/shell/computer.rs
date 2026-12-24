@@ -49,7 +49,7 @@ impl Default for Computer {
 impl Computer {
     /// The computer's pretty name, which `machine_info.rs` reads of [`Computer::machine_info`],
     /// where that file names one, and otherwise the text of [`Computer::host_name`]. `None` where
-    /// neither file is there.
+    /// the first names none, or isn't there, and the second isn't there.
     ///
     /// # Errors
     ///
@@ -68,7 +68,8 @@ impl Computer {
     ///
     /// # Errors
     ///
-    /// Fails, with the kind of the failure, where the first of them that is set holds no Unicode.
+    /// Fails, with the kind of the failure, where one of them holds no Unicode, and none before it
+    /// holds a value.
     pub fn region_setting(&self) -> Result<Option<String>, FailureKind> {
         for variable in ["LC_ALL", "LC_TIME", "LANG"] {
             match std::env::var(variable) {

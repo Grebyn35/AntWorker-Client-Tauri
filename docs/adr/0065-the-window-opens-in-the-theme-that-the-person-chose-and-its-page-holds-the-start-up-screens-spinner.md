@@ -27,7 +27,7 @@ The other designs:
 ## Consequences
 
 - A product changes the window's background with the token `canvas`, which stays in the form `oklch(L C H)`.
-- The shell reads the device store on the main thread, once, before the window opens. A shell test gives the store to the start.
+- The shell reads the device store once, before the window opens, and the main thread waits for the read. A shell test gives the store to the start.
 - On Windows, WebView2 draws a dark grey of its own for about 0.1 seconds before the page's first frame in the dark theme, and nothing that the shell gives it changed that. Before a system has drawn a window at all, what shows in its place is the system's.
 
 ## Status

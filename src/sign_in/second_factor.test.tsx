@@ -27,6 +27,7 @@ import {
   expectWrongCode,
   fieldErrors,
   fieldErrorsOfAnotherCode,
+  labeledInput,
   NOTHING_CHANGED,
   passwordField,
   RECOVERY,
@@ -51,13 +52,7 @@ const RECOVERY_LINE =
 const codeBoxes = () => codeBoxesNamed(APP_LINE);
 
 /** The field of a recovery code. */
-function recoveryField(): HTMLInputElement {
-  const input = screen.getByRole('textbox', { name: 'Recovery code' });
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error('the recovery code is typed in an input');
-  }
-  return input;
-}
+const recoveryField = () => labeledInput('Recovery code');
 
 test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and_focus_starts_on_the_boxes', async () => {
   const { root } = await twoStepShown(userEvent);

@@ -1,16 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { screen, waitFor } from '@testing-library/dom';
 import { afterEach, expect, test } from 'vitest';
-import { draw, undraw } from '../../tests/window/draw';
+import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { expectAccessible } from '../../tests/window/page';
-import { removeStandInShell } from '../../tests/window/shell';
 import { IMPORT_BOUND, shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { Starting } from './start_screen';
 
-afterEach(() => {
-  undraw();
-  removeStandInShell();
-});
+afterEach(undrawAndRemoveStandInShell);
 
 /** The page that the window loads, as the repository holds it, with none of its scripts run. */
 function thePage(): Document {
@@ -50,6 +47,28 @@ test('startup_034_the_page_gets_its_theme_and_its_stylesheet_before_the_window_s
   for (const later of ['defer', 'async', 'type']) {
     expect(theme?.hasAttribute(later)).toBe(false);
   }
+});
+
+/** The text of the stylesheet at `path`, with that of each file of the repository that it imports in the import's place. */
+function stylesheet(path: string): string {
+  return readFileSync(path, 'utf8').replace(/^@import "(\.[^"]+)";$/gm, (_all, file: string) =>
+    stylesheet(join(dirname(path), file)),
+  );
+}
+
+test('startup_034_the_stylesheet_that_the_page_links_draws_its_spinner_with_no_other', () => {
+  const page = thePage();
+  const linked = page.querySelector('link')?.getAttribute('href') ?? '';
+  const start = startOf(page);
+
+  const rules = stylesheet(`.${linked}`);
+
+  const classes = [start, ...start.children].flatMap((each) => [...each.classList]);
+  expect(classes).toHaveLength(4);
+  for (const each of classes) {
+    expect(rules).toMatch(new RegExp(`\\.${each}\\b[^{}]*\\{`));
+  }
+  expect(rules).toMatch(/--canvas:/);
 });
 
 test(

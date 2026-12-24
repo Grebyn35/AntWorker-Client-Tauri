@@ -55,12 +55,10 @@ test('workspaces_012_a_frame_workspace_transferred_that_names_the_open_workspace
 });
 
 test('workspaces_012_the_area_holds_the_picture_that_a_read_again_answers_or_none_where_it_answers_none', async () => {
-  const shell = await acmeOpen(
+  const shell = await acmeReadAgain(
     workspaceRead(ACME, { picture_url: WORKSPACE_PICTURE_PATH }),
     workspaceRead(ACME),
   );
-
-  await act(() => shell.frame(workspaceUpdated(ACME.id)));
   expect(await screen.findByText(`picture: ${WORKSPACE_PICTURE_PATH}`)).toBeDefined();
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
 

@@ -26,7 +26,7 @@ pub use app::{
 pub use command::command_in;
 pub use device::{
     DEVICE_FILE, DEVICE_NAME, PRINT_PANIC, SECRET, SecretCall, TestDevice, assert_cleared_line,
-    assert_uncleared_line, copy_a_secret, nanos_at, seconds,
+    assert_uncleared_line, command_while_the_log_waits, copy_a_secret, nanos_at, seconds,
 };
 pub use device_store::{
     chosen, started_keeping, store_failures, store_made_a_directory, store_write_failures,
@@ -54,7 +54,7 @@ pub use session::{
 };
 pub use stream::{
     FIRST, OPEN, SECOND, ended, opened, opened_again_after_a_second, opened_and_ended,
-    opened_stream, opens, signed_in_with_opens, signed_out_and_in_during_an_open,
-    started_with_opens, told_of_the_consent, with_a_stream,
+    opened_stream, opens, signed_in_streaming, signed_in_with_opens,
+    signed_out_and_in_during_an_open, started_with_opens, told_of_the_consent, with_a_stream,
 };
 pub use system::printed_by;

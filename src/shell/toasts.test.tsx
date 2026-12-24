@@ -156,8 +156,9 @@ test('shell_065_an_action_that_is_done_shows_a_toast_that_leaves_by_itself_after
   await expectAccessible(screen.getByRole('region'));
   moveClock(3_999);
   expect(screen.queryByText(DONE)).not.toBeNull();
+  // At 4 seconds it begins to leave, which HeroUI's queue gives 300 milliseconds.
   moveClock(1);
-  moveClock(1_000);
+  moveClock(301);
   expect(screen.queryByText(DONE)).toBeNull();
 });
 

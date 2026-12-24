@@ -88,7 +88,6 @@ test('workspaces_015_a_failure_of_any_kind_of_that_read_is_held', async () => {
   for (const failure of FAILURES) {
     const shell = await acmeWent();
 
-    // Each of the failures is a reply that `answerWaiting` takes: none is `waits`.
     await act(async () => shell.answerWaiting(LIST, failure));
 
     expect(await screen.findByText('failed')).toBeDefined();
@@ -149,6 +148,10 @@ test('workspaces_015_where_the_switcher_opens_another_while_the_read_is_under_wa
 
   expect(screen.getByText('open: Side Project')).toBeDefined();
   expect(screen.queryByText('open: acme labs')).toBeNull();
+  expect(kept(shell)).toEqual([
+    { choice: { workspace_id: ACME.id } },
+    { choice: { workspace_id: SIDE_PROJECT.id } },
+  ]);
 });
 
 test('workspaces_015_where_the_switcher_opens_another_while_the_read_is_under_way_its_failure_holds_nothing', async () => {

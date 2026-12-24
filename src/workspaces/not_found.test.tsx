@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { answeredOf, GONE } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/window_frame_reads';
-import { acmeReadAgainUnderWay, BY_ID, LIST, MEMBERS, members } from '../../tests/window/workspace_again';
+import { acmeReadAgainUnderWay, BY_ID, LIST, MEMBERS } from '../../tests/window/workspace_again';
 import {
+  askAbout,
   expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent,
   expectAnAnswerWhereTheReadUnderWayAsItAsksFindsThatAcmeWent,
   expectAnAnswerWithNothingReadWhereAcmeWentOnceAnotherOpened,
@@ -68,18 +69,22 @@ test('workspaces_020_an_ask_while_the_first_read_of_the_persons_workspaces_is_un
 test('workspaces_020_an_ask_while_a_read_is_under_way_waits_for_the_read_that_begins_after_it', async () => {
   const shell = await acmeReadAgainUnderWay(GONE);
   shell.replies(LIST, workspacesRead(SIDE_PROJECT));
-  shell.replies(MEMBERS, GONE);
 
-  const ending = members();
+  const { end, ending } = askAbout(shell, GONE);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
   await act(async () => shell.answerWaiting(BY_ID, workspaceRead(ACME)));
 
-  expect(await act(() => ending)).toEqual(ANSWERED);
+  await act(() => ending);
+  expect(end.ended).toEqual(ANSWERED);
   expect(shell.requestsOf(BY_ID)).toHaveLength(2);
 });
 
 test('workspaces_018_an_ask_of_not_found_about_the_workspace_that_went_while_the_persons_workspaces_are_read_waits_for_that_read', async () => {
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(GONE);
+});
+
+test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_of_not_found_names_whatever_the_case_of_the_ids_letters', async () => {
+  await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(GONE, ACME.id.toUpperCase());
 });
 
 test('workspaces_018_an_ask_of_not_found_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {

@@ -21,7 +21,8 @@ pub use shell::{
 /// # Panics
 ///
 /// Panics where the app can't be built from what the build holds, such as a setting of the
-/// updater that doesn't parse.
+/// updater that doesn't parse, and where `shell` can't start, such as where the system opens no
+/// window, which Tauri panics on as the app runs.
 #[expect(
     clippy::panic,
     reason = "an app that can't be built from what its build holds has nothing to run, and says why as it ends"
@@ -49,7 +50,8 @@ pub fn context<R: Runtime>() -> Context<R> {
 ///
 /// # Errors
 ///
-/// Fails where Tauri can't build the app from `context`, or an area can't start.
+/// Fails where Tauri can't build the app from `context`, or the plugin of an area can't start. The
+/// areas themselves start once the app runs.
 pub fn build<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,

@@ -11,10 +11,12 @@ import {
   OWES_THE_PROOF,
   OWES_THE_SECOND_FACTOR,
   owingTheProofAndTheSetup,
+  panelShown,
   read,
   signedIn,
   started,
   startedOnPrepared,
+  tryAgainOnThePanel,
   USER,
 } from '../../tests/window/start';
 
@@ -32,12 +34,6 @@ async function expectUnreachable(root: HTMLElement): Promise<void> {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
   expect(screen.queryByRole('status', { name: 'Starting' })).toBeNull();
   await expectAccessible(root);
-}
-
-/** Presses Try again once the page shows the panel that says the server can't be reached. */
-async function tryAgainOnThePanel(): Promise<void> {
-  await screen.findByRole('heading', { name: "Can't reach the server" });
-  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 }
 
 /**
@@ -99,7 +95,7 @@ test('startup_001_the_start_asks_for_no_session_where_the_read_of_the_capabiliti
 
   // The panel shows once the read has ended, which is where the start asks for the session after a
   // read that succeeds.
-  await screen.findByRole('heading', { name: "Can't reach the server" });
+  await panelShown();
 
   expect(shell.inputsOf('session')).toHaveLength(0);
 });
@@ -315,8 +311,6 @@ test('startup_023_once_the_start_is_undrawn_it_stops_listening_for_each_message_
 test('startup_023_a_start_undrawn_before_its_listens_settle_stops_listening_for_each_message_once_they_settle', async () => {
   const { shell } = startedOnPrepared((stand) => stand.holdListens(), [read()]);
 
-  // The start is undrawn while the stand-in holds the answers of its listens, which settle once it
-  // gives them.
   undraw();
   shell.releaseListens();
 

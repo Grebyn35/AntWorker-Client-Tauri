@@ -45,7 +45,10 @@ pub fn run(root: &Path, command: &[String]) -> Result<(), String> {
     let own = env::temp_dir().join(format!("client-session-{}", process::id()));
     let ended = in_session(root, &own, command);
     let removed = fs::remove_dir_all(&own).map_err(|error| format!("{}: {error}", own.display()));
-    ended.and(removed)
+    match (ended, removed) {
+        (Err(ended), Err(removed)) => Err(format!("{ended}\n{removed}")),
+        (ended, removed) => ended.and(removed),
+    }
 }
 
 /// Runs `command` in a session whose files are in the directory `own`, which it makes.

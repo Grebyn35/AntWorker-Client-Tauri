@@ -10,7 +10,7 @@ import type { Root } from 'react-dom/client';
 /**
  * The bound of a test that imports the window's composition file within the test, which so reads
  * the window's whole code, where a file's own imports are read before its tests start: such an
- * import took more than vitest's 5 seconds on CI's macOS on Intel's chips.
+ * import can outlast vitest's own 5 seconds of a test on a slow machine.
  */
 export const IMPORT_BOUND = { timeout: 30_000 };
 

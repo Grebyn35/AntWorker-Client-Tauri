@@ -1,20 +1,21 @@
-// The theme that the window shows: the one that the person chose on this device, or the system's
-// light or dark, which the webview gives the page as the media query `prefers-color-scheme`
-// (NAVIGATION-002). It is the one code outside `src/components/` that reads which theme is on
-// (UI-01).
+// The theme that the window's page shows: the one that the person chose on this device, or the
+// system's light or dark, which the media query `prefers-color-scheme` says once the shell has given
+// the window it (NAVIGATION-002, SHELL-108). Of the window's areas, `navigation` alone reads which
+// theme is on (UI-01).
 
 import type { Theme } from '../shell';
 
-/** The media query whose match says that the system's setting is dark. */
+/** The media query whose match says that the theme of the window itself is dark, which the webview gives the page. */
 const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
-/** What stops the window from following the system's setting, while it follows it. */
+/** What stops the page from following the window's theme, while it follows it. */
 let following: (() => void) | null = null;
 
 /**
  * Shows `theme` on `page`, by the attribute `data-theme` of its root, which gives the page the
  * tokens of the light or the dark theme (UI-01): `light` and `dark` as they are, and `system` as
- * the system's setting is, which the page follows as it changes, until `showTheme` shows another.
+ * the window's theme is, which is the system's setting once the shell has given the window it, and
+ * which the page follows as it changes, until `showTheme` shows another.
  */
 export function showTheme(page: Window, theme: Theme): void {
   following?.();

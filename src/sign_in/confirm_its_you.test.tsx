@@ -12,6 +12,7 @@ import {
   expectRightUnder,
   expectWaiting,
   expectWorking,
+  focusComesBackTo,
   tabTo,
   tooltip,
 } from '../../tests/window/page';
@@ -198,15 +199,12 @@ test('sign_in_024_enter_sends_the_password_with_the_code_or_the_recovery_code_as
 });
 
 test('sign_in_024_while_continue_is_under_way_it_works_the_fields_wait_the_link_and_cancel_are_disabled_and_esc_closes_nothing', async () => {
-  // Each field of a code, the link that shows it where the boxes show first, and the link beside it.
-  for (const [field, typed, shownBy, link] of [
-    [codeBoxes, CODE, null, 'Use a recovery code'],
-    [recoveryField, RECOVERY, 'Use a recovery code', 'Use the authenticator app'],
+  // What shows each field of a code, the field, what is typed in it, and the link beside it.
+  for (const [shown, field, typed, link] of [
+    [codeAsked, codeBoxes, CODE, 'Use a recovery code'],
+    [recoveryAsked, recoveryField, RECOVERY, 'Use the authenticator app'],
   ] as const) {
-    const { shell } = await codeAsked([{ kind: 'waits' }]);
-    if (shownBy !== null) {
-      await userEvent.click(within(dialog()).getByRole('link', { name: shownBy }));
-    }
+    const { shell } = await shown([{ kind: 'waits' }]);
 
     await userEvent.type(field(), `${typed}{Enter}`);
     await expectNoPressTaken(userEvent.setup(), continueButton(), () => shell.requestsOf(PROVE).length, 2);
@@ -264,7 +262,7 @@ test('sign_in_025_focus_goes_back_to_what_held_it_when_the_dialog_opened', async
   await proveWith();
 
   await waitFor(() => expect(outcome.ended).toBe(true));
-  await waitFor(() => expect(document.activeElement).toBe(control));
+  await focusComesBackTo(() => control);
 });
 
 /**
@@ -349,7 +347,7 @@ test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answ
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(shell.requestsOf(PROVE)).toEqual([]);
   expect(shell.requestsOf(OTHERS)).toHaveLength(2);
-  await waitFor(() => expect(document.activeElement).toBe(control));
+  await focusComesBackTo(() => control);
 });
 
 test('sign_in_030_a_press_outside_the_dialog_closes_nothing', async () => {
@@ -373,7 +371,7 @@ test('sign_in_030_esc_closes_the_dialog_and_focus_goes_back_to_what_held_it', as
   await waitFor(() => expect(outcome.ended).toBe(true));
   expect(outcome.failure).toEqual(answeredOf(PROOF));
   expect(screen.queryByRole('dialog')).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(control));
+  await focusComesBackTo(() => control);
 });
 
 test('sign_in_030_focus_goes_back_to_what_held_it_as_the_dialog_opened_also_where_the_one_before_still_fades_out', async () => {

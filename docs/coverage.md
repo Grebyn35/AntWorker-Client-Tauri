@@ -54,7 +54,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | What a deployment offers: its features, its providers and its terms of service | ADR-0010, [What a screen offers](architecture.md#what-a-screen-offers) |
 | Who may send an operation, by its `x-access` and its `x-permission` | [What a screen offers](architecture.md#what-a-screen-offers), UI-04 |
 | What the account owes before the app's pages | [What a screen offers](architecture.md#what-a-screen-offers), UI-06 |
-| The session's tokens, their refresh, and the device's clock | ARCH-08, SHELL-027 to SHELL-032 and SHELL-053 of [the `shell` spec](spec/shell.md#the-sessions-tokens), SHELL-044 and SHELL-045 of [its answers of `startup`](spec/shell.md#the-answers-of-startup), STARTUP-005 to STARTUP-008, STARTUP-011 and STARTUP-012 of [the `startup` spec](spec/startup.md#the-session-in-the-shell), STARTUP-009 and STARTUP-024 of [its start](spec/startup.md#the-start), and the person's sign-out, SIGN_IN-022 of [the `sign_in` spec](spec/sign_in.md#verify-your-email) |
+| The session's tokens, their refresh, and the device's clock | ARCH-08, SHELL-027 to SHELL-032 and SHELL-053 of [the `shell` spec](spec/shell.md#the-sessions-tokens), SHELL-044 and SHELL-045 of [its answers of `startup`](spec/shell.md#the-answers-of-startup), STARTUP-005 to STARTUP-008, STARTUP-011 and STARTUP-012 of [the `startup` spec](spec/startup.md#the-session-in-the-shell), STARTUP-009 and STARTUP-024 of [its start](spec/startup.md#the-start), and the person's sign-out, SIGN_IN-022 and SIGN_IN-056 of [the `sign_in` spec](spec/sign_in.md#behaviors) |
 | A refusal: its status, its code and its problem | ARCH-05, ARCH-06, UI-03, UI-05 |
 | The general refusals | UI-06 |
 | A request that fails on its way, with `Idempotency-Key` and `Retry-After` | SHELL-036 to SHELL-038 of [the `shell` spec](spec/shell.md#a-request-that-fails-on-its-way) |
@@ -123,7 +123,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | `plugin/logging.mdx` | ADR-0019, CODE-15, CODE-21 |
 | `plugin/opener.mdx` | SEC-07, and [On the device](plan.md#on-the-device): Pages elsewhere, and Files for a saved file shown in its folder. For what is built, SHELL-072 of [the `shell` spec](spec/shell.md#pages-elsewhere), whose Design says what the system's opener is and what a run showed of each system |
 | `plugin/os-info.mdx` | SHELL-034 of [the `shell` spec](spec/shell.md#the-device), whose Design says what each system gives as the device's name |
-| `plugin/process.mdx` | SHELL-014: the restart that installs an update |
+| `plugin/process.mdx` | SHELL-014: the restart that installs an update. SHELL-106: the opening of the app again |
 | `plugin/single-instance.mdx` | [On the device](plan.md#on-the-device): One instance |
 | `plugin/store.mdx` | SHELL-033 and SHELL-073 of [the `shell` spec](spec/shell.md#behaviors), the device store. OPS-07 |
 | `plugin/stronghold.mdx` | SHELL-027 of [the `shell` spec](spec/shell.md#the-sessions-tokens) and SHELL-039 of [its device tokens](spec/shell.md#the-device-tokens): the system's own store, which the spec's Design names for each system. SEC-01 |

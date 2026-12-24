@@ -10,6 +10,7 @@
 //! addresses that records each address that the shell gave it, which the test can make fail.
 
 mod clipboard;
+mod left;
 mod pages;
 mod prints;
 mod secrets;
@@ -32,6 +33,8 @@ use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
 pub use clipboard::{SECRET, assert_cleared_line, assert_uncleared_line, copy_a_secret};
+use left::Left;
+pub use left::command_while_the_log_waits;
 use prints::HeldPrint;
 pub use secrets::SecretCall;
 
@@ -124,8 +127,8 @@ struct State {
     print_panics: bool,
     /// The write to the standard output that a test holds, or `None` where it holds none.
     held_print: Option<HeldPrint>,
-    /// How many secrets the clipboard was cleared of at each opening of the app again.
-    cleared_at_restarts: Vec<usize>,
+    /// What the device held as the shell opened the app again, each time that this didn't panic.
+    restarts: Vec<Left>,
     /// Whether the next opening of the app again panics.
     restart_panics: bool,
     /// The setting of how dates and numbers are written, as the system would name it.
@@ -157,8 +160,8 @@ struct State {
     emptied: Vec<String>,
     /// How many clearings of the clipboard the shell asked for.
     clearings: usize,
-    /// How many secrets a clearing had emptied the clipboard of as the shell began each install.
-    cleared_at_installs: Vec<usize>,
+    /// What the device held as the shell began each install.
+    left_at_installs: Vec<Left>,
     /// Whether an emptying of the clipboard fails: a clearing's, and a copy's whose mark couldn't
     /// be read.
     clears_fail: bool,
@@ -241,7 +244,7 @@ impl TestDevice {
     /// `copy_secret`, one whose emptying failed, and of `clear_secret`, one that found something
     /// copied since. Two holds leave more: a panic of the second push of `wait` leaves in `waits` a
     /// wait whose end the panic dropped, which [`Self::live_waits`] takes out, and one of the
-    /// second push of `install` leaves in `cleared_at_installs` the count of an install that
+    /// second push of `install` leaves in `left_at_installs` what an install left that
     /// `installs` lacks, which the tests read apart from it.
     #[expect(
         clippy::disallowed_methods,
@@ -271,16 +274,6 @@ impl TestDevice {
     /// The version and the package of each update that the shell gave to install.
     pub fn installs(&self) -> Vec<(String, Vec<u8>)> {
         self.state().installs.clone()
-    }
-
-    /// How many times the shell asked for the app to be opened again.
-    pub fn restarts(&self) -> usize {
-        self.state().cleared_at_restarts.len()
-    }
-
-    /// Makes the next opening of the app again panic, on the thread that asks for it.
-    pub fn panic_next_restart(&self) {
-        self.state().restart_panics = true;
     }
 
     /// Makes the setting of how dates and numbers are written `setting`, or none, which it is
@@ -359,9 +352,9 @@ impl Device for TestDevice {
     }
 
     fn install(&self, update: &Update, package: &[u8]) -> Result<(), FailureKind> {
+        let left = self.left();
         let mut state = self.state();
-        let cleared = state.cleared.len();
-        state.cleared_at_installs.push(cleared);
+        state.left_at_installs.push(left);
         state
             .installs
             .push((update.version.clone(), package.to_vec()));
@@ -377,9 +370,8 @@ impl Device for TestDevice {
         // line, whose write to the standard output takes the lock.
         let panics = std::mem::take(&mut self.state().restart_panics);
         assert!(!panics, "the stand-in device panicked in a restart");
-        let mut state = self.state();
-        let cleared = state.cleared.len();
-        state.cleared_at_restarts.push(cleared);
+        let left = self.left();
+        self.state().restarts.push(left);
     }
 
     fn region_setting(&self) -> Result<Option<String>, FailureKind> {

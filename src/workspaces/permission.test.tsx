@@ -98,13 +98,13 @@ test('workspaces_014_an_ask_while_the_first_read_of_the_persons_workspaces_is_un
 
 test('workspaces_014_an_ask_while_a_read_is_under_way_waits_for_the_read_that_begins_after_it', async () => {
   const shell = await acmeReadAgainUnderWay(workspaceRead(ACME));
-  shell.replies(MEMBERS, DENIED);
 
-  const ending = members();
+  const { end, ending } = askAbout(shell, DENIED);
   await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
   await act(async () => shell.answerWaiting(BY_ID, WITHOUT));
 
-  expect(await act(() => ending)).toEqual(REFUSED);
+  await act(() => ending);
+  expect(end.ended).toEqual(REFUSED);
   expect(shell.requestsOf(BY_ID)).toHaveLength(2);
 });
 
@@ -151,6 +151,10 @@ test('workspaces_018_where_the_read_of_the_persons_workspaces_after_it_fails_the
 
 test('workspaces_018_an_ask_about_the_workspace_that_went_while_the_persons_workspaces_are_read_waits_for_that_read', async () => {
   await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(DENIED);
+});
+
+test('workspaces_018_the_workspace_that_went_is_the_one_that_an_ask_names_whatever_the_case_of_the_ids_letters', async () => {
+  await expectAnAskAboutTheWorkspaceThatWentToWaitForTheRead(DENIED, ACME.id.toUpperCase());
 });
 
 test('workspaces_018_an_ask_about_another_workspace_while_the_persons_workspaces_are_read_after_one_went_comes_back_at_once', async () => {

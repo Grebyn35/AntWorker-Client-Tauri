@@ -93,7 +93,8 @@ impl Gate {
 
 struct State {
     offer: Offer,
-    /// The path of each request that was answered, in the order in which they came.
+    /// The path of each request that the place read, in the order in which they came, each from
+    /// before its answer.
     asked: Vec<String>,
     closed: bool,
     /// Why each connection that came couldn't be taken.
@@ -214,7 +215,7 @@ impl UpdatePlace {
         );
     }
 
-    /// How many requests the place answered, whatever they asked for.
+    /// How many requests came to the place, whatever they asked for, each counted before its answer.
     #[must_use]
     pub fn asked_at_all(&self) -> usize {
         locked(&self.state).asked.len()

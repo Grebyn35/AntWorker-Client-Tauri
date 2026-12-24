@@ -1,7 +1,7 @@
 //! The system's clipboard, which the `copy` command puts a text that the window gives on
 //! (SHELL-058), and the `copy_secret` command a secret, which the shell empties 60 seconds later,
-//! at the app's end, or before an update's install, where nothing else was copied since
-//! (SHELL-071, ADR-0043).
+//! at the app's end, before an update's install, or before the app is opened again, where nothing
+//! else was copied since (SHELL-071, ADR-0043).
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
