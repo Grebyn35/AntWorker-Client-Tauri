@@ -139,9 +139,7 @@ test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_ta
   fail();
 
   const failed = await waitFor(() => toastOf("Couldn't install the update"));
-  expect(
-    within(failed).getByText('The app is still on version 1.4.2. Press Restart to try again.'),
-  ).toBeDefined();
+  expect(within(failed).getByText('The app is still on version 1.4.2. Try the update again.')).toBeDefined();
   await waitFor(() => expectWaiting(link, false));
   expect(screen.getByText('A new version is ready.')).toBeDefined();
   expect(heardUnder().textContent).toBe('Version 1.5.0 is ready');

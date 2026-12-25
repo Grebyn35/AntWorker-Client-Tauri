@@ -41,8 +41,7 @@ export const say = words({
     restartToUpdate: 'Restart to update',
     versionReady: (version: string) => `Version ${version} is ready`,
     couldntInstall: "Couldn't install the update",
-    stillOnVersion: (version: string) =>
-      `The app is still on version ${version}. Press Restart to try again.`,
+    stillOnVersion: (version: string) => `The app is still on version ${version}. Try the update again.`,
     wentWrong: 'Something went wrong',
     restartTheApp: 'Restart the app. If it keeps happening, install the latest version.',
     restart: 'Restart',

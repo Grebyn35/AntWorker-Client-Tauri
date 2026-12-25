@@ -44,9 +44,7 @@ test('shell_076_a_restart_that_failed_shows_a_toast_of_the_version_that_runs_onc
   await act(() => installUpdate());
 
   const failed = toastOf(FAILED);
-  expect(
-    within(failed).getByText('The app is still on version 1.4.2. Press Restart to try again.'),
-  ).toBeDefined();
+  expect(within(failed).getByText('The app is still on version 1.4.2. Try the update again.')).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Close' })).toBeDefined();
   expect(shell.sent.map((sent) => sent.command)).toEqual(['restart_to_update', 'version']);
   await expectAccessible(screen.getByRole('region'));

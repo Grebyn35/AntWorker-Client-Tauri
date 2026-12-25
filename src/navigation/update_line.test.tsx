@@ -291,9 +291,7 @@ test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_wh
   fail();
 
   const failed = await waitFor(() => toastOf("Couldn't install the update"));
-  expect(
-    within(failed).getByText('The app is still on version 1.4.2. Press Restart to try again.'),
-  ).toBeDefined();
+  expect(within(failed).getByText('The app is still on version 1.4.2. Try the update again.')).toBeDefined();
   expect(await restartButton()).toBeDefined();
   expect(screen.getByText('Update ready')).toBeDefined();
   expect(screen.queryByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeNull();
