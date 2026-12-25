@@ -102,4 +102,4 @@ Most areas have none: the shell sends every operation as it is. An area that doe
 
 ## Taking an area away
 
-An area is taken out by hand: its directories in `src/`, `src-tauri/src/` and the tests, its spec with the link in the spec README, its row in the plan, or its operations moved to `contract/unused.json` with the reason, and its lines in `src/main.ts` and `src-tauri/src/lib.rs`. `just checks` then names what still speaks of it.
+An area is taken out by hand: its directories in `src/`, `src-tauri/src/` and the tests, its spec with the link in the spec README, its row in the plan, or its operations moved to `contract/unused.json` with the reason, and its lines in `src/main.ts` and `src-tauri/src/lib.rs`. A search for the area's name then finds what still speaks of it, such as an app test that opens its page, and `just ci` shows whether the rest holds (ADR-0010).

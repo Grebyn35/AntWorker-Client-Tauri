@@ -74,6 +74,55 @@ fn code_13_the_index_file_of_components_may_offer_what_no_file_takes() {
 }
 
 #[test]
+fn code_13_an_export_of_two_names_in_one_declaration_fails() {
+    let failure = "src/members/a.ts:1: an `export` of more than one name, of which the check reads the first: each has a declaration of its own (CODE-13)";
+    for (text, fails) in [
+        ("export const one = 1, two = 2;", true),
+        ("export const one = 1, two: number = 2;", true),
+        ("export let one, two;", true),
+        ("export let one, two, three;", true),
+        ("export const one = [1, two = 2];", false),
+        ("export const one = (1, two = 2);", false),
+        ("export const one = { a, two: 2 };", false),
+        ("export const one: Map<string, number> = f();", false),
+        ("export const one = 1;\nf(1), two = 2;", false),
+    ] {
+        let tree = Tree::empty();
+        tree.write("src/members/a.ts", &format!("{text}\n"))
+            .write("src/members/b.ts", "import { one } from './a';\n");
+        let expected: &[&str] = if fails { &[failure] } else { &[] };
+        assert_failures(&check(tree.root()), expected);
+    }
+}
+
+#[test]
+fn code_13_the_icons_that_take_the_place_of_heroui_s_may_be_what_no_file_takes() {
+    let tree = Tree::empty();
+    tree.write(
+        "src/components/heroui-icons.tsx",
+        "export function CloseIcon() {}\n",
+    );
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn code_13_a_name_that_a_file_of_the_window_tests_support_exports_for_none_fails() {
+    let tree = Tree::empty();
+    tree.write("tests/window/a.ts", "export const alone = 1;\n");
+    assert_failures(
+        &check(tree.root()),
+        &["tests/window/a.ts:1: exports `alone`, which no other file takes (CODE-13)"],
+    );
+}
+
+#[test]
+fn code_13_a_file_of_the_window_that_is_no_text_fails() {
+    let tree = Tree::empty();
+    tree.write_bytes("src/members/a.ts", &[0xff, 0xfe]);
+    assert_eq!(check(tree.root()).len(), 1);
+}
+
+#[test]
 fn code_13_an_export_of_a_form_that_the_check_doesnt_read_fails() {
     let tree = Tree::empty();
     tree.write(

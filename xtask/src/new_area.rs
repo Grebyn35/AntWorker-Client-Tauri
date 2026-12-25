@@ -299,16 +299,22 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
 /// # Errors
 ///
 /// Fails, and changes no file, where [`new_area`] does, where the area's directory in the window or
-/// in the shell, or its spec, is there, and where the plan, the spec README or [`COMPOSITION`] can't
+/// in the shell, its spec, or a file of the window of its name, such as `src/main.ts`, is there, and where the plan, the spec README or [`COMPOSITION`] can't
 /// be read, or [`COMPOSITION`] or the plan is in a form that [`composed`] or [`planned`] can't write into. Fails,
 /// too, where a file can't be written.
 fn started(root: &Path, arguments: &[String]) -> Result<NewArea, String> {
     let area = new_area(arguments)?;
-    for there in ["src/{area}", "src-tauri/src/{area}", "docs/spec/{area}.md"] {
+    // A file beside the directory, such as src/main.ts, is what `./main` leads to.
+    for there in [
+        "src/{area}",
+        "src/{area}.ts",
+        "src-tauri/src/{area}",
+        "docs/spec/{area}.md",
+    ] {
         let there = area.filled(there);
         if root.join(&there).exists() {
             return Err(format!(
-                "{there} is there, so the area is started already: nothing is changed."
+                "{there} is there, so the name is taken, as by an area that is started already: nothing is changed."
             ));
         }
     }

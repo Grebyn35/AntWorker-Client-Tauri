@@ -63,6 +63,16 @@ fn ops_09_an_area_starts_with_a_page_its_words_a_test_and_a_spec_named_for_it() 
 }
 
 #[test]
+fn ops_09_a_title_has_up_to_40_letters_digits_and_spaces() {
+    let longest = format!("Top 10 {}", "a".repeat(33));
+    for (title, starts) in [(longest.clone(), true), (longest + "a", false)] {
+        let tree = repository();
+
+        assert_eq!(start(&tree, &["notes", &title]).is_ok(), starts, "{title}");
+    }
+}
+
+#[test]
 fn ops_09_the_composition_file_takes_each_page_after_those_of_its_place_and_among_the_own_where_none_is_named()
  {
     let tree = repository();
@@ -233,6 +243,7 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
             "`everyWorkspace` is no place that the task takes: own, workspace, account.",
         ),
         (vec!["there", "There"], "src/there is there"),
+        (vec!["main", "Main"], "src/main.ts is there"),
         (
             vec!["of_the_shell", "There"],
             "src-tauri/src/of_the_shell is there",

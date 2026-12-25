@@ -105,9 +105,10 @@ test('shell_092_try_again_during_the_wait_after_a_change_of_the_search_reads_at_
 });
 
 test('shell_093_an_item_that_two_pages_or_one_page_hold_twice_shows_in_one_row_where_the_last_has_it', async () => {
-  await namesWithNextPage([ACME], workspacesRead(ACME, SIDE_PROJECT));
+  const joinedBefore = { ...ACME, joined_at: '2026-01-01T10:00:00Z' };
+  await namesWithNextPage([ACME, SIDE_PROJECT], workspacesRead(joinedBefore));
   await userEvent.click(button('Load more'));
-  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  expect(await namesShown(2)).toEqual(['Side Project', 'Acme']);
   undrawAndRemoveStandInShell();
 
   namesDrawn(workspacesRead(ACME, ACME, SIDE_PROJECT));

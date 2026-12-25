@@ -301,13 +301,14 @@ fn doc_14_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
 }
 
 /// A spec of `members` whose Contract section lists `listed` for `GET /v1/members`, and whose
-/// behaviors 001, 002, 003 and 005 name the operation.
+/// behaviors 001, 002, 004, 005 and 006 name the operation, of which 006 stands first.
 fn members_listing(listed: &str) -> String {
     let rows: String = [
+        (6, "Waits for `GET /v1/members`"),
         (1, "Reads `GET /v1/members`"),
         (2, "Sends `GET /v1/members` again"),
-        (3, "Reads each page of `GET /v1/members`"),
-        (4, "Reads the page of 001 again, and `GET /v1/members/{id}`"),
+        (3, "Reads the page of 001 again, and `GET /v1/members/{id}`"),
+        (4, "Reads each page of `GET /v1/members`"),
         (5, "Sends no `GET /v1/members`"),
     ]
     .map(|(number, says)| {
@@ -320,17 +321,32 @@ fn members_listing(listed: &str) -> String {
 }
 
 #[test]
+fn doc_14_a_table_of_a_contract_section_that_can_t_be_read_fails() {
+    let tree = Tree::repository();
+    tree.replace(PLAN, "`GET /v1/members`<br>", "");
+    let spec = members_listing("MEMBERS-001").replacen("|---|---|\n", "|---|\n", 1);
+    tree.write("docs/spec/members.md", &spec);
+
+    assert_failures(
+        &check(tree.root()),
+        &[
+            "docs/spec/members.md:4: a table's second line is no delimiter row of as many cells as its header",
+        ],
+    );
+}
+
+#[test]
 fn doc_14_a_row_of_a_contract_section_lists_the_behaviors_that_name_its_item_and_no_other() {
     let tree = Tree::repository();
     tree.replace(PLAN, "`GET /v1/members`<br>", "");
-    let right = "MEMBERS-001 to MEMBERS-003, MEMBERS-005";
+    let right = "MEMBERS-001, MEMBERS-002, MEMBERS-004 to MEMBERS-006";
     tree.write("docs/spec/members.md", &members_listing(right));
     assert_failures(&check(tree.root()), &[]);
 
     for wrong in [
-        "MEMBERS-001 to MEMBERS-005",
-        "MEMBERS-001, MEMBERS-002, MEMBERS-003, MEMBERS-005",
-        "MEMBERS-001 to MEMBERS-003",
+        "MEMBERS-001 to MEMBERS-006",
+        "MEMBERS-001, MEMBERS-002, MEMBERS-004, MEMBERS-005, MEMBERS-006",
+        "MEMBERS-001, MEMBERS-002",
         "",
     ] {
         tree.write("docs/spec/members.md", &members_listing(wrong));

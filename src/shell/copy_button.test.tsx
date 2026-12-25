@@ -1,7 +1,10 @@
 import { screen, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { expect, test } from 'vitest';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import { draw } from '../../tests/window/draw';
+import { deferred } from '../../tests/window/page';
 import {
   copyingButton,
   expectFailedCopy,
@@ -111,6 +114,20 @@ test('shell_068_a_screen_reader_hears_the_copy_as_a_status_also_from_a_dialog_un
   redraw(inDialog(false));
 
   expect(heard()).toEqual(['']);
+});
+
+test('shell_068_a_screen_reader_hears_nothing_of_a_copy_that_ends_once_its_button_has_gone', async () => {
+  const shell = shellTakingLines();
+  const answer = deferred<null>();
+  shell.answer('copy', () => answer.promise);
+  const { redraw } = draw(button(VALUE));
+  await userEvent.click(screen.getByRole('button', { name: 'Copy key' }));
+  redraw(<Toasts />);
+
+  await act(async () => answer.resolve(null));
+
+  expect(shell.inputsOf('copy')).toHaveLength(1);
+  expect(screen.getByRole('status').textContent).toBe('');
 });
 
 test('shell_068_a_screen_reader_hears_the_copy_of_the_button_that_copied_last_also_once_another_says_its_words_again_and_goes', async () => {

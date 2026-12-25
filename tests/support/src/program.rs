@@ -12,7 +12,8 @@ use crate::{try_for, wait_for};
 /// How long a program of the system's may take to end.
 pub const PROGRAM_BOUND: Duration = Duration::from_secs(60);
 
-/// How long an installer, or the removal of an app that one installed, may take to end.
+/// How long a program that copies or unpacks a whole app may take to end, such as an installer, the
+/// removal of an app that one installed, or the mount of a disk image.
 pub const INSTALLER_BOUND: Duration = Duration::from_secs(300);
 
 /// Runs `command`, and gives its status and what it printed, once it has ended.

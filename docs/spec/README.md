@@ -22,13 +22,13 @@ An area that holds no operation and no frame has only the third and the fourth l
 A spec has these sections, in this order:
 
 1. **Purpose.** What the area is for, which may say what the spec covers of it.
-2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that the plan's row gave the area and a behavior of the spec names, with the behaviors that name it in code font and no other (DOC-14). An operation or a frame of another area that a behavior uses is named in that behavior alone.
+2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that the plan's row gave the area and a behavior of the spec names, with the behaviors that name it in code font and no other, in the order of their numbers, three or more numbers in a row as `MEMBERS-001 to MEMBERS-003` (DOC-14). An operation or a frame of another area that a behavior uses is named in that behavior alone.
 3. **Boards.** Each board that draws something of the area, by its file in `design/export/`, with the behaviors that state what it draws of the area, or, for what no window test can see, the Design that states it, and each general board from which a gap was filled, with the behaviors that were built from it (DOC-14).
 4. **Behaviors.** One entry per behavior, each with:
    - an ID, using the area's prefix (for example `MEMBERS-005`)
    - one statement a test can prove
    - the IDs of the rules, or of the architecture decision records (ADRs), that it satisfies
-   - the test prefix, such as `members_005_`, that every test proving it starts with (DOC-09)
+   - the test prefix, such as `members_005_`, that at least one test proving it starts with (DOC-09)
 5. **Design.** How the behaviors are met, where the code alone wouldn't make it clear, which the tests named in Behaviors verify, and what a board draws of the area that no window test can see, such as where a part stands, how it scrolls or how it moves, which review checks (DOC-07). If this section and the code disagree, the code and its tests win, and this section is corrected.
 6. **Open design questions.** Questions only building will settle, each with what will settle it, such as a test or a measurement. When a question is settled, its answer moves into Design or Behaviors.
 
@@ -40,7 +40,7 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 
 ## Specs
 
-Each spec is linked from here in the change that writes it (DOC-08), and says in its Purpose what it covers.
+Each spec is linked from here in the change that writes it (DOC-08).
 
 - [components](components.md)
 - [members](members.md)

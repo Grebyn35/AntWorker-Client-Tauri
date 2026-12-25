@@ -134,11 +134,13 @@ fn sec_02_the_window_gets_no_secret_and_gives_no_field_of_the_device() {
 #[test]
 fn sec_02_an_answer_that_names_a_token_under_a_name_that_the_shell_isnt_told_of_makes_no_types() {
     let held = r##""access_token": { "type": "string" }"##;
-    assert_unread(&[(
-        held,
-        r##""access_token": { "type": "string" }, "stream_token": { "type": "string" }"##,
-        "/components/schemas/Given holds `stream_token`, named as a token, which the window would get: the shell alone holds the fields of `SECRETS` in `xtask/src/types/held.rs` (SEC-02)",
-    )]);
+    for name in ["stream_token", "tokens_of_a_link", "token_expires_at_hint"] {
+        let with_it = format!("{held}, \"{name}\": {{ \"type\": \"string\" }}");
+        let expected = format!(
+            "/components/schemas/Given holds `{name}`, named as a token, which the window would get: the shell alone holds the fields of `SECRETS` in `xtask/src/types/held.rs` (SEC-02)"
+        );
+        assert_unread(&[(held, &with_it, &expected)]);
+    }
 
     // The time of a token's end is none.
     let with_its_end = forms().replacen(

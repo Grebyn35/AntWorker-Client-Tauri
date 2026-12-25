@@ -1,6 +1,6 @@
 # Testing rules (`TEST`)
 
-A test exists to prove a behavior of an area's spec, or a rule of these standards (DOC-09). What is proven is read from the map of those IDs to the tests, and no share of the code's lines measures it (ADR-0001).
+A test exists to prove a behavior of an area's spec, or a rule of these standards (DOC-09). The map of those IDs to the tests says which behaviors have a test, and no share of the code's lines measures what is proven (ADR-0001).
 
 ## What a test proves
 
@@ -89,6 +89,6 @@ A test is laid out as arrange, act, assert, and its name says the one behavior, 
 - Check: `review`.
 
 ### TEST-07 The tests hold no copy of each other's steps
-No two blocks of the tests' code, such as the bodies of two tests, hold the same four statements in a row: a function that both call holds them. What several tests need, such as the stand-ins and the making of an answer that the copy of the contract documents, is in the support of their level ([Tests](../architecture.md#tests)). Fewer equal statements are no copy, and neither is a line that a function of the support would give.
+No two blocks of the tests' code, such as the bodies of two tests, hold the same four statements in a row: a function that both call holds them, in the file where both stand, or else in the support of their level ([Tests](../architecture.md#tests)). Fewer equal statements are no copy, and neither is a line that a function of the support would give.
 - Why: a copied setup drifts from its original, and a fix to one copy misses the others. A bound that a check holds ends the search for smaller ones, which a test reads better with than without (ADR-0069).
-- Check: `ci: check-repository`, as far as `xtask/src/check_copies.rs` says what it reads.
+- Check: `ci: check-repository`, as far as `xtask/src/check_copies.rs` says what it reads, for the statements, and `review`, for where such a function stands.

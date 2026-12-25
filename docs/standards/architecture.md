@@ -66,10 +66,10 @@ The code of an area is in the area's directory of each half, which [The code, by
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
 ### ARCH-17 A file of an area is named for what it holds
-An area's directory holds its index file, `index.ts` in the window and `mod.rs` in the shell, its words in `words.ts` (UI-03), and one file for each thing that it draws, holds or does, named for the thing: a page or another screen, as `page.tsx` or `verify_email.tsx`, what reads and holds something of the API's, as `live.ts` of the members' rows, or a duty of the shell, as `clipboard.rs`. A test's file has the name of the file, or of the part of a behavior, that it proves. The words of a name are joined by `_`, but in `src/components/`, whose files have the kit's names.
+An area's directory holds its index file, `index.ts` in the window and `mod.rs` in the shell, its words in `words.ts`, where it has any (UI-03), and one file for each thing that it draws, holds or does, named for the thing: a page or another screen, as `page.tsx` or `verify_email.tsx`, what reads and holds something of the API's, as `live.ts` of the members' rows, or a duty of the shell, as `clipboard.rs`. A test's file has the name of the file, or of the part of a behavior, that it proves. The words of a name are joined by `_`, but in `src/components/`, where they are joined by `-`, as in the kit's names.
 
-The function of a command stands in the file of its duty. It takes what Tauri gives it, calls the function that does the duty, and gives the window the answer or the failure, with the line of the log where that says one.
-- Why: whoever looks for a screen, a duty or its tests finds it by the name of a file, and a duty that a command's function doesn't hold is called from anywhere in the shell.
+The function of a command stands in the file of its duty.
+- Why: whoever looks for a screen, a duty or its tests finds it by the name of a file.
 - Check: `review`.
 
 ### ARCH-10 An area is used through its index file alone, but by the page, the build, the tasks and a test of a stylesheet

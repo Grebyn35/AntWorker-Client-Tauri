@@ -92,7 +92,8 @@ function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & {
 
 /**
  * The column that shows the page `children`, which scrolls as one. Each page is given a column of its
- * own, by the page's key, so that it opens at its top (NAVIGATION-004).
+ * own, by the page's key and the open workspace's, so that it opens at its top (NAVIGATION-004,
+ * NAVIGATION-018).
  */
 function Column({ children }: { readonly children: ReactNode }) {
   return (
@@ -290,7 +291,9 @@ export function WindowFrame({
           {action === undefined ? null : <Fragment key="action">{action}</Fragment>}
         </Sidebar.Footer>
       </Sidebar>
-      <Column key={open?.key}>{open === undefined && shown === 'workspace' ? noPage : open?.page}</Column>
+      <Column key={shown === 'workspace' ? `${workspaceKey} ${open?.key}` : `account ${open?.key}`}>
+        {open === undefined && shown === 'workspace' ? noPage : open?.page}
+      </Column>
     </div>
   );
 }

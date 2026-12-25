@@ -106,6 +106,15 @@ fn sec_03_a_header_or_a_looser_policy_in_the_installers_settings_fails() {
 }
 
 #[test]
+fn shell_012_an_updater_that_takes_no_older_version_passes() {
+    let failures = failures_with_installers(|installers| {
+        installers["plugins"] = json!({ "updater": { "allowDowngrades": false } });
+    });
+
+    assert_eq!(failures, []);
+}
+
+#[test]
 fn sec_10_a_setting_of_the_installers_that_loosens_the_updates_fails() {
     for (updater, failure) in [
         (
@@ -406,7 +415,7 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
     assert_eq!(
         failures_with(|settings| {
             settings["build"] = json!({ "frontendDist": "https://x.example" });
-            settings["app"]["windows"] = of_a_window("https://y.example/");
+            settings["app"]["windows"] = of_a_window("http://y.example/");
         }),
         [
             Failure::file(
@@ -415,7 +424,7 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
             ),
             Failure::file(
                 BUILD_SETTINGS,
-                "`url` of a window of `app.windows` is `https://y.example/`, from which the window would load its page (SEC-03)"
+                "`url` of a window of `app.windows` is `http://y.example/`, from which the window would load its page (SEC-03)"
             ),
         ]
     );

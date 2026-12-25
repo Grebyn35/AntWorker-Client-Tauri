@@ -333,6 +333,17 @@ test('navigation_018_where_the_window_s_frame_is_given_another_workspace_s_key_t
   expect(entry('Files').getAttribute('aria-current')).toBeNull();
 });
 
+test('navigation_018_the_first_page_of_another_workspace_opens_at_its_top_where_that_of_the_one_before_was_scrolled_down', () => {
+  windowFrameShell();
+  const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));
+  screen.getByRole('main').scrollTop = 300;
+
+  redraw(windowFrameOfWorkspace('side', 'Side Project'));
+
+  expect(openTitle()).toBe('Members');
+  expect(screen.getByRole('main').scrollTop).toBe(0);
+});
+
 test('navigation_018_where_the_window_s_frame_is_given_the_same_key_with_another_name_the_open_page_stays', async () => {
   windowFrameShell();
   const { redraw } = draw(windowFrameOfWorkspace('acme', 'Acme'));

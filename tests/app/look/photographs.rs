@@ -25,7 +25,7 @@ const INTO: &str = "target/look";
 /// The size at which the window opens, in pixels.
 const WIDE: (u32, u32) = (1280, 800);
 
-/// The least size that the window takes, in pixels (SHELL-002).
+/// The least size that the window takes, in pixels (SHELL-001).
 const SMALLEST: (u32, u32) = (1100, 600);
 
 /// The zooms at which a screen is photographed at the smallest size, each with how many steps of the

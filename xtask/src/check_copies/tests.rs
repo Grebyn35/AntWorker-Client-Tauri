@@ -115,6 +115,27 @@ fn test_07_a_run_in_the_block_of_a_loop_counts_and_one_inside_a_run_that_failed_
 }
 
 #[test]
+fn test_07_a_run_that_stands_before_one_that_failed_fails_too() {
+    let tree = Tree::empty();
+    let earlier = ["prepare();", "one();", "two();", "three();"];
+    let loops = format!(
+        "for (const each of cases) {{\n    {}\n  }}",
+        earlier.join("\n    ")
+    );
+    let both = [&[loops.as_str()], &STEPS[..]].concat();
+    tree.write("src/members/a.test.tsx", &window_test("a", &STEPS))
+        .write("src/members/b.test.tsx", &window_test("b", &earlier))
+        .write("src/members/c.test.tsx", &window_test("c", &both));
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &copy_of("src/members/c.test.tsx:8", "src/members/a.test.tsx:2"),
+            &copy_of("src/members/c.test.tsx:3", "src/members/b.test.tsx:2"),
+        ],
+    );
+}
+
+#[test]
 fn test_07_one_test_that_takes_the_same_steps_again_passes() {
     let tree = Tree::empty();
     let again = [&STEPS[1..], &STEPS[1..], &STEPS[1..]].concat();
@@ -137,6 +158,142 @@ fn test_07_rust_statements_are_equal_however_they_are_broken_over_lines_and_what
             "src-tauri/tests/shell/a.rs:3",
         )],
     );
+}
+
+/// Fails unless two window tests, or two shell tests where `rust` holds, that hold `steps` alone
+/// pass, as where these are fewer statements than a copy.
+fn assert_no_copy(rust: bool, steps: &[&str]) {
+    let tree = Tree::empty();
+    for name in ["a", "b"] {
+        if rust {
+            let test = format!(
+                "#[test]\nfn {name}() {{\n    {}\n}}\n",
+                steps.join("\n    ")
+            );
+            tree.write(&format!("src-tauri/tests/shell/{name}.rs"), &test);
+        } else {
+            tree.write(
+                &format!("src/members/{name}.test.ts"),
+                &window_test(name, steps),
+            );
+        }
+    }
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn test_07_a_statement_goes_on_after_the_end_of_its_block() {
+    for last in [
+        "if (a) { b(); } else { c(); }",
+        "try { a(); } catch { b(); }",
+        "try { a(); } finally { b(); }",
+        "do { a(); } while (b);",
+    ] {
+        assert_no_copy(false, &["one();", "two();", last]);
+    }
+    for last in [
+        "match a { b => c }.d();",
+        "match a { b => c };",
+        "match a { b => c }?;",
+    ] {
+        assert_no_copy(true, &["one();", "two();", last]);
+    }
+}
+
+#[test]
+fn test_07_a_block_of_each_kind_ends_a_statement() {
+    let ends = |path: &str, first: &str, rust: bool| {
+        let tree = Tree::empty();
+        let steps = [first, "two();", "three();", "four();"].join("\n    ");
+        for name in ["a", "b"] {
+            let test = if rust {
+                format!("#[test]\nfn {name}() {{\n    {steps}\n}}\n")
+            } else {
+                format!("test('{name}', () => {{\n    {steps}\n}});\n")
+            };
+            tree.write(&path.replace('*', name), &test);
+        }
+        assert_eq!(check(tree.root()).len(), 1, "{first}");
+    };
+    for first in [
+        "async function a() { b(); }",
+        "class A { b() { c(); } }",
+        "for (const a of b) { c(); }",
+        "function a() { b(); }",
+        "if (a) { b(); }",
+        "switch (a) { case b: c(); }",
+        "try { a(); } catch { b(); }",
+        "while (a) { b(); }",
+    ] {
+        ends("src/members/*.test.ts", first, false);
+    }
+    for first in [
+        "enum A { B }",
+        "fn a() { b(); }",
+        "impl A { fn b() {} }",
+        "loop { a(); }",
+        "match a { b => c }",
+        "mod a { fn b() {} }",
+        "struct A { b: C }",
+        "unsafe { a(); }",
+    ] {
+        ends("src-tauri/tests/shell/*.rs", first, true);
+    }
+}
+
+#[test]
+fn test_07_a_comment_is_no_part_of_a_statement_wherever_it_stands() {
+    let plain = ["one(1);", "two();", "three(3);", "four();"];
+    for commented in [
+        ["one(1); // Why.", "two();", "three(3);", "four();"],
+        ["/* Why. */ one(1);", "two();", "three(3);", "four();"],
+        ["one(1);", "two(); /* Why. */", "three(3);", "four();"],
+        [
+            "one(1);",
+            "/* Why,\n   * and how. */ two();",
+            "three(3);",
+            "four();",
+        ],
+        ["one(1);", "two();", "three( // Why.\n    3);", "four();"],
+        [
+            "one(1);",
+            "two();",
+            "three( /* Why,\n    what,\n    and how. */ 3);",
+            "four();",
+        ],
+    ] {
+        let tree = Tree::empty();
+        tree.write("src/members/a.test.ts", &window_test("a", &plain))
+            .write("src/members/b.test.ts", &window_test("b", &commented));
+        assert_eq!(check(tree.root()).len(), 1, "{commented:?}");
+    }
+}
+
+#[test]
+fn test_07_a_line_that_starts_as_a_comment_does_counts_by_the_code_on_it() {
+    for (one, other) in [
+        ("/* Why. */ one(1);", "/* Why. */ one(9);"),
+        ("/* Why.\n  */ one(1);", "/* Why.\n  */ one(9);"),
+        ("*first += 1; // Why.", "*third += 7; // Why."),
+    ] {
+        let tree = Tree::empty();
+        for (name, first) in [("a", one), ("b", other)] {
+            let steps = [first, "two();", "three();", "four();"];
+            let test = format!(
+                "#[test]\nfn {name}() {{\n    {}\n}}\n",
+                steps.join("\n    ")
+            );
+            tree.write(&format!("src-tauri/tests/shell/{name}.rs"), &test);
+        }
+        assert_failures(&check(tree.root()), &[]);
+    }
+}
+
+#[test]
+fn test_07_a_file_of_the_tests_that_is_no_text_fails() {
+    let tree = Tree::empty();
+    tree.write_bytes("src/members/a.test.ts", &[0xff, 0xfe]);
+    assert_eq!(check(tree.root()).len(), 1);
 }
 
 #[test]
@@ -165,5 +322,18 @@ fn test_07_the_tests_of_the_checks_are_read() {
             "xtask/src/b/tests/more.rs:3",
             "xtask/src/a/tests.rs:3",
         )],
+    );
+}
+
+#[test]
+fn test_07_the_tests_of_the_checks_at_a_files_end_are_read_and_the_code_before_them_is_not() {
+    let tree = Tree::empty();
+    let code = "fn a() {\n    one();\n    two();\n    three();\n    four();\n}\n";
+    let inline = format!("{code}#[cfg(test)]\nmod tests {{\n    #[test]\n{code}}}\n");
+    tree.write("xtask/src/a.rs", &inline)
+        .write("xtask/src/b.rs", &inline);
+    assert_failures(
+        &check(tree.root()),
+        &[&copy_of("xtask/src/b.rs:11", "xtask/src/a.rs:11")],
     );
 }

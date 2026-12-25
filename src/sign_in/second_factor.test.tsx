@@ -330,6 +330,7 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
   expect(waitLine().textContent).toBe('Too many tries. Try again in 2 minutes.');
   expectRightUnder(waitLine(), verify);
   expectWaiting(verify, true);
+  expectCodeKept(root, codeBoxes(), CODE);
   await expectAccessible(root);
   const proofs = () => shell.requestsOf('POST /v1/sessions/second-factor').length;
   await expectNoPressTaken(person, verify, proofs, 1);

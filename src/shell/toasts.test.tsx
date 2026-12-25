@@ -6,6 +6,7 @@ import { moveClock, personWithClock } from '../../tests/window/clock';
 import { draw } from '../../tests/window/draw';
 import { expectAccessible, expectToastToGoOnceClosed, toastOf } from '../../tests/window/page';
 import {
+  copyingButton,
   expectCopyReferenceToCopy,
   expectFailedCopyOfTheReference,
   NOTHING_CHANGED,
@@ -180,6 +181,22 @@ test('shell_061_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_a_toast_
     () => shown(REFUSED),
     () => toastOf(TITLE),
   );
+});
+
+test('shell_061_a_screen_reader_hears_the_copy_as_a_status_until_the_toast_of_the_button_closes', async () => {
+  const { shell, person } = copyingButton(
+    () => shown(REFUSED),
+    () => toastOf(TITLE),
+    'Copy reference',
+  );
+  shell.answer('copy', () => null);
+  const heard = () => screen.getAllByRole('status').map((status) => status.textContent);
+
+  await person.click(within(toastOf(TITLE)).getByRole('button', { name: 'Copy reference' }));
+  expect(heard()).toContain('Copied');
+  await expectToastToGoOnceClosed(person, TITLE);
+
+  expect(heard()).not.toContain('Copied');
 });
 
 /**

@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use minisign::KeyPair;
+use test_support::output_of;
 
 use crate::failure::Failure;
 
@@ -99,20 +100,18 @@ impl Tree {
     }
 
     /// Runs git with `arguments` in the root, with a name and an email of its own for a commit,
-    /// and asserts that it ends well.
+    /// and asserts that it ends well, within the bound of [`output_of`].
     pub fn git(&self, arguments: &[&str]) -> &Self {
-        let status = Command::new("git")
-            .args([
-                "-c",
-                "user.name=A test",
-                "-c",
-                "user.email=test@example.com",
-            ])
-            .args(arguments)
-            .current_dir(self.dir.path())
-            .output()
-            .expect("git runs")
-            .status;
+        let mut git = Command::new("git");
+        git.args([
+            "-c",
+            "user.name=A test",
+            "-c",
+            "user.email=test@example.com",
+        ])
+        .args(arguments)
+        .current_dir(self.dir.path());
+        let status = output_of(git).expect("git runs").status;
         assert!(status.success(), "git {arguments:?}");
         self
     }

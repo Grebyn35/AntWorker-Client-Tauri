@@ -48,6 +48,19 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - The window's menus and keys: on macOS the system's standard menus, through which a field takes the system's keys, such as copy and paste; a right-click shows the webview's menu on a text field and on selected text alone, and no longer its menu of a browser's items, such as Reload, elsewhere; and on Windows the webview's browser keys, such as F5, which reloaded the window, do nothing.
 - `just new-area`, which starts an area of the window: a page in the place of the window's frame that it is given, with its test and its spec ([docs/guides/adding-an-area.md](docs/guides/adding-an-area.md)), and `just look`, which photographs the screens of the built app.
 
+### Changed
+
+- The checks hold two rules more: no two blocks of the tests' code hold the same four statements in a row (`check-copies`, TEST-07), and a name that a file of the window exports is one that another file takes (`check-exports`, CODE-13). The window tests of a file run in a random order, and the accessibility check runs as each window test ends (UI-11), so a test that left a page which breaks the check fails.
+
+### Fixed
+
+- A row of a table holds its words as the table gets narrower, where a long name was drawn over the row under it, and the mark of a segmented control stands on the chosen option in a narrow window.
+- A list that holds an item twice shows it in one row, where it took every screen away.
+- A screen reader hears that a button copied its value.
+- A page opens at its top, where it kept how far the page before was scrolled down.
+- A wait whose `Retry-After` leads past the last date that a clock holds shows a time, where its line said `in NaN days`.
+- With a page of the product's own, a person in no workspace sees No workspace.
+
 ### Upgrade notes
 
 None: no final release came before this one.

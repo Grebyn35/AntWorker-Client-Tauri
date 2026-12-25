@@ -139,7 +139,8 @@ fn led_to(path: &str, specifier: &str, paths: &HashSet<&str>) -> Option<String> 
 /// - a name that it takes: each of an `import { ... } from` or an `export { ... } from`, by the
 ///   name before its `as`, also after `type`.
 ///
-/// Adds a failure for each `export` of another form, such as `export *` or `export default`.
+/// Adds a failure for each `export` of another form, such as `export *` or `export default`, and for
+/// one that declares another name after its first ([`declares_another`]).
 fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
     let mut module = Module::default();
     for (at, token) in tokens.iter().enumerate() {
@@ -153,6 +154,13 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
         let mut next = at + 1;
         if let Some(name) = exports.then(|| declared(&tokens[next..])).flatten() {
             module.exports.push((name, token.line));
+            if declares_another(&tokens[next..]) {
+                failures.push(Failure::at(
+                    path,
+                    token.line,
+                    "an `export` of more than one name, of which the check reads the first: each has a declaration of its own (CODE-13)",
+                ));
+            }
             continue;
         }
         while matches!(
@@ -217,6 +225,32 @@ fn declared(tokens: &[Token]) -> Option<String> {
         Kind::Ident(name) if KINDS.iter().any(|known| kind.is_ident(known)) => Some(name.clone()),
         _ => None,
     }
+}
+
+/// Whether the declaration at the start of `tokens`, a `const` or a `let`, declares a name after its
+/// first: whether a `,` outside each pair of brackets and before the declaration's `;` has a name
+/// after it, and then a `=`, a `:` or the `;`, as the last name of a `let` with no value has.
+fn declares_another(tokens: &[Token]) -> bool {
+    if !(tokens[0].is_ident("const") || tokens[0].is_ident("let")) {
+        return false;
+    }
+    let mut depth = 0_usize;
+    for three in tokens.windows(3) {
+        match three[0].kind {
+            Kind::Punct('(' | '[' | '{') => depth += 1,
+            Kind::Punct(')' | ']' | '}') => depth = depth.saturating_sub(1),
+            Kind::Punct(';') if depth == 0 => return false,
+            Kind::Punct(',')
+                if depth == 0
+                    && matches!(three[1].kind, Kind::Ident(_))
+                    && matches!(three[2].kind, Kind::Punct('=' | ':' | ';')) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 #[cfg(test)]

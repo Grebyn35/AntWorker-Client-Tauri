@@ -73,7 +73,7 @@ The other general refusals come back to the code that sent the request, and so d
 
 Where no control sent another request, as when an area reads by itself something that is no page's content, and when the shell refreshes the tokens, holds the stream or sends telemetry, the spec of the area that sent it states what the app does with a refusal that comes back (DOC-14).
 
-A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). Of the refusals that are not general, two kinds come on operations of several areas, and each has one answer too:
+A refusal of the first table has its behaviors in the spec of the area that answers it, once for all the requests that it answers (DOC-14). A refusal that is not general has its answer in the spec of the area that sent the request, but for two kinds, by how the code ends, which come on operations of several areas and have one answer each:
 
 | The code ends in | What the app does |
 |---|---|

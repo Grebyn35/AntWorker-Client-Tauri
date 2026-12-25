@@ -164,6 +164,7 @@ function failed(title: string, line: string, traceId: string | null): void {
  */
 export class Copied {
   private copied = false;
+  private gone = false;
   private readonly listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -173,10 +174,13 @@ export class Copied {
     private readonly secret = false,
   ) {}
 
-  /** Asks the shell to copy the value, and says so for {@link COPIED_FOR} once it has. */
+  /** Asks the shell to copy the value, and says so for {@link COPIED_FOR} once it has, but where the button has gone since. */
   readonly press = (): void => {
     (this.secret ? copySecret : copy)(this.value).then(
       () => {
+        if (this.gone) {
+          return;
+        }
         clearTimeout(this.timer);
         this.set(true);
         this.timer = setTimeout(() => this.set(false), COPIED_FOR);
@@ -196,6 +200,7 @@ export class Copied {
 
   /** Ends the wait after a copy, as the toast or the line goes, and what a screen reader hears of it. */
   readonly end = (): void => {
+    this.gone = true;
     clearTimeout(this.timer);
     if (saying.copied === this) {
       holdSaying(null);

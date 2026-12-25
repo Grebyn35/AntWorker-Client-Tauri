@@ -307,8 +307,8 @@ pub fn end_all(program: &Path) {
     }
 }
 
-/// Runs `command`, which installs an app or a part of one, to its end, and fails unless it succeeds
-/// within [`INSTALLER_BOUND`].
+/// Runs `command`, one of the steps by which an app is installed, unpacked or removed, to its end,
+/// and fails unless it succeeds within [`INSTALLER_BOUND`].
 fn run(command: Command) {
     let succeeds = format!("{command:?} succeeds");
     let status = status_within(command, INSTALLER_BOUND);

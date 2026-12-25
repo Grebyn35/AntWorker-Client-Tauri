@@ -161,9 +161,6 @@ test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_toolt
   await focusByKeyboard(accountControl());
 
   await waitFor(() => expect(tooltip()).toBe('Olivia Owner'));
-  // With no dialog open, nothing hides the `iframe` that `testPage` puts in the body, which a check
-  // of the body would read and the accessibility check can't in a window test: the root, and the
-  // tooltip, which stands outside it, are checked each.
 });
 
 test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async () => {
@@ -294,7 +291,8 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   const { signOut, end } = heldSignOut();
   const { root } = draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();
-  // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
+  // The test moves the clock from here on: the focus of the menu, which has opened, waited for a
+  // frame of animation, which that clock holds too.
   const person = personWithClock();
 
   await person.click(button);
