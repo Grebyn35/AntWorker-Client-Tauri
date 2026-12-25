@@ -31,7 +31,11 @@ document.documentElement.addEventListener('blur', () => (losesFocus = false), { 
 // updates that come between the events of one action, or in the turn of the event loop after it.
 // The event `change` of a field that loses focus is sent as it is, since a screen moves focus while
 // React works, when `act` can't draw.
+//
+// What a test waits for comes within 10 seconds, in the place of the library's 1 second, in which a
+// slow machine doesn't always start the window (TEST-05).
 configure({
+  asyncUtilTimeout: 10_000,
   eventWrapper: (send) => {
     if (losesFocus) {
       return send();

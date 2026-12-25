@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { followRegion, WindowLocale } from './components';
 import type { Profile, WorkspaceItem } from './contract';
 import { useMembersPage } from './members';
-import { type Page, showChosen, WindowFrame } from './navigation';
+import { type Page, type Pages, showChosen, WindowFrame } from './navigation';
 import { HeldAccount, useAccountRead } from './profile';
 import {
   answerWith,
@@ -69,7 +69,8 @@ function pagesOf(...given: readonly (Page | null)[]): Page[] {
  * The window's frame of `account` and of the workspace `open`, or of No workspace where it is
  * `null`, which says that the workspace `went` went where it is given, whose workspace's control
  * opens another through `choose`, with `signOut`, `sign_in`'s. Its pages are those that the areas
- * give it, each in its place (NAVIGATION-003), and those of the workspace only while one is open.
+ * give it, each in its place (NAVIGATION-003), and a product's own and those of the workspace only
+ * while one is open, so that No workspace shows where none is (WORKSPACES-003).
  */
 function Drawn({
   account,
@@ -84,9 +85,14 @@ function Drawn({
   readonly choose: (workspace: WorkspaceItem, changed: boolean) => void;
   readonly signOut: () => Promise<SendFailure | null>;
 }): ReactNode {
-  const workspacePages = pagesOf(useMembersPage());
+  const pages: Pages = {
+    own: pagesOf(),
+    workspace: pagesOf(useMembersPage()),
+    everyWorkspace: pagesOf(),
+    account: pagesOf(),
+  };
   return createElement(WindowFrame, {
-    pages: { own: [], workspace: open === null ? [] : workspacePages, everyWorkspace: [], account: [] },
+    pages: open === null ? { ...pages, own: [], workspace: [] } : pages,
     workspace: (folded: boolean) => createElement(WorkspaceControl, { open, folded, onOpen: choose }),
     workspaceKey: open?.id ?? null,
     workspaceName: open?.name ?? null,

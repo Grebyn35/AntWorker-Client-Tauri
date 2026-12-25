@@ -2,13 +2,7 @@
 //! display is their own, for a person to look at.
 
 #[cfg(target_os = "linux")]
-mod members;
-#[cfg(target_os = "linux")]
 mod photographs;
-#[cfg(target_os = "linux")]
-mod sign_in;
-#[cfg(target_os = "linux")]
-mod workspaces;
 
 #[cfg(target_os = "linux")]
 fn main() {

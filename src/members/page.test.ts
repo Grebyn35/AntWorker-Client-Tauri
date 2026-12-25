@@ -37,12 +37,18 @@ function entry(): HTMLElement | null {
   return section === null ? null : within(section).queryByRole('button', { name: 'Members' });
 }
 
-/** Starts the window on a stand-in whose reads of the members give `replies`, in turn, once Acme's page shows. */
+/** Opens the page Members by its entry, once that shows: a product's own page may be the one that opens (NAVIGATION-004). */
+async function openMembers(): Promise<void> {
+  await waitFor(() => expect(entry()).not.toBeNull());
+  await userEvent.click(entry() as HTMLElement);
+}
+
+/** Starts the window on a stand-in whose reads of the members give `replies`, in turn, and opens Acme's page Members. */
 async function started(...replies: Parameters<StandInShell['replies']>[1][]): Promise<StandInShell> {
   const shell = shellOfTheWindow(read(), signedIn);
   shell.replies(MEMBERS, ...replies);
   await startTheWindow();
-  await screen.findByRole('heading', { level: 1, name: 'Members' });
+  await openMembers();
   return shell;
 }
 
@@ -64,9 +70,7 @@ test('members_001_the_page_goes_with_its_entry_where_the_permission_to_read_the_
   expect(screen.queryByRole('heading', { level: 1, name: 'Members' })).toBeNull();
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
-  await waitFor(() => expect(entry()).not.toBeNull());
-  // A product's own page may have opened in its place meanwhile (NAVIGATION-004).
-  await userEvent.click(entry() as HTMLElement);
+  await openMembers();
   expect(openTitle()).toBe('Members');
 });
 
@@ -106,6 +110,7 @@ test('members_009_another_workspace_opens_on_its_own_members_with_no_search_and_
   await namesShown(1);
 
   await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await openMembers();
 
   await waitFor(() => expect(shell.requestsOf(MEMBERS).at(-1)).toEqual(membersAsked({}, SIDE_PROJECT.id)));
   expect(screen.queryByText('Adam Admin')).toBeNull();
@@ -133,12 +138,15 @@ test('members_009_the_pictures_of_the_members_of_the_workspace_before_go_as_anot
     });
   };
   await startTheWindow();
+  await openMembers();
   await everyPictureShows(2);
   expect(asked()).toEqual([AVATAR_PATH, avatarPath(1)]);
 
   await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await openMembers();
   await everyPictureShows(1);
   await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await openMembers();
   await everyPictureShows(2);
 
   // Mia's went as Side Project opened, and is asked for again.

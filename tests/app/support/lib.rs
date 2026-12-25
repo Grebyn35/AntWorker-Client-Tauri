@@ -1,6 +1,6 @@
 //! What the app tests share (TEST-07): the built app and where it keeps its log, the processes that
 //! run a program, the app as `just dev` runs it, the driver that reads and presses in its window,
-//! Sign in in that window, the app in each theme that its device store can keep, the display that
+//! Sign in and the window's frame in that window, the app in each theme that its device store can keep, the display that
 //! it opens the window on, and the desktop whose setting of light or dark it reads.
 
 mod app;
@@ -17,6 +17,7 @@ mod processes;
 mod sign_in;
 #[cfg(any(target_os = "linux", windows))]
 mod theme;
+mod window_frame;
 
 pub use app::{
     App, Running, api_port, identifier, product_name, repository, updates_port, wait_for,
@@ -32,3 +33,4 @@ pub use processes::{end_processes_of, processes_of};
 pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in, too_many};
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
+pub use window_frame::{framed, members_shown, page, three_members, workspace};

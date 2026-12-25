@@ -158,7 +158,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | A product's look | ADR-0014, UI-01 |
 | A product's language | ADR-0024, ADR-0029, UI-03, and [The language](guides/starting-a-product.md#the-language) |
 | A product's API, and the address that its builds send to | OPS-08, ARCH-03, and [The API](guides/starting-a-product.md#the-api) |
-| Adding an area | The plan's line Adding an area of [With the repository](plan.md#with-the-repository): step 6 |
+| Adding an area | OPS-09, ARCH-17, and [the guide to adding an area](guides/adding-an-area.md) |
 | A part of the client that a product leaves out | ADR-0010: a screen follows the API's capabilities, and no part is removed |
 | The documents, and the guidance of Claude Code | DOC-05, `CLAUDE.md` |
 | The template's releases, their versions and its changelog | OPS-03, ADR-0020, DOC-11 |

@@ -1,10 +1,14 @@
-//! The photographs of `just look`, for a person to look at: the
-//! window tests lay nothing out, and the development server of `just dev` lets in styles that an
-//! installed app refuses (SEC-03). Each area names its screens in a file of its own.
+//! The photographs of `just look`, for a person to look at: the window tests lay nothing out, and the
+//! development server of `just dev` lets in styles that an installed app refuses (SEC-03). Each area
+//! names its screens in a file of its own, which [`AREAS`] lists.
 //!
 //! `look <name>...` photographs the screens whose names hold one of the names, and each of them where
 //! it is given none, into [`INTO`]: in the light and the dark theme, at [`WIDE`], and at the window's
 //! smallest size at the zooms of [`ZOOMS`].
+
+mod members;
+mod sign_in;
+mod workspaces;
 
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -12,7 +16,8 @@ use std::path::PathBuf;
 use app_support::{App, Driver, SignIn, repository};
 use serde_json::json;
 
-use crate::{members, sign_in, workspaces};
+/// The screens of each area.
+const AREAS: [&[Screen]; 3] = [sign_in::SCREENS, workspaces::SCREENS, members::SCREENS];
 
 /// Where the photographs go, from the repository's root, in the place of those of the run before.
 const INTO: &str = "target/look";
@@ -38,7 +43,7 @@ pub fn take() {
     // The directory of an earlier run, where there is one.
     let _none_there = std::fs::remove_dir_all(&into);
     std::fs::create_dir_all(&into).expect("the directory of the photographs is made");
-    for (name, shows) in [sign_in::SCREENS, workspaces::SCREENS, members::SCREENS].concat() {
+    for (name, shows) in AREAS.concat() {
         if !named.is_empty() && !named.iter().any(|part| name.contains(part.as_str())) {
             continue;
         }

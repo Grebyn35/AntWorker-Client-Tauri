@@ -4,7 +4,7 @@ use app_support::{App, SignIn, challenge, signed_in};
 use serde_json::json;
 use test_support::Reply;
 
-use crate::photographs::Screen;
+use super::Screen;
 
 /// The area's screens.
 pub const SCREENS: &[Screen] = &[

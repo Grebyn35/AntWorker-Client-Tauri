@@ -57,6 +57,8 @@ pub enum Key {
     Tab,
     /// Esc.
     Escape,
+    /// ←.
+    ArrowLeft,
 }
 
 impl Key {
@@ -66,6 +68,7 @@ impl Key {
             Self::Enter => '\u{E006}',
             Self::Tab => '\u{E004}',
             Self::Escape => '\u{E00C}',
+            Self::ArrowLeft => '\u{E012}',
         }
     }
 }

@@ -46,6 +46,7 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 - The page Members of the open workspace: who belongs to it, with each one's picture, name, email address, role and the day they joined, a page at a time, with a search and a filter by role. It shows where the person's role may read the members, and its rows come, change and go as members join, change, get another role, leave or are removed elsewhere.
 - The zoom of the window: Ctrl, or ⌘ on macOS, with + or = zooms the whole window in, with − out, and with 0 back to 100%, by steps from 50% to 200%, and the device keeps the zoom from one start to the next.
 - The window's menus and keys: on macOS the system's standard menus, through which a field takes the system's keys, such as copy and paste; a right-click shows the webview's menu on a text field and on selected text alone, and no longer its menu of a browser's items, such as Reload, elsewhere; and on Windows the webview's browser keys, such as F5, which reloaded the window, do nothing.
+- `just new-area`, which starts an area of the window: a page in the place of the window's frame that it is given, with its test and its spec ([docs/guides/adding-an-area.md](docs/guides/adding-an-area.md)), and `just look`, which photographs the screens of the built app.
 
 ### Upgrade notes
 

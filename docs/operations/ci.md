@@ -42,7 +42,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds a module that is neither a file of the window's own, nor one of a package whose license text the installed app carries, nor one of a part that `xtask/src/notices/bundled/parts.json` lists, and where a stylesheet of the bundle holds the text `data:`, or a module of it, but those that the check lists, code that writes a style element, as `vite.config.ts` says | `app-test` | CODE-12, SEC-03 |
 | The notices of the crates and, on Linux, of what the `.AppImage` carries, which the check of an update writes for its builds, and which fail where CODE-12's `ci: update-check` says | `update-check` | CODE-12 |
-| A copy of the repository that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04, OPS-09 |
+| A copy of the repository that `just rename` renamed, and in which `just new-area` started areas, passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04, OPS-09 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
 
 ## What a machine needs
@@ -99,6 +99,6 @@ The app tests that read the window through a driver run on Linux and on Windows,
 
 `just dev-check` starts `just dev`, waits until the app's log names its start, fails unless the development server answers then, and ends both.
 
-`just check-rename` copies the repository's files into `target/check-rename/`, names the copy as another product with `just rename`, runs `just setup` in it, starts an area in it with `just new-area`, and runs `just checks` and `just app-test` in it (OPS-04, OPS-09). The copy goes once they have passed, and a copy that failed stays until the next run takes its place.
+`just check-rename` copies the repository's files into `target/check-rename/`, names the copy as another product with `just rename`, runs `just setup` in it, starts an area in it in each place that `just new-area` takes, and runs `just checks` and `just app-test` in it (OPS-04, OPS-09). The copy goes once they have passed, and a copy that failed stays until the next run takes its place.
 
 `just update-check` is the check that shows an update from end to end (ADR-0004). It makes a key of its own, builds the app twice as the system's installer, as the versions 0.0.1-rc.1 and 0.0.1-rc.2, so that what it shows holds for a prerelease too (ADR-0020), under a name of the check's own and the identifier of the tests' builds (OPS-04), installs the older one as a person does, serves the newer one from a loopback address, and presses `Restart to update` in the installed app, through the driver on Linux and through the system's accessibility interface on macOS and on Windows. The key signs nothing else, and no person installs these builds (ADR-0009).

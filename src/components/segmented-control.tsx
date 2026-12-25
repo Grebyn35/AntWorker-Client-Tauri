@@ -27,7 +27,9 @@ function stepOf(key: string): number {
 /**
  * A choice of one of a few short options, whose chosen one slides under it. A click chooses an
  * option, and → and ← move to the next option and to the one before, round from the last to the
- * first and back, and choose it (COMPONENTS-021).
+ * first and back, and choose it (COMPONENTS-021). The options are each as wide as the others, also
+ * where the control is too narrow for their words' padding, so that the mark, whose width is one
+ * option's share of the control, stands on the chosen one (COMPONENTS-045).
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -67,7 +69,7 @@ export function SegmentedControl<T extends string>({
         'forced-colors:border forced-colors:border-[ButtonBorder]',
         className,
       )}
-      style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       role="tablist"
       onKeyDown={move}
     >
@@ -90,7 +92,7 @@ export function SegmentedControl<T extends string>({
           ref={option === value ? chosen : undefined}
           onClick={() => onChange(option)}
           className={cn(
-            'relative z-10 rounded-full px-3 text-[13px] font-medium transition-colors duration-150',
+            'relative z-10 flex items-center justify-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150',
             option === value
               ? 'text-ink forced-color-adjust-none forced-colors:text-[HighlightText]'
               : 'text-ink-3 hover:text-ink-2',

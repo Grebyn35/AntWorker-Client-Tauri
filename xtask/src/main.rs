@@ -89,7 +89,7 @@ const TASKS: [(&str, &str, Task); 18] = [
     ("contract", "[file]", types::run),
     ("build", "", builds::build),
     ("build-for-update-check", "", builds::build_for_update_check),
-    ("new-area", "<name> <title>", new_area::run),
+    ("new-area", "<name> <title> [place]", new_area::run),
     ("rename", "<name> <identifier> <updates>", rename::run),
     ("check-rename", "", rename::check),
     ("api-address", "<address>", api_address::run),

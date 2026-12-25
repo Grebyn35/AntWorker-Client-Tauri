@@ -6,7 +6,7 @@ use crate::fixture::{Tree, lines, owned};
 use crate::{check_docs, check_tests};
 
 /// The window's composition file, as far as the task reads it.
-const MAIN: &str = "import type { Profile, WorkspaceItem } from './contract';\nimport { useMembersPage } from './members';\n\nfunction Drawn() {\n  const workspacePages = pagesOf(useMembersPage());\n  return workspacePages;\n}\n";
+const MAIN: &str = "import type { Profile, WorkspaceItem } from './contract';\nimport { useMembersPage } from './members';\n\nfunction Drawn() {\n  const pages: Pages = {\n    own: pagesOf(),\n    workspace: pagesOf(useMembersPage()),\n    everyWorkspace: pagesOf(),\n    account: pagesOf(),\n  };\n  return pages;\n}\n";
 
 /// A repository in which an area can start.
 fn repository() -> Tree {
@@ -43,47 +43,108 @@ fn ops_09_an_area_starts_with_a_page_its_words_a_test_and_a_spec_named_for_it() 
     let spec = text(&tree, "docs/spec/project_notes.md");
     assert!(spec.contains("| PROJECT_NOTES-001 |") && spec.contains("| `project_notes_001_` |"));
     for file in [index, page, test, spec] {
-        assert!(
-            !file.contains("{area}") && !file.contains("{title}"),
-            "{file}"
-        );
+        for unfilled in [
+            "{area}",
+            "{AREA}",
+            "{Area}",
+            "{title}",
+            "{place}",
+            "{a page}",
+            "{entry}",
+            "{navigation}",
+            "{of the test}",
+            "{contract}",
+            "{imported}",
+            "{opened}",
+        ] {
+            assert!(!file.contains(unfilled), "{file}");
+        }
     }
 }
 
 #[test]
-fn ops_09_the_composition_file_takes_the_page_after_those_of_the_open_workspace() {
+fn ops_09_the_composition_file_takes_each_page_after_those_of_its_place_and_among_the_own_where_none_is_named()
+ {
     let tree = repository();
 
-    start(&tree, &["notes", "Notes"]).expect("the area starts");
-    start(&tree, &["project_notes", "Project notes"]).expect("another area starts");
+    for arguments in [
+        &["notes", "Notes"][..],
+        &["project_notes", "Project notes", "own"],
+        &["files", "Files", "workspace"],
+        &["api_tokens", "API tokens", "account"],
+    ] {
+        start(&tree, arguments).expect("the area starts");
+    }
 
     let main = text(&tree, COMPOSITION);
-    assert!(main.contains(
-        "const workspacePages = pagesOf(useMembersPage(), useNotesPage(), useProjectNotesPage());"
-    ));
+    assert!(
+        main.contains(
+            "    own: pagesOf(useNotesPage(), useProjectNotesPage()),
+    workspace: pagesOf(useMembersPage(), useFilesPage()),
+    everyWorkspace: pagesOf(),
+    account: pagesOf(useApiTokensPage()),
+"
+        ),
+        "{main}"
+    );
     assert!(main.contains("import { useNotesPage } from './notes';\n"));
     assert!(main.contains("import { useProjectNotesPage } from './project_notes';\n"));
 }
 
 #[test]
-fn ops_09_the_composition_file_takes_the_page_where_the_formatter_broke_the_list_or_it_is_empty() {
-    for (held, expected) in [
-        (
-            "pagesOf(\n    useMembersPage(),\n    useFilesPage(),\n  );",
-            "pagesOf(useMembersPage(), useFilesPage(), useNotesPage());",
+fn ops_09_the_composition_file_takes_the_page_where_the_formatter_broke_the_list() {
+    let tree = repository();
+    tree.write(
+        COMPOSITION,
+        &MAIN.replace(
+            "pagesOf(useMembersPage()),",
+            "pagesOf(\n      useMembersPage(),\n      useFilesPage(),\n    ),",
         ),
-        ("pagesOf();", "pagesOf(useNotesPage());"),
+    );
+
+    start(&tree, &["notes", "Notes", "workspace"]).expect("the area starts");
+
+    let main = text(&tree, COMPOSITION);
+    assert!(
+        main.contains("workspace: pagesOf(useMembersPage(), useFilesPage(), useNotesPage()),"),
+        "{main}"
+    );
+}
+
+#[test]
+fn ops_09_the_test_and_the_spec_say_where_the_pages_entry_stands() {
+    for (place, navigation, entry, a_page) in [
+        (
+            "own",
+            "The fork's own pages",
+            "| The sidebar of an open workspace holds, among the product's own pages (NAVIGATION-003), the entry `Notes`,",
+            "Notes: a page of the product's own.",
+        ),
+        (
+            "workspace",
+            "This workspace",
+            "| The sidebar of an open workspace holds, in its section `Workspace` (NAVIGATION-003), the entry `Notes`,",
+            "Notes: a page of the open workspace.",
+        ),
+        (
+            "account",
+            "Account",
+            "| The Account sidebar holds (NAVIGATION-009) the entry `Notes`,",
+            "Notes: a page of the account.",
+        ),
     ] {
         let tree = repository();
-        tree.write(
-            COMPOSITION,
-            &MAIN.replace("pagesOf(useMembersPage());", held),
+
+        start(&tree, &["notes", "Notes", place]).expect("the area starts");
+
+        let test = text(&tree, "src/notes/page.test.ts");
+        assert!(
+            test.contains(&format!("{{ name: \"{navigation}\" }}")),
+            "{test}"
         );
-
-        start(&tree, &["notes", "Notes"]).expect("the area starts");
-
-        let main = text(&tree, COMPOSITION);
-        assert!(main.contains(expected), "{main}");
+        assert_eq!(test.contains("await toAccount();"), place == "account");
+        let spec = text(&tree, "docs/spec/notes.md");
+        assert!(spec.contains(entry) && spec.contains(a_page), "{spec}");
     }
 }
 
@@ -103,7 +164,7 @@ fn ops_09_the_documents_name_the_area_and_hold_to_the_checks() {
 
     assert!(
         text(&tree, plan::PLAN).contains(
-            "| `shell` | The device |\n| `notes` | Notes, a page of the open workspace |\n"
+            "| `shell` | The device |\n| `notes` | Notes, a page of the product's own |\n"
         )
     );
     assert!(text(&tree, specs::README).ends_with(
@@ -167,6 +228,10 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
         (vec!["notes", "notes"], "is no title that the task takes"),
         (vec!["notes", "Notes'"], "is no title that the task takes"),
         (vec!["notes", "Notes "], "is no title that the task takes"),
+        (
+            vec!["notes", "Notes", "everyWorkspace"],
+            "`everyWorkspace` is no place that the task takes: own, workspace, account.",
+        ),
         (vec!["there", "There"], "src/there is there"),
         (
             vec!["of_the_shell", "There"],
@@ -193,7 +258,7 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
 #[test]
 fn ops_09_a_composition_file_of_another_form_changes_nothing() {
     for main in [
-        MAIN.replace("workspacePages = pagesOf(", "pages = pagesOf("),
+        MAIN.replace(" own: pagesOf(", " theirs: pagesOf("),
         MAIN.replace(
             "import type { Profile, WorkspaceItem } from './contract';\n",
             "",

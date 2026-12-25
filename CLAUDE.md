@@ -76,7 +76,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
 | `just update-check` | Shows an update from end to end, with this system's installer |
 | `just kit-check` | Compares each component with the kit's preview of it, in the light and the dark theme, in a browser that it installs first, and writes the pictures that differ to `target/kit-compare/` |
-| `just check-rename` | Shows that a copy of the repository that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
+| `just check-rename` | Shows that a copy of the repository that `just rename` renamed, and in which `just new-area` started areas, passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
 | `just dev` | Runs the app from the working tree |
 | `just look` | Photographs the built app's screens, in both themes and at four sizes, into `target/look/`, on Linux or in the container |
 | `just build` | Builds this system's installer |

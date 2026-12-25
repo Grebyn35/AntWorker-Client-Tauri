@@ -1,6 +1,6 @@
 //! `rename`, which names a product (OPS-04): its name, its identifier and the place of its
 //! updates, each in the build's settings. `check-rename` shows that a copy of the repository
-//! that the task renamed, and in which `just new-area` started an area (OPS-09), passes the checks
+//! that the task renamed, and in which `just new-area` started areas (OPS-09), passes the checks
 //! and the app tests.
 
 use std::fs;
@@ -231,12 +231,17 @@ const COPY_NAMES: [&str; 3] = [
     "example/renamed-product",
 ];
 
-/// The name and the title of the area that `check-rename` starts in its copy.
-const COPY_AREA: [&str; 2] = ["project_notes", "Project notes"];
+/// The name, the title and the place of each area that `check-rename` starts in its copy: one of each
+/// place that `just new-area` takes.
+const COPY_AREAS: [[&str; 3]; 3] = [
+    ["project_notes", "Project notes", "own"],
+    ["team_calendar", "Team calendar", "workspace"],
+    ["api_tokens", "API tokens", "account"],
+];
 
 /// Copies the files of the repository ([`walk::files`]) into `target/check-rename/`, in place
 /// of what an earlier run left there, renames the copy with `just rename` and [`COPY_NAMES`], sets it
-/// up with `just setup`, starts an area in it with `just new-area` and [`COPY_AREA`], and runs
+/// up with `just setup`, starts the areas of [`COPY_AREAS`] in it with `just new-area`, and runs
 /// `just checks` and `just app-test` in it. It removes the copy once every task has passed.
 ///
 /// # Errors
@@ -277,7 +282,9 @@ pub fn check(root: &Path, _arguments: &[String]) -> Result<(), String> {
     };
     just(&[&["rename"], &COPY_NAMES[..]].concat())?;
     just(&["setup"])?;
-    just(&[&["new-area"], &COPY_AREA[..]].concat())?;
+    for area in &COPY_AREAS {
+        just(&[&["new-area"], &area[..]].concat())?;
+    }
     just(&["checks"])?;
     just(&["app-test"])?;
     fs::remove_dir_all(&copy).map_err(|error| format!("{}: {error}", copy.display()))

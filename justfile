@@ -82,10 +82,10 @@ dev: bound-build check-installed
 look *screens: build-for-tests
     cargo run --locked --package app-tests --bin look -- {{ screens }}
 
-# Starts an area of the window, with a page of the open workspace, a test and a spec, as in `just new-area project_notes "Project notes"` (OPS-09).
+# Starts an area of the window, with a page, a test and a spec, as in `just new-area project_notes "Project notes"`. The place of the page is `own`, `workspace` or `account` (OPS-09).
 [group('develop')]
-new-area name title: check-installed
-    {{ xtask }} new-area {{ quote(name) }} {{ quote(title) }}
+new-area name title place="own": check-installed
+    {{ xtask }} new-area {{ quote(name) }} {{ quote(title) }} {{ quote(place) }}
 
 # Formats the code of both halves.
 [group('develop')]
@@ -197,7 +197,7 @@ update-check: bound-build notices
     {{ xtask }} build-for-update-check
     cargo test --locked --package app-tests --test installed -- --test-threads=1
 
-# Fails unless a copy that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test` (OPS-04, OPS-09).
+# Fails unless a copy that `just rename` renamed, and in which `just new-area` started areas, passes `just checks` and `just app-test` (OPS-04, OPS-09).
 [group('check')]
 check-rename:
     {{ xtask }} check-rename

@@ -112,3 +112,36 @@ test('shell_068_a_screen_reader_hears_the_copy_as_a_status_also_from_a_dialog_un
 
   expect(heard()).toEqual(['']);
 });
+
+test('shell_068_a_screen_reader_hears_the_copy_of_the_button_that_copied_last_also_once_another_says_its_words_again_and_goes', async () => {
+  const shell = shellTakingLines();
+  shell.answer('copy', () => null);
+  const person = personWithClock();
+  const withKey = (shown: boolean) => (
+    <>
+      {shown ? (
+        <CopyButton value={VALUE} failedTitle={FAILED}>
+          Copy key
+        </CopyButton>
+      ) : null}
+      <CopyButton value="123456" failedTitle={FAILED}>
+        Copy code
+      </CopyButton>
+      <Toasts />
+    </>
+  );
+  const { redraw } = draw(withKey(true));
+  const heard = () => screen.getByRole('status').textContent;
+  await person.click(screen.getByRole('button', { name: 'Copy key' }));
+  moveClock(1_000);
+  await person.click(screen.getByRole('button', { name: 'Copy code' }));
+
+  moveClock(1_000);
+
+  expect(screen.getByRole('button', { name: 'Copy key' })).toBeDefined();
+  expect(heard()).toBe('Copied');
+  redraw(withKey(false));
+  expect(heard()).toBe('Copied');
+  moveClock(1_000);
+  expect(heard()).toBe('');
+});

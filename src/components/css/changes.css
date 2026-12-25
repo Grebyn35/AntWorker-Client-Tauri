@@ -41,6 +41,12 @@
   left: 11px;
 }
 
+/* A row of a table that a screen draws as a grid holds its words, also after the table gets narrower,
+   as the components' spec says in its Design, "The rows of a table". */
+.table__content [role="row"] {
+  grid-auto-rows: min-content;
+}
+
 /* The ring of keyboard focus of a tab, a column's header and the handle that resizes a column,
    inside their edges, as the components' spec says in its Design, "The template's changes to the
    kit's look". */

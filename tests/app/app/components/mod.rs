@@ -4,3 +4,5 @@ mod button;
 mod code_boxes;
 mod fields;
 mod link;
+mod segmented_control;
+mod table;
