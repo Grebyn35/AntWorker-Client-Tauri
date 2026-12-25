@@ -2,7 +2,7 @@
 
 How a developer adds a part of their own to the client, such as the notes of a project: how the area starts, where each of its pieces goes, and in which order the work goes. An area is a part of the client that has a spec of its own and a directory of its own in each half that holds code of it ([the glossary](../architecture.md#glossary)).
 
-An ID in parentheses names the rule or the behavior that a sentence follows. A rule, such as ARCH-12, is in the file of [the standards](../standards/README.md#files) that its prefix names, and a behavior, such as NAVIGATION-003, in the spec of its area.
+An ID in parentheses names what a sentence follows. A rule, such as ARCH-12, is in the file of [the standards](../standards/README.md#files) that its prefix names, a behavior, such as NAVIGATION-003, in the spec of its area, and an architecture decision record (ADR), such as ADR-0010, in [docs/adr/](../adr/).
 
 The guide is enough to start from: another document is read where a sentence here names it.
 
@@ -59,7 +59,7 @@ send({ operation: 'GET /v1/users/me' }).then(
 );
 ```
 
-What an operation takes is in `src/contract/requests.ts`, and the types of what it answers in `src/contract/schemas.ts`. Its refusals are in the contract itself, `contract/openapi.json`.
+What an operation takes and answers is in `src/contract/requests.ts`, with the types of the bodies in `src/contract/schemas.ts`. Its refusals are in the contract itself, `contract/openapi.json`.
 
 A screen holds what it read once, in its area, and reads it again where a frame says that it changed, and where `stream.opened` says that frames were lost, by its field `truncated`, with `useFrames` of `startup` (ARCH-13). `src/profile/account.tsx` does this for one thing, and `follow` in `src/workspaces/switcher.tsx` for a list. An operation that the contract's copy doesn't hold comes with a newer copy ([The copy of the contract](../operations/ci.md#the-copy-of-the-contract)). Each operation of the copy stands in one place: the Contract section of the spec whose behavior names it, the plan's row of its area until then, which gives it up to the Contract, or the list of what the client leaves unused, `contract/unused.json` (DOC-14).
 

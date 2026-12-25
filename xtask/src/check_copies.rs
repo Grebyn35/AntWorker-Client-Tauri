@@ -192,17 +192,18 @@ fn closes(tokens: &[Token]) -> Vec<usize> {
 }
 
 /// The statements of the block whose `{` is the token at `open`, in order. One ends with the `;`
-/// that stands in no pair inside the block, or, where it starts with a name of [`BLOCKS`], with a
+/// that stands in no pair inside the block, or, where it is a block's ([`starts_a_block`]), with a
 /// `}` that ends its line as the formatters break it, and that no `.` follows: a pattern or a type
 /// between braces, an `else` or a `;` has more of the statement on the line of its `}`. What stands
-/// after the last of these is a statement too.
+/// after the last of these is a statement too. Those that no function can hold are left out
+/// ([`is_a_step`]).
 fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String]) -> Vec<Statement> {
     let end = closes[open];
     let mut found = Vec::new();
     let mut start = open + 1;
     let mut at = start;
     let mut ended = |start: usize, last: usize| {
-        if start <= last {
+        if start <= last && is_a_step(&tokens[start..=last]) {
             found.push(Statement {
                 line: tokens[start].line,
                 end: tokens[last].line,
@@ -215,7 +216,9 @@ fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String])
         let ends = if tokens[at].is_punct(';') {
             true
         } else {
-            tokens[at].is_punct('{') && starts_a_block(&tokens[start]) && !goes_on(tokens, close)
+            tokens[at].is_punct('{')
+                && starts_a_block(&tokens[start..=at], &closes[start..=at], start)
+                && !goes_on(tokens, close)
         };
         if ends {
             ended(start, close);
@@ -229,8 +232,28 @@ fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String])
     found
 }
 
-fn starts_a_block(token: &Token) -> bool {
-    BLOCKS.iter().any(|name| token.is_ident(name))
+/// Whether the statement that starts at the first of `tokens`, whose last is the `{` of a block, is
+/// one that ends with that block: a block between bare braces, or one that starts with a name of
+/// [`BLOCKS`], after its attributes, its label, `pub` and `export`. `closes` holds what [`closes`]
+/// gives of `tokens`, whose first stands at `start`.
+fn starts_a_block(tokens: &[Token], closes: &[usize], start: usize) -> bool {
+    let mut at = 0;
+    while let Some(token) = tokens.get(at) {
+        let next = tokens.get(at + 1);
+        at = match &token.kind {
+            Kind::Punct('#') => closes[at + 1] - start + 1,
+            Kind::Other if tokens.get(at + 2).is_some_and(|colon| colon.is_punct(':')) => at + 3,
+            Kind::Ident(name) if name == "export" => at + 1,
+            Kind::Ident(name) if name == "pub" => match next {
+                Some(open) if open.is_punct('(') => closes[at + 1] - start + 1,
+                _ => at + 1,
+            },
+            _ => {
+                return token.is_punct('{') || BLOCKS.iter().any(|name| token.is_ident(name));
+            }
+        };
+    }
+    false
 }
 
 /// Whether the statement goes on after its `}` at `close`: on the same line, or with a `.` on the
@@ -241,21 +264,42 @@ fn goes_on(tokens: &[Token], close: usize) -> bool {
         .is_some_and(|next| next.line == tokens[close].line || next.is_punct('.'))
 }
 
-/// The text of the lines of `lines` that the statement of `tokens` stands on, without white space,
-/// and without a comma that a `)`, a `]` or a `}` follows: how the formatters break a statement over
-/// its lines depends on how deep it stands. The content of each of its strings stands after it, with
-/// its white space.
+/// Whether the statement of `tokens` is one that a function can hold: no `use`, and no member of a
+/// type of TypeScript, a name, which `readonly` may stand before and a `?` after, and then a `:`.
+fn is_a_step(tokens: &[Token]) -> bool {
+    let named = usize::from(tokens[0].is_ident("readonly") && tokens.len() > 1);
+    let after = &tokens[named + 1..];
+    let after = match after.split_first() {
+        Some((mark, rest)) if mark.is_punct('?') => rest,
+        _ => after,
+    };
+    let member = matches!(tokens[named].kind, Kind::Ident(_) | Kind::Str(_))
+        && after.first().is_some_and(|colon| colon.is_punct(':'));
+    !tokens[0].is_ident("use") && !member
+}
+
+/// The text of the lines of `lines` that the statement of `tokens` stands on, with each run of white
+/// space as one space, with none beside a bracket or before a `.`, and without a comma that a `)`, a
+/// `]` or a `}` follows: how the formatters break a statement over its lines depends on how deep it
+/// stands. The content of each of its strings stands after it, with its white space.
 fn text_of(lines: &[String], tokens: &[Token]) -> String {
     let (from, to) = (tokens[0].line, tokens[tokens.len() - 1].line);
     let mut text = String::new();
-    for c in lines[from - 1..to].iter().flat_map(|line| line.chars()) {
-        if c.is_whitespace() {
-            continue;
+    for word in lines[from - 1..to]
+        .iter()
+        .flat_map(|line| line.split_whitespace())
+    {
+        if !text.ends_with(['(', '[', '{', '<', '>', ')', ']', '}'])
+            && !word.starts_with(['(', '[', '{', '<', '>', ')', ']', '}', '.'])
+        {
+            text.push(' ');
         }
-        if matches!(c, ')' | ']' | '}') && text.ends_with(',') {
-            text.pop();
+        for c in word.chars() {
+            if matches!(c, ')' | ']' | '}') && text.ends_with(',') {
+                text.pop();
+            }
+            text.push(c);
         }
-        text.push(c);
     }
     for token in tokens {
         if let Kind::Str(content) = &token.kind {

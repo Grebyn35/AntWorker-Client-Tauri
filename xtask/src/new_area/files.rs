@@ -30,7 +30,7 @@ import type { Page } from '../navigation';
 import { say } from './words';
 
 /** The page {title}: its title. */
-function {Area}() {
+function {Area}Page() {
   return (
     <header className=\"flex min-h-9 items-center\">
       <h1 className=\"type-title m-0\">{say.title}</h1>
@@ -40,7 +40,7 @@ function {Area}() {
 
 /** The page {title}, with its entry, for the window's frame's place `{place}` ({AREA}-001). */
 export function use{Area}Page(): Page {
-  return { key: '{area}', icon: 'AppWindow', words: say.title, page: <{Area} /> };
+  return { key: '{area}', icon: 'AppWindow', words: say.title, page: <{Area}Page /> };
 }
 ";
 

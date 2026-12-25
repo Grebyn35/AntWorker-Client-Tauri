@@ -37,12 +37,14 @@ const KINDS: [&str; 7] = [
     "type",
 ];
 
-/// What the check reads of a file: the names that it exports, each with its line, and the names
-/// that it takes of another file, each with the specifier that names the file.
+/// What the check reads of a file: the names that it exports, each with its line, the names that it
+/// takes of another file, each with the specifier that names the file, and the specifier of each file
+/// that it takes whole.
 #[derive(Default)]
 struct Module {
     exports: Vec<(String, usize)>,
     takes: Vec<(String, String)>,
+    takes_all: Vec<String>,
 }
 
 /// Fails where [`walk::files`] fails, with that failure alone, and otherwise on each `*.ts` and
@@ -54,8 +56,8 @@ struct Module {
 ///   outside `src/<area>/` takes.
 ///
 /// A file takes a name of another by an `import { ... } from`, or an `export { ... } from`, whose
-/// specifier starts with `./` or `../` and leads to the file ([`led_to`]). An `import(` takes
-/// none.
+/// specifier starts with `./` or `../` and leads to the file ([`led_to`]), and each name of it by an
+/// `import * as` of such a specifier. An `import(` takes none.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -81,10 +83,16 @@ pub fn check(root: &Path) -> Vec<Failure> {
     }
     let paths: HashSet<&str> = modules.iter().map(|(path, _)| path.as_str()).collect();
     let mut taken: HashMap<(String, &str), Vec<&str>> = HashMap::new();
+    let mut whole: HashMap<String, Vec<&str>> = HashMap::new();
     for (path, module) in &modules {
         for (name, specifier) in &module.takes {
             if let Some(from) = led_to(path, specifier, &paths) {
                 taken.entry((from, name)).or_default().push(path);
+            }
+        }
+        for specifier in &module.takes_all {
+            if let Some(from) = led_to(path, specifier, &paths) {
+                whole.entry(from).or_default().push(path);
             }
         }
     }
@@ -99,7 +107,7 @@ pub fn check(root: &Path) -> Vec<Failure> {
             .map(|area| format!("{area}/"));
         for (name, line) in &module.exports {
             let takers = taken.get(&(path.clone(), name.as_str()));
-            let mut takers = takers.into_iter().flatten();
+            let mut takers = takers.into_iter().chain(whole.get(path)).flatten();
             let (used, message) = match &area {
                 Some(area) => (
                     takers.any(|taker| !taker.starts_with(area)),
@@ -137,7 +145,7 @@ fn led_to(path: &str, specifier: &str, paths: &HashSet<&str>) -> Option<String> 
 ///   names of [`BEFORE_A_KIND`] stand between, and each of an `export { ... }`, with `from` after
 ///   it or not, by the name after its `as` where it has one;
 /// - a name that it takes: each of an `import { ... } from` or an `export { ... } from`, by the
-///   name before its `as`, also after `type`.
+///   name before its `as`, also after `type`, and each that the file exports of an `import * as`.
 ///
 /// Adds a failure for each `export` of another form, such as `export *` or `export default`, and for
 /// one that declares another name after its first ([`declares_another`]).
@@ -148,7 +156,11 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
         let follows_dot = at
             .checked_sub(1)
             .is_some_and(|dot| tokens[dot].is_punct('.'));
-        if !(exports || token.is_ident("import")) || follows_dot {
+        // A member that is named so, as in `{ export: 1 }`.
+        let is_member = tokens
+            .get(at + 1)
+            .is_some_and(|next| matches!(next.kind, Kind::Punct(':' | '?')));
+        if !(exports || token.is_ident("import")) || follows_dot || is_member {
             continue;
         }
         let mut next = at + 1;
@@ -161,6 +173,10 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
         }
         if let Some(name) = exports.then(|| declared(&tokens[next..])).flatten() {
             module.exports.push((name, token.line));
+            continue;
+        }
+        if let Some(specifier) = whole(&tokens[at..]) {
+            module.takes_all.push(specifier);
             continue;
         }
         while matches!(
@@ -214,12 +230,31 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
     module
 }
 
+/// The specifier of the `import * as <name> from` at the start of `tokens`, also after `type`.
+fn whole(tokens: &[Token]) -> Option<String> {
+    let star = 1 + usize::from(tokens.get(1)?.is_ident("type"));
+    if !tokens[0].is_ident("import") || !tokens.get(star)?.is_punct('*') {
+        return None;
+    }
+    match &tokens.get(star + 4)?.kind {
+        Kind::Str(specifier) => Some(specifier.clone()),
+        _ => None,
+    }
+}
+
 /// The name that the declaration at the start of `tokens` declares, where a kind of [`KINDS`]
-/// starts it, after names of [`BEFORE_A_KIND`] alone.
+/// starts it, after names of [`BEFORE_A_KIND`] alone, and after the `const` of a `const enum`.
 fn declared(tokens: &[Token]) -> Option<String> {
     let kind = tokens
         .iter()
         .position(|token| !BEFORE_A_KIND.iter().any(|name| token.is_ident(name)))?;
+    let kind = kind
+        + usize::from(
+            tokens[kind].is_ident("const")
+                && tokens
+                    .get(kind + 1)
+                    .is_some_and(|next| next.is_ident("enum")),
+        );
     let (kind, name) = (tokens.get(kind)?, tokens.get(kind + 1)?);
     match &name.kind {
         Kind::Ident(name) if KINDS.iter().any(|known| kind.is_ident(known)) => Some(name.clone()),
@@ -230,18 +265,19 @@ fn declared(tokens: &[Token]) -> Option<String> {
 /// Whether the declaration at the start of `tokens`, a `const` or a `let`, declares a name after its
 /// first: whether a `,` before the declaration's `;` has a name after it, and then a `=`, a `:` or
 /// the `;`, as the last name of a `let` with no value has. What stands between brackets is passed
-/// over, and so are the type parameters of a function, from a `<` right after a `=` to its `>`.
+/// over, and so are the type parameters of a function, from a `<` right after a `=`, a `:` or an
+/// `async` to its `>`.
 fn declares_another(tokens: &[Token]) -> bool {
     if !(tokens[0].is_ident("const") || tokens[0].is_ident("let")) {
         return false;
     }
     let (mut depth, mut parameters) = (0_usize, 0_usize);
-    let mut after_equals = false;
+    let (mut after_equals, mut before_a_function) = (false, false);
     for three in tokens.windows(3) {
         match three[0].kind {
             Kind::Punct('(' | '[' | '{') => depth += 1,
             Kind::Punct(')' | ']' | '}') => depth = depth.saturating_sub(1),
-            Kind::Punct('<') if after_equals || parameters > 0 => parameters += 1,
+            Kind::Punct('<') if before_a_function || parameters > 0 => parameters += 1,
             Kind::Punct('>') if !after_equals => parameters = parameters.saturating_sub(1),
             Kind::Punct(';') if depth == 0 => return false,
             Kind::Punct(',')
@@ -254,6 +290,7 @@ fn declares_another(tokens: &[Token]) -> bool {
             _ => {}
         }
         after_equals = three[0].is_punct('=');
+        before_a_function = after_equals || three[0].is_punct(':') || three[0].is_ident("async");
     }
     false
 }

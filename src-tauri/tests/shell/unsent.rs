@@ -1,5 +1,6 @@
 //! A request of which the shell can't make a try: one whose `If-Match` holds a line feed, which no
-//! header can hold, and one to an address that can hold no path.
+//! header can hold, one to an address that can hold no path, and one for whose key, or for the
+//! installation's ID that it carries, the system gives no random number.
 
 use serde_json::{Value, json};
 
@@ -99,6 +100,7 @@ fn shell_024_a_request_for_whose_id_the_system_gives_no_random_number_is_not_sen
         assert_eq!(line["level"], "error");
         assert_eq!(line["operation"], operation);
         assert_eq!(line["try"], "1");
+        assert_eq!(line["kind"], "TestFailure");
         started.device.fail_random_bytes(false);
         started.send(request).expect_err("the API refuses it");
         assert_eq!(started.api.requests().len(), 1);

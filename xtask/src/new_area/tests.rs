@@ -75,7 +75,7 @@ fn text(tree: &Tree, path: &str) -> String {
 }
 
 fn start(tree: &Tree, arguments: &[&str]) -> Result<NewArea, String> {
-    started(tree.root(), &owned(arguments))
+    started(tree.root(), &owned(arguments), |_, _| Ok(()))
 }
 
 #[test]
@@ -293,6 +293,22 @@ fn ops_09_an_area_that_the_checks_refuse_changes_nothing() {
         assert_eq!(everything(&tree), before);
         assert!(!tree.root().join("src").join(arguments[0]).exists());
     }
+}
+
+#[test]
+fn ops_09_a_formatter_that_refuses_the_files_changes_nothing() {
+    let tree = repository();
+    let before = everything(&tree);
+
+    let failed = started(tree.root(), &owned(&["notes", "Notes"]), |root, _| {
+        assert!(root.join("src/notes/page.tsx").exists());
+        Err("the formatter failed".to_owned())
+    })
+    .expect_err("the area doesn't start");
+
+    assert_eq!(failed, "the formatter failed\nNothing is changed.");
+    assert_eq!(everything(&tree), before);
+    assert!(!tree.root().join("src/notes").exists());
 }
 
 #[test]

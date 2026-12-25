@@ -315,12 +315,61 @@ fn test_07_statements_are_equal_whatever_comma_ends_their_lists_and_their_last_h
 
 #[test]
 fn test_07_two_texts_that_differ_in_white_space_alone_are_two() {
+    for (one, other) in [
+        ("press('Send');", "press('Se nd');"),
+        ("press('a b');", "press('a  b');"),
+        ("press(`Hello ${name}`);", "press(`Hello${name}`);"),
+        ("press(/a b/);", "press(/ab/);"),
+        ("draw(<p>Log out</p>);", "draw(<p>Logout</p>);"),
+    ] {
+        let tree = Tree::empty();
+        for (name, first) in [("a", one), ("b", other)] {
+            tree.write(
+                &format!("src/members/{name}.test.tsx"),
+                &window_test(name, &[&[first], &STEPS[1..]].concat()),
+            );
+        }
+        assert_failures(&check(tree.root()), &[]);
+    }
+}
+
+#[test]
+fn test_07_what_no_function_can_hold_is_no_step() {
     let tree = Tree::empty();
-    let mut other = STEPS;
-    other[1] = "await press('Se nd');";
-    tree.write("src/members/a.test.tsx", &window_test("a", &STEPS))
-        .write("src/members/b.test.tsx", &window_test("b", &other));
+    let uses = "use a::b;\n    use c::d;\n    use e::f;\n    use g::h;";
+    let members = "id: string;\n  readonly name: string;\n  role?: string;\n  'e-mail': string;";
+    for name in ["a", "b"] {
+        tree.write(
+            &format!("xtask/src/{name}.rs"),
+            &format!("mod tests {{\n    {uses}\n}}\n"),
+        )
+        .write(
+            &format!("tests/window/{name}.ts"),
+            &format!("interface A {{\n  {members}\n}}\n"),
+        );
+    }
     assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn test_07_a_block_with_an_attribute_or_a_label_or_none_before_its_brace_is_a_step_of_its_own() {
+    for block in [
+        "#[cfg(windows)]\n    for a in b {\n        c();\n    }",
+        "'a: for a in b {\n        c();\n    }",
+        "{\n        a();\n    }",
+        "pub(crate) fn a() {\n        b();\n    }",
+        "pub fn a() {\n        b();\n    }",
+    ] {
+        let tree = Tree::empty();
+        for name in ["a", "b"] {
+            let steps = ["one();", block, "three();", "four();"].join("\n    ");
+            tree.write(
+                &format!("src-tauri/tests/shell/{name}.rs"),
+                &format!("#[test]\nfn {name}() {{\n    {steps}\n}}\n"),
+            );
+        }
+        assert_eq!(check(tree.root()).len(), 1, "{block}");
+    }
 }
 
 #[test]

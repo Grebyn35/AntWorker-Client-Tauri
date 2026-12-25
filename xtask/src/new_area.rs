@@ -281,15 +281,13 @@ fn linked(text: &str, area: &NewArea) -> String {
     format!("{}{link}{}", &text[..after], &text[after..])
 }
 
-/// Starts the area that the arguments name at `root`, as [`started`] says, and has the window's
-/// formatter put [`COMPOSITION`] and the area's directory in form.
+/// Starts the area that the arguments name at `root`, as [`started`] says, with [`formatted`].
 ///
 /// # Errors
 ///
-/// Fails as [`started`] does, and where the formatter fails.
+/// Fails as [`started`] does.
 pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
-    let area = started(root, arguments)?;
-    formatted(root, &area)?;
+    let area = started(root, arguments, formatted)?;
     crate::output::print(&[
         area.filled("The area `{area}` has {a page}, {title}, last of `{place}` in src/main.ts, a test of it, and its spec, docs/spec/{area}.md."),
         "docs/guides/adding-an-area.md says where each next piece goes. `just checks` holds what is there.".to_owned(),
@@ -300,7 +298,8 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
 /// Writes what an area starts with, the one that the arguments name ([`new_area`]), at `root`: the
 /// files of [`NewArea::files`], the area's link into the spec README, and its page into [`COMPOSITION`],
 /// after those of its place, and where the plan is there and doesn't name the area, its
-/// row at the end of the plan's table of the areas that hold nothing of the contract.
+/// row at the end of the plan's table of the areas that hold nothing of the contract. `format` then
+/// puts the window's files in form.
 ///
 /// # Errors
 ///
@@ -308,10 +307,14 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
 /// in the shell, its spec, or a file of the window of its name, such as `src/main.ts`, is there, where
 /// the plan, the spec README or [`COMPOSITION`] can't be read, and where [`COMPOSITION`] or the plan
 /// is in a form that [`composed`] or [`planned`] can't write into. Fails, and puts back what it
-/// changed, where a file can't be written, and where the checks of the documents and of the tests'
-/// names then fail as they didn't before, as with an area whose IDs would be those of a file of
-/// rules, or a title with an acronym that the glossary doesn't list.
-fn started(root: &Path, arguments: &[String]) -> Result<NewArea, String> {
+/// changed, where a file can't be written, where the checks of the documents and of the tests' names
+/// then fail as they didn't before, as with an area whose IDs would be those of a file of rules, or a
+/// title with an acronym that the glossary doesn't list, and where `format` fails.
+fn started(
+    root: &Path,
+    arguments: &[String],
+    format: fn(&Path, &NewArea) -> Result<(), String>,
+) -> Result<NewArea, String> {
     let area = new_area(arguments)?;
     // A file beside the directory, such as src/main.ts, is what `./main` leads to.
     for there in [
@@ -350,30 +353,47 @@ fn started(root: &Path, arguments: &[String]) -> Result<NewArea, String> {
         .iter()
         .map(|(path, _)| (path.as_str(), fs::read_to_string(root.join(path)).ok()))
         .collect();
-    let failed = write(root, &area, &changed).err().or_else(|| {
-        refused(root)
-            .into_iter()
-            .find(|new| !before.iter().any(|old| (&old.path, &old.message) == (&new.path, &new.message)))
-            .map(|new| format!("{new}\nThe checks fail so with an area of this name and this title: nothing is changed."))
-    });
-    let Some(failed) = failed else {
-        return Ok(area);
+    let is_new = |new: &Failure| {
+        !before
+            .iter()
+            .any(|old| (&old.path, &old.message) == (&new.path, &new.message))
     };
-    for (path, text) in held {
-        match text {
-            Some(text) => fs::write(root.join(path), text),
-            None => fs::remove_file(root.join(path)),
+    let done = write_all(root, &area, &changed).and_then(|()| {
+        match refused(root).into_iter().find(is_new) {
+            Some(new) => Err(format!(
+                "{new}\nThe checks fail so with an area of this name and this title."
+            )),
+            None => format(root, &area),
         }
-        .map_err(|error| format!("{failed}\n{path} is not put back: {error}"))?;
+    });
+    match done {
+        Ok(()) => Ok(area),
+        Err(failed) => Err(match put_back(root, &area, &held) {
+            Ok(()) => format!("{failed}\nNothing is changed."),
+            Err(left) => format!("{failed}\nWhat is there is not put back: {left}"),
+        }),
     }
-    fs::remove_dir(root.join(area.filled("src/{area}")))
-        .map_err(|error| format!("{failed}\nsrc/{} is not removed: {error}", area.name))?;
-    Err(failed)
+}
+
+/// Puts back what [`write_all`] changed: writes each of `held`, a path from `root` with the text that it
+/// held, removes the file at each path that held none, and the directory of `area` in the window.
+fn put_back(root: &Path, area: &NewArea, held: &[(&str, Option<String>)]) -> Result<(), String> {
+    for (path, text) in held {
+        let path = root.join(path);
+        match text {
+            Some(text) => fs::write(&path, text),
+            None if path.exists() => fs::remove_file(&path),
+            None => Ok(()),
+        }
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    let directory = root.join(area.filled("src/{area}"));
+    fs::remove_dir(&directory).map_err(|error| format!("{}: {error}", directory.display()))
 }
 
 /// Writes each of `changed`, a path from `root` with its text, and makes the directory of `area` in
 /// the window first.
-fn write(root: &Path, area: &NewArea, changed: &[(String, String)]) -> Result<(), String> {
+fn write_all(root: &Path, area: &NewArea, changed: &[(String, String)]) -> Result<(), String> {
     fs::create_dir_all(root.join(area.filled("src/{area}"))).map_err(|error| error.to_string())?;
     for (path, text) in changed {
         fs::write(root.join(path), text).map_err(|error| format!("{path}: {error}"))?;

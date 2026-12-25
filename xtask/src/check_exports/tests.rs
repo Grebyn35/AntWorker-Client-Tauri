@@ -36,6 +36,29 @@ fn code_13_a_name_that_is_taken_by_another_name_as_a_type_or_by_a_test_passes() 
 }
 
 #[test]
+fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
+    let tree = Tree::empty();
+    tree.write(
+        "src/members/a.ts",
+        "export const one = 1;\nexport type Two = 2;\n",
+    )
+    .write("src/members/a.test.ts", "import * as a from './a';\n")
+    .write("src/members/b.ts", "export type Three = 3;\n")
+    .write("src/members/b.test.ts", "import type * as b from './b';\n");
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
+fn code_13_a_member_named_export_or_import_is_no_export() {
+    let tree = Tree::empty();
+    tree.write(
+        "src/members/a.ts",
+        "const words = { export: 'Export', import: 'Import' };\ninterface A {\n  export?: boolean;\n}\n",
+    );
+    assert_failures(&check(tree.root()), &[]);
+}
+
+#[test]
 fn code_13_a_name_of_an_index_file_that_only_its_own_area_takes_fails() {
     let tree = Tree::empty();
     tree.write(
@@ -91,6 +114,11 @@ fn code_13_an_export_that_declares_again_after_a_comma_fails() {
         ("export const one: Map<string, number> = f();", false),
         ("export const one = <A, B = string>(a: A) => a;", false),
         (
+            "export const one = async <A, B = string>(a: A) => a;",
+            false,
+        ),
+        ("export const one: <A, B = string>(a: A) => A = f;", false),
+        (
             "export const one = <A extends C<string>, B = string>(a: A) => a;",
             false,
         ),
@@ -110,6 +138,7 @@ fn code_13_a_name_that_no_other_file_takes_fails_of_each_kind() {
         "abstract class Alone {}",
         "class Alone {}",
         "const Alone = 1;",
+        "const enum Alone {}",
         "declare const Alone: number;",
         "enum Alone {}",
         "let Alone = 1;",
