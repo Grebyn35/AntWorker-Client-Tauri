@@ -8,7 +8,7 @@ What is done with the repository is a task of the `justfile` (OPS-01), and CI ru
 
 | Group | Holds |
 |---|---|
-| `develop` | Setting up a machine, running the app from the working tree, photographing its screens, formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
+| `develop` | Setting up a machine, running the app from the working tree, photographing its screens, starting an area ([the guide](../guides/adding-an-area.md)), formatting, the tests, the build of an installer, and the container that holds what the tasks need on Linux |
 | `check` | The checks: those of the code and of the repository's files, the three that run the app, which are the app from the working tree, the update of an installed app, and a renamed copy, the comparison of the components with the kit's previews, which `tests/kit/compare.ts` describes (ADR-0003), and `just ci`, which runs them all |
 | `generate` | What is made from other files of the repository: the types of both halves from the copy of the contract, the app's icons, and the license notices |
 | `product` | What a product sets of its own: its name and the key of its updates, once, at its start, and the API that its installers reach ([the guide](../guides/starting-a-product.md)) |
@@ -42,7 +42,7 @@ The tasks of CI that the rules' `Check` lines name, each with the rules that nam
 | The advisories of the dependencies of both halves | `advisories` | SEC-12 |
 | The build of the window, as the app tests build the app, which fails where the window's bundle holds a module that is neither a file of the window's own, nor one of a package whose license text the installed app carries, nor one of a part that `xtask/src/notices/bundled/parts.json` lists, and where a stylesheet of the bundle holds the text `data:`, or a module of it, but those that the check lists, code that writes a style element, as `vite.config.ts` says | `app-test` | CODE-12, SEC-03 |
 | The notices of the crates and, on Linux, of what the `.AppImage` carries, which the check of an update writes for its builds, and which fail where CODE-12's `ci: update-check` says | `update-check` | CODE-12 |
-| A copy of the repository that `just rename` renamed passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04 |
+| A copy of the repository that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test` | `check-rename` | ARCH-14, OPS-04, OPS-09 |
 | A release's installer, installed on each system and started, before the release is published | `release-check` | OPS-03 |
 
 ## What a machine needs
@@ -99,6 +99,6 @@ The app tests that read the window through a driver run on Linux and on Windows,
 
 `just dev-check` starts `just dev`, waits until the app's log names its start, fails unless the development server answers then, and ends both.
 
-`just check-rename` copies the repository's files into `target/check-rename/`, names the copy as another product with `just rename`, and runs `just setup`, `just checks` and `just app-test` in it (OPS-04). The copy goes once they have passed, and a copy that failed stays until the next run takes its place.
+`just check-rename` copies the repository's files into `target/check-rename/`, names the copy as another product with `just rename`, runs `just setup` in it, starts an area in it with `just new-area`, and runs `just checks` and `just app-test` in it (OPS-04, OPS-09). The copy goes once they have passed, and a copy that failed stays until the next run takes its place.
 
 `just update-check` is the check that shows an update from end to end (ADR-0004). It makes a key of its own, builds the app twice as the system's installer, as the versions 0.0.1-rc.1 and 0.0.1-rc.2, so that what it shows holds for a prerelease too (ADR-0020), under a name of the check's own and the identifier of the tests' builds (OPS-04), installs the older one as a person does, serves the newer one from a loopback address, and presses `Restart to update` in the installed app, through the driver on Linux and through the system's accessibility interface on macOS and on Windows. The key signs nothing else, and no person installs these builds (ADR-0009).

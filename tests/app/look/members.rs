@@ -3,7 +3,7 @@
 use app_support::SignIn;
 use serde_json::{Value, json};
 
-use crate::Screen;
+use crate::photographs::Screen;
 use crate::workspaces::{framed, page, workspace};
 
 /// The area's screens.

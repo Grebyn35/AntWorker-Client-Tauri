@@ -132,6 +132,28 @@ fn sec_02_the_window_gets_no_secret_and_gives_no_field_of_the_device() {
 }
 
 #[test]
+fn sec_02_an_answer_that_names_a_token_under_a_name_that_the_shell_isnt_told_of_makes_no_types() {
+    let held = r##""access_token": { "type": "string" }"##;
+    assert_unread(&[(
+        held,
+        r##""access_token": { "type": "string" }, "stream_token": { "type": "string" }"##,
+        "/components/schemas/Given holds `stream_token`, named as a token, which the window would get: the shell alone holds the fields of `SECRETS` in `xtask/src/types/held.rs` (SEC-02)",
+    )]);
+
+    // The time of a token's end is none.
+    let with_its_end = forms().replacen(
+        held,
+        r##""access_token": { "type": "string" }, "access_token_expires_at": { "type": "string" }"##,
+        1,
+    );
+    let window = made_of(&with_its_end, &format!("{TYPESCRIPT_DIR}schemas.ts"));
+    assert!(
+        window.contains("access_token_expires_at?: string;"),
+        "{window}"
+    );
+}
+
+#[test]
 fn arch_04_a_request_refuses_a_field_that_its_closed_body_or_its_parameters_do_not_name() {
     let closed = forms().replacen(
         r##""required": ["email"],"##,

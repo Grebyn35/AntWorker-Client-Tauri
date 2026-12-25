@@ -201,10 +201,24 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
     let Some(ready) = app.state::<Updates>().ready() else {
         return Err(RestartFailure::NothingReady);
     };
+    install(ready, Arc::clone(&device), &log).await?;
+    Ok(open_again(app, device, log).await?)
+}
+
+/// Puts `ready` in place through `device`, off the async runtime's threads, with the lines of `log`
+/// about it.
+///
+/// # Errors
+///
+/// Fails where the update can't be put in place, which `log` then says.
+async fn install(
+    ready: Arc<Ready>,
+    device: Arc<dyn Device>,
+    log: &Arc<Log>,
+) -> Result<(), RestartFailure> {
     log.info("update.installing", &[("version", &ready.update.version)]);
     let installing = tauri::async_runtime::spawn_blocking({
-        let log = Arc::clone(&log);
-        let device = Arc::clone(&device);
+        let log = Arc::clone(log);
         move || {
             // A secret that the app copied leaves the clipboard before the installer may end
             // this process (SHELL-071), and the lines above are in the file.
@@ -215,12 +229,11 @@ pub async fn restart_to_update<R: Runtime>(app: AppHandle<R>) -> Result<(), Rest
             Ok::<(), FailureKind>(())
         }
     });
-    let installed = installing
+    installing
         .await
-        .unwrap_or_else(|error| Err(FailureKind::of(&error)));
-    if let Err(kind) = installed {
-        log.error("update.install_failed", &[("kind", kind.name())]);
-        return Err(RestartFailure::InstallFailed);
-    }
-    Ok(open_again(app, device, log).await?)
+        .unwrap_or_else(|error| Err(FailureKind::of(&error)))
+        .map_err(|kind| {
+            log.error("update.install_failed", &[("kind", kind.name())]);
+            RestartFailure::InstallFailed
+        })
 }

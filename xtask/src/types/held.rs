@@ -16,6 +16,15 @@ pub const SECRETS: [&str; 4] = [
     "device_tokens",
 ];
 
+/// The end of the name of a field that says when a token expires, and holds none.
+const EXPIRES: &str = "_expires_at";
+
+/// Whether the field `name` of an answer or a frame is named as a token that [`SECRETS`] lacks: its
+/// name holds `token`, and doesn't end with [`EXPIRES`]. The window's types would hold it (SEC-02).
+fn is_unlisted_token(name: &str) -> bool {
+    name.contains("token") && !name.ends_with(EXPIRES) && !SECRETS.contains(&name)
+}
+
 /// The fields of a request's body that the sender adds, by their names: the installation's ID and
 /// the device's name. The window's request lacks them.
 pub const DEVICE: [&str; 2] = ["device_id", "device_name"];
@@ -48,7 +57,8 @@ impl Sides {
     /// other, that is closed ([`super::model::Named::closed`]), whose type refuses a field more
     /// in a request and passes over one in an answer (ARCH-07), or that names no field and takes
     /// any ([`takes_any`]), whose type holds each field in a request ([`Sides::holds_any`]) and
-    /// none in an answer.
+    /// none in an answer. Fails, too, on a schema that an answer reaches and that names a token
+    /// that [`SECRETS`] lacks ([`is_unlisted_token`]).
     pub fn of(model: &Model) -> Result<Self, Unread> {
         let mut requests = BTreeSet::new();
         let mut answers = BTreeSet::new();
@@ -64,7 +74,21 @@ impl Sides {
             reach(model, &Shape::Schema(frame.payload.clone()), &mut answers);
         }
         for named in &model.schemas {
-            if !requests.contains(&named.name) || !answers.contains(&named.name) {
+            if !answers.contains(&named.name) {
+                continue;
+            }
+            if let Schema::Object(fields) = &named.schema
+                && let Some(field) = fields.iter().find(|field| is_unlisted_token(&field.name))
+            {
+                return Err(Unread::at(
+                    &format!("/components/schemas/{}", named.name),
+                    format!(
+                        "holds `{}`, named as a token, which the window would get: the shell alone holds the fields of `SECRETS` in `xtask/src/types/held.rs` (SEC-02)",
+                        field.name
+                    ),
+                ));
+            }
+            if !requests.contains(&named.name) {
                 continue;
             }
             let held = matches!(&named.schema, Schema::Object(fields) if fields.iter().any(|field| {

@@ -1,6 +1,7 @@
 //! `rename`, which names a product (OPS-04): its name, its identifier and the place of its
 //! updates, each in the build's settings. `check-rename` shows that a copy of the repository
-//! that the task renamed passes the checks and the app tests.
+//! that the task renamed, and in which `just new-area` started an area (OPS-09), passes the checks
+//! and the app tests.
 
 use std::fs;
 use std::path::Path;
@@ -230,12 +231,13 @@ const COPY_NAMES: [&str; 3] = [
     "example/renamed-product",
 ];
 
-/// The tasks that `check-rename` runs in the renamed copy, in this order.
-const COPY_TASKS: [&str; 3] = ["setup", "checks", "app-test"];
+/// The name and the title of the area that `check-rename` starts in its copy.
+const COPY_AREA: [&str; 2] = ["project_notes", "Project notes"];
 
 /// Copies the files of the repository ([`walk::files`]) into `target/check-rename/`, in place
-/// of what an earlier run left there, renames the copy with `just rename` and [`COPY_NAMES`],
-/// and runs each task of [`COPY_TASKS`] in it. It removes the copy once every task has passed.
+/// of what an earlier run left there, renames the copy with `just rename` and [`COPY_NAMES`], sets it
+/// up with `just setup`, starts an area in it with `just new-area` and [`COPY_AREA`], and runs
+/// `just checks` and `just app-test` in it. It removes the copy once every task has passed.
 ///
 /// # Errors
 ///
@@ -273,12 +275,11 @@ pub fn check(root: &Path, _arguments: &[String]) -> Result<(), String> {
             ))
         }
     };
-    let mut rename = vec!["rename"];
-    rename.extend(COPY_NAMES);
-    just(&rename)?;
-    for task in COPY_TASKS {
-        just(&[task])?;
-    }
+    just(&[&["rename"], &COPY_NAMES[..]].concat())?;
+    just(&["setup"])?;
+    just(&[&["new-area"], &COPY_AREA[..]].concat())?;
+    just(&["checks"])?;
+    just(&["app-test"])?;
     fs::remove_dir_all(&copy).map_err(|error| format!("{}: {error}", copy.display()))
 }
 

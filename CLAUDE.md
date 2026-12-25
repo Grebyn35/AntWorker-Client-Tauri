@@ -66,6 +66,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | Task | Does |
 |---|---|
 | `just setup` | Checks the machine's Rust, Node.js and, on Linux, the system's libraries, then installs the tools and the window's packages |
+| `just new-area` | Starts an area of the window, with a page, a test and a spec ([the guide](docs/guides/adding-an-area.md)) |
 | `just fmt` | Formats the code of both halves |
 | `just checks` | Runs the checks that need neither a built app, nor a database of advisories, nor a browser: the formatters, the lints, the links of the doc comments, the checks that read the repository's files, the licenses, the shell tests but those of `just device-test`, the window tests and the tests of the checks |
 | `just ci` | Runs what CI's jobs run on a push but the release job's, on this system: `just checks`, `just advisories`, `just device-test`, `just app-test`, `just dev-check`, `just update-check`, `just check-rename` and `just kit-check` |
@@ -75,7 +76,7 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 | `just dev-check` | Runs the app from the working tree as `just dev` does, until its log names its start |
 | `just update-check` | Shows an update from end to end, with this system's installer |
 | `just kit-check` | Compares each component with the kit's preview of it, in the light and the dark theme, in a browser that it installs first, and writes the pictures that differ to `target/kit-compare/` |
-| `just check-rename` | Shows that a copy of the repository that `just rename` renamed passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
+| `just check-rename` | Shows that a copy of the repository that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test`. A change that writes the product's name or its identifier anywhere, or reads either in a test, runs it before its push |
 | `just dev` | Runs the app from the working tree |
 | `just look` | Photographs the built app's screens, in both themes and at four sizes, into `target/look/`, on Linux or in the container |
 | `just build` | Builds this system's installer |

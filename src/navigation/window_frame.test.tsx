@@ -120,6 +120,17 @@ test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control
   }
 });
 
+test('navigation_004_a_page_opens_at_its_top_where_the_one_before_was_scrolled_down', async () => {
+  windowFrameShell();
+  draw(windowFrame());
+  screen.getByRole('main').scrollTop = 300;
+
+  await userEvent.click(entry('Files'));
+
+  expect(openTitle()).toBe('Files');
+  expect(screen.getByRole('main').scrollTop).toBe(0);
+});
+
 test('navigation_004_the_window_s_frame_opens_on_the_first_page_of_the_sidebar', () => {
   windowFrameShell();
   for (const [pages, first] of [

@@ -13,7 +13,7 @@ The repository in which a desktop client for workspace-based products is built, 
 - [docs/spec/](docs/spec/README.md): what each area guarantees, written as each area is built.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
 - [docs/operations/](docs/operations/ci.md): how a machine is set up, how the client is built, checked and released, how an installed app updates, the threat model, and the map of the security bar's requirements.
-- [docs/guides/](docs/guides/starting-a-product.md): how a developer carries out a piece of work, which so far is starting a product from the template.
+- [docs/guides/](docs/guides/): how a developer carries out a piece of work: [starting a product](docs/guides/starting-a-product.md) from the template, and [adding an area](docs/guides/adding-an-area.md).
 - [SECURITY.md](SECURITY.md): how a vulnerability is reported.
 - [CHANGELOG.md](CHANGELOG.md): what each release changes, for the forks that port it.
 - [design/](design/README.md): the design's boards and the kit of components, a reference that the client is written from.
@@ -33,7 +33,7 @@ just checks   # runs the checks that need neither a built app, nor a database of
 
 ## Starting a product
 
-No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far, such as its name, its icon, its look, its language and the key of its updates.
+No product can start from the template yet: the client is being built, and the plan's last step ends with a release candidate. [The guide to starting a product](docs/guides/starting-a-product.md) holds what a product sets of what is built so far, such as its name, its icon, its look, its language and the key of its updates, and [the guide to adding an area](docs/guides/adding-an-area.md) how it gets parts of its own.
 
 ## License and suggestions
 

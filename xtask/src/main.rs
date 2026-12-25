@@ -28,6 +28,7 @@ mod installed;
 mod key;
 mod licenses;
 mod markdown;
+mod new_area;
 mod notices;
 mod output;
 mod release;
@@ -80,7 +81,7 @@ const OTHER_CHECKS: [(&str, Check); 2] = [
 
 /// The tasks, each by the name that runs it, with the arguments that it takes after its name,
 /// or `""` where it takes none.
-const TASKS: [(&str, &str, Task); 17] = [
+const TASKS: [(&str, &str, Task); 18] = [
     ("setup", "", setup::check),
     ("installed", "", installed::check),
     ("notices", "", notices::write),
@@ -88,6 +89,7 @@ const TASKS: [(&str, &str, Task); 17] = [
     ("contract", "[file]", types::run),
     ("build", "", builds::build),
     ("build-for-update-check", "", builds::build_for_update_check),
+    ("new-area", "<name> <title>", new_area::run),
     ("rename", "<name> <identifier> <updates>", rename::run),
     ("check-rename", "", rename::check),
     ("api-address", "<address>", api_address::run),

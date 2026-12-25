@@ -56,7 +56,7 @@ An area is the unit that a spec covers ([spec README](spec/README.md)). The area
 | `workspace_files` | Workspace files | `GET /v1/public/workspace-files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files`<br>`POST /v1/workspaces/{workspace_id}/files`<br>`DELETE /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}/content` | `file.deleted`<br>`file.uploaded` |
 | `superadmin` | Superadmin | `GET /v1/superadmin/workspaces`<br>`POST /v1/superadmin/workspaces`<br>`DELETE /v1/superadmin/workspaces/{workspace_id}`<br>`POST /v1/superadmin/workspaces/{workspace_id}/transfer`<br>`GET /v1/users/me/superadmin` | `superadmin.added`<br>`superadmin.removed` |
 
-Two areas hold no operation and no frame of the contract:
+These areas hold no operation and no frame of the contract:
 
 | Area | Holds |
 |---|---|
@@ -96,7 +96,6 @@ What a developer, whoever releases, and a product that starts from the template 
 
 | What is done | What the step builds | Step | Home |
 |---|---|---|---|
-| Adding an area | A task that writes a new area's directories, its spec and its lines of the composition files, a check that a copy of the repository with such an area passes the checks, and the guide, which says where each piece of an area goes | 6 | `docs/guides/adding-an-area.md` |
 | Updates of the dependencies | Proposals, each week, for the pins that a service can read, each checked by CI as any change is, and the list of the pins that move by hand (CODE-01) | 8 | `docs/operations/ci.md` |
 | Advisories between pushes | A run of `just advisories` on a schedule, so that an advisory that is listed after the last push is found (SEC-12) | 8 | `docs/operations/ci.md` |
 | What a pull request needs before it merges | No task: the jobs to require, and how a repository's owner requires them on GitHub | 8 | `docs/operations/ci.md` |

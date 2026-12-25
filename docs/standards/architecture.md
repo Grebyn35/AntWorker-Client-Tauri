@@ -65,6 +65,13 @@ The code of an area is in the area's directory of each half, which [The code, by
 - Why: a spec, its code and its tests are found by one name, and a product may delete an area by hand (ADR-0010).
 - Check: `ci: check-repository`, as far as `xtask/src/check_layout.rs` says what it reads, and `review`.
 
+### ARCH-17 A file of an area is named for what it holds
+An area's directory holds its index file, `index.ts` in the window and `mod.rs` in the shell, its words in `words.ts` (UI-03), and one file for each thing that it draws, holds or does, named for the thing: a page or another screen, as `page.tsx` or `verify_email.tsx`, what reads and holds something of the API's, as `live.ts` of the members' rows, or a duty of the shell, as `clipboard.rs`. A test's file has the name of the file, or of the part of a behavior, that it proves. The words of a name are joined by `_`, but in `src/components/`, whose files have the kit's names.
+
+The function of a command stands in the file of its duty. It takes what Tauri gives it, calls the function that does the duty, and gives the window the answer or the failure, with the line of the log where that says one.
+- Why: whoever looks for a screen, a duty or its tests finds it by the name of a file, and a duty that a command's function doesn't hold is called from anywhere in the shell.
+- Check: `review`.
+
 ### ARCH-10 An area is used through its index file alone, but by the page, the build, the tasks and a test of a stylesheet
 Code of the halves outside an area's directory, and a test of the window or of the shell outside it, uses the area only through the directory's index file, and reaches no other file of it. The window's code uses the types that are made from the copy of the contract (ARCH-04) the same way, through `src/contract/index.ts`. The page, the build's settings, the build script and a task's code may name and read any file of an area, as the page links the stylesheet of its own spinner (STARTUP-034), as `vite.config.ts` names the components' icons and stylesheets (ADR-0028), as the shell's build script reads the tokens (SHELL-107), as the comparison with the kit builds the components' stylesheet with the kit's previews among its sources, and as a check reads the files that it checks. A test may read a stylesheet or the tokens of `components`, where what it proves is what they draw, as the page of a window test lays nothing out: whether the sidebar's words are hidden on its rail, what the page draws before the window's code has loaded (STARTUP-034), or the color of the window's background (SHELL-107).
 - Why: what an area offers the others is read in one file, and the rest of it changes freely (ADR-0013).

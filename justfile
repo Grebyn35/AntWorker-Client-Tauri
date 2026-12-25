@@ -82,6 +82,11 @@ dev: bound-build check-installed
 look *screens: build-for-tests
     cargo run --locked --package app-tests --bin look -- {{ screens }}
 
+# Starts an area of the window, with a page of the open workspace, a test and a spec, as in `just new-area project_notes "Project notes"` (OPS-09).
+[group('develop')]
+new-area name title: check-installed
+    {{ xtask }} new-area {{ quote(name) }} {{ quote(title) }}
+
 # Formats the code of both halves.
 [group('develop')]
 fmt:
@@ -192,7 +197,7 @@ update-check: bound-build notices
     {{ xtask }} build-for-update-check
     cargo test --locked --package app-tests --test installed -- --test-threads=1
 
-# Fails unless a copy that `just rename` renamed passes `just checks` and `just app-test` (OPS-04).
+# Fails unless a copy that `just rename` renamed, and in which `just new-area` started an area, passes `just checks` and `just app-test` (OPS-04, OPS-09).
 [group('check')]
 check-rename:
     {{ xtask }} check-rename
@@ -203,7 +208,7 @@ kit-check:
     npx --no playwright-core install --only-shell chromium
     node tests/kit/compare.ts
 
-# Takes the contract at the file, where one is given, as the copy, makes the types of both halves from the copy, and names what of it no area holds (ARCH-04).
+# Takes the contract at the file, where one is given, as the copy, makes the types of both halves from the copy, and fails on what of it no area holds, and on what an area holds that it lacks (ARCH-04, DOC-14).
 [group('generate')]
 contract *file:
     {{ xtask }} contract {{ if file == "" { "" } else { quote(file) } }}

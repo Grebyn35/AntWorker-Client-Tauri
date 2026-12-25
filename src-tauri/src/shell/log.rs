@@ -356,8 +356,8 @@ impl LogFile {
             .iter()
             .position(|byte| *byte == b'\n')
             .map_or(&[][..], |end| &held[from + end + 1..]);
-        // The kept lines take the file's place in one step. Where the system refuses that, as
-        // Windows does while another program holds the file open, they are written over it.
+        // The kept lines take the file's place in one step. Where the system refuses that, as one
+        // may while another program holds the file open, they are written over it.
         let newer = self.path.with_extension("log.new");
         made_for_owner(&newer)?.write_all(kept)?;
         if fs::rename(&newer, &self.path).is_err() {

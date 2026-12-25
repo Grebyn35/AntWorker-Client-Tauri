@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import {
@@ -64,6 +65,8 @@ test('members_001_the_page_goes_with_its_entry_where_the_permission_to_read_the_
   expect(shell.requestsOf(MEMBERS)).toHaveLength(1);
   await act(() => shell.frame(workspaceUpdated(ACME.id)));
   await waitFor(() => expect(entry()).not.toBeNull());
+  // A product's own page may have opened in its place meanwhile (NAVIGATION-004).
+  await userEvent.click(entry() as HTMLElement);
   expect(openTitle()).toBe('Members');
 });
 

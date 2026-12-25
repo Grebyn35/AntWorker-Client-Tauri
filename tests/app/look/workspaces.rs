@@ -5,7 +5,8 @@ use app_support::{App, SignIn, signed_in};
 use serde_json::{Value, json};
 use test_support::{Reply, USER};
 
-use crate::{Screen, members};
+use crate::members;
+use crate::photographs::Screen;
 
 /// The area's screens.
 pub const SCREENS: &[Screen] = &[

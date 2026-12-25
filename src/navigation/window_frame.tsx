@@ -90,6 +90,18 @@ function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & {
   return <Sidebar.Section {...props} className={fade ? 'motion-fade-in' : undefined} />;
 }
 
+/**
+ * The column that shows the page `children`, which scrolls as one. Each page is given a column of its
+ * own, by the page's key, so that it opens at its top (NAVIGATION-004).
+ */
+function Column({ children }: { readonly children: ReactNode }) {
+  return (
+    <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-window bg-surface px-8 pt-7 pb-8 shadow-hairline">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-5">{children}</div>
+    </main>
+  );
+}
+
 /** The page of `pages` whose key is `key`, or else the first of them, or none where they are none. */
 function pageOf(pages: readonly Page[], key: string | null): Page | undefined {
   return pages.find((page) => page.key === key) ?? pages[0];
@@ -278,11 +290,7 @@ export function WindowFrame({
           {action === undefined ? null : <Fragment key="action">{action}</Fragment>}
         </Sidebar.Footer>
       </Sidebar>
-      <main className="m-2 ml-0 flex min-w-0 flex-1 flex-col overflow-y-auto rounded-window bg-surface px-8 pt-7 pb-8 shadow-hairline">
-        <div key={open?.key} className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-5">
-          {open === undefined && shown === 'workspace' ? noPage : open?.page}
-        </div>
-      </main>
+      <Column key={open?.key}>{open === undefined && shown === 'workspace' ? noPage : open?.page}</Column>
     </div>
   );
 }
