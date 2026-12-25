@@ -1,4 +1,9 @@
 //! The tests of what `check-copies` takes for a statement, and for two that are equal.
+//!
+//! The formatters decide what a statement looks like, so they say best whether the reading of it holds:
+//! each block of the repository's tests, put some loops deeper, formatted by Biome or rustfmt at
+//! several widths, and read again, says the same. A change of the reading is tried so, by a throwaway
+//! test that writes the blocks to a directory outside the repository.
 
 use super::{STEPS, copy_of, window_test};
 use crate::check_copies::check;
