@@ -418,6 +418,7 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
             settings["app"]["windows"] = json!([
                 { "label": "main", "url": "index.html" },
                 { "label": "more", "url": "http://y.example/" },
+                { "label": "last", "url": "data:text/html,A" },
             ]);
         }),
         [
@@ -428,6 +429,10 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
             Failure::file(
                 BUILD_SETTINGS,
                 "`url` of a window of `app.windows` is `http://y.example/`, from which the window would load its page (SEC-03)"
+            ),
+            Failure::file(
+                BUILD_SETTINGS,
+                "`url` of a window of `app.windows` is `data:text/html,A`, from which the window would load its page (SEC-03)"
             ),
         ]
     );

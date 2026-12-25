@@ -82,7 +82,7 @@ fn allows(directive: &str, source: &str) -> bool {
 /// the grants reads every file of that directory as granted.
 ///
 /// It fails where `build.frontendDist`, or the `url` of a window of `app.windows`, is a text that
-/// holds `://`, which Tauri takes as an address: the window would load its page from there.
+/// holds a `:`, which Tauri takes as an address: the window would load its page from there.
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing or is no list, where a key of `plugins.updater` that starts with `dangerous`
@@ -265,7 +265,7 @@ fn pages_elsewhere(settings: &Value) -> Vec<String> {
         .into_iter()
         .chain(windows.map(|window| ("url` of a window of `app.windows", &window["url"])))
         .filter_map(|(setting, page)| Some((setting, page.as_str()?)))
-        .filter(|(_, page)| page.contains("://"))
+        .filter(|(_, page)| page.contains(':'))
         .map(|(setting, address)| {
             format!(
                 "`{setting}` is `{address}`, from which the window would load its page (SEC-03)"

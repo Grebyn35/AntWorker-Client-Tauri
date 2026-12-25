@@ -57,7 +57,7 @@ struct Module {
 ///
 /// A file takes a name of another by an `import { ... } from`, or an `export { ... } from`, whose
 /// specifier starts with `./` or `../` and leads to the file ([`led_to`]), and each name of it by an
-/// `import * as` of such a specifier. An `import(` takes none.
+/// `import * as` or an `import(` of such a specifier.
 pub fn check(root: &Path) -> Vec<Failure> {
     let files = match walk::files(root) {
         Ok(files) => files,
@@ -145,22 +145,26 @@ fn led_to(path: &str, specifier: &str, paths: &HashSet<&str>) -> Option<String> 
 ///   names of [`BEFORE_A_KIND`] stand between, and each of an `export { ... }`, with `from` after
 ///   it or not, by the name after its `as` where it has one;
 /// - a name that it takes: each of an `import { ... } from` or an `export { ... } from`, by the
-///   name before its `as`, also after `type`, and each that the file exports of an `import * as`.
+///   name before its `as`, also after `type`, and each that the file exports of an `import * as` and of an `import(`.
 ///
-/// Adds a failure for each `export` of another form, such as `export *` or `export default`, and for
+/// It reads the `export` and the `import` that start a line outside each pair of brackets: a member
+/// may be named so. Adds a failure for each `export` of another form, such as `export *` or `export default`, and for
 /// one that declares another name after its first ([`declares_another`]).
 fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
-    let mut module = Module::default();
+    let mut module = Module {
+        takes_all: taken_whole(tokens),
+        ..Module::default()
+    };
+    let mut depth = 0_usize;
     for (at, token) in tokens.iter().enumerate() {
+        match token.kind {
+            Kind::Punct('(' | '[' | '{') => depth += 1,
+            Kind::Punct(')' | ']' | '}') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
         let exports = token.is_ident("export");
-        let follows_dot = at
-            .checked_sub(1)
-            .is_some_and(|dot| tokens[dot].is_punct('.'));
-        // A member that is named so, as in `{ export: 1 }`.
-        let is_member = tokens
-            .get(at + 1)
-            .is_some_and(|next| matches!(next.kind, Kind::Punct(':' | '?')));
-        if !(exports || token.is_ident("import")) || follows_dot || is_member {
+        let starts_its_line = at == 0 || tokens[at - 1].line < token.line;
+        if !(exports || token.is_ident("import")) || depth > 0 || !starts_its_line {
             continue;
         }
         let mut next = at + 1;
@@ -173,10 +177,6 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
         }
         if let Some(name) = exports.then(|| declared(&tokens[next..])).flatten() {
             module.exports.push((name, token.line));
-            continue;
-        }
-        if let Some(specifier) = whole(&tokens[at..]) {
-            module.takes_all.push(specifier);
             continue;
         }
         while matches!(
@@ -230,16 +230,26 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
     module
 }
 
-/// The specifier of the `import * as <name> from` at the start of `tokens`, also after `type`.
-fn whole(tokens: &[Token]) -> Option<String> {
-    let star = 1 + usize::from(tokens.get(1)?.is_ident("type"));
-    if !tokens[0].is_ident("import") || !tokens.get(star)?.is_punct('*') {
-        return None;
-    }
-    match &tokens.get(star + 4)?.kind {
-        Kind::Str(specifier) => Some(specifier.clone()),
-        _ => None,
-    }
+/// The specifier of each `import * as <name> from`, also after `type`, and of each `import(` of a text
+/// in `tokens`.
+fn taken_whole(tokens: &[Token]) -> Vec<String> {
+    tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| token.is_ident("import"))
+        .filter_map(|(at, _)| {
+            let after = at + 1 + usize::from(tokens.get(at + 1)?.is_ident("type"));
+            let from = match tokens.get(after)?.kind {
+                Kind::Punct('*') => after + 4,
+                Kind::Punct('(') => after + 1,
+                _ => return None,
+            };
+            match &tokens.get(from)?.kind {
+                Kind::Str(specifier) => Some(specifier.clone()),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 /// The name that the declaration at the start of `tokens` declares, where a kind of [`KINDS`]
@@ -263,34 +273,36 @@ fn declared(tokens: &[Token]) -> Option<String> {
 }
 
 /// Whether the declaration at the start of `tokens`, a `const` or a `let`, declares a name after its
-/// first: whether a `,` before the declaration's `;` has a name after it, and then a `=`, a `:` or
-/// the `;`, as the last name of a `let` with no value has. What stands between brackets is passed
-/// over, and so are the type parameters of a function, from a `<` right after a `=`, a `:` or an
-/// `async` to its `>`.
+/// first: whether a `,` outside each pair of brackets and before the declaration's `;` ends its line,
+/// as the formatter breaks such a declaration, and has a name after it with a `=` or a `:`, or has a
+/// name and then the `;` after it, as the last name of a `let` with no value has. A `<` at the end of
+/// a line and the `>` that starts one are a pair of brackets too, around type parameters.
 fn declares_another(tokens: &[Token]) -> bool {
     if !(tokens[0].is_ident("const") || tokens[0].is_ident("let")) {
         return false;
     }
-    let (mut depth, mut parameters) = (0_usize, 0_usize);
-    let (mut after_equals, mut before_a_function) = (false, false);
+    let mut depth = 0_usize;
+    let mut line = tokens[0].line;
     for three in tokens.windows(3) {
+        let ends_its_line = three[1].line > three[0].line;
+        let starts_its_line = three[0].line > line;
+        line = three[0].line;
         match three[0].kind {
             Kind::Punct('(' | '[' | '{') => depth += 1,
             Kind::Punct(')' | ']' | '}') => depth = depth.saturating_sub(1),
-            Kind::Punct('<') if before_a_function || parameters > 0 => parameters += 1,
-            Kind::Punct('>') if !after_equals => parameters = parameters.saturating_sub(1),
+            Kind::Punct('<') if ends_its_line => depth += 1,
+            Kind::Punct('>') if starts_its_line => depth = depth.saturating_sub(1),
             Kind::Punct(';') if depth == 0 => return false,
-            Kind::Punct(',')
-                if depth + parameters == 0
-                    && matches!(three[1].kind, Kind::Ident(_))
-                    && matches!(three[2].kind, Kind::Punct('=' | ':' | ';')) =>
-            {
-                return true;
+            Kind::Punct(',') if depth == 0 && matches!(three[1].kind, Kind::Ident(_)) => {
+                let after = &three[2];
+                if after.is_punct(';')
+                    || ends_its_line && (after.is_punct('=') || after.is_punct(':'))
+                {
+                    return true;
+                }
             }
             _ => {}
         }
-        after_equals = three[0].is_punct('=');
-        before_a_function = after_equals || three[0].is_punct(':') || three[0].is_ident("async");
     }
     false
 }

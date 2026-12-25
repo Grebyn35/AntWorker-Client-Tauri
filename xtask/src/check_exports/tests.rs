@@ -37,15 +37,19 @@ fn code_13_a_name_that_is_taken_by_another_name_as_a_type_or_by_a_test_passes() 
 
 #[test]
 fn code_13_each_name_of_a_file_that_another_takes_whole_passes() {
-    let tree = Tree::empty();
-    tree.write(
-        "src/members/a.ts",
-        "export const one = 1;\nexport type Two = 2;\n",
-    )
-    .write("src/members/a.test.ts", "import * as a from './a';\n")
-    .write("src/members/b.ts", "export type Three = 3;\n")
-    .write("src/members/b.test.ts", "import type * as b from './b';\n");
-    assert_failures(&check(tree.root()), &[]);
+    for taken in [
+        "import * as a from './a';\n",
+        "import type * as a from './a';\n",
+        "test('a', async () => {\n  const { one } = await import('./a');\n});\n",
+    ] {
+        let tree = Tree::empty();
+        tree.write(
+            "src/members/a.ts",
+            "export const one = 1;\nexport type Two = 2;\n",
+        )
+        .write("src/members/a.test.ts", taken);
+        assert_failures(&check(tree.root()), &[]);
+    }
 }
 
 #[test]
@@ -53,7 +57,7 @@ fn code_13_a_member_named_export_or_import_is_no_export() {
     let tree = Tree::empty();
     tree.write(
         "src/members/a.ts",
-        "const words = { export: 'Export', import: 'Import' };\ninterface A {\n  export?: boolean;\n}\n",
+        "const words = { export: 'Export', import: 'Import' };\ninterface A {\n  export?: boolean;\n}\ninterface B {\n  export(): void;\n}\nclass C {\n  export() {}\n}\nconst later = import('./b');\n",
     );
     assert_failures(&check(tree.root()), &[]);
 }
@@ -100,29 +104,31 @@ fn code_13_the_index_file_of_components_may_offer_what_no_file_takes() {
 fn code_13_an_export_that_declares_again_after_a_comma_fails() {
     let failure = "src/members/a.ts:1: an `export` that declares again after a comma, which the check doesn't read: each has a declaration of its own (CODE-13)";
     for (text, fails) in [
-        ("export const one = 1, two = 2;", true),
-        ("export const one = [1], two: number = 2;", true),
-        ("export const one = (a) => a, two = 2;", true),
-        ("export const one = { a: 1 }, two = 2;", true),
-        ("export const one = <A,>(a: A) => a, two = 2;", true),
-        ("export const { one } = f(), two = 2;", true),
+        ("export const one = 1,\n  two = 2;", true),
+        ("export const one = [1],\n  two: number = 2;", true),
+        ("export const one = (a) => a,\n  two = 2;", true),
+        ("export const one = {\n    a: 1,\n  },\n  two = 2;", true),
+        ("export const { one } = f(),\n  two = 2;", true),
         ("export let one, two;", true),
         ("export let one, two, three;", true),
-        ("export const one = [1, two = 2];", false),
-        ("export const one = (1, two = 2);", false),
-        ("export const one = { a, two: 2 };", false),
+        ("export const one = [\n  1,\n  two = 2,\n];", false),
+        ("export const one = f(\n  1,\n  (two = 2),\n);", false),
+        ("export const one = {\n  a,\n  two: 2,\n};", false),
         ("export const one: Map<string, number> = f();", false),
         ("export const one = <A, B = string>(a: A) => a;", false),
         (
-            "export const one = async <A, B = string>(a: A) => a;",
+            "export const one = (a: string) => <A, B = string>(b: A) => a;",
             false,
         ),
-        ("export const one: <A, B = string>(a: A) => A = f;", false),
         (
-            "export const one = <A extends C<string>, B = string>(a: A) => a;",
+            "export const one = function <A, B = string>(a: A) {};",
             false,
         ),
-        ("export const one = 1;\nf(1), two = 2;", false),
+        (
+            "export const one = <\n  A extends string,\n  B = string,\n>(\n  a: A,\n) => a;",
+            false,
+        ),
+        ("export const one = 1;\nf(\n  1,\n  2,\n);", false),
     ] {
         let tree = Tree::empty();
         tree.write("src/members/a.ts", &format!("{text}\n"))

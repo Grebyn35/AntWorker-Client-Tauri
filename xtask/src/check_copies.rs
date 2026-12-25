@@ -18,14 +18,34 @@ const RUST_DIRS: [&str; 2] = ["src-tauri/tests/", "tests/"];
 /// the module `tests` at a file's end.
 const XTASK: &str = "xtask/src/";
 
+/// What the tests of the checks share.
+const XTASK_SUPPORT: &str = "xtask/src/fixture.rs";
+
 /// The directory of what the window tests share.
 const WINDOW_SUPPORT: &str = "tests/window/";
 
-/// The names that a statement starts with which ends with the `}` of its last block, and no `;`.
-const BLOCKS: [&str; 16] = [
-    "async", "class", "enum", "fn", "for", "function", "if", "impl", "loop", "match", "mod",
-    "struct", "switch", "try", "unsafe", "while",
+/// The names that a block starts with which holds items or the members of a type, and no steps.
+const NO_STEPS: [&str; 9] = [
+    "class",
+    "enum",
+    "extern",
+    "impl",
+    "interface",
+    "mod",
+    "struct",
+    "trait",
+    "type",
 ];
+
+/// The names that may stand before one of [`NO_STEPS`].
+const BEFORE: [&str; 6] = ["abstract", "declare", "default", "export", "pub", "unsafe"];
+
+/// The characters before a `{` of TypeScript that starts the members of a type or of an object.
+const OF_A_VALUE: [char; 6] = [':', '=', '<', '|', '&', ','];
+
+/// The characters with which a line goes on with the statement of the line before it, where that ends
+/// with a `}`.
+const GO_ON: [char; 7] = ['.', '?', ':', '|', '&', '=', '+'];
 
 /// A statement of a block: the lines that it starts and ends on, and its text, as [`text_of`] gives
 /// it.
@@ -50,7 +70,7 @@ struct Place {
 /// a run that failed.
 ///
 /// A block is what stands between a `{` and its `}`, such as the body of a test or of a function,
-/// and holds the statements of [`statements`]. Two statements are equal where their lines hold the
+/// where it holds steps ([`holds_steps`]), which are its statements ([`statements`]). Two statements are equal where their lines hold the
 /// same text ([`text_of`]), so two that differ in one value, such as a number of milliseconds, are
 /// two statements. Two runs in one block are no copy: a test that acts again, or that goes through
 /// cases in turn, says each step where it stands.
@@ -122,7 +142,8 @@ fn of_the_checks(path: &str) -> bool {
 
 /// The statements of each block of `text`, that of the file at `path`, that holds as many as a copy,
 /// in the order in which the blocks start: of each block of the file, but in a file under [`XTASK`]
-/// that doesn't hold tests alone ([`of_the_checks`]), of the blocks from its `mod tests {` on.
+/// that doesn't hold tests alone ([`of_the_checks`]) and is not [`XTASK_SUPPORT`], of the blocks from
+/// its `mod tests {` on.
 fn blocks(path: &str, lang: Lang, text: &str) -> Vec<Vec<Statement>> {
     let read = source::lex(lang, text);
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
@@ -133,7 +154,8 @@ fn blocks(path: &str, lang: Lang, text: &str) -> Vec<Vec<Statement>> {
     }
     let tokens = &read.tokens;
     let closes = closes(tokens);
-    let first = if path.starts_with(XTASK) && !of_the_checks(path) {
+    let whole = !path.starts_with(XTASK) || of_the_checks(path) || path == XTASK_SUPPORT;
+    let first = if !whole {
         tokens
             .windows(3)
             .position(|three| {
@@ -144,7 +166,7 @@ fn blocks(path: &str, lang: Lang, text: &str) -> Vec<Vec<Statement>> {
         0
     };
     (first..tokens.len())
-        .filter(|open| tokens[*open].is_punct('{'))
+        .filter(|open| tokens[*open].is_punct('{') && holds_steps(lang, tokens, &closes, *open))
         .map(|open| statements(tokens, &closes, open, &lines))
         .filter(|statements| statements.len() >= STATEMENTS)
         .collect()
@@ -191,121 +213,121 @@ fn closes(tokens: &[Token]) -> Vec<usize> {
     closes
 }
 
+/// Whether the block whose `{` is the token at `open` holds steps, and no items and no members of a
+/// type or of an object. It holds items or members where the statement that the `{` stands in starts
+/// with one of [`NO_STEPS`], after its attributes and the names of [`BEFORE`], and in TypeScript also
+/// where the `{` follows one of [`OF_A_VALUE`] or an `as`, but for that of a `case`.
+fn holds_steps(lang: Lang, tokens: &[Token], closes: &[usize], open: usize) -> bool {
+    let start = (1..=open)
+        .rev()
+        .find(|at| {
+            tokens[at - 1].is_punct(';')
+                || tokens[at - 1].is_punct('{')
+                || ends_a_statement(tokens, at - 1)
+        })
+        .unwrap_or(0);
+    let first = past_what_stands_before(tokens, closes, start);
+    let starts_with = |names: &[&str]| names.iter().any(|name| tokens[first].is_ident(name));
+    if starts_with(&NO_STEPS) {
+        return false;
+    }
+    let of_a_value = open.checked_sub(1).is_some_and(|before| {
+        let before = &tokens[before];
+        before.is_ident("as") || OF_A_VALUE.iter().any(|c| before.is_punct(*c))
+    });
+    !lang.is_typescript() || !of_a_value || starts_with(&["case", "default"])
+}
+
+/// The place, from `start` on, of the first token that is no attribute and none of [`BEFORE`], with
+/// what stands between parentheses after it.
+fn past_what_stands_before(tokens: &[Token], closes: &[usize], start: usize) -> usize {
+    let mut at = start;
+    while let Some(token) = tokens.get(at) {
+        let next = tokens.get(at + 1);
+        at = match &token.kind {
+            Kind::Punct('#') => closes.get(at + 1).map_or(at, |close| *close) + 1,
+            Kind::Ident(name) if BEFORE.contains(&name.as_str()) => {
+                if next.is_some_and(|next| next.is_punct('(')) {
+                    closes[at + 1] + 1
+                } else {
+                    at + 1
+                }
+            }
+            _ => break,
+        };
+    }
+    at.min(tokens.len() - 1)
+}
+
+/// Whether the token at `at` is a `}` that ends a statement: what follows it stands on a later line,
+/// as the formatters break it, and starts with none of [`GO_ON`].
+fn ends_a_statement(tokens: &[Token], at: usize) -> bool {
+    tokens[at].is_punct('}')
+        && tokens.get(at + 1).is_none_or(|next| {
+            next.line > tokens[at].line && !GO_ON.iter().any(|c| next.is_punct(*c))
+        })
+}
+
 /// The statements of the block whose `{` is the token at `open`, in order. One ends with the `;`
-/// that stands in no pair inside the block, or, where it is a block's ([`starts_a_block`]), with a
-/// `}` that ends its line as the formatters break it, and that no `.` follows: a pattern or a type
-/// between braces, an `else` or a `;` has more of the statement on the line of its `}`. What stands
-/// after the last of these is a statement too. Those that no function can hold are left out
-/// ([`is_a_step`]).
+/// that stands in no pair inside the block, or with a `}` there that [`ends_a_statement`]. What
+/// stands after the last of these is a statement too. A `use` is none.
 fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String]) -> Vec<Statement> {
     let end = closes[open];
     let mut found = Vec::new();
     let mut start = open + 1;
     let mut at = start;
-    let mut ended = |start: usize, last: usize| {
-        if start <= last && is_a_step(&tokens[start..=last]) {
-            found.push(Statement {
-                line: tokens[start].line,
-                end: tokens[last].line,
-                text: text_of(lines, &tokens[start..=last]),
-            });
-        }
-    };
     while at < end {
         let close = closes[at];
-        let ends = if tokens[at].is_punct(';') {
-            true
-        } else {
-            tokens[at].is_punct('{')
-                && starts_a_block(&tokens[start..=at], &closes[start..=at], start)
-                && !goes_on(tokens, close)
-        };
-        if ends {
-            ended(start, close);
+        if tokens[close].is_punct(';') || ends_a_statement(tokens, close) || close + 1 >= end {
+            if !tokens[past_what_stands_before(tokens, closes, start)].is_ident("use") {
+                found.push(Statement {
+                    line: tokens[start].line,
+                    end: tokens[close].line,
+                    text: text_of(lines, tokens[start].line, tokens[close].line),
+                });
+            }
             start = close + 1;
         }
         at = close + 1;
     }
-    if start < end {
-        ended(start, end - 1);
-    }
     found
 }
 
-/// Whether the statement that starts at the first of `tokens`, whose last is the `{` of a block, is
-/// one that ends with that block: a block between bare braces, or one that starts with a name of
-/// [`BLOCKS`], after its attributes, its label, `pub` and `export`. `closes` holds what [`closes`]
-/// gives of `tokens`, whose first stands at `start`.
-fn starts_a_block(tokens: &[Token], closes: &[usize], start: usize) -> bool {
-    let mut at = 0;
-    while let Some(token) = tokens.get(at) {
-        let next = tokens.get(at + 1);
-        at = match &token.kind {
-            Kind::Punct('#') => closes[at + 1] - start + 1,
-            Kind::Other if tokens.get(at + 2).is_some_and(|colon| colon.is_punct(':')) => at + 3,
-            Kind::Ident(name) if name == "export" => at + 1,
-            Kind::Ident(name) if name == "pub" => match next {
-                Some(open) if open.is_punct('(') => closes[at + 1] - start + 1,
-                _ => at + 1,
-            },
-            _ => {
-                return token.is_punct('{') || BLOCKS.iter().any(|name| token.is_ident(name));
-            }
-        };
-    }
-    false
-}
-
-/// Whether the statement goes on after its `}` at `close`: on the same line, or with a `.` on the
-/// next one.
-fn goes_on(tokens: &[Token], close: usize) -> bool {
-    tokens
-        .get(close + 1)
-        .is_some_and(|next| next.line == tokens[close].line || next.is_punct('.'))
-}
-
-/// Whether the statement of `tokens` is one that a function can hold: no `use`, and no member of a
-/// type of TypeScript, a name, which `readonly` may stand before and a `?` after, and then a `:`.
-fn is_a_step(tokens: &[Token]) -> bool {
-    let named = usize::from(tokens[0].is_ident("readonly") && tokens.len() > 1);
-    let after = &tokens[named + 1..];
-    let after = match after.split_first() {
-        Some((mark, rest)) if mark.is_punct('?') => rest,
-        _ => after,
-    };
-    let member = matches!(tokens[named].kind, Kind::Ident(_) | Kind::Str(_))
-        && after.first().is_some_and(|colon| colon.is_punct(':'));
-    !tokens[0].is_ident("use") && !member
-}
-
-/// The text of the lines of `lines` that the statement of `tokens` stands on, with each run of white
-/// space as one space, with none beside a bracket or before a `.`, and without a comma that a `)`, a
-/// `]` or a `}` follows: how the formatters break a statement over its lines depends on how deep it
-/// stands. The content of each of its strings stands after it, with its white space.
-fn text_of(lines: &[String], tokens: &[Token]) -> String {
-    let (from, to) = (tokens[0].line, tokens[tokens.len() - 1].line);
+/// The text of the lines `from` to `to` of `lines`, joined as the formatters would write them on one
+/// line: with a space between two, but after a `(`, a `[` or a `>`, and before a `)`, a `]`, a `<` or
+/// a `.`, without the comma at the end of a line that a bracket closes after, and without the
+/// parentheses around an element of JSX that takes lines of its own, a `(` that ends its line after a
+/// `=`, a `=>` or a `return`, and the `)` that starts one.
+fn text_of(lines: &[String], from: usize, to: usize) -> String {
     let mut text = String::new();
-    for word in lines[from - 1..to]
+    let mut around_an_element = Vec::new();
+    for line in lines[from - 1..to]
         .iter()
-        .flat_map(|line| line.split_whitespace())
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
     {
-        if !text.ends_with(['(', '[', '{', '<', '>', ')', ']', '}'])
-            && !word.starts_with(['(', '[', '{', '<', '>', ')', ']', '}', '.'])
+        if line.starts_with([')', ']', '}']) && text.ends_with(',') {
+            text.pop();
+        }
+        let line = match line.strip_prefix(')') {
+            Some(rest) if around_an_element.pop() == Some(true) => rest,
+            _ => line,
+        };
+        let within = line.strip_suffix('(').filter(|before| {
+            ["= ", "=> ", "return "]
+                .iter()
+                .any(|opens| before.ends_with(opens))
+        });
+        if line.ends_with('(') {
+            around_an_element.push(within.is_some());
+        }
+        if !(text.is_empty()
+            || text.ends_with(['(', '[', '>', ' '])
+            || line.starts_with([')', ']', '<', '.', ';']))
         {
             text.push(' ');
         }
-        for c in word.chars() {
-            if matches!(c, ')' | ']' | '}') && text.ends_with(',') {
-                text.pop();
-            }
-            text.push(c);
-        }
-    }
-    for token in tokens {
-        if let Kind::Str(content) = &token.kind {
-            text.push('\n');
-            text.push_str(content);
-        }
+        text.push_str(within.unwrap_or(line));
     }
     text
 }

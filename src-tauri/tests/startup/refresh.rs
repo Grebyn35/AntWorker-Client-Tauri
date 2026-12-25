@@ -8,8 +8,9 @@ use crate::support::{
     CREATE, INVITE, OTHERS_PATH, REFRESH, SESSION, SIGN_OUT_OTHERS, Started, WORKSPACE, answered,
     app, authorization_of_a_users_request, create, expired, invite, joined, kept, kept_with_no_end,
     keys, plain, rate_limited, refreshed_by, refreshes, refreshing_aside, refusal, refused,
-    refused_as_unauthenticated, renewed, send_aside, sent, signed_in, signed_in_and_told,
-    signed_out_others, started_and_signed_in, the_session_ended, wait_until_kept,
+    refused_as_unauthenticated, renewed, send_aside, send_aside_until, sent, signed_in,
+    signed_in_and_told, signed_out_others, started_and_signed_in, the_session_ended,
+    wait_until_kept,
 };
 
 /// Signs an app in with the tokens `A1` and `R1`, and sends two requests of [`SIGN_OUT_OTHERS`] at
@@ -162,6 +163,29 @@ fn startup_007_the_end_takes_out_each_key_that_is_kept() {
     assert!(keys[5].is_some());
     assert_ne!(keys[4], keys[1]);
     assert_ne!(keys[5], keys[2]);
+}
+
+#[test]
+fn startup_007_a_request_that_is_on_its_way_as_the_session_ends_leaves_no_key() {
+    let started = started_and_signed_in();
+    let limited = rate_limited(&["60"]);
+    started
+        .api
+        .replies(CREATE, vec![limited.clone().held(), limited]);
+    let ending = send_aside_until(&started, create("Acme"), 1);
+
+    refused_as_unauthenticated(&started).expect_err("the request ends as answered");
+    started.api.release();
+    joined("the request ends", ending).expect_err("the request is refused");
+    started
+        .send(create("Acme"))
+        .expect_err("the request is refused");
+
+    let keys = keys(&started);
+    // The sign-in, the first request of `CREATE`, the refused request, and the second of `CREATE`.
+    assert_eq!(keys.len(), 4);
+    assert!(keys[3].is_some());
+    assert_ne!(keys[3], keys[1]);
 }
 
 #[test]
