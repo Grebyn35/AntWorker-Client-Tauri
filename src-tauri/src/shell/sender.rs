@@ -310,9 +310,9 @@ impl Sender {
     /// Sends `request`, and reads its answer, as [`Sender::attempt`] does, and where its last try
     /// was refused with a code of [`Asked`](super::Asked) or [`Told`](super::Told), goes on as
     /// [`Sender::answered`] says, all through `device`. A request for whose key, or for whose
-    /// installation's ID, `device` gives no random numbers is not made (SHELL-024). The keys keep the key that [`Keys::keep`]
-    /// says, the shell keeps what [`Sender::take_held`] says of the answer, and the telemetry and
-    /// the pages elsewhere what [`Sender::noted`] says.
+    /// installation's ID, `device` gives no random numbers is not made (SHELL-024). The keys keep the
+    /// key that [`Keys::keep`] says, the shell keeps what [`Sender::take_held`] says of the answer, and
+    /// the telemetry and the pages elsewhere what [`Sender::noted`] says.
     async fn send(
         &self,
         request: &OperationRequest,

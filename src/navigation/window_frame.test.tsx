@@ -14,6 +14,7 @@ import {
   FILES,
   MEMBERS,
   openTitle,
+  PROFILE,
   page,
   pagesWith,
   startWindowFrameTest,
@@ -128,6 +129,16 @@ test('navigation_004_a_page_opens_at_its_top_where_the_one_before_was_scrolled_d
   await userEvent.click(entry('Files'));
 
   expect(openTitle()).toBe('Files');
+  expect(screen.getByRole('main').scrollTop).toBe(0);
+});
+
+test('navigation_009_a_page_of_the_account_sidebar_opens_at_its_top_where_the_one_before_was_scrolled_down', async () => {
+  await accountSidebarDrawn();
+  screen.getByRole('main').scrollTop = 300;
+
+  await userEvent.click(screen.getByRole('button', { name: 'Security' }));
+
+  expect(openTitle()).toBe('Security');
   expect(screen.getByRole('main').scrollTop).toBe(0);
 });
 
@@ -367,6 +378,17 @@ test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_w
 
   expect(openTitle()).toBe('Members');
   expect(entry('Members').getAttribute('aria-current')).toBe('page');
+});
+
+test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_open_page_stays_with_what_was_typed', async () => {
+  const redraw = await accountSidebarDrawn();
+  const profile = { ...PROFILE, page: <input aria-label="Name" /> };
+  redraw({ pages: { account: [profile] } });
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Olivia');
+
+  redraw({ workspaceKey: 'side', workspaceName: 'Side Project', pages: { account: [profile] } });
+
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Olivia');
 });
 
 test('navigation_018_where_the_key_changes_while_the_account_sidebar_shows_its_way_back_shows_the_first_page_given_then', async () => {
