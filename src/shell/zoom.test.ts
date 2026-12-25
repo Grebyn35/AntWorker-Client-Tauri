@@ -1,5 +1,5 @@
-import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { start } from './index';
 
 /** The stand-in for the shell of the test that runs. */
@@ -17,8 +17,6 @@ beforeEach(() => {
   shell.answer('zoom', () => 100);
   onSystem('Win32');
 });
-
-afterEach(removeStandInShell);
 
 /** Has the page's `navigator.platform` say `platform`, as the system's webview gives it. */
 function onSystem(platform: string): void {

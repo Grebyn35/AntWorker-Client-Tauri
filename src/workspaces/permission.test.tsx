@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { answeredOf, DENIED, GONE, refusedOf } from '../../tests/window/answers';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { settled } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead } from '../../tests/window/window_frame_reads';
 import {
   acmeOpen,
@@ -50,7 +50,6 @@ beforeEach(() => {
   holdKeptWorkspace(null);
   answerWith({ permissionDenied: readPermissionsAgain });
 });
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_014_a_refusal_of_a_permission_in_the_open_workspace_reads_it_again_and_where_the_permission_went_the_request_ends_as_answered', async () => {
   const shell = await acmeOpen(WITHOUT);

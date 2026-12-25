@@ -1,16 +1,16 @@
-import { afterEach, expect, test } from 'vitest';
+import { screen, within } from '@testing-library/dom';
+import { expect, test } from 'vitest';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import { draw } from '../../tests/window/draw';
-import { personWithClock } from '../../tests/window/page';
 import {
   copyingButton,
   expectFailedCopy,
   expectPressToCopy,
   expectTheValueDrawnLastToBeCopied,
 } from '../../tests/window/reference';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { shellTakingLines } from '../../tests/window/shell';
+import { Modal } from '../components';
 import { CopyButton, Toasts } from './index';
-
-afterEach(removeStandInShell);
 
 /** A value that an area offers to copy, as an authenticator's key. */
 const VALUE = 'JBSWY3DPEHPK3PXP';
@@ -78,4 +78,37 @@ test('shell_068_a_copy_that_fails_leaves_the_button_as_it_was_and_shows_the_toas
 
 test('shell_068_a_button_drawn_again_with_another_value_copies_that_value', async () => {
   await expectTheValueDrawnLastToBeCopied(button, VALUE, 'KRSXG5DSNFXGOZLS', 'Copy key', 'KRSXG5DSNFXGOZLS');
+});
+
+test('shell_068_a_screen_reader_hears_the_copy_as_a_status_also_from_a_dialog_until_the_button_says_its_words_again_or_goes', async () => {
+  const shell = shellTakingLines();
+  shell.answer('copy', () => null);
+  const person = personWithClock();
+  const inDialog = (shown: boolean) => (
+    <>
+      <Modal.Backdrop isOpen={shown}>
+        <Modal.Container size="sm">
+          <Modal.Dialog aria-label="A key">
+            <CopyButton value={VALUE} failedTitle={FAILED}>
+              Copy key
+            </CopyButton>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+      <Toasts />
+    </>
+  );
+  const { redraw } = draw(inDialog(true));
+  const heard = () => screen.queryAllByRole('status').map((status) => status.textContent);
+  expect(heard()).toEqual(['']);
+  const copied = () => person.click(within(screen.getByRole('dialog')).getByRole('button'));
+
+  await copied();
+  expect(heard()).toEqual(['Copied']);
+  moveClock(2_000);
+  expect(heard()).toEqual(['']);
+  await copied();
+  redraw(inDialog(false));
+
+  expect(heard()).toEqual(['']);
 });

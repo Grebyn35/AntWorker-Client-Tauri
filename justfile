@@ -76,6 +76,12 @@ tools:
 dev: bound-build check-installed
     {{ tauri }} dev -- --locked
 
+# Photographs the built app's screens into target/look/, for a person to look at: each screen, or, as in `just look members`, those whose names hold the word, in both themes, at the size that the window opens at and at its smallest, zoomed to 100%, 150% and 200% (UI-11).
+[group('develop')]
+[linux]
+look *screens: build-for-tests
+    cargo run --locked --package app-tests --bin look -- {{ screens }}
+
 # Formats the code of both halves.
 [group('develop')]
 fmt:

@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager, Runtime, Webview, WebviewWindow};
 use tokio::sync::OnceCell;
 
+use super::device::{Device, random_uuid};
 use super::failure::FailureKind;
 use super::lock::Held as _;
 use super::log::Log;
@@ -153,15 +154,25 @@ impl DeviceStore {
         }
     }
 
-    /// The installation's ID: the one that the store holds, or else a new one, which the store
-    /// keeps from then on (SHELL-033). Each failure of the store is a line of `log`.
-    pub async fn installation_id(self: &Arc<Self>, log: &Arc<Log>) -> String {
+    /// The installation's ID: the one that the store holds, or else a new one, a UUID of `device`'s
+    /// random numbers, which the store keeps from then on (SHELL-033). Each failure of the store is a
+    /// line of `log`.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the store holds none and `device` gives no random
+    /// numbers for one.
+    pub async fn installation_id(
+        self: &Arc<Self>,
+        device: &dyn Device,
+        log: &Arc<Log>,
+    ) -> Result<String, FailureKind> {
         let (id, new) = {
             let mut kept = self.kept(log).await.lock().held();
             match &kept.installation_id {
                 Some(id) => (id.clone(), false),
                 None => {
-                    let id = made();
+                    let id = random_uuid(device)?;
                     kept.installation_id = Some(id.clone());
                     (id, true)
                 }
@@ -170,7 +181,7 @@ impl DeviceStore {
         if new {
             self.write(log).await;
         }
-        id
+        Ok(id)
     }
 
     /// What the person chose on this device, as the store keeps it (SHELL-073), and what `show`
@@ -325,12 +336,6 @@ fn failed(log: &Log, what: &str, kind: &FailureKind) {
         "device_store.failed",
         &[("what", what), ("kind", kind.name())],
     );
-}
-
-/// A new ID of an installation: a UUID of version 4, from the system's generator of random
-/// numbers (SEC-13).
-fn made() -> String {
-    uuid::Uuid::new_v4().hyphenated().to_string()
 }
 
 /// What the device store in `dir` keeps, which is nothing where there is no store.

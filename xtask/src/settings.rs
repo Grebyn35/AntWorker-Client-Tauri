@@ -37,6 +37,9 @@ const SOURCES: [&str; 4] = ["'self'", "'none'", "ipc:", BRIDGE_ADDRESS];
 /// (SEC-03, ADR-0057).
 const PICTURES: &str = "blob:";
 
+/// The names by which the updater reads whether the app takes a version that isn't newer.
+const DOWNGRADES: [&str; 2] = ["allowDowngrades", "allow-downgrades"];
+
 /// Whether the content policy may hold `source` in `directive`: one of [`SOURCES`] in any
 /// directive, and [`PICTURES`] in `img-src`.
 fn allows(directive: &str, source: &str) -> bool {
@@ -78,9 +81,13 @@ fn allows(directive: &str, source: &str) -> bool {
 /// isn't empty leaves out each capability of those files that it doesn't name, where the check of
 /// the grants reads every file of that directory as granted.
 ///
+/// It fails where `build.frontendDist`, or the `url` of a window of `app.windows`, is a text that
+/// holds `://`, which Tauri takes as an address: the window would load its page from there.
+///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing or is no list, where a key of `plugins.updater` that starts with `dangerous`
-/// is `true`, and where `plugins.updater.requireSignedVersion` is not `true`.
+/// is `true`, where `allowDowngrades` there is `true`, by either of the names that the updater reads
+/// it by, and where `plugins.updater.requireSignedVersion` is not `true`.
 pub fn check(root: &Path) -> Vec<Failure> {
     let mut failures = system_settings(root);
     let settings = match read(root, SETTINGS) {
@@ -215,6 +222,10 @@ fn failures_of(settings: &Value) -> Vec<String> {
         fail(CAPABILITIES.into());
     }
 
+    for failure in pages_elsewhere(settings) {
+        fail(failure);
+    }
+
     let updater = &settings["plugins"]["updater"];
     match updater["endpoints"].as_array() {
         Some(endpoints) if !endpoints.is_empty() => {
@@ -235,11 +246,32 @@ fn failures_of(settings: &Value) -> Vec<String> {
         if key.starts_with("dangerous") && value == &Value::Bool(true) {
             fail(format!("`plugins.updater.{key}` is on (SEC-10)"));
         }
+        if DOWNGRADES.contains(&key.as_str()) && value == &Value::Bool(true) {
+            fail(format!(
+                "`plugins.updater.{key}` is on, with which the app takes an older version (SHELL-012)"
+            ));
+        }
     }
     if updater["requireSignedVersion"] != Value::Bool(true) {
         fail("`plugins.updater.requireSignedVersion` is not on (SEC-10)".into());
     }
     failures
+}
+
+/// What [`check`] refuses of the page that the window loads: an address in the place of a file.
+fn pages_elsewhere(settings: &Value) -> Vec<String> {
+    let windows = settings["app"]["windows"].as_array().into_iter().flatten();
+    [("build.frontendDist", &settings["build"]["frontendDist"])]
+        .into_iter()
+        .chain(windows.map(|window| ("url` of a window of `app.windows", &window["url"])))
+        .filter_map(|(setting, page)| Some((setting, page.as_str()?)))
+        .filter(|(_, page)| page.contains("://"))
+        .map(|(setting, address)| {
+            format!(
+                "`{setting}` is `{address}`, from which the window would load its page (SEC-03)"
+            )
+        })
+        .collect()
 }
 
 /// What [`check`] refuses of `app.security.devCsp`, the policy of the development build, as it

@@ -65,7 +65,7 @@ export function BeforeTheApp({ children }: { readonly children: ReactNode }) {
 }
 
 /** What {@link FailedPanel} takes: its title and its line, and `children`, the button of what the person can do. */
-export interface FailedPanelProps {
+interface FailedPanelProps {
   readonly title: string;
   readonly line: string;
   readonly children: ReactNode;

@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { SIGN_OUT } from '../../tests/window/answers';
-import { expectInOrder, expectNoPressTaken, expectWaiting } from '../../tests/window/page';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { expectNoPressTaken, expectWaiting } from '../../tests/window/controls';
+import { expectInOrder } from '../../tests/window/page';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   challenged,
   codesShownInTheWindow,
@@ -29,8 +30,6 @@ import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { menuSignOut } from '../../tests/window/window_frame';
 import { accountRead } from '../../tests/window/window_frame_reads';
 
-afterEach(removeStandInShell);
-
 /** Has `shell` answer that the update 1.5.0 is ready, and hold each restart under way (`holdingRestarts`). */
 function updateReady(shell: StandInShell): StandInShell {
   return holdingRestarts(shell, { version: '1.5.0' });
@@ -46,12 +45,14 @@ test('shell_015_the_line_shows_under_the_start_up_screen_s_spinner_while_the_sta
 
 /**
  * The status that a screen reader hears of the update under the start-up screen's spinner,
- * `spinner`: the one other status of the spinner's column, after the spinner.
+ * `spinner`: the one other status of the spinner's column, after the spinner. The status of a copy
+ * stands outside every column, beside the region of the toasts.
  */
 function heardUnderTheSpinner(spinner: HTMLElement): HTMLElement {
   const [heard, ...more] = screen
     .getAllByRole('status')
-    .filter((status) => status !== spinner && status.parentElement?.contains(spinner));
+    .filter((status) => status !== spinner && status.parentElement?.contains(spinner))
+    .filter((status) => !status.hasAttribute('data-live-announcer'));
   if (heard === undefined || more.length > 0) {
     throw new Error("the spinner's column holds no one status of the update");
   }

@@ -6,6 +6,5 @@
 //
 // This is the area's index file (ARCH-10).
 
-export type { Account } from './account_menu';
 export { showChosen } from './chosen';
 export { type Page, type Pages, WindowFrame, type WindowFrameProps } from './window_frame';

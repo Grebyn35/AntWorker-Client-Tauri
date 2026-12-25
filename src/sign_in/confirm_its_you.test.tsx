@@ -1,21 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
-import { expectNoCopyAndNoCut } from '../../tests/window/copy';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
-  expectAccessible,
   expectDisabled,
   expectNoPressTaken,
-  expectRightUnder,
   expectWaiting,
   expectWorking,
   focusComesBackTo,
   tabTo,
-  tooltip,
-} from '../../tests/window/page';
+} from '../../tests/window/controls';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectAccessible, expectRightUnder, tooltip } from '../../tests/window/page';
 import {
   APP_LINE,
   cancelButton,
@@ -60,8 +58,6 @@ import {
 } from '../../tests/window/sign_in';
 import { owingTheSetup, read, USER } from '../../tests/window/start';
 import { shellOfTheWindow, startedPastTheSpinner } from '../../tests/window/window';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * Has a second request of {@link OTHERS} refused for a fresh proof while the dialog that `drawn`
@@ -126,7 +122,6 @@ test('sign_in_023_a_request_refused_for_a_fresh_proof_opens_confirm_its_you_with
   expect(continueButton()).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
   expect(outcome.ended).toBe(false);
-  await expectAccessible(shown);
 });
 
 test('sign_in_023_a_further_request_refused_so_while_it_is_open_waits_for_the_same_dialog', async () => {
@@ -285,7 +280,6 @@ test('sign_in_026_a_refusal_for_the_second_factor_shows_the_code_boxes_under_the
   expectRightUnder(within(dialog()).getByText('Code from your authenticator app'), passwordRow(dialog()));
   expectRightUnder(within(dialog()).getByRole('link', { name: 'Use a recovery code' }), codeBoxes());
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
-  await expectAccessible(dialog());
 });
 
 test('sign_in_026_the_six_boxes_take_six_characters_and_no_seventh', async () => {
@@ -336,15 +330,22 @@ test('sign_in_026_where_the_field_of_a_recovery_code_shows_the_refusal_leaves_it
   expect(within(dialog()).getByText(RECOVERY_LINE)).toBeDefined();
 });
 
+/** Waits until the two requests of `outcomes` have ended, and fails unless each ended as answered, with the dialog closed. */
+async function expectBothAnswered(
+  outcomes: Awaited<ReturnType<typeof twoWaiting>>['outcomes'],
+): Promise<void> {
+  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
+  const given = answeredOf(PROOF);
+  expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
 test('sign_in_030_cancel_closes_the_dialog_each_request_that_waited_ends_as_answered_and_focus_goes_back', async () => {
   const { shell, outcomes, control } = await twoWaiting([PROVED]);
 
   await userEvent.click(cancelButton());
 
-  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
-  const given = answeredOf(PROOF);
-  expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await expectBothAnswered(outcomes);
   expect(shell.requestsOf(PROVE)).toEqual([]);
   expect(shell.requestsOf(OTHERS)).toHaveLength(2);
   await focusComesBackTo(() => control);
@@ -394,10 +395,7 @@ test('sign_in_031_a_session_that_ends_while_the_dialog_is_open_closes_it_and_eac
 
   await act(async () => shell.send('session_ended', null));
 
-  await waitFor(() => expect(allEnded(outcomes)).toBe(true));
-  const given = answeredOf(PROOF);
-  expect(outcomes.map((outcome) => outcome.failure)).toEqual([given, given]);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await expectBothAnswered(outcomes);
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
 });
 

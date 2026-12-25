@@ -8,7 +8,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import type userEvent from '@testing-library/user-event';
 import { act, type ReactElement, useEffect, useRef, useState } from 'react';
-import { expect, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import type { WorkspaceItem } from '../../src/contract';
 import {
   FailureNote,
@@ -22,8 +22,8 @@ import {
   useListFocus,
 } from '../../src/shell';
 import { failuresOfEachKind, INTERNAL_ERROR } from './answers';
+import { moveClock, personWithClock } from './clock';
 import { draw } from './draw';
-import { moveClock, personWithTimers } from './page';
 import { type Reply, type StandInShell, shellTakingLines } from './shell';
 import { ACME, LIST, SIDE_PROJECT, workspacesPage, workspacesRead } from './workspaces';
 
@@ -58,7 +58,7 @@ export function searchOf(words: string, cursor?: string) {
 }
 
 /**
- * Has `change`, what a person whose timers the test moves ({@link personWithTimers}) does to a
+ * Has `change`, what a person whose timers the test moves ({@link personWithClock}) does to a
  * list's search field, such as typing in it, change its words, then moves the clock by the 300
  * milliseconds that the search waits, so that the read of the field's words is sent (SHELL-095),
  * and gives the real clock back.
@@ -66,7 +66,7 @@ export function searchOf(words: string, cursor?: string) {
 export async function changeTheSearch(
   change: (person: ReturnType<typeof userEvent.setup>) => Promise<void>,
 ): Promise<void> {
-  const person = personWithTimers();
+  const person = personWithClock();
   try {
     await change(person);
     moveClock(300);
@@ -76,7 +76,7 @@ export async function changeTheSearch(
 }
 
 /**
- * Has a person whose timers the test moves ({@link personWithTimers}) type `words` in `field`, a
+ * Has a person whose timers the test moves ({@link personWithClock}) type `words` in `field`, a
  * list's search field, then moves the clock by 100 milliseconds, less than the 300 that the search
  * waits after a change (SHELL-095), so that the read of the field's words is not sent yet: gives
  * the person. The test gives the real clock back.
@@ -85,7 +85,7 @@ export async function typeInWhileTheSearchWaits(
   field: HTMLElement,
   words: string,
 ): Promise<ReturnType<typeof userEvent.setup>> {
-  const person = personWithTimers();
+  const person = personWithClock();
   await person.type(field, words);
   moveClock(100);
   return person;
@@ -119,10 +119,14 @@ type Settles = (names: readonly WorkspaceItem[]) => readonly WorkspaceItem[];
 /** What a test has the list of the names make of its names as a page comes, or `undefined` for nothing. */
 let settle: Settles | undefined;
 
-/** Has each page of the list of the names that is read from here on settle the names by `settles`, or by nothing where it isn't given. */
-export function settleNames(settles?: Settles): void {
+/** Has each page of the list of the names that is read from here on, until the test ends, settle the names by `settles`. */
+export function settleNames(settles: Settles): void {
   settle = settles;
 }
+
+afterEach(() => {
+  settle = undefined;
+});
 
 /** The list of the names, as `useList` gives it to the area that draws it. Throws where none is drawn. */
 export function namesHeld(): List<WorkspaceItem, NamesAsks> {
@@ -333,4 +337,12 @@ export async function filterNames(): Promise<void> {
 /** The query of a read of the list's first page with the filter chosen, or, where `more` is given, with that too. */
 export function filteredBy(more: { readonly search?: string; readonly cursor?: string } = {}) {
   return { operation: LIST, query: { limit: 100, ...more } };
+}
+
+/** Fails unless the list shows its bars, and no note, until the read that waits is answered, and then the one name. */
+export async function expectBarsUntilAnswered(shell: StandInShell): Promise<void> {
+  expect(screen.getByText('Bars')).toBeDefined();
+  expect(screen.queryByText("Couldn't load the names")).toBeNull();
+  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
+  expect(await namesShown(1)).toEqual(['Acme']);
 }

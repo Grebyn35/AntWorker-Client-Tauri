@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expect, test } from 'vitest';
 import {
   ADAM,
   choose,
@@ -29,8 +28,6 @@ import {
 } from '../../tests/window/members';
 import { reduceMotion } from '../../tests/window/system';
 import type { Member } from '../contract';
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('members_012_a_row_shows_the_role_that_a_frame_gives_at_once_with_no_read', async () => {
   const shell = await membersOfThree();

@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde_json::Value;
 #[cfg(any(target_os = "linux", windows))]
 use serde_json::json;
+use test_support::{PROGRAM_BOUND, status_within};
 
 use crate::display::Display;
 
@@ -83,7 +84,8 @@ pub fn api_port() -> u16 {
 }
 
 /// The repository's directory.
-pub(crate) fn repository() -> PathBuf {
+#[must_use]
+pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -230,7 +232,9 @@ impl App {
         drop(std::fs::remove_file(self.data_dir().join("device.json")));
         for secret in ["session", "device_tokens"] {
             let target = format!("/delete:{secret}.{}", self.identifier);
-            drop(Command::new("cmdkey").arg(target).output());
+            let mut removes = Command::new("cmdkey");
+            removes.arg(target);
+            let _none_there = status_within(removes, PROGRAM_BOUND);
         }
     }
 
@@ -390,20 +394,14 @@ pub(crate) fn start_apart(command: &mut Command) -> std::io::Result<Child> {
 /// Ends `process`, which [`start_apart`] started, and each process that it started in turn and
 /// that is still its own: on macOS and Linux its group, on Windows its tree.
 pub(crate) fn end_with_what_it_started(process: &mut Child) {
-    // A process that has ended already needs no end, so what the system's tool answers is left.
+    let mut ends = Command::new(if cfg!(windows) { "taskkill" } else { "kill" });
     if cfg!(windows) {
-        drop(
-            Command::new("taskkill")
-                .args(["/T", "/F", "/PID", &process.id().to_string()])
-                .output(),
-        );
+        ends.args(["/T", "/F", "/PID", &process.id().to_string()]);
     } else {
-        drop(
-            Command::new("kill")
-                .args(["-KILL", "--", &format!("-{}", process.id())])
-                .output(),
-        );
+        ends.args(["-KILL", "--", &format!("-{}", process.id())]);
     }
+    // A process that has ended already needs no end, so what the system's tool answers is left.
+    let _ended_already = status_within(ends, PROGRAM_BOUND);
     drop(process.kill());
     drop(process.wait());
 }

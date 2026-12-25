@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { waitFor } from '@testing-library/dom';
+import { afterEach } from 'vitest';
 import type { Frame, OperationName } from '../../src/contract';
 import type { SendFailure, SessionRead } from '../../src/shell';
 import { undrawTheWindow } from './composition';
@@ -462,12 +463,12 @@ export function startOnStandIn(start: (page: Window, root: HTMLElement) => void)
 }
 
 /**
- * Takes the stand-in away, after a test, once it has taken away the window that the test started
- * on it (`undrawTheWindow`). Throws where the window sent a command that its grants don't name,
- * where a test gave the command `picture` an answer that the copy of the contract doesn't document
- * ({@link checkPicture}), and where it gave a read of a list a page that the read can't get
- * ({@link pageAsked}), of the first two since the stand-in was made, and of a page since the last
- * stand-in was taken away.
+ * Takes the stand-in away, as each test ends, by the `afterEach` below, once it has taken away the
+ * window that the test started on it (`undrawTheWindow`). Throws where the window sent a command
+ * that its grants don't name, where a test gave the command `picture` an answer that the copy of the
+ * contract doesn't document ({@link checkPicture}), and where it gave a read of a list a page that
+ * the read can't get ({@link pageAsked}), of the first two since the stand-in was made, and of a page
+ * since the last stand-in was taken away.
  */
 export function removeStandInShell(): void {
   undrawTheWindow();
@@ -486,3 +487,7 @@ export function removeStandInShell(): void {
     throw new Error(`the stand-in gave a read a page that it can't get: ${pages.join('; ')}`);
   }
 }
+
+// Vitest runs the `afterEach` that was set last first, so the one of `tests/window/draw.ts`, which
+// imports this file, has taken away what the test drew before this one runs.
+afterEach(removeStandInShell);

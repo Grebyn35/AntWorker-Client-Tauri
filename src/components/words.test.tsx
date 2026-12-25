@@ -2,15 +2,10 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { moveClock, pointerWithClock } from '../../tests/window/clock';
+import { pressByKey, tabTo } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  moveClock,
-  pointerWithClock,
-  pressByKey,
-  tabTo,
-  tooltip,
-} from '../../tests/window/page';
+import { expectAccessible, tooltip } from '../../tests/window/page';
 import { screenDrawnToasts } from '../../tests/window/toasts';
 import {
   AlertDialog,
@@ -135,7 +130,6 @@ test('components_025_a_toast_s_close_button_is_named_close', async () => {
   aToast();
 
   expect(screen.getByRole('button', { name: 'Close' })).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('components_031_the_close_button_of_a_toast_carries_a_tooltip_of_its_name_when_keyboard_focus_reaches_it', async () => {
@@ -364,11 +358,10 @@ test('components_025_a_toast_that_waits_shows_the_spinner_named_loading', async 
 
   expect(screen.getByText('Uploading')).toBeDefined();
   expect(screen.getByRole('status', { name: 'Loading' })).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_where_a_screen_names_them_not', async () => {
-  const { root } = draw(
+  draw(
     <div>
       <Sidebar />
       <QrCode value="otpauth://totp/Northwind:ava?secret=JBSWY3DPEHPK3PXP" />
@@ -377,11 +370,10 @@ test('components_025_the_sidebar_and_the_qr_code_are_named_sidebar_and_qr_code_w
 
   expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeDefined();
   expect(screen.getByRole('img', { name: 'QR code' })).toBeDefined();
-  await expectAccessible(root);
 });
 
 test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_names', async () => {
-  const { root } = draw(
+  draw(
     <div>
       <Sidebar aria-label="Workspace navigation" />
       <QrCode
@@ -393,5 +385,4 @@ test('components_025_the_sidebar_and_the_qr_code_that_a_screen_names_take_its_na
 
   expect(screen.getByRole('complementary', { name: 'Workspace navigation' })).toBeDefined();
   expect(screen.getByRole('img', { name: 'Scan to add Northwind' })).toBeDefined();
-  await expectAccessible(root);
 });

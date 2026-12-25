@@ -1,11 +1,14 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { expectWorking } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
+  expectBarsUntilAnswered,
   FAILURES,
   FIRST_PAGE,
   filterNames,
@@ -23,7 +26,6 @@ import {
   searchOf,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import { expectWorking, moveClock } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
   ACME,
@@ -34,8 +36,6 @@ import {
   workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** What sends another read of the first page, with the words of the search that the one before it held. */
 const LATER: readonly ((shell: StandInShell) => Promise<void>)[] = [namesFollow, filterNames];
@@ -103,14 +103,18 @@ test('shell_095_the_answer_of_a_first_page_read_before_a_later_one_is_dropped', 
   expect(await namesShown(1)).toEqual(['Side Project']);
 });
 
-test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_the_same_words_is_dropped', async () => {
-  const shell = await namesOfTwoReadTwiceMore();
-
+/** Answers the newest read that waits, and then the one that was sent first, and fails unless the names stay the newest's. */
+async function expectTheOlderReadDropped(shell: StandInShell): Promise<void> {
   await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
   expect(await namesShown(1)).toEqual(['Side Project']);
   await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
-
   expect(await namesShown(1)).toEqual(['Side Project']);
+}
+
+test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_with_the_same_words_is_dropped', async () => {
+  const shell = await namesOfTwoReadTwiceMore();
+
+  await expectTheOlderReadDropped(shell);
   expect(shell.requestsOf(LIST).slice(1)).toEqual([FIRST_PAGE, FIRST_PAGE]);
 });
 
@@ -127,11 +131,7 @@ test('shell_095_the_answer_of_a_first_page_read_before_another_read_of_it_that_i
 test('shell_095_the_answer_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
   const shell = await nextPageReadThenSearched();
 
-  await act(async () => shell.answerNewestWaiting(LIST, workspacesRead(SIDE_PROJECT)));
-  expect(await namesShown(1)).toEqual(['Side Project']);
-  await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME_LABS)));
-
-  expect(await namesShown(1)).toEqual(['Side Project']);
+  await expectTheOlderReadDropped(shell);
 });
 
 test('shell_095_a_failure_of_a_next_page_that_follows_a_first_page_read_before_a_later_one_is_dropped', async () => {
@@ -179,10 +179,7 @@ test('shell_095_a_failure_of_a_first_page_read_before_another_read_of_it_is_drop
 
       await act(async () => shell.answerWaiting(LIST, failure));
 
-      expect(screen.getByText('Bars')).toBeDefined();
-      expect(screen.queryByText("Couldn't load the names")).toBeNull();
-      await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
-      expect(await namesShown(1)).toEqual(['Acme']);
+      await expectBarsUntilAnswered(shell);
       undrawAndRemoveStandInShell();
     }
   }

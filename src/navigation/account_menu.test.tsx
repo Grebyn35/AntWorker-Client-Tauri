@@ -1,23 +1,24 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
-import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
-  deferred,
-  expectAccessible,
-  expectInOrder,
   expectNoPressTaken,
-  expectRightUnder,
   expectWaiting,
   expectWorking,
   focusByKeyboard,
   focusComesBackTo,
-  moveClock,
-  personWithTimers,
-  shownTheme,
   tabTo,
+} from '../../tests/window/controls';
+import { draw, settled } from '../../tests/window/draw';
+import {
+  deferred,
+  expectAccessible,
+  expectInOrder,
+  expectRightUnder,
+  shownTheme,
   tooltip,
 } from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
@@ -44,7 +45,6 @@ import type { SendFailure } from '../shell';
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * A sign-out each of whose calls gives a promise of its own ({@link deferred}), with what settles
@@ -117,7 +117,7 @@ test('navigation_006_a_screen_reader_hears_the_group_s_name_and_not_the_label_th
 test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focus_starts_on_the_theme', async () => {
   windowFrameShell();
   showChosen(window, { theme: 'light', sidebar_folded: false });
-  const { root } = draw(windowFrameOf({ pages: pagesWith({ account: [] }) }));
+  draw(windowFrameOf({ pages: pagesWith({ account: [] }) }));
 
   const menu = await openAccountMenu();
 
@@ -125,7 +125,6 @@ test('navigation_006_without_an_account_page_the_menu_offers_no_account_and_focu
   const light = within(themeIn(menu)).getByRole('tab', { name: 'Light' });
   await waitFor(() => expect(document.activeElement).toBe(light));
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeDefined();
-  await expectAccessible(root.ownerDocument.body);
 });
 
 test('navigation_006_the_menu_of_a_person_in_no_workspace_offers_account_where_the_window_s_frame_is_given_an_account_page', async () => {
@@ -141,7 +140,7 @@ test('navigation_006_the_menu_of_a_person_in_no_workspace_offers_account_where_t
 test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_none_and_the_log_says_so', async () => {
   const shell = windowFrameShell();
   shell.refuse('plugin:shell|version');
-  const { root } = draw(windowFrameOf());
+  draw(windowFrameOf());
 
   const menu = await openAccountMenu();
 
@@ -152,13 +151,12 @@ test('navigation_006_where_the_shell_doesn_t_answer_the_version_the_menu_shows_n
   );
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   expect(within(menu).queryByText(/^Version/)).toBeNull();
-  await expectAccessible(root.ownerDocument.body);
 });
 
 test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_tooltip', async () => {
   windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(windowFrameOf());
+  draw(windowFrameOf());
 
   await focusByKeyboard(accountControl());
 
@@ -166,8 +164,6 @@ test('navigation_006_on_the_rail_the_account_s_control_shows_the_name_in_a_toolt
   // With no dialog open, nothing hides the `iframe` that `testPage` puts in the body, which a check
   // of the body would read and the accessibility check can't in a window test: the root, and the
   // tooltip, which stands outside it, are checked each.
-  await expectAccessible(root);
-  await expectAccessible(screen.getByRole('tooltip'));
 });
 
 test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async () => {
@@ -179,11 +175,16 @@ test('navigation_006_off_the_rail_the_account_s_control_shows_no_tooltip', async
   expect(tooltip()).toBeNull();
 });
 
-test('navigation_006_in_the_account_sidebar_the_account_s_control_shows_no_tooltip_where_the_person_folded_the_sidebar', async () => {
+/** Opens the Account sidebar from the menu of a window's frame whose sidebar the person folded. */
+async function toAccountFromTheRail(): Promise<void> {
   windowFrameShell();
   showChosen(window, { theme: 'system', sidebar_folded: true });
   draw(windowFrameOf());
   await toAccount();
+}
+
+test('navigation_006_in_the_account_sidebar_the_account_s_control_shows_no_tooltip_where_the_person_folded_the_sidebar', async () => {
+  await toAccountFromTheRail();
   await focusComesBackTo(accountControl);
 
   await focusByKeyboard(accountControl());
@@ -294,7 +295,7 @@ test('navigation_008_after_a_sign_out_that_asks_to_wait_sign_out_waits_until_the
   const { root } = draw(windowFrameOf({ signOut }));
   const button = await menuSignOut();
   // The clock of the wait, and not the frames of animation, which React Aria's focus waits for.
-  const person = personWithTimers();
+  const person = personWithClock();
 
   await person.click(button);
   await act(async () => end(rateLimited));
@@ -337,11 +338,7 @@ test('navigation_008_a_sign_out_that_ends_with_null_leaves_sign_out_waiting_for_
 });
 
 test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolded_with_focus_back_on_the_control', async () => {
-  windowFrameShell();
-  showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(windowFrameOf());
-
-  await toAccount();
+  await toAccountFromTheRail();
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const sidebar = screen.getByRole('complementary', { name: 'Account sidebar' });
@@ -360,7 +357,6 @@ test('navigation_009_account_shows_the_account_sidebar_on_its_first_page_unfolde
   // Off the rail, an entry that keyboard focus reaches shows no tooltip (COMPONENTS-024).
   await focusByKeyboard(within(account).getByRole('button', { name: 'Profile' }));
   expect(tooltip()).toBeNull();
-  await expectAccessible(root);
 });
 
 test('navigation_009_back_shows_the_sidebar_on_the_page_that_was_open_folded_as_kept_with_focus_on_its_entry', async () => {

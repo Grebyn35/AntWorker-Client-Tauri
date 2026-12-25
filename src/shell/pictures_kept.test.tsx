@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   type Drawn,
   heldBlobs,
@@ -17,7 +17,7 @@ import {
   picturesOfPaths,
   WORKSPACE_PICTURE_PATH,
 } from '../../tests/window/pictures';
-import { removeStandInShell, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
   drawHeld,
   drawWithAnswersHeld,
@@ -31,8 +31,6 @@ import {
   ShowsElsewhere,
   shownBy,
 } from '../../tests/window/shows_picture';
-
-afterEach(removeStandInShell);
 
 /** The most bytes of the pictures that no part shows that the window keeps, 20 MiB (SHELL-089). */
 const KEPT = 20 * 1024 * 1024;
@@ -142,14 +140,19 @@ test('shell_089_a_part_whose_path_changed_keeps_the_new_paths_picture_once_the_o
   expect(shownBy('first')).toBe(shown);
 });
 
+/** Waits until the window holds one picture, and fails unless a part that `redrawAndRead` draws shows it in its first drawing. */
+async function expectShownAtOnce(redrawAndRead: Drawn['redrawAndRead']): Promise<void> {
+  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
+  const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
+  expect(shown).toBe(heldBlobs()[0]);
+}
+
 test('shell_089_a_picture_whose_read_ends_after_no_part_shows_it_is_kept_and_shows_as_it_is_drawn_with_no_read_again', async () => {
   const { shell, answers, redrawAndRead } = await goneBeforeItsPictureCame();
 
   answers.get(AVATAR_PATH).resolve(pictureBytes('Olivia'));
-  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
-  const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
 
-  expect(shown).toBe(heldBlobs()[0]);
+  await expectShownAtOnce(redrawAndRead);
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }]);
 });
 
@@ -192,10 +195,8 @@ test('shell_089_bytes_that_come_after_no_part_shows_their_picture_are_kept_where
   expect(isHeld(large)).toBe(false);
 
   answers.get(AVATAR_PATH).resolve(pictureBytes('Olivia'));
-  await waitFor(() => expect(heldBlobs()).toHaveLength(1));
-  const shown = redrawAndRead(<Shows name="again" path={AVATAR_PATH} />, () => shownBy('again'));
 
-  expect(shown).toBe(heldBlobs()[0]);
+  await expectShownAtOnce(redrawAndRead);
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: WORKSPACE_PICTURE_PATH }]);
 });
 

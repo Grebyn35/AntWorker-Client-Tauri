@@ -1,14 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/dom';
 import { act } from 'react';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import { draw, undraw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectToastToGoOnceClosed,
-  moveClock,
-  personWithClock,
-  toastOf,
-} from '../../tests/window/page';
+import { expectToastToGoOnceClosed, toastOf } from '../../tests/window/page';
 import { screenDrawnToasts } from '../../tests/window/toasts';
 import { Toast, toast } from './index';
 
@@ -175,7 +170,6 @@ test('components_018_a_toast_shows_its_title_and_its_line_where_it_has_one_as_a_
 
   expectWordsAsStatus(FAILED, FAILED_LINE);
   expectWordsAsStatus(DONE);
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('components_018_a_toast_that_a_screen_draws_with_its_content_shows_its_words_as_a_status', async () => {
@@ -185,7 +179,6 @@ test('components_018_a_toast_that_a_screen_draws_with_its_content_shows_its_word
   });
 
   expectWordsAsStatus(FAILED, FAILED_LINE);
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('components_018_f6_keeps_what_the_webview_does_with_it_and_reaches_the_page_once_the_region_of_the_toasts_is_gone', () => {

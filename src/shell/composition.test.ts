@@ -1,7 +1,5 @@
-import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
-
-afterEach(removeStandInShell);
+import { expect, test } from 'vitest';
+import { shellTakingLines } from '../../tests/window/shell';
 
 // The window's composition file starts the area in the page that a file's tests share, and the
 // area's handlers of errors stay on that page, so this file holds this one test.

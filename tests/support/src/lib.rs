@@ -16,7 +16,7 @@ mod wait;
 pub use api::{Events, OPEN, Received, Reply, SPAN_ID, StandInApi, TRACE_ID, problem_body};
 pub use key::SigningKey;
 pub use log::{log_lines, wait_for_lines};
-pub use program::{PROGRAM_BOUND, output_of};
+pub use program::{INSTALLER_BOUND, PROGRAM_BOUND, output_of, status_within};
 pub use session::{USER, session, session_with};
 pub use updates::{Offer, UpdatePlace};
 pub use wait::{try_for, wait_for};

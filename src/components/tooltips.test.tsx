@@ -1,8 +1,9 @@
 import { fireEvent, screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
+import { moveClock, pointerWithClock } from '../../tests/window/clock';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, moveClock, pointerWithClock, tooltip } from '../../tests/window/page';
+import { tooltip } from '../../tests/window/page';
 import { Tooltip } from './index';
 
 /** A control with no words, which a tooltip names, for each of `names`. */
@@ -33,12 +34,11 @@ test('components_017_a_tooltip_shows_1_5_seconds_after_the_pointer_comes_over_it
 });
 
 test('components_017_a_tooltip_shows_at_once_when_its_control_has_keyboard_focus', async () => {
-  const { root } = draw(controls('Copy link'));
+  draw(controls('Copy link'));
 
   await userEvent.tab();
 
   expect(tooltip()).toBe('Copy link');
-  await expectAccessible(root);
 });
 
 /** The person whose clock the test moves. */

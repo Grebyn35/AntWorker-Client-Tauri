@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { focusComesBackTo, pressByKey } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   barsOf,
@@ -10,8 +11,6 @@ import {
   expectNoBars,
   expectRightUnder,
   expectStillBars,
-  focusComesBackTo,
-  pressByKey,
 } from '../../tests/window/page';
 import {
   changeTheSearch,
@@ -35,8 +34,6 @@ import { ACME, ACME_LABS, SIDE_PROJECT, workspacesRead } from '../../tests/windo
 import { FAILURES, LIST, shellReplying } from '../../tests/window/workspace_again';
 import { NORTHWIND } from '../../tests/window/workspaces';
 
-afterEach(undrawAndRemoveStandInShell);
-
 test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_search_field', async () => {
   const { shell, switcher } = await switcherOpened(workspacesRead(ACME, SIDE_PROJECT));
 
@@ -48,7 +45,6 @@ test('workspaces_004_a_press_opens_the_switcher_whose_focus_starts_on_its_empty_
   expectRightUnder(screen.getByRole('listbox', { name: 'Workspaces' }), label);
   expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE]);
   expect(control().getAttribute('aria-expanded')).toBe('true');
-  await expectAccessible(switcher);
 });
 
 test('workspaces_004_enter_and_space_on_the_control_open_the_switcher', async () => {

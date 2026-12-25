@@ -9,7 +9,7 @@ import { PasswordField } from './password_field';
 import { say } from './words';
 
 /** The line under the title that says why the person is here, where one does. */
-export type Why = 'signed_out' | 'took_too_long' | null;
+type Why = 'signed_out' | 'took_too_long' | null;
 
 /** What the API refused of the form: its email address and its password, by their fields' errors, or both together. */
 interface Refused {
@@ -42,7 +42,7 @@ function refusedFields(failure: SendFailure): Refused | null {
 }
 
 /** What the form takes: the email address, which the sign-in keeps, and what it does with each answer. */
-export interface PasswordFormProps {
+interface PasswordFormProps {
   readonly email: string;
   readonly onEmail: (email: string) => void;
   readonly why: Why;

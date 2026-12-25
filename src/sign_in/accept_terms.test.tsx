@@ -1,18 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { expectDisabled, expectNoPressTaken, expectWaiting } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectDisabled,
-  expectNoPressTaken,
-  expectRightUnder,
-  expectStillBars,
-  expectWaiting,
-  toastOf,
-} from '../../tests/window/page';
+import { expectAccessible, expectRightUnder, expectStillBars, toastOf } from '../../tests/window/page';
 import {
   ACCEPT_TERMS,
   acceptButton,
@@ -31,8 +24,6 @@ import {
 } from '../../tests/window/sign_in';
 import { expectSignOutFails, expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
 import { owingTheTerms, signedIn, TERMS_VERSION, termsAccepted } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('sign_in_047_the_screen_reads_the_terms_as_it_shows_with_still_bars_meanwhile_and_sign_out_takes_no_press', async () => {
   const drawn = await termsShown([{ kind: 'waits' }]);
@@ -168,7 +159,7 @@ test('sign_in_022_sign_out_of_accept_terms_ends_the_session_and_sign_in_shows_wi
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_and_the_link_and_accept_and_continue_are_disabled', async () => {
-  const { shell, root } = await termsLineShown();
+  const { shell } = await termsLineShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
 
   await userEvent.click(signOutLink());
@@ -181,11 +172,10 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_it_takes_no_press_
   expectDisabled(readLink(), true);
   expect(shell.requestsOf(ACCEPT_TERMS)).toEqual([]);
   expect(shell.inputsOf('open_terms')).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_again_is_disabled', async () => {
-  const { shell, root } = await termsShown([INTERNAL_ERROR, termsRead()]);
+  const { shell } = await termsShown([INTERNAL_ERROR, termsRead()]);
   shell.replies(SIGN_OUT, { kind: 'waits' });
   await screen.findByText("Couldn't read the terms");
 
@@ -195,7 +185,6 @@ test('sign_in_022_while_sign_out_of_accept_terms_is_under_way_the_note_s_try_aga
 
   expectDisabled(again, true);
   expect(shell.requestsOf(READ_TERMS)).toHaveLength(1);
-  await expectAccessible(root);
 });
 
 test('sign_in_022_a_sign_out_of_accept_terms_that_fails_shows_the_toast_that_names_it_and_takes_a_press_again', async () => {

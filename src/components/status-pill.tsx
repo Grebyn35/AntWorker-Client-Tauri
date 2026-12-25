@@ -34,7 +34,7 @@ const dotColor: Record<Tone, string> = {
 };
 
 /** What a status pill takes: its words, its tone, `neutral` where none is given, and its dot. */
-export interface StatusPillProps {
+interface StatusPillProps {
   readonly children: ReactNode;
   readonly tone?: Tone;
   /** Whether the dot shows, which it does where this is not given: color is never the only sign. */

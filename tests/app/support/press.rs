@@ -91,7 +91,7 @@ mod through_accessibility {
     pub fn press_link(process: u32, words: &str) {
         let mut said = String::from("nothing");
         let pressed = try_for(|| {
-            let answer = script(process, words).output().ok()?;
+            let answer = test_support::output_of(script(process, words)).ok()?;
             let answered = String::from_utf8_lossy(&answer.stdout).trim().to_owned();
             said = format!(
                 "{answered} {}",

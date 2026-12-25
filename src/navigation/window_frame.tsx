@@ -258,6 +258,7 @@ export function WindowFrame({
   return (
     <div ref={windowFrame} className="flex h-screen bg-canvas text-ink">
       <Sidebar
+        className="shrink-0"
         collapsed={shown === 'workspace' && folded}
         onCollapsedChange={fold}
         {...(shown === 'account' ? { 'aria-label': say.accountSidebar } : {})}

@@ -24,11 +24,11 @@ import {
 } from '../../src/sign_in';
 import { useCapabilities, useSession } from '../../src/startup';
 import { SIGN_OUT } from './answers';
+import { expectDisabled } from './controls';
 import {
   barsOf,
   codeBoxesNamed,
   expectAccessible,
-  expectDisabled,
   expectRightUnder,
   expectStillBars,
   holderOf,

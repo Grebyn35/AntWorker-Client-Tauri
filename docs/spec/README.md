@@ -22,7 +22,7 @@ An area that holds no operation and no frame has only the third and the fourth l
 A spec has these sections, in this order:
 
 1. **Purpose.** What the area is for, which may say what the spec covers of it.
-2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that the plan's row gave the area and a behavior of the spec names, with those behaviors (DOC-14). An operation or a frame of another area that a behavior uses is named in that behavior alone.
+2. **Contract.** Only in a spec whose area holds operations or frames of the contract. Each operation, by its method and path, and each frame, by its event's name, that the plan's row gave the area and a behavior of the spec names, with the behaviors that name it in code font and no other (DOC-14). An operation or a frame of another area that a behavior uses is named in that behavior alone.
 3. **Boards.** Each board that draws something of the area, by its file in `design/export/`, with the behaviors that state what it draws of the area, or, for what no window test can see, the Design that states it, and each general board from which a gap was filled, with the behaviors that were built from it (DOC-14).
 4. **Behaviors.** One entry per behavior, each with:
    - an ID, using the area's prefix (for example `MEMBERS-005`)
@@ -40,13 +40,13 @@ A behavior's ID is the area's name in capitals plus a three-digit number, such a
 
 ## Specs
 
-Each spec is linked from here in the change that writes it (DOC-08).
+Each spec is linked from here in the change that writes it (DOC-08), and says in its Purpose what it covers.
 
-- [components](components.md): the components that the screens are built from, and the functions for dates and times and for words.
-- [members](members.md): the page Members of the open workspace, with the list of its members, a page at a time, with a search and a filter by role, which changes as the stream's frames arrive.
-- [navigation](navigation.md): the theme that the window shows on every screen, which the person chose on this device, or the system's light or dark, and the window's frame, with the pages that the window's composition file gives it: the sidebar, the page that is open, the folded sidebar, the account menu and the Account sidebar.
-- [profile](profile.md): the person's own account, whose name, email address and picture the window's frame shows.
-- [shell](shell.md): what the app does on the device that belongs to no screen.
-- [sign_in](sign_in.md): signing in with a password, and the two-step code of an account with an authenticator app, the steps that an account owes before the app, Verify your email, Set up authenticator and Accept terms, and Confirm it's you, which proves who the person is where the API asks for a fresh proof.
-- [startup](startup.md): the start of the window, the capabilities and the session that it reads, the answers to the general refusals that UI-06 gives the area, the refresh of the session's tokens before their access token expires, the answer to whether the person consents to the sending of their telemetry, and the stream, with the frames that an area asks for. It covers, too, the session, or none, that an area's answer gives the window, the reads again that an area asks for, and which screen the window's composition file shows by the session, with the start-up screen while the reads that the window's frame shows are under way.
-- [workspaces](workspaces.md): the workspace that opens as the window's frame is drawn, which the area reads again where it changes and in whose place the next opens where it goes, the workspace's control that shows it with its picture, the switcher that it opens, whose list of the person's workspaces opens another, and No workspace.
+- [components](components.md)
+- [members](members.md)
+- [navigation](navigation.md)
+- [profile](profile.md)
+- [shell](shell.md)
+- [sign_in](sign_in.md)
+- [startup](startup.md)
+- [workspaces](workspaces.md)

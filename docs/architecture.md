@@ -145,9 +145,9 @@ The design's general boards say what holds for every screen, or for every screen
 |---|---|---|
 | `Dlg-01-In-the-window.dc.html` | None | `components`: what a screen reader reaches of an open dialog, and, in its Design, that a dialog opens inside the window, over a backdrop |
 | `Dlg-06-Confirmations.dc.html` | UI-07: when a confirmation is asked, what it says, and how it ends | Each confirmation that it draws, in the area whose action it confirms |
-| `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `security` and `your_data`: the states that it draws of their pages |
+| `Dlg-11-Pages-that-load.dc.html` | UI-08: how a page loads, and how it fails to | `shell`: the note of what couldn't be read. `security` and `your_data`: the states that it draws of their pages |
 | `Dlg-12-Failures-and-answers.dc.html` | UI-05: which surface each answer gets | The words of each toast that it lists, in the area whose action or whose news the toast is, and in `shell` for the toast that says there is no connection. `invitations`: the state that it draws of the dialog that invites someone |
-| `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `members`: the states that it draws of the list of members |
+| `App-02-Members-states.dc.html` | UI-08: how a list loads, fails, comes up empty and takes its next page | `shell`: how a list's pages are read, and the parts that every list draws alike. `members`: the states that it draws of the list of members |
 | `Motion-01-Rules.dc.html` | UI-09: what a component moves, what repeats, and what the system's setting that reduces motion does | `components`, in its Design: the motion classes |
 | `Motion-02-Moments.dc.html` | UI-09: what a screen moves | Each moment, in the area or the component that shows it |
 | `Desk-01-Window.dc.html` | UI-12: dates and times | `shell`: the window's title bar and its sizes, the theme that the window itself opens in and takes, and the device's region. `navigation`: how the page and the sidebar scroll, the widths, and the theme that the page shows. `components`: how a date and a time are written, and, in its Design, where the toasts sit and how a dialog, a menu and a popover scroll |
@@ -207,11 +207,12 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | Path | Holds |
 |---|---|
 | `src-tauri/tests/<area>/` | The area's shell tests. Those of `shell` in `src-tauri/tests/shell/system/` change what the person at the machine has, and `just device-test` runs them (ADR-0059) |
-| `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests, and, in `src/shell/`, the tests of the stand-in for the shell, which TEST-04 names, of what the window tests' support in `tests/window/` takes away as a test ends, so that a test depends on no other (TEST-05), and of the window's composition file's ask for the region (SHELL-057), since the window tests are read from `src/` alone. A test that starts the window's composition file stands in the directory of the area whose behavior it proves, and uses each area, as ARCH-11 says |
+| `src/<area>/`, in the files whose names end in `.test.ts` or `.test.tsx` | The area's window tests, and, in `src/shell/`, the tests of the stand-in for the shell, which TEST-04 names, of what the window tests' support in `tests/window/` does as a test ends, which takes away what the test left, so that a test depends on no other (TEST-05), and checks the page's accessibility (UI-11), and of the window's composition file's ask for the region (SHELL-057), since the window tests are read from `src/` alone. A test that starts the window's composition file stands in the directory of the area whose behavior it proves, and uses each area, as ARCH-11 says |
 | `tests/app/app/<area>/` | The area's app tests |
 | `tests/app/installed/<area>/` | The area's tests that install the app with a system's installer |
 | `tests/app/dev/` | The test that runs the app from the working tree (OPS-02) |
 | `tests/app/released/` | The check of a release's installer, which the release job runs on each system (OPS-03) |
+| `tests/app/look/` | The screens that `just look` photographs of the built app, by area, for a person to look at, which is no level of the tests ([docs/operations/ci.md](operations/ci.md#the-tasks)) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
 | `tests/kit/` | The comparison of the components with the kit's previews, which `just kit-check` runs, and which is no level of the tests: the plan's last step deletes it (ADR-0003) |
 | `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, which the tests of the checks use too, a session as an API answers one, the reading of the log file, and the wait for what a test expects (TEST-05) |
@@ -267,6 +268,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Problem | The body of an answer of the API that is no success: its status, its code, a title and a detail for humans, its trace ID, and its field errors where it has them |
 | Product | An app that a developer builds from a copy of this template |
 | Provider | A service that a person signs in through, with an account that they hold there, which the capabilities list |
+| Rail | The sidebar once it is folded, 52 pixels wide, which shows the icons of its entries and none of their words |
 | Refusal | An answer of the API of 400 or more whose body is a problem, and whose `Retry-After`, where it has one, is a number of seconds (ARCH-05) |
 | Region | The device's region: the country or the area that the system's setting of how dates and numbers are written names, as `SE`, which the shell reads (SHELL-019), and in whose form the window writes a date, a time and a number (UI-12) |
 | Release job | The four jobs of CI's workflow that make a release, once every other job of a run on `main` has passed ([Releases](operations/releases.md#what-the-run-does)) |
@@ -274,7 +276,9 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
 | Sender | The one module of the shell that sends every request to the API |
+| Secret Service | On Linux, the interface on the session bus by which an app reaches the desktop's store of secrets, such as GNOME's keyring |
 | Session | A person's signed-in state on this device, which the API began at a sign-in and which lasts until it ends there or the person signs out |
+| Session bus | On Linux, the channel of D-Bus on which the programs of one person's desktop session reach each other, at the address that the variable `DBUS_SESSION_BUS_ADDRESS` names |
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |
 | Shell | The half of the app that is a program on the device, written in Rust. The area `shell` is another thing, an area with a part in each half |
 | Signed URL | An address of a file's bytes that the API signs for one session, which takes the place of a credential until it expires |
@@ -293,4 +297,5 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Window's frame | What the window shows around every screen: the sidebar, and what opens from it |
 | Words of an area | The words that the window shows for an area, which the area keeps in its directory, apart from the code that shows them, and which that code reads through one function (UI-03) |
 | Workspace | What a product's users share: its members, each with a role, and what belongs to it, such as its files |
+| X server | On Linux, the program that draws the windows and takes the keys, and that holds the clipboard, at the place that the variable `DISPLAY` names, which may be another host |
 | `x-access` | The mark that the contract puts on each operation for who may send it: anyone (`public`), a signed-in user (`user`), a member of the workspace (`workspace`) or a superadmin (`superadmin`) |

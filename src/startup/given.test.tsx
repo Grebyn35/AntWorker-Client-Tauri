@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useCallback, useLayoutEffect, useState } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { type Reply, type SessionReply, type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import {
@@ -27,8 +27,6 @@ import {
   useReadCapabilitiesAgain,
   useReadSessionAgain,
 } from './index';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * What the start draws once it has read, as `Next` shows it, with a button that gives the window

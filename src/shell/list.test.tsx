@@ -1,11 +1,14 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { expectNoPressTaken, expectWaiting, expectWorking, pressByKey } from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
+  expectBarsUntilAnswered,
   FAILURES,
   FIRST_PAGE,
   filterNames,
@@ -25,17 +28,7 @@ import {
   THIRD,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import {
-  expectAccessible,
-  expectNoPressTaken,
-  expectRightUnder,
-  expectWaiting,
-  expectWorking,
-  holderOf,
-  moveClock,
-  personWithTimers,
-  pressByKey,
-} from '../../tests/window/page';
+import { expectAccessible, expectRightUnder, holderOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import {
   ACME,
@@ -46,8 +39,6 @@ import {
   workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('shell_092_a_list_reads_its_first_page_as_it_is_drawn_with_no_search_and_shows_its_rows_in_the_answers_order', async () => {
   const shell = await namesFirstReadUnderWay();
@@ -68,10 +59,7 @@ test('shell_092_a_failure_of_each_kind_shows_the_note_whose_try_again_reads_the_
 
     await userEvent.click(button('Try again'));
 
-    expect(screen.getByText('Bars')).toBeDefined();
-    expect(screen.queryByText("Couldn't load the names")).toBeNull();
-    await act(async () => shell.answerWaiting(LIST, workspacesRead(ACME)));
-    expect(await namesShown(1)).toEqual(['Acme']);
+    await expectBarsUntilAnswered(shell);
     expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, FIRST_PAGE]);
     undrawAndRemoveStandInShell();
   }
@@ -114,6 +102,17 @@ test('shell_092_try_again_during_the_wait_after_a_change_of_the_search_reads_at_
   moveClock(300);
   expect(shell.requestsOf(LIST)).toEqual([FIRST_PAGE, searchOf('S')]);
   vi.useRealTimers();
+});
+
+test('shell_093_an_item_that_two_pages_or_one_page_hold_twice_shows_in_one_row_where_the_last_has_it', async () => {
+  await namesWithNextPage([ACME], workspacesRead(ACME, SIDE_PROJECT));
+  await userEvent.click(button('Load more'));
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
+  undrawAndRemoveStandInShell();
+
+  namesDrawn(workspacesRead(ACME, ACME, SIDE_PROJECT));
+
+  expect(await namesShown(2)).toEqual(['Acme', 'Side Project']);
 });
 
 test('shell_093_load_more_reads_the_next_page_and_adds_its_rows_under_those_there', async () => {
@@ -194,7 +193,7 @@ test('shell_093_load_more_reads_with_the_search_that_the_field_held_as_the_first
 test('shell_094_after_a_refusal_that_asks_to_wait_load_more_waits_with_its_line_under_it', async () => {
   const shell = await namesWithNextPage([ACME], { kind: 'waits' }, workspacesRead(SIDE_PROJECT));
   const more = button('Load more');
-  const person = personWithTimers();
+  const person = personWithClock();
 
   await person.click(more);
   await act(async () => shell.answerWaiting(LIST, TOO_MANY));

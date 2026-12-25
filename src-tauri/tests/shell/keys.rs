@@ -6,7 +6,7 @@ use test_support::Reply;
 
 use crate::support::{
     CREATE, INVITE, RESET, SIGN_OUT, WORKSPACE, answer, create, invite, joined, keys, overloaded,
-    plain, rate_limited, refusal, refused, reset, send_aside_until, started, workspace,
+    plain, rate_limited, refusal, refused, reset, send_aside_until, signed_out, started, workspace,
 };
 
 /// Another workspace's ID.
@@ -261,4 +261,25 @@ fn shell_038_the_end_of_the_session_takes_out_each_key() {
     assert_eq!(keys[2], None, "the sign-out carries no key");
     assert_ne!(keys[3], keys[0]);
     assert_ne!(keys[4], keys[1]);
+}
+
+#[test]
+fn shell_038_a_request_that_the_end_of_its_session_came_upon_leaves_no_key() {
+    let started = started();
+    let created = || Reply::json(201, &workspace("Acme"));
+    started
+        .api
+        .replies(CREATE, vec![overloaded_long().held(), created()]);
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+
+    let ending = send_aside_until(&started, create("Acme"), 1);
+    signed_out(&started);
+    started.api.release();
+    assert_eq!(joined("the request ends", ending), turned_away());
+    let made = started.send(create("Acme"));
+
+    assert_eq!(made, answer(CREATE, 201, &workspace("Acme")));
+    let keys = keys(&started);
+    assert_eq!(keys[1], None, "the sign-out carries no key");
+    assert_ne!(keys[2], keys[0]);
 }

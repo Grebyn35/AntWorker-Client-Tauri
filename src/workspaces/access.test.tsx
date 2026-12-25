@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import type { StandInShell } from '../../tests/window/shell';
@@ -38,7 +38,6 @@ const ACCESS_CHANGED = streamClosed('access_changed');
 const WHILE_IN_NONE: readonly Frame[] = [ACCESS_CHANGED, membershipCreated(SIDE_PROJECT.id), opened(true)];
 
 beforeEach(() => holdKeptWorkspace(null));
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_017_access_changed_while_a_workspace_is_open_reads_it_again_and_holds_its_role', async () => {
   const shell = await acmeOpen(WITHOUT);

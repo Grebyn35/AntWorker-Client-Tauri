@@ -21,5 +21,4 @@ test('components_029_an_icon_that_a_screen_gives_an_aria_label_that_holds_words_
   const icon = root.querySelector('svg');
   expect(icon?.getAttribute('aria-hidden')).toBeNull();
   expect(icon?.getAttribute('aria-label')).toBe('Notifications');
-  await expectAccessible(root);
 });

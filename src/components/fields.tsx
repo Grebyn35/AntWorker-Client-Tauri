@@ -18,7 +18,7 @@ import { type ReactNode, useContext } from 'react';
 import { InputContext } from 'react-aria-components';
 
 /** What a text field takes: HeroUI's properties, with what it holds as elements, and whether it waits. */
-export interface TextFieldProps extends Omit<HeroTextFieldProps, 'children' | 'isReadOnly'> {
+interface TextFieldProps extends Omit<HeroTextFieldProps, 'children' | 'isReadOnly'> {
   readonly children: ReactNode;
   /** Whether the field waits, as while the request of its form is under way: until then, it takes no letter. */
   readonly isWaiting?: boolean;
@@ -49,7 +49,7 @@ export function TextField({ isWaiting = false, children, ...props }: TextFieldPr
 TextField.Root = TextField;
 
 /** What the code boxes take: HeroUI's properties, and whether they wait. */
-export interface InputOtpProps extends Omit<HeroInputOtpProps, 'readOnly' | 'aria-disabled'> {
+interface InputOtpProps extends Omit<HeroInputOtpProps, 'readOnly' | 'aria-disabled'> {
   /** Whether the boxes wait, as while the request of their form is under way: until then, they take no character. */
   readonly isWaiting?: boolean;
 }

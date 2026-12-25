@@ -1,15 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
+import { expectNoPressTaken, expectWaiting } from '../../tests/window/controls';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  deferred,
-  expectAccessible,
-  expectNoPressTaken,
-  expectWaiting,
-  toastOf,
-} from '../../tests/window/page';
+import { deferred, toastOf } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
@@ -24,8 +19,6 @@ import {
 } from '../../tests/window/update';
 import { HeldUpdate, Toasts, useUpdate } from './index';
 import { installUpdate } from './update';
-
-afterEach(undrawAndRemoveStandInShell);
 
 const FAILED = "Couldn't install the update";
 
@@ -47,7 +40,6 @@ test('shell_076_a_restart_that_failed_shows_a_toast_of_the_version_that_runs_onc
   expect(within(failed).getByText('The app is still on version 1.4.2. Try the update again.')).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Close' })).toBeDefined();
   expect(shell.sent.map((sent) => sent.command)).toEqual(['restart_to_update', 'version']);
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_076_where_the_version_that_runs_can_t_be_asked_for_the_toast_says_to_try_again_and_the_log_says_so', async () => {

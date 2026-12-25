@@ -1,19 +1,17 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { SIGN_OUT } from '../../tests/window/answers';
 import { isHeld, settled } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import { signOutAnswered } from '../../tests/window/sign_in';
 import { expectSignInWithNoLine } from '../../tests/window/sign_out';
 import { owingTheProof, read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, menuSignOut } from '../../tests/window/window_frame';
 import { accountReadWith } from '../../tests/window/window_frame_reads';
-
-afterEach(removeStandInShell);
 
 /**
  * Starts the window on `shell`, whose frame shows the account's picture, and gives the address at

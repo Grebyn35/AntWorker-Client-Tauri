@@ -8,8 +8,8 @@ import { TooltipTrigger, type TooltipTriggerState, TooltipTriggerStateContext } 
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, vi } from 'vitest';
-import { toast, WindowLocale } from '../../src/components';
-import { deferred, testPage } from './page';
+import { followRegion, toast, WindowLocale } from '../../src/components';
+import { deferred, expectPageAccessible, testPage } from './page';
 import { PNG_START } from './pictures';
 import { removeStandInShell } from './shell';
 
@@ -224,11 +224,12 @@ function openTooltip(): () => void {
 }
 
 /**
- * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it: on
- * a clock of its own, which takes the place of the one that the test moved where it moved one, what
- * the test drew goes, in `act`, and then a hold of the decodes ({@link holdDecodes}), the toasts
- * that it showed, a hold of their time, and what React Aria holds of a tooltip that showed
- * ({@link openTooltip}), and then the real clock is back. A commit that React made outside `act`,
+ * Takes away what a test leaves as it ends, as the `afterEach` of this file does by calling it. What
+ * the page holds passes the accessibility check first ({@link expectPageAccessible}). Then, on a
+ * clock of its own, which takes the place of the one that the test moved where it moved one, what
+ * the test drew goes, in `act`, and then the region that the test gave the dates, a hold of the
+ * decodes ({@link holdDecodes}), the toasts that it showed, a hold of their time, and what React
+ * Aria holds of a tooltip that showed ({@link openTooltip}), and then the real clock is back. A commit that React made outside `act`,
  * as for an event that no action of the test sent, queues in React's own scheduler a flush of its
  * effects, which reads the page's `window` first: the turn of the event loop in which that
  * scheduler runs comes before the test ends, while the page is there. It fails where an event
@@ -237,6 +238,7 @@ function openTooltip(): () => void {
  */
 export async function endTheTest(): Promise<void> {
   vi.useRealTimers();
+  await expectPageAccessible();
   // A wait of React Aria's tooltips that the test left on the real clock is ended on that clock.
   const closeTooltip = openTooltip();
   // HeroUI's toasts wait in one queue of its module, which outlives a page: each test's leave it
@@ -251,6 +253,7 @@ export async function endTheTest(): Promise<void> {
   // here.
   vi.useFakeTimers();
   undraw();
+  followRegion(null);
   letDecodesGo();
   act(() => {
     (toast.getQueue() as unknown as LeavingToasts).destroy();
@@ -276,9 +279,7 @@ export async function settled(): Promise<void> {
 }
 
 /**
- * Takes away what the test drew, in `act`, so that what it ends as it goes, such as a listener of a
- * message of the shell, ends while the stand-in for the shell is there: a test's own `afterEach`
- * runs before the one of this file.
+ * Takes away what the test drew, in `act`.
  */
 export function undraw(): void {
   act(() => drawn?.unmount());
@@ -286,9 +287,10 @@ export function undraw(): void {
 }
 
 /**
- * Takes away what the test drew, as {@link undraw} does, and then the stand-in for the shell, so
- * that what the drawing ends as it goes, such as the start's listener of the shell's messages, ends
- * while the stand-in is there.
+ * Takes away what the test drew, as {@link undraw} does, and then the stand-in for the shell, for a
+ * test that draws several cases in turn: what the drawing ends as it goes, such as the start's
+ * listener of the shell's messages, ends while the stand-in is there. As a test ends, the `afterEach`
+ * of this file does the first, and the one of `tests/window/shell.ts` the second after it.
  */
 export function undrawAndRemoveStandInShell(): void {
   undraw();

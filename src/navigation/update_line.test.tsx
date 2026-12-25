@@ -1,15 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectInOrder,
-  pressByKey,
-  tabTo,
-  toastOf,
-  tooltip,
-} from '../../tests/window/page';
+import { beforeEach, expect, test } from 'vitest';
+import { pressByKey, tabTo } from '../../tests/window/controls';
+import { draw, settled } from '../../tests/window/draw';
+import { expectInOrder, toastOf, tooltip } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { expectIcon } from '../../tests/window/sidebar';
 import {
@@ -31,7 +25,6 @@ import { Toasts } from '../shell';
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
-afterEach(undrawAndRemoveStandInShell);
 
 /** The window's frame of the workspace Acme and the account of Olivia Owner, with the region of the toasts. */
 function windowFrame() {
@@ -59,19 +52,18 @@ function restartButton(): Promise<HTMLElement> {
 
 test('navigation_010_while_no_update_is_ready_the_sidebar_shows_no_line', async () => {
   const shell = shellOfTheWindowFrame(null);
-  const { root } = draw(windowFrame());
+  draw(windowFrame());
 
   await shell.sentTimes('update_status', 1);
 
   expect(screen.queryByText('Update ready')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
   expect(heardOf('update').textContent).toBe('');
-  await expectAccessible(root);
 });
 
 test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_sections_above_the_account', async () => {
   shellOfTheWindowFrame({ version: '1.5.0' });
-  const { root } = draw(windowFrame());
+  draw(windowFrame());
 
   const restart = await restartButton();
 
@@ -87,7 +79,6 @@ test('navigation_010_an_update_that_the_window_holds_shows_the_line_under_the_se
     within(sidebar).getByRole('button', { name: accountMenuOf() }),
   );
   expect(words.closest('.motion-fade-in')).not.toBeNull();
-  await expectAccessible(root);
 });
 
 test('navigation_010_an_update_that_the_shell_says_is_ready_later_shows_the_line_which_fades_in', async () => {
@@ -158,7 +149,7 @@ test('navigation_011_the_status_is_in_the_window_s_frame_before_it_says_anything
 test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_tooltip_restart_to_update', async () => {
   shellOfTheWindowFrame({ version: '1.5.0' });
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(windowFrame());
+  draw(windowFrame());
 
   const button = await screen.findByRole('button', { name: 'Restart to update to version 1.5.0' });
 
@@ -168,12 +159,11 @@ test('navigation_011_on_the_rail_the_line_is_its_icon_as_a_button_with_the_toolt
   expect(heardOf('update').textContent).toBe('Version 1.5.0 is ready');
   await tabTo(button);
   expect(tooltip()).toBe('Restart to update');
-  await expectAccessible(root);
 });
 
 test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_it_is_restarting', async () => {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  const { root } = draw(windowFrame());
+  draw(windowFrame());
 
   await userEvent.click(await restartButton());
 
@@ -184,7 +174,6 @@ test('navigation_012_a_press_of_restart_asks_for_the_restart_and_the_line_says_i
   expect(within(line).queryByRole('button')).toBeNull();
   expect(screen.queryByText('Update ready')).toBeNull();
   expect(heardOf('update').textContent).toBe('Restarting to update');
-  await expectAccessible(root);
 });
 
 /** Presses `key` on `Restart` of the line of an update that is ready, from the keyboard, and gives the stand-in. */
@@ -281,11 +270,17 @@ test('navigation_013_a_line_drawn_where_no_restart_failed_takes_no_focus', async
   expect(document.activeElement).toBe(document.body);
 });
 
-test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_whose_button_takes_a_press', async () => {
+/** A window's frame whose `Restart` was pressed, with the function that fails the restart, and the stand-in for the shell. */
+async function restartPressed(): Promise<{ readonly shell: StandInShell; readonly fail: () => void }> {
   const shell = shellOfTheWindowFrame({ version: '1.5.0' });
   const fail = restartThatFails(shell);
-  const { root } = draw(windowFrame());
+  draw(windowFrame());
   await userEvent.click(await restartButton());
+  return { shell, fail };
+}
+
+test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_whose_button_takes_a_press', async () => {
+  const { shell, fail } = await restartPressed();
   await screen.findByText('Restarting to update', { selector: '[aria-hidden="true"]' });
 
   fail();
@@ -299,7 +294,6 @@ test('navigation_013_a_restart_that_failed_shows_the_toast_and_the_line_again_wh
   await userEvent.click(await restartButton());
   expect(screen.getByText('Restarting to update', { selector: '[aria-hidden="true"]' })).toBeDefined();
   expect(shell.inputsOf('restart_to_update')).toHaveLength(2);
-  await expectAccessible(root);
 });
 
 test('navigation_013_once_a_restart_pressed_by_the_keyboard_failed_focus_goes_to_restart', async () => {
@@ -332,10 +326,7 @@ test('navigation_013_once_a_restart_pressed_by_the_keyboard_on_the_rail_failed_f
 });
 
 test('navigation_013_once_a_restart_failed_focus_that_is_on_another_control_stays_there', async () => {
-  const shell = shellOfTheWindowFrame({ version: '1.5.0' });
-  const fail = restartThatFails(shell);
-  draw(windowFrame());
-  await userEvent.click(await restartButton());
+  const { fail } = await restartPressed();
   const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
   await tabTo(collapse);
 

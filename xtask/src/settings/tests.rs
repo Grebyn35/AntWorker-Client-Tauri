@@ -120,6 +120,14 @@ fn sec_10_a_setting_of_the_installers_that_loosens_the_updates_fails() {
             json!({ "requireSignedVersion": null }),
             "`plugins.updater.requireSignedVersion` is not on (SEC-10)",
         ),
+        (
+            json!({ "allowDowngrades": true }),
+            "`plugins.updater.allowDowngrades` is on, with which the app takes an older version (SHELL-012)",
+        ),
+        (
+            json!({ "allow-downgrades": true }),
+            "`plugins.updater.allow-downgrades` is on, with which the app takes an older version (SHELL-012)",
+        ),
     ] {
         let failures = failures_with_installers(|installers| {
             installers["plugins"] = json!({ "updater": updater.clone() });
@@ -382,4 +390,33 @@ fn sec_04_settings_that_name_a_capability_of_the_files_or_hold_one_of_their_own_
             "{bundled:?}"
         );
     }
+}
+
+#[test]
+fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
+    let of_a_window = |url: &str| json!([{ "label": "main", "url": url }]);
+    assert_eq!(
+        failures_with(|settings| {
+            settings["build"] = json!({ "frontendDist": "../dist" });
+            settings["app"]["windows"] = of_a_window("index.html");
+        }),
+        []
+    );
+
+    assert_eq!(
+        failures_with(|settings| {
+            settings["build"] = json!({ "frontendDist": "https://x.example" });
+            settings["app"]["windows"] = of_a_window("https://y.example/");
+        }),
+        [
+            Failure::file(
+                BUILD_SETTINGS,
+                "`build.frontendDist` is `https://x.example`, from which the window would load its page (SEC-03)"
+            ),
+            Failure::file(
+                BUILD_SETTINGS,
+                "`url` of a window of `app.windows` is `https://y.example/`, from which the window would load its page (SEC-03)"
+            ),
+        ]
+    );
 }

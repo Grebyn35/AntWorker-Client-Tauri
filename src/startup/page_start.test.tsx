@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { screen, waitFor } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
-import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
+import { expect, test } from 'vitest';
+import { draw } from '../../tests/window/draw';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { Starting } from './start_screen';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** The page that the window loads, as the repository holds it, with none of its scripts run. */
 function thePage(): Document {
@@ -101,5 +98,4 @@ test('startup_034_the_window_s_first_drawing_takes_the_place_of_the_page_s_own_s
 
   await waitFor(() => expect(start.isConnected).toBe(false));
   expect(screen.getAllByRole('status', { name: 'Starting' })).toHaveLength(1);
-  await expectAccessible(document.getElementById('app') as HTMLElement);
 });

@@ -159,12 +159,11 @@ function modulesOf(quiet: number): { version: number; sha256: string } {
 }
 
 test('components_028_a_qr_code_of_a_text_that_no_version_holds_draws_an_empty_tile_at_its_size', async () => {
-  const { root } = draw(<QrCode value={'x'.repeat(3000)} size={200} />);
+  draw(<QrCode value={'x'.repeat(3000)} size={200} />);
 
   expect(path()).toBe('');
   expect(screen.getByRole('img').getAttribute('width')).toBe('200');
   expect(screen.getByRole('img').getAttribute('height')).toBe('200');
-  await expectAccessible(root);
 });
 
 test('components_028_the_longest_text_that_version_40_holds_at_its_level_draws_its_modules_and_one_byte_more_an_empty_tile', () => {

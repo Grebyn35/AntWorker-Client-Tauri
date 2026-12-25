@@ -1,0 +1,34 @@
+# ADR-0069: A copy in the tests is four equal statements in a row, which a check finds, and any test may prove a part of a behavior, which a mutant shows
+
+## Context
+
+The seven reviews of the fifth step, from #49 to #82, each ran six passes and made 1,444 findings, of which 825 were `must-fix`. Of those 825, 546 cited a `TEST` rule: 275 TEST-01, that the tests of a behavior prove each part of its statement, 188 TEST-07, that no test copies another's setup, and 83 one of TEST-04 to TEST-06. In the passes from the fourth on, TEST-01 and TEST-07 made 151 of the 238 `must-fix` findings, and each review had groups that its stopping rule ended with `must-fix` findings left. The seventh step builds eight more areas, each with its review.
+
+Both rules left their measure to the reader. TEST-07 gave a copy no size. The reviewers read three equal statements as one, and a line written by hand where a function of the support would give it, and each function that a fix added made the tests beside it into the next pass's copies. TEST-01 counted a part as proven only by a test whose name starts with the behavior's own prefix, so a part that a test of the behavior beside it proved was a finding, whose fix was a second test of the same steps. It also set no bound on two parts at once, such as each order of three reads and a search.
+
+ADR-0058 has the code of an area probed by mutation testing before its review, and decided that no check reads the tests for copies: a detector that compares tokens found 385 copies of 30 tokens and 3 lines in the window's code and tests, more than anyone reads. A comparison of whole statements, of the blocks of the tests alone, finds less. On 2026-12-25, at 39f07c8, 82 runs of three equal statements in a row stood in two tests of the four suites, 1,122 window tests, 462 shell tests, 59 app tests and 535 tests of the checks, and 10 runs of four. The runs of three are mostly what any test holds, such as a drawing, a press and a read. Those of four are setups, or the whole of two tests that differ in one line.
+
+## Decision
+
+- **A copy is four equal statements in a row in two blocks of the tests' code** (TEST-07). `check-copies`, one of the checks of `just check-repository`, finds each, and no review looks for one. Fewer equal statements are no copy, and neither is a line that a function of the support would give. This takes the place of ADR-0058's point that no check reads the tests for copies, and of its rule for a working session that adds to the support of the window tests.
+- **A part of a behavior is proven where a test fails on a change of the code that breaks the part** (TEST-01), whichever behavior's prefix the test's name starts with, and at whichever level it stands. Each behavior keeps at least one test of its own prefix (DOC-09), so the map from the behaviors to the tests stands. Where ADR-0058 has a mutant that no test fails on answered by a test, that test may be of any behavior whose statement names the part.
+- **A finding against TEST-01 names such a change, a mutant, that no test fails on,** and whoever verifies the finding makes it. The rule asks for no test of two parts at once that the statement doesn't name together.
+
+The other designs:
+
+- **Three equal statements.** The check would list 82 runs, and their fixes would put a drawing, a press and a read into functions that a reader has to look up.
+- **No rule of copies at all.** The setups of ten statements that the first passes found would come back with each area.
+- **A detector of copied code from outside, such as jscpd.** It compares tokens, and ADR-0058 has what it finds at each size.
+- **TEST-01 as it was, with more passes.** Six passes of two reviewers left it the most frequent finding of the last pass too.
+- **The mutation probe in place of TEST-01's review.** The probe makes the changes that a tool can make. A state that no test draws, or an order that no test brings about, is found by reading the statement.
+
+## Consequences
+
+- A reviewer reads the tests for what no test proves, and shows it by the change of the code. The conformance review's skill and the reviewer's prompt say so.
+- A test may be named for one behavior and prove a part of another. Who searches for the tests of a part reads the test that fails, and not its name alone.
+- The support of the window tests grows by what several tests need, and not by every line that two of them share.
+- A step that is copied and changed in one value passes the check. Such a pair says its difference where it stands.
+
+## Status
+
+Proposed.

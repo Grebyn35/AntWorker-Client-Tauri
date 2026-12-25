@@ -97,7 +97,7 @@ function Changing({ value }: { readonly value: string }) {
  * that moves does, by the member's ID in small letters, the member of the row that a page of the
  * list added, where one did, with the ref of that row, and its foot, where there is one.
  */
-export interface RowsProps {
+interface RowsProps {
   readonly members: readonly Member[];
   readonly you: string;
   readonly moves: ReadonlyMap<string, Move>;

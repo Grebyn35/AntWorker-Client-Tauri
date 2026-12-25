@@ -8,16 +8,16 @@ Members ([the plan](../plan.md#the-areas)): who belongs to a workspace, and at w
 
 | Operation | Behaviors |
 |---|---|
-| `GET /v1/workspaces/{workspace_id}/members` | MEMBERS-001, MEMBERS-002, MEMBERS-004 to MEMBERS-009, MEMBERS-014 to MEMBERS-016 |
-| `GET /v1/workspaces/{workspace_id}/members/{user_id}` | MEMBERS-010, MEMBERS-012, MEMBERS-013, MEMBERS-014, MEMBERS-016 |
+| `GET /v1/workspaces/{workspace_id}/members` | MEMBERS-001, MEMBERS-002 |
+| `GET /v1/workspaces/{workspace_id}/members/{user_id}` | MEMBERS-010 |
 
 | Frame | Behaviors |
 |---|---|
-| `member.joined` | MEMBERS-010, MEMBERS-011, MEMBERS-013, MEMBERS-014, MEMBERS-016, MEMBERS-017 |
-| `member.left` | MEMBERS-011, MEMBERS-013, MEMBERS-014, MEMBERS-016, MEMBERS-017 |
-| `member.removed` | MEMBERS-011, MEMBERS-013, MEMBERS-014, MEMBERS-016, MEMBERS-017 |
-| `member.role_changed` | MEMBERS-012, MEMBERS-013, MEMBERS-014, MEMBERS-016, MEMBERS-017 |
-| `member.updated` | MEMBERS-013, MEMBERS-014, MEMBERS-016, MEMBERS-017 |
+| `member.joined` | MEMBERS-010 |
+| `member.left` | MEMBERS-011 |
+| `member.removed` | MEMBERS-011 |
+| `member.role_changed` | MEMBERS-012 |
+| `member.updated` | MEMBERS-013, MEMBERS-014 |
 
 ## Boards
 

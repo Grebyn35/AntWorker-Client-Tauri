@@ -1,20 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
-  expectAccessible,
   expectDisabled,
   expectNoPressTaken,
-  expectRightUnder,
   expectWaiting,
   expectWorking,
-  holderOf,
-  moveClock,
-  personWithClock,
-} from '../../tests/window/page';
+} from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectAccessible, expectRightUnder, holderOf } from '../../tests/window/page';
 import {
   APP_LINE,
   cancelButton,
@@ -49,8 +46,6 @@ import {
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 
-afterEach(undrawAndRemoveStandInShell);
-
 /**
  * Fails where `line` doesn't stand right above the dialog's buttons: the element that holds
  * `Cancel` and `Continue` stands right under it, as `expectRightUnder` reads it.
@@ -70,7 +65,6 @@ test('sign_in_027_a_wrong_password_is_marked_keeps_what_was_typed_and_says_so_un
   expect(passwordOf().getAttribute('aria-invalid')).toBe('true');
   expect(passwordOf().value).toBe(PASSWORD);
   await waitFor(() => expect(document.activeElement).toBe(passwordOf()));
-  await expectAccessible(dialog());
 });
 
 test('sign_in_027_a_field_error_of_the_password_says_enter_your_password_and_the_password_keeps_what_was_typed', async () => {
@@ -94,7 +88,6 @@ test('sign_in_027_a_wrong_code_of_the_app_or_its_field_error_empties_and_marks_t
     expect(passwordOf().value).toBe(PASSWORD);
     expect(passwordOf().getAttribute('aria-invalid')).not.toBe('true');
   }
-  await expectAccessible(dialog());
 });
 
 test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its_field_and_says_so', async () => {
@@ -108,7 +101,6 @@ test('sign_in_027_a_wrong_recovery_code_or_its_field_error_empties_and_marks_its
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   }
-  await expectAccessible(dialog());
 });
 
 test('sign_in_027_a_wrong_code_where_no_field_of_a_code_showed_shows_the_boxes_marked', async () => {

@@ -462,6 +462,9 @@ export default defineConfig({
     // biome-ignore lint/style/useNamingConvention: the name of the variable that sets the time zone.
     env: { TZ: 'UTC' },
     include: ['src/**/*.test.{ts,tsx}'],
+    // The tests of a file run in another order each time, so that one that needs an earlier one
+    // fails (TEST-05). The run prints the seed of its order, which `--sequence.seed` takes.
+    sequence: { shuffle: { tests: true } },
     // The bound of a test (TEST-05). On a slow machine, a test that reads the window's whole code,
     // draws a large picture or types in several fields can take longer than vitest's own 5 seconds,
     // and vitest leaves a test's code running past its bound, on the page of the next test.

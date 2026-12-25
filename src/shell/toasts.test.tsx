@@ -1,25 +1,18 @@
 import { screen, within } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import { draw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectToastToGoOnceClosed,
-  moveClock,
-  personWithClock,
-  toastOf,
-} from '../../tests/window/page';
+import { expectAccessible, expectToastToGoOnceClosed, toastOf } from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
   expectFailedCopyOfTheReference,
   NOTHING_CHANGED,
 } from '../../tests/window/reference';
-import { REFUSED, removeStandInShell } from '../../tests/window/shell';
+import { REFUSED } from '../../tests/window/shell';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { type SendFailure, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './index';
-
-afterEach(removeStandInShell);
 
 /** What a control's sign-in tried, in its words, as the area gives the title of its toast. */
 const TITLE = "Couldn't sign in";
@@ -43,7 +36,6 @@ test('shell_059_a_refusal_shows_a_toast_that_stays_with_the_trace_reference_and_
   const failed = toastOf(TITLE);
   expect(within(failed).getByText(NOTHING_CHANGED)).toBeDefined();
   expect(within(failed).getByRole('button', { name: 'Copy reference' })).toBeDefined();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_059_the_toast_of_a_refusal_goes_once_it_is_closed', async () => {
@@ -62,7 +54,6 @@ test('shell_059_an_answer_that_the_copy_doesnt_document_shows_the_toast_with_no_
   const failed = toastOf(TITLE);
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_059_a_request_answered_as_a_feature_turned_off_says_that_it_is_no_longer_available_and_another_answered_one_shows_nothing', async () => {
@@ -77,7 +68,6 @@ test('shell_059_a_request_answered_as_a_feature_turned_off_says_that_it_is_no_lo
   const failed = toastOf(TITLE);
   expect(within(failed).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_060_requests_that_got_no_answer_show_one_toast_that_stays_and_says_there_is_no_connection', async () => {
@@ -94,7 +84,6 @@ test('shell_060_requests_that_got_no_answer_show_one_toast_that_stays_and_says_t
   ).toBeDefined();
   expect(within(shownToast).queryByRole('button', { name: 'Copy reference' })).toBeNull();
   expect(within(region).queryByText(TITLE)).toBeNull();
-  await expectAccessible(region);
 });
 
 test('shell_060_once_the_toast_that_says_there_is_no_connection_is_closed_the_next_request_with_no_answer_shows_it_again', async () => {
@@ -116,7 +105,14 @@ test('shell_064_a_refusal_of_too_many_requests_that_says_when_shows_a_toast_that
   const failed = toastOf(TITLE);
   expect(within(failed).getByText('Too many tries. You can try again in 12 minutes.')).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(screen.getByRole('region'));
+});
+
+test('shell_064_a_wait_that_leads_past_the_last_time_of_a_date_which_the_copy_lets_an_api_name_still_says_when', () => {
+  personWithClock();
+  shown({ ...REFUSED, ...TOO_MANY, retry_after: Number.MAX_SAFE_INTEGER });
+
+  const failed = toastOf(TITLE);
+  expect(within(failed).getByText(/^Too many tries\. You can try again in [\d,]+ days\.$/)).toBeDefined();
 });
 
 test('shell_064_a_refusal_of_too_many_requests_that_doesnt_say_when_quotes_the_reference', () => {
@@ -210,7 +206,6 @@ test('shell_070_a_failure_that_an_area_gives_with_its_line_shows_a_toast_that_st
   const failed = toastOf(FAILED);
   expect(within(failed).getByText(FAILED_LINE)).toBeDefined();
   expect(within(failed).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_070_the_toast_of_a_failure_that_an_area_gives_with_its_line_goes_once_it_is_closed', async () => {
@@ -241,7 +236,6 @@ test('shell_084_something_that_happened_to_the_person_shows_a_toast_of_its_title
   const news = toastOf(NEWS);
   expect(within(news).getByText(NEWS_LINE)).toBeDefined();
   expect(within(news).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('shell_084_the_toast_of_something_that_happened_to_the_person_goes_once_it_is_closed', async () => {

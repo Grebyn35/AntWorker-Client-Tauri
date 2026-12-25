@@ -37,6 +37,8 @@ pub struct Behavior {
     pub id: String,
     pub number: u32,
     pub line: usize,
+    /// The row's statement, as it is written.
+    pub statement: String,
     /// The content of the row's last cell, as it is written.
     pub prefix_cell: String,
 }
@@ -101,6 +103,7 @@ impl Spec {
                         id: row.cells[0].clone(),
                         number,
                         line: row.line,
+                        statement: row.cells[1].clone(),
                         prefix_cell: row.cells[3].clone(),
                     }),
                     None => failures.push(Failure::at(

@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { expectWaiting, expectWorking } from '../../tests/window/controls';
 import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
@@ -27,15 +29,7 @@ import {
   searchOf,
   typeInWhileTheSearchWaits,
 } from '../../tests/window/list';
-import {
-  expectAccessible,
-  expectInOrder,
-  expectWaiting,
-  expectWorking,
-  holderOf,
-  moveClock,
-  personWithTimers,
-} from '../../tests/window/page';
+import { expectAccessible, expectInOrder, holderOf } from '../../tests/window/page';
 import {
   ACME,
   ACME_LABS,
@@ -44,8 +38,6 @@ import {
   workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('shell_095_a_change_of_the_search_reads_the_first_page_with_it_and_without_it_once_empty', async () => {
   const shell = await namesOfTwo(workspacesRead(SIDE_PROJECT), workspacesRead(ACME, SIDE_PROJECT));
@@ -60,7 +52,7 @@ test('shell_095_a_change_of_the_search_reads_the_first_page_with_it_and_without_
 
 test('shell_095_a_search_reads_once_300_milliseconds_after_the_last_change_of_the_field', async () => {
   const shell = await namesOfTwo(workspacesRead(ACME));
-  const person = personWithTimers();
+  const person = personWithClock();
 
   await person.type(namesField(), 'acm');
   moveClock(250);

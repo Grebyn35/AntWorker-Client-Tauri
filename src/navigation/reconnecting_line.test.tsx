@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { draw, settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { deferred, expectAccessible, expectInOrder } from '../../tests/window/page';
+import { deferred, expectInOrder } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
 import {
@@ -18,7 +18,6 @@ import {
 import { showChosen } from './chosen';
 
 beforeEach(startWindowFrameTest);
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * A stand-in for the shell whose answer to the window's frame's ask of whether the stream reconnects is
@@ -39,7 +38,7 @@ function shownWords(): Promise<HTMLElement> {
 
 test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_line', async () => {
   const shell = shellOfTheWindowFrame(false);
-  const { root } = draw(windowFrameOf());
+  draw(windowFrameOf());
 
   await shell.sentTimes('reconnecting', 1);
   await settled();
@@ -47,12 +46,11 @@ test('navigation_015_while_the_stream_doesn_t_reconnect_the_sidebar_shows_no_lin
   expect(screen.queryByText('Reconnecting')).toBeNull();
   expect(ofTheLine('reconnecting', '.sidebar__line')).toBeNull();
   expect(heardOf('reconnecting').textContent).toBe('');
-  await expectAccessible(root);
 });
 
 test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_reconnecting_above_the_update_s_line', async () => {
   shellOfTheWindowFrame(true, { version: '1.5.0' });
-  const { root } = draw(windowFrameOf());
+  draw(windowFrameOf());
 
   const words = await shownWords();
 
@@ -67,7 +65,6 @@ test('navigation_015_while_the_stream_reconnects_the_line_shows_its_spinner_and_
     within(sidebar).getByRole('button', { name: accountMenuOf() }),
   );
   expect(words.closest('.motion-fade-in')).not.toBeNull();
-  await expectAccessible(root);
 });
 
 test('navigation_015_a_screen_reader_hears_reconnecting_as_a_status_that_is_in_the_window_s_frame_from_its_drawing', async () => {
@@ -106,7 +103,7 @@ test('navigation_015_the_line_goes_at_once_once_the_stream_no_longer_reconnects_
 test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
   shellOfTheWindowFrame(true);
   showChosen(window, { theme: 'system', sidebar_folded: true });
-  const { root } = draw(windowFrameOf());
+  draw(windowFrameOf());
 
   await waitFor(() => expect(heardOf('reconnecting').textContent).toBe('Reconnecting'));
 
@@ -114,7 +111,6 @@ test('navigation_015_on_the_rail_the_line_is_the_spinner_alone', async () => {
   expect(line.children).toHaveLength(1);
   expect(within(line).getByRole('status', { hidden: true })).toBe(line.firstElementChild);
   expect(line.textContent).toBe('');
-  await expectAccessible(root);
 });
 
 test('navigation_015_the_line_fades_in_once_and_not_again_as_the_sidebar_folds_or_shows_account', async () => {

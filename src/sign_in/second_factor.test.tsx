@@ -1,22 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
-import { expectNoCopyAndNoCut } from '../../tests/window/copy';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
-  codeBoxesNamed,
-  expectAccessible,
-  expectCodeKept,
   expectDisabled,
   expectNoPressTaken,
-  expectRightUnder,
+  expectNoWaitLine,
   expectWaiting,
   expectWorking,
-  moveClock,
-  personWithClock,
-} from '../../tests/window/page';
+  waitLine,
+} from '../../tests/window/controls';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { codeBoxesNamed, expectAccessible, expectCodeKept, expectRightUnder } from '../../tests/window/page';
 import { WRONG_CODE, WRONG_RECOVERY } from '../../tests/window/proof';
 import type { Reply } from '../../tests/window/shell';
 import {
@@ -41,8 +39,6 @@ import {
   verifyButton,
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** The line of the code of the authenticator app, which names its boxes. */
 const APP_LINE = 'Enter the 6-digit code from your authenticator app.';
@@ -87,14 +83,13 @@ async function recoverySent(typed = RECOVERY) {
 }
 
 test('sign_in_008_the_two_step_code_shows_its_boxes_its_button_and_its_links_and_focus_starts_on_the_boxes', async () => {
-  const { root } = await twoStepShown(userEvent);
+  await twoStepShown(userEvent);
 
   expect(screen.getByText(APP_LINE)).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
   expect(verifyButton()).toBeDefined();
   expect(screen.getByRole('link', { name: 'Use a recovery code' })).toBeDefined();
   expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeDefined();
-  await expectAccessible(root);
 });
 
 test('sign_in_008_the_six_boxes_take_six_characters_and_no_seventh', async () => {
@@ -174,7 +169,7 @@ test('sign_in_010_verify_and_enter_send_the_challenge_with_the_app_s_code_or_a_r
 });
 
 test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_more_is_sent', async () => {
-  const { shell, root } = await codeSent({ kind: 'waits' });
+  const { shell } = await codeSent({ kind: 'waits' });
 
   const verify = verifyButton();
   await expectNoPressTaken(
@@ -187,11 +182,10 @@ test('sign_in_010_while_verify_is_under_way_it_works_the_boxes_wait_and_nothing_
   expectWorking(verify, true);
   expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
-  await expectAccessible(root);
 });
 
 test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_and_nothing_more_is_sent', async () => {
-  const { shell, root } = await recoverySent();
+  const { shell } = await recoverySent();
 
   await expectNoPressTaken(
     userEvent.setup(),
@@ -203,7 +197,6 @@ test('sign_in_010_while_verify_is_under_way_the_field_of_a_recovery_code_waits_a
   expectWorking(verifyButton(), true);
   expectWaiting(recoveryField(), true);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
-  await expectAccessible(root);
 });
 
 test('sign_in_010_while_verify_is_under_way_the_two_links_are_disabled_and_a_press_of_them_changes_nothing', async () => {
@@ -236,14 +229,13 @@ test('sign_in_010_the_session_that_the_api_answered_is_the_one_that_the_window_h
 });
 
 test('sign_in_011_a_challenge_that_ran_out_goes_back_to_sign_in_which_says_so_and_keeps_the_email', async () => {
-  const { root } = await codeSent(refusal(401, 'auth.invalid_challenge'));
+  await codeSent(refusal(401, 'auth.invalid_challenge'));
 
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
   expect(screen.getByText('The code took too long. Sign in again to carry on.')).toBeDefined();
   expect(emailField().value).toBe(EMAIL);
   expect(passwordField().value).toBe('');
   await waitFor(() => expect(document.activeElement).toBe(passwordField()));
-  await expectAccessible(root);
 });
 
 test('sign_in_011_back_to_sign_in_shows_the_form_with_the_email_and_no_line_and_an_empty_password_which_has_focus', async () => {
@@ -305,7 +297,7 @@ test('sign_in_012_a_wrong_code_empties_the_boxes_says_so_and_the_same_challenge_
 });
 
 test('sign_in_012_a_wrong_recovery_code_says_so_under_its_field', async () => {
-  const { shell, root } = await recoveryShown();
+  const { shell } = await recoveryShown();
   shell.replies(
     'POST /v1/sessions/second-factor',
     refusal(401, 'auth.invalid_second_factor'),
@@ -320,7 +312,6 @@ test('sign_in_012_a_wrong_recovery_code_says_so_under_its_field', async () => {
     expect(recoveryField().getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   }
-  await expectAccessible(root);
 });
 
 test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then', async () => {
@@ -336,27 +327,27 @@ test('sign_in_013_too_many_tries_says_when_under_verify_which_waits_until_then',
     ),
   );
   const verify = verifyButton();
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 2 minutes.');
-  expectRightUnder(screen.getByRole('status'), verify);
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 2 minutes.');
+  expectRightUnder(waitLine(), verify);
   expectWaiting(verify, true);
   await expectAccessible(root);
   const proofs = () => shell.requestsOf('POST /v1/sessions/second-factor').length;
   await expectNoPressTaken(person, verify, proofs, 1);
 
   moveClock(89_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(verify, true);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(1);
   await expectNoPressTaken(person, verify, proofs, 1);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(verify, false);
 
   await person.click(verify);
   await act(async () => shell.answerWaiting('POST /v1/sessions/second-factor', UNAVAILABLE));
   expect(shell.requestsOf('POST /v1/sessions/second-factor')).toHaveLength(2);
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(verify, false);
 });
 

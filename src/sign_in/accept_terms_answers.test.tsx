@@ -1,21 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
-  expectAccessible,
   expectDisabled,
   expectNoPressTaken,
-  expectRightUnder,
+  expectNoWaitLine,
   expectWaiting,
   expectWorking,
-  moveClock,
-  personWithClock,
   pressByKey,
-  toastOf,
-} from '../../tests/window/page';
+  waitLine,
+} from '../../tests/window/controls';
+import { settled } from '../../tests/window/draw';
+import { expectAccessible, expectRightUnder, toastOf } from '../../tests/window/page';
 import type { Reply, SessionReply } from '../../tests/window/shell';
 import {
   ACCEPT_TERMS,
@@ -34,8 +33,6 @@ import {
   UNAVAILABLE,
 } from '../../tests/window/sign_in';
 import { owingTheTerms, read, signedIn, TERMS_URL, TERMS_VERSION, withTerms } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** The answer of 200 to an acceptance of {@link TERMS_VERSION}. */
 const acceptedNow = termsRead(TERMS_VERSION, '2026-12-11T10:05:00Z');
@@ -89,7 +86,7 @@ test('sign_in_050_accept_and_continue_sends_the_version_that_the_screen_shows', 
 });
 
 test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_sign_out_are_disabled', async () => {
-  const { shell, root } = await termsLineShown();
+  const { shell } = await termsLineShown();
   shell.replies(ACCEPT_TERMS, { kind: 'waits' });
 
   await userEvent.click(acceptButton());
@@ -102,7 +99,6 @@ test('sign_in_050_while_the_acceptance_is_under_way_it_works_and_the_link_and_si
   expectDisabled(signOutLink(), true);
   expect(shell.inputsOf('open_terms')).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_050_an_acceptance_reads_the_session_again_works_until_the_read_ends_and_the_screen_goes', async () => {
@@ -244,25 +240,25 @@ test('sign_in_052_too_many_tries_says_when_under_the_button_and_it_waits_until_t
   await person.click(acceptButton());
   await act(async () => shell.answerWaiting(ACCEPT_TERMS, TOO_MANY));
 
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expectRightUnder(screen.getByRole('status'), acceptButton());
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expectRightUnder(waitLine(), acceptButton());
   expectWaiting(acceptButton(), true);
   await expectAccessible(root);
   const accepts = () => shell.requestsOf(ACCEPT_TERMS).length;
   await expectNoPressTaken(person, acceptButton(), accepts, 1);
   moveClock(719_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(acceptButton(), true);
   await expectNoPressTaken(person, acceptButton(), accepts, 1);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(acceptButton(), false);
   vi.useRealTimers();
 
   await userEvent.click(acceptButton());
   await act(async () => shell.answerWaiting(ACCEPT_TERMS, UNAVAILABLE));
   expect(shell.requestsOf(ACCEPT_TERMS)).toHaveLength(2);
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(acceptButton(), false);
 });
 

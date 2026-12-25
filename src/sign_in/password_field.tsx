@@ -7,7 +7,7 @@ import { NO_COPY } from './no_copy';
 import { say } from './words';
 
 /** What the field takes. */
-export interface PasswordFieldProps {
+interface PasswordFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** Whether the field waits and its button is disabled, as while a request is under way. */

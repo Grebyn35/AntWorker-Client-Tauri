@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { formatDate, Icons, Toast, toast } from '../components';
 import { copy, copySecret, type SendFailure } from './bridge';
+import { waitAfter } from './wait';
 import { say } from './words';
 
 /** How many characters of a trace ID its trace reference shows, as `Dlg-12-Failures-and-answers.dc.html` draws one. */
@@ -22,9 +23,43 @@ const DONE_FOR = 4_000;
 /** The key of the toast that says there is no connection, while it shows. */
 let noConnection: string | null = null;
 
-/** The region that holds the toasts, in the place that the components give it, which the window's composition file draws once. */
+/** The button that said last that it copied its value, while it says so, and what hears of a change of that. */
+const saying: { copied: Copied | null; readonly listeners: Set<() => void> } = {
+  copied: null,
+  listeners: new Set(),
+};
+
+/** Holds `copied` as the button that says that it copied, or none. */
+function holdSaying(copied: Copied | null): void {
+  saying.copied = copied;
+  for (const listener of saying.listeners) {
+    listener();
+  }
+}
+
+/** Calls `listener` at each change of which button says that it copied. */
+function subscribeToSaying(listener: () => void): () => void {
+  saying.listeners.add(listener);
+  return () => saying.listeners.delete(listener);
+}
+
+/**
+ * The region that holds the toasts, in the place that the components give it, which the window's
+ * composition file draws once, and beside it, out of sight, the status by which a screen reader hears
+ * that a button copied its value, which the button says in its own words (UI-10). React Aria hides
+ * from a screen reader what stands outside an open dialog, but an element of the attribute by which it
+ * knows its own announcer, so the status is heard over a dialog too.
+ */
 export function Toasts() {
-  return <Toast.Provider />;
+  const copied = useSyncExternalStore(subscribeToSaying, () => saying.copied !== null);
+  return (
+    <>
+      <Toast.Provider />
+      <span role="status" data-live-announcer="true" className="sr-only">
+        {copied ? say.copied : ''}
+      </span>
+    </>
+  );
 }
 
 /**
@@ -36,13 +71,13 @@ export function Toasts() {
  * of `request.feature_disabled`.
  */
 export function toastFailure(title: string, failure: SendFailure): void {
+  const until = waitAfter(failure);
+  if (until !== null) {
+    failed(title, say.tooManyTries(formatDate(until, 'until')), null);
+    return;
+  }
   switch (failure.kind) {
     case 'refusal':
-      if (failure.code === 'request.rate_limited' && failure.retry_after !== undefined) {
-        const until = new Date(Date.now() + failure.retry_after * 1_000);
-        failed(title, say.tooManyTries(formatDate(until, 'until')), null);
-        return;
-      }
       failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
       return;
     case 'undocumented':
@@ -159,11 +194,21 @@ export class Copied {
   /** Whether the button says that it copied. */
   readonly snapshot = (): boolean => this.copied;
 
-  /** Ends the wait after a copy, as the toast or the line goes. */
-  readonly end = (): void => clearTimeout(this.timer);
+  /** Ends the wait after a copy, as the toast or the line goes, and what a screen reader hears of it. */
+  readonly end = (): void => {
+    clearTimeout(this.timer);
+    if (saying.copied === this) {
+      holdSaying(null);
+    }
+  };
 
   private set(copied: boolean): void {
     this.copied = copied;
+    if (copied) {
+      holdSaying(this);
+    } else if (saying.copied === this) {
+      holdSaying(null);
+    }
     for (const listener of this.listeners) {
       listener();
     }

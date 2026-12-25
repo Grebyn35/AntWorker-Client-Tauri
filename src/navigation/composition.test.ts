@@ -1,12 +1,9 @@
 import { within } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
-import { removeStandInShell } from '../../tests/window/shell';
+import { expect, test } from 'vitest';
 import { read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { openAccountMenu } from '../../tests/window/window_frame';
 import { THE_ACCOUNT } from '../../tests/window/window_frame_reads';
-
-afterEach(removeStandInShell);
 
 test('navigation_006_the_composition_file_gives_the_window_s_frame_no_account_page_so_its_menu_offers_no_account', async () => {
   shellOfTheWindow(read(), signedIn);

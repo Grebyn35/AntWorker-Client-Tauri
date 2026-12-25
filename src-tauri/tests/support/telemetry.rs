@@ -232,7 +232,7 @@ pub fn sent_after_a_read(started: &Started) -> Vec<Received> {
 /// once it has read the session: in a try for which the generator gives no number (SHELL-047).
 pub fn read_with_no_number() -> Started {
     let started = sending();
-    started.device.fail_random_bytes();
+    started.device.fail_random_bytes(true);
     read_sessions(&started, 1);
     started
 }

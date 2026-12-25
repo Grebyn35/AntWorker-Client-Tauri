@@ -5,16 +5,24 @@ import { useEffect, useState } from 'react';
 import { formatDate } from '../components';
 import type { SendFailure } from './bridge';
 
+/** The last time that a `Date` holds, in milliseconds. */
+const LAST_TIME = 8.64e15;
+
 /**
- * Whether `failure` is a refusal of `request.rate_limited` that holds a `Retry-After`, after which
- * the button that sent the request waits (UI-06).
+ * The time until which the person waits after `failure`, where it is a refusal of
+ * `request.rate_limited` that holds a `Retry-After` (UI-06), or `null` where it is none. One whose
+ * seconds lead past the last time that a `Date` holds, which the contract doesn't rule out, gives
+ * that time.
  */
-export function asksToWait(
-  failure: SendFailure,
-): failure is Extract<SendFailure, { kind: 'refusal' }> & { readonly retry_after: number } {
-  return (
-    failure.kind === 'refusal' && failure.code === 'request.rate_limited' && failure.retry_after !== undefined
-  );
+export function waitAfter(failure: SendFailure): Date | null {
+  if (
+    failure.kind !== 'refusal' ||
+    failure.code !== 'request.rate_limited' ||
+    failure.retry_after === undefined
+  ) {
+    return null;
+  }
+  return new Date(Math.min(Date.now() + failure.retry_after * 1_000, LAST_TIME));
 }
 
 /**
@@ -41,10 +49,11 @@ export function useWait(): readonly [Date | null, (failure: SendFailure) => bool
     return () => clearTimeout(next);
   });
   const waitOn = (failure: SendFailure): boolean => {
-    if (!asksToWait(failure)) {
+    const until = waitAfter(failure);
+    if (until === null) {
       return false;
     }
-    setUntil(new Date(Date.now() + failure.retry_after * 1_000));
+    setUntil(until);
     return true;
   };
   return [until, waitOn];

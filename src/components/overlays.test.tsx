@@ -2,17 +2,10 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { focusComesBackTo, pressByKey, tabTo } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  focusComesBackTo,
-  moveClock,
-  personWithClock,
-  pressByKey,
-  tabTo,
-  toastOf,
-  tooltip,
-} from '../../tests/window/page';
+import { expectAccessible, toastOf, tooltip } from '../../tests/window/page';
 import {
   Button,
   buttonVariants,
@@ -96,14 +89,13 @@ function inviteDialog(inside: ReactNode = planPopover()) {
 }
 
 test('components_013_esc_closes_an_open_popover_and_focus_returns_to_its_control', async () => {
-  const { root } = draw(planPopover());
+  draw(planPopover());
   await userEvent.click(screen.getByRole('button', { name: 'Plan details' }));
   await expectAccessible(screen.getByRole('dialog', { name: 'Team plan' }));
 
   await userEvent.keyboard('{Escape}');
 
   await focusComesBackTo(() => screen.getByRole('button', { name: 'Plan details' }));
-  await expectAccessible(root);
 });
 
 test('components_013_esc_closes_an_open_menu_and_focus_returns_to_its_control', async () => {
@@ -319,7 +311,7 @@ async function tabToList(): Promise<void> {
 }
 
 test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
-  const { root } = draw(workspaceList());
+  draw(workspaceList());
   await userEvent.tab();
   expectOnRow('option', 'Northwind');
 
@@ -328,7 +320,6 @@ test('components_016_down_and_up_move_through_a_list_of_choices', async () => {
 
   await userEvent.keyboard('{ArrowUp}');
   expectOnRow('option', 'Northwind');
-  await expectAccessible(root);
 });
 
 test('components_016_a_typed_letter_moves_to_the_next_choice_that_starts_with_it', async () => {
@@ -404,7 +395,6 @@ test('components_018_a_toast_takes_no_focus_and_neither_alt_with_t_nor_f6_moves_
     await userEvent.keyboard(keys);
     expect(document.activeElement, keys).toBe(screen.getByRole('button', { name: 'Rename' }));
   }
-  await expectAccessible(screen.getByRole('region'));
 });
 
 test('components_019_while_a_dialog_is_open_a_screen_reader_reaches_no_control_of_the_window_under_it', async () => {

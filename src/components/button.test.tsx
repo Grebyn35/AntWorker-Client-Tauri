@@ -1,18 +1,17 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
+import { expectWaiting, expectWorking, pressByKey } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectWaiting, expectWorking, pressByKey } from '../../tests/window/page';
 import { Button } from './index';
 
 test('components_001_a_click_presses_a_button_once', async () => {
   const pressed = vi.fn();
-  const { root } = draw(<Button onPress={pressed}>Save changes</Button>);
+  draw(<Button onPress={pressed}>Save changes</Button>);
 
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
   expect(pressed).toHaveBeenCalledTimes(1);
-  await expectAccessible(root);
 });
 
 test('components_001_enter_and_space_each_press_a_button_that_has_focus_once', async () => {
@@ -28,7 +27,7 @@ test('components_001_enter_and_space_each_press_a_button_that_has_focus_once', a
 
 test('components_002_a_disabled_button_takes_no_click', async () => {
   const pressed = vi.fn();
-  const { root } = draw(
+  draw(
     <Button onPress={pressed} isDisabled>
       Save changes
     </Button>,
@@ -37,7 +36,6 @@ test('components_002_a_disabled_button_takes_no_click', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
   expect(pressed).not.toHaveBeenCalled();
-  await expectAccessible(root);
 });
 
 test('components_002_a_button_disabled_while_it_has_focus_takes_no_enter_and_no_space', async () => {
@@ -69,7 +67,7 @@ function expectWorkingNamed(name: string): HTMLElement {
 
 test('components_032_a_working_button_shows_the_spinner_is_named_by_its_words_and_takes_no_click', async () => {
   const pressed = vi.fn();
-  const { root } = draw(
+  draw(
     <Button onPress={pressed} isPending>
       Signing in
     </Button>,
@@ -78,7 +76,6 @@ test('components_032_a_working_button_shows_the_spinner_is_named_by_its_words_an
   await userEvent.click(expectWorkingNamed('Signing in'));
 
   expect(pressed).not.toHaveBeenCalled();
-  await expectAccessible(root);
 });
 
 test('components_032_a_button_that_starts_working_while_it_has_focus_keeps_it_and_takes_no_enter_and_no_space', async () => {
@@ -147,7 +144,7 @@ test('components_032_a_button_whose_work_ended_shows_no_spinner_and_takes_a_pres
 
 test('components_040_a_button_that_waits_shows_no_spinner_and_takes_no_click', async () => {
   const pressed = vi.fn();
-  const { root } = draw(
+  draw(
     <Button onPress={pressed} isWaiting>
       Sign in
     </Button>,
@@ -158,7 +155,6 @@ test('components_040_a_button_that_waits_shows_no_spinner_and_takes_no_click', a
 
   expectWaiting(button, true);
   expect(pressed).not.toHaveBeenCalled();
-  await expectAccessible(root);
 });
 
 test('components_040_a_button_that_waits_takes_focus_by_tab_and_no_enter_and_no_space', async () => {

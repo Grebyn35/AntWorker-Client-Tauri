@@ -32,7 +32,7 @@ function WentWrong() {
 }
 
 /** What {@link CaughtScreens} takes: the screens that it draws. */
-export interface CaughtScreensProps {
+interface CaughtScreensProps {
   readonly children: ReactNode;
 }
 

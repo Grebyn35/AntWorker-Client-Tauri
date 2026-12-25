@@ -2,9 +2,10 @@
 //! the installer of a release, which the release job builds, and the system's way to install one.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde_json::Value;
+use test_support::{INSTALLER_BOUND, status_within};
 
 use crate::app::{App, identifier, repository, settings};
 
@@ -176,12 +177,12 @@ impl Installed {
     pub fn resources(&self) -> PathBuf {
         if cfg!(target_os = "linux") {
             let into = self.resources.clone();
-            let unpacked = Command::new(self.app.program())
+            let mut unpacks = Command::new(self.app.program());
+            unpacks
                 .arg("--appimage-extract")
                 .current_dir(&into)
-                .output()
-                .expect("the AppImage unpacks itself");
-            assert!(unpacked.status.success(), "the AppImage unpacks itself");
+                .stdout(Stdio::null());
+            run(unpacks);
             return into.join("squashfs-root/usr/lib");
         }
         self.resources.clone()
@@ -223,16 +224,19 @@ fn install(installer: &Path, name: &str, identifier: String) -> Installed {
     let mount = behind.join("mount");
     let applications = behind.join("Applications");
     std::fs::create_dir(&applications).expect("a directory for the app");
-    run(Command::new("hdiutil")
+    let mut mounts = Command::new("hdiutil");
+    mounts
         .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
         .arg(&mount)
-        .arg(installer));
+        .arg(installer);
+    run(mounts);
     let bundle = format!("{name}.app");
-    run(Command::new("cp")
-        .arg("-R")
-        .arg(mount.join(&bundle))
-        .arg(&applications));
-    run(Command::new("hdiutil").arg("detach").arg(&mount));
+    let mut copies = Command::new("cp");
+    copies.arg("-R").arg(mount.join(&bundle)).arg(&applications);
+    run(copies);
+    let mut unmounts = Command::new("hdiutil");
+    unmounts.arg("detach").arg(&mount);
+    run(unmounts);
     let bundle = applications.join(bundle);
     let program = bundle.join("Contents/MacOS/client");
     Installed {
@@ -248,7 +252,9 @@ fn install(installer: &Path, name: &str, identifier: String) -> Installed {
 #[cfg(windows)]
 fn install(installer: &Path, name: &str, identifier: String) -> Installed {
     // `/S` installs without a window, for the person's account alone, as the setup program is built.
-    run(Command::new(installer).arg("/S"));
+    let mut installs = Command::new(installer);
+    installs.arg("/S");
+    run(installs);
     let local = PathBuf::from(
         std::env::var_os("LOCALAPPDATA")
             .expect("the system names the person's local application data"),
@@ -272,7 +278,9 @@ impl Drop for Installed {
             // `_?=` makes the uninstaller run in place, so that this waits for its end.
             let in_place = format!("_?={}", directory.display());
             // An uninstaller that fails leaves the check's own app, which the next install replaces.
-            drop(Command::new(uninstaller).arg("/S").arg(in_place).status());
+            let mut removes = Command::new(uninstaller);
+            removes.arg("/S").arg(in_place);
+            let _left = status_within(removes, INSTALLER_BOUND);
         }
     }
 }
@@ -290,28 +298,19 @@ pub fn end_all(program: &Path) {
         } else {
             program.display().to_string()
         };
-        // A program that no process runs needs no end, so what the system's tool answers is left.
-        drop(
-            Command::new("pkill")
-                .args(["-KILL", "-f", &pattern])
-                .status(),
-        );
-        drop(
-            Command::new("pkill")
-                .args(["-KILL", "-f", &program.display().to_string()])
-                .status(),
-        );
+        for pattern in [pattern, program.display().to_string()] {
+            let mut ends = Command::new("pkill");
+            ends.args(["-KILL", "-f", &pattern]);
+            // A program that no process runs needs no end, so what the system's tool answers is left.
+            let _none_runs = status_within(ends, test_support::PROGRAM_BOUND);
+        }
     }
 }
 
-/// Runs `command` to its end.
-#[cfg_attr(
-    target_os = "linux",
-    expect(dead_code, reason = "on Linux installing runs no program")
-)]
-fn run(command: &mut Command) {
-    let status = command
-        .status()
-        .unwrap_or_else(|error| panic!("{command:?} starts: {error}"));
-    assert!(status.success(), "{command:?} succeeds");
+/// Runs `command`, which installs an app or a part of one, to its end, and fails unless it succeeds
+/// within [`INSTALLER_BOUND`].
+fn run(command: Command) {
+    let succeeds = format!("{command:?} succeeds");
+    let status = status_within(command, INSTALLER_BOUND);
+    assert!(status.is_some_and(|status| status.success()), "{succeeds}");
 }

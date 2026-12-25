@@ -56,7 +56,7 @@ export type ListShown<Item, Asks extends ListAsks> =
   | RowsShown<Item, Asks>;
 
 /** The rows that a list shows, as {@link ListShown} says. */
-export interface RowsShown<Item, Asks extends ListAsks> {
+interface RowsShown<Item, Asks extends ListAsks> {
   readonly kind: 'rows';
   readonly rows: readonly Item[];
   readonly next_cursor: string | null;
@@ -152,26 +152,41 @@ function afterFailure<Item, Asks extends ListAsks>(
   };
 }
 
-/** The rows of the first page, `page`, read with `asks`, which carry the number `first`, as the page's `settle` leaves them. */
+/**
+ * `rows` with each item once, by the ID that `idOf` gives of it, where the last of them that holds it
+ * stands. The contract says in which order a list comes, and not that two of its pages hold no item
+ * twice, and a list box or a table of React Aria's throws on two rows of one ID.
+ */
+function once<Item>(rows: readonly Item[], idOf: (item: Item) => string): readonly Item[] {
+  const last = new Map(rows.map((row, at) => [idOf(row), at]));
+  return rows.filter((row, at) => last.get(idOf(row)) === at);
+}
+
+/**
+ * The rows of the first page, `page`, read with `asks`, which carry the number `first`, as the page's
+ * `settle` leaves them, each item once ({@link once}).
+ */
 function firstRows<Item, Asks extends ListAsks>(
   { items, next_cursor, settle }: ListPage<Item>,
   asks: Asks,
   first: number,
+  idOf: (item: Item) => string,
 ): RowsShown<Item, Asks> {
-  return { kind: 'rows', rows: settle?.([]) ?? items, next_cursor, asks, first, added: null };
+  const rows = once(settle?.([]) ?? items, idOf);
+  return { kind: 'rows', rows, next_cursor, asks, first, added: null };
 }
 
 /**
  * The rows of `shown` once the next page, `page`, came under them, as the page's `settle` leaves
- * them, with the first that `shown` held no row of, by the ID that `idOf` gives of each, or the last
- * where it held each.
+ * them, each item once ({@link once}), with the first that `shown` held no row of, by the ID that
+ * `idOf` gives of each, or the last where it held each.
  */
 function nextRows<Item, Asks extends ListAsks>(
   shown: RowsShown<Item, Asks>,
   { items, next_cursor, settle }: ListPage<Item>,
   idOf: (item: Item) => string,
 ): RowsShown<Item, Asks> {
-  const rows = settle?.(shown.rows) ?? [...shown.rows, ...items];
+  const rows = once(settle?.(shown.rows) ?? [...shown.rows, ...items], idOf);
   const before = new Set(shown.rows.map(idOf));
   const added = rows.find((row) => !before.has(idOf(row))) ?? rows.at(-1) ?? null;
   return { ...shown, rows, next_cursor, added };
@@ -293,7 +308,7 @@ class Reads<Item, Asks extends ListAsks> {
     this.read(asks, null).then(
       (page) => {
         if (this.takes(first)) {
-          this.hold({ shown: firstRows(page, asks, first), searching: false, more: 'idle' });
+          this.hold({ shown: firstRows(page, asks, first, this.idOf), searching: false, more: 'idle' });
         }
       },
       (failure: SendFailure) => {

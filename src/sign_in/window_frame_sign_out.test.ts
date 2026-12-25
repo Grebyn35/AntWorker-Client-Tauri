@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { expectWorking } from '../../tests/window/controls';
 import { settled } from '../../tests/window/draw';
-import { expectWorking } from '../../tests/window/page';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import { NOTHING_CHANGED, refusal, SIGN_OUT } from '../../tests/window/sign_in';
 import {
   expectSignOutFails,
@@ -16,8 +16,6 @@ import {
 import { read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, accountMenuOf, menuSignOut } from '../../tests/window/window_frame';
-
-afterEach(removeStandInShell);
 
 /** Starts the window on a session that owes no step, and gives its stand-in once the window's frame shows. */
 async function windowFrameShown(): Promise<{ readonly shell: StandInShell }> {

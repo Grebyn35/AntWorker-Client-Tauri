@@ -161,6 +161,18 @@ pub trait Device: Send + Sync + 'static {
     fn open_page(&self, address: &Url) -> Result<(), FailureKind>;
 }
 
+/// A UUID of version 4 from `device`'s generator of random numbers (SEC-13), in its 36 characters.
+///
+/// # Errors
+///
+/// Fails, with the kind of the failure, where the generator gives none.
+pub fn random_uuid(device: &dyn Device) -> Result<String, FailureKind> {
+    let mut bytes = [0; 16];
+    device.random_bytes(&mut bytes)?;
+    let uuid = uuid::Builder::from_random_bytes(bytes).into_uuid();
+    Ok(uuid.hyphenated().to_string())
+}
+
 /// The system that the app runs on: the computer whose name and setting it reads, and the system's
 /// clipboard, which it holds from its first copy on. The app's start makes one, which the app holds
 /// as its state for as long as it runs.

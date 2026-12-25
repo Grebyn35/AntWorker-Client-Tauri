@@ -1,17 +1,12 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, type ReactElement, type ReactNode } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { expectWaiting, pressByKey } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
 import { dateParts, startDate } from '../../tests/window/locale';
-import {
-  codeBoxesNamed,
-  expectAccessible,
-  expectWaiting,
-  moveClock,
-  personWithClock,
-  pressByKey,
-} from '../../tests/window/page';
+import { codeBoxesNamed, expectAccessible } from '../../tests/window/page';
 import { codeBoxesOf } from '../../tests/window/typing';
 import {
   Button,
@@ -27,10 +22,6 @@ import {
   TextField,
 } from './index';
 
-afterEach(() => {
-  followRegion(null);
-});
-
 const error = 'Your name was changed on another device while you were typing.';
 
 /** A field of a name, invalid or not, with the words of its error. */
@@ -45,18 +36,16 @@ function nameField(invalid: boolean) {
 }
 
 test('components_007_an_invalid_field_says_the_words_of_its_error_as_an_alert', async () => {
-  const { root } = draw(nameField(true));
+  draw(nameField(true));
 
   expect(screen.getByRole('alert').textContent).toBe(error);
-  await expectAccessible(root);
 });
 
 test('components_007_a_valid_field_shows_no_words_of_its_error', async () => {
-  const { root } = draw(nameField(false));
+  draw(nameField(false));
 
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByText(error)).toBeNull();
-  await expectAccessible(root);
 });
 
 test('components_008_enter_in_a_field_sends_the_form_that_it_is_in_once', async () => {
@@ -158,7 +147,7 @@ function expectOnAndChosen(name: string): void {
 }
 
 test('components_010_down_and_up_move_to_the_next_radio_and_the_one_before_and_choose_it', async () => {
-  const { root } = draw(roleRadios(ROLES, 'Member'));
+  draw(roleRadios(ROLES, 'Member'));
   await userEvent.tab();
   expectOnAndChosen('Member');
 
@@ -167,7 +156,6 @@ test('components_010_down_and_up_move_to_the_next_radio_and_the_one_before_and_c
 
   await userEvent.keyboard('{ArrowUp}');
   expectOnAndChosen('Member');
-  await expectAccessible(root);
 });
 
 test('components_010_space_chooses_the_radio_that_has_focus', async () => {

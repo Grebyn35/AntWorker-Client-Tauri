@@ -8,7 +8,7 @@ Account: profile ([the plan](../plan.md#the-areas)). This spec covers what is bu
 
 | Operation | Behaviors |
 |---|---|
-| `GET /v1/users/me` | PROFILE-001 to PROFILE-004 |
+| `GET /v1/users/me` | PROFILE-001, PROFILE-002 |
 | `GET /v1/public/avatars/{avatar_id}` | PROFILE-004 |
 
 | Frame | Behaviors |

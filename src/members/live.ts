@@ -140,11 +140,17 @@ export class Live {
     private readonly draw: (moves: ReadonlyMap<string, Move>) => void,
   ) {}
 
-  /** Changes `list` as the frames ask, until the function that this gives is called, as the page goes. */
+  /**
+   * Changes `list` as the frames ask, until the function that this gives is called, as the page
+   * goes, which ends the wait of each row that moves too.
+   */
   attach(list: Handle): () => void {
     this.list = list;
     return () => {
       this.list = null;
+      for (const { wait } of this.moves.values()) {
+        clearTimeout(wait);
+      }
     };
   }
 

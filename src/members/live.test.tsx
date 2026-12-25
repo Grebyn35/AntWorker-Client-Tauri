@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { moveClock } from '../../tests/window/clock';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { FAILURES } from '../../tests/window/list';
 import {
@@ -32,17 +33,21 @@ import {
   transferredTo,
   ZOE,
 } from '../../tests/window/members';
-import { moveClock } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import type { StandInShell } from '../../tests/window/shell';
 import { opened, signedIn } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
 import type { Frame, Member } from '../contract';
 
-afterEach(() => {
-  vi.useRealTimers();
-  undrawAndRemoveStandInShell();
-});
+/** The members Mia, Adam and Olivia on a clock that the test moves, as Zoe joins, whom the area read. */
+async function zoeJoined(): Promise<StandInShell> {
+  const shell = await membersOfThree();
+  shell.replies(MEMBER, memberRead(ZOE));
+  vi.useFakeTimers();
+  await sends(shell, memberFrame('member.joined', ZOE));
+  return shell;
+}
 
 /** `member` by their ID in capitals. */
 function inCapitals(member: Member): Member {
@@ -50,11 +55,7 @@ function inCapitals(member: Member): Member {
 }
 
 test('members_010_a_member_who_joins_is_read_and_their_row_comes_over_those_who_joined_before', async () => {
-  const shell = await membersOfThree();
-  shell.replies(MEMBER, memberRead(ZOE));
-  vi.useFakeTimers();
-
-  await sends(shell, memberFrame('member.joined', ZOE));
+  const shell = await zoeJoined();
 
   expect(namesNow()).toEqual(['Zoe Novak', 'Mia Member', 'Adam Admin', 'Olivia OwnerYou']);
   expect(shell.requestsOf(MEMBER)).toEqual([readOf(ZOE)]);
@@ -235,10 +236,7 @@ test('members_010_a_row_that_comes_moves_in_for_400_milliseconds_also_where_more
 });
 
 test('members_011_a_row_that_was_still_coming_fades_for_400_milliseconds_too', async () => {
-  const shell = await membersOfThree();
-  shell.replies(MEMBER, memberRead(ZOE));
-  vi.useFakeTimers();
-  await sends(shell, memberFrame('member.joined', ZOE));
+  const shell = await zoeJoined();
   moveClock(200);
 
   await sends(shell, memberFrame('member.left', ZOE));

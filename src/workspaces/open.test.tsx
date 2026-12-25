@@ -1,8 +1,9 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import type { StandInShell } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
@@ -30,7 +31,6 @@ import { holdKeptWorkspace } from './kept';
 // The window holds the workspace that the device keeps across the drawings of `HeldWorkspace`, as
 // across the window's frames, so each test starts from none.
 beforeEach(() => holdKeptWorkspace(null));
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_001_the_area_reads_a_hundred_workspaces_as_it_is_drawn_and_opens_the_first_where_the_device_keeps_none', async () => {
   const shell = shellReplying({ kind: 'waits' });
@@ -107,6 +107,14 @@ test('workspaces_011_each_workspace_that_opens_is_held_and_kept_where_the_window
   expect(kept(shell)).toHaveLength(2);
 });
 
+/** Draws the area again, as after a sign-in, and fails unless Side Project opens and the shell was asked to keep nothing. */
+async function expectSideProjectAgain(shell: StandInShell): Promise<void> {
+  undraw();
+  drawTheArea(shell);
+  expect(await screen.findByText('open: Side Project')).toBeDefined();
+  expect(kept(shell)).toEqual([]);
+}
+
 test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_that_it_holds_in_capitals', async () => {
   holdKeptWorkspace(SIDE_PROJECT.id.toUpperCase());
   const shell = drawn(workspacesRead(ACME, SIDE_PROJECT));
@@ -115,10 +123,7 @@ test('workspaces_011_the_window_asks_the_shell_to_keep_none_of_the_workspace_tha
   await userEvent.click(screen.getByRole('button', { name: 'Open Side Project' }));
 
   expect(kept(shell)).toEqual([]);
-  undraw();
-  drawTheArea(shell);
-  expect(await screen.findByText('open: Side Project')).toBeDefined();
-  expect(kept(shell)).toEqual([]);
+  await expectSideProjectAgain(shell);
 });
 
 test('workspaces_011_where_the_shell_cant_be_asked_to_keep_it_the_log_says_so_and_the_window_holds_it', async () => {
@@ -142,11 +147,7 @@ test('workspaces_011_where_no_workspace_opens_the_window_holds_the_one_that_it_h
   holdKeptWorkspace(SIDE_PROJECT.id);
   const shell = await inNone(workspacesRead(ACME, SIDE_PROJECT));
 
-  undraw();
-  drawTheArea(shell);
-
-  expect(await screen.findByText('open: Side Project')).toBeDefined();
-  expect(kept(shell)).toEqual([]);
+  await expectSideProjectAgain(shell);
 });
 
 /** Each state of the open workspace that {@link State} was drawn with, in turn. */

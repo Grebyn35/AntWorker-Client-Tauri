@@ -10,7 +10,7 @@ import { Switcher } from './switcher';
 import { say } from './words';
 
 /** What the workspace's control takes. */
-export interface WorkspaceControlProps {
+interface WorkspaceControlProps {
   /** The open workspace, or `null` where the person is in none. */
   readonly open: WorkspaceItem | null;
   /** Whether the sidebar is folded to its rail, where the control carries a tooltip of the name. */

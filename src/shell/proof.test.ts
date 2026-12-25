@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   answeredOf,
   answering,
@@ -13,10 +13,8 @@ import {
   TRANSFERRED,
   transfer,
 } from '../../tests/window/answers';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { shellTakingLines } from '../../tests/window/shell';
 import { send } from './index';
-
-afterEach(removeStandInShell);
 
 test('shell_067_a_refusal_of_the_proof_asks_the_answer_and_where_it_passed_the_request_is_sent_again_once', async () => {
   const shell = shellTakingLines();

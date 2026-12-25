@@ -1,6 +1,7 @@
 //! The tests of the private half that `just update-secrets` asks to be pasted, where no file of it
 //! is there ([`pasted`]).
 
+use super::secrets::said_without_a_terminal;
 use super::*;
 
 #[test]
@@ -77,9 +78,6 @@ fn ops_05_a_paste_that_cant_be_read_sets_nothing() {
     let (done, lines) = updating(&hub, &Person::typing(&[]), root.root(), &[], None);
 
     assert!(done.is_err());
-    assert!(hub.asked.borrow().is_empty());
-    let all = lines.join("\n");
-    assert!(all.contains("Nothing is set: no terminal."), "{all}");
-    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    let all = said_without_a_terminal(&hub, &lines);
     assert!(all.contains("By hand, on GitHub"), "{all}");
 }

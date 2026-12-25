@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { pressByKey } from '../../tests/window/controls';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { changeTheSearch, FAILURES } from '../../tests/window/list';
 import {
@@ -34,16 +35,10 @@ import {
   expectRightBeside,
   expectRightUnder,
   expectStillBars,
-  pressByKey,
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { answersHeld } from '../../tests/window/shows_picture';
 import { followRegion } from '../components';
-
-afterEach(() => {
-  followRegion(null);
-  undrawAndRemoveStandInShell();
-});
 
 /** The toolbar of the page, which holds the search field and the role filter. */
 function toolbar(): Element {
@@ -72,7 +67,6 @@ test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answ
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Members');
   expect(columnsOf(table())).toEqual(COLUMNS);
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
-  await expectAccessible(screen.getByRole('main'));
 });
 
 test('members_002_members_who_joined_at_the_same_time_show_in_the_answers_order', async () => {

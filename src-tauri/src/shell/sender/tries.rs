@@ -9,7 +9,8 @@ use serde_json::Value;
 use super::answer::Unread;
 use super::{OperationAnswer, SendFailure};
 use crate::contract::operations::{Method, Operation};
-use crate::shell::device::Device;
+use crate::shell::device::{Device, random_uuid};
+use crate::shell::failure::FailureKind;
 use crate::shell::lock::Held;
 
 /// How many times at most the sender sends a request: its first try, and the tries after it.
@@ -114,42 +115,73 @@ struct Kept {
     key: String,
 }
 
+/// The key that a request carries, as [`Keys::take`] gave it.
+pub struct Taken {
+    /// The key, between double quotes, as the copy's `Idempotency-Key` takes it.
+    pub key: String,
+    /// How many sessions had ended by then.
+    ended: usize,
+}
+
 /// The keys that the sender keeps (SHELL-038): one for each operation at most, that of its last
-/// request that ended with no answer, or with a refusal of [`TURNED_AWAY`] or [`UNSETTLED`].
+/// request that ended with no answer, or with a refusal of [`TURNED_AWAY`] or [`UNSETTLED`], in the
+/// session that it was sent in.
 #[derive(Default)]
 pub struct Keys {
     /// Whole after each change, each under one hold of the lock: the removal of a key by
-    /// [`Keys::take`], the clearing of the list, or the removal and the push of [`Keys::keep`],
-    /// between which the list holds the keys of the other operations, as they were kept, which is
-    /// whole too.
-    kept: Mutex<Vec<Kept>>,
+    /// [`Keys::take`], the clearing of the list and the count of the sessions that ended, or the
+    /// removal and the push of [`Keys::keep`], between which the list holds the keys of the other
+    /// operations, as they were kept, which is whole too.
+    kept: Mutex<InSession>,
+}
+
+/// The keys that the sender keeps of the session, and how many sessions have ended before it.
+#[derive(Default)]
+struct InSession {
+    keys: Vec<Kept>,
+    ended: usize,
 }
 
 impl Keys {
     /// The key of a request of `operation` whose parts are `parts`: the key that the sender keeps
     /// for the operation, which it takes out, where it was kept beside the same parts, and
     /// otherwise a new one, a UUID of version 4 from the system's generator of random numbers
-    /// (SEC-13). The key is between double quotes, as the copy's `Idempotency-Key` takes it.
-    pub fn take(&self, operation: &Operation, parts: &Value) -> String {
+    /// (SEC-13), which `device` gives.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the key is a new one and `device` gives no random
+    /// numbers for it.
+    pub fn take(
+        &self,
+        operation: &Operation,
+        parts: &Value,
+        device: &dyn Device,
+    ) -> Result<Taken, FailureKind> {
         let mut kept = self.kept.lock().held();
         let at = kept
+            .keys
             .iter()
             .position(|kept| kept.operation == operation.name && kept.parts == *parts);
-        at.map_or_else(
-            || format!("\"{}\"", uuid::Uuid::new_v4().hyphenated()),
-            |at| kept.remove(at).key,
-        )
+        let key = match at {
+            Some(at) => kept.keys.remove(at).key,
+            None => format!("\"{}\"", random_uuid(device)?),
+        };
+        Ok(Taken {
+            key,
+            ended: kept.ended,
+        })
     }
 
-    /// Keeps `key`, of the request of `operation` whose parts are `parts`, in place of the key
-    /// that the sender kept for the operation, where the request ended for the window as `ended`
-    /// with no answer, a try that the shell couldn't make among them, or with a refusal of
-    /// [`TURNED_AWAY`] or [`UNSETTLED`].
+    /// Keeps the key of `taken`, of the request of `operation` whose parts are `parts`, in place of
+    /// the key that the sender kept for the operation, where the request ended for the window as
+    /// `ended` with no answer, a try that the shell couldn't make among them, or with a refusal of
+    /// [`TURNED_AWAY`] or [`UNSETTLED`], and where no session has ended since the key was taken.
     pub fn keep(
         &self,
         operation: &Operation,
         parts: &Value,
-        key: String,
+        taken: Taken,
         ended: &Result<OperationAnswer, SendFailure>,
     ) {
         let unanswered = match ended {
@@ -161,17 +193,22 @@ impl Keys {
         };
         if unanswered {
             let mut kept = self.kept.lock().held();
-            kept.retain(|kept| kept.operation != operation.name);
-            kept.push(Kept {
+            if kept.ended != taken.ended {
+                return;
+            }
+            kept.keys.retain(|kept| kept.operation != operation.name);
+            kept.keys.push(Kept {
                 operation: operation.name,
                 parts: parts.clone(),
-                key,
+                key: taken.key,
             });
         }
     }
 
-    /// Keeps no key from here on.
+    /// Keeps no key of the session that ended, nor of a request that is on its way as it ends.
     pub fn clear(&self) {
-        self.kept.lock().held().clear();
+        let mut kept = self.kept.lock().held();
+        kept.keys.clear();
+        kept.ended += 1;
     }
 }

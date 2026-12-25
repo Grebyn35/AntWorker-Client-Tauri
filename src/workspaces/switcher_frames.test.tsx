@@ -1,8 +1,8 @@
 import { waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
 import { opened } from '../../tests/window/start';
 import {
   FIRST_PAGE,
@@ -33,8 +33,6 @@ const FRAMES: readonly Frame[] = [
   streamClosed('access_changed'),
   opened(true),
 ];
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_019_each_frame_that_may_change_the_persons_workspaces_reads_the_first_page_again', async () => {
   const { shell } = await switcherOfTwo();

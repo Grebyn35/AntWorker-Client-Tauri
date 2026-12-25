@@ -7,8 +7,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from './answers';
+import { expectWaiting } from './controls';
 import { undrawAndRemoveStandInShell } from './draw';
-import { expectWaiting } from './page';
 import { NOTHING_CHANGED } from './reference';
 import type { Reply, StandInShell } from './shell';
 import { SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
@@ -32,7 +32,7 @@ export async function expectSignInWithNoLine(): Promise<void> {
 type SignOutControl = () => HTMLElement | Promise<HTMLElement>;
 
 /** What a test of the sign-out gives {@link expectSignOutShowsSignInWithNoLine}, where it gives it. */
-export interface SignOutEnds {
+interface SignOutEnds {
   /** What gives the `Sign out` that the test presses: the screen's link where none is given. */
   readonly press?: SignOutControl;
   /** What gives what goes once Sign in shows, `null` once it went: nothing is read where none is given. */
@@ -91,7 +91,7 @@ export const NO_ANSWER: Failure = [{ kind: 'no_answer' }, 'No connection'];
 const FAILURES: readonly Failure[] = [REFUSED_WITH_500, TOO_MANY_TRIES, NO_ANSWER];
 
 /** What a test of the sign-out gives {@link expectSignOutFails}, where it gives it. */
-export interface SignOutFails {
+interface SignOutFails {
   /** What gives the `Sign out` that the test presses: the screen's link where none is given. */
   readonly press?: SignOutControl;
   /**

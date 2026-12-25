@@ -1,8 +1,7 @@
 import { waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { answeredOf, GONE } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { ACME, SIDE_PROJECT, workspaceRead, workspacesRead } from '../../tests/window/window_frame_reads';
 import { acmeReadAgainUnderWay, BY_ID, LIST, MEMBERS } from '../../tests/window/workspace_again';
 import {
@@ -36,7 +35,6 @@ beforeEach(() => {
   holdKeptWorkspace(null);
   answerWith({ notFound: readWorkspaceAgain });
 });
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_018_where_the_read_of_a_refusal_of_not_found_in_the_open_workspace_is_refused_so_the_request_ends_as_answered_once_what_opened_shows', async () => {
   await expectAnAnswerOnceWhatOpenedShowsWhereTheReadFindsThatAcmeWent(GONE);

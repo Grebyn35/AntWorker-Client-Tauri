@@ -8,14 +8,17 @@ Signing up and in ([the plan](../plan.md#the-areas)). This spec covers what is b
 
 | Operation | Behaviors |
 |---|---|
-| `POST /v1/sessions` | SIGN_IN-003 to SIGN_IN-007 |
-| `POST /v1/sessions/second-factor` | SIGN_IN-010 to SIGN_IN-013 |
-| `POST /v1/users/me/email/verification` | SIGN_IN-018 to SIGN_IN-021 |
-| `POST /v1/users/me/email/verification/confirm` | SIGN_IN-016, SIGN_IN-017, SIGN_IN-019 to SIGN_IN-021 |
+| `POST /v1/sessions` | SIGN_IN-003 |
+| `POST /v1/sessions/second-factor` | SIGN_IN-010 |
+| `POST /v1/users/me/email/verification` | SIGN_IN-018 |
+| `POST /v1/users/me/email/verification/confirm` | SIGN_IN-016 |
 | `DELETE /v1/users/me/sessions/current` | SIGN_IN-022, SIGN_IN-056 |
-| `POST /v1/users/me/sessions/current/reauthenticate` | SIGN_IN-024 to SIGN_IN-029 |
-| `GET /v1/users/me/terms` | SIGN_IN-047, SIGN_IN-048, SIGN_IN-051, SIGN_IN-053, SIGN_IN-054 |
-| `POST /v1/users/me/terms/accept` | SIGN_IN-050 to SIGN_IN-052 |
+| `POST /v1/users/me/sessions/current/reauthenticate` | SIGN_IN-024 |
+| `GET /v1/users/me/terms` | SIGN_IN-047, SIGN_IN-051 |
+| `POST /v1/users/me/terms/accept` | SIGN_IN-050 |
+
+| Frame | Behaviors |
+|---|---|
 | `terms.accepted` | SIGN_IN-055 |
 
 ## Boards

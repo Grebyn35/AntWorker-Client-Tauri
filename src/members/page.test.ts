@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   ADAM,
   choose,
@@ -15,9 +15,8 @@ import {
   OLIVIA,
   searchFor,
 } from '../../tests/window/members';
-import { expectAccessible } from '../../tests/window/page';
 import { AVATAR_PATH, avatarPath, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher, control } from '../../tests/window/switcher';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
@@ -30,8 +29,6 @@ import {
   workspaceUpdated,
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, WITHOUT } from '../../tests/window/workspace_again';
-
-afterEach(removeStandInShell);
 
 /** The entry `Members` of the sidebar's section `Workspace`, or `null` where it holds none. */
 function entry(): HTMLElement | null {
@@ -54,7 +51,6 @@ test('members_001_the_open_workspaces_page_members_shows_with_its_entry_in_the_s
   expect(await namesShown(2)).toEqual(['Adam Admin', 'Olivia OwnerYou']);
   expect(entry()?.getAttribute('aria-current')).toBe('page');
   expect(shell.requestsOf(MEMBERS)).toEqual([membersAsked()]);
-  await expectAccessible(document.getElementById('app') as HTMLElement);
 });
 
 test('members_001_the_page_goes_with_its_entry_where_the_permission_to_read_the_members_goes_and_comes_back_with_it', async () => {

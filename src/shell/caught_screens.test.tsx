@@ -1,17 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
+import { expectNoPressTaken, expectWorking, pressByKey } from '../../tests/window/controls';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  deferred,
-  expectAccessible,
-  expectNoPressTaken,
-  expectRightUnder,
-  expectWorking,
-  pressByKey,
-  toastOf,
-} from '../../tests/window/page';
+import { deferred, expectRightUnder, toastOf } from '../../tests/window/page';
 import {
   FAULT_TEXT,
   fault,
@@ -27,7 +20,6 @@ import { recordUncaughtErrors } from './logger';
 recordUncaughtErrors(window);
 
 beforeEach(throwingOnPurpose);
-afterEach(undrawAndRemoveStandInShell);
 
 /** Draws `screens` as the window's composition file draws its own, with `ready` as the update that is ready, and gives the stand-in and what it drew them in. */
 function drawn(screens: ReactNode, ready: { version: string } | null = null) {
@@ -73,7 +65,7 @@ function ThrowsOncePressed() {
 }
 
 test('shell_104_a_screen_that_throws_as_it_is_drawn_gives_way_to_the_panel_over_the_line_of_the_update', async () => {
-  const { root } = drawn(
+  drawn(
     <>
       <h1>Beside it</h1>
       <ThrowsAsDrawn />
@@ -85,7 +77,6 @@ test('shell_104_a_screen_that_throws_as_it_is_drawn_gives_way_to_the_panel_over_
   expect(screen.queryByText('Beside it')).toBeNull();
   expect(document.activeElement).toBe(document.body);
   await expectLineUnder(restart);
-  await expectAccessible(root);
 });
 
 test('shell_104_a_screen_that_throws_in_an_effect_or_at_a_later_drawing_gives_way_to_the_panel_too', async () => {

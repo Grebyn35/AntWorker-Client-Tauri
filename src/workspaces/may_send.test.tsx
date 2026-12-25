@@ -1,7 +1,6 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expect, test } from 'vitest';
 import {
   ACME,
   drawInStart,
@@ -11,8 +10,6 @@ import {
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, LIST, MEMBERS, shellKeeping, WITHOUT } from '../../tests/window/workspace_again';
 import { HeldWorkspace, useMaySend } from '.';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** Says whether the person may read the members of the open workspace, and whether they may change a member's role. */
 function MaySend() {

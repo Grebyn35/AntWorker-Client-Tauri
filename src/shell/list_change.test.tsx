@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
@@ -29,11 +29,6 @@ import {
   workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
-
-afterEach(() => {
-  settleNames();
-  undrawAndRemoveStandInShell();
-});
 
 test('shell_100_the_rows_that_an_area_changes_show_at_once_with_no_read', async () => {
   const shell = await namesOfTwo();

@@ -37,7 +37,7 @@ import { WithTooltip } from './with-tooltip';
 import { say } from './words';
 
 /** What a sidebar takes beside an `aside` element's properties: whether it is folded to its rail. */
-export interface SidebarProps extends HTMLAttributes<HTMLElement> {
+interface SidebarProps extends HTMLAttributes<HTMLElement> {
   /** Whether the sidebar is folded, where a screen holds it; a press then folds it only through `onCollapsedChange`. */
   readonly collapsed?: boolean;
   /** Whether the sidebar starts folded, where no screen holds it: `false` where it is not given. */
@@ -133,7 +133,7 @@ function part(name: string) {
 }
 
 /** What the workspace's control shows: the workspace's tile, its name, and a chevron. */
-export interface SidebarWorkspaceLabelProps {
+interface SidebarWorkspaceLabelProps {
   readonly name?: string;
   /** What the tile shows: the name's first letter where it is not given. */
   readonly monogram?: string;
@@ -266,7 +266,7 @@ function CollapseButton({
 }
 
 /** What a section of the sidebar takes: a `label` that shows above its rows, or an `aria-label`. */
-export interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, 'label'> {
+interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, 'label'> {
   readonly label?: ReactNode;
 }
 
@@ -301,7 +301,7 @@ function Section({ label, className, children, ...props }: SidebarSectionProps) 
 }
 
 /** What an item of the sidebar takes: its icon and words, where it leads, and its count. */
-export interface SidebarItemProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
+interface SidebarItemProps extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
   readonly icon?: SidebarIcon;
   /** Where the item leads: with it, the item is a link, and without it, a button. */
   readonly href?: string;

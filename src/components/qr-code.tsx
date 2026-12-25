@@ -8,7 +8,7 @@ import { type Level, qrMatrix } from './qr-matrix';
 import { say } from './words';
 
 /** What a QR code takes: the text that it encodes, and the properties of an `svg` element. */
-export interface QrCodeProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
+interface QrCodeProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
   /** The text to encode. */
   readonly value: string;
   /** The tile's side, in pixels: 160 where it is not given. */

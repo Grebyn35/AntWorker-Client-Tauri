@@ -58,7 +58,7 @@ export function pagesWith(pages: Partial<Pages> = {}): Pages {
 const THE_PAGES: Pages = pagesWith({ everyWorkspace: [ALL_WORKSPACES] });
 
 /** What {@link windowFrameOf} draws the window's frame with, where the test gives it. */
-export interface WindowFrameOf {
+interface WindowFrameOf {
   /** The pages, {@link THE_PAGES} where none are given. */
   readonly pages?: Pages;
   /** The sign-out, one that settles at once where none is given. */
@@ -126,7 +126,7 @@ export function windowFrameOf(of: WindowFrameOf = {}) {
 }
 
 /** What a {@link windowFrameShell} answers the window's frame, where the test gives it. */
-export interface WindowFrameShell {
+interface WindowFrameShell {
   /** The update that is ready, none where none is given. */
   readonly ready?: { version: string } | null;
   /** Whether the stream reconnects, `false` where nothing is given. */
@@ -244,7 +244,7 @@ export function openTitle(): string {
 }
 
 /** A line of the sidebar: that the stream reconnects (NAVIGATION-015), or that an update is ready (NAVIGATION-010). */
-export type SidebarLine = 'reconnecting' | 'update';
+type SidebarLine = 'reconnecting' | 'update';
 
 /**
  * The status that a screen reader hears of the sidebar's line `line`: the sidebar's first status

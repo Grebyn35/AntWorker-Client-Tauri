@@ -3,7 +3,10 @@
 
 use serde_json::{Value, json};
 
-use crate::support::{REMOVE_AVATAR, Start, Started, members, quiet, started, started_with};
+use crate::support::{
+    CREATE, REMOVE_AVATAR, SIGN_IN, Start, Started, create, members, quiet, refused, sign_in,
+    started, started_with,
+};
 
 /// An app that has started, whose window sent a request of [`REMOVE_AVATAR`] whose `If-Match` holds a
 /// line feed, ending no wait of the shell's, and how the request ended.
@@ -73,4 +76,31 @@ fn shell_024_a_try_to_an_address_that_can_hold_no_path_ends_the_request_with_no_
     assert!(started.api.requests().is_empty());
     let line = started.wait_for_line("request.unsent");
     assert_eq!(line["kind"], "Address");
+}
+
+#[test]
+fn shell_024_a_request_for_whose_id_the_system_gives_no_random_number_is_not_sent_and_the_next_is()
+{
+    for (operation, request) in [
+        (CREATE, create("Acme")),
+        (SIGN_IN, sign_in("ada@example.com")),
+    ] {
+        let started = started();
+        started
+            .api
+            .reply(operation, refused(500, "request.internal_error"));
+        started.device.fail_random_bytes(true);
+
+        let unsent = started.send(request.clone());
+
+        assert_eq!(unsent, Err(json!({ "kind": "no_answer" })));
+        assert!(started.api.requests().is_empty());
+        let line = started.wait_for_line("request.unsent");
+        assert_eq!(line["level"], "error");
+        assert_eq!(line["operation"], operation);
+        assert_eq!(line["try"], "1");
+        started.device.fail_random_bytes(false);
+        started.send(request).expect_err("the API refuses it");
+        assert_eq!(started.api.requests().len(), 1);
+    }
 }

@@ -8,7 +8,7 @@ import { InputOTP } from '../components';
  * What the code boxes take: the code, what is given each change of it, whether they wait, the line
  * of the code that the API refused, what names them, and the reference that takes their input.
  */
-export interface CodeBoxesProps {
+interface CodeBoxesProps {
   readonly code: string;
   readonly onCode: (code: string) => void;
   readonly isWaiting: boolean;

@@ -4,6 +4,8 @@
 use std::path::Path;
 use std::process::Command;
 
+use test_support::{PROGRAM_BOUND, status_within};
+
 /// The system's number of each process that runs the program at `program`.
 ///
 /// # Panics
@@ -49,14 +51,15 @@ pub fn end_processes_of(program: &Path) {
     // to end, so what the system's tool answers is left.
     #[cfg(target_os = "linux")]
     for id in processes_of(program) {
-        drop(
-            Command::new("kill")
-                .args(["-KILL", &id.to_string()])
-                .output(),
-        );
+        let mut ends = Command::new("kill");
+        ends.args(["-KILL", &id.to_string()]);
+        let _ended_already = status_within(ends, PROGRAM_BOUND);
     }
     #[cfg(windows)]
-    drop(for_each_process(program, "Stop-Process -Id $_.ProcessId -Force").status());
+    {
+        let ends = for_each_process(program, "Stop-Process -Id $_.ProcessId -Force");
+        let _ended_already = status_within(ends, PROGRAM_BOUND);
+    }
 }
 
 /// A script that does `act` for each process that runs the program at `program`, which `act` names

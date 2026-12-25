@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// What a task said, on `lines`, where the person's terminal couldn't be read: fails unless it set
+/// nothing on `hub`, and says why, and which task sets the two secrets.
+pub(super) fn said_without_a_terminal(hub: &Stand, lines: &[String]) -> String {
+    assert!(hub.asked.borrow().is_empty());
+    let all = lines.join("\n");
+    assert!(all.contains("Nothing is set: no terminal."), "{all}");
+    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    all
+}
+
 #[test]
 fn ops_05_the_private_half_is_set_from_the_file_and_then_the_password_that_fits_it() {
     let hub = Stand::new(true, None);
@@ -70,10 +80,7 @@ fn ops_05_a_password_that_cant_be_read_sets_nothing() {
     let (set, lines) = said_typing(&hub, &Person::typing(&[]), Path::new("/keys/notes.key"));
 
     assert!(!set);
-    assert!(hub.asked.borrow().is_empty());
-    let all = lines.join("\n");
-    assert!(all.contains("Nothing is set: no terminal."), "{all}");
-    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    let all = said_without_a_terminal(&hub, &lines);
     assert!(all.contains(PASSWORD_SECRET), "{all}");
 }
 

@@ -285,6 +285,19 @@ pub fn link(headers: &HeaderMap) -> Option<Link> {
     })
 }
 
+/// How a request of `operation` ends of which the shell can't make the first try, by `kind`, before
+/// it has a try to make: with no answer (SHELL-024), and the line `request.unsent` in `log`
+/// (SHELL-026).
+pub fn unsent(log: &Log, operation: &Operation, kind: &FailureKind) -> SendFailure {
+    let values = [
+        ("operation", operation.name),
+        ("try", "1"),
+        ("kind", kind.name()),
+    ];
+    log.write(Level::Error, "shell", "request.unsent", &values);
+    SendFailure::NoAnswer
+}
+
 /// Writes the line of the log about the try of a request of `operation` whose number among the
 /// request's tries, from 1, is `tried`, and which ended as `ended`: at `info`,
 /// `request.answered`, where an answer came that the copy documents, a refusal among them, at

@@ -1,8 +1,9 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
 import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ADAM,
@@ -31,15 +32,9 @@ import {
   transferredTo,
   ZOE,
 } from '../../tests/window/members';
-import { moveClock } from '../../tests/window/page';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import type { Member } from '../contract';
-
-afterEach(() => {
-  vi.useRealTimers();
-  undrawAndRemoveStandInShell();
-});
 
 test('members_016_what_the_frames_say_while_the_first_page_is_read_holds_over_its_answer', async () => {
   const shell = await membersDrawn({ kind: 'waits' });

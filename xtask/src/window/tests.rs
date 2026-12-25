@@ -16,6 +16,9 @@ const PATTERN: &str = "`capabilities_path_pattern`, the setting of `tauri_build:
 /// The failure of a file of the shell's code that holds `add_capability`.
 const ADDED: &str = "`add_capability`, the function of Tauri's `Manager` that its documentation says adds a capability to the app: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
 
+/// The failure of a file of the shell's code that holds `runtime_authority_mut`.
+const MADE_TO_CHANGE: &str = "`runtime_authority_mut`, the function of Tauri's `Context` that gives what holds the grants, to change: the check reads the grants in the files of `src-tauri/capabilities/` (SEC-04)";
+
 /// The failure of a file of the shell's code whose text holds `word`, `Plugin` or `extend_api`,
 /// as a word.
 fn plugin(word: &str) -> String {
@@ -246,7 +249,7 @@ fn sec_04_a_build_script_that_holds_capabilities_path_pattern_fails() {
 }
 
 #[test]
-fn sec_04_a_file_of_the_shells_code_that_holds_add_capability_fails() {
+fn sec_04_a_file_of_the_shells_code_that_grants_a_command_by_itself_fails() {
     let tree = repository("", "", "", "");
     tree.write(
         "src-tauri/src/lib.rs",
@@ -256,7 +259,7 @@ fn sec_04_a_file_of_the_shells_code_that_holds_add_capability_fails() {
 
     tree.write(
         "src-tauri/src/lib.rs",
-        "fn a(app: &App) {\n    app.add_capability(capability());\n}\n",
+        "fn a(context: &mut Context) {\n    context.runtime_authority_mut().__allow_command(c, e);\n}\n",
     )
     .write(
         "src-tauri/src/shell/mod.rs",
@@ -266,9 +269,26 @@ fn sec_04_a_file_of_the_shells_code_that_holds_add_capability_fails() {
     assert_eq!(
         sorted(&tree),
         [
-            Failure::file("src-tauri/src/lib.rs", ADDED),
+            Failure::file("src-tauri/src/lib.rs", MADE_TO_CHANGE),
             Failure::file("src-tauri/src/shell/mod.rs", ADDED),
         ]
+    );
+}
+
+#[test]
+fn sec_04_a_capability_of_pages_of_other_addresses_fails() {
+    let tree = repository("", "", "", "");
+    tree.write(
+        "src-tauri/capabilities/main.json",
+        r#"{ "remote": { "urls": ["https://x.example"] }, "permissions": [] }"#,
+    );
+
+    assert_eq!(
+        check(tree.root()),
+        [Failure::file(
+            "src-tauri/capabilities/main.json",
+            "`remote`, by which Tauri grants the capability's commands to pages of other addresses too (SEC-04)"
+        )]
     );
 }
 

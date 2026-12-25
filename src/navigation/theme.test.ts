@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act, createElement } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { deferred, shownTheme } from '../../tests/window/page';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
@@ -10,8 +10,6 @@ import { changeSystemTheme, systemThemeListeners } from '../../tests/window/syst
 import { shellOfTheWindow, startListens, startTheWindow, startUpScreen } from '../../tests/window/window';
 import { chosenIn, menuTheme, windowFrameProps } from '../../tests/window/window_frame';
 import { ACME, LIST, SIDE_PROJECT, workspacesRead } from '../../tests/window/workspaces';
-
-afterEach(removeStandInShell);
 
 /**
  * Draws the window's frame of the window's code as the window's composition file started it, of the

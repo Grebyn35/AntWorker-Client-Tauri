@@ -28,11 +28,20 @@ impl SignIn {
     /// Panics where the window doesn't show it within the bound, and as [`Driver::start`] does.
     #[must_use]
     pub fn shown(answer: Reply) -> Self {
+        Self::shown_by(App::built(), answer)
+    }
+
+    /// Starts `app`, a build of the tests, as [`SignIn::shown`] starts one.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`SignIn::shown`] does.
+    #[must_use]
+    pub fn shown_by(app: App, answer: Reply) -> Self {
         let api = StandInApi::start_on(api_port());
         let capabilities = json!({ "features": { "email": true }, "sign_in_providers": [], "terms_of_service": null });
         api.reply("GET /v1/capabilities", Reply::json(200, &capabilities));
         api.reply("POST /v1/sessions", answer);
-        let app = App::built();
         let driver = Driver::start(&app);
         driver.wait_until("document.activeElement.name === 'email'");
         Self {

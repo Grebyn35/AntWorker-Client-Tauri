@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import type { StandInShell } from '../../tests/window/shell';
@@ -16,8 +16,6 @@ import {
   tryAgainOnThePanel,
   USER,
 } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** Has the stream's `stream.opened` say that its replay was cut short, and then {@link settled}. */
 async function cutShortAndSettled(shell: StandInShell): Promise<void> {

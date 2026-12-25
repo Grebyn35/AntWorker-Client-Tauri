@@ -10,7 +10,7 @@ import { Copied, CopyWords } from './toasts';
  * What the button takes: the value that it copies, whether it is a secret, its words, the title
  * of a copy that failed, and its look.
  */
-export interface CopyButtonProps extends Pick<ButtonProps, 'variant' | 'size'> {
+interface CopyButtonProps extends Pick<ButtonProps, 'variant' | 'size'> {
   /** The value that a press copies. */
   readonly value: string;
   /**

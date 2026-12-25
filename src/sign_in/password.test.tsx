@@ -1,23 +1,21 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { expectNoCopyAndNoCut } from '../../tests/window/copy';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
-  expectAccessible,
   expectDisabled,
   expectNoPressTaken,
-  expectRightUnder,
+  expectNoWaitLine,
   expectWaiting,
   expectWorking,
-  moveClock,
-  personWithClock,
   tabTo,
-  toastOf,
-  tooltip,
-} from '../../tests/window/page';
+  waitLine,
+} from '../../tests/window/controls';
+import { expectNoCopyAndNoCut } from '../../tests/window/copy';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expectAccessible, expectRightUnder, toastOf, tooltip } from '../../tests/window/page';
 import {
   CODE,
   challenged,
@@ -40,8 +38,6 @@ import {
 } from '../../tests/window/sign_in';
 import { USER } from '../../tests/window/start';
 
-afterEach(undrawAndRemoveStandInShell);
-
 /** Fails unless the form takes a press again, and holds what the person typed. */
 function expectPressedAgain(password: string): void {
   expectWorking(screen.getByRole('button', { name: 'Sign in' }), false);
@@ -51,7 +47,7 @@ function expectPressedAgain(password: string): void {
 }
 
 test('sign_in_001_sign_in_shows_its_form_and_focus_starts_on_the_empty_email_field', async () => {
-  const { root } = await signInShown();
+  await signInShown();
 
   expect(screen.getByRole('textbox', { name: 'Email' }).getAttribute('placeholder')).toBe('you@example.com');
   expect(passwordField().type).toBe('password');
@@ -59,7 +55,6 @@ test('sign_in_001_sign_in_shows_its_form_and_focus_starts_on_the_empty_email_fie
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByText(SIGNED_OUT)).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
-  await expectAccessible(root);
 });
 
 test('sign_in_001_where_the_email_address_is_filled_in_focus_starts_on_the_password', async () => {
@@ -152,7 +147,7 @@ test('sign_in_003_the_screen_checks_nothing_first_and_sends_an_address_that_is_n
 });
 
 test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wait_and_nothing_more_is_sent', async () => {
-  const { shell, root } = await signInShown();
+  const { shell } = await signInShown();
   shell.replies('POST /v1/sessions', { kind: 'waits' });
 
   await signInAs(userEvent);
@@ -164,7 +159,6 @@ test('sign_in_003_while_the_sign_in_is_under_way_the_button_works_the_fields_wai
   expectWaiting(passwordField(), true);
   expectDisabled(screen.getByRole('button', { name: 'Show password' }), true);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
-  await expectAccessible(root);
 });
 
 test('sign_in_004_the_session_that_the_api_answered_is_the_one_that_the_window_holds', async () => {
@@ -195,7 +189,7 @@ test('sign_in_004_a_challenge_shows_the_two_step_code_and_an_answer_of_200_with_
 });
 
 test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_password_and_moves_focus_to_the_email', async () => {
-  const { shell, root } = await signInShown();
+  const { shell } = await signInShown();
   shell.replies('POST /v1/sessions', refusal(401, 'auth.invalid_credentials'));
 
   await signInAs(userEvent);
@@ -209,7 +203,6 @@ test('sign_in_005_a_wrong_email_or_password_marks_both_fields_says_so_under_the_
   expect(emailField().value).toBe(EMAIL);
   expect(passwordField().value).toBe('');
   await waitFor(() => expect(document.activeElement).toBe(emailField()));
-  await expectAccessible(root);
 });
 
 /** The line of a field that the API refused, by the field's pointer, and the row of the field, which it stands under. */
@@ -280,8 +273,8 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
   await signInAs(person);
   await act(async () => shell.answerWaiting('POST /v1/sessions', TOO_MANY));
   const button = screen.getByRole('button', { name: 'Sign in' });
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expectRightUnder(screen.getByRole('status'), button);
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expectRightUnder(waitLine(), button);
   expectWaiting(button, true);
   expect(passwordField().value).toBe('');
   await expectAccessible(root);
@@ -290,19 +283,19 @@ test('sign_in_006_too_many_tries_says_when_under_the_button_which_waits_until_th
 
   await person.type(passwordField(), PASSWORD);
   moveClock(719_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(button, true);
   await person.keyboard('{Enter}');
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(1);
   await expectNoPressTaken(person, button, signIns, 1);
 
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   await person.click(button);
   expect(shell.requestsOf('POST /v1/sessions')).toHaveLength(2);
 
   await act(async () => shell.answerWaiting('POST /v1/sessions', UNAVAILABLE));
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(button, false);
   expect(passwordField().value).toBe(PASSWORD);
 });
@@ -318,7 +311,7 @@ test('sign_in_007_another_refusal_shows_the_toast_that_names_the_sign_in_with_it
 });
 
 test('sign_in_007_too_many_tries_with_no_time_fields_that_the_form_doesnt_hold_and_field_errors_of_another_code_show_the_toast', async () => {
-  const { shell, root } = await signInShown();
+  const { shell } = await signInShown();
   shell.replies(
     'POST /v1/sessions',
     refusal(429, 'request.rate_limited'),
@@ -329,7 +322,7 @@ test('sign_in_007_too_many_tries_with_no_time_fields_that_the_form_doesnt_hold_a
 
   await signInAs(userEvent);
   expect(within(screen.getByRole('region')).getAllByText("Couldn't sign in")).toHaveLength(1);
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectPressedAgain(PASSWORD);
 
   for (const count of [2, 3]) {

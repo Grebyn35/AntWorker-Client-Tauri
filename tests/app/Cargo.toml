@@ -12,7 +12,12 @@ workspace = true
 name = "app_support"
 path = "support/lib.rs"
 
+[[bin]]
+name = "look"
+path = "look/main.rs"
+
 [dependencies]
+base64 = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 test-support = { workspace = true }

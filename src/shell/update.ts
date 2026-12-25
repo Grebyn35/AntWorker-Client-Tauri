@@ -43,7 +43,7 @@ export async function installUpdate(): Promise<void> {
 }
 
 /** The update that the window holds, and its restart (SHELL-080, SHELL-081). */
-export interface Update {
+interface Update {
   /** The update that is ready to install, or `null` while the shell has said of none (SHELL-012). */
   readonly ready: ReadyUpdate | null;
   /** Whether a restart that a line asked for is under way. */

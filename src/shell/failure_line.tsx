@@ -17,7 +17,7 @@ import { say } from './words';
 export type LineFailure = Extract<SendFailure, { readonly kind: 'refusal' | 'undocumented' | 'answered' }>;
 
 /** What the line takes: `title`, which names what was tried in the words of the control that was pressed, and `failure`. */
-export interface FailureLineProps {
+interface FailureLineProps {
   readonly title: string;
   readonly failure: LineFailure;
 }

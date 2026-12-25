@@ -13,8 +13,9 @@ import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { expect } from 'vitest';
+import { moveClock, personWithClock } from './clock';
 import { draw } from './draw';
-import { expectAccessible, expectToastToGoOnceClosed, moveClock, personWithClock, toastOf } from './page';
+import { expectAccessible, expectToastToGoOnceClosed, toastOf } from './page';
 import { type StandInShell, shellTakingLines, TRACE_ID } from './shell';
 
 /** The first 6 characters of the stand-in's trace ID, as the window quotes them. */

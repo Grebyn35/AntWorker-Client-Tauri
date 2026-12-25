@@ -9,7 +9,7 @@ import { WaitLine } from './wait';
 import { say } from './words';
 
 /** What the foot of a list takes: the list, and what the list holds of the focus of the foot's button (the foot's of `useListFocus`). */
-export interface ListFootProps<Item, Asks extends ListAsks> {
+interface ListFootProps<Item, Asks extends ListAsks> {
   readonly list: List<Item, Asks>;
   readonly focus: LostFocus;
 }
@@ -77,7 +77,7 @@ export function ListSearching({ searching }: { readonly searching: boolean }) {
 }
 
 /** What a list says in its place where nothing was found, with the button that goes back. */
-export interface NothingFoundProps {
+interface NothingFoundProps {
   readonly icon: IconName;
   /** What was asked for, such as `No workspaces match “zoe”`. */
   readonly title: string;

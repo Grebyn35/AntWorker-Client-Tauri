@@ -1,11 +1,9 @@
 import { screen } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
 import { dateParts, startDate, webviewInSwedish } from '../../tests/window/locale';
 import { followRegion, Toast, toast } from './index';
-
-afterEach(() => followRegion(null));
 
 test('components_026_react_aria_s_parts_write_in_the_window_s_language_where_the_webview_s_is_another', () => {
   followRegion('SE');

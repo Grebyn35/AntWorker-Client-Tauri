@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { settled } from '../../tests/window/draw';
 import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
 import {
@@ -34,8 +34,6 @@ import {
 import { accountControlShown, accountMenuOf } from '../../tests/window/window_frame';
 import { ACME, accountRead, workspacesRead } from '../../tests/window/window_frame_reads';
 import type { OperationName } from '../contract';
-
-afterEach(removeStandInShell);
 
 test('startup_025_the_window_shows_sign_in_where_it_holds_no_session_or_one_that_ended', async () => {
   for (const session of [{ kind: 'none' as const }, { kind: 'ended' as const }]) {

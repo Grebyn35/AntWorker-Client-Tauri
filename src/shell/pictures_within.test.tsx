@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
-import { heldBlobs, isHeld, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expect, test } from 'vitest';
+import { heldBlobs, isHeld, settled } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
 import { shellTakingLines } from '../../tests/window/shell';
 import {
@@ -12,8 +12,6 @@ import {
   shownBy,
 } from '../../tests/window/shows_picture';
 import { PicturesWithin } from './pictures';
-
-afterEach(undrawAndRemoveStandInShell);
 
 test('shell_099_the_pictures_that_its_parts_showed_go_as_it_goes_and_a_part_that_shows_one_again_asks_again', async () => {
   const shell = shellTakingLines();

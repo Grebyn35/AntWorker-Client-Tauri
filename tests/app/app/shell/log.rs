@@ -68,11 +68,10 @@ fn shell_018_the_windows_start_is_a_line_of_the_log_as_the_windows() {
     drop(running);
 }
 
-#[test]
-fn shell_011_a_build_that_no_installer_installed_asks_for_no_update() {
+/// Starts `app`, and fails unless its log says that it asks for no update, and the place that serves
+/// updates gets no request.
+fn assert_asks_for_no_update(app: &App) {
     let updates = UpdatePlace::start_on(updates_port());
-    let app = App::built();
-
     let running = app.start();
     let off = app.wait_for_lines("update.off", 1);
 
@@ -81,18 +80,15 @@ fn shell_011_a_build_that_no_installer_installed_asks_for_no_update() {
     drop(running);
 }
 
+#[test]
+fn shell_011_a_build_that_no_installer_installed_asks_for_no_update() {
+    assert_asks_for_no_update(&App::built());
+}
+
 /// An `.AppImage` names itself in the variable `APPIMAGE`, which the programs that its app starts
 /// are given too.
 #[cfg(target_os = "linux")]
 #[test]
 fn shell_011_on_linux_a_program_that_another_apps_appimage_started_asks_for_no_update() {
-    let updates = UpdatePlace::start_on(updates_port());
-    let app = App::built().with_env("APPIMAGE", "/opt/another.AppImage");
-
-    let running = app.start();
-    let off = app.wait_for_lines("update.off", 1);
-
-    assert_eq!(off.len(), 1);
-    assert_eq!(updates.asked_at_all(), 0);
-    drop(running);
+    assert_asks_for_no_update(&App::built().with_env("APPIMAGE", "/opt/another.AppImage"));
 }

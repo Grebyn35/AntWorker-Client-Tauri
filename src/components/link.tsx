@@ -11,7 +11,7 @@ type OtherHandlers = 'onClick' | 'onPressStart' | 'onPressEnd' | 'onPressChange'
  * `href`, since a link of the window does what its press asks for and leads to no address, and for
  * the handlers of a press other than `onPress`.
  */
-export interface LinkProps extends Omit<HeroLinkProps, 'render' | 'href' | OtherHandlers> {
+interface LinkProps extends Omit<HeroLinkProps, 'render' | 'href' | OtherHandlers> {
   /** Whether the link waits, as while the request that its press sent is under way: until then, it takes no press. */
   readonly isWaiting?: boolean;
 }

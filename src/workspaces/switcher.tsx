@@ -68,7 +68,7 @@ function mayChange(frame: Frame, id: string): boolean {
 }
 
 /** What the switcher takes: the open workspace, or `null`, what opens another, and what closes it. */
-export interface SwitcherProps {
+interface SwitcherProps {
   readonly open: WorkspaceItem | null;
   /**
    * Opens `workspace` in the open one's place, which a frame may have changed since the switcher

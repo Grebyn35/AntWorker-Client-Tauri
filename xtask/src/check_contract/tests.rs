@@ -36,7 +36,7 @@ fn doc_14_an_item_that_stands_in_two_places_fails() {
     );
     tree.write(
         "docs/spec/members.md",
-        "## Purpose\n\nA.\n\n## Contract\n\n| Item | Behaviors |\n|---|---|\n| `member.joined` | MEMBERS-001 |\n| `member.joined` | MEMBERS-002 |\n\n## Boards\n",
+        "## Purpose\n\nA.\n\n## Contract\n\n| Item | Behaviors |\n|---|---|\n| `member.joined` | |\n| `member.joined` | |\n\n## Boards\n",
     );
     assert_failures(
         &check(tree.root()),
@@ -298,4 +298,47 @@ fn doc_14_files_whose_lines_end_with_a_carriage_return_are_read_alike() {
             "contract/openapi.json:3: `GET /v1/members` stands in no row of the plan, no spec's Contract section and not in contract/unused.json",
         ],
     );
+}
+
+/// A spec of `members` whose Contract section lists `listed` for `GET /v1/members`, and whose
+/// behaviors 001, 002, 003 and 005 name the operation.
+fn members_listing(listed: &str) -> String {
+    let rows: String = [
+        (1, "Reads `GET /v1/members`"),
+        (2, "Sends `GET /v1/members` again"),
+        (3, "Reads each page of `GET /v1/members`"),
+        (4, "Reads the page of 001 again, and `GET /v1/members/{id}`"),
+        (5, "Sends no `GET /v1/members`"),
+    ]
+    .map(|(number, says)| {
+        format!("| MEMBERS-00{number} | {says} | None | `members_00{number}_` |\n")
+    })
+    .concat();
+    format!(
+        "## Contract\n\n| Operation | Behaviors |\n|---|---|\n| `GET /v1/members` | {listed} |\n\n## Boards\n\nNone.\n\n## Behaviors\n\n| ID | Behavior | Rules | Test prefix |\n|---|---|---|---|\n{rows}"
+    )
+}
+
+#[test]
+fn doc_14_a_row_of_a_contract_section_lists_the_behaviors_that_name_its_item_and_no_other() {
+    let tree = Tree::repository();
+    tree.replace(PLAN, "`GET /v1/members`<br>", "");
+    let right = "MEMBERS-001 to MEMBERS-003, MEMBERS-005";
+    tree.write("docs/spec/members.md", &members_listing(right));
+    assert_failures(&check(tree.root()), &[]);
+
+    for wrong in [
+        "MEMBERS-001 to MEMBERS-005",
+        "MEMBERS-001, MEMBERS-002, MEMBERS-003, MEMBERS-005",
+        "MEMBERS-001 to MEMBERS-003",
+        "",
+    ] {
+        tree.write("docs/spec/members.md", &members_listing(wrong));
+        assert_failures(
+            &check(tree.root()),
+            &[&format!(
+                "docs/spec/members.md:5: the row of `GET /v1/members` lists `{wrong}`, where the behaviors that name it in code font are `{right}` (DOC-14)"
+            )],
+        );
+    }
 }

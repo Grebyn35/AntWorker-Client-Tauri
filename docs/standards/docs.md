@@ -64,6 +64,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What an area guarantees | a behavior in the area's spec |
 | How an area meets its behaviors | the Design section of the area's spec |
 | What a board draws of an area that no window test can see, such as where a part stands, how it scrolls or how it moves | the Design section of the area's spec, which review checks |
+| What a run showed of a system, of Tauri or of a library, on which a design stands | the Design section of the spec that it concerns, or the Context of an ADR, as what holds on the system that it was seen on |
 | A question only building can settle | the Open design questions of the spec it concerns, or an issue where it concerns no spec |
 | The steps in which the client is built, and what each ends with | `docs/plan.md` |
 | What the client is built from, which areas it has, and the systems it is built for | `docs/plan.md` |
@@ -126,9 +127,9 @@ Each behavior in `docs/spec/<area>.md` has an ID (for example `MEMBERS-005`), a 
 - It has a behavior for each state that a board draws of the area. Of the states that a board draws of another area, or of no one area, it has a behavior only for what was built from them to fill a gap ([A gap in the design](README.md#a-gap-in-the-design)).
 - It states, as behaviors, what each row of the table of [the foundation](../architecture.md#the-foundation) that names the area's spec gives it, but what no window test can see, which its Design states (DOC-07). A state that a board draws of such a part, such as an upload under way in `App-06-Files-states.dc.html`, is drawn of the area whose spec the row names.
 - Where a screen depends on a feature of the API's capabilities, the spec has a behavior for what the screen shows while the feature is off, beside those for what it shows while it is on (ADR-0010).
-- The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them.
+- The words that a board gives a screen are the screen's words, but for the made-up data that a board shows, such as a person's name: a behavior that shows them is proven by a test that reads them. An apostrophe is written `'`, however a board draws it.
 
-Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings that behavior moves it from the row to that spec's Contract section, and the change that leaves it unused moves it to the list (ADR-0002). A behavior of another area that uses the operation or the frame names it, and moves nothing.
+Before that review, a spec covers what is built of its area. An operation or a frame stands in [the plan's row](../plan.md#the-areas) of its area until a behavior of that area's spec names it, or the list of what the client leaves unused does. The change that brings that behavior moves it from the row to that spec's Contract section, whose row of it lists the behaviors of the spec that name it in code font, and the change that leaves it unused moves it to the list (ADR-0002). A behavior of another area that uses the operation or the frame names it, and moves nothing.
 - Why: what a reviewer checks of a screen is what the contract and its boards give it, which a second reader can count, and how it looks is the owner's to accept (ADR-0006).
 - Check: `ci: check-repository`, as far as `xtask/src/check_contract.rs` says what it reads, and `review`.
 
@@ -140,7 +141,7 @@ Its status reads `Proposed.` while its text is reviewed, which is when it is cor
 - Check: `ci: check-repository`, as far as `xtask/src/check_docs/adrs.rs` says what it reads, and `review`.
 
 ### DOC-11 The changelog serves forks
-`CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number.
+`CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. A change that a person who uses the app, or a fork that ports it, would notice adds its line to the changelog's `Unreleased` in the same change, and what a prerelease holds stays there until the final release of its number.
 - Why: forks diverge, and porting by hand is how they receive fixes.
 - Check: `review`.
 

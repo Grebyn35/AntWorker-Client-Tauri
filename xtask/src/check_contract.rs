@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 use crate::failure::Failure;
+use crate::markdown;
 use crate::repo::{plan, specs};
 use crate::walk;
 
@@ -215,7 +216,10 @@ fn read_entry(entry: Option<&Map<String, Value>>, key: &str) -> Result<String, &
 /// - an operation of the contract is the text of no item that stands as an operation, or of
 ///   two, and a frame of the contract the text of no item that stands as a frame, or of two;
 /// - an item that stands as an operation is no operation of the contract, and one that stands
-///   as a frame no frame of it.
+///   as a frame no frame of it;
+/// - a row of a table of a spec's section [`specs::CONTRACT`], whose first cell holds an item,
+///   lists in its last cell other than the behaviors of the spec that name the item
+///   ([`rows_of`]).
 ///
 /// The items, in three places:
 /// - while [`plan::PLAN`] exists, in the first table of its section [`plan::AREAS`], each item of
@@ -286,6 +290,7 @@ fn items(
             let (specs, read) = specs::read(root, &files);
             failures.extend(read);
             for spec in &specs {
+                rows_of(spec, failures);
                 for (span, line) in spec.contract_spans() {
                     let place = Place {
                         path: spec.path.clone(),
@@ -307,6 +312,76 @@ fn items(
     }
     items.extend(unused(root, failures));
     items
+}
+
+/// Fails on each table of the section [`specs::CONTRACT`] of `spec` that can't be read, and on each
+/// row of one whose first cell is one span of code font, and whose last is not the list of the
+/// behaviors of `spec` whose statements hold a span of the same text, as [`listed`] writes it.
+fn rows_of(spec: &specs::Spec, failures: &mut Vec<Failure>) {
+    let lines = spec.lines();
+    let Some(section) = markdown::section(&lines, 2, specs::CONTRACT) else {
+        return;
+    };
+    let tables = match markdown::tables(&spec.path, section.body) {
+        Ok(tables) => tables,
+        Err(failure) => {
+            failures.push(failure);
+            return;
+        }
+    };
+    let (behaviors, _) = spec.behaviors();
+    for row in tables.iter().flat_map(|table| &table.rows) {
+        let (Some(first), Some(last)) = (row.cells.first(), row.cells.last()) else {
+            continue;
+        };
+        let [item] = markdown::code_spans(first)[..] else {
+            continue;
+        };
+        let naming: Vec<u32> = behaviors
+            .iter()
+            .filter(|behavior| {
+                markdown::code_spans(&behavior.statement)
+                    .iter()
+                    .any(|span| span.content == item.content)
+            })
+            .map(|behavior| behavior.number)
+            .collect();
+        let expected = listed(&spec.area.to_uppercase(), naming);
+        if *last != expected {
+            failures.push(Failure::at(
+                &spec.path,
+                row.line,
+                format!(
+                    "the row of `{}` lists `{last}`, where the behaviors that name it in code font are `{expected}` (DOC-14)",
+                    item.content
+                ),
+            ));
+        }
+    }
+}
+
+/// The IDs of the area `area`, in capitals, whose numbers are `numbers`, in their order, with `, `
+/// between them, and with three or more numbers that follow each other as the first and the last
+/// with ` to ` between them.
+fn listed(area: &str, mut numbers: Vec<u32>) -> String {
+    numbers.sort_unstable();
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for number in numbers {
+        match runs.last_mut() {
+            Some((_, last)) if *last + 1 == number => *last = number,
+            _ => runs.push((number, number)),
+        }
+    }
+    let id = |number: u32| format!("{area}-{number:03}");
+    let shown: Vec<String> = runs
+        .into_iter()
+        .map(|(first, last)| match last - first {
+            0 => id(first),
+            1 => format!("{}, {}", id(first), id(last)),
+            _ => format!("{} to {}", id(first), id(last)),
+        })
+        .collect();
+    shown.join(", ")
 }
 
 /// Fails on each operation and each frame of `contract` that is the text of no item of `items`

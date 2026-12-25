@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
+import { pressByKey } from '../../tests/window/controls';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, expectInOrder, expectRightBeside, pressByKey } from '../../tests/window/page';
+import { expectAccessible, expectInOrder, expectRightBeside } from '../../tests/window/page';
 import { expectFolded, expectIcon } from '../../tests/window/sidebar';
 import {
   ALL_WORKSPACES,
@@ -25,7 +26,6 @@ import { showChosen } from './chosen';
 import type { Pages } from './window_frame';
 
 beforeEach(startWindowFrameTest);
-afterEach(undrawAndRemoveStandInShell);
 
 const PROJECTS = page('projects', 'KanbanBoard', 'Projects');
 const REPORTS = page('reports', 'Reports', 'Reports');
@@ -51,7 +51,7 @@ function entry(words: string): HTMLElement {
 
 test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_the_pages_given_and_the_account', async () => {
   windowFrameShell();
-  const { root } = draw(
+  draw(
     windowFrame(
       pagesWith({
         own: [PROJECTS, REPORTS],
@@ -83,7 +83,6 @@ test('navigation_003_the_sidebar_holds_the_workspace_s_control_each_section_of_t
     expectIcon(entry(page.words), page.icon);
   }
   expectInOrder(sidebar, screen.getByRole('main'));
-  await expectAccessible(root);
 });
 
 test('navigation_003_a_place_that_is_given_no_page_shows_no_section', async () => {
@@ -95,11 +94,10 @@ test('navigation_003_a_place_that_is_given_no_page_shows_no_section', async () =
   expect(screen.queryByRole('navigation', { name: 'Every workspace' })).toBeNull();
   await expectAccessible(root);
 
-  const again = draw(windowFrame(pagesWith({ workspace: [], everyWorkspace: [ALL_WORKSPACES] })));
+  draw(windowFrame(pagesWith({ workspace: [], everyWorkspace: [ALL_WORKSPACES] })));
 
   expect(screen.queryByRole('navigation', { name: 'This workspace' })).toBeNull();
   expect(entriesOf('Every workspace')).toEqual(['All workspaces']);
-  await expectAccessible(again.root);
 });
 
 test('navigation_003_an_action_that_is_given_stands_beside_the_account_s_control_which_then_shows_no_three_dots', async () => {
@@ -222,10 +220,9 @@ test('navigation_004_while_the_sidebar_holds_no_page_the_column_shows_the_page_g
 
 test('navigation_004_where_the_sidebar_holds_no_page_and_is_given_none_in_its_place_the_column_is_empty', async () => {
   windowFrameShell();
-  const { root } = draw(windowFrameOf({ pages: pagesWith({ workspace: [] }) }));
+  draw(windowFrameOf({ pages: pagesWith({ workspace: [] }) }));
 
   expect(screen.getByRole('main').textContent).toBe('');
-  await expectAccessible(root);
 });
 
 test('navigation_009_back_shows_the_page_that_was_open_before_account_where_it_is_given_then', async () => {

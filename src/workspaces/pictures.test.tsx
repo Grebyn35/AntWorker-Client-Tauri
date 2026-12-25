@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible } from '../../tests/window/page';
 import {
   pictureBytes,
   pictureShownIn,
@@ -25,8 +24,6 @@ import {
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, LIST, shellReplying } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** The path of Acme Labs' picture. */
 const LABS_PICTURE_PATH = '/v1/public/workspace-pictures/5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f';
@@ -119,7 +116,6 @@ test('workspaces_022_each_row_of_the_switcher_shows_its_workspaces_picture_or_it
   expect(pictureShownIn(tiles[0])).toBe(pictureShownIn(controlTile()));
   expect([pictureShownIn(tiles[1]), tiles[1]?.textContent]).toEqual([undefined, 'S']);
   expect(shell.inputsOf('picture')).toEqual([{ path: WORKSPACE_PICTURE_PATH }, { path: LABS_PICTURE_PATH }]);
-  await expectAccessible(switcher);
 });
 
 test('workspaces_022_a_rows_tile_shows_the_first_letter_in_capitals_while_its_picture_is_read_where_the_window_couldnt_draw_it_and_where_it_has_none', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { conforms, copy, type Json, ofTheCopy } from '../../tests/window/contract';
 import { settled } from '../../tests/window/draw';
 import { checkFormat, pattern } from '../../tests/window/formats';
@@ -19,8 +19,6 @@ import {
 } from '../../tests/window/workspaces';
 import type { WorkspaceItem } from '../contract';
 import { picture, send } from './bridge';
-
-afterEach(removeStandInShell);
 
 /** Whether `schema` holds of `value`, as the stand-in for the shell reads it. */
 function holds(schema: Json, value: Json): boolean {

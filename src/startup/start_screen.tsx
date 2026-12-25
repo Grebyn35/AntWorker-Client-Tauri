@@ -16,7 +16,7 @@ export function Starting() {
 }
 
 /** What the panel `Can't reach the server` takes. */
-export interface UnreachableProps {
+interface UnreachableProps {
   /** What a press of `Try again` does. */
   readonly tryAgain: () => void;
   /** What the screen that draws the panel holds of the focus of `Try again`, which goes with the panel at its press. */

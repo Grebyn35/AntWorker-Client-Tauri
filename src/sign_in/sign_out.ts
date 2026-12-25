@@ -3,7 +3,7 @@
 // which the window's composition file gives the window's frame's account menu.
 
 import { useCallback } from 'react';
-import { asksToWait, type SendFailure, send, toastFailure } from '../shell';
+import { type SendFailure, send, toastFailure, waitAfter } from '../shell';
 import { useHoldSession } from '../startup';
 import { say } from './words';
 
@@ -45,6 +45,7 @@ export function useSignOut(): () => Promise<SendFailure | null> {
   return useCallback(
     () =>
       new Promise<SendFailure | null>((ended) => {
+        const asksToWait = (failure: SendFailure): boolean => waitAfter(failure) !== null;
         signOut(
           (session) => {
             hold(session);

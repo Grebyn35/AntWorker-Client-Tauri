@@ -1,8 +1,10 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { aFrameDrawn, dialogOver, expectWaiting, pressByKey } from '../../tests/window/controls';
 import { draw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   button,
@@ -21,14 +23,6 @@ import {
   settleNames,
   THIRD,
 } from '../../tests/window/list';
-import {
-  aFrameDrawn,
-  dialogOver,
-  expectWaiting,
-  moveClock,
-  personWithClock,
-  pressByKey,
-} from '../../tests/window/page';
 import { REFUSED } from '../../tests/window/shell';
 import {
   ACME,
@@ -40,11 +34,6 @@ import {
   workspacesRead,
 } from '../../tests/window/workspaces';
 import { FailureNote, type SendFailure, useLostFocus } from './index';
-
-afterEach(() => {
-  settleNames();
-  undrawAndRemoveStandInShell();
-});
 
 /** The words of the element that holds focus. */
 function focused(): string | null | undefined {
@@ -317,6 +306,24 @@ test('shell_102_where_a_dialog_held_focus_meanwhile_and_closed_the_next_try_agai
   show(REFUSED);
 
   expect(document.activeElement).toBe(button('Try again'));
+});
+
+test('shell_102_a_confirmation_that_held_focus_meanwhile_is_a_dialog_and_a_toast_is_another_element', async () => {
+  for (const inToasts of [false, true]) {
+    noteGoneWithFocus();
+    // Both have the role `alertdialog`: a toast stands in the region of the toasts.
+    const region = document.body.appendChild(document.createElement('div'));
+    region.setAttribute('role', inToasts ? 'region' : 'presentation');
+    const over = region.appendChild(dialogOver('alertdialog'));
+    act(() => over.focus());
+    expect(document.activeElement).toBe(over);
+
+    region.remove();
+    await aFrameDrawn();
+    show(REFUSED);
+
+    expect(document.activeElement).toBe(inToasts ? document.body : button('Try again'));
+  }
 });
 
 test('shell_102_where_the_next_note_shows_while_a_dialog_holds_focus_its_try_again_takes_it_once_the_dialog_has_gone', async () => {

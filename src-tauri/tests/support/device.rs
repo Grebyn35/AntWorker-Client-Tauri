@@ -262,10 +262,10 @@ impl TestDevice {
         self.state().random = number;
     }
 
-    /// Makes the generator of random numbers give no bytes from here on, where it gives the
-    /// system's otherwise.
-    pub fn fail_random_bytes(&self) {
-        self.state().random_bytes_fail = true;
+    /// Makes the generator of random numbers give no bytes from here on, where `fails`, and the
+    /// system's otherwise, as it does until a test sets it.
+    pub fn fail_random_bytes(&self, fails: bool) {
+        self.state().random_bytes_fail = fails;
     }
 
     /// Makes each install from here on fail.

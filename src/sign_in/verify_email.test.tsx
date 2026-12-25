@@ -1,20 +1,23 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import {
+  expectDisabled,
+  expectNoPressTaken,
+  expectNoWaitLine,
+  expectWaiting,
+  expectWorking,
+  waitLine,
+} from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   codeBoxesNamed,
   expectAccessible,
   expectCodeKept,
-  expectDisabled,
-  expectNoPressTaken,
   expectRightUnder,
-  expectWaiting,
-  expectWorking,
-  moveClock,
-  personWithClock,
   toastOf,
 } from '../../tests/window/page';
 import type { Reply, SessionReply } from '../../tests/window/shell';
@@ -39,8 +42,6 @@ import {
   signOutEndedOnItsWay,
 } from '../../tests/window/sign_out';
 import { aSession, OWES_THE_PROOF, owingTheProof, signedIn, USER } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 const CONFIRM = 'POST /v1/users/me/email/verification/confirm';
 const SEND = 'POST /v1/users/me/email/verification';
@@ -95,7 +96,7 @@ async function sendWaiting() {
 }
 
 test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sign_out_and_focus_starts_on_the_boxes', async () => {
-  const { root, shell } = await verifyShown();
+  const { shell } = await verifyShown();
 
   expect(screen.getByText(SEND_LINE)).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(codeBoxes()));
@@ -104,7 +105,6 @@ test('sign_in_015_verify_your_email_shows_its_line_its_boxes_its_buttons_and_sig
   expect(signOutLink()).toBeDefined();
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_015_the_six_boxes_take_six_characters_and_no_seventh', async () => {
@@ -128,7 +128,7 @@ test('sign_in_016_verify_and_enter_send_the_code_as_it_was_typed', async () => {
 });
 
 test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_other_button_and_sign_out_are_disabled', async () => {
-  const { shell, root } = await verifySent([{ kind: 'waits' }]);
+  const { shell } = await verifySent([{ kind: 'waits' }]);
 
   await expectNoPressTaken(userEvent.setup(), verifyButton(), () => shell.requestsOf(CONFIRM).length, 1);
   await userEvent.click(sendButton());
@@ -141,7 +141,6 @@ test('sign_in_016_while_verify_is_under_way_it_works_the_boxes_wait_and_the_othe
   expect(shell.requestsOf(CONFIRM)).toHaveLength(1);
   expect(shell.requestsOf(SEND)).toEqual([]);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_016_where_the_session_that_the_confirmation_answered_still_owes_the_proof_verify_takes_a_press_again', async () => {
@@ -168,7 +167,7 @@ test('sign_in_017_the_code_boxes_show_unmarked_with_no_line_until_the_api_refuse
 });
 
 test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focus_goes_to_them', async () => {
-  const { shell, root } = await verifyShown();
+  const { shell } = await verifyShown();
   shell.replies(
     CONFIRM,
     refusal(422, 'auth.wrong_code'),
@@ -179,15 +178,13 @@ test('sign_in_017_a_wrong_code_empties_the_boxes_marks_them_and_says_so_and_focu
   for (const _ of [1, 2, 3]) {
     await expectWrongCode(codeBoxes, WRONG);
   }
-  await expectAccessible(root);
 });
 
 test('sign_in_017_a_code_that_ran_out_empties_the_boxes_and_says_to_send_a_new_one', async () => {
-  const { shell, root } = await verifyShown();
+  const { shell } = await verifyShown();
   shell.replies(CONFIRM, refusal(422, 'auth.code_expired'));
 
   await expectWrongCode(codeBoxes, EXPIRED);
-  await expectAccessible(root);
 });
 
 test('sign_in_017_the_next_verify_and_a_code_sent_take_the_mark_and_the_line_away', async () => {
@@ -257,9 +254,9 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 
   await person.type(codeBoxes(), `${CODE}{Enter}`);
   await act(async () => shell.answerWaiting(CONFIRM, TOO_MANY));
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
   expectWaiting(verifyButton(), true);
-  expectRightUnder(screen.getByRole('status'), verifyButton());
+  expectRightUnder(waitLine(), verifyButton());
   expectWaiting(sendButton(), false);
   await expectAccessible(root);
   await person.type(codeBoxes(), `${CODE}{Enter}`);
@@ -271,16 +268,16 @@ test('sign_in_019_too_many_tries_of_verify_says_when_under_it_and_verify_alone_w
 
   await act(async () => shell.answerWaiting(SEND, sent));
   moveClock(719_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(verifyButton(), true);
   await expectNoPressTaken(person, verifyButton(), confirms, 1);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   await person.click(verifyButton());
   expect(shell.requestsOf(CONFIRM)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(CONFIRM, UNAVAILABLE));
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(verifyButton(), false);
 });
 
@@ -292,8 +289,8 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
   await act(async () =>
     shell.answerWaiting(SEND, refusal(429, 'request.rate_limited', { retry_after: 540 })),
   );
-  expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 9 minutes.');
-  expectRightUnder(screen.getByRole('status'), sendButton());
+  expect(waitLine().textContent).toBe('Too many codes sent. Try again in 9 minutes.');
+  expectRightUnder(waitLine(), sendButton());
   expectWaiting(sendButton(), true);
   expectWaiting(verifyButton(), false);
   await expectAccessible(root);
@@ -304,17 +301,17 @@ test('sign_in_019_too_many_codes_sent_says_when_under_send_a_new_code_which_alon
 
   await act(async () => shell.answerWaiting(CONFIRM, refusal(422, 'auth.wrong_code')));
   moveClock(539_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many codes sent. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many codes sent. Try again in 1 minute.');
   expectWaiting(sendButton(), true);
   await expectNoPressTaken(person, sendButton(), sends, 1);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   vi.useRealTimers();
   await userEvent.click(sendButton());
   expect(shell.requestsOf(SEND)).toHaveLength(2);
 
   await act(async () => shell.answerWaiting(SEND, UNAVAILABLE));
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(sendButton(), false);
 });
 
@@ -434,7 +431,7 @@ test('sign_in_022_a_sign_out_that_ended_the_session_on_its_way_shows_sign_in_wit
 });
 
 test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () => {
-  const { shell, root } = await verifyShown();
+  const { shell } = await verifyShown();
   shell.replies(SIGN_OUT, { kind: 'waits' });
 
   await userEvent.keyboard(CODE);
@@ -449,7 +446,6 @@ test('sign_in_022_while_sign_out_is_under_way_nothing_else_is_sent', async () =>
   expectWaiting(codeBoxes(), true);
   expect(shell.requestsOf(CONFIRM)).toEqual([]);
   expect(shell.requestsOf(SEND)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_022_a_sign_out_that_fails_shows_the_toast_that_names_it_and_the_screen_takes_a_press_again', async () => {

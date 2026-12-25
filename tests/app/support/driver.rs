@@ -2,8 +2,11 @@
 //! the WebDriver protocol, through `tauri-driver` and the system's own driver for its webview.
 
 use std::net::{Ipv4Addr, TcpListener};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
 use crate::app::{App, end_with_what_it_started, start_apart, try_for, wait_for};
@@ -230,6 +233,23 @@ impl Driver {
             Some(&json!({ "width": width, "height": height })),
         )
         .expect("the window takes a size");
+    }
+
+    /// Writes a photograph of the window's page into the file at `into`, in the Portable Network
+    /// Graphics (PNG), once the page has drawn a frame.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the driver refuses, and where the file can't be written.
+    pub fn photograph(&self, into: &Path) {
+        self.wait_for_a_frame();
+        let taken = self
+            .send("GET", "/screenshot", None)
+            .expect("the driver takes a photograph");
+        let bytes = STANDARD
+            .decode(taken.as_str().unwrap_or_default())
+            .expect("the photograph is in base64");
+        std::fs::write(into, bytes).expect("the photograph is written");
     }
 
     /// The size of the page that the window draws, in the page's own pixels, as

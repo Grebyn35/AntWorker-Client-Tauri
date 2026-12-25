@@ -20,7 +20,7 @@ export interface WaitedRead {
  * What `Waits` takes: the reads that it waits for, and what it shows once each has ended with what
  * the window's frame shows.
  */
-export interface WaitsProps {
+interface WaitsProps {
   readonly reads: readonly WaitedRead[];
   readonly children?: ReactNode;
 }

@@ -1,25 +1,28 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
   aFrameDrawn,
-  expectAccessible,
   expectDisabled,
-  expectNoBars,
   expectNoPressTaken,
-  expectRightUnder,
-  expectStillBars,
-  expectToastToGoOnceClosed,
+  expectNoWaitLine,
+  expectTheNextTryAgainToTakeFocus,
   expectWaiting,
   expectWorking,
   focusComesBackTo,
-  moveClock,
-  personWithClock,
-  personWithTimers,
   pressByKey,
+  waitLine,
+} from '../../tests/window/controls';
+import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  expectAccessible,
+  expectNoBars,
+  expectRightUnder,
+  expectStillBars,
+  expectToastToGoOnceClosed,
   toastOf,
 } from '../../tests/window/page';
 import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
@@ -48,8 +51,6 @@ import {
 } from '../../tests/window/sign_in';
 import { expectSignOutFails, expectSignOutShowsSignInWithNoLine } from '../../tests/window/sign_out';
 import { owingTheSetup } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /** The line of a start that was given up in Confirm it's you. */
 const GAVE_UP = "Confirm it's you to get a code to scan.";
@@ -92,8 +93,8 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   await person.click(startAgainButton());
   await act(async () => shell.answerWaiting(START_SETUP, TOO_MANY));
 
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expectRightUnder(screen.getByRole('status'), startAgainButton());
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expectRightUnder(waitLine(), startAgainButton());
   expectWaiting(startAgainButton(), true);
   await expectAccessible(root);
   expect(document.activeElement).toBe(startAgainButton());
@@ -102,22 +103,22 @@ test('sign_in_042_too_many_starts_say_when_under_start_again_which_waits_until_t
   const starts = () => shell.requestsOf(START_SETUP).length;
   await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(719_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(startAgainButton(), true);
   await expectNoPressTaken(person, startAgainButton(), starts, 2);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   vi.useRealTimers();
   await userEvent.click(startAgainButton());
   expect(shell.requestsOf(START_SETUP)).toHaveLength(3);
 
   await act(async () => shell.answerWaiting(START_SETUP, UNAVAILABLE));
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(startAgainButton(), false);
 });
 
 test('sign_in_042_another_failure_of_start_again_shows_the_toast_that_names_it_and_an_answered_one_says_nothing', async () => {
-  const person = personWithTimers();
+  const person = personWithClock();
   const { shell } = await ranOutShown(person);
   shell.replies(START_SETUP, INTERNAL_ERROR, {
     kind: 'answered',
@@ -239,12 +240,8 @@ test('sign_in_043_no_answer_and_an_answered_failure_of_the_start_show_the_note_w
 
 test('sign_in_043_where_the_start_that_try_again_sent_fails_too_the_note_s_try_again_takes_focus', async () => {
   await setupShown([INTERNAL_ERROR, INTERNAL_ERROR]);
-  const first = await screen.findByRole('button', { name: 'Try again' });
 
-  await pressByKey(first);
-
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).not.toBe(first));
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
+  await expectTheNextTryAgainToTakeFocus();
 });
 
 test('sign_in_043_a_start_refused_for_a_fresh_proof_again_once_the_proof_passed_shows_the_note', async () => {
@@ -302,12 +299,11 @@ async function startGivenUp() {
 }
 
 test('sign_in_044_a_start_given_up_in_confirm_it_s_you_shows_the_line_and_start_again_which_takes_focus', async () => {
-  const { root, line } = await startGivenUp();
+  const { line } = await startGivenUp();
 
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
   expectStartAgainInPlace(line);
   expect(screen.queryByRole('alert')).toBeNull();
-  await expectAccessible(root);
 });
 
 test('sign_in_042_start_again_after_a_start_given_up_in_confirm_it_s_you_sends_the_start_and_shows_the_setup', async () => {

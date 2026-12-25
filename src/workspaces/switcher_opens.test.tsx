@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import type { Reply, StandInShell } from '../../tests/window/shell';
@@ -31,7 +31,6 @@ import type { Frame } from '../contract';
 import { holdKeptWorkspace } from './index';
 
 beforeEach(() => holdKeptWorkspace(null));
-afterEach(undrawAndRemoveStandInShell);
 
 /** The read of Side Project by its ID that gives its new name. */
 const RENAMED = workspaceRead(SIDE_PROJECT, { name: 'Moonshot' });

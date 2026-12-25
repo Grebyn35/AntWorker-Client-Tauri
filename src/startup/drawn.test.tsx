@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
+import { pressByKey } from '../../tests/window/controls';
 import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { pressByKey } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { answerTheStart, Next, owingTheProof, read, started } from '../../tests/window/start';
 import { ThrowsAsDrawn, ThrowsInAnEffect, throwingOnPurpose } from '../../tests/window/throws';
@@ -11,7 +11,6 @@ import { CaughtScreens } from '../shell';
 import { Start } from './index';
 
 beforeEach(throwingOnPurpose);
-afterEach(undrawAndRemoveStandInShell);
 
 /** The line `window.drawn`, as the window sends it. */
 const DRAWN = { line: { level: 'info', event: 'window.drawn', values: {} } };

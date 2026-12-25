@@ -9,6 +9,7 @@ import { Button, EmptyState, formatDate, Icons } from '../components';
 import type { SendFailure } from './bridge';
 import { type LostFocus, useTakesFocusBack } from './focus';
 import { Copied, CopyWords, REFERENCE_LENGTH } from './toasts';
+import { waitAfter } from './wait';
 import { say } from './words';
 
 /**
@@ -18,7 +19,7 @@ import { say } from './words';
  * takes the place of: its own `Try again`, which goes with the note that its press takes away, or
  * another that was pressed (`useLostFocus`, and the note's of `useListFocus` of a list).
  */
-export interface FailureNoteProps {
+interface FailureNoteProps {
   readonly title: string;
   readonly failure: SendFailure;
   readonly onTryAgain: () => void;
@@ -33,15 +34,7 @@ export interface FailureNoteProps {
  * waits no more (SHELL-069).
  */
 function useWaitAfter(failure: SendFailure): Date | null {
-  const until = useMemo(
-    () =>
-      failure.kind === 'refusal' &&
-      failure.code === 'request.rate_limited' &&
-      failure.retry_after !== undefined
-        ? new Date(Date.now() + failure.retry_after * 1_000)
-        : null,
-    [failure],
-  );
+  const until = useMemo(() => waitAfter(failure), [failure]);
   const [, tick] = useState(0);
   const left = until === null ? 0 : until.getTime() - Date.now();
   useEffect(() => {

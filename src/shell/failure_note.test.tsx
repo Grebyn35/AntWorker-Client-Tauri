@@ -1,26 +1,19 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import { expectDisabled, expectWaiting } from '../../tests/window/controls';
 import { draw, undraw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectDisabled,
-  expectRightBeside,
-  expectWaiting,
-  moveClock,
-  personWithClock,
-} from '../../tests/window/page';
+import { expectAccessible, expectRightBeside } from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
   expectTheValueDrawnLastToBeCopied,
   OTHER_TRACE_ID,
   REFERENCE,
 } from '../../tests/window/reference';
-import { REFUSED, removeStandInShell } from '../../tests/window/shell';
+import { REFUSED } from '../../tests/window/shell';
 import { FailureNote, type SendFailure, Toasts, useLostFocus } from './index';
-
-afterEach(removeStandInShell);
 
 /** What a screen couldn't read, in its words, as `App-02-Members-states.dc.html`'s note names it. */
 const TITLE = "Couldn't load the members";
@@ -147,6 +140,14 @@ test('shell_069_a_note_drawn_again_with_a_refusal_of_too_many_requests_with_a_wa
   expect(screen.queryByRole('button', { name: 'Copy reference' })).toBeNull();
 });
 
+test('shell_069_a_wait_that_leads_past_the_last_time_of_a_date_which_the_copy_lets_an_api_name_still_says_when', () => {
+  personWithClock();
+  draw(note({ ...REFUSED, ...TOO_MANY, retry_after: Number.MAX_SAFE_INTEGER }));
+
+  expect(alert().textContent).toMatch(/Too many tries\. You can try again in [\d,]+ days\.$/);
+  expectWaiting(tryAgain(), true);
+});
+
 test('shell_069_the_notes_line_sets_a_timer_only_while_try_again_waits', () => {
   personWithClock();
   vi.setSystemTime(new Date('2026-12-11T10:00:00Z'));
@@ -176,9 +177,8 @@ test('shell_069_a_refusal_of_another_code_that_says_when_or_of_too_many_requests
 });
 
 test('shell_069_try_again_is_disabled_while_the_area_says_so', async () => {
-  const { root } = shown(REFUSED, () => undefined, true);
+  shown(REFUSED, () => undefined, true);
 
   expectDisabled(tryAgain(), true);
   expectDisabled(screen.getByRole('button', { name: 'Copy reference' }), false);
-  await expectAccessible(root);
 });

@@ -18,7 +18,9 @@ mod sign_in;
 #[cfg(any(target_os = "linux", windows))]
 mod theme;
 
-pub use app::{App, Running, api_port, identifier, product_name, updates_port, wait_for};
+pub use app::{
+    App, Running, api_port, identifier, product_name, repository, updates_port, wait_for,
+};
 #[cfg(any(target_os = "linux", windows))]
 pub use desktop::Desktop;
 pub use dev::{Dev, dev_server_port};

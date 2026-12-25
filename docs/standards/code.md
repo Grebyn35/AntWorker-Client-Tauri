@@ -102,18 +102,18 @@ Each installer holds, in the app that it installs, the license text and the noti
 ## Shape
 
 ### CODE-13 No dead code, and no code in comments
-Neither half holds code that nothing uses, or code that is commented out.
+Neither half holds code that nothing uses, or code that is commented out. A name that a file of the window exports is one that another file takes, and a name of an area's index file one that a file outside the area takes, a test's among them. The exceptions are the index file of `components`, which offers a product each component of the kit (ADR-0003), and the icons that take the place of HeroUI's (ADR-0028). The traits that a type of Rust derives, and a condition that a type of TypeScript asks for, are no code of this rule.
 - Why: unused code is read, kept up and misunderstood like any other.
-- Check: `review`.
+- Check: `ci: check-repository`, for what the window's files export, as far as `xtask/src/check_exports.rs` says what it reads, and `review`.
 
 ### CODE-14 No failure is dropped
-A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, and no handler of an error is empty. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value: the support of the shell tests, in `src-tauri/tests/support/`, calls one under an `#[expect]` that says the same of its lock, and the support that the shell tests and the app tests share, in `tests/support/`, which that file doesn't reach, says it in the doc comment of each function that takes one.
+A failure is handled where it happens, passed on to the caller, or logged. No code discards a `Result` or a promise's rejection without one of those, the tests' code among it, and no handler of an error is empty. A handler that has nothing to do, since a behavior has what is held stay, says so in a comment beside it. The value of a lock that a thread held when it panicked is taken in one place of the shell's code, `Held`, in `src-tauri/src/shell/`, and the doc comment of each lock that is taken there says why that value is whole. `src-tauri/clippy.toml` bans the calls that take such a value: the support of the shell tests, in `src-tauri/tests/support/`, calls one under an `#[expect]` that says the same of its lock, and the support that the shell tests and the app tests share, in `tests/support/`, which that file doesn't reach, says it in the doc comment of each function that takes one.
 - Why: a failure that vanishes shows up later as a screen that does nothing.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on and the calls that `src-tauri/clippy.toml` bans, `test`, and `review`.
   - `test`: that a task of `xtask` fails, with why, where what it reads can't be read as it takes it, such as settings that are no JSON or a secret that is no Unicode, and where a file that it writes to can't be opened, and that it loses nothing that such a file held.
 
 ### CODE-15 Each half writes its log through one logger
-Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself.
+Code writes to the log through its half's one logger. No code writes to the standard output, to the log's file, or to the webview's console, by itself. What a build script tells Cargo there is no line of a log.
 - Why: what goes into the log is decided in one place, where SEC-11 holds it to what a log may carry.
 - Check: `lint`, for the lints that `Cargo.toml` and `biome.json` turn on, and `review`.
 

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { GONE } from '../../tests/window/answers';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { WORKSPACE_PICTURE_PATH } from '../../tests/window/pictures';
@@ -28,7 +28,6 @@ import {
 import { holdKeptWorkspace } from './kept';
 
 beforeEach(() => holdKeptWorkspace(null));
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_012_a_frame_workspace_updated_that_names_the_open_workspace_has_it_read_again_and_its_control_shows_the_name', async () => {
   const shell = await acmeReadAgainUnderWay();

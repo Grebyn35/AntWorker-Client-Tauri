@@ -11,7 +11,7 @@ import { checkFormat, pattern } from './formats';
 export type Json = null | boolean | number | string | readonly Json[] | { readonly [name: string]: Json };
 
 /** An object of JSON. */
-export type JsonObject = { readonly [name: string]: Json };
+type JsonObject = { readonly [name: string]: Json };
 
 /** The keywords of a schema that `conforms` reads. */
 const READ = new Set([
@@ -126,7 +126,7 @@ export function checkSuccess(operation: string, status: number, body: Json): voi
 }
 
 /** What a refusal gives the window beside its status, its code and its trace ID, where it gives it (SHELL-022). */
-export interface RefusalFields {
+interface RefusalFields {
   /** The seconds that the answer's `Retry-After` asks to wait. */
   readonly retry_after?: number;
   /** The field and the code of each of the problem's field errors. */

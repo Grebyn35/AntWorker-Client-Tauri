@@ -2,22 +2,23 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
+import {
+  expectDisabled,
+  expectNoPressTaken,
+  expectNoWaitLine,
+  expectWaiting,
+  expectWorking,
+  waitLine,
+} from '../../tests/window/controls';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
-import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   expectAccessible,
   expectCodeKept,
-  expectDisabled,
-  expectNoPressTaken,
   expectRightUnder,
   expectToastToGoOnceClosed,
-  expectWaiting,
-  expectWorking,
-  moveClock,
-  personWithClock,
-  personWithTimers,
   toastOf,
 } from '../../tests/window/page';
 import { WRONG_CODE } from '../../tests/window/proof';
@@ -54,8 +55,6 @@ import {
 } from '../../tests/window/sign_in';
 import { QrCode } from '../components';
 
-afterEach(undrawAndRemoveStandInShell);
-
 const qrCode = () => screen.getByRole('img', { name: 'QR code to scan with your authenticator app' });
 
 /** The key of {@link SECRET} as the screen shows it, in groups of 4 characters. */
@@ -72,7 +71,7 @@ test('sign_in_033_the_screen_sends_the_start_as_it_shows_with_still_bars_meanwhi
 });
 
 test('sign_in_034_the_setup_shows_its_line_the_qr_code_of_its_uri_its_key_in_groups_of_4_the_boxes_turn_on_and_sign_out', async () => {
-  const { root } = await scanShown();
+  await scanShown();
 
   expectRightUnder(screen.getByText(SCAN_LINE), screen.getByRole('heading', { name: HEADING }));
   const drawn = qrCode().querySelector('path')?.getAttribute('d') ?? '';
@@ -84,7 +83,6 @@ test('sign_in_034_the_setup_shows_its_line_the_qr_code_of_its_uri_its_key_in_gro
   expect(turnOnButton()).toBeDefined();
   expectWaiting(signOutLink(), false);
   await waitFor(() => expect(document.activeElement).toBe(setupCodeBoxes()));
-  await expectAccessible(root);
 });
 
 test('sign_in_034_a_key_whose_length_is_no_multiple_of_4_ends_with_a_shorter_group', async () => {
@@ -143,7 +141,7 @@ test('sign_in_036_turn_on_and_enter_send_the_code_as_it_was_typed', async () => 
 });
 
 test('sign_in_036_while_turn_on_is_under_way_it_works_the_boxes_wait_and_sign_out_is_disabled', async () => {
-  const { shell, root } = await turnOnSent({ kind: 'waits' });
+  const { shell } = await turnOnSent({ kind: 'waits' });
 
   await expectNoPressTaken(userEvent.setup(), turnOnButton(), () => shell.requestsOf(TURN_ON).length, 1);
   await userEvent.click(signOutLink());
@@ -153,7 +151,6 @@ test('sign_in_036_while_turn_on_is_under_way_it_works_the_boxes_wait_and_sign_ou
   expectDisabled(signOutLink(), true);
   expect(shell.requestsOf(TURN_ON)).toHaveLength(1);
   expect(shell.requestsOf(SIGN_OUT)).toEqual([]);
-  await expectAccessible(root);
 });
 
 test('sign_in_040_the_code_boxes_show_unmarked_with_no_line_until_the_api_refuses_a_code', async () => {
@@ -164,7 +161,7 @@ test('sign_in_040_the_code_boxes_show_unmarked_with_no_line_until_the_api_refuse
 });
 
 test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_focus_while_the_setup_stays', async () => {
-  const { shell, root } = await scanShown();
+  const { shell } = await scanShown();
   shell.replies(
     TURN_ON,
     refusal(422, 'auth.wrong_code'),
@@ -177,7 +174,6 @@ test('sign_in_040_a_wrong_code_empties_and_marks_the_boxes_says_so_and_takes_foc
     expect(qrCode()).toBeDefined();
     expect(screen.getByText(KEY)).toBeDefined();
   }
-  await expectAccessible(root);
 });
 
 test('sign_in_040_the_next_turn_on_takes_the_mark_and_the_line_away', async () => {
@@ -192,7 +188,7 @@ test('sign_in_040_the_next_turn_on_takes_the_mark_and_the_line_away', async () =
 });
 
 test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_which_takes_focus_beside_sign_out', async () => {
-  const { root } = await ranOutShown();
+  await ranOutShown();
 
   expect(screen.getByRole('alert').textContent).toBe(RAN_OUT);
   await waitFor(() => expect(document.activeElement).toBe(startAgainButton()));
@@ -202,7 +198,6 @@ test('sign_in_041_a_setup_that_ran_out_says_so_as_an_alert_with_start_again_whic
   expect(screen.queryByText(KEY)).toBeNull();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
-  await expectAccessible(root);
 });
 
 test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_and_it_waits_until_then', async () => {
@@ -211,8 +206,8 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
 
   await act(async () => shell.answerWaiting(TURN_ON, TOO_MANY));
 
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 12 minutes.');
-  expectRightUnder(screen.getByRole('status'), turnOnButton());
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 12 minutes.');
+  expectRightUnder(waitLine(), turnOnButton());
   expectWaiting(turnOnButton(), true);
   expect(setupCodeBoxes().value).toBe(CODE);
   await expectAccessible(root);
@@ -221,17 +216,17 @@ test('sign_in_045_too_many_tries_of_turn_on_says_when_under_it_keeps_the_code_an
   const turnsOn = () => shell.requestsOf(TURN_ON).length;
   await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(719_999);
-  expect(screen.getByRole('status').textContent).toBe('Too many tries. Try again in 1 minute.');
+  expect(waitLine().textContent).toBe('Too many tries. Try again in 1 minute.');
   expectWaiting(turnOnButton(), true);
   await expectNoPressTaken(person, turnOnButton(), turnsOn, 1);
   moveClock(1);
-  expect(screen.queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(turnOnButton(), false);
 
   await person.click(turnOnButton());
   await act(async () => shell.answerWaiting(TURN_ON, UNAVAILABLE));
   expect(shell.requestsOf(TURN_ON)).toHaveLength(2);
-  expect(within(root).queryByRole('status')).toBeNull();
+  expectNoWaitLine();
   expectWaiting(turnOnButton(), false);
 });
 
@@ -243,7 +238,7 @@ test('sign_in_045_another_failure_of_turn_on_shows_the_toast_that_names_it_and_k
     // TEST-04's exception: field errors of a refusal of another code than `request.invalid_fields`.
     fieldErrorsOfAnotherCode('/code'),
   ];
-  const person = personWithTimers();
+  const person = personWithClock();
   const { shell, root } = await scanShown();
   shell.replies(TURN_ON, ...failures);
 

@@ -1,11 +1,9 @@
 import { screen } from '@testing-library/dom';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { deferred } from '../../tests/window/page';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import type { StandInShell } from '../../tests/window/shell';
 import { shellOfTheWindow, startTheWindow, startUpScreen } from '../../tests/window/window';
 import type { formatDate } from '../components';
-
-afterEach(removeStandInShell);
 
 /** A time whose date the region `SE` writes as `3 Dec 2026`, and no region as `Dec 3, 2026`. */
 const AT = new Date('2026-12-03T14:02:00Z');

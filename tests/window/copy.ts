@@ -15,7 +15,7 @@ export function expectNoCopyAndNoCut(field: HTMLInputElement, state = ''): void 
 }
 
 /** Whether the page canceled a copy and a cut of a selection, as {@link copyAndCut} gives them. */
-export interface Canceled {
+interface Canceled {
   readonly copy: boolean;
   readonly cut: boolean;
 }

@@ -234,19 +234,50 @@ fn unpacked_root(installed: &Installed) -> PathBuf {
         .to_path_buf()
 }
 
+/// The `.AppImage` of the older build, installed and unpacked.
+#[cfg(target_os = "linux")]
+struct Unpacked {
+    /// The name of the check's builds.
+    name: String,
+    installed: Installed,
+    /// Where it is unpacked to.
+    root: PathBuf,
+    /// The path of each file that it carries, from `root`.
+    carried: Vec<String>,
+}
+
+#[cfg(target_os = "linux")]
+impl Unpacked {
+    fn install() -> Self {
+        let builds = Builds::read();
+        let installed = Installed::install(&builds);
+        let root = unpacked_root(&installed);
+        let mut carried = Vec::new();
+        entries_under(&root, &root, &mut carried);
+        Self {
+            name: builds.name,
+            installed,
+            root,
+            carried,
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn code_11_the_appimage_carries_no_file_that_the_list_of_its_files_lacks() {
-    let builds = Builds::read();
-    let installed = Installed::install(&builds);
-    let root = unpacked_root(&installed);
-    let mut carried = Vec::new();
-    entries_under(&root, &root, &mut carried);
+    let unpacked = Unpacked::install();
+    let Unpacked {
+        name,
+        root,
+        carried,
+        ..
+    } = &unpacked;
     let listed = listed_files();
 
     let unlisted: Vec<&String> = carried
         .iter()
-        .filter(|path| !own(path, &builds.name) && !listed.contains_key(*path))
+        .filter(|path| !own(path, name) && !listed.contains_key(*path))
         .collect();
 
     assert!(
@@ -290,11 +321,9 @@ fn code_11_the_appimage_holds_the_schemas_that_its_libraries_read_compiled() {
 #[cfg(target_os = "linux")]
 #[test]
 fn code_12_the_appimage_holds_the_license_file_of_each_package_whose_file_it_carries() {
-    let builds = Builds::read();
-    let installed = Installed::install(&builds);
-    let root = unpacked_root(&installed);
-    let mut carried = Vec::new();
-    entries_under(&root, &root, &mut carried);
+    let Unpacked {
+        installed, carried, ..
+    } = Unpacked::install();
     let listed = listed_files();
     let licenses = licenses_under(&installed.resources())
         .expect("the installed app holds a directory of licenses");

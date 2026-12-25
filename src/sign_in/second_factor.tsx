@@ -16,7 +16,7 @@ type Kind = 'app' | 'recovery';
 const FIELD: Readonly<Record<Kind, string>> = { app: '/code', recovery: '/recovery_code' };
 
 /** What the screen takes: the challenge that the sign-in answered, and what it does with each answer. */
-export interface SecondFactorProps {
+interface SecondFactorProps {
   readonly challenge: string;
   /** Holds the session that the API answered (STARTUP-024). */
   readonly signedIn: (session: Session) => void;

@@ -1,17 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { answeredOf, DENIED, GONE } from '../../tests/window/answers';
-import {
-  expectAccessible,
-  expectInOrder,
-  focusByKeyboard,
-  focusComesBackTo,
-  toastOf,
-  tooltip,
-} from '../../tests/window/page';
-import { removeStandInShell, type StandInShell } from '../../tests/window/shell';
+import { focusByKeyboard, focusComesBackTo } from '../../tests/window/controls';
+import { expectAccessible, expectInOrder, toastOf, tooltip } from '../../tests/window/page';
+import type { StandInShell } from '../../tests/window/shell';
 import { created, signInAs } from '../../tests/window/sign_in';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher, openSwitcher, tileOf } from '../../tests/window/switcher';
@@ -28,8 +22,6 @@ import {
 } from '../../tests/window/window_frame_reads';
 import { BY_ID, kept, LIST, LIST_READ, MEMBERS, readOf, WITHOUT } from '../../tests/window/workspace_again';
 import type { WorkspaceItem } from '../contract';
-
-afterEach(removeStandInShell);
 
 /** The sidebar of the window's frame, once the window's frame shows. */
 async function sidebar(): Promise<HTMLElement> {
@@ -168,7 +160,6 @@ test('workspaces_003_where_no_workspace_is_open_the_column_shows_no_workspace', 
   expect(within(column).getByText('Ask the person who runs this to add you to a workspace.')).toBeDefined();
   // No workspace went, so no sentence says which (WORKSPACES-016).
   expect(within(column).queryByText(/You no longer have access/)).toBeNull();
-  await expectAccessible(column);
 });
 
 test('workspaces_003_where_a_workspace_is_open_the_column_shows_no_no_workspace', async () => {
@@ -217,7 +208,6 @@ test('workspaces_003_no_workspace_shows_the_sentence_that_says_which_workspace_w
   const sentence = await within(column).findByText('You no longer have access to Acme.');
   const heading = within(column).getByRole('heading', { level: 1, name: "You're not in a workspace" });
   expectInOrder(sentence, heading);
-  await expectAccessible(column);
 });
 
 test('workspaces_021_the_window_gives_the_bridge_the_areas_answers_to_a_refused_permission_and_to_a_workspace_not_found', async () => {

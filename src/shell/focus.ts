@@ -7,8 +7,12 @@ import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState
 /** Whether no element of the page holds focus but its body, which holds it where nothing else does. */
 const nowhere = (): boolean => document.activeElement === null || document.activeElement === document.body;
 
-/** The dialog that `element` stands in, or `null` where it stands in none, but on the page. */
-const dialogOf = (element: Element | null): Element | null => element?.closest('[role="dialog"]') ?? null;
+/**
+ * The dialog that `element` stands in, a confirmation among them, or `null` where it stands in none,
+ * but on the page, or in a toast, which has the role of a confirmation in the region of the toasts.
+ */
+const dialogOf = (element: Element | null): Element | null =>
+  element?.closest('[role="dialog"], [role="alertdialog"]:not([role="region"] *)') ?? null;
 
 /** The focus that a button of a screen took with it as it went, which the screen holds for the next element. */
 export interface LostFocus {

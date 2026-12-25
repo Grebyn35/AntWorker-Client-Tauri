@@ -39,7 +39,7 @@ function themeOf(words: string): Theme {
 const ROW = 'h-9 w-full justify-start rounded-control px-2';
 
 /** What the account's control takes. */
-export interface AccountMenuProps {
+interface AccountMenuProps {
   readonly account: Account;
   /** Whether the sidebar is folded to its rail, where the control carries a tooltip of the name. */
   readonly folded: boolean;

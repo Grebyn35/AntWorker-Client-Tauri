@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   answeredOf,
   answering,
@@ -17,10 +17,8 @@ import {
   transfer,
   WORKSPACE,
 } from '../../tests/window/answers';
-import { removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { shellTakingLines } from '../../tests/window/shell';
 import { send, sendAsIs } from './index';
-
-afterEach(removeStandInShell);
 
 test('shell_085_a_refusal_of_not_found_asks_the_answer_with_the_workspace_and_where_it_went_the_request_ends_as_answered', async () => {
   await expectAnsweredWhereTheAnswerSaysItWent(GONE);

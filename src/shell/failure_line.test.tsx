@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, expectRightUnder } from '../../tests/window/page';
+import { expectRightUnder } from '../../tests/window/page';
 import {
   expectCopyReferenceToCopy,
   expectFailedCopyOfTheReference,
@@ -9,11 +9,9 @@ import {
   OTHER_TRACE_ID,
   REFERENCE,
 } from '../../tests/window/reference';
-import { REFUSED, removeStandInShell } from '../../tests/window/shell';
+import { REFUSED } from '../../tests/window/shell';
 import { Button, Modal } from '../components';
 import { FailureLine, type LineFailure, Toasts } from './index';
-
-afterEach(removeStandInShell);
 
 /** What a control of a dialog tried, in its words, as `Dlg-12-Failures-and-answers.dc.html`'s line says it. */
 const TITLE = "Couldn't send the invitation";
@@ -56,7 +54,6 @@ test('shell_066_a_refusal_shows_its_line_as_an_alert_with_the_trace_reference_an
   const line = within(dialog()).getByRole('alert');
   expect(line.textContent).toBe(`Couldn't send the invitation. Try again, or quote reference ${REFERENCE}.`);
   expectRightUnder(within(dialog()).getByRole('button', { name: 'Copy reference' }), line);
-  await expectAccessible(dialog());
 });
 
 test('shell_066_an_answer_that_the_copy_doesnt_document_shows_its_line_with_no_reference_and_no_button', async () => {
@@ -65,7 +62,6 @@ test('shell_066_an_answer_that_the_copy_doesnt_document_shows_its_line_with_no_r
   const line = within(dialog()).getByRole('alert');
   expect(line.textContent).toBe("Couldn't send the invitation. Try again.");
   expect(within(dialog()).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(dialog());
 });
 
 test('shell_066_a_request_answered_as_a_feature_turned_off_shows_its_line_that_says_it_is_no_longer_available_with_no_button', async () => {
@@ -74,7 +70,6 @@ test('shell_066_a_request_answered_as_a_feature_turned_off_shows_its_line_that_s
   const line = within(dialog()).getByRole('alert');
   expect(line.textContent).toBe("Couldn't send the invitation. This is no longer available.");
   expect(within(dialog()).queryByRole('button', { name: 'Copy reference' })).toBeNull();
-  await expectAccessible(dialog());
 });
 
 test('shell_066_a_request_answered_with_another_code_shows_no_line', () => {

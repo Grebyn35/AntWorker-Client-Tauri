@@ -1,16 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
+import { personWithClock } from '../../tests/window/clock';
+import { expectNoPressTaken, expectWorking } from '../../tests/window/controls';
 import { copyAndCut, copyAndCutAsDrawn, rangeOf } from '../../tests/window/copy';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectNoPressTaken,
-  expectWorking,
-  personWithClock,
-  toastOf,
-} from '../../tests/window/page';
+import { settled } from '../../tests/window/draw';
+import { expectAccessible, toastOf } from '../../tests/window/page';
 import { type CopyingButton, expectFailedCopy, expectPressToCopy } from '../../tests/window/reference';
 import type { SessionReply } from '../../tests/window/shell';
 import {
@@ -24,8 +20,6 @@ import {
   turnOnSent,
 } from '../../tests/window/sign_in';
 import { aSession, OWES_THE_SECOND_FACTOR, owingTheSetup, signedIn } from '../../tests/window/start';
-
-afterEach(undrawAndRemoveStandInShell);
 
 const copyAllButton = () => screen.getByRole('button', { name: 'Copy all codes' });
 
@@ -43,7 +37,7 @@ async function codesShown(sessions: SessionReply[] = OWING_THEN_SIGNED_IN, perso
 }
 
 test('sign_in_037_the_codes_show_in_the_answer_s_order_with_copy_all_codes_which_takes_focus_and_no_sign_out', async () => {
-  const { root } = await codesShown();
+  await codesShown();
 
   expect(
     screen.getByText(
@@ -60,7 +54,6 @@ test('sign_in_037_the_codes_show_in_the_answer_s_order_with_copy_all_codes_which
   expect(savedButton()).toBeDefined();
   expect(screen.queryByRole('link', { name: 'Sign out' })).toBeNull();
   expect(screen.queryByText(SCAN_LINE)).toBeNull();
-  await expectAccessible(root);
 });
 
 test('sign_in_037_the_codes_stay_while_the_window_comes_to_hold_a_session_that_owes_the_setup_no_more', async () => {

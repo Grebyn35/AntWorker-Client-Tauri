@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
+import { pressByKey } from '../../tests/window/controls';
 import { undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectAccessible, pressByKey } from '../../tests/window/page';
+import { expectAccessible } from '../../tests/window/page';
 import type { StandInShell } from '../../tests/window/shell';
 import {
   emailOff,
@@ -19,8 +20,6 @@ import {
   USER,
 } from '../../tests/window/start';
 import { expectStoppedWithNoLine } from '../../tests/window/told';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * Fails unless the page shows the panel that says the server can't be reached, whose heading and line

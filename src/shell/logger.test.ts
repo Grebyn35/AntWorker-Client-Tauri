@@ -1,9 +1,7 @@
-import { afterEach, expect, test, vi } from 'vitest';
-import { removeStandInShell, shellTakingLines, startOnStandIn } from '../../tests/window/shell';
+import { expect, test, vi } from 'vitest';
+import { shellTakingLines, startOnStandIn } from '../../tests/window/shell';
 import { start } from './index';
 import { write } from './logger';
-
-afterEach(removeStandInShell);
 
 // The first line that the window gives the log is that of its start (SHELL-018), so each test that
 // starts the window reads the lines after it.

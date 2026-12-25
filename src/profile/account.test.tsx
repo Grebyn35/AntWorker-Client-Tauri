@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { failuresOfEachKind } from '../../tests/window/answers';
 import { settled, undraw, undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import { AVATAR_PATH } from '../../tests/window/pictures';
@@ -15,8 +15,6 @@ import {
   userUpdated,
 } from '../../tests/window/window_frame_reads';
 import { HeldAccount, useAccountRead } from './account';
-
-afterEach(undrawAndRemoveStandInShell);
 
 /**
  * What the test reads of the read of the account: where it is, the account's name and address, its
@@ -155,24 +153,25 @@ test('profile_002_a_read_again_that_ends_with_a_failure_of_any_kind_keeps_what_t
   }
 });
 
+/** Sends the frame of a change of the account and that of a replay cut short, and fails where the area then reads anything. */
+async function framesReadNothing(shell: StandInShell): Promise<void> {
+  await act(() => shell.frame(userUpdated));
+  await act(() => shell.frame(opened(true)));
+  await settled();
+  expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
+}
+
 test('profile_002_a_frame_while_the_area_holds_no_account_reads_nothing', async () => {
   const shell = accountDrawn({ kind: 'no_answer' });
   await screen.findByText('failed');
 
-  await act(() => shell.frame(userUpdated));
-  await act(() => shell.frame(opened(true)));
-  await settled();
-
-  expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
+  await framesReadNothing(shell);
 });
 
 test('profile_003_frames_that_come_while_a_read_is_under_way_make_one_read_again_once_it_has_ended', async () => {
   const shell = await firstReadSent({ kind: 'waits' });
 
-  await act(() => shell.frame(userUpdated));
-  await act(() => shell.frame(opened(true)));
-  await settled();
-  expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(1);
+  await framesReadNothing(shell);
   await act(async () => shell.answerWaiting('GET /v1/users/me', accountRead));
   await waitFor(() => expect(shell.requestsOf('GET /v1/users/me')).toHaveLength(2));
   await act(() => shell.frame(userUpdated));

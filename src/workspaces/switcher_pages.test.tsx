@@ -1,18 +1,11 @@
 import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectNoBars,
-  expectNoPressTaken,
-  expectRightBeside,
-  expectRightUnder,
-  expectWorking,
-  moveClock,
-  pressByKey,
-} from '../../tests/window/page';
+import { expect, test, vi } from 'vitest';
+import { moveClock } from '../../tests/window/clock';
+import { expectNoPressTaken, expectWorking, pressByKey } from '../../tests/window/controls';
+import { settled } from '../../tests/window/draw';
+import { expectAccessible, expectNoBars, expectRightBeside, expectRightUnder } from '../../tests/window/page';
 import {
   changeTheSearch,
   FIRST_PAGE,
@@ -37,8 +30,6 @@ import {
 } from '../../tests/window/window_frame_reads';
 import { LIST } from '../../tests/window/workspace_again';
 
-afterEach(undrawAndRemoveStandInShell);
-
 test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those_there', async () => {
   const { shell, switcher } = await switcherWithNextPage(
     [ACME],
@@ -59,7 +50,6 @@ test('workspaces_007_load_more_reads_the_next_page_and_adds_its_rows_under_those
     NEXT_PAGE,
     { operation: LIST, query: { limit: 50, cursor: THIRD } },
   ]);
-  await expectAccessible(switcher);
 });
 
 test('workspaces_007_while_load_more_reads_it_shows_loading_and_takes_no_press_and_the_rows_take_one', async () => {

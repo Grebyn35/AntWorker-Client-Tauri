@@ -8,8 +8,8 @@ Workspaces ([the plan](../plan.md#the-areas)). This spec covers what is built of
 
 | Operation | Behaviors |
 |---|---|
-| `GET /v1/workspaces` | WORKSPACES-001, WORKSPACES-004, WORKSPACES-006, WORKSPACES-007, WORKSPACES-009, WORKSPACES-010, WORKSPACES-013, WORKSPACES-015 to WORKSPACES-019, WORKSPACES-022, WORKSPACES-023 |
-| `GET /v1/workspaces/{workspace_id}` | WORKSPACES-005, WORKSPACES-012 to WORKSPACES-015, WORKSPACES-017, WORKSPACES-018, WORKSPACES-020, WORKSPACES-022, WORKSPACES-023 |
+| `GET /v1/workspaces` | WORKSPACES-001, WORKSPACES-004, WORKSPACES-009, WORKSPACES-015 |
+| `GET /v1/workspaces/{workspace_id}` | WORKSPACES-012 |
 | `GET /v1/public/workspace-pictures/{picture_id}` | WORKSPACES-022 |
 
 | Frame | Behaviors |

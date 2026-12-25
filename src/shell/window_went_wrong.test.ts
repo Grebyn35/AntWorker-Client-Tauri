@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/dom';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { pressByKey, toastOf } from '../../tests/window/page';
-import { type Reply, removeStandInShell } from '../../tests/window/shell';
+import { beforeEach, expect, test } from 'vitest';
+import { pressByKey } from '../../tests/window/controls';
+import { toastOf } from '../../tests/window/page';
+import type { Reply } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { throwingOnPurpose } from '../../tests/window/throws';
 import { answerTheUpdate, expectLineUnder } from '../../tests/window/update';
@@ -9,7 +10,6 @@ import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { THE_ACCOUNT } from '../../tests/window/window_frame_reads';
 
 beforeEach(throwingOnPurpose);
-afterEach(removeStandInShell);
 
 /**
  * An answer to the read of the account whose name is no text, which the account's control throws on

@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { DENIED, GONE } from '../../tests/window/answers';
+import { moveClock, personWithClock } from '../../tests/window/clock';
 import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { expectInOrder, moveClock, personWithClock, toastOf } from '../../tests/window/page';
+import { expectInOrder, toastOf } from '../../tests/window/page';
 import type { Reply } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import {
@@ -41,7 +42,6 @@ const ACME_WENT = 'You no longer have access to Acme';
 const SIDE_PROJECT_WENT = 'You no longer have access to Side Project';
 
 beforeEach(() => holdKeptWorkspace(null));
-afterEach(undrawAndRemoveStandInShell);
 
 test('workspaces_015_a_read_again_refused_with_not_found_reads_the_persons_workspaces_while_the_window_shows_what_it_holds', async () => {
   const shell = await acmeWent();

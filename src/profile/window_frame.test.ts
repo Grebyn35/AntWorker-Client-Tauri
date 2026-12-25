@@ -1,8 +1,7 @@
 import { waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
-import { removeStandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, openAccountMenu } from '../../tests/window/window_frame';
@@ -12,8 +11,6 @@ import {
   THE_ACCOUNT,
   userUpdated,
 } from '../../tests/window/window_frame_reads';
-
-afterEach(removeStandInShell);
 
 /** The path of another picture of the person's, which they set on another device. */
 const NEW_AVATAR_PATH = '/v1/public/avatars/2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d';

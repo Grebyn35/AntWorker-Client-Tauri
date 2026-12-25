@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/dom';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
-import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import { expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
 import { typeInWhileTheSearchWaits } from '../../tests/window/list';
 import {
   ADAM,
@@ -24,11 +24,6 @@ import {
   ZOE,
 } from '../../tests/window/members';
 import { reduceMotion } from '../../tests/window/system';
-
-afterEach(() => {
-  vi.useRealTimers();
-  undrawAndRemoveStandInShell();
-});
 
 test('members_014_where_a_search_holds_a_member_who_joins_or_changes_has_the_first_page_read_again_with_it', async () => {
   const shell = await membersOfThree(

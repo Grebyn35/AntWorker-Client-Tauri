@@ -35,8 +35,8 @@ dbus-secret-service = { version = "4.2.0", default-features = false }
 # and `apple-native-keyring-store` give (SEC-01).
 keyring-core = { version = "1.1.0", default-features = false }
 # Numbers from the system's generator of random numbers: the one that picks the sender's wait
-# between the tries of a request (SHELL-037), and the IDs of a try's span (SHELL-047). `uuid`
-# already takes it for an ID of version 4.
+# between the tries of a request (SHELL-037), the IDs of a try's span (SHELL-047), the
+# installation's ID (SHELL-033) and the key of a request (SHELL-038).
 getrandom = { version = "0.4.3", default-features = false }
 # Reads the `date` of an answer, from which the shell counts the time that the session's access
 # token has left (SHELL-053), in each of the three forms of an HTTP date that RFC 9110 has a reader

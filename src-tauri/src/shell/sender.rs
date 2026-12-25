@@ -44,7 +44,6 @@ use super::telemetry::Telemetry;
 use crate::contract::FromObject;
 use crate::contract::operations::{OPERATIONS, Operation, OperationAccess};
 use crate::contract::requests::{AnswerBody, OperationRequest};
-use crate::contract::schemas::DeviceId;
 
 pub use answer::Refusal;
 pub use picture::PicturePath;
@@ -310,7 +309,8 @@ impl Sender {
 
     /// Sends `request`, and reads its answer, as [`Sender::attempt`] does, and where its last try
     /// was refused with a code of [`Asked`](super::Asked) or [`Told`](super::Told), goes on as
-    /// [`Sender::answered`] says, all through `device`. The keys keep the key that [`Keys::keep`]
+    /// [`Sender::answered`] says, all through `device`. A request for whose key, or for whose
+    /// installation's ID, `device` gives no random numbers is not made (SHELL-024). The keys keep the key that [`Keys::keep`]
     /// says, the shell keeps what [`Sender::take_held`] says of the answer, and the telemetry and
     /// the pages elsewhere what [`Sender::noted`] says.
     async fn send(
@@ -323,18 +323,15 @@ impl Sender {
             return Err(SendFailure::Undocumented);
         };
         self.read_secrets(device, log).await;
-        let fields = match request {
-            OperationRequest::PostV1Sessions { .. }
-            | OperationRequest::PostV1SessionsProvider { .. }
-            | OperationRequest::PostV1Users { .. } => Some(DeviceFields {
-                id: DeviceId(self.device_store.installation_id(log).await),
-                name: installation::device_name(device, log).await,
-            }),
-            _ => None,
-        };
-        let key = operation
+        let unsent = |kind: FailureKind| answer::unsent(log, operation, &kind);
+        let fields = installation::device_fields(request, &self.device_store, device, log)
+            .await
+            .map_err(unsent)?;
+        let taken = operation
             .idempotency_key
-            .then(|| self.keys.take(operation, &parts));
+            .then(|| self.keys.take(operation, &parts, device.as_ref()))
+            .transpose()
+            .map_err(unsent)?;
         let sent = Sent {
             operation,
             body: Body::Request {
@@ -342,13 +339,13 @@ impl Sender {
                 fields: fields.as_ref(),
             },
             parts: &parts,
-            key: key.as_deref(),
+            key: taken.as_ref().map(|taken| taken.key.as_str()),
             read: |operation, answered| answer::read(operation, &answered),
         };
         let attempted = self.attempt(&sent, device, log).await;
         let (ended, carried) = self.answered(&sent, attempted, device, log).await;
-        if let Some(key) = key {
-            self.keys.keep(operation, &parts, key, &ended);
+        if let Some(taken) = taken {
+            self.keys.keep(operation, &parts, taken, &ended);
         }
         let mut ended = ended?;
         self.take_held(operation, request, &mut ended, (carried, device.now()), log);

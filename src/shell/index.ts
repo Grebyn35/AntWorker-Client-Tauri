@@ -61,7 +61,7 @@ export { HeldPictures, PicturesWithin, usePicture } from './pictures';
 export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { type Told, useToldOrAsked } from './told';
 export { HeldUpdate, useUpdate } from './update';
-export { asksToWait, useWait, WaitLine } from './wait';
+export { useWait, WaitLine, waitAfter } from './wait';
 
 /**
  * Starts the area in `page`: an error that nothing caught is a line of the log from here on, a

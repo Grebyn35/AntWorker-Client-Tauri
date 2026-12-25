@@ -32,7 +32,7 @@ export function iconOf(icon: SidebarIcon | undefined, size?: number): ReactNode 
 }
 
 /** Whether the sidebar is folded to its rail, and what folds or unfolds it. */
-export interface Folding {
+interface Folding {
   readonly collapsed: boolean;
   readonly toggle: () => void;
 }
@@ -44,7 +44,7 @@ export const SidebarContext = createContext<Folding>({ collapsed: false, toggle:
  * What the footer gives each thing that it holds: the thing's key, and the call that says that the
  * thing of that key holds the action, which returns the call that says that it holds it no more.
  */
-export interface FooterPlace {
+interface FooterPlace {
   readonly key: Key;
   readonly hold: (key: Key) => () => void;
 }
@@ -91,7 +91,7 @@ export function initialsOf(name: string): string {
 }
 
 /** What the account's control shows: the person's avatar, their name, and three dots. */
-export interface SidebarAccountLabelProps {
+interface SidebarAccountLabelProps {
   readonly name?: string;
   /** The id of the element of the name, by which the control is named on the rail. */
   readonly nameId?: string;
@@ -165,7 +165,7 @@ export function Account({
 }
 
 /** What the action's control shows: its icon, and a count on it. */
-export interface SidebarActionLabelProps {
+interface SidebarActionLabelProps {
   readonly icon?: SidebarIcon;
   /** A count on the icon, which shows where it is neither empty nor 0. */
   readonly count?: ReactNode;
@@ -247,7 +247,7 @@ export function Action({
 }
 
 /** What the sidebar's line takes: its icon, its words, and the control after them. */
-export interface SidebarLineProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+interface SidebarLineProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** The icon before its words: without one, the line shows the spinner, of something under way. */
   readonly icon?: SidebarIcon;
   readonly words: ReactNode;

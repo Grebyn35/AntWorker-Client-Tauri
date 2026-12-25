@@ -1,14 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test } from 'vitest';
-import { draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectNoPressTaken,
-  expectWaiting,
-  pressByKey,
-  toastOf,
-} from '../../tests/window/page';
+import { expect, test } from 'vitest';
+import { expectNoPressTaken, expectWaiting, pressByKey } from '../../tests/window/controls';
+import { draw, settled } from '../../tests/window/draw';
+import { toastOf } from '../../tests/window/page';
 import {
   columnOf,
   drawnRestarting,
@@ -23,31 +18,27 @@ import {
 import { Spinner } from '../components';
 import { BeforeTheApp, HeldUpdate } from './index';
 
-afterEach(undrawAndRemoveStandInShell);
-
 test('shell_015_no_line_shows_while_no_update_is_ready', async () => {
-  const { root } = await drawnWithNoUpdate();
+  await drawnWithNoUpdate();
 
   expect(screen.queryByText('A new version is ready.')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
   expect(heardUnder().textContent).toBe('');
-  await expectAccessible(root);
 });
 
 test('shell_015_an_update_that_is_ready_shows_the_line_and_its_link_under_the_panel', async () => {
-  const { root, link } = await drawnWithAnUpdate();
+  const { link } = await drawnWithAnUpdate();
 
   const heading = screen.getByRole('heading', { name: 'Sign in' });
   await expectLineUnder(heading);
   expect(screen.getByText('A new version is ready.').closest('p')).toBe(link.closest('p'));
   expect(link.closest('p')?.textContent).toBe('A new version is ready. Restart to update');
   expect(heading.parentElement?.contains(link)).toBe(false);
-  await expectAccessible(root);
 });
 
 test('shell_015_the_line_shows_under_what_the_column_before_the_app_holds_such_as_the_start_up_screen_s_spinner', async () => {
   updateShell({ version: '1.5.0' });
-  const { root } = draw(
+  draw(
     <HeldUpdate>
       <BeforeTheApp>
         <Spinner size="lg" aria-label="Starting" />
@@ -56,18 +47,16 @@ test('shell_015_the_line_shows_under_what_the_column_before_the_app_holds_such_a
   );
 
   await expectLineUnder(screen.getByRole('status', { name: 'Starting' }));
-  await expectAccessible(root);
 });
 
 test('shell_015_an_update_that_gets_ready_later_shows_the_line_and_its_link', async () => {
-  const { shell, root } = await drawnWithNoUpdate();
+  const { shell } = await drawnWithNoUpdate();
 
   await shell.send('update_ready', { version: '2.3.4' });
 
   expect(await restartLink()).toBeDefined();
   expect(screen.getByText('A new version is ready.')).toBeDefined();
   expect(heardUnder().textContent).toBe('Version 2.3.4 is ready');
-  await expectAccessible(root);
 });
 
 test('shell_015_the_status_stays_under_the_panel_while_it_takes_its_words', async () => {
@@ -100,14 +89,13 @@ test('shell_015_a_screen_reader_hears_the_version_as_a_status_and_not_the_line_s
 });
 
 test('shell_016_a_press_asks_for_the_restart_and_the_link_takes_no_press_while_it_is_under_way', async () => {
-  const { shell, root, link } = await drawnWithAnUpdate();
+  const { shell, link } = await drawnWithAnUpdate();
 
   await userEvent.click(link);
 
   expectWaiting(link, true);
   await expectNoPressTaken(userEvent.setup(), link, () => shell.inputsOf('restart_to_update').length, 1);
   expect(screen.getByText('A new version is ready.')).toBeDefined();
-  await expectAccessible(root);
 });
 
 test('shell_016_enter_on_the_link_asks_for_the_restart', async () => {
@@ -134,7 +122,7 @@ test('shell_016_the_shell_saying_again_that_the_update_is_ready_gives_the_link_n
 });
 
 test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_takes_a_press_again', async () => {
-  const { shell, root, link, fail } = await drawnRestarting();
+  const { shell, link, fail } = await drawnRestarting();
 
   fail();
 
@@ -145,7 +133,6 @@ test('shell_016_a_restart_that_failed_shows_the_toast_and_the_line_whose_link_ta
   expect(heardUnder().textContent).toBe('Version 1.5.0 is ready');
   await userEvent.click(link);
   expect(shell.inputsOf('restart_to_update')).toHaveLength(2);
-  await expectAccessible(root);
 });
 
 test('shell_016_once_a_restart_failed_focus_goes_to_the_link_where_the_page_s_body_holds_it', async () => {

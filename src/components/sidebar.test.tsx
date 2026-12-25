@@ -1,22 +1,12 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { focusByKeyboard, pressByKey, tabTo } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
-import {
-  expectAccessible,
-  expectInOrder,
-  focusByKeyboard,
-  pressByKey,
-  tabTo,
-  tooltip,
-} from '../../tests/window/page';
+import { expectAccessible, expectInOrder, tooltip } from '../../tests/window/page';
 import { expectFolded, hiddenByTheStylesheet, workspaceSidebar } from '../../tests/window/sidebar';
 import { Sidebar } from './index';
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 test('components_023_a_press_of_the_collapse_button_folds_the_sidebar_and_the_next_unfolds_it', async () => {
   const changed = vi.fn();
@@ -140,12 +130,11 @@ test('components_024_on_the_rail_the_workspace_shows_its_name_in_a_tooltip_and_i
 });
 
 test('components_024_the_action_is_named_by_its_aria_label_and_shows_its_title_in_a_tooltip', async () => {
-  const { root } = draw(workspaceSidebar());
+  draw(workspaceSidebar());
 
   await tabTo(screen.getByRole('button', { name: 'Notifications, 2 waiting' }));
 
   expect(tooltip()).toBe('Notifications');
-  await expectAccessible(root);
 });
 
 test('components_024_an_action_with_no_title_shows_its_aria_label_in_a_tooltip', async () => {

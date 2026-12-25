@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/dom';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   blobAt,
   draw,
@@ -10,7 +10,7 @@ import {
   undrawAndRemoveStandInShell,
 } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, picturePath, picturesOfPaths } from '../../tests/window/pictures';
-import { REFUSED, removeStandInShell, shellTakingLines } from '../../tests/window/shell';
+import { REFUSED, shellTakingLines } from '../../tests/window/shell';
 import {
   drawHeld,
   drawWithAnswersHeld,
@@ -22,8 +22,6 @@ import {
   Shows,
   shownBy,
 } from '../../tests/window/shows_picture';
-
-afterEach(removeStandInShell);
 
 test('shell_088_parts_that_show_one_picture_ask_the_shell_once_and_show_it_once_its_bytes_draw_an_image', async () => {
   const { shell, answers } = await drawWithAnswersHeld(

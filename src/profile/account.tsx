@@ -16,7 +16,7 @@ type AccountState =
   | { readonly state: 'read'; readonly account: Profile };
 
 /** Where the read of the account is, and what sends it again. */
-export type AccountRead = AccountState & {
+type AccountRead = AccountState & {
   /** Sends the read again, as where it failed. */
   readonly again: () => void;
 };

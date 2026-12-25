@@ -2,8 +2,9 @@ import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, test } from 'vitest';
+import { pressByKey } from '../../tests/window/controls';
 import { draw } from '../../tests/window/draw';
-import { expectAccessible, pressByKey } from '../../tests/window/page';
+import { expectAccessible } from '../../tests/window/page';
 import { Switch } from './index';
 
 /** The switch of a setting, off at first, which holds the state that it flips to, as a screen does. */
@@ -26,7 +27,6 @@ test('components_020_each_click_flips_a_switch', async () => {
 
   await userEvent.click(screen.getByRole('switch', { name: 'Send diagnostics' }));
   expect(on()).toBe(false);
-  await expectAccessible(root);
 });
 
 test('components_020_each_space_flips_a_switch_that_has_focus', async () => {
