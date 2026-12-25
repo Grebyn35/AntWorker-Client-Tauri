@@ -354,6 +354,7 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
         ),
         (vec!["there", "There"], "src/there is there"),
         (vec!["main", "Main"], "src/main.ts is there"),
+        (vec!["beside", "Beside"], "src/beside.tsx is there"),
         (
             vec!["of_the_shell", "There"],
             "src-tauri/src/of_the_shell is there",
@@ -365,6 +366,7 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
     ] {
         let tree = repository();
         tree.write("src/there/index.ts", "")
+            .write("src/beside.tsx", "")
             .write("src-tauri/src/of_the_shell/mod.rs", "")
             .write("docs/spec/with_a_spec.md", "");
 

@@ -299,3 +299,119 @@ fn test_07_a_line_that_starts_as_a_comment_does_counts_by_the_code_on_it() {
         assert_failures(&check(tree.root()), &[]);
     }
 }
+
+/// Fails unless a test of four steps, whose first is `one`, and one whose first is `other` are found
+/// to be a copy, in window tests, or in shell tests where `rust` holds.
+fn assert_equal(rust: bool, one: &str, other: &str) {
+    let tree = Tree::empty();
+    for (name, first) in [("a", one), ("b", other)] {
+        let steps = [first, "two();", "three();", "four();"];
+        if rust {
+            tree.write(
+                &format!("src-tauri/tests/shell/{name}.rs"),
+                &format!(
+                    "#[test]\nfn {name}() {{\n    {}\n}}\n",
+                    steps.join("\n    ")
+                ),
+            );
+        } else {
+            tree.write(
+                &format!("src/members/{name}.test.tsx"),
+                &window_test(name, &steps),
+            );
+        }
+    }
+    assert_eq!(check(tree.root()).len(), 1, "{one}\n{other}");
+}
+
+#[test]
+fn test_07_a_statement_of_the_window_is_equal_however_biome_breaks_it() {
+    for (one, other) in [
+        (
+            "await act(async () => shell.answer(one));",
+            "await act(async () =>\n    shell.answer(one),\n  );",
+        ),
+        (
+            "const a = <Page b={c} d>Log out</Page>;",
+            "const a = (\n    <Page\n      b={c}\n      d\n    >\n      Log out\n    </Page>\n  );",
+        ),
+        ("const a = b.c?.d?.e;", "const a = b.c\n    ?.d\n    ?.e;"),
+        (
+            "const a: Record<string, string[]> = {};",
+            "const a: Record<\n    string,\n    string[]\n  > = {};",
+        ),
+        (
+            "const a: { b: string } = c;",
+            "const a: {\n    b: string;\n  } = c;",
+        ),
+        ("const a = b as C | D;", "const a = b as\n    | C\n    | D;"),
+        (
+            "expect({ ...a, b }).toBe(c);",
+            "expect({\n    ...a,\n    b,\n  }).toBe(c);",
+        ),
+        ("const a = b > c;", "const a =\n    b >\n    c;"),
+        ("three(1, 3);", "three(1, /* Why. */ 3);"),
+    ] {
+        assert_equal(false, one, other);
+    }
+}
+
+#[test]
+fn test_07_a_statement_of_rust_is_equal_however_rustfmt_breaks_it() {
+    for (one, other) in [
+        ("let a = b < c;", "let a = b\n        < c;"),
+        (
+            "let a: HashMap<String, Vec<u8>> = b;",
+            "let a: HashMap<\n        String,\n        Vec<u8>,\n    > = b;",
+        ),
+        (
+            "let a = b.find(|one| one.c);",
+            "let a = b.find(|one| {\n        one.c\n    });",
+        ),
+        (
+            "let a = match b {\n        c => d(e),\n        _ => return f,\n    };",
+            "let a = match b {\n        c => {\n            d(e)\n        }\n        _ => {\n            return f;\n        }\n    };",
+        ),
+        ("three(1, 3);", "three(1, /* Why. */ 3);"),
+    ] {
+        assert_equal(true, one, other);
+    }
+}
+
+#[test]
+fn test_07_the_steps_of_a_block_are_read_whatever_its_statement_holds_before_it() {
+    let steps = "one();\n    two();\n    three();\n    four();";
+    for around in [
+        "test.each(cases)('*', async ({ type, words }) => {\n    STEPS\n});\n",
+        "for (const { type, name } of cases_*) {\n    STEPS\n}\n",
+        "give_*({\n  type: 'a',\n  read: () => {\n    STEPS\n  },\n});\n",
+        "class A_* {\n  type(words) {\n    STEPS\n  }\n}\n",
+        "switch (a_*) {\n  case 'a': {\n    STEPS\n  }\n}\n",
+        "switch (a_*) {\n  default: {\n    STEPS\n  }\n}\n",
+    ] {
+        assert_found("src/members/*.test.ts", &around.replace("STEPS", steps), 1);
+    }
+    let tail = "fn name_*() {\n    one();\n    two();\n    if a {\n        b();\n    }\n    &held.name\n}\n";
+    assert_found("src-tauri/tests/shell/*.rs", tail, 1);
+}
+
+#[test]
+fn test_07_the_members_of_a_type_wherever_it_stands_and_the_arms_of_a_match_are_no_steps() {
+    let members = "id: string;\n  name?: string;\n  open(): void;\n  [key: string]: unknown;";
+    for around in [
+        "function read_*<Row extends {\n  MEMBERS\n}>(row: Row): void {}\n",
+        "function is_*(row: unknown): row is {\n  MEMBERS\n} {\n  return true;\n}\n",
+        "const a_* = b satisfies {\n  MEMBERS\n};\n",
+        "type Reads_* = (one: number) => {\n  MEMBERS\n};\n",
+    ] {
+        assert_found("tests/window/*.ts", &around.replace("MEMBERS", members), 0);
+    }
+    let arms = "Some(1) => {\n            b();\n        }\n        Some(2) => {\n            c();\n        }\n        Some(3) => {\n            d();\n        }\n        Some(4) => {\n            e();\n        }";
+    assert_found(
+        "src-tauri/tests/shell/*.rs",
+        &format!(
+            "fn name_*() {{\n    match a {{\n        {arms}\n        None => f_*(),\n    }}\n}}\n"
+        ),
+        0,
+    );
+}

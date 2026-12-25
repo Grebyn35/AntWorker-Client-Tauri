@@ -110,6 +110,7 @@ fn code_13_an_export_that_declares_again_after_a_comma_fails() {
         ("export const one = {\n    a: 1,\n  },\n  two = 2;", true),
         ("export const { one } = f(),\n  two = 2;", true),
         ("export let one, two;", true),
+        ("export let one: string, two: string;", true),
         ("export let one, two, three;", true),
         ("export const one = [\n  1,\n  two = 2,\n];", false),
         ("export const one = f(\n  1,\n  (two = 2),\n);", false),

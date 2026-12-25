@@ -97,7 +97,7 @@ fn doc_09_a_tag_gives_its_names_its_values_and_its_code() {
             (1, ident("data")),
             (1, punct('-')),
             (1, punct('-')),
-            (1, Kind::Other),
+            (1, Kind::Other("1x".to_owned())),
             (1, punct('=')),
             (1, str("v")),
             (1, ident("xlink")),
@@ -120,7 +120,10 @@ fn doc_09_braces_among_the_children_hold_code_with_elements_templates_and_commen
     assert_eq!(comments(Lang::Tsx, text), [(1, " one ".to_owned())]);
     assert_eq!(strings(Lang::Tsx, text), ["b"]);
     let found = tokens(text);
-    assert!(found.contains(&(1, Kind::Template)), "{found:?}");
+    assert!(
+        found.contains(&(1, Kind::Template("`${i}'s`".to_owned()))),
+        "{found:?}"
+    );
     assert!(found.contains(&(1, ident("key"))), "{found:?}");
     assert!(found.ends_with(&[
         (2, ident("test")),

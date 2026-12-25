@@ -320,6 +320,7 @@ fn started(
     for there in [
         "src/{area}",
         "src/{area}.ts",
+        "src/{area}.tsx",
         "src-tauri/src/{area}",
         "docs/spec/{area}.md",
     ] {

@@ -407,7 +407,7 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
     assert_eq!(
         failures_with(|settings| {
             settings["build"] = json!({ "frontendDist": "../dist" });
-            settings["app"]["windows"] = of_a_window("index.html");
+            settings["app"]["windows"] = of_a_window("index.html?at=10:30");
         }),
         []
     );

@@ -50,14 +50,15 @@ impl Lexer {
 
     /// Reads the element that starts at the `<` here ([`Lexer::element`]). Where it doesn't
     /// close, it reads the `<` as punctuation alone, and puts back the tokens, the comments, the
-    /// elements and the line that it had before the element, so that what follows the `<` is read
+    /// elements, the texts and the line that it had before the element, so that what follows the `<` is read
     /// again.
     pub(super) fn element_or_punct(&mut self) {
         let (at, line) = (self.at, self.line);
-        let (tokens, comments, elements) = (
+        let (tokens, comments, elements, texts) = (
             self.out.tokens.len(),
             self.out.comments.len(),
             self.out.elements.len(),
+            self.out.texts.len(),
         );
         if !self.failed.contains(&at) && self.element() {
             return;
@@ -68,6 +69,7 @@ impl Lexer {
         self.out.tokens.truncate(tokens);
         self.out.comments.truncate(comments);
         self.out.elements.truncate(elements);
+        self.out.texts.truncate(texts);
         self.bump();
         self.push(line, Kind::Punct('<'));
     }
@@ -216,13 +218,43 @@ impl Lexer {
                 '{' => self.container(),
                 '<' if self.peek(1) == Some('/') => return self.closing_tag(name),
                 '<' => self.element(),
-                _ => self.bump().is_some(),
+                _ => {
+                    self.text();
+                    true
+                }
             };
             if !read {
                 return false;
             }
         }
         false
+    }
+
+    /// Reads the text of an element up to a `{` or a `<`, into the texts ([`texts`](crate::source::Lexed::texts)).
+    fn text(&mut self) {
+        let start = self.at;
+        while self.peek(0).is_some_and(|c| !matches!(c, '{' | '<')) {
+            self.bump();
+        }
+        let written = self.written(start);
+        let words = written.split_whitespace().collect::<Vec<_>>().join(" ");
+        let space = |side: &str| {
+            if side.is_empty() || side.contains('\n') {
+                ""
+            } else {
+                " "
+            }
+        };
+        let before = &written[..written.len() - written.trim_start().len()];
+        let after = &written[written.trim_end().len()..];
+        let text = if words.is_empty() {
+            space(&written).to_owned()
+        } else {
+            format!("{}{words}{}", space(before), space(after))
+        };
+        if !text.is_empty() {
+            self.out.texts.push((self.out.tokens.len(), text));
+        }
     }
 
     /// Reads a closing tag from its `</`: whether it closes the element `name`, as it does where

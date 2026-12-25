@@ -316,7 +316,8 @@ fn items(
 
 /// Fails where a table of the section [`specs::CONTRACT`] of `spec` can't be read, at the first that
 /// can't and with that alone, and on each row of each table whose first cell is one span of code font, and whose last is not the list of the
-/// behaviors of `spec` whose statements hold a span of the same text, as [`listed`] writes it.
+/// behaviors of `spec` whose statements hold a span of the same text, as [`listed`] writes it, or whose
+/// item no such statement holds.
 fn rows_of(spec: &specs::Spec, failures: &mut Vec<Failure>) {
     let lines = spec.lines();
     let Some(section) = markdown::section(&lines, 2, specs::CONTRACT) else {
@@ -346,6 +347,17 @@ fn rows_of(spec: &specs::Spec, failures: &mut Vec<Failure>) {
             })
             .map(|behavior| behavior.number)
             .collect();
+        if naming.is_empty() {
+            failures.push(Failure::at(
+                &spec.path,
+                row.line,
+                format!(
+                    "`{}` stands in the section Contract, and no behavior names it in code font (DOC-14)",
+                    item.content
+                ),
+            ));
+            continue;
+        }
         let expected = listed(&spec.area.to_uppercase(), naming);
         if *last != expected {
             failures.push(Failure::at(

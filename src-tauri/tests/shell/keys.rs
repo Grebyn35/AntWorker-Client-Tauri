@@ -264,6 +264,28 @@ fn shell_038_the_end_of_the_session_takes_out_each_key() {
 }
 
 #[test]
+fn shell_038_once_a_session_has_ended_the_next_request_that_is_the_same_takes_the_key_all_the_same()
+{
+    let started = started();
+    started.api.reply(SIGN_OUT, Reply::empty(204));
+    started.api.replies(
+        CREATE,
+        vec![overloaded_long(), Reply::json(201, &workspace("Acme"))],
+    );
+    signed_out(&started);
+
+    let first = started.send(create("Acme"));
+    let second = started.send(create("Acme"));
+
+    assert_eq!(first, turned_away());
+    assert_eq!(second, answer(CREATE, 201, &workspace("Acme")));
+    let keys = keys(&started);
+    assert_eq!(keys[0], None, "the sign-out carries no key");
+    assert!(keys[1].is_some());
+    assert_eq!(keys[2], keys[1]);
+}
+
+#[test]
 fn shell_038_a_request_that_the_end_of_its_session_came_upon_leaves_no_key() {
     let started = started();
     let created = || Reply::json(201, &workspace("Acme"));

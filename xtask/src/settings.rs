@@ -82,7 +82,8 @@ fn allows(directive: &str, source: &str) -> bool {
 /// the grants reads every file of that directory as granted.
 ///
 /// It fails where `build.frontendDist`, or the `url` of a window of `app.windows`, is a text that
-/// holds a `:`, which Tauri takes as an address: the window would load its page from there.
+/// starts as an address does, with a scheme and a `:`, such as `https:` or `data:`: the window would
+/// load its page from there.
 ///
 /// It fails where an entry of `plugins.updater.endpoints` doesn't start with `https://`, where
 /// the list is empty or missing or is no list, where a key of `plugins.updater` that starts with `dangerous`
@@ -258,6 +259,16 @@ fn failures_of(settings: &Value) -> Vec<String> {
     failures
 }
 
+/// Whether `text` starts with a scheme, a letter and then letters, digits, `+`, `-` and `.`, and a `:`.
+fn is_address(text: &str) -> bool {
+    text.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    })
+}
+
 /// What [`check`] refuses of the page that the window loads: an address in the place of a file.
 fn pages_elsewhere(settings: &Value) -> Vec<String> {
     let windows = settings["app"]["windows"].as_array().into_iter().flatten();
@@ -265,7 +276,7 @@ fn pages_elsewhere(settings: &Value) -> Vec<String> {
         .into_iter()
         .chain(windows.map(|window| ("url` of a window of `app.windows", &window["url"])))
         .filter_map(|(setting, page)| Some((setting, page.as_str()?)))
-        .filter(|(_, page)| page.contains(':'))
+        .filter(|(_, page)| is_address(page))
         .map(|(setting, address)| {
             format!(
                 "`{setting}` is `{address}`, from which the window would load its page (SEC-03)"

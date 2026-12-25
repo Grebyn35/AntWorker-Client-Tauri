@@ -38,6 +38,11 @@ fn doc_14_an_item_that_stands_in_two_places_fails() {
         "docs/spec/members.md",
         "## Purpose\n\nA.\n\n## Contract\n\n| Item | Behaviors |\n|---|---|\n| `member.joined` | |\n| `member.joined` | |\n\n## Boards\n",
     );
+    let unnamed = |line: usize| {
+        format!(
+            "docs/spec/members.md:{line}: `member.joined` stands in the section Contract, and no behavior names it in code font (DOC-14)"
+        )
+    };
     assert_failures(
         &check(tree.root()),
         &[
@@ -50,6 +55,8 @@ fn doc_14_an_item_that_stands_in_two_places_fails() {
             &format!(
                 "docs/spec/members.md:10: `member.joined` stands here and at {PLAN}:{MEMBERS_ROW}: it stands in one place"
             ),
+            &unnamed(9),
+            &unnamed(10),
         ],
     );
 }
@@ -383,5 +390,29 @@ fn doc_14_each_row_of_each_table_of_a_contract_section_is_read() {
             &wrong(6, "DELETE /v1/members/{id}"),
             &wrong(10, "member.joined"),
         ],
+    );
+}
+
+#[test]
+fn doc_14_a_row_of_a_contract_section_whose_item_no_behavior_names_fails() {
+    let tree = Tree::repository();
+    tree.replace(PLAN, "`GET /v1/members`<br>", "").write(
+        "docs/spec/members.md",
+        &members_listing("")
+            .replace("`GET /v1/members`", "`GET /v1/others`")
+            .replacen("`GET /v1/others`", "`GET /v1/members`", 1),
+    );
+
+    let failures: Vec<String> = check(tree.root())
+        .iter()
+        .map(ToString::to_string)
+        .filter(|failure| failure.starts_with("docs/spec/members.md:5:"))
+        .collect();
+
+    assert_eq!(
+        failures,
+        [
+            "docs/spec/members.md:5: `GET /v1/members` stands in the section Contract, and no behavior names it in code font (DOC-14)"
+        ]
     );
 }

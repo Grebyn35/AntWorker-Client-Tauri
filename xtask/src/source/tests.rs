@@ -122,7 +122,7 @@ fn doc_04_strings_templates_and_patterns_of_typescript_hold_no_comment() {
         assert!(
             tokens
                 .iter()
-                .any(|token| token.kind == Kind::Template && token.line == 2),
+                .any(|token| matches!(token.kind, Kind::Template(_)) && token.line == 2),
             "{lang:?}"
         );
         assert_eq!(strings(lang, "test(`a b`, () => {})"), ["a b"], "{lang:?}");

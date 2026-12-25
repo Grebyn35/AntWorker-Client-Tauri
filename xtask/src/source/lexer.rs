@@ -177,7 +177,7 @@ impl Lexer {
 
     /// A `'` of Rust: a character, such as `'x'` or `'\n'`, or a lifetime or a label.
     fn quote_of_rust(&mut self) {
-        let line = self.line;
+        let (line, start) = (self.line, self.at);
         if self.peek(1) == Some('\\') {
             self.bump();
             self.quoted('\'');
@@ -186,12 +186,21 @@ impl Lexer {
         } else {
             self.bump();
         }
-        self.push(line, Kind::Other);
+        self.push_other(line, start);
+    }
+
+    /// What is written from `start` to here.
+    fn written(&self, start: usize) -> String {
+        self.chars[start..self.at].iter().collect()
+    }
+
+    fn push_other(&mut self, line: usize, start: usize) {
+        self.push(line, Kind::Other(self.written(start)));
     }
 
     /// A template literal of TypeScript, from its opening `` ` ``.
     fn template(&mut self) {
-        let line = self.line;
+        let (line, start) = (self.line, self.at);
         self.bump();
         let mut content = String::new();
         let mut substituted = false;
@@ -215,7 +224,7 @@ impl Lexer {
         self.push(
             line,
             if substituted {
-                Kind::Template
+                Kind::Template(self.written(start))
             } else {
                 Kind::Str(content)
             },
@@ -236,7 +245,7 @@ impl Lexer {
     /// A regular expression of TypeScript, up to its closing `/` outside a class `[...]`, and its
     /// flags. It ends at the line's end where it isn't closed.
     fn regex(&mut self) {
-        let line = self.line;
+        let (line, start) = (self.line, self.at);
         self.bump();
         let mut class = false;
         while let Some(c) = self.peek(0).filter(|&c| c != '\n') {
@@ -254,11 +263,11 @@ impl Lexer {
         while self.peek(0).is_some_and(|c| c.is_ascii_alphabetic()) {
             self.at += 1;
         }
-        self.push(line, Kind::Other);
+        self.push_other(line, start);
     }
 
     fn number(&mut self) {
-        let line = self.line;
+        let (line, start) = (self.line, self.at);
         while let Some(c) = self.peek(0) {
             let fraction = c == '.' && self.peek(1).is_some_and(|next| next.is_ascii_digit());
             if !(c.is_ascii_alphanumeric() || c == '_' || fraction) {
@@ -266,7 +275,7 @@ impl Lexer {
             }
             self.at += 1;
         }
-        self.push(line, Kind::Other);
+        self.push_other(line, start);
     }
 
     fn ident(&mut self) {
@@ -320,9 +329,10 @@ impl Lexer {
             return true;
         }
         if name == "b" && self.peek(0) == Some('\'') {
+            let start = self.at;
             self.bump();
             self.quoted('\'');
-            self.push(line, Kind::Other);
+            self.push_other(line, start);
             return true;
         }
         false

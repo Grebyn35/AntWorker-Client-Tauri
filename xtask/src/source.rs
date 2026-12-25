@@ -69,15 +69,16 @@ pub enum Kind {
     /// A string's content, as it is written between its quotes. In TypeScript, a template
     /// literal with no `${` is a string.
     Str(String),
-    /// A template literal of TypeScript with a `${`.
-    Template,
+    /// A template literal of TypeScript with a `${`, as it is written, after the tokens of the code in
+    /// it.
+    Template(String),
     /// One character of punctuation.
     Punct(char),
     /// A number: a digit of ASCII, and the letters and digits of ASCII, `_` and each `.` before a
     /// digit that follow it; a character or a byte of Rust, such as `'x'` or `b'x'`; the `'` that
     /// starts a lifetime or a label of Rust, such as `'a`, whose name is the [`Kind::Ident`] after
-    /// it; or a regular expression of TypeScript.
-    Other,
+    /// it; or a regular expression of TypeScript; each as it is written.
+    Other(String),
 }
 
 /// A token and the line that it starts on.
@@ -109,6 +110,11 @@ pub struct Lexed {
     /// The line that each element of JSX starts on, in the order of their starts: each element
     /// that [`Lang::Tsx`] reads, which is one that closes, and none in a file of another kind.
     pub elements: Vec<usize>,
+    /// The text of the children of the elements of JSX, by the place among `tokens` of the token that
+    /// follows it: its words, with a space between two, and one before the first and after the last
+    /// where white space with no line's end stands there. Text of white space with a line's end alone
+    /// is none.
+    pub texts: Vec<(usize, String)>,
 }
 
 /// Reads `text`, a file of the kind `lang`, as the doc comment of `lang` says.

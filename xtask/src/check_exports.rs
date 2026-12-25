@@ -273,10 +273,10 @@ fn declared(tokens: &[Token]) -> Option<String> {
 }
 
 /// Whether the declaration at the start of `tokens`, a `const` or a `let`, declares a name after its
-/// first: whether a `,` outside each pair of brackets and before the declaration's `;` ends its line,
-/// as the formatter breaks such a declaration, and has a name after it with a `=` or a `:`, or has a
-/// name and then the `;` after it, as the last name of a `let` with no value has. A `<` at the end of
-/// a line and the `>` that starts one are a pair of brackets too, around type parameters.
+/// first: whether a `,` outside each pair of brackets and before the declaration's `;` has a name
+/// after it, and then a `:` or the `;`, as a `let` with no value has, or ends its line, as the
+/// formatter breaks a declaration of more values, and has a name after it and then a `=`. A `<` at the
+/// end of a line and the `>` that starts one are a pair of brackets too, around type parameters.
 fn declares_another(tokens: &[Token]) -> bool {
     if !(tokens[0].is_ident("const") || tokens[0].is_ident("let")) {
         return false;
@@ -296,7 +296,8 @@ fn declares_another(tokens: &[Token]) -> bool {
             Kind::Punct(',') if depth == 0 && matches!(three[1].kind, Kind::Ident(_)) => {
                 let after = &three[2];
                 if after.is_punct(';')
-                    || ends_its_line && (after.is_punct('=') || after.is_punct(':'))
+                    || after.is_punct(':')
+                    || ends_its_line && after.is_punct('=')
                 {
                     return true;
                 }
