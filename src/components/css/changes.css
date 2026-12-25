@@ -138,10 +138,18 @@
 }
 
 /* The ring of keyboard focus of a row of a menu or of a list of choices, inside its edges, as the
-   components' spec says in its Design, "The template's changes to the kit's look". */
-:is(.list-box-item, .menu-item):is(:focus-visible, [data-focus-visible="true"]) {
+   components' spec says in its Design, "The template's changes to the kit's look". React Aria's mark
+   alone says that a row of a menu has focus by the keys: Chromium's `:focus-visible` matches one that
+   a menu gave focus as a pointer opened it. */
+.list-box-item:focus-visible,
+:is(.list-box-item, .menu-item)[data-focus-visible="true"] {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+/* A row of a menu that has focus since a pointer opened the menu, or left the row, looks as the
+   others, as the components' spec says in its Design, "A menu's rows". */
+.menu-item[data-focused="true"]:not(:hover, [data-hovered="true"], [data-focus-visible="true"]) {
+  background: transparent;
 }
 
 /* The lengths and the keyframes of the fade of a row of tabs' edges, which the kit's stylesheet

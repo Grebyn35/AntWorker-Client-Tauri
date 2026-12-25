@@ -39,7 +39,7 @@ impl SignIn {
     #[must_use]
     pub fn shown_by(app: App, answer: Reply) -> Self {
         let api = StandInApi::start_on(api_port());
-        let capabilities = json!({ "features": { "email": true }, "sign_in_providers": [], "terms_of_service": null });
+        let capabilities = json!({ "features": { "email": true, "files": true }, "sign_in_providers": [], "terms_of_service": null });
         api.reply("GET /v1/capabilities", Reply::json(200, &capabilities));
         api.reply("POST /v1/sessions", answer);
         let driver = Driver::start(&app);

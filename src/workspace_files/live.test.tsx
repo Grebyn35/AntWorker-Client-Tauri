@@ -1,0 +1,264 @@
+import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { moveClock } from '../../tests/window/clock';
+import { settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
+import {
+  askedOf,
+  FILE,
+  FILES,
+  fileFrame,
+  fileRead,
+  filesAsked,
+  filesDrawn,
+  filesNow,
+  filesOf,
+  filesOfTwo,
+  filesPage,
+  filesRead,
+  filesShown,
+  filesWithNextPage,
+  HANDBOOK,
+  LOGO,
+  NO_SUCH_FILE,
+  NOTES,
+  PLAN,
+  REPORT,
+  rowOf,
+  SECOND,
+  searchFor,
+  sends,
+} from '../../tests/window/files';
+import { FAILURES } from '../../tests/window/list';
+import type { StandInShell } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
+import { reduceMotion } from '../../tests/window/system';
+import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
+import type { File } from '../contract';
+
+/** `file` by its ID in capitals. */
+function inCapitals(file: File): File {
+  return { ...file, id: file.id.toUpperCase() };
+}
+
+/** The list of the report and the logo, on a clock that the test moves, as the plan is uploaded, which the area read. */
+async function planUploaded(): Promise<StandInShell> {
+  const shell = await filesOfTwo();
+  shell.replies(FILE, fileRead(PLAN));
+  vi.useFakeTimers();
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  return shell;
+}
+
+test('workspace_files_008_a_file_that_is_uploaded_is_read_and_its_row_comes_over_those_uploaded_before', async () => {
+  const shell = await planUploaded();
+
+  expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(FILE)).toEqual([askedOf(FILE, PLAN)]);
+  expect(shell.requestsOf(FILES)).toHaveLength(1);
+  expect(rowOf(REPORT)?.className).not.toMatch(/motion-row/);
+  moveClock(399);
+  expect(rowOf(PLAN)?.classList.contains('motion-row-in')).toBe(true);
+  moveClock(1);
+  expect(rowOf(PLAN)?.className).not.toMatch(/motion-row/);
+});
+
+test('workspace_files_008_a_row_comes_where_the_time_of_its_upload_places_it_over_one_of_the_same_time', async () => {
+  const shell = await filesOfTwo();
+  const between = { ...PLAN, created_at: LOGO.created_at };
+  shell.replies(FILE, fileRead(between), fileRead(HANDBOOK));
+
+  await sends(shell, fileFrame('file.uploaded', PLAN), fileFrame('file.uploaded', HANDBOOK));
+
+  await waitFor(() => expect(filesNow()).toEqual(['Q3 report.pdf', 'plan.pdf', 'logo.png', 'handbook.pdf']));
+});
+
+test('workspace_files_008_while_there_is_a_next_page_a_file_uploaded_before_the_last_row_is_left_to_it', async () => {
+  const shell = await filesWithNextPage([REPORT, LOGO], filesRead(NOTES, HANDBOOK));
+  shell.replies(FILE, fileRead(HANDBOOK), fileRead(PLAN));
+
+  await sends(shell, fileFrame('file.uploaded', HANDBOOK), fileFrame('file.uploaded', PLAN));
+
+  await waitFor(() => expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']));
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  expect(await filesShown(5)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png', 'notes.txt', 'handbook.pdf']);
+});
+
+test('workspace_files_008_where_the_read_of_the_file_fails_the_list_stays_as_it_was', async () => {
+  const shell = await filesOfTwo();
+  for (const [index, failure] of [...FAILURES, NO_SUCH_FILE].entries()) {
+    shell.replies(FILE, failure);
+    await sends(shell, fileFrame('file.uploaded', PLAN));
+    await waitFor(() => expect(shell.requestsOf(FILE)).toHaveLength(index + 1));
+    await settled();
+
+    expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  }
+});
+
+test('workspace_files_008_a_file_that_a_row_shows_or_whose_read_is_under_way_is_not_read_again', async () => {
+  const shell = await filesOfTwo();
+  shell.replies(FILE, { kind: 'waits' });
+
+  await sends(
+    shell,
+    fileFrame('file.uploaded', REPORT),
+    fileFrame('file.uploaded', PLAN),
+    fileFrame('file.uploaded', PLAN),
+  );
+  await settled();
+
+  expect(shell.requestsOf(FILE)).toEqual([askedOf(FILE, PLAN)]);
+});
+
+test('workspace_files_009_the_row_of_a_file_that_was_deleted_goes_once_it_has_faded_with_no_read', async () => {
+  const shell = await filesOfTwo();
+  vi.useFakeTimers();
+
+  await sends(shell, fileFrame('file.deleted', REPORT));
+
+  expect(rowOf(REPORT)?.classList.contains('motion-row-out')).toBe(true);
+  expect(rowOf(LOGO)?.classList.contains('motion-row-out')).toBe(false);
+  moveClock(399);
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+  moveClock(1);
+  expect(filesNow()).toEqual(['logo.png']);
+  expect(shell.requestsOf(FILES)).toHaveLength(1);
+  expect(shell.requestsOf(FILE)).toEqual([]);
+});
+
+test('workspace_files_009_while_the_system_reduces_motion_the_row_goes_at_once', async () => {
+  const shell = await filesOf([REPORT]);
+  reduceMotion();
+
+  await sends(shell, fileFrame('file.deleted', REPORT));
+
+  expect(screen.getByText('No files yet')).toBeDefined();
+});
+
+test('workspace_files_009_a_row_that_is_going_goes_also_where_a_next_page_comes_meanwhile', async () => {
+  const shell = await filesWithNextPage([REPORT, LOGO], filesRead(NOTES));
+  vi.useFakeTimers();
+
+  await sends(shell, fileFrame('file.deleted', LOGO));
+  await act(async () => screen.getByRole('button', { name: 'Load more' }).click());
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png', 'notes.txt']);
+  moveClock(400);
+
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'notes.txt']);
+});
+
+test('workspace_files_010_while_the_search_field_holds_words_an_uploaded_file_has_the_first_page_read_again_with_them', async () => {
+  const shell = await filesOfTwo(filesRead(REPORT), filesRead(PLAN, REPORT));
+  await searchFor('p');
+  await filesShown(1);
+
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+
+  expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+  expect(shell.requestsOf(FILES).slice(1)).toEqual([
+    filesAsked({ search: 'p' }),
+    filesAsked({ search: 'p' }),
+  ]);
+  expect(shell.requestsOf(FILE)).toEqual([]);
+});
+
+test('workspace_files_010_a_file_whose_read_ends_once_a_search_holds_enters_no_row_and_one_that_was_deleted_goes_with_no_read', async () => {
+  const shell = await filesOfTwo(filesRead(REPORT, LOGO));
+  shell.replies(FILE, { kind: 'waits' });
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  await searchFor('o');
+  await waitFor(() => expect(shell.requestsOf(FILES)).toHaveLength(2));
+  await settled();
+
+  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+  reduceMotion();
+  await sends(shell, fileFrame('file.deleted', LOGO));
+  expect(filesNow()).toEqual(['Q3 report.pdf']);
+  expect(shell.requestsOf(FILES)).toHaveLength(2);
+});
+
+test('workspace_files_011_where_the_replay_was_cut_short_the_first_page_is_read_again_and_what_was_read_before_is_dropped', async () => {
+  const shell = await planUploaded();
+  vi.useRealTimers();
+  shell.replies(FILES, filesRead(LOGO));
+
+  await sends(shell, opened(false));
+  await settled();
+  expect(shell.requestsOf(FILES)).toHaveLength(1);
+  await sends(shell, opened(true));
+
+  await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
+  expect(shell.requestsOf(FILES)).toEqual([filesAsked(), filesAsked()]);
+});
+
+test('workspace_files_012_files_that_come_and_go_while_the_first_page_is_read_show_with_its_answer', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(FILE, fileRead(PLAN));
+
+  await sends(shell, fileFrame('file.uploaded', PLAN), fileFrame('file.deleted', LOGO));
+  await act(async () => shell.answerWaiting(FILES, filesRead(REPORT, LOGO)));
+
+  expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+});
+
+test('workspace_files_012_a_file_that_the_pages_hold_too_shows_once_and_one_older_than_their_end_waits_for_its_page', async () => {
+  const shell = await filesDrawn({ kind: 'waits' }, { kind: 'waits' });
+  shell.replies(FILE, fileRead(PLAN), fileRead(HANDBOOK));
+  await sends(shell, fileFrame('file.uploaded', PLAN), fileFrame('file.uploaded', HANDBOOK));
+
+  await act(async () => shell.answerWaiting(FILES, filesPage(SECOND, PLAN, REPORT)));
+  expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
+
+  expect(await filesShown(4)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png', 'handbook.pdf']);
+});
+
+test('workspace_files_012_a_file_that_was_deleted_while_it_was_read_comes_no_more', async () => {
+  const shell = await filesOfTwo();
+  shell.replies(FILE, { kind: 'waits' });
+  await sends(shell, fileFrame('file.uploaded', PLAN), fileFrame('file.deleted', PLAN));
+
+  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+});
+
+test('workspace_files_012_where_the_note_shows_and_no_page_is_read_a_frame_that_names_a_file_reads_nothing', async () => {
+  const shell = await filesDrawn(INTERNAL_ERROR);
+  await screen.findByText("Couldn't load the files");
+
+  await sends(shell, fileFrame('file.uploaded', PLAN), fileFrame('file.deleted', REPORT));
+  await settled();
+
+  expect(shell.requestsOf(FILE)).toEqual([]);
+  expect(shell.requestsOf(FILES)).toHaveLength(1);
+});
+
+test('workspace_files_018_a_frame_of_another_workspace_changes_nothing_and_ids_are_the_same_whatever_their_case', async () => {
+  const shell = await filesOfTwo();
+  reduceMotion();
+  await sends(
+    shell,
+    fileFrame('file.uploaded', PLAN, SIDE_PROJECT.id),
+    fileFrame('file.deleted', REPORT, SIDE_PROJECT.id),
+  );
+  await settled();
+  expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+  expect(shell.requestsOf(FILE)).toEqual([]);
+
+  await sends(shell, fileFrame('file.deleted', inCapitals(REPORT), ACME.id.toUpperCase()));
+
+  expect(filesNow()).toEqual(['logo.png']);
+  undrawAndRemoveStandInShell();
+  const capitals = await filesOf([inCapitals(REPORT)]);
+  await sends(capitals, fileFrame('file.uploaded', REPORT));
+  await settled();
+  expect(capitals.requestsOf(FILE)).toEqual([]);
+});

@@ -162,6 +162,14 @@ test('shell_065_an_action_that_is_done_shows_a_toast_that_leaves_by_itself_after
   expect(screen.queryByText(DONE)).toBeNull();
 });
 
+test('shell_065_a_title_alone_is_a_toast_with_no_line', () => {
+  draw(<Toasts />);
+
+  act(() => toastDone(DONE));
+
+  expect(within(toastOf(DONE)).getByRole('status').textContent).toBe(DONE);
+});
+
 test('shell_065_the_toast_of_an_action_that_is_done_goes_once_it_is_closed', async () => {
   const person = personWithClock();
   shownDone();

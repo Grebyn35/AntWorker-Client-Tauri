@@ -1,0 +1,171 @@
+import { waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { settled } from '../../tests/window/draw';
+import {
+  ACME_WITH_FILES,
+  ADAM,
+  FILES,
+  fileRows,
+  filesDrawn,
+  filesDrawnFor,
+  filesOfTwo,
+  filesRead,
+  filesWithNextPage,
+  HANDBOOK,
+  LOGO,
+  MEMBER,
+  MIA,
+  memberFrame,
+  memberRead,
+  NO_SUCH,
+  NOTES,
+  OLIVIA,
+  PLAN,
+  REPORT,
+  readOfMember,
+  sends,
+  uploadersNow,
+} from '../../tests/window/files';
+import { FAILURES } from '../../tests/window/list';
+import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
+import type { StandInShell } from '../../tests/window/shell';
+import { opened } from '../../tests/window/start';
+import { SIDE_PROJECT } from '../../tests/window/workspaces';
+
+/** The cell of the column `Added by` of the row at `at`. */
+function cellAt(at: number): HTMLElement {
+  return fileRows()[at]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[1] as HTMLElement;
+}
+
+/** Draws the report and the logo, whose uploaders' reads answer Olivia and Adam, and waits until their names show. */
+async function bothNamed(): Promise<StandInShell> {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(MEMBER, memberRead(OLIVIA), memberRead(ADAM));
+  await act(async () => shell.answerWaiting(FILES, filesRead(REPORT, LOGO)));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin']));
+  return shell;
+}
+
+test('workspace_files_003_each_member_who_added_files_of_the_list_is_read_once_and_shows_with_their_picture', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.answer('picture', () => pictureBytes('Ada'));
+  shell.replies(MEMBER, memberRead(OLIVIA), memberRead(ADAM, { avatar_url: AVATAR_PATH }));
+
+  // The IDs of the plan's and the report's uploader are one, whatever the case of their letters.
+  const plan = { ...PLAN, uploader_id: OLIVIA.user_id.toUpperCase() };
+  await act(async () => shell.answerWaiting(FILES, filesRead(plan, REPORT, LOGO)));
+
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', 'Olivia Owner', 'Adam Admin']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOfMember(OLIVIA), readOfMember(ADAM)]);
+  expect(cellAt(0).textContent).toBe('OOOlivia Owner');
+  await waitFor(() => expect(pictureShownIn(cellAt(2))).toMatch(/^blob:/));
+});
+
+test('workspace_files_003_the_uploaders_of_a_next_page_are_read_as_it_comes_and_no_other_again', async () => {
+  const shell = await filesWithNextPage([REPORT], filesRead(LOGO, NOTES, HANDBOOK));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
+  shell.replies(MEMBER, memberRead(ADAM), memberRead(MIA));
+
+  await userEvent.click(document.querySelector('.table__footer button') as HTMLElement);
+
+  await waitFor(() =>
+    expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin', 'Mia Member', 'Someone who left']),
+  );
+  expect(shell.requestsOf(MEMBER)).toEqual([OLIVIA, ADAM, MIA].map(readOfMember));
+});
+
+test('workspace_files_003_a_still_bar_stands_there_while_they_are_read_and_nothing_once_that_fails', async () => {
+  for (const failure of FAILURES) {
+    const shell = await filesDrawn({ kind: 'waits' });
+    shell.replies(MEMBER, { kind: 'waits' });
+    await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
+    expect(cellAt(0).querySelector('.skeleton')).not.toBeNull();
+
+    await act(async () => shell.answerWaiting(MEMBER, failure));
+
+    expect(cellAt(0).querySelector('.skeleton')).toBeNull();
+    expect(uploadersNow()).toEqual(['']);
+  }
+});
+
+test('workspace_files_003_where_the_read_of_an_uploader_failed_they_are_read_again_as_the_rows_change', async () => {
+  const shell = await filesWithNextPage([REPORT], filesRead(LOGO));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
+  shell.replies(MEMBER, { kind: 'no_answer' }, memberRead(ADAM));
+  await userEvent.click(document.querySelector('.table__footer button') as HTMLElement);
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', '']));
+  shell.replies(FILES, filesRead(REPORT, LOGO));
+
+  await sends(shell, opened(true));
+
+  await waitFor(() => expect(uploadersNow()).toEqual(['Adam Admin', 'Adam Admin']));
+});
+
+test('workspace_files_003_someone_who_left_the_workspace_reads_so_and_one_who_may_not_read_the_members_sees_nobody', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(MEMBER, NO_SUCH);
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO, HANDBOOK)));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Someone who left', 'Someone who left']));
+
+  const workspace = { ...ACME_WITH_FILES, permissions: ['workspace.read', 'files.read'] as const };
+  const without = await filesDrawnFor(
+    { workspace: { ...workspace, permissions: [...workspace.permissions] } },
+    filesRead(LOGO, HANDBOOK),
+  );
+  await waitFor(() => expect(uploadersNow()).toEqual(['', 'Someone who left']));
+  expect(without.requestsOf(MEMBER)).toEqual([]);
+});
+
+test('workspace_files_019_a_frame_that_names_an_uploader_has_them_read_again_and_one_that_names_another_doesnt', async () => {
+  const shell = await bothNamed();
+  shell.replies(MEMBER, memberRead(ADAM, { name: 'Ada King' }), NO_SUCH, memberRead(ADAM), NO_SUCH);
+  const adamReads = async (event: Parameters<typeof memberFrame>[0], name: string): Promise<void> => {
+    await sends(shell, memberFrame(event, ADAM));
+    await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', name]));
+  };
+
+  await adamReads('member.updated', 'Ada King');
+  await adamReads('member.left', 'Someone who left');
+  await adamReads('member.joined', 'Adam Admin');
+  await adamReads('member.removed', 'Someone who left');
+  await sends(
+    shell,
+    memberFrame('member.updated', MIA),
+    memberFrame('member.updated', ADAM, SIDE_PROJECT.id),
+  );
+  await settled();
+
+  expect(shell.requestsOf(MEMBER)).toHaveLength(6);
+});
+
+test('workspace_files_019_a_read_again_that_fails_leaves_the_name_and_a_frame_during_it_has_one_more_sent', async () => {
+  const shell = await bothNamed();
+  shell.replies(MEMBER, { kind: 'waits' }, { kind: 'no_answer' }, memberRead(ADAM, { name: 'Ada King' }));
+  await sends(
+    shell,
+    memberFrame('member.updated', ADAM),
+    memberFrame('member.updated', ADAM),
+    memberFrame('member.updated', ADAM),
+  );
+  expect(shell.requestsOf(MEMBER)).toHaveLength(3);
+
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM, { name: 'Dropped' })));
+
+  await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(4));
+  await settled();
+  expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin']);
+});
+
+test('workspace_files_019_where_the_replay_was_cut_short_each_uploader_is_read_again', async () => {
+  const shell = await filesOfTwo(filesRead(REPORT, LOGO));
+  await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(2));
+  await settled();
+
+  await sends(shell, opened(false));
+  expect(shell.requestsOf(MEMBER)).toHaveLength(2);
+  await sends(shell, opened(true));
+
+  await waitFor(() => expect(shell.requestsOf(MEMBER).slice(2)).toEqual([OLIVIA, ADAM].map(readOfMember)));
+});

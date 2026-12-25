@@ -41,9 +41,11 @@ const CHECK_TURNS = 1000;
  * `element`, or an element that holds it, has `aria-hidden="true"`. Confirm it's you is drawn in
  * the document's body, outside the element that the test draws in, which React Aria gives
  * `aria-hidden="true"` while the dialog is open: a test checks a state of the dialog by giving the
- * dialog, as `expectAccessible(dialog())` does.
+ * dialog, as `expectAccessible(dialog())` does. Where `behindDialog` is true, a dialog is open over
+ * `element`, and the check passes over what can take focus in an element that `aria-hidden` hides:
+ * React Aria hides so what the dialog stands over, where it keeps focus in the dialog.
  */
-export async function expectAccessible(element: Element): Promise<void> {
+export async function expectAccessible(element: Element, behindDialog = false): Promise<void> {
   if (element.closest('[aria-hidden="true"]') !== null) {
     throw new Error(
       'the accessibility check reads no element that aria-hidden hides: give it the open dialog',
@@ -61,7 +63,10 @@ export async function expectAccessible(element: Element): Promise<void> {
   root.style.overflow = '';
   try {
     // The page of a window test draws no pixels, so the check of contrast has nothing to read.
-    const check = axe.run(element, { rules: { 'color-contrast': { enabled: false } } });
+    // Behind a dialog, what is hidden takes no focus, since the dialog keeps it.
+    const check = axe.run(element, {
+      rules: { 'color-contrast': { enabled: false }, 'aria-hidden-focus': { enabled: !behindDialog } },
+    });
     // Where the test moves the clock (TEST-05), the check waits for timers that it sets for no
     // time at all: each turn runs the timers that are due, and moves the clock by nothing.
     let ended = false;
@@ -88,18 +93,23 @@ export async function expectAccessible(element: Element): Promise<void> {
   }
 }
 
+/** What finds an open dialog, a confirmation or a popover, and no toast, which has the role of a confirmation in the toasts' region. */
+const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"]:not([role="region"] *)';
+
 /**
  * Fails where what the page holds as a test ends breaks a rule of the automated accessibility check
  * ({@link expectAccessible}): each element directly in the document's body that holds another, such
  * as the one that the test drew in, an open dialog and the region of the toasts, but one that
  * `aria-hidden="true"` hides, as an open dialog hides what it stands over, and React Aria's own
- * announcer, which keeps the ID of a part that has gone.
+ * announcer, which keeps the ID of a part that has gone. Of an element in which a part alone is
+ * hidden so, as the page beside the status of the toasts, the check reads the rest.
  */
 export async function expectPageAccessible(): Promise<void> {
+  const dialog = document.querySelector(OPEN_DIALOG);
   for (const part of [...document.body.children]) {
     const hidden = part.getAttribute('aria-hidden') === 'true';
     if (part.childElementCount > 0 && !hidden && !part.hasAttribute('data-live-announcer')) {
-      await expectAccessible(part);
+      await expectAccessible(part, dialog !== null && !part.contains(dialog));
     }
   }
 }

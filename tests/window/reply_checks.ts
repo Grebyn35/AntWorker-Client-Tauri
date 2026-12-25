@@ -1,10 +1,11 @@
 // What the stand-in for the shell checks of a reply that a window test gives it, against the copy of
 // the contract (TEST-04): that the copy documents the answer for the operation, and that a page of
-// the person's workspaces, or of a workspace's members, is one that the request it answers can get.
+// the person's workspaces, or of a workspace's members or files, is one that the request it answers
+// can get.
 
 import { checkAnswered, checkRefusal, checkSuccess } from './contract';
 import type { Reply, SessionReply } from './shell';
-import { LIST, MEMBERS } from './workspaces';
+import { FILES, LIST, MEMBERS } from './workspaces';
 
 /** The body that `checkSuccess` takes. */
 type Body = Parameters<typeof checkSuccess>[2];
@@ -38,15 +39,23 @@ export function checkSession(reply: SessionReply): void {
   }
 }
 
-/** An item of a page of either list, as far as {@link pageAsked} reads it. */
+/** An item of a page of one of the lists, as far as {@link pageAsked} reads it. */
 interface Item {
   readonly name: string;
   readonly email?: string;
-  readonly role: string;
-  readonly joined_at: string;
+  readonly role?: string;
+  /** When a workspace or a member was joined, or joined. */
+  readonly joined_at?: string;
+  /** When a file was uploaded. */
+  readonly created_at?: string;
 }
 
-/** A page of either list. */
+/** The time by which the list of `item` is ordered: when it was joined, or, of a file, uploaded. */
+function timeOf({ joined_at, created_at }: Item): string | undefined {
+  return joined_at ?? created_at;
+}
+
+/** A page of one of the lists. */
 interface Page {
   readonly items: readonly Item[];
   readonly next_cursor: string | null;
@@ -67,7 +76,7 @@ interface Asked {
 /** Why each page that a test gave, since the last call of {@link impossiblePages}, is one that its request can't get. */
 let impossible: string[] = [];
 
-/** When the last item of the page before joined, of each cursor that a page gave, by what was asked and the cursor. */
+/** The time of the last item of the page before ({@link timeOf}), of each cursor that a page gave, by what was asked and the cursor. */
 let pagesBefore = new Map<string, string>();
 
 /** Gives why each page that a test gave since the last call is one that its request can't get ({@link pageAsked}), and forgets the pages. */
@@ -98,14 +107,15 @@ function isAfter(one: string, other: string): boolean {
 
 /**
  * Gives what takes the reply to `input`, a request that the window sends now, and checks a page of
- * the person's workspaces or of a workspace's members in it against what the copy says of the two
- * reads' order, "the latest joined first", and of their parameters. A page is one that the request
+ * the person's workspaces or of a workspace's members or files in it against what the copy says of
+ * the reads' order, "the latest joined first", and of files "the latest uploaded first", and of
+ * their parameters. A page is one that the request
  * can't get where:
  *
  * - it holds more than the request's `limit`;
  * - it holds an item whose name, and whose email where it has one, doesn't contain the request's
  *   `search`, ignoring case, or whose role isn't the request's `role`;
- * - an item joined after the one above it, or after the last of the page whose `next_cursor` the
+ * - an item joined, or was uploaded, after the one above it, or after the last of the page whose `next_cursor` the
  *   request names, as the test had given that page when the window sent the request.
  *
  * The window takes the page as it is, and the reason waits for {@link impossiblePages}, of which
@@ -113,7 +123,7 @@ function isAfter(one: string, other: string): boolean {
  */
 export function pageAsked(input: unknown): (reply: Reply) => void {
   const { operation, path, query = {} } = (input as { request: Asked }).request;
-  if (operation !== LIST && operation !== MEMBERS) {
+  if (operation !== LIST && operation !== MEMBERS && operation !== FILES) {
     return () => undefined;
   }
   const { limit = 50, cursor, search, role } = query;
@@ -129,19 +139,21 @@ export function pageAsked(input: unknown): (reply: Reply) => void {
     if (items.length > limit) {
       wrong(`${items.length} items, more than ${limit}`);
     }
-    items.forEach(({ name, email = '', role: its, joined_at }, index) => {
+    items.forEach((item, index) => {
+      const { name, email = '', role: its } = item;
       if (!name.toLowerCase().includes(words) && !email.toLowerCase().includes(words)) {
         wrong(`${name} doesn't contain the search`);
       }
       if (role !== undefined && its !== role) {
         wrong(`${name} has another role`);
       }
-      const above = items[index - 1]?.joined_at ?? before;
-      if (above !== undefined && isAfter(joined_at, above)) {
-        wrong(`${name} joined after the one above`);
+      const [time, above] = [timeOf(item), index === 0 ? before : timeOf(items[index - 1] as Item)];
+      if (time !== undefined && above !== undefined && isAfter(time, above)) {
+        wrong(`${name} came after the one above`);
       }
     });
-    const last = items.at(-1)?.joined_at ?? before;
+    const lastItem = items.at(-1);
+    const last = lastItem === undefined ? before : timeOf(lastItem);
     if (next !== null && last !== undefined) {
       pagesBefore.set(`${asked} ${next}`, last);
     }

@@ -8,6 +8,7 @@
 
 mod members;
 mod sign_in;
+mod workspace_files;
 mod workspaces;
 
 use std::io::Write as _;
@@ -17,7 +18,12 @@ use app_support::{App, Driver, SignIn, repository};
 use serde_json::json;
 
 /// The screens of each area.
-const AREAS: [&[Screen]; 3] = [sign_in::SCREENS, workspaces::SCREENS, members::SCREENS];
+const AREAS: [&[Screen]; 4] = [
+    sign_in::SCREENS,
+    workspaces::SCREENS,
+    members::SCREENS,
+    workspace_files::SCREENS,
+];
 
 /// Where the photographs go, from the repository's root, in the place of those of the run before.
 const INTO: &str = "target/look";

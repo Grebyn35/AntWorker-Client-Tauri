@@ -1,13 +1,15 @@
 // The overlays whose parts the client writes over: the toasts, whose region sits at the bottom
 // right of the window (`Desk-01-Window.dc.html`), is given focus by no key of its own
 // (`Desk-02-Keyboard.dc.html`), and shows the area's spinner while a toast waits, and whose words
-// are a status (UI-10), and the toasts and the two dialogs, whose close buttons are named in the
-// area's words (UI-03, ADR-0029) and carry a tooltip (UI-10). The other overlays are HeroUI's parts
-// as they are, which the area's index file gives.
+// are a status (UI-10), the toasts and the two dialogs, whose close buttons are named in the
+// area's words (UI-03, ADR-0029) and carry a tooltip (UI-10), and the menu, whose focus starts on
+// its first row (`Desk-02-Keyboard.dc.html`). The other overlays are HeroUI's parts as they are,
+// which the area's index file gives.
 
 import {
   type AlertDialogCloseTriggerProps,
   AlertDialog as HeroAlertDialog,
+  Dropdown as HeroDropdown,
   Modal as HeroModal,
   Toast as HeroToast,
   type ModalCloseTriggerProps,
@@ -202,3 +204,29 @@ AlertDialog.Body = HeroAlertDialog.Body;
 AlertDialog.Footer = HeroAlertDialog.Footer;
 AlertDialog.Icon = HeroAlertDialog.Icon;
 AlertDialog.CloseTrigger = AlertDialogCloseTrigger;
+
+/**
+ * The rows of a menu, the first of which has focus as the menu opens, also where a pointer opens it,
+ * where React Aria's menu has focus itself (COMPONENTS-049).
+ */
+function DropdownMenu(props: Parameters<typeof HeroDropdown.Menu>[0]) {
+  return <HeroDropdown.Menu autoFocus="first" {...props} />;
+}
+
+/**
+ * A menu that its control opens, whose rows each run an action (COMPONENTS-013, COMPONENTS-015):
+ * HeroUI's `Dropdown` and its parts, with HeroUI's properties, but for its rows, which are
+ * {@link DropdownMenu}.
+ */
+export function Dropdown(props: Parameters<typeof HeroDropdown>[0]) {
+  return <HeroDropdown {...props} />;
+}
+Dropdown.Root = Dropdown;
+Dropdown.Trigger = HeroDropdown.Trigger;
+Dropdown.Popover = HeroDropdown.Popover;
+Dropdown.Menu = DropdownMenu;
+Dropdown.Section = HeroDropdown.Section;
+Dropdown.Item = HeroDropdown.Item;
+Dropdown.ItemIndicator = HeroDropdown.ItemIndicator;
+Dropdown.SubmenuIndicator = HeroDropdown.SubmenuIndicator;
+Dropdown.SubmenuTrigger = HeroDropdown.SubmenuTrigger;

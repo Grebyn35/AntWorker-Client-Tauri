@@ -8,6 +8,8 @@ import { removeStandInShell, StandInShell } from '../../tests/window/shell';
 import {
   ACME,
   ACME_LABS,
+  FILES,
+  filesRead,
   LIST,
   MEMBERS,
   MIA,
@@ -17,7 +19,7 @@ import {
   workspacesPage,
   workspacesRead,
 } from '../../tests/window/workspaces';
-import type { WorkspaceItem } from '../contract';
+import type { File, WorkspaceItem } from '../contract';
 import { picture, send } from './bridge';
 
 /** Whether `schema` holds of `value`, as the stand-in for the shell reads it. */
@@ -365,10 +367,10 @@ test('test_04_a_page_of_the_workspaces_that_its_request_cant_get_is_refused', as
     '3 items, more than 2',
   );
   expect(await pagesChecked([workspacesRead(SIDE_PROJECT, ACME)], {})).toContain(
-    'Acme joined after the one above',
+    'Acme came after the one above',
   );
   expect(await pagesChecked([before, workspacesRead(NORTHWIND)], {}, { cursor: SECOND })).toContain(
-    'Northwind joined after the one above',
+    'Northwind came after the one above',
   );
   expect(await pagesChecked([workspacesRead(ACME)], { search: 'ac' }, { search: 'side' })).toContain(
     "Acme doesn't contain the search",
@@ -387,7 +389,7 @@ test('test_04_the_order_of_a_page_is_read_to_the_last_digit_of_its_times_a_leap_
   for (const [later, earlier] of inOrder) {
     expect(await pagesChecked([workspacesRead(joined(later), joined(earlier))], {}), later).toBeNull();
     expect(await pagesChecked([workspacesRead(joined(earlier), joined(later))], {}), later).toContain(
-      'Acme joined after the one above',
+      'Acme came after the one above',
     );
   }
 });
@@ -423,7 +425,33 @@ test('test_04_a_page_that_its_request_cant_get_is_refused_also_where_the_test_ma
 
   new StandInShell();
 
-  expect(thrownOnRemoval()).toContain('Acme joined after the one above');
+  expect(thrownOnRemoval()).toContain('Acme came after the one above');
+});
+
+test('test_04_a_page_of_a_workspaces_files_that_its_request_cant_get_is_refused', async () => {
+  const checked = async (search: string | null, ...files: File[]) => {
+    const shell = new StandInShell();
+    shell.replies(FILES, filesRead(...files));
+    const query = search === null ? {} : { search };
+    await send({ operation: FILES, path: { workspace_id: ACME.id }, query });
+    return thrownOnRemoval();
+  };
+  const [logo, report] = ['logo.png', 'report.pdf'].map((name, index) => ({
+    id: `6a5b4c3d-2e1f-4098-a7b6-c5d4e3f2a1b${index}`,
+    workspace_id: ACME.id,
+    name,
+    media_type: 'image/png',
+    size_bytes: 48_000,
+    visibility: 'private' as const,
+    content_url: '/v1/content',
+    content_url_expires_at: null,
+    created_at: `2026-11-2${8 - index}T10:00:00Z`,
+    uploader_id: null,
+  })) as [File, File];
+
+  expect([await checked(null, logo, report), await checked('LOGO', logo)]).toEqual([null, null]);
+  expect(await checked(null, report, logo)).toContain('logo.png came after the one above');
+  expect(await checked('logo', report)).toContain("report.pdf doesn't contain the search");
 });
 
 test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refused', async () => {

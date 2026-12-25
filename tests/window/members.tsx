@@ -1,26 +1,21 @@
 // What the window tests of `members` share (TEST-07): the operations that read a workspace's members
 // and one of them, three members of Acme and Zoe, who joins it, the answers of 200 that hold them,
-// the queries of a read of the list, the page Members drawn as the window's composition file gives it
-// to the window's frame, of the open workspace Acme, on a stand-in whose reads of the list the test
-// gives, the frames that name a member, and their sending, and how a test reads the table's rows,
-// finds the search field and the role filter, and chooses a role.
+// the queries of a read of the list, the page Members drawn, by `workspace_page.tsx`, on a stand-in
+// whose reads of the list the test gives, the frames that name a member, and how a test reads the
+// table's rows, finds the search field and the role filter, and chooses a role.
 
-import { screen, waitFor, within } from '@testing-library/dom';
+import { screen, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
-import { expect } from 'vitest';
-import type { Frame, Member, Role, WorkspaceItem } from '../../src/contract';
+import type { Frame, Member, Role } from '../../src/contract';
 import { useMembersPage } from '../../src/members';
-import { HeldPictures, Toasts } from '../../src/shell';
-import { HeldWorkspace } from '../../src/workspaces';
 import { changeTheSearch, SECOND } from './list';
-import type { Reply, SessionReply, StandInShell } from './shell';
-import { read, signedIn, startedOn, USER } from './start';
-import { giveSystemTheme } from './system';
-import { shellKeeping } from './workspace_again';
-import { ACME, MEMBERS, MIA, membersPage, membersRead, workspacesRead } from './workspaces';
+import type { Reply, StandInShell } from './shell';
+import { USER } from './start';
+import { type PageOfAnArea, pageDrawnFor, rowsIn, type Whose, wordsIn, wordsShownIn } from './workspace_page';
+import { ACME, MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
 export { SECOND } from './list';
+export { sends } from './workspace_page';
 export { MEMBERS, MIA, membersPage, membersRead } from './workspaces';
 
 /** Olivia Owner, the session's user, who owns Acme, as the copy of the contract documents a member. */
@@ -49,51 +44,17 @@ export function membersAsked(
   return { operation: MEMBERS, path: { workspace_id: workspace }, query: { limit: 50, ...asked } };
 }
 
-/** The page Members, as the window's frame shows it, or `No page` where the area gives none. */
-function ShownPage() {
-  const page = useMembersPage();
-  return <main>{page === null ? <h1>No page</h1> : page.page}</main>;
-}
+/** The page Members, by its list, on a stand-in that answers its list's reads alone. */
+const MEMBERS_PAGE: PageOfAnArea = { usePage: useMembersPage, list: MEMBERS };
 
-/** Whose page Members a test draws: the workspace that is open, and the session of the person. */
-interface Whose {
-  readonly workspace: WorkspaceItem;
-  readonly session: SessionReply;
-}
-
-/**
- * Draws the page Members of `whose` workspace, for `whose` session, on a stand-in whose reads of the
- * members give `replies`, in turn, as the window's composition file draws it, beside the region of
- * the toasts, on a system whose settings are light and full motion, once the first read is sent, and
- * gives the stand-in.
- */
-export async function membersDrawnFor(
-  { workspace, session }: Whose,
-  ...replies: Reply[]
-): Promise<StandInShell> {
-  giveSystemTheme(window, false);
-  const shell = shellKeeping(workspacesRead(workspace));
-  shell.replies(MEMBERS, ...replies);
-  startedOn(
-    shell,
-    [read()],
-    [session],
-    <>
-      <HeldPictures>
-        <HeldWorkspace>
-          <ShownPage />
-        </HeldWorkspace>
-      </HeldPictures>
-      <Toasts />
-    </>,
-  );
-  await waitFor(() => expect(shell.requestsOf(MEMBERS)).toHaveLength(1));
-  return shell;
+/** Draws the page Members of `whose` workspace, for `whose` session, as `pageDrawnFor` of `workspace_page.tsx` draws it. */
+export function membersDrawnFor(whose: Whose, ...replies: Reply[]): Promise<StandInShell> {
+  return pageDrawnFor(MEMBERS_PAGE, whose, ...replies);
 }
 
 /** Draws the page Members of Acme, as {@link membersDrawnFor} does, for Olivia. */
 export function membersDrawn(...replies: Reply[]): Promise<StandInShell> {
-  return membersDrawnFor({ workspace: ACME, session: signedIn }, ...replies);
+  return membersDrawnFor({}, ...replies);
 }
 
 /**
@@ -132,37 +93,17 @@ export function table(): HTMLElement {
 
 /** The rows of the table of the members, but its header's. */
 export function memberRows(): HTMLElement[] {
-  return within(table())
-    .getAllByRole('row')
-    .filter((row) => within(row).queryAllByRole('columnheader').length === 0);
+  return rowsIn('Members');
 }
 
-/**
- * The words of the cells of each row that the table of the members shows now, in their order,
- * without the initials, which a screen reader doesn't hear.
- */
-function rowsNow(): string[][] {
-  return memberRows().map((row) =>
-    [...within(row).getAllByRole('rowheader'), ...within(row).getAllByRole('gridcell')].map((cell) => {
-      const heard = cell.cloneNode(true) as HTMLElement;
-      for (const hidden of heard.querySelectorAll('[aria-hidden="true"]')) {
-        hidden.remove();
-      }
-      return heard.textContent ?? '';
-    }),
-  );
-}
-
-/** The words of the cells of each row, as {@link rowsNow} gives them, once the table shows `count` rows. */
-export async function rowsShown(count: number): Promise<string[][]> {
-  await screen.findByRole('grid', { name: 'Members' });
-  await waitFor(() => expect(memberRows()).toHaveLength(count));
-  return rowsNow();
+/** The words of the cells of each row, as `wordsIn` of `workspace_page.tsx` gives them, once the table shows `count` rows. */
+export function rowsShown(count: number): Promise<string[][]> {
+  return wordsShownIn('Members', count);
 }
 
 /** The names that the rows show now, in their order, each with `You` after it where it stands there. */
 export function namesNow(): (string | undefined)[] {
-  return rowsNow().map(([name]) => name);
+  return wordsIn('Members').map(([name]) => name);
 }
 
 /** The names that the rows show, as {@link namesNow} gives them, once the table shows `count` rows. */
@@ -255,15 +196,6 @@ export function transferredTo(owner: Member, before: Member, workspace: string =
     data: { workspace_id: workspace, owner_id: owner.user_id, previous_owner_id: before.user_id },
     trace_id: null,
   };
-}
-
-/** Sends `frames` to the page on `shell`, in turn, each in `act`, and lets what it asks for come about. */
-export async function sends(shell: StandInShell, ...frames: Frame[]): Promise<void> {
-  for (const frame of frames) {
-    await act(() => shell.frame(frame));
-    // Not `settled`, whose timer waits for the clock that a test of the live rows moves.
-    await act(async () => undefined);
-  }
 }
 
 /** The name and the role of each row, once the table shows `count` rows, in their order. */

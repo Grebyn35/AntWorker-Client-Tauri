@@ -38,6 +38,7 @@ import {
 } from '../../tests/window/page';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import { answersHeld } from '../../tests/window/shows_picture';
+import { columnsOf } from '../../tests/window/workspace_page';
 import { followRegion } from '../components';
 
 /** The toolbar of the page, which holds the search field and the role filter. */
@@ -47,13 +48,6 @@ function toolbar(): Element {
 
 /** The columns of the table of the members, and of the one of the bars in its place. */
 const COLUMNS = ['Name', 'Email', 'Role', 'Joined'];
-
-/** The words of the headers of the columns of `grid`, in their order. */
-function columnsOf(grid: HTMLElement): (string | null)[] {
-  return within(grid)
-    .getAllByRole('columnheader')
-    .map((column) => column.textContent);
-}
 
 test('members_002_the_page_shows_its_title_over_a_row_of_each_member_in_the_answers_order', async () => {
   followRegion('SE');

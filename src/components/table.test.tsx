@@ -1,0 +1,150 @@
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { expect, test } from 'vitest';
+import { draw, settled } from '../../tests/window/draw';
+import { buttonVariants, Dropdown, Label, Table } from './index';
+
+/** A menu of the actions `Rename` and `Delete`, which the button `Actions for <name>` opens. */
+function actionsMenu(name: string) {
+  return (
+    <Dropdown>
+      <Dropdown.Trigger className={buttonVariants()} aria-label={`Actions for ${name}`}>
+        Actions
+      </Dropdown.Trigger>
+      <Dropdown.Popover>
+        <Dropdown.Menu>
+          {['Rename', 'Delete'].map((words) => (
+            <Dropdown.Item key={words} id={words} textValue={words}>
+              <Label>{words}</Label>
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+/**
+ * A table of the files `names`, between the buttons `Before` and `After`: each row has the disabled
+ * button `Share` and the menu of its actions, but where `controls` is false.
+ */
+function filesTable(names: readonly string[], controls = true) {
+  return (
+    <>
+      <button type="button">Before</button>
+      <Table>
+        <Table.Content aria-label="Files">
+          <Table.Header>
+            <Table.Column isRowHeader={true}>Name</Table.Column>
+            <Table.Column>Actions</Table.Column>
+          </Table.Header>
+          <Table.Body>
+            {names.map((name) => (
+              <Table.Row key={name} id={name} textValue={name}>
+                <Table.Cell>{name}</Table.Cell>
+                <Table.Cell>
+                  {controls ? (
+                    <>
+                      <button type="button" disabled={true}>
+                        Share
+                      </button>
+                      {actionsMenu(name)}
+                    </>
+                  ) : (
+                    'None'
+                  )}
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table.Body>
+        </Table.Content>
+      </Table>
+      <button type="button">After</button>
+    </>
+  );
+}
+
+/** What has focus: a row, by its name, or a button, by its name. */
+function focused(): string {
+  const element = document.activeElement;
+  const row = element?.getAttribute('role') === 'row';
+  return row ? `row ${element.getAttribute('aria-label') ?? element.textContent}` : nameOf(element);
+}
+
+/** The name of the button `element`, or its words. */
+function nameOf(element: Element | null): string {
+  return element?.getAttribute('aria-label') ?? element?.textContent ?? '';
+}
+
+/** What has focus after each of `count` presses of Tab, or of Shift+Tab where `shift` is true. */
+async function walked(count: number, shift = false): Promise<string[]> {
+  const stops: string[] = [];
+  for (let press = 0; press < count; press += 1) {
+    await userEvent.tab({ shift });
+    stops.push(focused());
+  }
+  return stops;
+}
+
+/** The button that opens the menu of the file `name`. */
+const menuOf = (name: string) => screen.getByRole('button', { name: `Actions for ${name}` });
+
+test('components_047_tab_walks_from_the_first_row_to_each_control_of_the_rows_and_out_and_shift_tab_back', async () => {
+  draw(filesTable(['report', 'logo']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+
+  expect(await walked(3)).toEqual([
+    expect.stringMatching(/^row report/),
+    'Actions for report',
+    'Actions for logo',
+  ]);
+  expect(await walked(3, true)).toEqual([
+    'Actions for report',
+    expect.stringMatching(/^row report/),
+    'Before',
+  ]);
+  await walked(3);
+  expect(await walked(1)).toEqual(['After']);
+});
+
+test('components_047_from_a_row_that_the_arrows_reached_tab_goes_to_its_own_control', async () => {
+  draw(filesTable(['report', 'logo', 'notes']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await userEvent.tab();
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(await walked(2)).toEqual(['Actions for logo', 'Actions for notes']);
+});
+
+test('components_047_a_table_whose_rows_hold_no_control_is_one_stop', async () => {
+  draw(filesTable(['report', 'logo'], false));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+
+  expect(await walked(2)).toEqual([expect.stringMatching(/^row report/), 'After']);
+  expect(await walked(2, true)).toEqual([expect.stringMatching(/^row report/), 'Before']);
+});
+
+test('components_048_focus_comes_back_to_the_control_of_a_row_whose_menu_closes', async () => {
+  draw(filesTable(['report', 'logo']));
+  await userEvent.click(menuOf('logo'));
+  await screen.findByRole('menu');
+
+  await userEvent.keyboard('{Escape}');
+  await settled();
+
+  expect(document.activeElement).toBe(menuOf('logo'));
+});
+
+test('components_049_a_menu_opens_with_focus_on_its_first_row_by_a_pointer_as_by_a_key', async () => {
+  draw(actionsMenu('report'));
+  const first = () => screen.findByRole('menuitem', { name: 'Rename' });
+  await userEvent.click(menuOf('report'));
+  expect(document.activeElement).toBe(await first());
+  await userEvent.keyboard('{Escape}');
+  await settled();
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(document.activeElement).toBe(await first());
+});

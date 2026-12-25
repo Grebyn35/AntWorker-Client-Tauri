@@ -18,6 +18,7 @@ mod sign_in;
 #[cfg(any(target_os = "linux", windows))]
 mod theme;
 mod window_frame;
+mod workspace_files;
 
 pub use app::{
     App, Running, api_port, identifier, product_name, repository, updates_port, wait_for,
@@ -34,3 +35,4 @@ pub use sign_in::{PASSWORD, SignIn, challenge, held_failure, signed_in, too_many
 #[cfg(any(target_os = "linux", windows))]
 pub use theme::in_each_theme;
 pub use window_frame::{framed, members_shown, page, three_members, workspace};
+pub use workspace_files::{files_shown, four_files};

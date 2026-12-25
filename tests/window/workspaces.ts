@@ -1,10 +1,11 @@
 // The workspaces that the window tests name, as the copy of the contract documents an item of
 // `GET /v1/workspaces`: Acme, Side Project and acme labs, which `window_frame_reads.ts` gives too,
 // and Northwind, which the person joined last, and the answers of 200 to that operation, whole or a
-// page of it, and the read of a workspace's members, with its answers and one of them. This file imports no area's
+// page of it, the read of a workspace's members, with its answers and one of them, and the read of a
+// workspace's files, with its answers. This file imports no area's
 // code, so that support that names a workspace, such as `answers.ts`, reaches none through it.
 
-import type { Member, WorkspaceItem } from '../../src/contract';
+import type { File, Member, WorkspaceItem } from '../../src/contract';
 
 /** The operation that reads the person's workspaces. */
 export const LIST = 'GET /v1/workspaces';
@@ -14,6 +15,9 @@ export const LIST = 'GET /v1/workspaces';
  * hold, and for which the copy documents `request.not_found`.
  */
 export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
+
+/** The operation that reads the files of a workspace. */
+export const FILES = 'GET /v1/workspaces/{workspace_id}/files';
 
 /** The workspace Acme, which its owner joined, as the copy of the contract documents an item of `GET /v1/workspaces`. */
 export const ACME: WorkspaceItem = {
@@ -98,4 +102,14 @@ export function membersPage(nextCursor: string | null, ...items: Member[]): Page
 /** The answer of 200 to {@link MEMBERS} with `items`, on its last page. */
 export function membersRead(...items: Member[]): PageRead<Member> {
   return membersPage(null, ...items);
+}
+
+/** The answer of 200 to {@link FILES} with `items`, and `nextCursor`, its `next_cursor`. */
+export function filesPage(nextCursor: string | null, ...items: File[]): PageRead<File> {
+  return pageRead(nextCursor, items);
+}
+
+/** The answer of 200 to {@link FILES} with `items`, on its last page. */
+export function filesRead(...items: File[]): PageRead<File> {
+  return filesPage(null, ...items);
 }

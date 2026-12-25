@@ -63,7 +63,7 @@ What an operation takes and answers is in `src/contract/requests.ts`, with the t
 
 A screen holds what it read once, in its area, and reads it again where a frame says that it changed, and where `stream.opened` says that frames were lost, by its field `truncated`, with `useFrames` of `startup` (ARCH-13). `src/profile/account.tsx` does this for one thing, and `follow` in `src/workspaces/switcher.tsx` for a list. An operation that the contract's copy doesn't hold comes with a newer copy ([The copy of the contract](../operations/ci.md#the-copy-of-the-contract)). Each operation of the copy stands in one place: the Contract section of the spec whose behavior names it, the plan's row of its area until then, which gives it up to the Contract, or the list of what the client leaves unused, `contract/unused.json` (DOC-14).
 
-**A list** is read a page at a time by `useList` of `shell`, with its search, its filter, its foot and its note, which the area gives its operation and its words. It has a search field where its operation takes `search` (UI-13). `src/workspaces/switcher.tsx` draws a small one, and `src/members/page.tsx` one in a table. The rows of `members` come and go one by one, each with a motion, by `src/members/live.ts`: a list that reads itself again needs none of that.
+**A list** is read a page at a time by `useList` of `shell`, with its search, its filter, its foot and its note, which the area gives its operation and its words. It has a search field where its operation takes `search` (UI-13). `src/workspaces/switcher.tsx` draws a small one, and `src/workspace_files/page.tsx` one in a table, whose rows come and go one by one as frames say, by `src/workspace_files/live.ts`, each with the motion of `RowMoves` of `shell`: a list that reads itself again needs none of that. `src/members/live.ts` does the same for rows that change too.
 
 **A failure** has one surface for each kind (UI-05), and `shell` holds each: `toastFailure` for an action of which the person can fix nothing, `FailureLine` for the same in an open dialog, `FailureNote` for what couldn't be read, and `useWait` with `WaitLine` for a button that has to wait. What the person can fix is said beside the field, by the area. The general refusals are answered before the area learns of them, or as UI-06 says.
 
@@ -85,6 +85,7 @@ A window test draws the window's code on a stand-in for the shell, which answers
 | Pressing a control, and reading that it works, waits or is disabled | `controls.ts` |
 | Opening the account menu or the Account sidebar, and reading the title of the page that shows | `window_frame.tsx` |
 | Changing a list's search, and the cursor of its next page | `list.tsx` |
+| The page of the open workspace that an area gives, drawn on its own, and reading the rows of its table | `workspace_page.tsx` |
 | Reading that still bars show, that one part stands under or beside another, or that a state in the middle of a test passes the accessibility check | `page.ts` |
 | Time that passes | `clock.ts` |
 

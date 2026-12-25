@@ -124,12 +124,12 @@ export function toastNews(title: string, line: string): () => void {
 
 /**
  * Shows the toast of an action that is done, of which nothing is left to do (UI-05): `title`, which
- * names what was done, with `line` under it, which leaves by itself once {@link DONE_FOR} has
- * passed, counted as the region of the toasts counts it (COMPONENTS-033), or once it is closed
- * (SHELL-065).
+ * names what was done, with `line` under it, where one is given, which leaves by itself once
+ * {@link DONE_FOR} has passed, counted as the region of the toasts counts it (COMPONENTS-033), or
+ * once it is closed (SHELL-065).
  */
-export function toastDone(title: string, line: string): void {
-  toast.success(title, { description: line, timeout: DONE_FOR });
+export function toastDone(title: string, line?: string): void {
+  toast.success(title, { ...(line === undefined ? {} : { description: line }), timeout: DONE_FOR });
 }
 
 /**

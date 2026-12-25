@@ -53,7 +53,7 @@ An area is the unit that a spec covers ([spec README](spec/README.md)). The area
 | `workspaces` | Workspaces | `POST /v1/workspaces`<br>`DELETE /v1/workspaces/{workspace_id}`<br>`PATCH /v1/workspaces/{workspace_id}`<br>`GET /v1/workspaces/{workspace_id}/audit-entries`<br>`POST /v1/workspaces/{workspace_id}/leave`<br>`DELETE /v1/workspaces/{workspace_id}/picture`<br>`PUT /v1/workspaces/{workspace_id}/picture`<br>`POST /v1/workspaces/{workspace_id}/transfer` | |
 | `members` | Members | `DELETE /v1/workspaces/{workspace_id}/members/{user_id}`<br>`PATCH /v1/workspaces/{workspace_id}/members/{user_id}` | |
 | `invitations` | Invitations | `GET /v1/users/me/invitations`<br>`POST /v1/users/me/invitations/{invitation_id}/accept`<br>`POST /v1/users/me/invitations/{invitation_id}/decline`<br>`GET /v1/workspaces/{workspace_id}/invitations`<br>`POST /v1/workspaces/{workspace_id}/invitations`<br>`DELETE /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`GET /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`PATCH /v1/workspaces/{workspace_id}/invitations/{invitation_id}`<br>`POST /v1/workspaces/{workspace_id}/invitations/{invitation_id}/resend` | `invitation.cancelled`<br>`invitation.created`<br>`invitation.declined`<br>`invitation.received`<br>`invitation.revised`<br>`invitation.turned_down`<br>`invitation.updated`<br>`invitation.withdrawn` |
-| `workspace_files` | Workspace files | `GET /v1/public/workspace-files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files`<br>`POST /v1/workspaces/{workspace_id}/files`<br>`DELETE /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}/content` | `file.deleted`<br>`file.uploaded` |
+| `workspace_files` | Workspace files | `GET /v1/public/workspace-files/{file_id}`<br>`POST /v1/workspaces/{workspace_id}/files`<br>`GET /v1/workspaces/{workspace_id}/files/{file_id}/content` | |
 | `superadmin` | Superadmin | `GET /v1/superadmin/workspaces`<br>`POST /v1/superadmin/workspaces`<br>`DELETE /v1/superadmin/workspaces/{workspace_id}`<br>`POST /v1/superadmin/workspaces/{workspace_id}/transfer`<br>`GET /v1/users/me/superadmin` | `superadmin.added`<br>`superadmin.removed` |
 
 These areas hold no operation and no frame of the contract:
@@ -61,7 +61,7 @@ These areas hold no operation and no frame of the contract:
 | Area | Holds |
 |---|---|
 | `navigation` | The window's frame around every screen: the sidebar, what opens from it, and how the screens connect |
-| `components` | The components that the screens are built from (ADR-0003), and the functions that the components and the screens share, for dates and times, for words (UI-12, UI-03), and for the letters that stand for a name |
+| `components` | The components that the screens are built from (ADR-0003), and the functions that the components and the screens share, for dates and times, for how large a file is, for words (UI-12, UI-03), and for the letters that stand for a name |
 
 ## The systems
 

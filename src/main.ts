@@ -33,6 +33,7 @@ import {
   VerifyEmail,
 } from './sign_in';
 import { Start, useCapabilities, useSession, Waits } from './startup';
+import { useWorkspaceFilesPage } from './workspace_files';
 import {
   HeldWorkspace,
   holdKeptWorkspace,
@@ -87,7 +88,7 @@ function Drawn({
 }): ReactNode {
   const pages: Pages = {
     own: pagesOf(),
-    workspace: pagesOf(useMembersPage()),
+    workspace: pagesOf(useMembersPage(), useWorkspaceFilesPage()),
     everyWorkspace: pagesOf(),
     account: pagesOf(),
   };

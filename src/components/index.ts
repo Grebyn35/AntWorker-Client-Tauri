@@ -1,6 +1,6 @@
 // The `components` area: the components that the screens are built from, with the kit's tokens
 // in their stylesheet, and the functions that the components and the screens share: the one that
-// writes a date or a time, the one through which code reads its area's words, and the ones that give
+// writes a date or a time, the one that writes how large a file is, the one through which code reads its area's words, and the ones that give
 // the first letter of a name and a person's initials.
 //
 // This is the area's index file (ARCH-10).
@@ -11,7 +11,6 @@ import {
   Checkbox as HeroUiCheckbox,
   DateField as HeroUiDateField,
   Description as HeroUiDescription,
-  Dropdown as HeroUiDropdown,
   Header as HeroUiHeader,
   Input as HeroUiInput,
   InputGroup as HeroUiInputGroup,
@@ -20,7 +19,6 @@ import {
   Popover as HeroUiPopover,
   Radio as HeroUiRadio,
   Skeleton as HeroUiSkeleton,
-  Table as HeroUiTable,
   toast as HeroUiToast,
   Tooltip as HeroUiTooltip,
 } from '@heroui/react';
@@ -54,11 +52,6 @@ export const DateField = HeroUiDateField;
  * properties.
  */
 export const Description = HeroUiDescription;
-/**
- * A menu that its control opens, whose rows each run an action (COMPONENTS-013, COMPONENTS-015):
- * HeroUI's `Dropdown` and its parts, with HeroUI's properties.
- */
-export const Dropdown = HeroUiDropdown;
 /**
  * The title of a section of a menu or of a list of choices: HeroUI's `Header`, with HeroUI's
  * properties.
@@ -94,11 +87,6 @@ export const Radio = HeroUiRadio;
  */
 export const Skeleton = HeroUiSkeleton;
 /**
- * A table of rows under the headers of its columns: HeroUI's `Table` and its parts, with HeroUI's
- * properties.
- */
-export const Table = HeroUiTable;
-/**
  * The words that show beside a control under the pointer or with keyboard focus (COMPONENTS-017):
  * HeroUI's `Tooltip` and its parts, with HeroUI's properties.
  */
@@ -118,13 +106,15 @@ export { Kbd, type KbdProps } from './kbd';
 export { language, words } from './language';
 export { Link } from './link';
 export { WindowLocale } from './locale';
-export { AlertDialog, Modal, Toast } from './overlays';
+export { AlertDialog, Dropdown, Modal, Toast } from './overlays';
 export { QrCode } from './qr-code';
 export { SearchField } from './search-field';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
 export { Sidebar } from './sidebar';
 export { firstLetterOf, initialsOf } from './sidebar-parts';
+export { formatSize } from './sizes';
 export { Spinner, type SpinnerProps } from './spinner';
 export { StatusPill } from './status-pill';
 export { Switch, type SwitchProps } from './switch';
+export { Table } from './table';
 export { Tabs } from './tabs';

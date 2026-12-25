@@ -61,12 +61,14 @@
 
   /* The row of a list or of a menu that the pointer or the keys are on. The sidebar's row of the
      page that is open is in `sidebar.css`. */
-  :is(.list-box-item, .menu-item):is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) {
+  .list-box-item:is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible),
+  .menu-item:is(:hover, [data-hovered="true"], [data-focus-visible="true"]) {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
-  :is(.list-box-item, .menu-item):is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) * {
+  .list-box-item:is(:hover, [data-hovered="true"], [data-focused="true"], :focus-visible) *,
+  .menu-item:is(:hover, [data-hovered="true"], [data-focus-visible="true"]) * {
     color: HighlightText;
   }
   :is(.list-box-item, .menu-item):is(:focus-visible, [data-focus-visible="true"]) {

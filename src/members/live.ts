@@ -3,7 +3,7 @@
 // MEMBERS-017, ADR-0061).
 
 import type { Frame, Member, Role } from '../contract';
-import { type List, type ListPage, type SendFailure, send } from '../shell';
+import { type List, type ListPage, type Moving, RowMoves, type SendFailure, send } from '../shell';
 
 /** The operation that reads the members of a workspace. */
 export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
@@ -11,20 +11,11 @@ export const MEMBERS = 'GET /v1/workspaces/{workspace_id}/members';
 /** How many members a page of the list holds: the contract's default for `limit`. */
 const PAGE = 50;
 
-/**
- * How many milliseconds a row that goes stays, while it fades and its gap closes, before it goes,
- * and how long a row that came is drawn as one that comes, as the kit's README of the table says.
- */
-const MOVING = 400;
-
 /** What the list's pages are asked for: the search, and the role that the filter chose, or `null` for every one. */
 export interface Asks {
   readonly search: string;
   readonly role: Role | null;
 }
-
-/** How a row moves: it came while the person watched, or it goes (`Motion-02-Moments.dc.html`). */
-export type Move = 'in' | 'out';
 
 /** What the list does for the frames. */
 type Handle = Pick<List<Member, Asks>, 'change' | 'follow' | 'now'>;
@@ -68,11 +59,6 @@ interface PageRead {
 /** The ID `id` in the form in which two texts of one universally unique identifier (UUID) are the same. */
 export function idOf(id: string): string {
   return id.toLowerCase();
-}
-
-/** Whether the system's setting that reduces motion is on, while which a row goes at once (UI-09). */
-function reducesMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** The place in `rows` of the row of the member `id`, or -1 where they show none. */
@@ -127,18 +113,17 @@ export class Live {
   private underWay = 0;
   /** The pages that the rows are of, in their order. */
   private pages: readonly PageRead[] = [];
-  /** How each row that moves does, by the member's ID, and the wait after which it moves no more. */
-  private readonly moves = new Map<
-    string,
-    { readonly move: Move; readonly wait: ReturnType<typeof setTimeout> }
-  >();
+  /** The rows that come and go, by the member's ID. */
+  private readonly moves: RowMoves;
   /** The list, while the page is drawn. */
   private list: Handle | null = null;
 
   constructor(
     private readonly workspace: string,
-    private readonly draw: (moves: ReadonlyMap<string, Move>) => void,
-  ) {}
+    draw: (moving: Moving) => void,
+  ) {
+    this.moves = new RowMoves(draw);
+  }
 
   /**
    * Changes `list` as the frames ask, until the function that this gives is called, as the page
@@ -148,9 +133,7 @@ export class Live {
     this.list = list;
     return () => {
       this.list = null;
-      for (const { wait } of this.moves.values()) {
-        clearTimeout(wait);
-      }
+      this.moves.end();
     };
   }
 
@@ -253,7 +236,7 @@ export class Live {
       this.held.set(id, { ...held, page: at });
       const member = latest(held, { member: item, at })?.member;
       if (member !== undefined && fits(asks, member)) {
-        this.stays(id);
+        this.moves.stays(id);
         // A member of whom a newer read says that they joined at another time stands where that has them.
         const asAnswered = placeOf(all, id) === -1 && member.joined_at === item.joined_at;
         all = asAnswered ? [...all, member] : withMember(all, member);
@@ -262,7 +245,7 @@ export class Live {
     for (const [id, held] of this.held) {
       const answered = latest(held, null);
       if (answered !== null && this.enters(answered, held, asks)) {
-        this.stays(id);
+        this.moves.stays(id);
         all = withMember(all, answered.member);
       }
     }
@@ -388,56 +371,17 @@ export class Live {
     if (row === undefined) {
       const answered = said.read === undefined ? null : latest(held, null);
       if (answered !== null && this.enters(answered, held, asks)) {
-        this.move(id, 'in', () => undefined);
+        this.moves.comes(id);
         list.change(({ rows }) => withMember(rows, answered.member));
       }
       return;
     }
     const member = latest(held, { member: row, at: held.page })?.member;
     if (member !== undefined && fits(asks, member)) {
-      this.stays(id);
+      this.moves.stays(id);
       list.change(({ rows }) => withMember(rows, member));
       return;
     }
-    const goes = (): void => list.change(({ rows }) => rows.filter((each) => idOf(each.user_id) !== id));
-    if (reducesMotion()) {
-      goes();
-    } else if (this.moves.get(id)?.move !== 'out') {
-      this.move(id, 'out', goes);
-    }
-  }
-
-  /** Has the row of the member `id` move as `move` says for {@link MOVING}, and calls `then` once it has. */
-  private move(id: string, move: Move, then: () => void): void {
-    this.still(id);
-    const wait = setTimeout(() => {
-      this.moves.delete(id);
-      this.drawMoves();
-      then();
-    }, MOVING);
-    this.moves.set(id, { move, wait });
-    this.drawMoves();
-  }
-
-  /** Ends the move of the row of the member `id`, where it moves. */
-  private still(id: string): void {
-    const moving = this.moves.get(id);
-    if (moving !== undefined) {
-      clearTimeout(moving.wait);
-      this.moves.delete(id);
-      this.drawMoves();
-    }
-  }
-
-  /** Ends the move of the row of the member `id` where it goes, since they are to stay: one that comes moves on. */
-  private stays(id: string): void {
-    if (this.moves.get(id)?.move === 'out') {
-      this.still(id);
-    }
-  }
-
-  /** Draws how each row that moves does. */
-  private drawMoves(): void {
-    this.draw(new Map([...this.moves].map(([id, { move }]) => [id, move])));
+    this.moves.goes(id, () => list.change(({ rows }) => rows.filter((each) => idOf(each.user_id) !== id)));
   }
 }

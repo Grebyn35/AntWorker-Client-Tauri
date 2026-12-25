@@ -2,10 +2,10 @@
 // MEMBERS-004, `App-01-Members.dc.html`, `App-02-Members-states.dc.html`).
 
 import { type ReactNode, useState } from 'react';
-import { Avatar, Chip, formatDate, initialsOf, Skeleton, Table } from '../components';
+import { Chip, formatDate, Skeleton, Table } from '../components';
 import type { Member, Role } from '../contract';
-import { usePicture } from '../shell';
-import { idOf, type Move } from './live';
+import { CellBar, type Moving, PersonPicture, rowMotion } from '../shell';
+import { idOf } from './live';
 import { say } from './words';
 
 /** The words of each role. */
@@ -29,17 +29,6 @@ const HEADER =
 
 /** A cell of a row, whose words wrap where the page is narrow, and never leave it. */
 const CELL = 'flex h-auto min-h-[35px] min-w-0 items-center [overflow-wrap:anywhere]';
-
-/** The member's picture once the window holds it (SHELL-088), and their initials until then and where they have none. */
-function Picture({ name, avatar_url }: { readonly name: string; readonly avatar_url: string | undefined }) {
-  const shown = usePicture(avatar_url);
-  return (
-    <Avatar size="sm" variant="soft" aria-hidden={true}>
-      {shown === undefined ? null : <Avatar.Image src={shown} alt="" />}
-      <Avatar.Fallback>{initialsOf(name)}</Avatar.Fallback>
-    </Avatar>
-  );
-}
 
 /** The table named `label`, with the header of its columns, over `rows` and `foot`, where there is one. */
 function MembersTable({
@@ -71,14 +60,6 @@ function MembersTable({
   );
 }
 
-/** The motion class of each way in which a row moves, as the kit's README of the table says (UI-09). */
-const MOVES: Readonly<Record<Move, string>> = { in: 'motion-row-in', out: 'motion-row-out' };
-
-/** The classes of a row that moves as `move` says, or that doesn't where it is `undefined`. */
-function rowOf(move: Move | undefined): string {
-  return move === undefined ? ROW : `${ROW} ${MOVES[move]}`;
-}
-
 /** `value`, a text of a row, which fades in where it takes the place of another (`Motion-02-Moments.dc.html`). */
 function Changing({ value }: { readonly value: string }) {
   const [shown, setShown] = useState({ value, changed: false });
@@ -100,7 +81,7 @@ function Changing({ value }: { readonly value: string }) {
 interface RowsProps {
   readonly members: readonly Member[];
   readonly you: string;
-  readonly moves: ReadonlyMap<string, Move>;
+  readonly moving: Moving;
   readonly added: Member | null;
   readonly addedRow: (row: HTMLElement | null) => void;
   readonly foot?: ReactNode;
@@ -110,7 +91,7 @@ interface RowsProps {
  * The table of `members`, in their order: each one's picture or initials, name, address, role and
  * the day they joined, with `You` beside the name of the person whose ID is `you` (MEMBERS-002).
  */
-export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) {
+export function Rows({ members, you, moving, added, addedRow, foot }: RowsProps) {
   return (
     <MembersTable
       label={say.members}
@@ -121,11 +102,11 @@ export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) 
           ref={user_id === added?.user_id ? addedRow : undefined}
           id={user_id}
           textValue={name}
-          className={rowOf(moves.get(idOf(user_id)))}
+          className={`${ROW} ${rowMotion(moving.get(idOf(user_id)))}`}
         >
           <Table.Cell className={CELL}>
             <span className="flex min-w-0 items-center gap-2.5">
-              <Picture name={name} avatar_url={avatar_url} />
+              <PersonPicture name={name} avatar_url={avatar_url} />
               <span className="flex min-w-0 flex-wrap items-center gap-x-2.5">
                 <span className="min-w-0 text-ink">
                   <Changing value={name} />
@@ -151,11 +132,6 @@ export function Rows({ members, you, moves, added, addedRow, foot }: RowsProps) 
   );
 }
 
-/** A still bar of the width `width`, in the shape of a line of a cell. */
-function Bar({ width }: { readonly width: string }) {
-  return <Skeleton animationType="none" className={`h-2.5 max-w-full rounded-pill ${width}`} />;
-}
-
 /**
  * The bars of the table's place (SHELL-092): three rows, in the shape of members', of which a screen
  * reader hears `Loading` (MEMBERS-004).
@@ -170,17 +146,17 @@ export function Bars() {
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="sr-only">{say.loading}</span>
               <Skeleton animationType="none" className="size-6 shrink-0 rounded-pill" />
-              <Bar width="w-[120px]" />
+              <CellBar width="w-[120px]" />
             </span>
           </Table.Cell>
           <Table.Cell className={CELL}>
-            <Bar width="w-[160px]" />
+            <CellBar width="w-[160px]" />
           </Table.Cell>
           <Table.Cell className={CELL}>
-            <Bar width="w-14" />
+            <CellBar width="w-14" />
           </Table.Cell>
           <Table.Cell className={CELL}>
-            <Bar width="w-[72px]" />
+            <CellBar width="w-[72px]" />
           </Table.Cell>
         </Table.Row>
       ))}

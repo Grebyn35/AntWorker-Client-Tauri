@@ -1,8 +1,9 @@
 // The parts that every list draws alike, of what `useList` holds: its foot, with `Load more`, the
-// line `Searching`, and what stands in its place where nothing was found
+// line `Searching`, the card and the bars of its place, and what stands there where nothing was found
 // (`App-02-Members-states.dc.html`, UI-08, ADR-0060).
 
-import { Button, EmptyState, type IconName, Icons, Spinner } from '../components';
+import type { ReactNode } from 'react';
+import { Button, EmptyState, type IconName, Icons, Skeleton, Spinner } from '../components';
 import { type LostFocus, useLosesFocus } from './focus';
 import type { List, ListAsks, ListMore } from './list';
 import { WaitLine } from './wait';
@@ -74,6 +75,16 @@ export function ListSearching({ searching }: { readonly searching: boolean }) {
       ) : null}
     </span>
   );
+}
+
+/** The card that stands in the place of a list's table, around `children`, such as the note of its failure. */
+export function ListCard({ children }: { readonly children: ReactNode }) {
+  return <div className="flex justify-center rounded-card bg-surface py-4 shadow-card">{children}</div>;
+}
+
+/** A still bar of the width `width`, a class, in the shape of a line of a cell, in a row that loads. */
+export function CellBar({ width }: { readonly width: string }) {
+  return <Skeleton animationType="none" className={`h-2.5 max-w-full rounded-pill ${width}`} />;
 }
 
 /** What a list says in its place where nothing was found, with the button that goes back. */

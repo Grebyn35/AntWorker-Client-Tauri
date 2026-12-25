@@ -49,4 +49,5 @@ Each spec is linked from here in the change that writes it (DOC-08).
 - [shell](shell.md)
 - [sign_in](sign_in.md)
 - [startup](startup.md)
+- [workspace_files](workspace_files.md)
 - [workspaces](workspaces.md)
