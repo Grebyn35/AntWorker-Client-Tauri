@@ -65,9 +65,10 @@ pub fn members_shown(app: App) -> SignIn {
     let window = framed(app, &[workspace("Acme")], three_members);
     // By its entry: a product's own page may be the one that opens (NAVIGATION-004).
     window.driver.click("[aria-label='This workspace'] button");
-    window
-        .driver
-        .wait_until("document.querySelectorAll('[role=row]').length === 4");
+    // The table of the still bars, `Members, loading`, has as many rows.
+    window.driver.wait_until(
+        "document.querySelectorAll(\"[aria-label='Members'] [role=row]\").length === 4",
+    );
     window
 }
 

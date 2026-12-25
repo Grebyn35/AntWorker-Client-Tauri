@@ -43,7 +43,7 @@ UI-11 holds the window to every success criterion of the bar. The rows say what 
 | 3.1 Readable | UI-03, ADR-0024 and ADR-0029: the window's words, in English, kept apart from its code, and those that React Aria writes itself, in the window's language where React Aria carries it |
 | 3.2 Predictable | UI-02 and UI-05: one component and one surface for each kind of thing. The window's frame, which the `navigation` area holds |
 | 3.3 Input assistance | UI-05: what the API refused is said beside its field. UI-07: a confirmation. `Desk-02-Keyboard.dc.html`: a code is pasted into its six boxes at once |
-| 4.1 Compatible | UI-10: what appears by itself is announced, as an alert or as a status. UI-11: the automated check of each state that a window test draws |
+| 4.1 Compatible | UI-10: what appears by itself is announced, as an alert or as a status. UI-11: the automated check of the page as each window test ends |
 | The system's settings for accessibility, clause 11.7 of EN 301 549 | The theme, from `Desk-01-Window.dc.html`, the region (UI-12) and reduce motion (UI-09). The size of text that the system sets: the webview's, which zooms the whole page with Windows' Text size and with GNOME's Large Text, as runs on those systems showed, and, where the webview follows no such setting, the window's zoom, which [On the device](plan.md#on-the-device) gives The window. The contrast that the system sets: the [components' spec](spec/components.md#design), The system's contrast theme for Windows' contrast themes, which WebView2 draws the page in, and The values of more contrast for macOS's Increase contrast and GNOME's High Contrast, which the page reads as `prefers-contrast: more` alone |
 
 ## The contract

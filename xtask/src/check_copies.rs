@@ -27,12 +27,11 @@ const BLOCKS: [&str; 16] = [
     "struct", "switch", "try", "unsafe", "while",
 ];
 
-/// The names that carry a statement of [`BLOCKS`] on after a `}`.
-const CARRY_ON: [&str; 3] = ["catch", "else", "finally"];
-
-/// A statement of a block: the line that it starts on, and its text, as [`text_of`] gives it.
+/// A statement of a block: the lines that it starts and ends on, and its text, as [`text_of`] gives
+/// it.
 struct Statement {
     line: usize,
+    end: usize,
     text: String,
 }
 
@@ -94,23 +93,12 @@ pub fn check(root: &Path) -> Vec<Failure> {
                     ));
                 }
                 if copied {
-                    failed.push(line..=last_line(statements, run));
+                    failed.push(line..=run[STATEMENTS - 1].end);
                 }
             }
         }
     }
     failures
-}
-
-/// The line before the statement that follows `run` in `statements`, or the line that the last of
-/// `run` starts on where none follows.
-fn last_line(statements: &[Statement], run: &[Statement]) -> usize {
-    let last = run.last().map_or(0, |one| one.line);
-    statements
-        .iter()
-        .map(|one| one.line)
-        .find(|line| *line > last)
-        .map_or(last, |next| next - 1)
 }
 
 /// The kind of the file at `path` where the check reads it: a `*.rs` file under one of
@@ -204,9 +192,10 @@ fn closes(tokens: &[Token]) -> Vec<usize> {
 }
 
 /// The statements of the block whose `{` is the token at `open`, in order. One ends with the `;`
-/// that stands in no pair inside the block, or with the `}` of a block of its own, where it starts
-/// with a name of [`BLOCKS`], and where neither one of [`CARRY_ON`] nor a `.`, a `;` or a `?`
-/// follows. What stands after the last of these is a statement too.
+/// that stands in no pair inside the block, or, where it starts with a name of [`BLOCKS`], with a
+/// `}` that ends its line as the formatters break it, and that no `.` follows: a pattern or a type
+/// between braces, an `else` or a `;` has more of the statement on the line of its `}`. What stands
+/// after the last of these is a statement too.
 fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String]) -> Vec<Statement> {
     let end = closes[open];
     let mut found = Vec::new();
@@ -216,7 +205,8 @@ fn statements(tokens: &[Token], closes: &[usize], open: usize, lines: &[String])
         if start <= last {
             found.push(Statement {
                 line: tokens[start].line,
-                text: text_of(lines, tokens[start].line, tokens[last].line),
+                end: tokens[last].line,
+                text: text_of(lines, &tokens[start..=last]),
             });
         }
     };
@@ -243,18 +233,20 @@ fn starts_a_block(token: &Token) -> bool {
     BLOCKS.iter().any(|name| token.is_ident(name))
 }
 
-/// Whether the statement goes on after its `}` at `close`.
+/// Whether the statement goes on after its `}` at `close`: on the same line, or with a `.` on the
+/// next one.
 fn goes_on(tokens: &[Token], close: usize) -> bool {
-    tokens.get(close + 1).is_some_and(|next| {
-        CARRY_ON.iter().any(|name| next.is_ident(name))
-            || matches!(next.kind, Kind::Punct('.' | ';' | '?'))
-    })
+    tokens
+        .get(close + 1)
+        .is_some_and(|next| next.line == tokens[close].line || next.is_punct('.'))
 }
 
-/// The text of the lines `from` to `to` of `lines`, without white space, and without a comma that
-/// a `)`, a `]` or a `}` follows: how the formatters break a statement over its lines depends on
-/// how deep it stands.
-fn text_of(lines: &[String], from: usize, to: usize) -> String {
+/// The text of the lines of `lines` that the statement of `tokens` stands on, without white space,
+/// and without a comma that a `)`, a `]` or a `}` follows: how the formatters break a statement over
+/// its lines depends on how deep it stands. The content of each of its strings stands after it, with
+/// its white space.
+fn text_of(lines: &[String], tokens: &[Token]) -> String {
+    let (from, to) = (tokens[0].line, tokens[tokens.len() - 1].line);
     let mut text = String::new();
     for c in lines[from - 1..to].iter().flat_map(|line| line.chars()) {
         if c.is_whitespace() {
@@ -264,6 +256,12 @@ fn text_of(lines: &[String], from: usize, to: usize) -> String {
             text.pop();
         }
         text.push(c);
+    }
+    for token in tokens {
+        if let Kind::Str(content) = &token.kind {
+            text.push('\n');
+            text.push_str(content);
+        }
     }
     text
 }

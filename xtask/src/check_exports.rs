@@ -152,15 +152,15 @@ fn module(path: &str, tokens: &[Token], failures: &mut Vec<Failure>) -> Module {
             continue;
         }
         let mut next = at + 1;
+        if exports && declares_another(&tokens[next..]) {
+            failures.push(Failure::at(
+                path,
+                token.line,
+                "an `export` that declares again after a comma, which the check doesn't read: each has a declaration of its own (CODE-13)",
+            ));
+        }
         if let Some(name) = exports.then(|| declared(&tokens[next..])).flatten() {
             module.exports.push((name, token.line));
-            if declares_another(&tokens[next..]) {
-                failures.push(Failure::at(
-                    path,
-                    token.line,
-                    "an `export` of more than one name, of which the check reads the first: each has a declaration of its own (CODE-13)",
-                ));
-            }
             continue;
         }
         while matches!(
@@ -228,20 +228,24 @@ fn declared(tokens: &[Token]) -> Option<String> {
 }
 
 /// Whether the declaration at the start of `tokens`, a `const` or a `let`, declares a name after its
-/// first: whether a `,` outside each pair of brackets and before the declaration's `;` has a name
-/// after it, and then a `=`, a `:` or the `;`, as the last name of a `let` with no value has.
+/// first: whether a `,` before the declaration's `;` has a name after it, and then a `=`, a `:` or
+/// the `;`, as the last name of a `let` with no value has. What stands between brackets is passed
+/// over, and so are the type parameters of a function, from a `<` right after a `=` to its `>`.
 fn declares_another(tokens: &[Token]) -> bool {
     if !(tokens[0].is_ident("const") || tokens[0].is_ident("let")) {
         return false;
     }
-    let mut depth = 0_usize;
+    let (mut depth, mut parameters) = (0_usize, 0_usize);
+    let mut after_equals = false;
     for three in tokens.windows(3) {
         match three[0].kind {
             Kind::Punct('(' | '[' | '{') => depth += 1,
             Kind::Punct(')' | ']' | '}') => depth = depth.saturating_sub(1),
+            Kind::Punct('<') if after_equals || parameters > 0 => parameters += 1,
+            Kind::Punct('>') if !after_equals => parameters = parameters.saturating_sub(1),
             Kind::Punct(';') if depth == 0 => return false,
             Kind::Punct(',')
-                if depth == 0
+                if depth + parameters == 0
                     && matches!(three[1].kind, Kind::Ident(_))
                     && matches!(three[2].kind, Kind::Punct('=' | ':' | ';')) =>
             {
@@ -249,6 +253,7 @@ fn declares_another(tokens: &[Token]) -> bool {
             }
             _ => {}
         }
+        after_equals = three[0].is_punct('=');
     }
     false
 }

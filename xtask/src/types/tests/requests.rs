@@ -142,6 +142,13 @@ fn sec_02_an_answer_that_names_a_token_under_a_name_that_the_shell_isnt_told_of_
         assert_unread(&[(held, &with_it, &expected)]);
     }
 
+    // What a frame carries is the window's as well.
+    assert_unread(&[(
+        r##""user_id": { "$ref": "#/components/schemas/MemberId" } }, "required": ["user_id"]"##,
+        r##""user_id": { "$ref": "#/components/schemas/MemberId" }, "stream_token": { "type": "string" } }, "required": ["user_id"]"##,
+        "/components/schemas/Joined holds `stream_token`, named as a token, which the window would get: the shell alone holds the fields of `SECRETS` in `xtask/src/types/held.rs` (SEC-02)",
+    )]);
+
     // The time of a token's end is none.
     let with_its_end = forms().replacen(
         held,

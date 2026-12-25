@@ -30,7 +30,7 @@ Don't check what a check that `CLAUDE.md` lists under Commands already enforces.
 
 A finding cites a statement, as the standards README allows, quotes it, and points at the `path:line` of the code or text that breaks it. Its category, severity and tag follow "Findings" in the standards README.
 
-A finding that cites TEST-01 names a change of the code, a mutant, that breaks the part and that no test fails on, whichever behavior the test is named for, and whether it is a window test, a shell test or an app test (ADR-0069). Try it, in the way that the caller gives you.
+Try the mutant that a finding of TEST-01 names, as "Findings" asks, in the way that the caller gives you, and read the app tests for one that fails on it.
 
 Anything that cites no ID or section isn't a finding. If it matters, list it under Proposals, in one line; it is decided as "Changing a rule" in the standards README says. A preference, a possible future problem, or something no document says is never a finding.
 

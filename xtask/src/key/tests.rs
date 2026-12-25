@@ -246,6 +246,16 @@ fn said(hub: &Stand, file: &Path) -> (bool, Vec<String>) {
     said_typing(hub, &Person::typing(&[RIGHT]), file)
 }
 
+/// What a task said, on `lines`, where the person's terminal couldn't be read: fails unless it set
+/// nothing on `hub`, and says why, and which task sets the two secrets.
+fn said_without_a_terminal(hub: &Stand, lines: &[String]) -> String {
+    assert!(hub.asked.borrow().is_empty());
+    let all = lines.join("\n");
+    assert!(all.contains("Nothing is set: no terminal."), "{all}");
+    assert!(all.contains("`just update-secrets` sets the two"), "{all}");
+    all
+}
+
 /// A repository whose settings hold `public` as the public half.
 fn repository(public: &str) -> Tree {
     let root = Tree::empty();
@@ -482,13 +492,4 @@ fn code_14_settings_that_are_no_json_fail_just_update_secrets_before_it_sets_any
         "{failed}"
     );
     assert!(hub.asked.borrow().is_empty());
-}
-
-#[test]
-fn ops_05_secrets_that_are_not_both_set_fail_the_task() {
-    let (root, home, _file) = made(PUBLIC, None);
-
-    assert!(again(&Stand::new(false, None), root.root(), &[], home.root()).is_err());
-    let hub = Stand::new(true, Some(PASSWORD_SECRET));
-    assert!(again(&hub, root.root(), &[], home.root()).is_err());
 }

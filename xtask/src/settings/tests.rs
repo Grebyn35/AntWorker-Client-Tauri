@@ -415,7 +415,10 @@ fn sec_03_a_page_that_the_window_would_load_from_a_host_fails() {
     assert_eq!(
         failures_with(|settings| {
             settings["build"] = json!({ "frontendDist": "https://x.example" });
-            settings["app"]["windows"] = of_a_window("http://y.example/");
+            settings["app"]["windows"] = json!([
+                { "label": "main", "url": "index.html" },
+                { "label": "more", "url": "http://y.example/" },
+            ]);
         }),
         [
             Failure::file(

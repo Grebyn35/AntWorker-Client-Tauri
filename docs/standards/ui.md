@@ -117,7 +117,7 @@ What appears by itself is announced. A line that says that something failed is a
 
 ### UI-11 The window meets the accessibility bar
 The accessibility bar is Levels A and AA of version 2.2 of the Web Content Accessibility Guidelines (WCAG), as clause 11 of the European standard EN 301 549, version 4.1.1, applies them to software that is no web page, but for success criterion 1.4.10, Reflow, which the bar leaves out (ADR-0016). A screen breaks no success criterion of the bar. What the page holds as a window test ends passes the automated accessibility check, which the support of the window tests runs then, and so does a state that a test passes through where the test asks for the check there. A rule of that check is turned off only on a line that says why. The repository claims no conformance to the bar: no person has tested the client with a screen reader.
-- Why: an automated check finds only a part of what the criteria ask, so the bar is built to, checked where a test can, and claimed nowhere (ADR-0016).
+- Why: an automated check finds only a part of what the criteria ask, so the bar is built to, checked where a test can, and claimed nowhere (ADR-0016, ADR-0069).
 - Check: `test`, for the automated check, and `review`.
 
 ### UI-12 Dates and times follow the device's region

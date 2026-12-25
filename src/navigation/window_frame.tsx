@@ -92,8 +92,8 @@ function Section({ fades, ...props }: ComponentProps<typeof Sidebar.Section> & {
 
 /**
  * The column that shows the page `children`, which scrolls as one. Each page is given a column of its
- * own, by the page's key and the open workspace's, so that it opens at its top (NAVIGATION-004,
- * NAVIGATION-018).
+ * own, by the page's key, and for a page of the workspace's sidebar by the open workspace's key too,
+ * so that it opens at its top (NAVIGATION-004, NAVIGATION-018).
  */
 function Column({ children }: { readonly children: ReactNode }) {
   return (

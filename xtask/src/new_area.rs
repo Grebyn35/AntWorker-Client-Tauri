@@ -1,12 +1,17 @@
 //! `new-area`, which starts an area (OPS-09): its directory in the window with a page, its spec, its
 //! row in the plan, and its page in the window's composition file.
 
+mod files;
+
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 use crate::builds::read;
+use crate::failure::Failure;
 use crate::repo::{is_area_name, plan, specs};
+use crate::{check_docs, check_tests};
+use files::{ACCOUNT_OPENS, INDEX, PAGE, SPEC, TEST, WORDS};
 
 /// The window's composition file, from the root.
 const COMPOSITION: &str = "src/main.ts";
@@ -70,8 +75,8 @@ pub struct NewArea {
 
 /// Reads the arguments of the task: the area's name, which is lowercase letters of ASCII, with one
 /// `_` between two words ([`is_area_name`]), the title of its page, which is 1 to 40 letters, digits
-/// and spaces of ASCII, the first a capital and the last no space, and the name of the page's place,
-/// one of [`PLACES`], whose first it is where no place is given.
+/// and spaces of ASCII, the first a capital, the last no space and none beside another space, and the
+/// name of the page's place, one of [`PLACES`], whose first it is where no place is given.
 ///
 /// # Errors
 ///
@@ -103,9 +108,10 @@ pub fn new_area(arguments: &[String]) -> Result<NewArea, String> {
         || !title.starts_with(|first: char| first.is_ascii_uppercase())
         || !title.chars().all(of_a_title)
         || title.ends_with(' ')
+        || title.contains("  ")
     {
         return Err(format!(
-            "`{title}` is no title that the task takes: 1 to 40 letters, digits and spaces of ASCII, the first a capital and the last no space."
+            "`{title}` is no title that the task takes: 1 to 40 letters, digits and spaces of ASCII, the first a capital, the last no space and none beside another space."
         ));
     }
     Ok(NewArea {
@@ -299,9 +305,12 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<(), String> {
 /// # Errors
 ///
 /// Fails, and changes no file, where [`new_area`] does, where the area's directory in the window or
-/// in the shell, its spec, or a file of the window of its name, such as `src/main.ts`, is there, and where the plan, the spec README or [`COMPOSITION`] can't
-/// be read, or [`COMPOSITION`] or the plan is in a form that [`composed`] or [`planned`] can't write into. Fails,
-/// too, where a file can't be written.
+/// in the shell, its spec, or a file of the window of its name, such as `src/main.ts`, is there, where
+/// the plan, the spec README or [`COMPOSITION`] can't be read, and where [`COMPOSITION`] or the plan
+/// is in a form that [`composed`] or [`planned`] can't write into. Fails, and puts back what it
+/// changed, where a file can't be written, and where the checks of the documents and of the tests'
+/// names then fail as they didn't before, as with an area whose IDs would be those of a file of
+/// rules, or a title with an acronym that the glossary doesn't list.
 fn started(root: &Path, arguments: &[String]) -> Result<NewArea, String> {
     let area = new_area(arguments)?;
     // A file beside the directory, such as src/main.ts, is what `./main` leads to.
@@ -336,11 +345,45 @@ fn started(root: &Path, arguments: &[String]) -> Result<NewArea, String> {
     changed.push((specs::README.to_owned(), linked(&readme, &area)));
     let composition = read(&root.join(COMPOSITION))?;
     changed.push((COMPOSITION.to_owned(), composed(&composition, &area)?));
+    let before = refused(root);
+    let held: Vec<(&str, Option<String>)> = changed
+        .iter()
+        .map(|(path, _)| (path.as_str(), fs::read_to_string(root.join(path)).ok()))
+        .collect();
+    let failed = write(root, &area, &changed).err().or_else(|| {
+        refused(root)
+            .into_iter()
+            .find(|new| !before.iter().any(|old| (&old.path, &old.message) == (&new.path, &new.message)))
+            .map(|new| format!("{new}\nThe checks fail so with an area of this name and this title: nothing is changed."))
+    });
+    let Some(failed) = failed else {
+        return Ok(area);
+    };
+    for (path, text) in held {
+        match text {
+            Some(text) => fs::write(root.join(path), text),
+            None => fs::remove_file(root.join(path)),
+        }
+        .map_err(|error| format!("{failed}\n{path} is not put back: {error}"))?;
+    }
+    fs::remove_dir(root.join(area.filled("src/{area}")))
+        .map_err(|error| format!("{failed}\nsrc/{} is not removed: {error}", area.name))?;
+    Err(failed)
+}
+
+/// Writes each of `changed`, a path from `root` with its text, and makes the directory of `area` in
+/// the window first.
+fn write(root: &Path, area: &NewArea, changed: &[(String, String)]) -> Result<(), String> {
     fs::create_dir_all(root.join(area.filled("src/{area}"))).map_err(|error| error.to_string())?;
     for (path, text) in changed {
-        fs::write(root.join(&path), text).map_err(|error| format!("{path}: {error}"))?;
+        fs::write(root.join(path), text).map_err(|error| format!("{path}: {error}"))?;
     }
-    Ok(area)
+    Ok(())
+}
+
+/// What the checks of the documents and of the tests' names fail on at `root`.
+fn refused(root: &Path) -> Vec<Failure> {
+    [check_docs::check(root), check_tests::check(root)].concat()
 }
 
 /// Has the window's formatter, Biome of the window's packages, put [`COMPOSITION`] and `area`'s
@@ -369,102 +412,6 @@ fn formatted(root: &Path, area: &NewArea) -> Result<(), String> {
         Err(format!("the formatter failed on the new files: {status}"))
     }
 }
-
-/// The area's index file.
-const INDEX: &str = "// The `{area}` area's part of the window: the page {title}, {a page},
-// which the window's composition file gives the window's frame.
-//
-// This is the area's index file (ARCH-10).
-
-export { use{Area}Page } from './page';
-";
-
-/// The area's words.
-const WORDS: &str = "// The `{area}` area's words (UI-03).
-
-import { words } from '../components';
-
-/** The area's words. */
-export const say = words({
-  en: {
-    title: '{title}',
-  },
-});
-";
-
-/// The area's page.
-const PAGE: &str = "// The page {title}, {a page} ({AREA}-001).
-
-import type { Page } from '../navigation';
-import { say } from './words';
-
-/** The page {title}: its title. */
-function {Area}() {
-  return (
-    <header className=\"flex min-h-9 items-center\">
-      <h1 className=\"type-title m-0\">{say.title}</h1>
-    </header>
-  );
-}
-
-/** The page {title}, with its entry, for the window's frame's place `{place}` ({AREA}-001). */
-export function use{Area}Page(): Page {
-  return { key: '{area}', icon: 'AppWindow', words: say.title, page: <{Area} /> };
-}
-";
-
-/// What the test of a page of the account has beside [`TEST`]: what it imports, and how it opens the
-/// Account sidebar.
-const ACCOUNT_OPENS: (&str, &str) = (
-    "import { toAccount } from '../../tests/window/window_frame';\n",
-    "  await toAccount();\n",
-);
-
-/// The area's first test, of the window as its composition file starts it, which has what
-/// [`ACCOUNT_OPENS`] holds, for a page of the account, in the place of `{imported}` and `{opened}`.
-const TEST: &str = "import { screen, within } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
-import { read, signedIn } from '../../tests/window/start';
-import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-{imported}
-test('{area}_001_the_entry_of_{of the test}_opens_the_page_which_shows_its_title', async () => {
-  shellOfTheWindow(read(), signedIn);
-  await startTheWindow();
-{opened}
-  await userEvent.click(
-    within(await screen.findByRole('navigation', { name: \"{navigation}\" })).getByRole('button', { name: '{title}' }),
-  );
-
-  expect(screen.getByRole('heading', { level: 1, name: '{title}' })).toBeDefined();
-});
-";
-
-/// The area's spec.
-const SPEC: &str = "# {title}
-
-## Purpose
-
-{title}: {a page}. This spec covers what is built of the area, its entry and its title.
-
-{contract}## Boards
-
-None.
-
-## Behaviors
-
-| ID | Behavior | Rules | Test prefix |
-|---|---|---|---|
-| {AREA}-001 | {entry} the entry `{title}`, whose press opens the page, which shows its title, `{title}` | UI-02, UI-03, ARCH-12 | `{area}_001_` |
-
-## Design
-
-None.
-
-## Open design questions
-
-None.
-";
 
 #[cfg(test)]
 mod tests;

@@ -10,12 +10,15 @@ ADR-0058 has the code of an area probed by mutation testing before its review, a
 
 ADR-0016 has each state of a screen that a window test draws pass the automated accessibility check, and each test asked for the check itself, in 180 places. Eleven findings of the reviews named states whose tests asked for none.
 
+ADR-0018 has a behavior proven at the first of three levels that holds everything that its statement names, and says nothing of a part that a test of another level proves on its way. The checks' own tests are at none of the three. In the first two passes of the review of this decision, 16 of the 27 findings on the checks named a change of a check's code that none of its tests failed on, most of a part of its comment and none of a file in the repository that the check read wrong.
+
 ## Decision
 
 - **A copy is four equal statements in a row in two blocks of the tests' code** (TEST-07). `check-copies`, one of the checks of `just check-repository`, finds them, as far as its comment says what it reads, and no review looks for one. Fewer equal statements are no copy, and neither is a line that a function of the support would give. This takes the place of ADR-0058's two points of copies: that no check reads the tests for them, and what a working session does that adds to the window tests' support.
-- **A part of a behavior is proven where a test fails on a change of the code that breaks the part** (TEST-01), whichever behavior's prefix the test's name starts with, and at whichever level it stands. Each behavior keeps at least one test of its own prefix (DOC-09), so the map from the behaviors to the tests stands. So the test that answers a mutant of ADR-0058's probe may be of any behavior whose statement names the part.
+- **A part of a behavior is proven where a test fails on a change of the code that breaks the part** (TEST-01), whichever behavior's prefix the test's name starts with, and at whichever level it stands. ADR-0018's level stays the one at which a behavior's own test is written (TEST-02). Each behavior keeps at least one test of its own prefix (DOC-09), so the map from the behaviors to the tests stands. So the test that answers a mutant of ADR-0058's probe may be of any behavior whose statement names the part.
 - **A finding against TEST-01 names such a change, a mutant, that no test fails on,** and whoever verifies the finding makes it. The rule asks for no test of two parts at once that the statement doesn't name together.
-- **The window tests' support runs the accessibility check as each test ends,** on what the page holds then (UI-11), and a test asks for the check in a state that it passes through, where no test ends in that state. This takes the place of ADR-0016's point that each state which a window test draws passes the check.
+- **The window tests' support runs the accessibility check as each test ends,** on what the page holds then (UI-11), and a test may ask for the check in a state that it passes through. This takes the place of ADR-0016's point that each state which a window test draws passes the check.
+- **A check of the repository is reviewed by what it passes and what it fails.** Its tests hold a case that breaks its rule and one that follows it, and a finding against it names what breaks the rule and passes, or what follows the rule and fails. A change of the check's code that no test fails on is no finding.
 
 The other designs:
 

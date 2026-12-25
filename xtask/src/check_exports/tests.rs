@@ -74,17 +74,26 @@ fn code_13_the_index_file_of_components_may_offer_what_no_file_takes() {
 }
 
 #[test]
-fn code_13_an_export_of_two_names_in_one_declaration_fails() {
-    let failure = "src/members/a.ts:1: an `export` of more than one name, of which the check reads the first: each has a declaration of its own (CODE-13)";
+fn code_13_an_export_that_declares_again_after_a_comma_fails() {
+    let failure = "src/members/a.ts:1: an `export` that declares again after a comma, which the check doesn't read: each has a declaration of its own (CODE-13)";
     for (text, fails) in [
         ("export const one = 1, two = 2;", true),
-        ("export const one = 1, two: number = 2;", true),
+        ("export const one = [1], two: number = 2;", true),
+        ("export const one = (a) => a, two = 2;", true),
+        ("export const one = { a: 1 }, two = 2;", true),
+        ("export const one = <A,>(a: A) => a, two = 2;", true),
+        ("export const { one } = f(), two = 2;", true),
         ("export let one, two;", true),
         ("export let one, two, three;", true),
         ("export const one = [1, two = 2];", false),
         ("export const one = (1, two = 2);", false),
         ("export const one = { a, two: 2 };", false),
         ("export const one: Map<string, number> = f();", false),
+        ("export const one = <A, B = string>(a: A) => a;", false),
+        (
+            "export const one = <A extends C<string>, B = string>(a: A) => a;",
+            false,
+        ),
         ("export const one = 1;\nf(1), two = 2;", false),
     ] {
         let tree = Tree::empty();
@@ -92,6 +101,26 @@ fn code_13_an_export_of_two_names_in_one_declaration_fails() {
             .write("src/members/b.ts", "import { one } from './a';\n");
         let expected: &[&str] = if fails { &[failure] } else { &[] };
         assert_failures(&check(tree.root()), expected);
+    }
+}
+
+#[test]
+fn code_13_a_name_that_no_other_file_takes_fails_of_each_kind() {
+    for declaration in [
+        "abstract class Alone {}",
+        "class Alone {}",
+        "const Alone = 1;",
+        "declare const Alone: number;",
+        "enum Alone {}",
+        "let Alone = 1;",
+        "type Alone = 1;",
+    ] {
+        let tree = Tree::empty();
+        tree.write("src/members/a.ts", &format!("export {declaration}\n"));
+        assert_failures(
+            &check(tree.root()),
+            &["src/members/a.ts:1: exports `Alone`, which no other file takes (CODE-13)"],
+        );
     }
 }
 

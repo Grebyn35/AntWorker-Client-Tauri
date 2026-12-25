@@ -358,3 +358,30 @@ fn doc_14_a_row_of_a_contract_section_lists_the_behaviors_that_name_its_item_and
         );
     }
 }
+
+#[test]
+fn doc_14_each_row_of_each_table_of_a_contract_section_is_read() {
+    let tree = Tree::repository();
+    tree.replace(
+        PLAN,
+        "`GET /v1/members`<br>`DELETE /v1/members/{id}` | `member.joined`",
+        " | ",
+    )
+    .write(
+        "docs/spec/members.md",
+        "## Contract\n\n| Operation | Behaviors |\n|---|---|\n| `GET /v1/members` | MEMBERS-001 |\n| `DELETE /v1/members/{id}` | MEMBERS-001 |\n\n| Frame | Behaviors |\n|---|---|\n| `member.joined` | MEMBERS-001 |\n\n## Behaviors\n\n| ID | Behavior | Rules | Test prefix |\n|---|---|---|---|\n| MEMBERS-001 | Reads `GET /v1/members` | None | `members_001_` |\n| MEMBERS-002 | Sends `DELETE /v1/members/{id}`, and reads `member.joined` | None | `members_002_` |\n",
+    );
+    let wrong = |line: usize, item: &str| {
+        format!(
+            "docs/spec/members.md:{line}: the row of `{item}` lists `MEMBERS-001`, where the behaviors that name it in code font are `MEMBERS-002` (DOC-14)"
+        )
+    };
+
+    assert_failures(
+        &check(tree.root()),
+        &[
+            &wrong(6, "DELETE /v1/members/{id}"),
+            &wrong(10, "member.joined"),
+        ],
+    );
+}

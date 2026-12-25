@@ -21,6 +21,8 @@ For each part of a behavior's statement, a test fails where the code breaks that
 | A key, or where focus is | One that presses the key, and reads where focus is, which was elsewhere before |
 
 The list is closed: a review asks no other form of a test. It asks for no test of two parts at once, such as one request during another, but where the statement names the two together, of no example that a statement gives after "such as", and of no part that a statement takes from a rule or another behavior by citing it, which the cited statement's own tests prove.
+
+The tests of a check in `xtask/` prove the rule that it holds, by a case that breaks the rule and one that follows it. A finding against a check names what breaks the rule and passes, or what follows the rule and fails, and no change of the check's own code.
 - Why: whether a part is proven is shown by a change of the code that breaks it, and not by the name of the test that fails or by a reviewer's sense of what is missing (ADR-0001, ADR-0018, ADR-0069).
 - Check: `review`.
 
@@ -33,7 +35,7 @@ The list is closed: a review asks no other form of a test. It asks for no test o
 | Window test | The window's code, drawn as a page | What a screen shows and does: its states, its words, its keys and its focus |
 | App test | The built app, in a development build, or in the check of a release's installer the release's own (OPS-03), with its shell and its window | What takes both halves: what passes between them, the window's limits, and a flow from a screen to the API and back |
 
-A behavior is proven at the first of these levels that holds everything that its statement names.
+A behavior's own test is at the first of these levels that holds everything that its statement names. A part that a test of another level proves on its way needs none beside it (TEST-01).
 
 The shell tests that change what the person at the machine has, such as what they copied last, are marked `#[ignore]`, and `just device-test` runs them, on Linux in a desktop session of their own (ADR-0059).
 - Why: each behavior is proven where it is cheapest to prove for real, and the levels above stay few (ADR-0018).
@@ -84,7 +86,7 @@ A shell test reads what the shell sent or wrote to what is outside it: the stand
 - what the build script makes of the repository's files for the shell's code: the test calls the function that makes it, as `src-tauri/tests/shell/canvas.rs` does (SHELL-107);
 - what the system does with the shell's call, or what the shell reads of the system (TEST-03): the test reads what `SystemDevice` gives back, where no program of the system reads it.
 
-A test is laid out as arrange, act, assert, and its name says the one behavior, or the one rule, that it proves (DOC-09). It may act again, and assert after each act, where the statement names what comes after something, and go through the cases of one part in turn. What it reads or presses of another behavior on its way, such as a message that it waits for or the premise that it arranged, is part of its arrangement.
+A test is laid out as arrange, act, assert, and its name says the one behavior, or the one rule, that it is for (DOC-09). It may act again, and assert after each act, where the statement names what comes after something, and go through the cases of one part in turn. What it reads or presses of another behavior on its way, such as a message that it waits for or the premise that it arranged, is part of its arrangement.
 - Why: a test that reads internals breaks when the code is rearranged, and passes when the screen is wrong. A test that fails then points at one behavior.
 - Check: `review`.
 

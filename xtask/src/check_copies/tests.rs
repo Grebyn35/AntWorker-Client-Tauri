@@ -115,6 +115,26 @@ fn test_07_a_run_in_the_block_of_a_loop_counts_and_one_inside_a_run_that_failed_
 }
 
 #[test]
+fn test_07_a_run_whose_last_statement_or_a_later_one_holds_the_same_run_fails_once() {
+    let loops = "for (const each of cases) {\n    a();\n    b();\n    c();\n    d();\n  }";
+    for steps in [
+        &["one();", "two();", "three();", loops][..],
+        &["one();", "two();", "three();", "four();", loops, "six();"],
+    ] {
+        let tree = Tree::empty();
+        tree.write("src/members/a.test.tsx", &window_test("a", steps))
+            .write("src/members/b.test.tsx", &window_test("b", steps));
+        assert_failures(
+            &check(tree.root()),
+            &[&copy_of(
+                "src/members/b.test.tsx:2",
+                "src/members/a.test.tsx:2",
+            )],
+        );
+    }
+}
+
+#[test]
 fn test_07_a_run_that_stands_before_one_that_failed_fails_too() {
     let tree = Tree::empty();
     let earlier = ["prepare();", "one();", "two();", "three();"];
@@ -182,19 +202,19 @@ fn assert_no_copy(rust: bool, steps: &[&str]) {
 }
 
 #[test]
-fn test_07_a_statement_goes_on_after_the_end_of_its_block() {
+fn test_07_a_statement_goes_on_after_a_brace_that_ends_no_line_or_that_a_dot_follows() {
     for last in [
-        "if (a) { b(); } else { c(); }",
-        "try { a(); } catch { b(); }",
-        "try { a(); } finally { b(); }",
-        "do { a(); } while (b);",
+        "if (a) {\n    b();\n  } else {\n    c();\n  }",
+        "try {\n    a();\n  } catch {\n    b();\n  }",
+        "function a(): { b: string } {\n    c();\n  }",
     ] {
         assert_no_copy(false, &["one();", "two();", last]);
     }
     for last in [
-        "match a { b => c }.d();",
-        "match a { b => c };",
-        "match a { b => c }?;",
+        "match a {\n        b => c,\n    };",
+        "match a {\n        b => c,\n    }\n    .d();",
+        "if let A { b } = c {\n        d();\n    }",
+        "while let A { b } = c {\n        d();\n    }",
     ] {
         assert_no_copy(true, &["one();", "two();", last]);
     }
@@ -267,6 +287,40 @@ fn test_07_a_comment_is_no_part_of_a_statement_wherever_it_stands() {
             .write("src/members/b.test.ts", &window_test("b", &commented));
         assert_eq!(check(tree.root()).len(), 1, "{commented:?}");
     }
+}
+
+#[test]
+fn test_07_statements_are_equal_whatever_comma_ends_their_lists_and_their_last_has_no_semicolon() {
+    let tree = Tree::empty();
+    let test = |name: &str, steps: [&str; 4]| {
+        format!(
+            "#[test]\nfn {name}() {{\n    {}\n}}\n",
+            steps.join("\n    ")
+        )
+    };
+    let one = test("a", ["f(1, 2);", "g(A { b: 1 });", "h([1, 2]);", "last()"]);
+    let other = test(
+        "b",
+        [
+            "f(\n        1,\n        2,\n    );",
+            "g(A {\n        b: 1,\n    });",
+            "h([\n        1,\n        2,\n    ]);",
+            "last()",
+        ],
+    );
+    tree.write("src-tauri/tests/shell/a.rs", &one)
+        .write("src-tauri/tests/shell/b.rs", &other);
+    assert_eq!(check(tree.root()).len(), 1);
+}
+
+#[test]
+fn test_07_two_texts_that_differ_in_white_space_alone_are_two() {
+    let tree = Tree::empty();
+    let mut other = STEPS;
+    other[1] = "await press('Se nd');";
+    tree.write("src/members/a.test.tsx", &window_test("a", &STEPS))
+        .write("src/members/b.test.tsx", &window_test("b", &other));
+    assert_failures(&check(tree.root()), &[]);
 }
 
 #[test]

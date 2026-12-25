@@ -70,7 +70,7 @@ Around the areas' directories, the root of the repository holds:
 |---|---|
 | `src-tauri/` | The shell's crate: beside its code and its tests ([Tests](#tests)), the build's settings, the window's grants, the app's icons, the bans that Clippy holds the crate to (CODE-07), and in `licenses/` the license texts of parts that a crate carries, whose text neither the crate's package nor its source repository holds (CODE-12) |
 | `src/`, `index.html`, `public/` | The window's code, the page that it is drawn in, with what the page shows before that code has loaded, and the script that gives the page its theme before then, which the build leaves as it is |
-| `tests/` | The app tests, what the tests share, and the comparison of the components with the kit's previews ([Tests](#tests)) |
+| `tests/` | The app tests, what the tests share, the screens that `just look` photographs, and the comparison of the components with the kit's previews ([Tests](#tests)) |
 | `xtask/` | The program of the repository's checks, and of what its tasks do beside building the app |
 | `tools/` | What the tasks need on Linux: the system's packages, the image that holds them, and what the `.AppImage` carries of the AppImage tools, with the list of the files that it may carry but the app's own (CODE-11). On Windows, the script that runs the app tests with the driver of its webview (ADR-0068) |
 | `justfile` | Every task of the repository (OPS-01) |
@@ -215,7 +215,8 @@ The tests are at three levels (TEST-02). TEST-03 says what stands in for what is
 | `tests/app/look/` | The screens that `just look` photographs of the built app, by area, for a person to look at, which is no level of the tests ([docs/operations/ci.md](operations/ci.md#the-tasks)) |
 | `src-tauri/tests/support/`, `tests/window/`, `tests/app/support/` | What the tests of one level share (TEST-07) |
 | `tests/kit/` | The comparison of the components with the kit's previews, which `just kit-check` runs, and which is no level of the tests: the plan's last step deletes it (ADR-0003) |
-| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, which the tests of the checks use too, a session as an API answers one, the reading of the log file, and the wait for what a test expects (TEST-05) |
+| `tests/support/` | What the shell tests and the app tests share: the stand-ins that answer on a loopback address, the key that signs what the stand-in for the place that serves updates serves, a session as an API answers one, the reading of the log file, the end of a program, and the wait for what a test expects (TEST-05). The tests of the checks use the key and the end of a program too |
+| `xtask/src/fixture.rs` | What the tests of several checks share. What the tests of one check share, where they stand in several files, is in its `tests.rs` (TEST-07) |
 
 An app test that reads the window through the system's driver for its webview runs on Linux and on Windows, and macOS has no such driver. One that needs what only the tests' own display on Linux gives, such as the color of a point of the window or a screen that holds the window whole, or what only Linux has, such as the variables of its locale, runs on Linux alone (ADR-0021, ADR-0068). The check of an update presses its link `Restart to update` through the system's accessibility interface on macOS and on Windows (ADR-0021).
 
@@ -275,8 +276,8 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Replay | The frames that the API sends on a stream whose open carries a `Last-Event-ID` (STARTUP-013), after the stream's first frame, `stream.opened`, of what happened after the frame of that ID and before the stream opened. Where the API doesn't send all of them, the `stream.opened` says that the replay was cut short, by its `truncated` (STARTUP-017) |
 | Role | What a member is in a workspace, which the contract ranks from the highest to the lowest: owner, admin, member |
 | Screen | What the window shows for one purpose: a page, a dialog, or a panel before the app |
-| Sender | The one module of the shell that sends every request to the API |
 | Secret Service | On Linux, the interface on the session bus by which an app reaches the desktop's store of secrets, such as GNOME's keyring |
+| Sender | The one module of the shell that sends every request to the API |
 | Session | A person's signed-in state on this device, which the API began at a sign-in and which lasts until it ends there or the person signs out |
 | Session bus | On Linux, the channel of D-Bus on which the programs of one person's desktop session reach each other, at the address that the variable `DBUS_SESSION_BUS_ADDRESS` names |
 | Session's tokens | The access token, which goes with each request that needs a signed-in person, and the refresh token, which gets a new pair |

@@ -1,21 +1,73 @@
 //! The tests of `new-area`.
 
 use super::*;
-use crate::failure::Failure;
 use crate::fixture::{Tree, lines, owned};
-use crate::{check_docs, check_tests};
+use crate::walk;
 
 /// The window's composition file, as far as the task reads it.
 const MAIN: &str = "import type { Profile, WorkspaceItem } from './contract';\nimport { useMembersPage } from './members';\n\nfunction Drawn() {\n  const pages: Pages = {\n    own: pagesOf(),\n    workspace: pagesOf(useMembersPage()),\n    everyWorkspace: pagesOf(),\n    account: pagesOf(),\n  };\n  return pages;\n}\n";
 
-/// A repository in which an area can start.
+/// A repository in which an area can start, whose documents pass the checks, also with what a new
+/// area cites: rules, behaviors of `navigation`, and the acronym of an ID.
 fn repository() -> Tree {
     let tree = Tree::repository();
-    tree.write(COMPOSITION, MAIN).write(
-        specs::README,
-        "# Area specs\n\n## Specs\n\n- [members](members.md)\n- [workspaces](workspaces.md)\n",
-    );
+    let rules = |title: &str, ids: &[&str]| {
+        let rules: String = ids
+            .iter()
+            .map(|id| {
+                format!("\n### {id} A rule\nA statement.\n- Why: a reason.\n- Check: `review`.\n")
+            })
+            .collect();
+        format!("# {title}\n{rules}")
+    };
+    tree.write(COMPOSITION, MAIN)
+        .write(
+            "vite.config.ts",
+            "export default defineConfig({\n  test: {\n    include: ['src/**/*.test.{ts,tsx}'],\n  },\n});\n",
+        )
+        .replace(
+            "docs/standards/README.md",
+            "| `CODE` | [code.md](code.md) | Code |\n",
+            "| `CODE` | [code.md](code.md) | Code |\n| `ARCH` | [architecture.md](architecture.md) | The architecture |\n| `UI` | [ui.md](ui.md) | The window |\n",
+        )
+        .write(
+            "docs/standards/architecture.md",
+            &rules("The architecture", &["ARCH-10", "ARCH-12"]),
+        )
+        .write("docs/standards/ui.md", &rules("The window", &["UI-02", "UI-03"]))
+        .replace("docs/architecture.md", "API and CI.", "API, CI and ID.")
+        .replace(
+            plan::PLAN,
+            "| `shell` | The device |\n",
+            "| `navigation` | The sidebar |\n| `shell` | The device |\n",
+        )
+        .write("docs/spec/navigation.md", &spec_of_navigation())
+        .write("src/navigation/a.test.ts", &tests_of_navigation())
+        .write(
+            specs::README,
+            "# Area specs\n\n## Specs\n\n- [navigation](navigation.md)\n",
+        );
     tree
+}
+
+/// The numbers of the behaviors of `navigation`, of which the task's specs cite 3 and 9.
+const OF_NAVIGATION: std::ops::RangeInclusive<u32> = 1..=9;
+
+/// A spec of `navigation`, with the behaviors of [`OF_NAVIGATION`].
+fn spec_of_navigation() -> String {
+    let rows: String = OF_NAVIGATION
+        .map(|number| format!("| NAVIGATION-00{number} | A | None | `navigation_00{number}_` |\n"))
+        .collect();
+    format!(
+        "# Navigation\n\n## Purpose\n\nA.\n\n## Boards\n\nNone.\n\n## Behaviors\n\n| ID | Behavior | Rules | Test prefix |\n|---|---|---|---|\n{rows}\n## Design\n\nNone.\n\n## Open design questions\n\nNone.\n"
+    )
+}
+
+/// A test of each behavior of [`OF_NAVIGATION`].
+fn tests_of_navigation() -> String {
+    OF_NAVIGATION
+        .map(|number| format!("test('navigation_00{number}_a', () => {{}});\n"))
+        .collect()
 }
 
 fn text(tree: &Tree, path: &str) -> String {
@@ -161,57 +213,19 @@ fn ops_09_the_test_and_the_spec_say_where_the_pages_entry_stands() {
 #[test]
 fn ops_09_the_documents_name_the_area_and_hold_to_the_checks() {
     let tree = repository();
-    for area in ["members", "workspaces"] {
-        tree.write(&format!("docs/spec/{area}.md"), &text_of_a_spec(area))
-            .write(
-                &format!("src/{area}/a.test.ts"),
-                &format!("test('{area}_001_a', () => {{}});\n"),
-            );
+    assert_eq!(lines(&refused(tree.root())), Vec::<String>::new());
+
+    for name in ["zoo_notes", "early_notes", "notes"] {
+        start(&tree, &[name, "Notes"]).expect("the area starts");
     }
-    let before = documents(&tree);
 
-    start(&tree, &["notes", "Notes"]).expect("the area starts");
-
-    assert!(
-        text(&tree, plan::PLAN).contains(
-            "| `shell` | The device |\n| `notes` | Notes, a page of the product's own |\n"
-        )
-    );
-    assert!(text(&tree, specs::README).ends_with(
-        "- [members](members.md)\n- [notes](notes.md)\n- [workspaces](workspaces.md)\n"
+    assert!(text(&tree, plan::PLAN).contains(
+        "| `shell` | The device |\n| `zoo_notes` | Notes, a page of the product's own |\n| `early_notes` | Notes, a page of the product's own |\n"
     ));
-    let after: Vec<String> = documents(&tree)
-        .into_iter()
-        .filter(|line| !before.contains(line))
-        .collect();
-    // The fixture holds neither the rules and the other spec that the new one cites, nor a glossary
-    // that lists the acronym `ID`.
-    let of_the_fixture = |line: &String| line.contains("(DOC-12)") || line.contains("(DOC-06)");
-    assert_eq!(
-        after
-            .iter()
-            .filter(|line| !of_the_fixture(line))
-            .collect::<Vec<_>>(),
-        Vec::<&String>::new()
-    );
-}
-
-/// A spec of `area` that holds one behavior.
-fn text_of_a_spec(area: &str) -> String {
-    let id = area.to_uppercase();
-    format!(
-        "# {area}\n\n## Purpose\n\nA.\n\n## Boards\n\nNone.\n\n## Behaviors\n\n| ID | Behavior | Rules | Test prefix |\n|---|---|---|---|\n| {id}-001 | A | None | `{area}_001_` |\n\n## Design\n\nNone.\n\n## Open design questions\n\nNone.\n"
-    )
-}
-
-/// What the checks of the documents and of the tests say of `tree`.
-fn documents(tree: &Tree) -> Vec<String> {
-    let failures: Vec<Failure> = [
-        check_docs::check(tree.root()),
-        check_tests::check(tree.root()),
-    ]
-    .concat();
-    lines(&failures)
+    assert!(text(&tree, specs::README).ends_with(
+        "- [early_notes](early_notes.md)\n- [navigation](navigation.md)\n- [notes](notes.md)\n- [zoo_notes](zoo_notes.md)\n"
+    ));
+    assert_eq!(lines(&refused(tree.root())), Vec::<String>::new());
 }
 
 #[test]
@@ -219,25 +233,105 @@ fn ops_09_an_area_that_the_plan_names_already_gets_no_second_row_and_an_empty_co
     let tree = repository();
     let plan = text(&tree, plan::PLAN);
 
-    start(&tree, &["members", "Members"]).expect("the area starts");
+    start(&tree, &["workspaces", "Workspaces"]).expect("the area starts");
 
     assert_eq!(text(&tree, plan::PLAN), plan);
-    assert!(text(&tree, "docs/spec/members.md").contains("## Contract\n\nNone.\n\n## Boards"));
-    assert_eq!(
-        text(&tree, specs::README).matches("(members.md)").count(),
-        1
+    assert!(text(&tree, "docs/spec/workspaces.md").contains("## Contract\n\nNone.\n\n## Boards"));
+}
+
+#[test]
+fn ops_09_a_plan_that_names_an_area_twice_is_refused() {
+    let tree = repository();
+    let device = "| `shell` | The device |\n";
+    tree.replace(plan::PLAN, device, &device.repeat(2));
+
+    start(&tree, &["notes", "Notes"]).expect_err("the area doesn't start");
+
+    assert_eq!(text(&tree, COMPOSITION), MAIN);
+}
+
+#[test]
+fn ops_09_an_area_starts_where_the_plan_is_gone() {
+    let tree = repository();
+    tree.remove(plan::PLAN).replace(
+        "docs/standards/docs.md",
+        ", with [the plan](../plan.md#the-areas)",
+        "",
     );
+
+    start(&tree, &["notes", "Notes"]).expect("the area starts");
+
+    assert!(!tree.root().join(plan::PLAN).exists());
+    assert!(!text(&tree, "docs/spec/notes.md").contains("## Contract"));
+}
+
+/// The text of each file of `tree`, by its path.
+fn everything(tree: &Tree) -> Vec<(String, String)> {
+    walk::files(tree.root())
+        .expect("the files are listed")
+        .into_iter()
+        .map(|path| {
+            let held = text(tree, &path);
+            (path, held)
+        })
+        .collect()
+}
+
+#[test]
+fn ops_09_an_area_that_the_checks_refuse_changes_nothing() {
+    for (arguments, why) in [
+        (["doc", "Docs"], "`DOC-001` is no rule"),
+        (["adr", "Adr"], "`ADR-001` is no ADR"),
+        (["notes", "CSV notes"], "CSV is not spelled out"),
+    ] {
+        let tree = repository();
+        let before = everything(&tree);
+
+        let failed = start(&tree, &arguments).expect_err("the area doesn't start");
+
+        assert!(failed.contains(why), "{failed}");
+        assert_eq!(everything(&tree), before);
+        assert!(!tree.root().join("src").join(arguments[0]).exists());
+    }
+}
+
+#[test]
+fn ops_09_a_plan_or_a_spec_readme_that_can_t_be_read_changes_nothing() {
+    for (path, bytes) in [
+        (plan::PLAN, &b"# The plan\n"[..]),
+        (specs::README, &[0xff, 0xfe]),
+    ] {
+        let tree = repository();
+        tree.write_bytes(path, bytes);
+
+        start(&tree, &["notes", "Notes"]).expect_err("the area doesn't start");
+
+        assert_eq!(
+            fs::read(tree.root().join(path)).expect("it is there"),
+            bytes
+        );
+        assert_eq!(text(&tree, COMPOSITION), MAIN);
+        assert!(!tree.root().join("src/notes").exists());
+    }
 }
 
 #[test]
 fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_nothing() {
     for (arguments, why) in [
         (vec!["notes"], "takes the area's name and its page's title"),
+        (
+            vec!["notes", "Notes", "own", "more"],
+            "takes the area's name and its page's title",
+        ),
         (vec!["Notes", "Notes"], "is no name of an area"),
         (vec!["project-notes", "Notes"], "is no name of an area"),
         (vec!["notes", "notes"], "is no title that the task takes"),
         (vec!["notes", "Notes'"], "is no title that the task takes"),
         (vec!["notes", "Notes "], "is no title that the task takes"),
+        (
+            vec!["notes", "My  notes"],
+            "is no title that the task takes",
+        ),
         (
             vec!["notes", "Notes", "everyWorkspace"],
             "`everyWorkspace` is no place that the task takes: own, workspace, account.",
@@ -270,6 +364,7 @@ fn ops_09_a_name_or_a_title_of_another_form_and_an_area_that_is_there_change_not
 fn ops_09_a_composition_file_of_another_form_changes_nothing() {
     for main in [
         MAIN.replace(" own: pagesOf(", " theirs: pagesOf("),
+        MAIN.replace(" own: pagesOf(),", " own: pagesOf(), own: pagesOf(),"),
         MAIN.replace(
             "import type { Profile, WorkspaceItem } from './contract';\n",
             "",

@@ -50,11 +50,11 @@ A prerelease has no section: what it holds stays under Unreleased until the fina
 
 ### Changed
 
-- The checks hold two rules more: no two blocks of the tests' code hold the same four statements in a row (`check-copies`, TEST-07), and a name that a file of the window exports is one that another file takes (`check-exports`, CODE-13). The window tests of a file run in a random order, and the accessibility check runs as each window test ends (UI-11), so a test that left a page which breaks the check fails.
+- The checks hold two rules more: no two blocks of the tests' code hold the same four statements in a row (`check-copies`, TEST-07), and a name that a file of the window exports is one that another file takes (`check-exports`, CODE-13). `check-contract` fails on a row of a spec's Contract section that lists other than the behaviors that name its item (DOC-14), `check-settings` on a window that loads its page from an address and on an updater that takes an older version, `check-window` on code that grants the window a command as the app runs, and on a capability for a page from elsewhere, and `just contract` on a field that is named as a token and that the shell isn't told to keep (SEC-02). The window tests of a file run in a random order, and the accessibility check runs as each window test ends (UI-11), so a test that left a page which breaks the check fails.
 
 ### Fixed
 
-- A row of a table holds its words as the table gets narrower, where a long name was drawn over the row under it, and the mark of a segmented control stands on the chosen option in a narrow window.
+- A row of a table holds its words as the table gets narrower, where a long name was drawn over the row under it, and the mark of a segmented control stands on the chosen option in a narrow window. The sidebar keeps its width there, where its button was cut.
 - A list that holds an item twice shows it in one row, where it took every screen away.
 - A screen reader hears that a button copied its value.
 - A page opens at its top, where it kept how far the page before was scrolled down.

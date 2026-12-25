@@ -1,8 +1,8 @@
 //! What the shell tests and the app tests share (TEST-07): the stand-in API, which checks what
 //! passes through it against the copy of the contract (TEST-04), the stand-in for the place that
-//! serves updates, the key that signs what it serves (TEST-03), which the tests of the checks use
-//! too, the session of an account, the reading of the log file, the end of a program of the system's,
-//! and the tests' one wait (TEST-05).
+//! serves updates, the key that signs what it serves (TEST-03), the session of an account, the
+//! reading of the log file, the end of a program of the system's, and the tests' one wait (TEST-05).
+//! The tests of the checks use the key and the end of a program too.
 
 mod api;
 mod key;

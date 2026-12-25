@@ -314,8 +314,8 @@ fn items(
     items
 }
 
-/// Fails on each table of the section [`specs::CONTRACT`] of `spec` that can't be read, and on each
-/// row of one whose first cell is one span of code font, and whose last is not the list of the
+/// Fails where a table of the section [`specs::CONTRACT`] of `spec` can't be read, at the first that
+/// can't and with that alone, and on each row of each table whose first cell is one span of code font, and whose last is not the list of the
 /// behaviors of `spec` whose statements hold a span of the same text, as [`listed`] writes it.
 fn rows_of(spec: &specs::Spec, failures: &mut Vec<Failure>) {
     let lines = spec.lines();

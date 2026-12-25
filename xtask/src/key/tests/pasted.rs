@@ -1,7 +1,6 @@
 //! The tests of the private half that `just update-secrets` asks to be pasted, where no file of it
 //! is there ([`pasted`]).
 
-use super::secrets::said_without_a_terminal;
 use super::*;
 
 #[test]
