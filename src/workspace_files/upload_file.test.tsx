@@ -66,6 +66,11 @@ async function uploadingToTheList(...reads: Reply[]): Promise<StandInShell> {
   return shell;
 }
 
+/** Whether each row of the table is drawn as one that comes, in their order. */
+function comingNow(): boolean[] {
+  return fileRows().map((row) => row.classList.contains('motion-row-in'));
+}
+
 /** Has the API answer the upload that waits with the plan. */
 async function thePlanIsUploaded(shell: StandInShell): Promise<void> {
   await act(async () => shell.answerWaiting(UPLOAD_FILE, fileUploaded(PLAN)));
@@ -138,12 +143,13 @@ test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_fa
   const [upload, ...files] = await rowsShown(3);
   expect(upload).toEqual(['plan.pdf34%', '210 KB', '', '', '', '']);
   expect(files.map(([name]) => name)).toEqual(['Q3 report.pdf', 'logo.png']);
-  expect(fileRows()[0]?.classList.contains('motion-row-in')).toBe(true);
-  await waitFor(() => expect(fileRows()[0]?.classList.contains('motion-row-in')).toBe(false));
+  expect(comingNow()).toEqual([true, false, false]);
+  await waitFor(() => expect(comingNow()).toEqual([false, false, false]));
 });
 
 test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_first', async () => {
   const shell = await uploadingToTheList();
+  await waitFor(() => expect(comingNow()).toEqual([false, false, false]));
   picks(shell, SETUP);
   await userEvent.click(uploadButtons()[0] as HTMLElement);
   await screen.findByRole('dialog');
@@ -152,6 +158,7 @@ test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_
   await userEvent.click(dialogsButton('Upload'));
   await goes(shell, 1, 7);
 
+  expect(comingNow()).toEqual([true, false, false, false]);
   expect(await filesShown(4)).toEqual(['setup.exe7%', 'plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
 });
 
