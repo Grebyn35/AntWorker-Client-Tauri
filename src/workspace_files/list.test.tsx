@@ -189,6 +189,22 @@ test('workspace_files_007_a_search_that_finds_none_says_what_was_searched_for_an
   expect(shell.requestsOf(FILES).at(-1)).toEqual(filesAsked());
 });
 
+test('workspace_files_007_the_place_speaks_of_the_search_that_the_list_was_read_with_and_not_of_the_fields_words', async () => {
+  const shell = await filesDrawn(filesRead(), { kind: 'waits' }, { kind: 'waits' });
+  await screen.findByText('No files yet');
+  await searchFor('invoice');
+  expect(screen.getByText('No files yet')).toBeDefined();
+  await act(async () => shell.answerWaiting(FILES, filesRead()));
+  expect(await screen.findByText('No files match “invoice”')).toBeDefined();
+
+  await changeTheSearch((person) => person.click(screen.getByText('Clear search')));
+
+  expect(field().value).toBe('');
+  expect(screen.getByText('No files match “invoice”')).toBeDefined();
+  await act(async () => shell.answerWaiting(FILES, filesRead()));
+  expect(await screen.findByText('No files yet')).toBeDefined();
+});
+
 test('workspace_files_007_a_page_with_no_file_that_has_a_next_one_stands_as_the_table_over_its_foot', async () => {
   await filesWithNextPage([], filesRead());
 

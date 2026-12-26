@@ -28,7 +28,7 @@ import {
 import { useCapabilities, useFrames } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
 import { useDeletion } from './delete_file';
-import { type Downloading, useDownloading } from './download_file';
+import { type Downloading, useDeletionsOfDownloads, useDownloading } from './download_file';
 import { type Asks, FILES, idOf, Live } from './live';
 import { Bars, Rows } from './table';
 import { UploadFirst, useUploading } from './upload_file';
@@ -105,7 +105,7 @@ type ShownOnceRead = Exclude<ListShown<File, Asks>, { readonly kind: 'bars' }>;
 
 /** What stands in the list's place once the first page was read: what it takes. */
 interface PlaceProps {
-  readonly workspace: string;
+  readonly uploaderOf: ReturnType<typeof useUploaders>;
   readonly list: List<File, Asks>;
   readonly shown: ShownOnceRead;
   readonly moving: Moving;
@@ -172,11 +172,10 @@ function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }
  * files, over its foot (WORKSPACE_FILES-002, WORKSPACE_FILES-005, WORKSPACE_FILES-021), but where a
  * note ({@link noteOf}) has nothing to stand under, the note alone.
  */
-function Place({ workspace, moving, downloading, onDelete, giveFocus, ...of }: PlaceProps) {
+function Place({ uploaderOf, moving, downloading, onDelete, giveFocus, ...of }: PlaceProps) {
   const { list, shown, uploads, focus, rowFocus } = of;
   const read = shown.kind === 'rows' ? shown : null;
   const files = read?.rows ?? NONE;
-  const uploaderOf = useUploaders(workspace, files);
   const note = noteOf(of);
   const foot = (
     <Table.Footer className="justify-center">
@@ -255,6 +254,8 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
     giveFocus();
   };
   const { shown } = list;
+  // Held here, and not in the list's place, which goes while its bars show.
+  const uploaderOf = useUploaders(workspace.id, shown.kind === 'rows' ? shown.rows : NONE);
   if (shown.kind === 'bars') {
     return (
       <>
@@ -288,7 +289,7 @@ function WorkspaceFiles(workspace: { readonly id: string; readonly name: string 
         </div>
         <RefusedUploads refused={uploading.refused} onDismiss={uploading.dismiss} focus={rowFocus} />
         <Place
-          workspace={workspace.id}
+          uploaderOf={uploaderOf}
           list={list}
           shown={shown}
           moving={moving}
@@ -319,6 +320,7 @@ export function useWorkspaceFilesPage(): Page | null {
   const read = useOpenWorkspace();
   const { features } = useCapabilities();
   const maySend = useMaySend();
+  useDeletionsOfDownloads();
   if (!features.files || read.state !== 'read' || read.open === null || !maySend(FILES)) {
     return null;
   }

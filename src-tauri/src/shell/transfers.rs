@@ -111,8 +111,7 @@ pub fn stop_transfer(
     saves: State<'_, Saves>,
     transfer: u32,
 ) {
-    downloads.forget(transfer);
-    if saves.stop(transfer)
+    if downloads.stop(transfer, &saves)
         && let Some(ends) = transfers.0.lock().held().remove(&transfer)
     {
         ends.abort();

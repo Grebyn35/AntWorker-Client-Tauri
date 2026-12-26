@@ -11,7 +11,15 @@ import { REFUSED, type StandInShell, shellTakingLines } from '../../tests/window
 import { giveSystemTheme, reduceMotion } from '../../tests/window/system';
 import { Icons } from '../components';
 import type { DownloadRequest } from '../contract';
-import { DownloadButton, FileName, HeldTransfers, Toasts, useDownloads, useLostFocus } from './index';
+import {
+  DownloadButton,
+  FileName,
+  HeldTransfers,
+  Toasts,
+  useDownloads,
+  useFileGone,
+  useLostFocus,
+} from './index';
 
 /** The two files that the page of a test offers, each by its ID, with its name and its size. */
 const REPORT = { id: 'a', name: 'Q3 report.pdf', size: 1_200_000 };
@@ -28,10 +36,14 @@ const takesGone = (id: string): void => {
   gone.push(id);
 };
 
+/** What a test calls as the area does with the ID of a file that a frame says is gone. */
+let fileGone: (id: string) => void = () => undefined;
+
 /** A page of files, as an area draws one: each file's name with its button. */
 function Files() {
   const { downloads, begin, resume, stop } = useDownloads(takesGone);
   const focus = useLostFocus();
+  fileGone = useFileGone();
   return (
     <main>
       <ul>
@@ -425,4 +437,56 @@ test('shell_134_with_no_connection_the_toast_says_so_and_a_download_that_broke_b
   await userEvent.click(button('Download notes.txt'));
   await ends.failed(2, { kind: 'no_answer' });
   expect(button('Download notes.txt')).toBeDefined();
+});
+
+/** The words of the toast of a download that can't be resumed, since its file is gone. */
+const CANT_GO_ON = 'Nothing was changed. This is no longer available.';
+
+test('shell_138_a_download_whose_file_is_gone_goes_on_and_ends_with_a_toast_once_its_connection_breaks', async () => {
+  const { shell, ends } = await downloadingTheReport();
+
+  act(() => fileGone(REPORT.id));
+  await comes(shell, 0, 70);
+  expect(theReport()).toBe('Q3 report.pdf70%');
+  expect(shell.inputsOf('stop_transfer')).toEqual([]);
+  await ends.failed(0, { kind: 'broke' });
+
+  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
+  expect(theReport()).toBe('Q3 report.pdf');
+  expect(shell.inputsOf('stop_transfer')).toEqual([{ transfer: downloadsOf(shell)[0]?.transfer }]);
+});
+
+test('shell_138_a_download_that_broke_ends_with_the_toast_as_its_file_goes', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  await ends.failed(0, { kind: 'broke' });
+
+  act(() => fileGone(REPORT.id));
+
+  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
+  expect(theReport()).toBe('Q3 report.pdf');
+  expect(shell.inputsOf('stop_transfer')).toEqual([{ transfer: downloadsOf(shell)[0]?.transfer }]);
+});
+
+test('shell_138_one_that_got_no_answer_as_it_was_resumed_ends_so_too', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  await ends.failed(0, { kind: 'broke' });
+  await userEvent.click(button('Resume downloading Q3 report.pdf'));
+
+  act(() => fileGone(REPORT.id));
+  await ends.failed(1, { kind: 'no_answer' });
+
+  expect(within(toastOf("Couldn't download Q3 report.pdf")).getByText(CANT_GO_ON)).toBeDefined();
+  expect(shell.inputsOf('stop_transfer')).toHaveLength(1);
+});
+
+test('shell_138_the_file_is_saved_where_the_api_gives_it_whole_and_a_file_with_no_download_changes_nothing', async () => {
+  const { shell, ends } = await downloadingTheReport();
+
+  act(() => fileGone(NOTES.id));
+  act(() => fileGone(REPORT.id));
+  await ends.saved(0);
+
+  expect(toastOf('Q3.pdf saved')).toBeDefined();
+  expect(theNotes()).toBe('notes.txt');
+  expect(shell.inputsOf('stop_transfer')).toEqual([]);
 });

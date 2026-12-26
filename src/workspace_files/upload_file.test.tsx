@@ -12,6 +12,7 @@ import {
   FILES,
   field,
   fileFrame,
+  fileRead,
   fileRows,
   filesAsked,
   filesDrawn,
@@ -30,6 +31,7 @@ import {
   sends,
   UPLOAD_FILE,
 } from '../../tests/window/files';
+import { typeInWhileTheSearchWaits } from '../../tests/window/list';
 import { expectRightBeside } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { chooses, dialogsButton, goes, picks, SETUP, uploadsOf } from '../../tests/window/uploads';
@@ -255,6 +257,28 @@ test('workspace_files_022_a_file_whose_frame_came_before_the_answer_shows_once',
   await thePlanIsUploaded(shell);
 
   expect(await filesShown(3)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+});
+
+test('workspace_files_022_a_file_whose_frame_is_answered_after_the_upload_shows_once', async () => {
+  const shell = await uploadingToTheList();
+  shell.replies(FILE, { kind: 'waits' });
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  await thePlanIsUploaded(shell);
+  await filesShown(3);
+
+  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+  expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+});
+
+test('workspace_files_022_an_answer_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {
+  const shell = await uploadingToTheList(filesRead(PLAN));
+  await typeInWhileTheSearchWaits(field(), 'plan');
+
+  await thePlanIsUploaded(shell);
+
+  await waitFor(() => expect(filesNow()).toEqual(['plan.pdf']));
+  expect(shell.requestsOf(FILES).slice(1)).toEqual([filesAsked({ search: 'plan' })]);
 });
 
 test('workspace_files_022_while_the_search_field_holds_words_the_first_page_is_read_again_with_them', async () => {

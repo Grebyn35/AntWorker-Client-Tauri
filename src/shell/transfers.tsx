@@ -131,3 +131,8 @@ export function useDownloads(onGone: (id: string) => void): DownloadsHeld {
   useLayoutEffect(() => held.tellsGone(onGone), [held, onGone]);
   return { downloads, begin: held.begin, resume: held.resume, stop: held.stop };
 }
+
+/** What an area calls with the ID of each file of its own that a frame says is gone, in what `HeldTransfers` draws (SHELL-138). */
+export function useFileGone(): (id: string) => void {
+  return useHeld().heldDownloads.fileGone;
+}

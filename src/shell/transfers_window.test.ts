@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
-import { INTERNAL_ERROR } from '../../tests/window/answers';
+import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { downloadsOf, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import { ACME_WITH_FILES, filesShown, WITH_FILES } from '../../tests/window/files';
 import { shellWithFiles, startOnFiles, uploadsTheBudget } from '../../tests/window/files_window';
@@ -63,19 +63,28 @@ test('shell_117_the_toast_of_an_upload_that_failed_goes_with_the_frame_that_a_si
 });
 
 test('shell_132_the_toasts_of_downloads_that_ended_go_with_the_frame_that_a_sign_out_takes_away', async () => {
-  const titles = ['Q3.pdf saved', "Couldn't save Q3 report.pdf", "Couldn't download Q3 report.pdf"];
+  const titles = [
+    'Q3.pdf saved',
+    "Couldn't show Q3.pdf in its folder",
+    "Couldn't save Q3 report.pdf",
+    "Couldn't download Q3 report.pdf",
+  ];
   const shell = await onThePageFiles();
   reduceMotion();
   const ends = holdsDownloads(shell, PLACE);
+  shell.answer('show_in_folder', () => Promise.reject('not_shown'));
   await downloadsTheReport();
   await ends.saved(0);
+  await userEvent.click(screen.getByRole('button', { name: 'Show in folder' }));
   await downloadsTheReport();
   await ends.failed(1, { kind: 'unwritable' });
   await downloadsTheReport();
   await ends.failed(2, { kind: 'undocumented' });
-  expect(shownOf(...titles)).toEqual([1, 1, 1]);
+  await downloadsTheReport();
+  await ends.failed(3, { ...TOO_MANY, errors: [], trace_id: '0'.repeat(32) });
+  expect(shownOf(...titles)).toEqual([1, 1, 1, 2]);
 
   await signOutOfTheWindow(shell);
 
-  expect(shownOf(...titles)).toEqual([0, 0, 0]);
+  expect(shownOf(...titles)).toEqual([0, 0, 0, 0]);
 });

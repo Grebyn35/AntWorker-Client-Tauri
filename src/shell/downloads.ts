@@ -55,6 +55,8 @@ export type Downloads = ReadonlyMap<string, Download>;
 interface Held extends Download {
   readonly file: DownloadableFile;
   readonly chosen: ChosenPlace;
+  /** Whether the file is gone, so that the download can't be resumed once its connection broke (SHELL-138). */
+  readonly gone: boolean;
 }
 
 /** The downloads that the window holds, which `draw` draws at each change. */
@@ -114,7 +116,11 @@ export class HeldDownloads implements Transfers {
       .then(
         (chosen) => {
           if (chosen !== null && this.drawn) {
-            this.run(id, { transfer: this.nextNumber(), percent: 0, broke: false, file, chosen }, false);
+            this.run(
+              id,
+              { transfer: this.nextNumber(), percent: 0, broke: false, file, chosen, gone: false },
+              false,
+            );
           }
         },
         () => write('error', 'place.unanswered', {}),
@@ -142,6 +148,27 @@ export class HeldDownloads implements Transfers {
   };
 
   /**
+   * Holds that the file `id` is gone, as an area heard of a frame (SHELL-138). Its download goes on, since the
+   * API may give the rest of it, but one whose connection broke, before this or after, can't be resumed, so
+   * it ends.
+   */
+  readonly fileGone = (id: string): void => {
+    const held = this.held.get(id);
+    if (held?.broke) {
+      this.ends(id, held);
+    } else if (held !== undefined) {
+      this.hold(id, { ...held, gone: true });
+    }
+  };
+
+  /** Ends the download `held` of the file `id`, which broke and which nothing can resume, and says so. */
+  private ends(id: string, { transfer, file }: Held): void {
+    this.hold(id, null);
+    this.stops(transfer);
+    this.says(() => toastFailed(say.couldntDownload(file.name), say.noLongerAvailable));
+  }
+
+  /**
    * Holds `begun` as the download of the file `id`, and asks the shell for it, which goes on from what
    * came of it where `resumed`.
    */
@@ -165,6 +192,10 @@ export class HeldDownloads implements Transfers {
         const held = stays();
         if (held !== null) {
           const broke = failure.kind === 'broke' || (resumed && failure.kind === 'no_answer');
+          if (broke && held.gone) {
+            this.ends(id, held);
+            return;
+          }
           this.hold(id, broke ? { ...held, broke } : null);
           this.saidFailed(file.name, failure);
           if (saysGone(file.request, failure)) {

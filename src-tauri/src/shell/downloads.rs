@@ -41,9 +41,22 @@ struct InHand {
 type Place = (u32, PathBuf);
 
 impl Downloads {
-    /// Drops what came of the download `transfer`, where it broke.
-    pub fn forget(&self, transfer: u32) {
-        self.0.lock().held().broken.remove(&transfer);
+    /// Drops what came of the download `transfer`, where it broke, and has `saves` hold that the window
+    /// stopped it, in one step, so that one that breaks as the stop comes keeps nothing ([`Self::keep`]).
+    /// Gives whether the stop ends the transfer ([`Saves::stop`]).
+    pub fn stop(&self, transfer: u32, saves: &Saves) -> bool {
+        let mut hand = self.0.lock().held();
+        hand.broken.remove(&transfer);
+        saves.stop(transfer)
+    }
+
+    /// Holds `broken`, what came of the download `transfer` with its place, for the next ask, but where the
+    /// window has stopped it, which `saves` holds. No test can bring a stop between the two.
+    fn keep(&self, transfer: u32, saves: &Saves, broken: (Place, Partial)) {
+        let mut hand = self.0.lock().held();
+        if !saves.is_stopped(transfer) {
+            hand.broken.insert(transfer, broken);
+        }
     }
 
     /// The place numbered `place`, with what came of the download `transfer`, where that broke and was
@@ -196,14 +209,12 @@ async fn saves<R: Runtime>(
         Ok(whole) => whole,
         Err(Undownloaded::Broke(broken)) => {
             log.warn("download.broke", &broken.values());
-            let mut hand = downloads.0.lock().held();
-            hand.broken.insert(transfer, (place, partial));
+            downloads.keep(transfer, &app.state::<Saves>(), (place, partial));
             return Err(DownloadFailure::Own(OwnFailure::Broke));
         }
         Err(Undownloaded::Sent(failure)) => {
             if matches!(failure, SendFailure::NoAnswer) && resumed {
-                let mut hand = downloads.0.lock().held();
-                hand.broken.insert(transfer, (place, partial));
+                downloads.keep(transfer, &app.state::<Saves>(), (place, partial));
             }
             return Err(DownloadFailure::Sent(failure));
         }
@@ -255,10 +266,13 @@ async fn blocking<T: Send + 'static>(
 
 /// The name of a file that the API gave as `name`, as the save panel takes one, in which it names no
 /// folder (SEC-17): `_` stands for each control character, for each character by which a system parts
-/// the names of a path or which Windows takes in none, and before a name of dots and spaces alone, or
-/// of none.
+/// the names of a path or which Windows takes in none, for each `%` of a name that holds two or more,
+/// between which Windows' panel reads the name of a variable, such as one that holds a folder, and before a
+/// name of dots and spaces alone, or of none.
 fn file_name(name: &str) -> String {
-    let apart = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
+    let names_variables = name.matches('%').count() > 1;
+    let apart =
+        |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c) || (c == '%' && names_variables);
     let name = name.replace(apart, "_");
     if name.trim_matches(['.', ' ']).is_empty() {
         format!("_{name}")

@@ -106,3 +106,20 @@ fn shell_111_a_file_that_cant_be_read_fails_as_unreadable_with_a_line_that_holds
     assert_eq!(lines[0]["kind"], "NotFound");
     assert!(!started.log_text().contains("secret plans"));
 }
+
+#[cfg(unix)]
+#[test]
+fn shell_111_a_named_pipe_is_no_file_and_isnt_waited_for() {
+    let started = started();
+    let pipe = started.device.of_the_test("pipe.pdf");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.expect("mkfifo runs").success());
+    started.device.will_choose(pipe);
+
+    assert_eq!(asked(&started), Err(json!("unreadable")));
+
+    assert_eq!(
+        started.wait_for_line("file.unreadable")["kind"],
+        "InvalidInput"
+    );
+}

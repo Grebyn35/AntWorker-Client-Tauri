@@ -10,9 +10,11 @@ import {
   fileFrame,
   filesDrawnFor,
   filesNow,
+  filesOf,
   filesOfTwo,
   filesRead,
   filesShown,
+  inCapitals,
   LOGO,
   menuButtonOf,
   NO_SUCH_FILE,
@@ -123,4 +125,26 @@ test('workspace_files_025_a_refusal_that_says_nothing_of_the_file_leaves_its_row
 
   expect(await screen.findByText("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png']);
+});
+
+test('workspace_files_018_the_row_of_a_file_whose_id_the_api_gave_in_capitals_shows_its_download', async () => {
+  const shell = await filesOf([inCapitals(REPORT)]);
+  holdsDownloads(shell, PLACE);
+  await userEvent.click(buttonOf('Download', REPORT) as HTMLElement);
+
+  await comes(shell, 0, 58);
+
+  expect(filesNow()).toEqual(['Q3 report.pdf58%']);
+  expect(buttonOf('Stop downloading', REPORT)).not.toBeNull();
+});
+
+test('workspace_files_025_a_download_whose_file_was_deleted_meanwhile_says_that_it_can_t_go_on_once_its_connection_breaks', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  await sends(shell, fileFrame('file.deleted', inCapitals(REPORT)));
+  await filesShown(1);
+
+  await ends.failed(0, { kind: 'broke' });
+
+  const said = toastOf("Couldn't download Q3 report.pdf");
+  expect(within(said).getByText('Nothing was changed. This is no longer available.')).toBeDefined();
 });

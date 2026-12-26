@@ -16,7 +16,7 @@ import { capabilities, USER } from './start';
 import { type PageOfAnArea, pageDrawnFor, rowsIn, type Whose, wordsIn, wordsShownIn } from './workspace_page';
 import { ACME, FILES, filesPage, filesRead, MIA } from './workspaces';
 
-export { SECOND } from './list';
+export { SECOND, THIRD } from './list';
 export { ADAM, MEMBER, memberFrame, memberRead, NO_SUCH, OLIVIA, readOf as readOfMember } from './members';
 export { sends } from './workspace_page';
 export { FILES, filesPage, filesRead, MIA } from './workspaces';
@@ -267,4 +267,9 @@ export async function askToDelete(file: File): Promise<HTMLElement> {
 /** Presses `Delete file` in the confirmation that is open. */
 export async function confirmTheDeletion(): Promise<void> {
   await userEvent.click(confirmationsButton('Delete file'));
+}
+
+/** `file` by its ID in capitals. */
+export function inCapitals(file: File): File {
+  return { ...file, id: file.id.toUpperCase() };
 }

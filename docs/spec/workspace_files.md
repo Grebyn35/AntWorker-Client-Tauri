@@ -17,7 +17,7 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 
 | Frame | Behaviors |
 |---|---|
-| `file.deleted` | WORKSPACE_FILES-009 |
+| `file.deleted` | WORKSPACE_FILES-009, WORKSPACE_FILES-025 |
 | `file.uploaded` | WORKSPACE_FILES-008, WORKSPACE_FILES-010, WORKSPACE_FILES-022 |
 
 ## Boards
@@ -83,7 +83,7 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| WORKSPACE_FILES-025 | While the person may send `GET /v1/workspaces/{workspace_id}/files/{file_id}/content` in the open workspace (WORKSPACES-024), each row has the button of its file's download before the menu of its actions, at which Tab stops (COMPONENTS-047). The row's name and that button show the download as SHELL-133 says, and it goes, ends and is held as SHELL-132 and SHELL-134 say, with the file's name and its size. A file whose row goes while it is downloaded, since someone deleted it, is saved all the same where the API gives it whole. Where the API refuses a download with `files.not_found`, the file's row goes, too, as WORKSPACE_FILES-009 says, also where the page was left and opened again meanwhile | UI-04, UI-06, UI-10, ADR-0070 | `workspace_files_025_` |
+| WORKSPACE_FILES-025 | While the person may send `GET /v1/workspaces/{workspace_id}/files/{file_id}/content` in the open workspace (WORKSPACES-024), each row has the button of its file's download before the menu of its actions, at which Tab stops (COMPONENTS-047). The row's name and that button show the download as SHELL-133 says, and it goes, ends and is held as SHELL-132 and SHELL-134 say, with the file's name and its size. A file whose row goes while it is downloaded, since someone deleted it, is saved all the same where the API gives it whole: a frame `file.deleted` that comes while the window's frame is drawn, whichever page shows, has the window's downloads hear that the file is gone (SHELL-138). Where the API refuses a download with `files.not_found`, the file's row goes, too, as WORKSPACE_FILES-009 says, also where the page was left and opened again meanwhile | UI-04, UI-06, UI-10, ADR-0070 | `workspace_files_025_` |
 
 ### The public link of a file
 
@@ -118,7 +118,7 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 
 **The upload** is `src/workspace_files/upload_file.tsx`'s, over `shell`'s uploads and dialog (the `shell` spec's Design, The transfers that the window holds). `Live` takes the answer of an upload as it takes the read of a file that a frame names. Where the page was left and opened again while the file went, the answer finds the list that began the upload gone, and the frame `file.uploaded` brings the file's row, or the page's first read does.
 
-**The download** is `src/workspace_files/download_file.tsx`'s, over `shell`'s downloads. The area asks for the file's bytes by its ID, and not by the `content_url` that the API gave it, since the sender carries the session's access token (ADR-0070).
+**The download** is `src/workspace_files/download_file.tsx`'s, over `shell`'s downloads. The area asks for the file's bytes by its ID, and not by the `content_url` that the API gave it, since the sender carries the session's access token (ADR-0070). `useDeletionsOfDownloads`, which the window's composition file has run with the page's hook, whichever page shows, hears each frame `file.deleted` for the downloads. Of a deletion whose frame the replay of the stream lost, nothing tells them: where the connection of such a download breaks, its row has gone and no toast says so, and the window's frame drops it as it goes.
 
 **The confirmation** is in `src/workspace_files/delete_file.tsx`, the components' `AlertDialog`, and is the page's own, not the row's: it stays open where the row goes meanwhile, since someone else deleted the file. The button that acts is red (UI-07).
 

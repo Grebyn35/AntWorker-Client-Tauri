@@ -67,7 +67,7 @@ export { type Moving, RowMoves, rowMotion } from './row_moves';
 export { copyLink, Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
 export { listened, type Told, useToldOrAsked } from './told';
 export { DownloadButton, FileName, RefusedUploads, UploadName } from './transfer_parts';
-export { HeldTransfers, useDownloads, useUploads } from './transfers';
+export { HeldTransfers, useDownloads, useFileGone, useUploads } from './transfers';
 export { HeldUpdate, useUpdate } from './update';
 export { UploadDialog } from './upload_dialog';
 export type { Upload } from './uploads';

@@ -98,6 +98,26 @@ test('shell_121_a_file_is_private_that_the_person_says_nothing_of_or_makes_priva
   }
 });
 
+test('shell_121_after_a_public_upload_the_dialog_opens_with_private_chosen_and_no_file', async () => {
+  await opened(BUDGET);
+  await chooses(BUDGET);
+  await userEvent.click(choice('Public'));
+  await userEvent.click(dialogsButton('Upload'));
+  await focusComesBackTo(opener);
+
+  await userEvent.click(opener());
+  await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
+
+  expect([choice('Private').checked, choice('Public').checked]).toEqual([true, false]);
+  expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
+  await chooses(BUDGET);
+  await userEvent.click(dialogsButton('Upload'));
+  expect(uploaded).toEqual([
+    [BUDGET, 'public'],
+    [BUDGET, 'private'],
+  ]);
+});
+
 test('shell_121_a_second_press_of_upload_as_the_dialog_fades_out_uploads_nothing_more', async () => {
   await opened(BUDGET);
   await chooses(BUDGET);

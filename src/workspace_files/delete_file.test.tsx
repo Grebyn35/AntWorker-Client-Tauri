@@ -27,9 +27,11 @@ import {
   fileFrame,
   filesDrawnFor,
   filesNow,
+  filesOf,
   filesOfTwo,
   filesRead,
   filesShown,
+  inCapitals,
   LOGO,
   menuButtonOf,
   NO_SUCH_FILE,
@@ -284,4 +286,15 @@ test('workspace_files_014_where_the_permission_to_delete_goes_a_private_files_me
   await sends(shell, workspaceUpdated(ACME.id));
   await waitFor(() => expect(menuButtonOf(REPORT)).not.toBeNull());
   expect(confirmation()).toBeNull();
+});
+
+test('workspace_files_018_a_file_whose_id_the_api_gave_in_capitals_goes_once_the_person_deletes_it', async () => {
+  const shell = await filesOf([inCapitals(REPORT), LOGO]);
+  reduceMotion();
+  shell.replies(DELETE_FILE, DELETED);
+  await askToDelete(REPORT);
+
+  await confirmTheDeletion();
+
+  await waitFor(() => expect(filesNow()).toEqual(['logo.png']));
 });

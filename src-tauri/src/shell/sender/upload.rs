@@ -81,10 +81,10 @@ impl UploadFile {
         let known = opened(path)
             .and_then(|file| file.metadata())
             .map_err(kind)?;
-        let name = path.file_name().filter(|_| known.is_file());
         Ok(Self {
             path: path.to_owned(),
-            name: name
+            name: path
+                .file_name()
                 .ok_or_else(|| FailureKind::of(&io::ErrorKind::InvalidInput))?
                 .to_string_lossy()
                 .into_owned(),
@@ -169,12 +169,21 @@ impl UploadFile {
 }
 
 /// Opens the file at `path`.
+///
+/// # Errors
+///
+/// Fails where it can't be opened, and where it is no file, before it is opened: the open of a named pipe
+/// waits until something writes to it.
 #[expect(
     clippy::disallowed_methods,
     reason = "each caller runs where the async runtime puts blocking work (CODE-07)"
 )]
 fn opened(path: &Path) -> io::Result<File> {
-    File::open(path)
+    if std::fs::metadata(path)?.is_file() {
+        File::open(path)
+    } else {
+        Err(io::ErrorKind::InvalidInput.into())
+    }
 }
 
 /// Gives `gives` the first `size` bytes of `file`, a piece at a time, until the file's end, its first

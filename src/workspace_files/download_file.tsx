@@ -2,9 +2,10 @@
 // `GET /v1/workspaces/{workspace_id}/files/{file_id}/content`): how far each file's is, which the
 // window holds, and the button that begins, stops and resumes it (WORKSPACE_FILES-025).
 
-import type { ReactNode } from 'react';
-import type { File } from '../contract';
-import { type Download, DownloadButton, type LostFocus, useDownloads } from '../shell';
+import { type ReactNode, useCallback } from 'react';
+import type { File, Frame } from '../contract';
+import { type Download, DownloadButton, type LostFocus, useDownloads, useFileGone } from '../shell';
+import { useFrames } from '../startup';
 import { useMaySend } from '../workspaces';
 import { idOf } from './live';
 
@@ -50,4 +51,21 @@ export function useDownloading(workspace: string, { onGone, focus }: Does): Down
     ) : null;
   };
   return { downloadOf, buttonOf };
+}
+
+/**
+ * Has the downloads hear of each file that a frame says was deleted, whichever page shows, since one whose
+ * connection breaks then has no row on which it says so (WORKSPACE_FILES-025, SHELL-138).
+ */
+export function useDeletionsOfDownloads(): void {
+  const fileGone = useFileGone();
+  const heard = useCallback(
+    (frame: Frame): void => {
+      if (frame.event === 'file.deleted') {
+        fileGone(idOf(frame.data.file_id));
+      }
+    },
+    [fileGone],
+  );
+  useFrames('file.deleted', heard);
 }

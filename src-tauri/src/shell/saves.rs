@@ -90,6 +90,13 @@ impl Saves {
         true
     }
 
+    /// Whether the window stopped the download `transfer`.
+    pub fn is_stopped(&self, transfer: u32) -> bool {
+        let hand = self.0.hand.lock().held();
+        let copy = hand.copies.get(&transfer);
+        copy.is_some_and(|copy| matches!(copy.stage, Stage::Stopped))
+    }
+
     /// Holds that the file of the download `transfer` came whole, until what this gives is dropped, as
     /// once the file is saved.
     pub fn came_whole(&self, transfer: u32) -> Saving {

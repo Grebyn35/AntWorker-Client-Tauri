@@ -22,6 +22,7 @@ import {
   filesShown,
   filesWithNextPage,
   HANDBOOK,
+  inCapitals,
   LOGO,
   NO_SUCH_FILE,
   NOTES,
@@ -31,18 +32,13 @@ import {
   SECOND,
   searchFor,
   sends,
+  THIRD,
 } from '../../tests/window/files';
-import { FAILURES } from '../../tests/window/list';
+import { FAILURES, typeInWhileTheSearchWaits } from '../../tests/window/list';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
-import type { File } from '../contract';
-
-/** `file` by its ID in capitals. */
-function inCapitals(file: File): File {
-  return { ...file, id: file.id.toUpperCase() };
-}
 
 /** The list of the report and the logo, on a clock that the test moves, as the plan is uploaded, which the area read. */
 async function planUploaded(): Promise<StandInShell> {
@@ -98,6 +94,30 @@ test('workspace_files_008_while_there_is_a_next_page_a_file_shows_that_was_uploa
   await sends(shell, fileFrame('file.uploaded', NOTES), fileFrame('file.uploaded', HANDBOOK));
 
   expect(await filesShown(5)).toEqual(['plan.pdf', 'Q3 report.pdf', 'handbook.pdf', 'notes.txt', 'logo.png']);
+});
+
+/** A file that was uploaded between the report and the logo. */
+const BETWEEN = { ...PLAN, created_at: '2026-11-30T10:00:00Z' };
+
+test('workspace_files_008_once_a_next_page_came_a_file_shows_down_to_the_end_of_that_page_and_no_further', async () => {
+  const shell = await filesWithNextPage([REPORT], filesPage(THIRD, LOGO));
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  await filesShown(2);
+  shell.replies(FILE, fileRead(NOTES), fileRead(BETWEEN));
+
+  await sends(shell, fileFrame('file.uploaded', NOTES), fileFrame('file.uploaded', BETWEEN));
+
+  expect(await filesShown(3)).toEqual(['Q3 report.pdf', 'plan.pdf', 'logo.png']);
+});
+
+test('workspace_files_008_down_to_the_end_of_the_pages_read_a_file_shows_also_where_the_last_row_went', async () => {
+  const shell = await filesWithNextPage([REPORT, LOGO]);
+  reduceMotion();
+  shell.replies(FILE, fileRead(BETWEEN));
+
+  await sends(shell, fileFrame('file.deleted', LOGO), fileFrame('file.uploaded', BETWEEN));
+
+  await waitFor(() => expect(filesNow()).toEqual(['Q3 report.pdf', 'plan.pdf']));
 });
 
 test('workspace_files_008_where_the_read_of_the_file_fails_the_list_stays_as_it_was', async () => {
@@ -226,6 +246,17 @@ test('workspace_files_010_while_the_search_field_holds_words_an_uploaded_file_ha
   expect(shell.requestsOf(FILE)).toEqual([]);
 });
 
+test('workspace_files_010_a_frame_that_comes_before_the_search_was_read_has_the_first_page_read_with_the_words_of_the_field', async () => {
+  const shell = await filesOfTwo(filesRead(PLAN));
+  await typeInWhileTheSearchWaits(field(), 'plan');
+
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+
+  await waitFor(() => expect(filesNow()).toEqual(['plan.pdf']));
+  expect(shell.requestsOf(FILES)).toEqual([filesAsked(), filesAsked({ search: 'plan' })]);
+  expect(shell.requestsOf(FILE)).toEqual([]);
+});
+
 /**
  * The report and the logo, which a search for `o` found, while the read of the plan, which was uploaded before
  * it, is under way, and whose later reads of the list the stand-in answers with `later`, in turn.
@@ -335,6 +366,42 @@ test('workspace_files_012_a_file_that_the_pages_hold_too_shows_once_and_one_olde
   await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
 
   expect(await filesShown(4)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png', 'handbook.pdf']);
+});
+
+test('workspace_files_012_a_file_that_is_deleted_while_the_next_page_is_read_isn_t_among_the_rows_that_it_adds', async () => {
+  const shell = await filesWithNextPage([REPORT], { kind: 'waits' });
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await sends(shell, fileFrame('file.deleted', LOGO));
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO, NOTES)));
+
+  expect(await filesShown(2)).toEqual(['Q3 report.pdf', 'notes.txt']);
+});
+
+test('workspace_files_012_a_file_whose_read_ends_once_the_page_that_holds_it_shows_stays_one_row', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(FILE, { kind: 'waits' });
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  await act(async () => shell.answerWaiting(FILES, filesRead(PLAN, REPORT)));
+  await filesShown(2);
+
+  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+  expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf']);
+});
+
+test('workspace_files_012_while_the_note_shows_and_a_page_is_read_a_frame_has_the_file_read_which_its_answer_then_shows', async () => {
+  const shell = await filesDrawn(INTERNAL_ERROR, { kind: 'waits' });
+  await screen.findByText("Couldn't load the files");
+  await sends(shell, opened(true));
+  expect(screen.getByText("Couldn't load the files")).toBeDefined();
+  shell.replies(FILE, fileRead(PLAN));
+
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  expect(shell.requestsOf(FILE)).toEqual([askedOf(FILE, PLAN)]);
+  await act(async () => shell.answerWaiting(FILES, filesRead(REPORT)));
+
+  expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
 });
 
 test('workspace_files_012_a_file_that_was_deleted_while_it_was_read_comes_no_more', async () => {

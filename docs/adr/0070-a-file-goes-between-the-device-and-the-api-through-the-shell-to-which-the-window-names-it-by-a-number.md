@@ -13,7 +13,7 @@ What held before this decision:
 - A request ends 30 seconds after its first try began (SHELL-024), a time in which a large file doesn't pass over a slow connection.
 - The app keeps nothing of what the API gave on the device but what SEC-19 lists, and [the plan](../plan.md#on-the-device) says that no part of a download that didn't end stays where the person chose to save it.
 
-Seven points are open: which half opens the system's dialogs, how the window names a file, how the bytes pass, how long a transfer may take, where the bytes of a download wait until they are whole, by which of its two ways a download asks for the file, and what holds a transfer whose page the person leaves.
+Nine points are open: which half opens the system's dialogs, and by which crate, how the window names a file, how the bytes pass, how long a transfer may take, where the bytes of a download wait until they are whole, by which of its two ways a download asks for the file, what holds a transfer whose page the person leaves, and what shows a saved file in its folder.
 
 ## Decision
 
@@ -40,7 +40,7 @@ The other designs:
 
 ## Consequences
 
-- The `shell` spec states the dialogs and the commands (SHELL-111 to SHELL-116, SHELL-124 to SHELL-131, SHELL-137), the transfers that the window holds and what a list draws of them (SHELL-117 to SHELL-120, SHELL-123, SHELL-132 to SHELL-134), and the dialog of `Dlg-08-Upload.dc.html` (SHELL-121, SHELL-122), which an area draws with its own title and its own words of who can download a private file.
+- The `shell` spec states the dialogs and the commands (SHELL-111 to SHELL-116, SHELL-124 to SHELL-131, SHELL-137), the transfers that the window holds and what a list draws of them (SHELL-117 to SHELL-120, SHELL-123, SHELL-132 to SHELL-134, SHELL-138), and the dialog of `Dlg-08-Upload.dc.html` (SHELL-121, SHELL-122), which an area draws with its own title and its own words of who can download a private file.
 - The shell depends on `rfd`, on Windows on `opener`, and on `bytes`, `http-body`, `percent-encoding`, `raw-window-handle` and `tempfile`, which other crates of its brought already.
 - `opener` takes `zbus` on Linux, where the shell takes no `opener`. `Cargo.lock` names it all the same, with 27 crates more that no build compiles, and `just advisories` reads them: three have an advisory that calls them unmaintained, each with its line in `advisories.json` (SEC-12).
 - What the systems' dialogs, and their programs for files, do is shown by runs, which the `shell` spec's Design gives. On Linux, app tests type a path into GTK's file chooser, and `just device-test` shows on each system that the folder is shown.

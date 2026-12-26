@@ -52,6 +52,9 @@ fn shell_124_the_name_that_is_filled_in_holds_no_sign_that_parts_a_path_and_is_n
         "",
         " .",
         ".hidden",
+        "%PUBLIC%.pdf",
+        "50% of 100%.pdf",
+        "100% sure.pdf",
     ] {
         started
             .command("choose_place", json!({ "name": name }))
@@ -75,6 +78,9 @@ fn shell_124_the_name_that_is_filled_in_holds_no_sign_that_parts_a_path_and_is_n
             "_",
             "_ .",
             ".hidden",
+            "_PUBLIC_.pdf",
+            "50_ of 100_.pdf",
+            "100% sure.pdf",
         ]
     );
 }

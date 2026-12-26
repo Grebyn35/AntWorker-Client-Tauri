@@ -1,10 +1,13 @@
 import { screen, waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { holdsDownloads, PLACE } from '../../tests/window/downloads';
 import {
   ACME_WITH_FILES,
   FILES,
   field,
+  fileFrame,
   fileRows,
   filesAsked,
   filesRead,
@@ -24,6 +27,7 @@ import {
   startOnFiles,
   uploadsTheBudget,
 } from '../../tests/window/files_window';
+import { toastOf } from '../../tests/window/page';
 import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import { chooseInTheSwitcher } from '../../tests/window/switcher';
 import { startTheWindow } from '../../tests/window/window';
@@ -155,4 +159,19 @@ test('workspace_files_013_the_pictures_that_the_rows_of_the_workspace_before_sho
   await pictureShows();
 
   expect(shell.inputsOf('picture')).toEqual([{ path: AVATAR_PATH }, { path: AVATAR_PATH }]);
+});
+
+test('workspace_files_025_the_downloads_hear_of_a_deleted_file_while_another_page_shows', async () => {
+  const shell = shellWithFiles(WITH_FILES, ACME_WITH_FILES);
+  const ends = holdsDownloads(shell, PLACE);
+  await startOnFiles();
+  await userEvent.click(screen.getByRole('button', { name: 'Download Q3 report.pdf' }));
+  await screen.findByRole('button', { name: 'Stop downloading Q3 report.pdf' });
+  await userEvent.click(screen.getByRole('button', { name: 'Members' }));
+  await waitFor(() => expect(openTitle()).toBe('Members'));
+
+  await act(() => shell.frame(fileFrame('file.deleted', REPORT)));
+  await ends.failed(0, { kind: 'broke' });
+
+  expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
 });

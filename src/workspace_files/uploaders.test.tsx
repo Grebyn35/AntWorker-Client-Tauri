@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { INTERNAL_ERROR } from '../../tests/window/answers';
 import { settled } from '../../tests/window/draw';
 import {
   ACME_WITH_FILES,
@@ -13,8 +14,10 @@ import {
   fileRows,
   filesDrawn,
   filesDrawnFor,
+  filesOf,
   filesOfTwo,
   filesRead,
+  filesShown,
   filesWithNextPage,
   HANDBOOK,
   LOGO,
@@ -28,6 +31,7 @@ import {
   PLAN,
   REPORT,
   readOfMember,
+  searchFor,
   sends,
   uploadersNow,
 } from '../../tests/window/files';
@@ -35,6 +39,7 @@ import { FAILURES } from '../../tests/window/list';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
+import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
@@ -79,6 +84,31 @@ test('workspace_files_003_the_uploaders_of_a_next_page_are_read_as_it_comes_and_
     expect(uploadersNow()).toEqual(['Olivia Owner', 'Adam Admin', 'Mia Member', 'Someone who left']),
   );
   expect(shell.requestsOf(MEMBER)).toEqual([OLIVIA, ADAM, MIA].map(readOfMember));
+});
+
+test('workspace_files_003_a_change_of_the_rows_while_an_uploader_is_read_has_them_read_no_second_time', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  reduceMotion();
+  shell.replies(MEMBER, { kind: 'waits' });
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO, HANDBOOK)));
+
+  await sends(shell, fileFrame('file.deleted', HANDBOOK));
+  await filesShown(1);
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+
+  await waitFor(() => expect(uploadersNow()).toEqual(['Adam Admin']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOfMember(ADAM)]);
+});
+
+test('workspace_files_003_an_uploader_is_read_once_while_the_page_shows_also_where_its_list_failed_and_is_read_again', async () => {
+  const shell = await filesOf([REPORT], INTERNAL_ERROR, filesRead(REPORT));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
+  await searchFor('q3');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
+  expect(shell.requestsOf(MEMBER)).toEqual([readOfMember(OLIVIA)]);
 });
 
 test('workspace_files_003_a_still_bar_stands_there_while_they_are_read_and_nothing_once_that_fails', async () => {
@@ -230,4 +260,19 @@ test('workspace_files_019_where_the_replay_was_cut_short_each_uploader_is_read_a
   await sends(shell, opened(true));
 
   await waitFor(() => expect(shell.requestsOf(MEMBER).slice(2)).toEqual([OLIVIA, ADAM].map(readOfMember)));
+});
+
+test('workspace_files_019_after_a_failure_of_any_kind_of_a_read_again_someone_who_left_stays_so', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(MEMBER, NO_SUCH);
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
+  await waitFor(() => expect(uploadersNow()).toEqual(['Someone who left']));
+  for (const [index, failure] of FAILURES.entries()) {
+    shell.replies(MEMBER, failure);
+    await sends(shell, memberFrame('member.joined', ADAM));
+    await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(index + 2));
+    await settled();
+
+    expect(uploadersNow()).toEqual(['Someone who left']);
+  }
 });

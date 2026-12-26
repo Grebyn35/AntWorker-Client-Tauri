@@ -19,16 +19,24 @@ fn shell_106_a_restart_opens_the_built_app_again_and_ends_the_one_that_ran() {
     let _ends = EndsWithTheTest(&app);
     let driver = Driver::start(&app);
     assert_eq!(app.wait_for_lines("app.started", 1).len(), 1);
-    let [ran] = processes_of(app.program())[..] else {
-        panic!("one process runs the app");
-    };
+    let ran = the_one_that_runs(&app, "one process runs the app", None);
 
     driver.send_command_to_the_end("plugin:shell|restart");
 
     assert_eq!(app.wait_for_lines("app.started", 2).len(), 2);
-    let runs = wait_for("the app that ran has ended", || {
-        let runs = processes_of(app.program());
-        (!runs.contains(&ran)).then_some(runs)
-    });
-    assert_eq!(runs.len(), 1, "the app that opened again runs: {runs:?}");
+    the_one_that_runs(
+        &app,
+        "the app that ran has ended, and one that opened again runs",
+        Some(ran),
+    );
+}
+
+/// Waits until one process runs `app`, which isn't `ran`, and gives its number. `what` says what is waited
+/// for. A process that the app starts, as WebKitGTK starts its own, runs the app's program for a moment, until
+/// it takes its own.
+fn the_one_that_runs(app: &App, what: &str, ran: Option<u32>) -> u32 {
+    wait_for(what, || match processes_of(app.program())[..] {
+        [runs] if Some(runs) != ran => Some(runs),
+        _ => None,
+    })
 }

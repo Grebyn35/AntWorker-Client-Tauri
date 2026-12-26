@@ -141,6 +141,26 @@ fn shell_127_where_the_api_gives_the_whole_file_again_it_starts_again() {
 }
 
 #[test]
+fn shell_127_one_that_started_again_goes_on_by_the_tag_of_the_file_that_it_started_with() {
+    const NEWER: &str = "\"8d7c\"";
+    let newer = |reply: Reply| reply.without("ETag").header("ETag", NEWER);
+    let (started, number) = started_with_a_place(vec![
+        whole(b"another file").closed_in_body(),
+        newer(whole(FILE)).closed_in_body(),
+        newer(rest(6)),
+    ]);
+    for _ in 0..2 {
+        assert_eq!(download(&started, number), failure("broke"));
+    }
+
+    download(&started, number).expect("the file is saved");
+
+    let tags = [None, Some(ETAG.to_owned()), Some(NEWER.to_owned())];
+    assert_eq!(headers(&started, "if-range"), tags);
+    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
+}
+
+#[test]
 fn shell_127_where_the_api_gave_no_tag_of_the_bytes_the_file_is_asked_for_whole() {
     for first in [
         whole(FILE).without("ETag"),
