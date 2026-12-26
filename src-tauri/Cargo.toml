@@ -54,6 +54,7 @@ rfd = { workspace = true, features = ["gtk3"] }
 [target.'cfg(windows)'.dependencies]
 clipboard-win = { workspace = true }
 keyring-core = { workspace = true }
+opener = { workspace = true, features = ["reveal"] }
 windows-native-keyring-store = { workspace = true }
 windows-registry = { workspace = true }
 

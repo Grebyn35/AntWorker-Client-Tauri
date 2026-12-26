@@ -16,28 +16,35 @@ fn shell_131_the_systems_program_for_files_shows_the_folder_of_a_file_whose_name
     for name in ["Q3 report, final.pdf", "report,final.pdf"] {
         let folder = tempfile::tempdir().expect("the system gives a temporary directory");
         let file = folder.path().join(name);
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
-        )]
-        std::fs::write(&file, b"twelve bytes").expect("the file is written");
+        // The other file stands first in the folder, so a mark that is no more than the first item's is not
+        // on the file.
+        for path in [&file, &folder.path().join("0 other.pdf")] {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
+            )]
+            std::fs::write(path, b"twelve bytes").expect("the file is written");
+        }
 
-        let shown = SystemDevice::default().show_in_folder(&file);
+        for has_been_shown in [false, true] {
+            let shown = SystemDevice::default().show_in_folder(&file);
 
-        assert_eq!(shown, Ok(()));
-        wait_for("the folder is shown", SHOWN, || shows(&file).then_some(()));
+            assert_eq!(shown, Ok(()));
+            wait_for("the folder is shown", SHOWN, || {
+                shows(&file, has_been_shown).then_some(())
+            });
+        }
     }
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "linux"))]
 #[test]
-fn shell_131_a_path_that_holds_a_quote_goes_to_no_program() {
-    let shown = SystemDevice::default().show_in_folder(Path::new("C:\\a\" /root,\"C:\\b.pdf"));
+fn shell_131_the_system_shows_no_folder_of_a_file_that_is_gone_and_that_is_a_failure() {
+    let folder = tempfile::tempdir().expect("the system gives a temporary directory");
 
-    assert_eq!(
-        shown.map_err(|kind| kind.name().to_owned()),
-        Err("InvalidInput".to_owned())
-    );
+    let shown = SystemDevice::default().show_in_folder(&folder.path().join("gone.pdf"));
+
+    assert!(shown.is_err(), "it was shown");
 }
 
 /// Whether `path`, as the system's program wrote it, is `file`'s, by its name and the name of its
@@ -56,19 +63,19 @@ fn is_of(path: &str, file: &Path) -> bool {
 }
 
 /// Whether the session's program for folders was given the folder of `file`, in which it leaves a file
-/// (`xtask/src/session.rs`).
+/// (`xtask/src/session.rs`), which this then removes.
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
     reason = "a test runs on a thread that no async code waits for, so it may block (CODE-07)"
 )]
-fn shows(file: &Path) -> bool {
-    file.with_file_name("shown").exists()
+fn shows(file: &Path, _has_been_shown: bool) -> bool {
+    std::fs::remove_file(file.with_file_name("shown")).is_ok()
 }
 
 /// Whether a window of Finder's marks `file`, which this then closes.
 #[cfg(target_os = "macos")]
-fn shows(file: &Path) -> bool {
+fn shows(file: &Path, _has_been_shown: bool) -> bool {
     let script = r#"tell application "Finder"
   set marked to selection
   if (count of marked) is not 1 then return "nothing"
@@ -82,18 +89,25 @@ end tell"#;
     )
 }
 
-/// Whether a window of Explorer's marks `file`, which this then closes: as the item that the keys act on,
-/// which it draws an outline around, where it opens a folder for the first time, and as the selected one
-/// too otherwise.
+/// Whether a window of Explorer's shows the folder of `file`, which this then closes, with the file as the
+/// one selected item where Explorer `has_been_shown` the folder before: the first time, it selects none.
 #[cfg(windows)]
-fn shows(file: &Path) -> bool {
-    let name = file.file_name().and_then(std::ffi::OsStr::to_str);
+fn shows(file: &Path, has_been_shown: bool) -> bool {
+    let mut parts = file.iter().rev().filter_map(std::ffi::OsStr::to_str);
+    let (Some(name), Some(folder)) = (parts.next(), parts.next()) else {
+        panic!("the file has a name, and stands in a folder that has one");
+    };
+    let marked = if has_been_shown {
+        "@($window.Document.SelectedItems() | ForEach-Object { $_.Path }) -join '|'".to_owned()
+    } else {
+        format!("$shown + '\\{name}'")
+    };
     let script = format!(
         r"foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) {{
-  $item = $window.Document.FocusedItem
-  if ($item -and $item.Path.EndsWith('{}')) {{ $item.Path; $window.Quit() }}
-}}",
-        name.expect("the file has a name")
+  $shown = $window.Document.Folder.Self.Path
+  $marked = {marked}
+  if ($shown -and $shown.EndsWith('\{folder}') -and $marked.EndsWith('\{name}')) {{ $marked; $window.Quit() }}
+}}"
     );
     let marked = crate::support::printed_by("powershell", &["-NoProfile", "-Command", &script]);
     marked.lines().any(|path| is_of(path, file))

@@ -63,6 +63,9 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # terms of service (SHELL-072), and on Linux the folder of a saved file (SHELL-131): with `shellexecute-on-windows`, through `ShellExecuteExW` on Windows,
 # which starts no PowerShell.
 open = { version = "5.4.5", default-features = false, features = ["shellexecute-on-windows"] }
+# Shows a saved file in its folder on Windows, by the system's own function for it, which the shell
+# can't call itself without `unsafe` (SHELL-131, CODE-06): that is its feature `reveal`.
+opener = { version = "0.9.0", default-features = false }
 # Writes the name of an uploaded file into `Content-Disposition`, in the characters of RFC 8187
 # (SEC-17). `url` takes the crate already.
 percent-encoding = { version = "2.3.2", default-features = false, features = ["alloc"] }

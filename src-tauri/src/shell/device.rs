@@ -5,7 +5,7 @@ use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
@@ -193,8 +193,8 @@ pub trait Device: Send + Sync + 'static {
     fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind>;
 
     /// Shows the file at `path` in its folder, in the system's own program for files: with the file
-    /// marked on Windows and on macOS, and the folder alone on Linux, where no one way marks it on every
-    /// desktop. It may block its thread.
+    /// marked on macOS, and on Windows where Explorer has shown the folder before, and the folder alone on
+    /// Linux, where no one way marks it on every desktop. It may block its thread.
     ///
     /// # Errors
     ///
@@ -377,21 +377,14 @@ impl Device for SystemDevice {
     }
 }
 
-/// Has Windows' Explorer show the folder of the file at `path`, with the file marked. Explorer reads its
-/// arguments in a form of its own, in which a path that holds a `,`, a `=` or a `;` stands in quotes: the
-/// standard library writes them around an argument that holds a space or a tab alone. No path on Windows
-/// holds a quote (SEC-17), and one that does is refused.
+/// Has Windows' Explorer show the folder of the file at `path`, by the system's function for it, which is
+/// given the file, and not a text of arguments that holds its path, and which says whether it failed.
 #[cfg(windows)]
 fn shown_in_folder(path: &Path) -> io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    if path.as_os_str().as_encoded_bytes().contains(&b'"') {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let mut marked = std::ffi::OsString::from("/select,\"");
-    marked.push(path);
-    marked.push("\"");
-    // Whether it showed the folder isn't waited for.
-    Command::new("explorer").raw_arg(marked).spawn().map(drop)
+    opener::reveal(path).map_err(|error| match error {
+        opener::OpenError::Io(error) => error,
+        error => io::Error::other(error),
+    })
 }
 
 /// Has macOS' Finder show the folder of the file at `path`, with the file marked.

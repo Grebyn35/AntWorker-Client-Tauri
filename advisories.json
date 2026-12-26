@@ -2,5 +2,17 @@
   {
     "id": "RUSTSEC-2026-0543",
     "reason": "chrono is listed as unmaintained. The lock file names it as an optional dependency of serde_with, whose feature for it no crate turns on, so no build of the workspace compiles it: `cargo tree --workspace --target all -e all -i chrono` prints no crate."
+  },
+  {
+    "id": "RUSTSEC-2026-0370",
+    "reason": "zvariant is listed as unmaintained. zbus brings it, which opener takes on Linux alone, and the shell takes opener on Windows alone, so no build of the workspace compiles it: `cargo tree --workspace --all-features --target <system> -e all -i zvariant` prints no crate for any of the four systems that the client is built for."
+  },
+  {
+    "id": "RUSTSEC-2026-0371",
+    "reason": "zbus_names is listed as unmaintained. zbus brings it, which opener takes on Linux alone, and the shell takes opener on Windows alone, so no build of the workspace compiles it: `cargo tree --workspace --all-features --target <system> -e all -i zbus_names` prints no crate for any of the four systems that the client is built for."
+  },
+  {
+    "id": "RUSTSEC-2026-0372",
+    "reason": "zvariant_derive is listed as unmaintained. zbus brings it, which opener takes on Linux alone, and the shell takes opener on Windows alone, so no build of the workspace compiles it: `cargo tree --workspace --all-features --target <system> -e all -i zvariant_derive` prints no crate for any of the four systems that the client is built for."
   }
 ]
