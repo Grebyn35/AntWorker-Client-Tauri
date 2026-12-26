@@ -29,6 +29,17 @@ fn shell_131_the_systems_program_for_files_shows_the_folder_of_a_file_whose_name
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn shell_131_a_path_that_holds_a_quote_goes_to_no_program() {
+    let shown = SystemDevice::default().show_in_folder(Path::new("C:\\a\" /root,\"C:\\b.pdf"));
+
+    assert_eq!(
+        shown.map_err(|kind| kind.name().to_owned()),
+        Err("InvalidInput".to_owned())
+    );
+}
+
 /// Whether `path`, as the system's program wrote it, is `file`'s, by its name and the name of its
 /// folder, which no other has: the way to a temporary folder may lead through a link on macOS, and
 /// through a short name on Windows, in whose place the program writes another.

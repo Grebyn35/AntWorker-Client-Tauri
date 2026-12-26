@@ -173,6 +173,19 @@ fn shell_125_a_restart_of_the_app_waits_until_each_file_that_came_whole_is_at_it
 }
 
 #[test]
+fn shell_125_a_file_that_failed_to_be_saved_holds_back_no_restart() {
+    let (started, number) = started_with_a_place(vec![whole(FILE)]);
+    started.device.fail_saves();
+    assert_eq!(download(&started, number), failure("unwritable"));
+
+    let window = started.window();
+    let restart = thread::spawn(move || command_in(&window, "plugin:shell|restart", json!({})));
+
+    assert_eq!(joined("the restart ends", restart), Ok(Value::Null));
+    assert_eq!(started.device.restarts(), 1);
+}
+
+#[test]
 fn shell_125_a_file_that_comes_whole_during_a_restart_is_saved_once_that_failed() {
     let started = started_with_an_update_ready();
     started.device.fail_installs();
