@@ -14,7 +14,9 @@ What is left to do is in the repository's issues (DOC-07). Each step of the plan
 
 ## Rules for every change
 
-- **One working session takes one step of the plan,** or a part of one that the step's issue names, such as an area of the fifth or the seventh step. The step's issue holds what its working sessions need beyond the plan.
+- **One working session takes one step of the plan,** or a part of one that the step's issue names, such as an area of the fifth or the seventh step, the building of an area, or its review. The step's issue holds what its working sessions need beyond the plan.
+  - An area is built in one working session and reviewed in another, unless the one that built it has clear room for the review too. A working session that outgrows its context goes on from a summary, from wherever it stood, and what it had not written down is lost.
+  - Work that is larger than one working session is cut where the next one loses nothing: once the area is built, probed (ADR-0058) and pushed, with its review's issue open, or between two passes of a review, once the pass is recorded and what acted on it is pushed. It is never cut in the middle of a fix.
 - **Every fact has one home** (DOC-07). A rule change, a decision or a design choice is written into its home in the commit that makes it, never parked in an issue. The reasons and the evidence go in the commit message.
 - **Spec first.** A change to behavior writes the area's spec first, and brings the spec, the tests and the code in one change.
 - **What isn't built yet is the plan.** The plan states what a part must do and guarantee; the tools and libraries it uses are chosen when the part is built. When building shows the plan is wrong, correct the plan in the same change as the code, but for a question of the foundation, which a change of its own settles first (ADR-0023). A rule changes through "Changing a rule" in the standards README. A behavior is proven only when a test whose name starts with its test prefix passes, and it enters its spec in the change that brings that test (DOC-09).
