@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { followRegion, formatSize } from './index';
+import { followRegion, formatPercent, formatSize } from './index';
 
 afterEach(() => followRegion(null));
 
@@ -25,4 +25,12 @@ test('components_046_the_number_of_a_size_reads_as_the_devices_region_writes_one
   followRegion(null);
 
   expect([sweden, formatSize(1_200_000)]).toEqual(['1,2 MB', '1.2 MB']);
+});
+
+test('components_050_how_much_of_a_file_went_reads_as_the_devices_region_writes_a_percent', () => {
+  followRegion('US');
+  const us = [0, 34, 100].map(formatPercent);
+  followRegion('SE');
+
+  expect([us, formatPercent(34)]).toEqual([['0%', '34%', '100%'], '34\u00a0%']);
 });

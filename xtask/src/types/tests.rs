@@ -448,9 +448,9 @@ fn arch_04_the_shells_types_read_each_form() {
     let operations = made_of(&forms(), &format!("{RUST_DIR}operations.rs"));
     for expected in [
         "pub const OPERATIONS: [Operation; 4] = [",
-        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        idempotency_key: false,\n        body: &[],\n        successes: &[204],\n        media: &[],\n        etags: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
+        "        name: \"DELETE /v1/members/{id}\",\n        method: Method::Delete,\n        path: \"/v1/members/{id}\",\n        access: OperationAccess::Workspace,\n        idempotency_key: false,\n        content_disposition: false,\n        body: &[],\n        successes: &[204],\n        media: &[],\n        etags: &[],\n        refusals: &[(403, \"request.forbidden\"), (403, \"members.rank\")],",
         "        media: &[(200, \"image/png\"), (200, \"image/webp\")],",
-        "        idempotency_key: true,\n        body: &[\"application/json\"],\n        successes: &[201],",
+        "        idempotency_key: true,\n        content_disposition: false,\n        body: &[\"application/json\"],\n        successes: &[201],",
         "        refusals: &[(500, \"request.internal_error\")],",
     ] {
         assert!(operations.contains(expected), "{expected}\n\n{operations}");

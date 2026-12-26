@@ -2,34 +2,36 @@
 
 ## Purpose
 
-Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's members share. This spec covers what is built of the area: the page Files of the open workspace, with the list of its files, a page at a time, with a search, which changes as the stream's frames arrive, and the deletion of a file. The upload, the download and the public link of a file are not built yet.
+Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's members share. This spec covers what is built of the area: the page Files of the open workspace, with the list of its files, a page at a time, with a search, which changes as the stream's frames arrive, the upload of a file, and the deletion of one. The download and the public link of a file are not built yet.
 
 ## Contract
 
 | Operation | Behaviors |
 |---|---|
 | `GET /v1/workspaces/{workspace_id}/files` | WORKSPACE_FILES-001, WORKSPACE_FILES-002 |
+| `POST /v1/workspaces/{workspace_id}/files` | WORKSPACE_FILES-020, WORKSPACE_FILES-021 |
 | `GET /v1/workspaces/{workspace_id}/files/{file_id}` | WORKSPACE_FILES-008 |
 | `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` | WORKSPACE_FILES-014, WORKSPACE_FILES-016 |
 
 | Frame | Behaviors |
 |---|---|
 | `file.deleted` | WORKSPACE_FILES-009 |
-| `file.uploaded` | WORKSPACE_FILES-008, WORKSPACE_FILES-010 |
+| `file.uploaded` | WORKSPACE_FILES-008, WORKSPACE_FILES-010, WORKSPACE_FILES-022 |
 
 ## Boards
 
 | Board | Behaviors |
 |---|---|
-| `App-05-Files.dc.html` | WORKSPACE_FILES-002: the title, the table `Files` with its columns `Name`, `Size`, `Added by`, `Added` and `Visibility`, and a row of each file, `Private` or `Public`. WORKSPACE_FILES-003: who added a file, with their picture, and `Someone who left`. WORKSPACE_FILES-005: `Load more`. WORKSPACE_FILES-006: the search field `Search files`. WORKSPACE_FILES-014: the menu of a row. `Upload file` and each row's download are not built yet |
-| `App-06-Files-states.dc.html` | WORKSPACE_FILES-007: "No files yet", but for its button, and "Nothing matches the search". WORKSPACE_FILES-014: "As a member", who may not delete, and "Row menu, open", whose `Delete` is in red. The states of an upload and of a download, and `Copy public link`, are not built yet |
+| `App-05-Files.dc.html` | WORKSPACE_FILES-002: the title, the table `Files` with its columns `Name`, `Size`, `Added by`, `Added` and `Visibility`, and a row of each file, `Private` or `Public`. WORKSPACE_FILES-003: who added a file, with their picture, and `Someone who left`. WORKSPACE_FILES-005: `Load more`. WORKSPACE_FILES-006: the search field `Search files`. WORKSPACE_FILES-014: the menu of a row. WORKSPACE_FILES-020: `Upload file`. Each row's download is not built yet |
+| `App-06-Files-states.dc.html` | WORKSPACE_FILES-007: "No files yet", whose button is WORKSPACE_FILES-020's, and "Nothing matches the search". WORKSPACE_FILES-014: "As a member", who may not delete, and "Row menu, open", whose `Delete` is in red. WORKSPACE_FILES-021: "Uploading", whose "row waits at the top". WORKSPACE_FILES-023: "Upload refused". The states of a download, and `Copy public link`, are not built yet |
+| `Dlg-08-Upload.dc.html` | WORKSPACE_FILES-020: "From Upload file", with the title and the words of who can download a private file. The rest of the board is `shell`'s |
 | `Dlg-06-Confirmations.dc.html` | WORKSPACE_FILES-015: "Delete a file", "From a file's menu, in a workspace's Files", and "Delete a public file", where "The one extra consequence is named". WORKSPACE_FILES-016: "Afterwards", with the toast `File deleted` |
 | `Inv-10-Workspace-files.dc.html` | WORKSPACE_FILES-001: "This page exists only in a fork that keeps the files part", with the permission `files.read`. WORKSPACE_FILES-002 and WORKSPACE_FILES-006: "File list, with search by name". WORKSPACE_FILES-008: `file.uploaded`, after which "The file appears in the list". WORKSPACE_FILES-009: `file.deleted`, after which "The file leaves the list". WORKSPACE_FILES-016: "Delete, in the row's menu" |
 | `Nav-05-Screens.dc.html` | WORKSPACE_FILES-001: Files, in "This workspace", with the capability `files` and the permission `files.read` |
 | `Nav-01-Map.dc.html`, `Nav-03-Sidebar.dc.html` | WORKSPACE_FILES-001: the entry `Files` of the section `Workspace`, with its icon |
 | `Desk-02-Keyboard.dc.html` | WORKSPACE_FILES-014: "A row's menu", among the controls with no words, which each carry a tooltip. WORKSPACE_FILES-015: "A confirmation", whose focus starts on "The button that backs out", and "Focus comes back". WORKSPACE_FILES-016: "When that has gone, as a removed row has, focus goes to the first control of its list" |
 | `Dlg-12-Failures-and-answers.dc.html` | WORKSPACE_FILES-017: "Inside a dialog", the line above the buttons, with a title that names what was tried as the board's titles do |
-| `Motion-02-Moments.dc.html` | WORKSPACE_FILES-008 and WORKSPACE_FILES-009: "A row arrives while you watch" and "A row leaves". Design: "Loading becomes content" |
+| `Motion-02-Moments.dc.html` | WORKSPACE_FILES-008, WORKSPACE_FILES-009 and WORKSPACE_FILES-021: "A row arrives while you watch", as where "an upload began", and "A row leaves". WORKSPACE_FILES-022: "A value changes in place", as where "an upload becomes a file". Design: "Loading becomes content" |
 | `App-02-Members-states.dc.html` | A general board, through UI-08: WORKSPACE_FILES-004: "Loading" and "Could not load". WORKSPACE_FILES-005: "More to load". WORKSPACE_FILES-006: "Searching". WORKSPACE_FILES-007: "Nothing matches the search" |
 | `Dlg-11-Pages-that-load.dc.html` | A general board, through UI-08: WORKSPACE_FILES-004: the title and the bars while the page loads, when "nothing can be pressed" |
 
@@ -40,7 +42,7 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
 | WORKSPACE_FILES-001 | The window's composition file gives the window's frame the page Files, whose entry `Files` stands in the section `Workspace` (NAVIGATION-003), while the capabilities have the feature `files` on and a workspace is open in which the person may send `GET /v1/workspaces/{workspace_id}/files` (WORKSPACES-024). Where the feature is off, or the capabilities don't name it, where the person may not, and where they are in no workspace, it gives the window's frame no such page, and the area reads no file | ARCH-12, UI-04, ADR-0010 | `workspace_files_001_` |
-| WORKSPACE_FILES-013 | Where another workspace opens, the page shows the files of that one, which it reads as WORKSPACE_FILES-002 says, with the search field empty, and the pictures that the rows of the workspace that was open showed go, as SHELL-099 says | ARCH-13 | `workspace_files_013_` |
+| WORKSPACE_FILES-013 | Where another workspace opens, the page shows the files of that one, which it reads as WORKSPACE_FILES-002 says, with the search field empty, and the pictures that the rows of the workspace that was open showed go, as SHELL-099 says. The uploads that show are those to that one (WORKSPACE_FILES-021) | ARCH-13 | `workspace_files_013_` |
 
 ### The list
 
@@ -52,7 +54,7 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 | WORKSPACE_FILES-004 | While the list's place shows the bars of SHELL-092, it shows a table named `Files, loading`, of the same columns, of three rows of still bars, whose row headers a screen reader hears as `Loading`, and a still bar stands in the place of the search field. Where a read of the first page ends with a failure, the list's place shows the note of SHELL-069, `Couldn't load the files`, under the search field, but where SHELL-096 keeps the rows that showed. The focus that its `Try again` held goes on as SHELL-102 and SHELL-103 say | UI-08, UI-10, UI-11, ARCH-05 | `workspace_files_004_` |
 | WORKSPACE_FILES-005 | The list's foot, `Load more` and what SHELL-093 and SHELL-094 have it show, stands under the rows. Each next page is read with `limit` 50, the `cursor` of the page before it, and the `search` that the first page was read with. Where the list has no next page, the table has no foot, and the focus that the foot's button held goes on as SHELL-101 says, such as to the row of the first file that the last page added | UI-08, UI-10 | `workspace_files_005_` |
 | WORKSPACE_FILES-006 | A change of the words of the search field, `Search files`, searches the list, as SHELL-095 says, with `search` of the field's words, or with no `search` where the field is empty. `Searching` stands beside the field | UI-08, UI-13 | `workspace_files_006_` |
-| WORKSPACE_FILES-007 | Where the list was read to its last page and holds no file, its place shows, where it was read with a search, what SHELL-097 has it show, with the title `No files match “invoice”`, where `invoice` stands for the words of the search, and otherwise `No files yet`, with the line `Files that members upload show up here.`, which a screen reader hears as a status. The press of `Clear search`, which empties the search field, puts focus on it. Where the last page that the list read has a next one, the table shows no row, over its foot | UI-03, UI-08, UI-10 | `workspace_files_007_` |
+| WORKSPACE_FILES-007 | Where the list was read to its last page and holds no file, its place shows, where it was read with a search, what SHELL-097 has it show, with the title `No files match “invoice”`, where `invoice` stands for the words of the search, and otherwise `No files yet`, with the line `Files that members upload show up here.`, which a screen reader hears as a status, but while a file is on its way there (WORKSPACE_FILES-021). The press of `Clear search`, which empties the search field, puts focus on it. Where the last page that the list read has a next one, the table shows no row, over its foot | UI-03, UI-08, UI-10 | `workspace_files_007_` |
 
 ### The live rows
 
@@ -64,6 +66,16 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 | WORKSPACE_FILES-011 | Where a frame `stream.opened` says that the stream's replay was cut short, as its `truncated` is `true`, the list reads its first page again, as SHELL-096 says, and shows of the files that frames had it read before no row but what that page holds. One whose `truncated` is `false` has it read nothing | ARCH-13 | `workspace_files_011_` |
 | WORKSPACE_FILES-012 | Where frames come while a page of the list is read, its answer shows with what they say: without a file that was deleted, and with one that was uploaded, by when it was, once, whether the page holds it too or not. A file that was deleted while it was read comes no more. Where the note shows and no page is read, a frame that names a file has the area read nothing | ARCH-13 | `workspace_files_012_` |
 | WORKSPACE_FILES-018 | A frame that names another workspace than the open one changes nothing, and has the area read nothing. The IDs of a workspace and of a file are the same whatever the case of their letters | ARCH-13 | `workspace_files_018_` |
+
+### The upload of a file
+
+| ID | Behavior | Rules | Test prefix |
+|---|---|---|---|
+| WORKSPACE_FILES-020 | While the person may send `POST /v1/workspaces/{workspace_id}/files` in the open workspace (WORKSPACES-024), the button `Upload file` stands beside the page's title, but while the list's place shows bars, and another in the place of a workspace that has no file, under its words (WORKSPACE_FILES-007). Each opens the dialog of SHELL-121, with the title `Upload a file to Acme` and, of a private file, `Only members of Acme can download it.`, after the workspace's name. Where the person may not, no such button shows, and where the permission goes while the dialog is open, the dialog goes, and doesn't come back with it | UI-04, UI-08 | `workspace_files_020_` |
+| WORKSPACE_FILES-021 | The dialog's `Upload` sends `POST /v1/workspaces/{workspace_id}/files` with the file, and with the choice of who can download it as `visibility` (SHELL-112). While the upload is under way, a row stands over the files, in SHELL-117's order, with its file's name and how far it is, as SHELL-118 says, and the file's size, and comes as SHELL-109 says. The uploads of the open workspace alone show. Where the list's place shows that there is no file, the table takes its place, and where it shows that the search finds none, or that the list couldn't be read, the table of the uploads stands over it | UI-09, ARCH-13 | `workspace_files_021_` |
+| WORKSPACE_FILES-022 | Where the upload succeeded, its row goes, and the file of the answer shows in the list, by when it was uploaded, as WORKSPACE_FILES-008 says of one that a frame names, but with no read of it, and fading in as SHELL-109 says of a row that takes another's place. A frame `file.uploaded` of the file changes nothing then, and where it came first, the file shows once. While the search field holds words, the list reads its first page again with them, as SHELL-096 says, in place of all this | ARCH-13, UI-13 | `workspace_files_022_` |
+| WORKSPACE_FILES-023 | The notices of the uploads to the open workspace whose files were at fault (SHELL-119) stand between the search field and the list's place. The focus that `Dismiss` held goes to the search field | UI-05, UI-10 | `workspace_files_023_` |
+| WORKSPACE_FILES-024 | As the dialog closes, focus goes back to the button that opened it, or, where that is the one of the place with no file and has gone meanwhile, as where the upload's row took the place, to the search field. That button gives the search field its focus, too, where it goes while it holds it | UI-10 | `workspace_files_024_` |
 
 ### The deletion of a file
 
@@ -87,6 +99,8 @@ Workspace files ([the plan](../plan.md#the-areas)): the files that a workspace's
 **The table** is in `src/workspace_files/table.tsx`: the components' `Table`, whose rows are 35 pixels high at least, with the boards' six columns: the size's, the day's and the visibility's at 90, 120 and 110 pixels, or at 11%, 14% and 13% of the table where that is less, but the visibility's never under the 96 that its pill takes, the actions' at 96, and the name's and the uploader's, which share the rest, eight parts to five. Where the page is so narrow that the columns would have less than 562 pixels together, the table scrolls sideways inside its card. A name that its column doesn't hold wraps, where the boards cut it with an ellipsis, as in the list of `members` (the `members` spec's Design). The words of a row are the kit's type for tables, with all but the name of the file and of its uploader in `ink-2`. The icon of a page stands before the file's name, and a pill of its visibility, in the accent's tint for a public one.
 
 **What has no words on the boards** takes them from the general ones: the table's name while it loads, and the note's title, are `App-02-Members-states.dc.html`'s with the files in the members' place. The tooltip of the button of a row's menu, which `Desk-02-Keyboard.dc.html` asks for as "a word or two", and the name of the column of these buttons, which a screen reader hears, are the first word of the name that `App-05-Files.dc.html` gives the button.
+
+**The upload** is `src/workspace_files/upload_file.tsx`'s, over `shell`'s uploads and dialog (the `shell` spec's Design, The uploads that the window holds). `Live` takes the answer of an upload as it takes the read of a file that a frame names. Where the page was left and opened again while the file went, the answer finds the list that began the upload gone, and the frame `file.uploaded` brings the file's row, or the page's first read does.
 
 **The confirmation** is in `src/workspace_files/delete_file.tsx`, the components' `AlertDialog`, and is the page's own, not the row's: it stays open where the row goes meanwhile, since someone else deleted the file. The button that acts is red (UI-07).
 

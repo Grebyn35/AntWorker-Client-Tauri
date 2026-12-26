@@ -1,6 +1,6 @@
 // The `workspace_files` area's words (UI-03): those of `App-05-Files.dc.html`,
-// `App-06-Files-states.dc.html` and `Dlg-06-Confirmations.dc.html`, and the owner's names of what
-// the boards draw with no words, as the spec's Design says.
+// `App-06-Files-states.dc.html`, `Dlg-06-Confirmations.dc.html` and `Dlg-08-Upload.dc.html`, and the
+// owner's names of what the boards draw with no words, as the spec's Design says.
 
 import { words } from '../components';
 
@@ -17,6 +17,9 @@ export const say = words({
     added: 'Added',
     visibility: 'Visibility',
     actions: 'Actions',
+    uploadFile: 'Upload file',
+    uploadTo: (workspace: string) => `Upload a file to ${workspace}`,
+    onlyMembers: (workspace: string) => `Only members of ${workspace} can download it.`,
     private: 'Private',
     public: 'Public',
     someoneWhoLeft: 'Someone who left',

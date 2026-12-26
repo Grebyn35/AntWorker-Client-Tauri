@@ -1,7 +1,7 @@
 //! The requests that the window sends through the shell, and the bodies of their answers that
 //! are no problem, as `just contract` makes them (ARCH-04): each operation of the copy whose
-//! request's body, where it takes one, is JSON, and whose answers that are no problem have no body
-//! or one of JSON.
+//! request's body, where it takes one, is JSON or the bytes of a file, and whose answers that are no
+//! problem have no body or one of JSON.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
@@ -540,6 +540,52 @@ pub enum OperationRequest {
     },
 }
 
+/// An upload that the window asks the shell for: the operation that it names, as
+/// [`OperationRequest`] holds one, whose request's body is the bytes of a file that the person chose,
+/// which the shell reads.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", deny_unknown_fields)]
+pub enum UploadRequest {
+    /// `POST /v1/users/me/files`.
+    #[serde(rename = "POST /v1/users/me/files")]
+    PostV1UsersMeFiles {
+        /// The parameters of its query.
+        #[serde(default, deserialize_with = "super::some")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        query: Option<PostV1UsersMeFilesQuery>,
+    },
+    /// `POST /v1/workspaces/{workspace_id}/files`.
+    #[serde(rename = "POST /v1/workspaces/{workspace_id}/files")]
+    PostV1WorkspacesWorkspaceIdFiles {
+        /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
+        path: PostV1WorkspacesWorkspaceIdFilesPath,
+        /// The parameters of its query.
+        #[serde(default, deserialize_with = "super::some")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        query: Option<PostV1WorkspacesWorkspaceIdFilesQuery>,
+    },
+    /// `PUT /v1/users/me/avatar`.
+    #[serde(rename = "PUT /v1/users/me/avatar")]
+    PutV1UsersMeAvatar {
+        /// The `etag` that its header `If-Match` carries.
+        #[serde(default, deserialize_with = "super::some")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        if_match: Option<String>,
+    },
+    /// `PUT /v1/workspaces/{workspace_id}/picture`.
+    #[serde(rename = "PUT /v1/workspaces/{workspace_id}/picture")]
+    PutV1WorkspacesWorkspaceIdPicture {
+        /// The parameters of its path.
+        #[serde(deserialize_with = "super::object")]
+        path: PutV1WorkspacesWorkspaceIdPicturePath,
+        /// The `etag` that its header `If-Match` carries.
+        #[serde(default, deserialize_with = "super::some")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        if_match: Option<String>,
+    },
+}
+
 /// The body of an answer that is no problem, as the shell gives it to the window, which is
 /// `null` where the answer has none.
 #[derive(Debug, Clone, Serialize)]
@@ -616,7 +662,7 @@ type Reader = fn(&[u8]) -> serde_json::Result<AnswerBody>;
 
 /// Each answer that is no problem of an operation that the window sends: the operation's name,
 /// the answer's status, and how its body is read.
-const ANSWERS: [(&str, u16, Reader); 77] = [
+const ANSWERS: [(&str, u16, Reader); 81] = [
     ("DELETE /v1/superadmin/workspaces/{workspace_id}", 204, none),
     ("DELETE /v1/users/me", 204, none),
     ("DELETE /v1/users/me/avatar", 204, none),
@@ -740,6 +786,7 @@ const ANSWERS: [(&str, u16, Reader); 77] = [
     ),
     ("POST /v1/users/me/email/verification/confirm", 200, session),
     ("POST /v1/users/me/exports", 202, export),
+    ("POST /v1/users/me/files", 201, user_file),
     ("POST /v1/users/me/identities/password", 200, identities),
     ("POST /v1/users/me/identities/provider", 200, identities),
     (
@@ -780,6 +827,7 @@ const ANSWERS: [(&str, u16, Reader); 77] = [
     ),
     ("POST /v1/users/me/terms/accept", 200, user_terms),
     ("POST /v1/workspaces", 201, workspace),
+    ("POST /v1/workspaces/{workspace_id}/files", 201, file),
     (
         "POST /v1/workspaces/{workspace_id}/invitations",
         200,
@@ -797,7 +845,9 @@ const ANSWERS: [(&str, u16, Reader); 77] = [
     ),
     ("POST /v1/workspaces/{workspace_id}/leave", 204, none),
     ("POST /v1/workspaces/{workspace_id}/transfer", 204, none),
+    ("PUT /v1/users/me/avatar", 200, profile),
     ("PUT /v1/users/me/telemetry-consent", 200, telemetry_consent),
+    ("PUT /v1/workspaces/{workspace_id}/picture", 200, workspace),
 ];
 
 /// Reads `body`, the body of the answer of `status` to the operation named `operation`, as the
@@ -1423,6 +1473,27 @@ pub struct PostV1SuperadminWorkspacesWorkspaceIdTransferPath {
     pub workspace_id: schemas::WorkspaceId,
 }
 
+/// The parameters of the query of `POST /v1/users/me/files`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostV1UsersMeFilesQuery {
+    /// `visibility`.
+    #[serde(default, deserialize_with = "super::some")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<PostV1UsersMeFilesQueryVisibility>,
+}
+
+/// A value of the field of `PostV1UsersMeFilesQuery` that the name names.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PostV1UsersMeFilesQueryVisibility {
+    /// `private`.
+    #[serde(rename = "private")]
+    Private,
+    /// `public`.
+    #[serde(rename = "public")]
+    Public,
+}
+
 /// The parameters of the path of `POST /v1/users/me/invitations/{invitation_id}/accept`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1437,6 +1508,35 @@ pub struct PostV1UsersMeInvitationsInvitationIdAcceptPath {
 pub struct PostV1UsersMeInvitationsInvitationIdDeclinePath {
     /// `invitation_id`.
     pub invitation_id: Uuid,
+}
+
+/// The parameters of the path of `POST /v1/workspaces/{workspace_id}/files`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostV1WorkspacesWorkspaceIdFilesPath {
+    /// `workspace_id`.
+    pub workspace_id: schemas::WorkspaceId,
+}
+
+/// The parameters of the query of `POST /v1/workspaces/{workspace_id}/files`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PostV1WorkspacesWorkspaceIdFilesQuery {
+    /// `visibility`.
+    #[serde(default, deserialize_with = "super::some")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<PostV1WorkspacesWorkspaceIdFilesQueryVisibility>,
+}
+
+/// A value of the field of `PostV1WorkspacesWorkspaceIdFilesQuery` that the name names.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PostV1WorkspacesWorkspaceIdFilesQueryVisibility {
+    /// `private`.
+    #[serde(rename = "private")]
+    Private,
+    /// `public`.
+    #[serde(rename = "public")]
+    Public,
 }
 
 /// The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations`.
@@ -1469,6 +1569,14 @@ pub struct PostV1WorkspacesWorkspaceIdLeavePath {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PostV1WorkspacesWorkspaceIdTransferPath {
+    /// `workspace_id`.
+    pub workspace_id: schemas::WorkspaceId,
+}
+
+/// The parameters of the path of `PUT /v1/workspaces/{workspace_id}/picture`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PutV1WorkspacesWorkspaceIdPicturePath {
     /// `workspace_id`.
     pub workspace_id: schemas::WorkspaceId,
 }

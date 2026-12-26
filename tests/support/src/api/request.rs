@@ -213,7 +213,8 @@ fn headers(name: &str, parameters: &[&Value], received: &Received) -> Result<(),
 }
 
 /// Checks the body of `received`, a request of the operation `name`, which the copy says
-/// `operation` of.
+/// `operation` of: JSON that the schema of its media type describes, or any bytes where that is of
+/// the `format` `binary`, as a file's.
 fn body(name: &str, operation: &Value, received: &Received) -> Result<(), String> {
     let Some(content) = operation
         .pointer("/requestBody/content")
@@ -230,9 +231,20 @@ fn body(name: &str, operation: &Value, received: &Received) -> Result<(), String
         .get(media)
         .and_then(|media| media.get("schema"))
         .ok_or_else(|| format!("{name}: a body of `{media}`, of no media type that it takes"))?;
+    if is_binary(schema) {
+        return Ok(());
+    }
     let value: Value = serde_json::from_slice(&received.body)
         .map_err(|error| format!("{name}: a body that is no JSON: {error}"))?;
     conforms(schema, &value, &format!("{name} body"))
+}
+
+/// Whether `schema` describes bytes, by its `format` `binary`, which any bytes are.
+fn is_binary(schema: &Value) -> bool {
+    followed_schema(schema)
+        .get("format")
+        .and_then(Value::as_str)
+        == Some("binary")
 }
 
 /// `text`, the decoded value of a query's parameter whose schema is `schema`, which the request
@@ -271,8 +283,9 @@ fn followed_schema(schema: &Value) -> &Value {
 /// for that status, and is what that media type's schema describes, or none where the copy
 /// documents none. The body of a reply of [`Reply::events`] is the stream's frames, each of which
 /// is checked as the test sends it, and a body whose schema is of the `format` `binary`, as one of
-/// [`Reply::bytes`] is, is any bytes. A reply of [`Reply::undocumented`], [`Reply::silent`] or [`Reply::closed`],
-/// and one that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives, isn't checked.
+/// [`Reply::bytes`] is, is any bytes. A reply of [`Reply::undocumented`], [`Reply::silent`] or
+/// [`Reply::closed`], and one that [`Reply::stalled_in_body`] or [`Reply::closed_in_body`] gives,
+/// isn't checked.
 ///
 /// # Panics
 ///
@@ -312,11 +325,7 @@ pub fn check_reply(operation: &str, reply: &Reply) {
                 .unwrap_or_else(|| {
                     panic!("the copy documents no body of `{media}` for {operation}")
                 });
-            if followed_schema(schema)
-                .get("format")
-                .and_then(Value::as_str)
-                == Some("binary")
-            {
+            if is_binary(schema) {
                 return;
             }
             let value: Value = serde_json::from_slice(&reply.body).expect("a reply's body is JSON");

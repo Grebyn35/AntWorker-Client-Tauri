@@ -69,6 +69,18 @@ test('shell_109_a_row_that_goes_fades_for_400_milliseconds_also_one_that_was_com
   expect(motionOf('Ada')).toBeNull();
 });
 
+test('shell_109_a_row_that_takes_the_place_of_one_that_waited_for_it_fades_in_for_400_milliseconds', () => {
+  draw(<Rows />);
+
+  act(() => list.moves.takesOver('Mia'));
+
+  expect([motionOf('Ada'), motionOf('Mia')]).toEqual(['', 'motion-fade-in']);
+  moveClock(399);
+  expect(motionOf('Mia')).toBe('motion-fade-in');
+  moveClock(1);
+  expect(motionOf('Mia')).toBe('');
+});
+
 test('shell_109_while_the_system_reduces_motion_a_row_goes_at_once', () => {
   draw(<Rows />);
   reduceMotion();

@@ -1,6 +1,7 @@
 //! The `shell` area's part of the shell: the window with its limits, its theme and its zoom, the
 //! log, the updates, the device's region and name, the system's clipboard, the pages elsewhere,
-//! which are the deployment's terms of service that the system's opener opens, the pictures that
+//! which are the deployment's terms of service that the system's opener opens, the files that go
+//! between the device and the API, which the person chooses in the system's picker, the pictures that
 //! the screens show, which the window asks for by their paths, the opening of the app again, the
 //! system's store of secrets, the device store, which keeps the installation's ID, what the person
 //! chose on this device and the zoom of the window, the sender of the requests to the API, with
@@ -17,6 +18,7 @@ mod computer;
 mod device;
 mod device_store;
 mod failure;
+mod files;
 mod lock;
 mod log;
 #[cfg(target_os = "linux")]
@@ -48,8 +50,9 @@ use crate::contract::requests::OperationRequest;
 
 pub use answers::{Answer, Answers, Asked, Stamp, Told};
 pub use computer::Computer;
-pub use device::{Device, SystemDevice};
+pub use device::{Choice, Device, Kinds, Over, SystemDevice};
 pub use failure::FailureKind;
+pub use files::EXTENSIONS;
 pub use log::LOG_FILE;
 pub use pages::openable;
 pub use sender::{ANSWER_BOUND, Ending, Next, OperationAnswer, SendFailure, Stream, TimeLeft};
@@ -208,6 +211,9 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             clipboard::copy_secret,
             device_store::choose,
             device_store::chosen,
+            files::choose_file,
+            files::stop_transfer,
+            files::upload,
             window_line::log,
             pages::open_terms,
             pictures::picture,
@@ -243,6 +249,7 @@ fn plugin<R: Runtime>(device: Arc<dyn Device>) -> TauriPlugin<R, Settings> {
             app.manage(telemetry);
             app.manage(update::Updates::default());
             app.manage(clipboard::Secrets::default());
+            app.manage(files::Files::default());
             app.manage(device);
             Ok(())
         })

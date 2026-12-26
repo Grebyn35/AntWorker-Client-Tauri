@@ -1,5 +1,5 @@
-// The one function that writes how large a file is, in the window's words, with its number as the
-// device's region writes one (UI-12).
+// The functions that write how large a file is, in the window's words, and how much of it went, each
+// with its number as the device's region writes one (UI-12).
 
 import { dateLocale } from './dates';
 import { say } from './words';
@@ -40,4 +40,9 @@ export function formatSize(bytes: number): string {
     count /= 1_000;
   }
   return unit.written(new Intl.NumberFormat(dateLocale()).format(rounded(count, unit)));
+}
+
+/** Writes `percent`, how many percent of a file went, as `34%`. */
+export function formatPercent(percent: number): string {
+  return new Intl.NumberFormat(dateLocale(), { style: 'percent' }).format(percent / 100);
 }

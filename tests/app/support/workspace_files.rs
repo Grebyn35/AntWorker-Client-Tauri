@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use test_support::{Reply, USER};
 
 use crate::app::App;
+#[cfg(target_os = "linux")]
+use crate::app::wait_for;
 use crate::sign_in::SignIn;
 use crate::window_frame::{framed, member, page, workspace};
 
@@ -53,6 +55,79 @@ pub fn files_shown(app: App, files: fn() -> Vec<Value>) -> SignIn {
     window
 }
 
+/// The page Files of `app`, as [`files_shown`] shows it, with the dialog that uploads a file open.
+///
+/// # Panics
+///
+/// Panics as [`files_shown`] does, and where the dialog doesn't show within the bound.
+#[must_use]
+pub fn upload_dialog_shown(app: App, files: fn() -> Vec<Value>) -> SignIn {
+    let window = files_shown(app, files);
+    window.driver.click("main header button");
+    window
+        .driver
+        .wait_until("document.querySelector('[role=dialog]') !== null");
+    window
+}
+
+/// The dialog that uploads a file, as [`upload_dialog_shown`] shows it, once the person chose the
+/// file `budget.xlsx`, of the bytes `bytes`, in the system's file picker, with the directory that
+/// holds the file until it is dropped.
+///
+/// # Panics
+///
+/// Panics as [`upload_dialog_shown`] does, where no picker opens, and where the dialog doesn't show
+/// the file within the bound.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn file_chosen(
+    app: App,
+    files: fn() -> Vec<Value>,
+    bytes: &[u8],
+) -> (SignIn, tempfile::TempDir) {
+    let window = upload_dialog_shown(app, files);
+    let directory = tempfile::tempdir().expect("the system gives a temporary directory");
+    let path = directory.path().join("budget.xlsx");
+    std::fs::write(&path, bytes).expect("the file is written");
+    window.driver.click("[role=dialog] button");
+    window.driver.picks(&path);
+    window
+        .driver
+        .wait_until("document.querySelector('[role=dialog]').textContent.includes('budget.xlsx')");
+    (window, directory)
+}
+
+/// The page Files of `app`, once the person uploaded `budget.xlsx`, as [`file_chosen`] has them
+/// choose it, for everyone who has its link, whose upload the API answers with `reply`, and the API
+/// has its bytes.
+///
+/// # Panics
+///
+/// Panics as [`file_chosen`] does, and where the API gets no upload within the bound.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn uploading(app: App, files: fn() -> Vec<Value>, bytes: &[u8], reply: Reply) -> SignIn {
+    let (window, _directory) = file_chosen(app, files, bytes);
+    window
+        .api
+        .reply("POST /v1/workspaces/{workspace_id}/files", reply);
+    window
+        .driver
+        .click("[role=dialog] label:has(input[value=public])");
+    window
+        .driver
+        .click("[role=dialog] .modal__footer button:last-child");
+    wait_for("the API has the file", || {
+        window
+            .api
+            .requests()
+            .iter()
+            .any(|sent| sent.method == "POST" && sent.path.ends_with("/files"))
+            .then_some(())
+    });
+    window
+}
+
 /// Four files of a workspace: a report, a public logo, one of a long name, and one whose uploader's
 /// account was deleted.
 #[must_use]
@@ -76,7 +151,8 @@ pub fn four_files() -> Vec<Value> {
 
 /// The file `name`, of `size` bytes and of `visibility`, which Olivia Owner uploaded, as the copy's
 /// `File` describes one, with `number` in its ID, and on the day that is `number` before the 29th.
-fn file(number: u8, name: &str, size: u32, visibility: &str) -> Value {
+#[must_use]
+pub fn file(number: u8, name: &str, size: u32, visibility: &str) -> Value {
     json!({
         "id": format!("3f2e1d0c-9b8a-4765-8432-1f0e9d8c7b{number:02x}"),
         "workspace_id": workspace("Acme")["id"],

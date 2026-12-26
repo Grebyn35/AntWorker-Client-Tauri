@@ -1,7 +1,9 @@
 //! A try of a request: what the sender sends of it, its headers among them, and what came back of
 //! it (SHELL-020, SHELL-024, SHELL-025).
 
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH};
+use reqwest::header::{
+    AUTHORIZATION, CONTENT_DISPOSITION, CONTENT_TYPE, HeaderName, HeaderValue, IF_MATCH,
+};
 use serde_json::Value;
 use zeroize::Zeroizing;
 
@@ -10,6 +12,7 @@ use super::cleared::ClearedBuffer;
 use super::unanswered::{NoAnswer, unanswered};
 use super::{ANSWER_BOUND, Body, Sender, Sent, answer, stream};
 use crate::contract::Secret;
+use crate::shell::device::Device;
 use crate::shell::failure::FailureKind;
 
 /// The header that names the last frame of the stream that the shell read, of an open of the
@@ -24,24 +27,30 @@ const TRACEPARENT: HeaderName = HeaderName::from_static("traceparent");
 
 impl Sender {
     /// Sends a try of the request `sent`, with its key as its `Idempotency-Key` where it has one,
-    /// with `token` as its access token where it has one, and with `traceparent` as its
-    /// `traceparent` where it has one (SHELL-056), and reads its answer's status, its
+    /// with `token` as its access token where it has one, with `traceparent` as its `traceparent`
+    /// where it has one (SHELL-056), and with the file of an upload as its body, which `device`'s
+    /// time may hold back ([`super::UploadFile::broke`]), and reads its answer's status, its
     /// headers and at most [`ANSWER_BOUND`] bytes of its body, but for the stream's open, whose
     /// connection it gives where the answer's status opens the stream ([`stream::is_open`]). The
     /// try is [`NoAnswer::Unsent`] where it can't be made: where the address can hold no path, the
     /// body can't be written as JSON, or a header can't hold its value, as the access token, the
-    /// window's `if_match`, the key or the last frame's ID.
+    /// window's `if_match`, the key or the last frame's ID, and where the file of an upload can't be
+    /// opened.
     pub(super) async fn exchange<T>(
         &self,
         sent: &Sent<'_, T>,
         token: Option<&Secret>,
         traceparent: Option<&str>,
+        device: &dyn Device,
     ) -> Result<answer::Answered, NoAnswer> {
         let (operation, parts, key) = (sent.operation, sent.parts, sent.key);
         let url = url(&self.address, operation, parts)?;
         let body = match sent.body {
-            Body::Request { request, fields } => self.body(request, parts, fields)?,
-            Body::Batch(batch, _) => Some(batch.to_vec()),
+            Body::Request { request, fields } => {
+                self.body(request, parts, fields)?.map(reqwest::Body::from)
+            }
+            Body::Batch(batch, _) => Some(batch.to_vec().into()),
+            Body::File(file) => Some(file.body(device).await?),
             Body::Empty => None,
         };
         let mut request = self.client.request(method(operation.method), url);
@@ -56,6 +65,10 @@ impl Sender {
         if let Some(etag) = parts.get("if_match").and_then(Value::as_str) {
             let etag = HeaderValue::from_str(etag).map_err(|error| FailureKind::of(&error))?;
             request = request.header(IF_MATCH, etag);
+        }
+        if let Some(name) = parts.get("content_disposition").and_then(Value::as_str) {
+            let name = HeaderValue::from_str(name).map_err(|error| FailureKind::of(&error))?;
+            request = request.header(CONTENT_DISPOSITION, name);
         }
         if let Some(key) = key {
             let key = HeaderValue::from_str(key).map_err(|error| FailureKind::of(&error))?;

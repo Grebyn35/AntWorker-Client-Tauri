@@ -4,6 +4,43 @@
 import { useEffect, useState } from 'react';
 import { write } from './logger';
 
+/** A listener of a message of the shell ({@link listened}). */
+interface Listened {
+  /** Resolves once the window listens, or once it can't. */
+  readonly settled: Promise<void>;
+  /** Stops listening, at once or as soon as the window listens. */
+  readonly stop: () => void;
+}
+
+/**
+ * The listener of the shell's message `message` that `listening`, as the bridge gives it, makes.
+ * Where the window can't listen, the log gets the line `message.unheard`, and where the stop fails,
+ * the line `message.unstopped`, each at `error`, with the message's name as `message`.
+ */
+export function listened(message: string, listening: Promise<() => Promise<void>>): Listened {
+  let gone = false;
+  let stops: (() => Promise<void>) | null = null;
+  const stopped = (): void => {
+    stops?.().catch(() => write('error', 'message.unstopped', { message }));
+  };
+  const settled = listening.then(
+    (stop) => {
+      stops = stop;
+      if (gone) {
+        stopped();
+      }
+    },
+    () => write('error', 'message.unheard', { message }),
+  );
+  return {
+    settled,
+    stop: () => {
+      gone = true;
+      stopped();
+    },
+  };
+}
+
 /** What {@link useToldOrAsked} listens for, and what it asks. */
 export interface Told<T> {
   /** The name of the shell's message, which the lines of the log name. */
@@ -21,18 +58,15 @@ export interface Told<T> {
  * says otherwise. The hook listens for the message, and asks once it listens, or once it can't, so
  * that no message of the ask's time goes unheard. Where a message came since it listens, the ask's
  * answer tells it nothing, since the shell may have given the answer before the message's change.
- * Where the window can't listen, the log gets the line `message.unheard`, with the message's name
- * as `message`, and where the ask fails, the line of `told`'s `unanswered`, each at `error`. Once
- * its drawing ends, it stops listening, and where the stop fails, the log gets the line
- * `message.unstopped`, at `error`, with the message's name as `message`. `told` is the same at each
- * drawing, as a value of its module is.
+ * Where the ask fails, the log gets the line of `told`'s `unanswered`, at `error`, and where the
+ * window can't listen or can't stop, a line as {@link listened} says. Once its drawing ends, it stops
+ * listening. `told` is the same at each drawing, as a value of its module is.
  */
 export function useToldOrAsked<T>(initial: T, told: Told<T>): T {
   const [held, hold] = useState<T>(initial);
   useEffect(() => {
     let gone = false;
     let heard = false;
-    let stop: (() => void) | null = null;
     const ask = (): void => {
       told.ask().then(
         (answer) => {
@@ -43,35 +77,24 @@ export function useToldOrAsked<T>(initial: T, told: Told<T>): T {
         () => write('error', told.unanswered, {}),
       );
     };
-    told
-      .listen((value) => {
+    const { settled, stop } = listened(
+      told.message,
+      told.listen((value) => {
         if (!gone) {
           heard = true;
           hold(() => value);
         }
-      })
-      .then(
-        (stopListening) => {
-          const stopped = (): void => {
-            stopListening().catch(() => write('error', 'message.unstopped', { message: told.message }));
-          };
-          if (gone) {
-            stopped();
-          } else {
-            stop = stopped;
-            ask();
-          }
-        },
-        () => {
-          write('error', 'message.unheard', { message: told.message });
-          if (!gone) {
-            ask();
-          }
-        },
-      );
+      }),
+    );
+    const askOnceSettled = (): void => {
+      if (!gone) {
+        ask();
+      }
+    };
+    settled.then(askOnceSettled, askOnceSettled);
     return () => {
       gone = true;
-      stop?.();
+      stop();
     };
   }, [told]);
   return held;

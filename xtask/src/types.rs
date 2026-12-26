@@ -17,8 +17,8 @@
 //! fails on a value of another type: through [`keys`] for a schema's `format` and `minimum` and a
 //! parameter's `name`, `in`, `required`, `style` and `explode`, and by a refusal of its own for
 //! each other key. Each other form fails the task, which names where the form stands in the copy,
-//! and where it reads a form through a `$ref`, the place of the form that the reference names. What the task
-//! passes over is what these readers name so, such as an operation's `summary`, each header of an
+//! and where it reads a form through a `$ref`, the place of the form that the reference names. What
+//! the task passes over is what these readers name so, such as an operation's `summary`, each header of an
 //! answer but `ETag`, and the `schema` of each media type whose body no type reads.
 //!
 //! A type of the shell checks a value's type, its `format` where that is `uuid`, in the form of
@@ -33,16 +33,16 @@
 //! answer does ([`held::Sides::holds_any`]). Any other type passes over such a field, as the type
 //! of an answer does (ARCH-07).
 //!
-//! The operations that [`paths::Operation::window`] names are those that the window sends
-//! through the shell. Each has a request of its own type, of the parameters of its path and its
-//! query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
+//! The operations that [`paths::Operation::window`] names, and those of
+//! [`paths::Operation::upload`], whose body is a file that the person chose, are those that the
+//! window sends through the shell. Each has a request of its own type, of the parameters of its path
+//! and its query, its body, and the `etag` of `If-Match`, each where it takes it, and the shell reads the
 //! body of each of its answers that is no problem into the type that the copy gives that status.
 //! The shell's types read each struct and each union of the copy, in the window's request and in
 //! an answer's body, from an object alone, where serde reads one from a list too, and each `enum`
 //! from a text alone, where serde reads one from an object whose one field names its value too, as
-//! `objects.rs` of them says. The table
-//! of the operations names each answer that documents the header `ETag`, and the
-//! window's type of such an answer holds its `etag`. A field that [`held`] names as the shell's
+//! `objects.rs` of them says. The table of the operations names each answer that documents the
+//! header `ETag`, and the window's type of such an answer holds its `etag`. A field that [`held`] names as the shell's
 //! alone is in no type of the window's: a secret, whose type in the shell, `Secret`, has no
 //! `Serialize` and clears its memory when it is dropped, which the shell's type of an answer
 //! never writes and the type of a request's body reads as nothing, whatever the window gives for

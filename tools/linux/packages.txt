@@ -17,6 +17,7 @@ webkit2gtk-driver
 x11-utils
 xauth
 xclip
+xdotool
 xvfb
 libnss3
 libasound2

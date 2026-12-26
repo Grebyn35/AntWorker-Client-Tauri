@@ -1,7 +1,7 @@
 //! What the shell tests share (TEST-07): the app as a test starts it and ends it, its quiet starts,
 //! what keeps a test's app apart from the others', the commands that a test sends as the window's
 //! code would, the stand-in for the device, which holds the device store's file, more of the device
-//! store for its tests, the lines that the shell gave its log by a point of a test, what the
+//! store for its tests, the files that the person chooses and their uploads, the lines that the shell gave its log by a point of a test, what the
 //! system's own programs print and whom the system lets at a file, and what the tests of the
 //! requests to the API, of the pictures, of the session's tokens and the device tokens, of the
 //! stream and of the telemetry share.
@@ -12,6 +12,7 @@ mod command;
 mod device;
 mod device_store;
 mod ended;
+mod files;
 mod lines;
 mod pictures;
 mod quiet;
@@ -35,6 +36,10 @@ pub use device::{
 pub use device_store::{
     assert_unreadable_store_line, chosen, started_keeping, started_with_its_store_made_a_directory,
     started_with_no_readable_store, store_failures, store_write_failures,
+};
+pub use files::{
+    FILE_WAIT, HELD_BACK, UPLOAD, chosen_file, file, started_with_a_file, upload, upload_aside,
+    upload_request, uploaded,
 };
 pub use lines::{
     DIRECTORY_NOT_READ, DIRECTORY_NOT_REMOVED, events_printed, lines_so_far, log_so_far,

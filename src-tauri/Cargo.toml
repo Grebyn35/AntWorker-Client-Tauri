@@ -18,10 +18,15 @@ url = { workspace = true }
 
 [dependencies]
 arboard = { workspace = true }
+bytes = { workspace = true }
 getrandom = { workspace = true }
+http-body = { workspace = true }
 httpdate = { workspace = true }
 open = { workspace = true }
+percent-encoding = { workspace = true }
+raw-window-handle = { workspace = true }
 reqwest = { workspace = true }
+rfd = { workspace = true }
 ring = { workspace = true }
 rustls = { workspace = true }
 rustls-platform-verifier = { workspace = true }
@@ -43,6 +48,7 @@ objc2-foundation = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus-secret-service = { workspace = true }
+rfd = { workspace = true, features = ["gtk3"] }
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = { workspace = true }

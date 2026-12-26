@@ -19,6 +19,9 @@ apple-native-keyring-store = { version = "1.0.3", default-features = false, feat
 # The system's clipboard, which the shell puts a value on where a screen copies one (SHELL-058).
 # No `image-data`, since the shell copies text alone.
 arboard = { version = "3.7.0", default-features = false }
+# The bytes of a file that an upload sends, as `http-body` and `reqwest` take them, which take the
+# crate already.
+bytes = { version = "1.12.2", default-features = false, features = ["std"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # Windows' clipboard, which arboard already takes: its sequence number, which tells whether
 # something was copied since a copy of a secret, and the emptying of the clipboard while the shell
@@ -38,6 +41,9 @@ keyring-core = { version = "1.1.0", default-features = false }
 # between the tries of a request (SHELL-037), the IDs of a try's span (SHELL-047), the
 # installation's ID (SHELL-033) and the key of a request (SHELL-038).
 getrandom = { version = "0.4.3", default-features = false }
+# The body of an upload, which the sender reads of the file as it goes and counts, where `reqwest`
+# would take a file whole (SHELL-112). `reqwest` takes the crate already.
+http-body = { version = "1.1.0", default-features = false }
 # Reads the `date` of an answer, from which the shell counts the time that the session's access
 # token has left (SHELL-053), in each of the three forms of an HTTP date that RFC 9110 has a reader
 # take.
@@ -57,6 +63,12 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 # terms of service (SHELL-072): with `shellexecute-on-windows`, through `ShellExecuteExW` on Windows,
 # which starts no PowerShell.
 open = { version = "5.4.5", default-features = false, features = ["shellexecute-on-windows"] }
+# Writes the name of an uploaded file into `Content-Disposition`, in the characters of RFC 8187
+# (SEC-17). `url` takes the crate already.
+percent-encoding = { version = "2.3.2", default-features = false, features = ["alloc"] }
+# The window that a dialog of the system's opens over, as `rfd` takes one. Tauri's crates take the
+# crate already.
+raw-window-handle = { version = "0.6.2", default-features = false, features = ["std"] }
 # Reads a `pattern` of the copy of the contract, a regular expression, for the stand-in API's check
 # of what passes through it (TEST-04). Tauri's crates already take it.
 regex = { version = "1.13.2", default-features = false, features = ["std"] }
@@ -68,6 +80,9 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no
 # SHA-256, which hashes an email address beside its device token (SHELL-040). rustls already takes
 # it for TLS (SEC-13).
 ring = { version = "0.17.14", default-features = false }
+# The system's file picker, over the app's window (SHELL-111). On Linux it is GTK's, through the
+# feature `gtk3`, which the window's webview already draws with.
+rfd = { version = "0.18.0", default-features = false }
 # Reads the key's password, and its pasted private half, without showing them, for the check of
 # the key's secrets (OPS-05).
 rpassword = { version = "7.5.5", default-features = false }

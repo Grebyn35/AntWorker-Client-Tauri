@@ -199,6 +199,16 @@ impl Driver {
         themes
     }
 
+    /// Chooses the file at `path` in the system's file picker, which opens over the app's window.
+    ///
+    /// # Panics
+    ///
+    /// Panics where no picker opens within the bound, or it stays.
+    #[cfg(target_os = "linux")]
+    pub fn picks(&self, path: &Path) {
+        self.display.picks(path);
+    }
+
     /// The red, the green and the blue of the point of the app's display that is `x` from its left
     /// and `y` from its top, as it shows now.
     ///

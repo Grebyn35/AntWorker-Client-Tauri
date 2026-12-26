@@ -1,0 +1,150 @@
+import { screen, waitFor, within } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { act, useState } from 'react';
+import { expect, test } from 'vitest';
+import { expectWorking, focusComesBackTo } from '../../tests/window/controls';
+import { draw } from '../../tests/window/draw';
+import { deferred, expectAccessible } from '../../tests/window/page';
+import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { BUDGET, chooses, dialogsButton, picks, SETUP, uploadDialog } from '../../tests/window/uploads';
+import type { Visibility } from '../contract';
+import { type ChosenFile, UploadDialog } from './index';
+
+/** What the dialog of a test asked its page to upload, in the order in which it did. */
+let uploaded: [ChosenFile, Visibility][] = [];
+
+/** A page whose button opens the dialog, as an area's does. */
+function Page() {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <main>
+      <h1>Files</h1>
+      <button type="button" onClick={() => setOpen(true)}>
+        Upload file
+      </button>
+      <UploadDialog
+        isOpen={isOpen}
+        title="Upload a file to Acme"
+        privateLine="Only members of Acme can download it."
+        onClose={() => setOpen(false)}
+        onUpload={(chosen, visibility) => uploaded.push([chosen, visibility])}
+      />
+    </main>
+  );
+}
+
+/** The button of the page that opens the dialog. */
+const opener = (): HTMLElement => screen.getByRole('button', { name: 'Upload file' });
+
+/** Draws the page on a stand-in whose picker gives `picked`, in turn, opens the dialog, and gives the stand-in. */
+async function opened(...picked: (ChosenFile | null)[]): Promise<StandInShell> {
+  uploaded = [];
+  const shell = shellTakingLines();
+  picks(shell, ...picked);
+  draw(<Page />);
+  await userEvent.click(opener());
+  await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
+  return shell;
+}
+
+/** The choice named `name` of who can download the file. */
+const choice = (name: string): HTMLInputElement =>
+  within(uploadDialog()).getByRole('radio', { name }) as HTMLInputElement;
+
+test('shell_121_the_dialog_asks_for_a_file_and_for_who_can_download_it_private_unless_the_person_says_otherwise', async () => {
+  await opened(BUDGET);
+
+  const dialog = uploadDialog();
+  expect(within(dialog).getByRole('radiogroup', { name: 'Who can download it' })).toBeDefined();
+  expect([choice('Private').checked, choice('Public').checked]).toEqual([true, false]);
+  for (const line of [
+    'Only members of Acme can download it.',
+    'Anyone with the link can download it, without signing in.',
+    "This can't be changed after the upload.",
+  ]) {
+    expect(within(dialog).getByText(line)).toBeDefined();
+  }
+  expect(document.activeElement).toBe(dialogsButton('Choose a file'));
+  await expectAccessible(dialog);
+});
+
+test('shell_121_upload_waits_for_a_file_then_closes_the_dialog_and_gives_the_area_the_file_with_who_can_download_it', async () => {
+  await opened(BUDGET);
+  expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
+  await chooses(BUDGET);
+  expect(dialogsButton('Upload')).toHaveProperty('disabled', false);
+
+  await userEvent.click(choice('Public'));
+  await userEvent.click(dialogsButton('Upload'));
+
+  expect(uploaded).toEqual([[BUDGET, 'public']]);
+  await focusComesBackTo(opener);
+});
+
+test('shell_121_a_file_that_the_person_says_nothing_of_is_private', async () => {
+  await opened(BUDGET);
+  await chooses(BUDGET);
+
+  await userEvent.click(dialogsButton('Upload'));
+
+  expect(uploaded).toEqual([[BUDGET, 'private']]);
+});
+
+test('shell_121_cancel_and_esc_close_the_dialog_with_nothing_uploaded', async () => {
+  await opened(BUDGET);
+  await chooses(BUDGET);
+
+  await userEvent.click(dialogsButton('Cancel'));
+  await focusComesBackTo(opener);
+  await userEvent.click(opener());
+  await waitFor(() => dialogsButton('Choose a file'));
+  await userEvent.keyboard('{Escape}');
+  await focusComesBackTo(opener);
+
+  expect(uploaded).toEqual([]);
+});
+
+test('shell_122_the_dialog_shows_the_name_and_the_size_of_the_file_that_the_person_picks_and_of_the_next_one', async () => {
+  const shell = await opened(null, BUDGET, null, SETUP);
+  await userEvent.click(dialogsButton('Choose a file'));
+  expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
+
+  await chooses(BUDGET);
+  expect(within(uploadDialog()).getByText('640 KB')).toBeDefined();
+  expect(document.activeElement).toBe(dialogsButton('Choose another'));
+  await expectAccessible(uploadDialog());
+  await userEvent.click(dialogsButton('Choose another'));
+  expect(within(uploadDialog()).getByText('budget.xlsx')).toBeDefined();
+  await userEvent.click(dialogsButton('Choose another'));
+
+  await within(uploadDialog()).findByText('setup.exe');
+  expect(within(uploadDialog()).getByText('12 KB')).toBeDefined();
+  expect(within(uploadDialog()).queryByText('budget.xlsx')).toBeNull();
+  expect(shell.inputsOf('choose_file')).toEqual(Array(4).fill({ words: 'Files' }));
+});
+
+test('shell_122_while_the_picker_is_open_the_button_works', async () => {
+  const shell = await opened(null);
+  const picked = deferred<ChosenFile | null>();
+  shell.answer('choose_file', () => picked.promise);
+
+  await userEvent.click(dialogsButton('Choose a file'));
+  expectWorking(dialogsButton('Choose a file'), true);
+  await act(async () => picked.resolve(null));
+
+  await waitFor(() => expectWorking(dialogsButton('Choose a file'), false));
+});
+
+test('shell_122_a_file_that_can_t_be_read_is_an_alert_until_the_person_picks_again', async () => {
+  const shell = await opened(BUDGET);
+  shell.answer('choose_file', () => Promise.reject('unreadable'));
+
+  await userEvent.click(dialogsButton('Choose a file'));
+
+  const said = await within(uploadDialog()).findByRole('alert');
+  expect(said.textContent).toBe("That file can't be read. Choose another.");
+  expect(dialogsButton('Upload')).toHaveProperty('disabled', true);
+  picks(shell, BUDGET);
+  await chooses(BUDGET);
+  expect(within(uploadDialog()).queryByRole('alert')).toBeNull();
+});

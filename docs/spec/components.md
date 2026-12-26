@@ -145,6 +145,7 @@ ID 027 is retired.
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
 | COMPONENTS-046 | `formatSize` writes how large a file is, of its bytes, in the largest unit of which it is at least 1 once it is rounded: in bytes and in thousands of them, whole, as `512 B` and `48 KB`, and in millions and in thousands of millions, to one decimal, as `1.2 MB` and `3.4 GB`, or whole where the decimal is 0. Its number is written as the device's region writes one: `1,2 MB` with the region `SE` | UI-12, UI-03 | `components_046_` |
+| COMPONENTS-050 | `formatPercent` writes how much of a file went, of the whole number of percent, as the device's region writes one: `34%`, and `34 %`, with a no-break space, with the region `SE` | UI-12 | `components_050_` |
 
 ### Words
 

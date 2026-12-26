@@ -7,6 +7,8 @@ use std::os::unix::fs::FileExt;
 use std::process::Child;
 #[cfg(target_os = "linux")]
 use std::process::Command;
+#[cfg(target_os = "linux")]
+use std::time::Duration;
 
 #[cfg(target_os = "linux")]
 use test_support::{PROGRAM_BOUND, output_of, try_for};
@@ -18,6 +20,14 @@ const SHOWN: &str = "Xvfb_screen0";
 /// The file that the window manager has made once it has started, in the directory of [`SHOWN`].
 #[cfg(target_os = "linux")]
 const MANAGED: &str = "managed";
+
+/// How many times [`Display::picks`] types the path of a file at most.
+#[cfg(target_os = "linux")]
+const TYPED: usize = 3;
+
+/// How long [`Display::picks`] waits for the picker to close, or to say that there is no such file.
+#[cfg(target_os = "linux")]
+const CLOSES: Duration = Duration::from_secs(10);
 
 /// A display, until it is dropped.
 pub struct Display {
@@ -141,6 +151,55 @@ impl Display {
                     .unwrap_or_default()
             })
             .collect()
+    }
+
+    /// Types `path`, and then Enter, into the system's file picker, which opens over the app's window
+    /// on this display, once it has the keyboard, and waits until it has closed. GTK's opens a field
+    /// for the path of a file at a `/`, and takes no key while it does, so the whole path is typed
+    /// once the `/` was. Where the picker says that there is no such file, or doesn't close within
+    /// 10 seconds, the path is typed again, [`TYPED`] times at most.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xdotool` doesn't run, where no picker opens within the bound, and where it stays
+    /// after the last time.
+    #[cfg(target_os = "linux")]
+    pub fn picks(&self, path: &std::path::Path) {
+        super::wait_for("the picker is over the app's window", || {
+            let windows = self.windows();
+            let active = self.property(&["-root", "_NET_ACTIVE_WINDOW"]);
+            let picker = windows.get(1)?;
+            active.trim_end().ends_with(picker.as_str()).then_some(())
+        });
+        let path = path.to_str().expect("the path is text");
+        for _ in 0..TYPED {
+            if self.windows().len() > 2 {
+                // What the picker says of a path that it doesn't find, over it.
+                self.keys(&["key", "Return"]);
+            }
+            self.keys(&["type", "/"]);
+            self.keys(&["key", "ctrl+a"]);
+            self.keys(&["type", "--delay", "20", path]);
+            self.keys(&["key", "Return"]);
+            let closed = try_for(CLOSES, || {
+                let windows = self.windows().len();
+                (windows != 2).then_some(windows)
+            });
+            if closed == Some(1) {
+                return;
+            }
+        }
+        panic!("the picker stays, of {TYPED} times that the path was typed");
+    }
+
+    /// Has the keyboard of this display do as `arguments` of `xdotool` say.
+    #[cfg(target_os = "linux")]
+    fn keys(&self, arguments: &[&str]) {
+        let mut program = Command::new("xdotool");
+        program.args(arguments).envs(self.env.iter().cloned());
+        let answer =
+            output_of(program).expect("xdotool runs: tools/linux/packages.txt names its package");
+        assert!(answer.status.success(), "xdotool types: {answer:?}");
     }
 
     /// The themes that the one window on this display gives the window manager for its frame, from

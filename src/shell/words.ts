@@ -6,8 +6,10 @@
 // `App-02-Members-states.dc.html`, the owner's line of a control that is no button and that has to
 // wait (UI-06), which a button of a list that waits says too, of the line before the app that says an
 // update is ready and of the toast of an update that couldn't be installed, which are those of
-// `Desk-04-Update.dc.html`, and of the panel that shows once a screen threw, which are the owner's
-// (ADR-0007, ADR-0064).
+// `Desk-04-Update.dc.html`, of the dialog that uploads a file and of the uploads, which are those of
+// `Dlg-08-Upload.dc.html`, `App-06-Files-states.dc.html` and `Acct-08-Your-files-states.dc.html`,
+// with those that the spec's Design says the boards leave out, and of the panel that shows once a
+// screen threw, which are the owner's (ADR-0007, ADR-0064).
 
 import { words } from '../components';
 
@@ -44,6 +46,27 @@ export const say = words({
     stillOnVersion: (version: string) => `The app is still on version ${version}. Try the update again.`,
     wentWrong: 'Something went wrong',
     restartTheApp: 'Restart the app. If it keeps happening, install the latest version.',
+    files: 'Files',
+    private: 'Private',
+    public: 'Public',
+    whoCanDownload: 'Who can download it',
+    anyoneWithTheLink: 'Anyone with the link can download it, without signing in.',
+    cantBeChanged: "This can't be changed after the upload.",
+    chooseFile: 'Choose a file',
+    chooseAnother: 'Choose another',
+    thatCantBeRead: "That file can't be read. Choose another.",
+    cancel: 'Cancel',
+    upload: 'Upload',
+    checking: 'Checking',
+    wasNotAdded: (name: string) => `${name} was not added`,
+    typeNotAllowed: 'This type of file is not allowed here.',
+    tooLarge: 'It is larger than this deployment allows.',
+    isEmpty: 'It is empty.',
+    holdsMalware: 'It was found to hold malware.',
+    nameNotAllowed: 'Its name is not allowed here.',
+    cantBeRead: "It can't be read.",
+    dismiss: 'Dismiss',
+    couldntUpload: (name: string) => `Couldn't upload ${name}`,
     restart: 'Restart',
     couldntRestart: "Couldn't restart the app",
   },

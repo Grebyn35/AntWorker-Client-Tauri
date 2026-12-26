@@ -259,6 +259,7 @@ export class StandInShell {
     }
     this.replied.set(operation, [...replies]);
     this.answers.set('send', (input) => this.reply(input));
+    this.answers.set('upload', (input) => this.reply(input));
   }
 
   /**

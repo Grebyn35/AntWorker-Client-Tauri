@@ -1,7 +1,7 @@
 // The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
-// takes one, is JSON, and whose answers that are no problem have no body or one of JSON. An answer is
-// what the shell gives the window: the operation, the status, the body, which is `null` where the
+// takes one, is JSON or the bytes of a file, and whose answers that are no problem have no body or one
+// of JSON. An answer is what the shell gives the window: the operation, the status, the body, which is `null` where the
 // answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
 // answer and the answer carries one.
 
@@ -983,6 +983,24 @@ export interface PostV1UsersMeExports202 {
   body: schemas.Export;
 }
 
+/** The parameters of the query of `POST /v1/users/me/files`. */
+export interface PostV1UsersMeFilesQuery {
+  visibility?: 'private' | 'public';
+}
+
+/** A request of `POST /v1/users/me/files`. */
+export interface PostV1UsersMeFiles {
+  operation: 'POST /v1/users/me/files';
+  query?: PostV1UsersMeFilesQuery;
+}
+
+/** The answer of 201 to `POST /v1/users/me/files`. */
+export interface PostV1UsersMeFiles201 {
+  operation: 'POST /v1/users/me/files';
+  status: 201;
+  body: schemas.UserFile;
+}
+
 /** A request of `POST /v1/users/me/identities/password`. */
 export interface PostV1UsersMeIdentitiesPassword {
   operation: 'POST /v1/users/me/identities/password';
@@ -1148,6 +1166,30 @@ export interface PostV1Workspaces201 {
   etag?: string;
 }
 
+/** The parameters of the path of `POST /v1/workspaces/{workspace_id}/files`. */
+export interface PostV1WorkspacesWorkspaceIdFilesPath {
+  workspace_id: schemas.WorkspaceId;
+}
+
+/** The parameters of the query of `POST /v1/workspaces/{workspace_id}/files`. */
+export interface PostV1WorkspacesWorkspaceIdFilesQuery {
+  visibility?: 'private' | 'public';
+}
+
+/** A request of `POST /v1/workspaces/{workspace_id}/files`. */
+export interface PostV1WorkspacesWorkspaceIdFiles {
+  operation: 'POST /v1/workspaces/{workspace_id}/files';
+  path: PostV1WorkspacesWorkspaceIdFilesPath;
+  query?: PostV1WorkspacesWorkspaceIdFilesQuery;
+}
+
+/** The answer of 201 to `POST /v1/workspaces/{workspace_id}/files`. */
+export interface PostV1WorkspacesWorkspaceIdFiles201 {
+  operation: 'POST /v1/workspaces/{workspace_id}/files';
+  status: 201;
+  body: schemas.File;
+}
+
 /** The parameters of the path of `POST /v1/workspaces/{workspace_id}/invitations`. */
 export interface PostV1WorkspacesWorkspaceIdInvitationsPath {
   workspace_id: schemas.WorkspaceId;
@@ -1234,6 +1276,20 @@ export interface PostV1WorkspacesWorkspaceIdTransfer204 {
   body: null;
 }
 
+/** A request of `PUT /v1/users/me/avatar`. */
+export interface PutV1UsersMeAvatar {
+  operation: 'PUT /v1/users/me/avatar';
+  if_match?: string;
+}
+
+/** The answer of 200 to `PUT /v1/users/me/avatar`. */
+export interface PutV1UsersMeAvatar200 {
+  operation: 'PUT /v1/users/me/avatar';
+  status: 200;
+  body: schemas.Profile;
+  etag?: string;
+}
+
 /** A request of `PUT /v1/users/me/telemetry-consent`. */
 export interface PutV1UsersMeTelemetryConsent {
   operation: 'PUT /v1/users/me/telemetry-consent';
@@ -1246,6 +1302,26 @@ export interface PutV1UsersMeTelemetryConsent200 {
   operation: 'PUT /v1/users/me/telemetry-consent';
   status: 200;
   body: schemas.TelemetryConsent;
+  etag?: string;
+}
+
+/** The parameters of the path of `PUT /v1/workspaces/{workspace_id}/picture`. */
+export interface PutV1WorkspacesWorkspaceIdPicturePath {
+  workspace_id: schemas.WorkspaceId;
+}
+
+/** A request of `PUT /v1/workspaces/{workspace_id}/picture`. */
+export interface PutV1WorkspacesWorkspaceIdPicture {
+  operation: 'PUT /v1/workspaces/{workspace_id}/picture';
+  path: PutV1WorkspacesWorkspaceIdPicturePath;
+  if_match?: string;
+}
+
+/** The answer of 200 to `PUT /v1/workspaces/{workspace_id}/picture`. */
+export interface PutV1WorkspacesWorkspaceIdPicture200 {
+  operation: 'PUT /v1/workspaces/{workspace_id}/picture';
+  status: 200;
+  body: schemas.Workspace;
   etag?: string;
 }
 
@@ -1326,6 +1402,13 @@ export type OperationRequest =
   | PostV1WorkspacesWorkspaceIdTransfer
   | PutV1UsersMeTelemetryConsent;
 
+/** An upload that the window asks the shell for, whose body is a file that the person chose. */
+export type UploadRequest =
+  | PostV1UsersMeFiles
+  | PostV1WorkspacesWorkspaceIdFiles
+  | PutV1UsersMeAvatar
+  | PutV1WorkspacesWorkspaceIdPicture;
+
 /** An answer that is no problem, as the shell gives it to the window. */
 export type OperationAnswer =
   | DeleteV1SuperadminWorkspacesWorkspaceId204
@@ -1387,6 +1470,7 @@ export type OperationAnswer =
   | PostV1UsersMeEmailVerification202
   | PostV1UsersMeEmailVerificationConfirm200
   | PostV1UsersMeExports202
+  | PostV1UsersMeFiles201
   | PostV1UsersMeIdentitiesPassword200
   | PostV1UsersMeIdentitiesProvider200
   | PostV1UsersMeInvitationsInvitationIdAccept200
@@ -1399,12 +1483,18 @@ export type OperationAnswer =
   | PostV1UsersMeSessionsCurrentReauthenticateProvider200
   | PostV1UsersMeTermsAccept200
   | PostV1Workspaces201
+  | PostV1WorkspacesWorkspaceIdFiles201
   | PostV1WorkspacesWorkspaceIdInvitations200
   | PostV1WorkspacesWorkspaceIdInvitations201
   | PostV1WorkspacesWorkspaceIdInvitationsInvitationIdResend200
   | PostV1WorkspacesWorkspaceIdLeave204
   | PostV1WorkspacesWorkspaceIdTransfer204
-  | PutV1UsersMeTelemetryConsent200;
+  | PutV1UsersMeAvatar200
+  | PutV1UsersMeTelemetryConsent200
+  | PutV1WorkspacesWorkspaceIdPicture200;
 
 /** The answers that are no problem to a request of the operation `O`. */
-export type AnswerTo<O extends OperationRequest['operation']> = Extract<OperationAnswer, { operation: O }>;
+export type AnswerTo<O extends (OperationRequest | UploadRequest)['operation']> = Extract<
+  OperationAnswer,
+  { operation: O }
+>;

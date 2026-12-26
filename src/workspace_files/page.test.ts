@@ -15,12 +15,14 @@ import {
   OLIVIA,
   REPORT,
   searchFor,
+  UPLOAD_FILE,
   WITH_FILES,
 } from '../../tests/window/files';
 import { AVATAR_PATH, pictureShownIn, picturesOfPaths } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
 import { read, signedIn } from '../../tests/window/start';
 import { chooseInTheSwitcher } from '../../tests/window/switcher';
+import { BUDGET, chooses, dialogsButton, picks } from '../../tests/window/uploads';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
 import { accountControlShown, openTitle } from '../../tests/window/window_frame';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
@@ -120,6 +122,29 @@ test('workspace_files_013_another_workspace_opens_on_its_own_files_with_no_searc
   await act(async () => shell.answerWaiting(FILES, filesRead()));
   expect(await screen.findByText('No files yet')).toBeDefined();
   expect(field().value).toBe('');
+});
+
+test('workspace_files_021_an_upload_goes_on_while_another_workspace_is_open_whose_page_shows_none_of_it', async () => {
+  const shell = shellOf(WITH_FILES, ACME_WITH_FILES, SIDE_PROJECT_WITH_FILES);
+  picks(shell, BUDGET);
+  shell.replies(UPLOAD_FILE, { kind: 'waits' });
+  await startTheWindow();
+  await openFiles();
+  await filesShown(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Upload file' }));
+  await screen.findByRole('dialog', { name: 'Upload a file to Acme' });
+  await chooses(BUDGET);
+  await userEvent.click(dialogsButton('Upload'));
+  expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
+
+  await chooseInTheSwitcher(SIDE_PROJECT.name);
+  await openFiles();
+  const elsewhere = await filesShown(1);
+  await chooseInTheSwitcher(ACME.name, SIDE_PROJECT.name);
+  await openFiles();
+
+  expect(elsewhere).toEqual(['Q3 report.pdf']);
+  expect(await filesShown(2)).toEqual(['budget.xlsx0%', 'Q3 report.pdf']);
 });
 
 test('workspace_files_013_the_pictures_that_the_rows_of_the_workspace_before_showed_go_as_another_opens', async () => {

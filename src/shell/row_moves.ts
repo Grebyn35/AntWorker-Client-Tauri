@@ -2,8 +2,8 @@
 // for every area that has one: a row that comes while the person watches moves in, and one that
 // goes fades, and then its gap closes (SHELL-109).
 
-/** How a row moves: it came while the person watched, or it goes. */
-type RowMove = 'in' | 'out';
+/** How a row moves: it came while the person watched, it took the place of one that waited for it, or it goes. */
+type RowMove = 'in' | 'new' | 'out';
 
 /** How each row that moves does, by the ID that the area gave of it. */
 export type Moving = ReadonlyMap<string, RowMove>;
@@ -14,8 +14,12 @@ export type Moving = ReadonlyMap<string, RowMove>;
  */
 const MOVING = 400;
 
-/** The motion class of each way in which a row moves, as the kit's README of the table says. */
-const CLASSES: Readonly<Record<RowMove, string>> = { in: 'motion-row-in', out: 'motion-row-out' };
+/** The motion class of each way in which a row moves, those of the first and the last as the kit's README of the table says. */
+const CLASSES: Readonly<Record<RowMove, string>> = {
+  in: 'motion-row-in',
+  new: 'motion-fade-in',
+  out: 'motion-row-out',
+};
 
 /** The class of a row that moves as `move` says, or none where it is `undefined`. */
 export function rowMotion(move: RowMove | undefined): string {
@@ -39,6 +43,11 @@ export class RowMoves {
   /** Has the row `id`, which the list shows from now on, move in. */
   comes(id: string): void {
     this.move(id, 'in', () => undefined);
+  }
+
+  /** Has the row `id`, which the list shows from now on in the place of one that waited for it, fade in. */
+  takesOver(id: string): void {
+    this.move(id, 'new', () => undefined);
   }
 
   /**

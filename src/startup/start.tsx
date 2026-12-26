@@ -6,6 +6,7 @@ import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useRef,
 import type { Capabilities, Frame, Session } from '../contract';
 import {
   type LostFocus,
+  listened,
   onFeatureDisabled,
   onFrame,
   onSessionEnded,
@@ -181,30 +182,14 @@ export function Start({ children }: { readonly children: ReactNode }) {
 
   useEffect(() => {
     let gone = false;
-    const stops: (() => void)[] = [];
-    // A message that the window can't listen for is a line of the log, and the start goes on. So
-    // is one that it can't stop listening for as the start goes.
-    const listened = (message: string, listening: Promise<() => Promise<void>>) =>
-      listening.then(
-        (stop) => {
-          const stopped = () => {
-            stop().catch(() => write('error', 'message.unstopped', { message }));
-          };
-          if (gone) {
-            stopped();
-          } else {
-            stops.push(stopped);
-          }
-        },
-        () => write('error', 'message.unheard', { message }),
-      );
     // The reads start once the window listens, so that no message of their time goes unheard.
     const startReads = () => {
       if (!gone) {
         reads.start();
       }
     };
-    Promise.all([
+    // A message that the window can't listen for is a line of the log, and the start goes on.
+    const listeners = [
       listened(
         'session_ended',
         onSessionEnded(() => reads.sessionEnded()),
@@ -221,11 +206,12 @@ export function Start({ children }: { readonly children: ReactNode }) {
         'feature_disabled',
         onFeatureDisabled(() => reads.featureDisabled()),
       ),
-    ]).then(startReads, startReads);
+    ];
+    Promise.all(listeners.map(({ settled }) => settled)).then(startReads, startReads);
     return () => {
       gone = true;
-      for (const stopped of stops) {
-        stopped();
+      for (const { stop } of listeners) {
+        stop();
       }
     };
   }, [reads]);

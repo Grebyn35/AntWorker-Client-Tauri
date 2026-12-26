@@ -2,8 +2,8 @@
 // files, a page at a time (`App-05-Files.dc.html`, `App-06-Files-states.dc.html`), which follows the
 // frames of the stream.
 
-import { useLayoutEffect, useRef, useState } from 'react';
-import { EmptyState, Icons, SearchField, Skeleton, Table } from '../components';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Button, EmptyState, Icons, SearchField, Skeleton, Table } from '../components';
 import type { File } from '../contract';
 import type { Page } from '../navigation';
 import {
@@ -18,16 +18,19 @@ import {
   type Moving,
   NoneMatch,
   PicturesWithin,
+  RefusedUploads,
   toastDone,
+  type Upload,
   useList,
   useListFocus,
   useLostFocus,
 } from '../shell';
 import { useCapabilities, useFrames } from '../startup';
 import { useMaySend, useOpenWorkspace } from '../workspaces';
-import { DELETE, DeleteFile } from './delete_file';
+import { useDeletion } from './delete_file';
 import { type Asks, FILES, idOf, Live } from './live';
 import { Bars, Rows } from './table';
+import { UploadFirst, useUploading } from './upload_file';
 import { useUploaders } from './uploaders';
 import { say } from './words';
 
@@ -37,11 +40,15 @@ const EVERY_FILE: Asks = { search: '' };
 /** The files of a list that shows none. */
 const NONE: readonly File[] = [];
 
-/** What the page holds of the files: the list, how each row that moves does, and what takes a file off it. */
+/** What the page holds of the files: the list, how each row that moves does, and what takes a file off it and onto it. */
 interface Files {
   readonly list: List<File, Asks>;
   readonly moving: Moving;
   readonly deleted: (file: File) => void;
+  /** What takes the number of an upload of the person's that began. */
+  readonly uploading: (transfer: number) => void;
+  /** What takes the file that an upload of the person's ended with. */
+  readonly uploaded: (file: File) => void;
 }
 
 /**
@@ -58,7 +65,8 @@ function useFiles(workspace: string): Files {
   useFrames('file.uploaded', live.frame);
   useFrames('file.deleted', live.frame);
   useFrames('stream.opened', live.frame);
-  return { list, moving, deleted: ({ id }) => live.deleted(idOf(id)) };
+  const { uploading, uploadedHere: uploaded } = live;
+  return { list, moving, deleted: ({ id }) => live.deleted(idOf(id)), uploading, uploaded };
 }
 
 /** The bars of the search field and of the table, while the list's place shows bars (SHELL-092, WORKSPACE_FILES-004). */
@@ -71,8 +79,11 @@ function LoadingBars() {
   );
 }
 
-/** What stands in the list's place where the workspace has no file (`App-06-Files-states.dc.html`, WORKSPACE_FILES-007). */
-function NoFilesYet() {
+/**
+ * What stands in the list's place where the workspace has no file (`App-06-Files-states.dc.html`,
+ * WORKSPACE_FILES-007), over `children`, the button that uploads the first, where the person may.
+ */
+function NoFilesYet({ children }: { readonly children: ReactNode }) {
   return (
     <EmptyState>
       <span className="mb-2 inline-flex size-10 items-center justify-center rounded-card bg-inset text-ink-2 shadow-hairline">
@@ -82,6 +93,7 @@ function NoFilesYet() {
         <span className="type-label-strong text-ink">{say.noFilesYet}</span>
         <span>{say.showUpHere}</span>
       </span>
+      {children}
     </EmptyState>
   );
 }
@@ -95,68 +107,104 @@ interface PlaceProps {
   readonly list: List<File, Asks>;
   readonly shown: ShownOnceRead;
   readonly moving: Moving;
+  readonly uploads: readonly Upload[];
   readonly clearSearch: () => void;
+  readonly onUpload: (() => void) | null;
   readonly onDelete: ((file: File) => void) | null;
   readonly focus: ListFocus;
   readonly rowFocus: LostFocus;
 }
 
+/** What the note that stands in the list's place takes ({@link noteOf}). */
+type NoteProps = Pick<
+  PlaceProps,
+  'list' | 'shown' | 'uploads' | 'clearSearch' | 'onUpload' | 'focus' | 'rowFocus'
+>;
+
 /**
- * What stands in the place of `list`, which shows `shown`: the note where the first page's read failed
- * (WORKSPACE_FILES-004), what says that there is no file, or none that the search finds
- * (WORKSPACE_FILES-007), or the table, over its foot (WORKSPACE_FILES-002, WORKSPACE_FILES-005).
+ * The note in the place of `list`, which shows `shown`, or none, where the table shows alone: that the
+ * first page's read failed (WORKSPACE_FILES-004), that the search finds no file, or that there is
+ * none, but while one is on its way (WORKSPACE_FILES-007).
  */
-function Place({ workspace, list, shown, moving, clearSearch, onDelete, focus, rowFocus }: PlaceProps) {
-  const files = shown.kind === 'rows' ? shown.rows : NONE;
-  const uploaderOf = useUploaders(workspace, files);
+function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }: NoteProps): ReactNode {
   if (shown.kind === 'failed') {
     return (
-      <ListCard>
-        <FailureNote
-          title={say.couldntLoad}
-          failure={shown.failure}
-          onTryAgain={list.again}
-          focus={focus.note}
-        />
-      </ListCard>
+      <FailureNote
+        title={say.couldntLoad}
+        failure={shown.failure}
+        onTryAgain={list.again}
+        focus={focus.note}
+      />
     );
   }
-  const { next_cursor, asks, added } = shown;
-  if (files.length === 0 && next_cursor === null) {
-    return (
-      <ListCard>
-        {asks.search === '' ? (
-          <NoFilesYet />
-        ) : (
-          <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} />
-        )}
-      </ListCard>
-    );
+  const { rows, next_cursor, asks } = shown;
+  if (rows.length > 0 || next_cursor !== null) {
+    return null;
   }
+  if (asks.search !== '') {
+    return <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} />;
+  }
+  return uploads.length > 0 ? null : (
+    <NoFilesYet>
+      {onUpload === null ? null : (
+        <span className="mt-3 flex">
+          <UploadFirst onPress={onUpload} focus={rowFocus} />
+        </span>
+      )}
+    </NoFilesYet>
+  );
+}
+
+/**
+ * What stands in the place of the list: the table, of the uploads that are under way and of the
+ * files, over its foot (WORKSPACE_FILES-002, WORKSPACE_FILES-005, WORKSPACE_FILES-021), but where a
+ * note ({@link noteOf}) has nothing to stand under, the note alone.
+ */
+function Place({ workspace, moving, onDelete, ...of }: PlaceProps) {
+  const { list, shown, uploads, focus, rowFocus } = of;
+  const read = shown.kind === 'rows' ? shown : null;
+  const files = read?.rows ?? NONE;
+  const uploaderOf = useUploaders(workspace, files);
+  const note = noteOf(of);
   const foot = (
     <Table.Footer className="justify-center">
       <ListFoot list={list} focus={focus.foot} />
     </Table.Footer>
   );
   return (
-    <Rows
-      files={files}
-      uploaderOf={uploaderOf}
-      moving={moving}
-      added={added}
-      addedRow={focus.addedRow}
-      onDelete={onDelete}
-      focus={rowFocus}
-      foot={next_cursor === null ? undefined : foot}
-    />
+    <>
+      {note !== null && uploads.length === 0 ? null : (
+        <Rows
+          uploads={uploads}
+          files={files}
+          uploaderOf={uploaderOf}
+          moving={moving}
+          added={read?.added ?? null}
+          addedRow={focus.addedRow}
+          onDelete={onDelete}
+          focus={rowFocus}
+          foot={(read?.next_cursor ?? null) === null ? undefined : foot}
+        />
+      )}
+      {note === null ? null : <ListCard>{note}</ListCard>}
+    </>
   );
 }
 
-/** A file whose deletion the person was asked to confirm, whether they still are, and which ask it is. */
-interface Asked {
-  readonly file: File;
-  readonly open: boolean;
-  readonly ask: number;
+/** The page's title, beside the button that uploads a file, which `onUpload` answers, where there is one. */
+function Title({ onUpload = null }: { readonly onUpload?: (() => void) | null }) {
+  return (
+    <header className="flex min-h-9 items-center justify-between gap-4">
+      <h1 className="type-title m-0">{say.files}</h1>
+      {onUpload === null ? null : (
+        <span className="motion-fade-in flex">
+          <Button variant="primary" onPress={onUpload}>
+            {say.uploadFile}
+          </Button>
+        </span>
+      )}
+    </header>
+  );
 }
 
 /**
@@ -165,14 +213,24 @@ interface Asked {
  * list's place shows bars (SHELL-092), bars stand in the place of all but the title, so that nothing
  * on the page can be pressed (UI-08), and what takes their place fades in.
  */
-function WorkspaceFiles({ id, name }: { readonly id: string; readonly name: string }) {
-  const { list, moving, deleted } = useFiles(id);
+function WorkspaceFiles(workspace: { readonly id: string; readonly name: string }) {
+  const { list, moving, ...files } = useFiles(workspace.id);
   const [words, setWords] = useState('');
-  const [asked, setAsked] = useState<Asked | null>(null);
-  const mayDelete = useMaySend()(DELETE);
   const field = useRef<HTMLInputElement>(null);
   const focus = useListFocus(field);
   const rowFocus = useLostFocus(() => field.current?.focus());
+  const uploading = useUploading(workspace, {
+    onBegun: files.uploading,
+    onUploaded: files.uploaded,
+  });
+  const deletion = useDeletion(workspace, (file) => {
+    if (field.current !== null) {
+      // The row whose menu opened the confirmation goes, so its button may not take focus back.
+      rowFocus.lose(field.current);
+    }
+    files.deleted(file);
+    toastDone(say.fileDeleted);
+  });
   const searchFor = (next: string): void => {
     setWords(next);
     list.search(next);
@@ -182,28 +240,18 @@ function WorkspaceFiles({ id, name }: { readonly id: string; readonly name: stri
     // The button that clears goes with what it stood in, so focus goes to the list's first control.
     field.current?.focus();
   };
-  const close = (): void => setAsked((asked) => asked && { ...asked, open: false });
-  if (asked?.open === true && !mayDelete) {
-    // The confirmation goes with the permission, and doesn't come back with it.
-    close();
-  }
   const { shown } = list;
-  const title = (
-    <header className="flex min-h-9 items-center">
-      <h1 className="type-title m-0">{say.files}</h1>
-    </header>
-  );
   if (shown.kind === 'bars') {
     return (
       <>
-        {title}
+        <Title />
         <LoadingBars />
       </>
     );
   }
   return (
     <>
-      {title}
+      <Title onUpload={uploading.ask} />
       <div className="motion-fade-in flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <SearchField aria-label={say.searchFiles} value={words} onChange={searchFor} className="w-[280px]">
@@ -215,38 +263,22 @@ function WorkspaceFiles({ id, name }: { readonly id: string; readonly name: stri
           </SearchField>
           <ListSearching searching={list.searching} />
         </div>
+        <RefusedUploads refused={uploading.refused} onDismiss={uploading.dismiss} focus={rowFocus} />
         <Place
-          workspace={id}
+          workspace={workspace.id}
           list={list}
           shown={shown}
           moving={moving}
+          uploads={uploading.underWay}
           clearSearch={clearSearch}
-          onDelete={
-            mayDelete ? (file) => setAsked((last) => ({ file, open: true, ask: (last?.ask ?? 0) + 1 })) : null
-          }
+          onUpload={uploading.ask}
+          onDelete={deletion.ask}
           focus={focus}
           rowFocus={rowFocus}
         />
       </div>
-      {asked === null ? null : (
-        <DeleteFile
-          // Each ask draws a confirmation of its own, also while the one before still fades out.
-          key={asked.ask}
-          workspace={{ id, name }}
-          file={asked.file}
-          isOpen={asked.open}
-          onClose={close}
-          onDeleted={() => {
-            close();
-            if (field.current !== null) {
-              // The row whose menu opened the confirmation goes, so its button may not take focus back.
-              rowFocus.lose(field.current);
-            }
-            deleted(asked.file);
-            toastDone(say.fileDeleted);
-          }}
-        />
-      )}
+      {uploading.dialog}
+      {deletion.dialog}
     </>
   );
 }

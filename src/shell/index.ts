@@ -13,7 +13,8 @@
 // toast where that fails; the column and the panel of the screens before the app, with the line
 // under them that says an update is ready, and the panel of one that says that the window can't go
 // on; the panel that takes the place of the screens once one threw; the pictures that the screens
-// show, which the window holds by their path; the wait of a button after a refusal of
+// show, which the window holds by their path; the uploads of files, which the window holds while its
+// frame is drawn, with the dialog that begins one and what a list draws of them; the wait of a button after a refusal of
 // `request.rate_limited`, with its line; where a right-click shows a menu; and the keys of the
 // window's zoom.
 //
@@ -24,7 +25,7 @@ import { recordUncaughtErrors, write } from './logger';
 import { zoomByKeys } from './zoom';
 
 export { BeforeTheApp, FailedPanel, Panel } from './before_the_app';
-export type { Choice, Chosen, SendFailure, SessionRead, Theme } from './bridge';
+export type { Choice, Chosen, ChosenFile, SendFailure, SessionRead, Theme } from './bridge';
 export {
   answerWith,
   choose,
@@ -61,8 +62,11 @@ export { PersonPicture } from './person_picture';
 export { HeldPictures, PicturesWithin, usePicture } from './pictures';
 export { type Moving, RowMoves, rowMotion } from './row_moves';
 export { Toasts, toastDone, toastFailed, toastFailure, toastNews } from './toasts';
-export { type Told, useToldOrAsked } from './told';
+export { listened, type Told, useToldOrAsked } from './told';
 export { HeldUpdate, useUpdate } from './update';
+export { UploadDialog } from './upload_dialog';
+export { RefusedUploads, UploadName } from './upload_parts';
+export { HeldTransfers, type Upload, useUploads } from './uploads';
 export { useWait, WaitLine, waitAfter } from './wait';
 
 /**

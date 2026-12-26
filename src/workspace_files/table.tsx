@@ -16,8 +16,17 @@ import {
   Tooltip,
 } from '../components';
 import type { File } from '../contract';
-import { CellBar, type LostFocus, type Moving, PersonPicture, rowMotion, useLosesFocus } from '../shell';
-import { idOf } from './live';
+import {
+  CellBar,
+  type LostFocus,
+  type Moving,
+  PersonPicture,
+  rowMotion,
+  type Upload,
+  UploadName,
+  useLosesFocus,
+} from '../shell';
+import { idOf, uploadRowOf } from './live';
 import type { Uploader } from './uploaders';
 import { say } from './words';
 
@@ -124,8 +133,31 @@ function Actions({ name, onDelete, focus }: ActionsProps) {
   );
 }
 
+/** The row of `upload`, which is under way: its file's name with how far it is, and its size (WORKSPACE_FILES-021). It moves as `moving` says. */
+function uploadRow(upload: Upload, moving: Moving) {
+  const { transfer, name, size } = upload;
+  const row = uploadRowOf(transfer);
+  return (
+    <Table.Row key={row} id={row} textValue={name} className={`${ROW} ${rowMotion(moving.get(row))}`}>
+      <Table.Cell className={CELL}>
+        <UploadName upload={upload} />
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        <span className="text-ink-2">{formatSize(size)}</span>
+      </Table.Cell>
+      {['uploader', 'day', 'visibility', 'actions'].map((cell) => (
+        <Table.Cell key={cell} className={CELL}>
+          {null}
+        </Table.Cell>
+      ))}
+    </Table.Row>
+  );
+}
+
 /** What the table of the files takes. */
 interface RowsProps {
+  /** The uploads that are under way, whose rows stand over the files'. */
+  readonly uploads: readonly Upload[];
   readonly files: readonly File[];
   /** Who added a file. */
   readonly uploaderOf: (file: File) => Uploader;
@@ -142,59 +174,61 @@ interface RowsProps {
 }
 
 /**
- * The table of `files`, in their order: each one's name, size, who added it, the day it was
- * uploaded, whether anyone may download it, and the menu of what the person may do with it
- * (WORKSPACE_FILES-002, WORKSPACE_FILES-003, WORKSPACE_FILES-014).
+ * The table of `files`, in their order, under the rows of `uploads`: each one's name, size, who added
+ * it, the day it was uploaded, whether anyone may download it, and the menu of what the person may do
+ * with it (WORKSPACE_FILES-002, WORKSPACE_FILES-003, WORKSPACE_FILES-014).
  */
-export function Rows({ files, uploaderOf, moving, added, addedRow, onDelete, focus, foot }: RowsProps) {
+export function Rows({ uploads, files, ...props }: RowsProps) {
+  const { uploaderOf, moving, added, addedRow, onDelete, focus, foot } = props;
+  const fileRows = files.map((file) => (
+    <Table.Row
+      key={file.id}
+      ref={file.id === added?.id ? addedRow : undefined}
+      id={file.id}
+      textValue={file.name}
+      className={`${ROW} ${rowMotion(moving.get(idOf(file.id)))}`}
+    >
+      <Table.Cell className={CELL}>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden={true} className="flex shrink-0 text-ink-2">
+            <Icons.Page />
+          </span>
+          <span className="min-w-0 text-ink">{file.name}</span>
+        </span>
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        <span className="text-ink-2">{formatSize(file.size_bytes)}</span>
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        <AddedBy uploader={uploaderOf(file)} />
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        <span className="text-ink-2">{formatDate(new Date(file.created_at), 'date')}</span>
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        {/* The pill's one word never breaks, where a cell's words may. */}
+        <span className="whitespace-nowrap [overflow-wrap:normal]">
+          {file.visibility === 'public' ? (
+            <StatusPill tone="accent">{say.public}</StatusPill>
+          ) : (
+            <StatusPill>{say.private}</StatusPill>
+          )}
+        </span>
+      </Table.Cell>
+      <Table.Cell className={CELL}>
+        <span className="ml-auto flex gap-0.5">
+          {onDelete === null ? null : (
+            <Actions name={file.name} onDelete={() => onDelete(file)} focus={focus} />
+          )}
+        </span>
+      </Table.Cell>
+    </Table.Row>
+  ));
   return (
     <FilesTable
       label={say.files}
       foot={foot}
-      rows={files.map((file) => (
-        <Table.Row
-          key={file.id}
-          ref={file.id === added?.id ? addedRow : undefined}
-          id={file.id}
-          textValue={file.name}
-          className={`${ROW} ${rowMotion(moving.get(idOf(file.id)))}`}
-        >
-          <Table.Cell className={CELL}>
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span aria-hidden={true} className="flex shrink-0 text-ink-2">
-                <Icons.Page />
-              </span>
-              <span className="min-w-0 text-ink">{file.name}</span>
-            </span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <span className="text-ink-2">{formatSize(file.size_bytes)}</span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <AddedBy uploader={uploaderOf(file)} />
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <span className="text-ink-2">{formatDate(new Date(file.created_at), 'date')}</span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            {/* The pill's one word never breaks, where a cell's words may. */}
-            <span className="whitespace-nowrap [overflow-wrap:normal]">
-              {file.visibility === 'public' ? (
-                <StatusPill tone="accent">{say.public}</StatusPill>
-              ) : (
-                <StatusPill>{say.private}</StatusPill>
-              )}
-            </span>
-          </Table.Cell>
-          <Table.Cell className={CELL}>
-            <span className="ml-auto flex gap-0.5">
-              {onDelete === null ? null : (
-                <Actions name={file.name} onDelete={() => onDelete(file)} focus={focus} />
-              )}
-            </span>
-          </Table.Cell>
-        </Table.Row>
-      ))}
+      rows={[...uploads.map((upload) => uploadRow(upload, moving)), ...fileRows]}
     />
   );
 }

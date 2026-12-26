@@ -6,9 +6,9 @@ use crate::types::Unread;
 use crate::types::paths::{IF_MATCH, Operation, Place};
 use crate::types::rust::requests::{at, fields, variant};
 
-/// The text of `requests.ts`: each operation that the window sends ([`Operation::window`]), with
-/// the types of its path's and its query's parameters, and each of its answers that is no
-/// problem.
+/// The text of `requests.ts`: each operation that the window sends ([`Operation::window`]), and each
+/// that it sends as an upload ([`Operation::upload`]), with the types of its path's and its query's
+/// parameters, and each of its answers that is no problem.
 ///
 /// # Errors
 ///
@@ -17,9 +17,15 @@ use crate::types::rust::requests::{at, fields, variant};
 pub fn file(operations: &[Operation]) -> Result<String, Unread> {
     let mut text = String::from(HEAD);
     let mut requests = Vec::new();
+    let mut uploads = Vec::new();
     let mut answers = Vec::new();
-    for operation in operations.iter().filter(|operation| operation.window()) {
-        requests.push(request(&mut text, operation)?);
+    for operation in operations {
+        let into = match (operation.window(), operation.upload()) {
+            (true, _) => &mut requests,
+            (_, true) => &mut uploads,
+            _ => continue,
+        };
+        into.push(request(&mut text, operation)?);
         answers.extend(answers_of(&mut text, operation)?);
     }
     text.push('\n');
@@ -28,6 +34,16 @@ pub fn file(operations: &[Operation]) -> Result<String, Unread> {
         "OperationRequest",
         "A request that the window sends through the shell.",
         &requests,
+    );
+    text.push('\n');
+    if uploads.is_empty() {
+        uploads.push("never".to_owned());
+    }
+    alias(
+        &mut text,
+        "UploadRequest",
+        "An upload that the window asks the shell for, whose body is a file that the person chose.",
+        &uploads,
     );
     text.push('\n');
     alias(
@@ -128,8 +144,8 @@ fn answers_of(text: &mut String, operation: &Operation) -> Result<Vec<String>, U
 /// The start of `requests.ts`.
 const HEAD: &str = "// The requests that the window sends through the shell, and the answers to them that are no problem,
 // as `just contract` makes them (ARCH-04): each operation of the copy whose request's body, where it
-// takes one, is JSON, and whose answers that are no problem have no body or one of JSON. An answer is
-// what the shell gives the window: the operation, the status, the body, which is `null` where the
+// takes one, is JSON or the bytes of a file, and whose answers that are no problem have no body or one
+// of JSON. An answer is what the shell gives the window: the operation, the status, the body, which is `null` where the
 // answer has none, and the `etag` of its header `ETag`, where the copy documents that header for the
 // answer and the answer carries one.
 
@@ -139,5 +155,8 @@ import type * as schemas from './schemas.ts';
 /// The end of `requests.ts`.
 const END: &str = "
 /** The answers that are no problem to a request of the operation `O`. */
-export type AnswerTo<O extends OperationRequest['operation']> = Extract<OperationAnswer, { operation: O }>;
+export type AnswerTo<O extends (OperationRequest | UploadRequest)['operation']> = Extract<
+  OperationAnswer,
+  { operation: O }
+>;
 ";

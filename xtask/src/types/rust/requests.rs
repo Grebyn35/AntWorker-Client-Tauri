@@ -42,8 +42,9 @@ pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
 }
 
 /// The text of `requests.rs`: [`OperationRequest`'s](START) variant of each operation that the
-/// window sends ([`Operation::window`]), with the types of its path's and its query's
-/// parameters, and `ANSWERS`, by which `answer` reads the body of each of its answers that is no
+/// window sends ([`Operation::window`]), and [`UploadRequest`'s](UPLOADS) of each that it sends as an
+/// upload ([`Operation::upload`]), with the types of its path's and its query's parameters, and
+/// `ANSWERS`, by which `answer` reads the body of each of its answers that is no
 /// problem.
 ///
 /// # Errors
@@ -54,10 +55,16 @@ pub fn fields(operation: &Operation, place: Place) -> Vec<Field> {
 pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
     let mut types = String::new();
     let mut variants = String::new();
+    let mut uploads = String::new();
     let mut bodies: Vec<(String, String)> = Vec::new();
     let mut answers = Vec::new();
-    for operation in operations.iter().filter(|operation| operation.window()) {
-        variants.push_str(&request(operation, sides, &mut types)?);
+    for operation in operations {
+        let into = match (operation.window(), operation.upload()) {
+            (true, _) => &mut variants,
+            (_, true) => &mut uploads,
+            _ => continue,
+        };
+        into.push_str(&request(operation, sides, &mut types)?);
         for success in &operation.successes {
             let read = match &success.json {
                 None => "none".to_owned(),
@@ -81,8 +88,13 @@ pub fn file(operations: &[Operation], sides: &Sides) -> Result<String, Unread> {
             snake(body)
         ));
     }
+    let uploads = if uploads.is_empty() {
+        uploads
+    } else {
+        format!("{UPLOADS}{uploads}}}\n\n")
+    };
     let items = format!(
-        "{START}{variants}}}\n\n{BODY}{body_variants}}}\n\n{ANSWERS}(&str, u16, Reader); {}] = [\n{}];\n{END}{readers}{types}",
+        "{START}{variants}}}\n\n{uploads}{BODY}{body_variants}}}\n\n{ANSWERS}(&str, u16, Reader); {}] = [\n{}];\n{END}{readers}{types}",
         answers.len(),
         answers.concat()
     );
@@ -255,8 +267,8 @@ fn entry(operation: &str, status: u16, read: &str) -> String {
 const HEAD: &str =
     "//! The requests that the window sends through the shell, and the bodies of their answers that
 //! are no problem, as `just contract` makes them (ARCH-04): each operation of the copy whose
-//! request's body, where it takes one, is JSON, and whose answers that are no problem have no body
-//! or one of JSON.
+//! request's body, where it takes one, is JSON or the bytes of a file, and whose answers that are no
+//! problem have no body or one of JSON.
 
 ";
 
@@ -268,6 +280,15 @@ const START: &str = "
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = \"operation\", deny_unknown_fields)]
 pub enum OperationRequest {
+";
+
+/// The start of [`UploadRequest`](UPLOADS), before its variants.
+const UPLOADS: &str = "/// An upload that the window asks the shell for: the operation that it names, as
+/// [`OperationRequest`] holds one, whose request's body is the bytes of a file that the person chose,
+/// which the shell reads.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = \"operation\", deny_unknown_fields)]
+pub enum UploadRequest {
 ";
 
 /// The start of `AnswerBody`, before its variants.

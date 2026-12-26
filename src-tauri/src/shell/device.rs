@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::time::{Duration, SystemTime};
 
+use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
 use zeroize::Zeroizing;
@@ -19,8 +20,8 @@ use super::system_clipboard::{Cleared, SystemClipboard};
 /// output, the clock, the passing of time, the generator of random numbers, whether an installer
 /// put the app on the device, the install of an update with the opening of the app again, the
 /// setting of how dates and numbers are written, the system's store of secrets, the directory of
-/// the device store, the device's name, the system's clipboard, and the system's opener of
-/// addresses.
+/// the device store, the device's name, the system's clipboard, the system's opener of addresses,
+/// and the system's file picker.
 pub trait Device: Send + Sync + 'static {
     /// The directory that holds the app's log file. `None` leaves it to the system's own place
     /// for an app's logs.
@@ -159,6 +160,29 @@ pub trait Device: Send + Sync + 'static {
     ///
     /// Fails, with the kind of the failure, where the opener doesn't take it.
     fn open_page(&self, address: &Url) -> Result<(), FailureKind>;
+
+    /// Opens the system's file picker over the window `over`, which offers the files of `kinds`, and
+    /// completes with the path of the file that the person chose, or with `None` where they chose
+    /// none. It is called on the thread that runs the window, from which the system opens it.
+    fn choose_file(&self, over: &dyn Over, kinds: Kinds) -> Choice;
+}
+
+/// What a dialog of the system's completes with: a path that the person chose, or `None` where they
+/// chose none.
+pub type Choice = Pin<Box<dyn Future<Output = Option<PathBuf>> + Send>>;
+
+/// A window that a dialog of the system's opens over.
+pub trait Over: HasWindowHandle + HasDisplayHandle {}
+
+impl<W: HasWindowHandle + HasDisplayHandle> Over for W {}
+
+/// The kinds of file that a picker offers: the words that name them for the person, and their
+/// extensions, with no dot.
+pub struct Kinds {
+    /// The words.
+    pub words: String,
+    /// The extensions.
+    pub extensions: Vec<&'static str>,
 }
 
 /// A UUID of version 4 from `device`'s generator of random numbers (SEC-13), in its 36 characters.
@@ -278,6 +302,14 @@ impl Device for SystemDevice {
 
     fn open_page(&self, address: &Url) -> Result<(), FailureKind> {
         open::that_detached(address.as_str()).map_err(|error| FailureKind::of(&error.kind()))
+    }
+
+    fn choose_file(&self, over: &dyn Over, kinds: Kinds) -> Choice {
+        let chosen = rfd::AsyncFileDialog::new()
+            .set_parent(over)
+            .add_filter(kinds.words, &kinds.extensions)
+            .pick_file();
+        Box::pin(async move { chosen.await.map(|file| file.path().to_owned()) })
     }
 }
 

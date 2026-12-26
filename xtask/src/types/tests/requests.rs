@@ -92,6 +92,78 @@ fn arch_04_the_windows_requests_read_each_form() {
     assert!(!requests.contains("GetV1Workspaces"), "{requests}");
 }
 
+/// [`forms`] with an upload to a member's files, whose request takes the headers of the sender's.
+fn with_an_upload() -> String {
+    forms().replacen(
+        r##""/v1/workspaces": {"##,
+        r##""/v1/members/{id}/files": {
+      "post": {
+        "x-access": "workspace",
+        "x-permission": "members.read",
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "$ref": "#/components/schemas/MemberId" } },
+          { "in": "query", "name": "role", "schema": { "$ref": "#/components/schemas/Role" } },
+          { "in": "header", "name": "Content-Disposition", "required": true, "schema": { "type": "string" } },
+          { "in": "header", "name": "Idempotency-Key", "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/octet-stream": {} }, "required": true },
+        "responses": { "201": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Given" } } } } }
+      }
+    },
+    "/v1/workspaces": {"##,
+        1,
+    )
+}
+
+#[test]
+fn arch_04_an_upload_is_a_request_of_its_own_kind_with_no_body_in_both_halves() {
+    let contract = with_an_upload();
+    assert_ne!(contract, forms());
+    let shell = made_of(&contract, &format!("{RUST_DIR}requests.rs"));
+    for expected in [
+        "pub enum UploadRequest {\n    /// `POST /v1/members/{id}/files`.\n    #[serde(rename = \"POST /v1/members/{id}/files\")]\n    PostV1MembersIdFiles {\n        /// The parameters of its path.\n        #[serde(deserialize_with = \"super::object\")]\n        path: PostV1MembersIdFilesPath,\n        /// The parameters of its query.\n        #[serde(default, deserialize_with = \"super::some\")]\n        #[serde(skip_serializing_if = \"Option::is_none\")]\n        query: Option<PostV1MembersIdFilesQuery>,\n    },\n}",
+        "    (\"POST /v1/members/{id}/files\", 201, given),",
+    ] {
+        assert!(shell.contains(expected), "{expected}\n\n{shell}");
+    }
+    let operations = made_of(&contract, &format!("{RUST_DIR}operations.rs"));
+    let named = "        idempotency_key: true,\n        content_disposition: true,\n        body: &[\"application/octet-stream\"],";
+    assert!(operations.contains(named), "{operations}");
+    let window = made_of(&contract, &format!("{TYPESCRIPT_DIR}requests.ts"));
+    for expected in [
+        "export interface PostV1MembersIdFiles {\n  operation: 'POST /v1/members/{id}/files';\n  path: PostV1MembersIdFilesPath;\n  query?: PostV1MembersIdFilesQuery;\n}",
+        "export type UploadRequest = PostV1MembersIdFiles;",
+        "export type OperationRequest = DeleteV1MembersId | GetV1Members | PostV1Workspaces;",
+        "export interface PostV1MembersIdFiles201 {",
+    ] {
+        assert!(window.contains(expected), "{expected}\n\n{window}");
+    }
+    let without = made_of(&forms(), &format!("{TYPESCRIPT_DIR}requests.ts"));
+    assert!(
+        without.contains("export type UploadRequest = never;"),
+        "{without}"
+    );
+    let shells = made_of(&forms(), &format!("{RUST_DIR}requests.rs"));
+    assert!(!shells.contains("UploadRequest"), "{shells}");
+}
+
+#[test]
+fn arch_04_an_upload_that_takes_another_header_makes_no_types() {
+    let other = with_an_upload().replacen(
+        r##""name": "Idempotency-Key", "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/octet-stream""##,
+        r##""name": "X-Other", "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/octet-stream""##,
+        1,
+    );
+    assert_unread_of(
+        &other,
+        "/paths/~1v1~1members~1{id}~1files/post takes the header `X-Other`, which the window's request doesn't hold",
+    );
+}
+
 #[test]
 fn sec_01_a_secret_is_held_in_the_type_that_clears_its_memory() {
     let schemas = made_of(&forms(), &format!("{RUST_DIR}schemas.rs"));

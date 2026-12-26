@@ -2,7 +2,7 @@
 // `DELETE /v1/workspaces/{workspace_id}/files/{file_id}` (WORKSPACE_FILES-015 to
 // WORKSPACE_FILES-017).
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { AlertDialog, Button, Icons } from '../components';
 import type { File } from '../contract';
 import {
@@ -14,15 +14,64 @@ import {
   useWait,
   WaitLine,
 } from '../shell';
+import { useMaySend } from '../workspaces';
 import { say } from './words';
 
 /** The operation that deletes a file of a workspace. */
-export const DELETE = 'DELETE /v1/workspaces/{workspace_id}/files/{file_id}';
+const DELETE = 'DELETE /v1/workspaces/{workspace_id}/files/{file_id}';
 
 /** The workspace whose file it is. */
 interface Workspace {
   readonly id: string;
   readonly name: string;
+}
+
+/** A file whose deletion the person was asked to confirm, whether they still are, and which ask it is. */
+interface Asked {
+  readonly file: File;
+  readonly open: boolean;
+  readonly ask: number;
+}
+
+/** The deletion of the files of a workspace, as its page draws it. */
+interface Deletion {
+  /** Asks the person to confirm the deletion of a file, or `null` where they may delete none. */
+  readonly ask: ((file: File) => void) | null;
+  /** The confirmation, open or not, which the page draws. */
+  readonly dialog: ReactNode;
+}
+
+/**
+ * The deletion of the files of `workspace`, each after a confirmation. `onDeleted` is called with a
+ * file that is gone, as its confirmation closes.
+ */
+export function useDeletion(workspace: Workspace, onDeleted: (file: File) => void): Deletion {
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const mayDelete = useMaySend()(DELETE);
+  const close = (): void => setAsked((asked) => asked && { ...asked, open: false });
+  if (asked?.open === true && !mayDelete) {
+    // The confirmation goes with the permission, and doesn't come back with it.
+    close();
+  }
+  const dialog =
+    asked === null ? null : (
+      <DeleteFile
+        // Each ask draws a confirmation of its own, also while the one before still fades out.
+        key={asked.ask}
+        workspace={workspace}
+        file={asked.file}
+        isOpen={asked.open}
+        onClose={close}
+        onDeleted={() => {
+          close();
+          onDeleted(asked.file);
+        }}
+      />
+    );
+  const ask = mayDelete
+    ? (file: File) => setAsked((last) => ({ file, open: true, ask: (last?.ask ?? 0) + 1 }))
+    : null;
+  return { ask, dialog };
 }
 
 /** What the confirmation takes. */
@@ -37,7 +86,7 @@ interface DeleteFileProps {
 }
 
 /** The confirmation of the deletion of `file`, which stays open while the API is asked, and once it refuses. */
-export function DeleteFile({ workspace, file, isOpen, onClose, onDeleted }: DeleteFileProps) {
+function DeleteFile({ workspace, file, isOpen, onClose, onDeleted }: DeleteFileProps) {
   const [working, setWorking] = useState(false);
   return (
     <AlertDialog.Backdrop

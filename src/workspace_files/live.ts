@@ -25,6 +25,11 @@ export function idOf(id: string): string {
   return id.toLowerCase();
 }
 
+/** The ID of the row of the upload whose number is `transfer`, which no file's has. */
+export function uploadRowOf(transfer: number): string {
+  return `upload ${transfer}`;
+}
+
 /** Whether `rows` hold the file `id`. */
 function holds(rows: readonly File[], id: string): boolean {
   return rows.some((row) => idOf(row.id) === id);
@@ -53,7 +58,7 @@ export class Live {
    * `-Infinity` once it holds the last page, under which there is none.
    */
   private end = Infinity;
-  /** The rows that come and go, by the file's ID. */
+  /** The rows that come and go, by the file's ID, and those of uploads by {@link uploadRowOf}. */
   private readonly moves: RowMoves;
   /** The list, while the page is drawn. */
   private list: Handle | null = null;
@@ -162,6 +167,21 @@ export class Live {
     }
   };
 
+  /** Has the row of the upload `transfer`, which began just now, come. */
+  readonly uploading = (transfer: number): void => this.moves.comes(uploadRowOf(transfer));
+
+  /**
+   * Shows `file`, the answer to an upload of the person's, in the place where the upload waited, or
+   * has the list read its first page again where a search holds (WORKSPACE_FILES-022).
+   */
+  readonly uploadedHere = (file: File): void => {
+    if (this.list !== null && this.list.now().asks.search !== '') {
+      this.list.follow();
+    } else {
+      this.comes(idOf(file.id), file, true);
+    }
+  };
+
   /** Reads the file `id`, whose row comes once its answer does, where the file isn't gone since. */
   private readFile(id: string): void {
     this.reading.add(id);
@@ -171,7 +191,7 @@ export class Live {
     }).then(
       ({ body }) => {
         this.reading.delete(id);
-        this.comes(id, body);
+        this.comes(id, body, false);
       },
       (failure: SendFailure) => {
         this.reading.delete(id);
@@ -182,15 +202,22 @@ export class Live {
     );
   }
 
-  /** Holds that `file`, whose ID is `id`, was read, and has its row come, where the list holds it ({@link enters}). */
-  private comes(id: string, file: File): void {
+  /**
+   * Holds that `file`, whose ID is `id`, was read, and has its row come, where the list holds it
+   * ({@link enters}), as the one that an upload waited for where `awaited`.
+   */
+  private comes(id: string, file: File, awaited: boolean): void {
     if (this.list === null || this.gone.has(id)) {
       return;
     }
     this.read.set(id, file);
     const { shown } = this.list.now();
     if (shown.kind === 'rows' && !holds(shown.rows, id) && this.enters(file, shown.asks.search)) {
-      this.moves.comes(id);
+      if (awaited) {
+        this.moves.takesOver(id);
+      } else {
+        this.moves.comes(id);
+      }
       this.list.change(({ rows }) => withFile(rows, file));
     }
   }

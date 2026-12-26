@@ -8,7 +8,7 @@ import { act } from 'react';
 import { expect } from 'vitest';
 import type { Capabilities, Frame, OperationName, WorkspaceItem } from '../../src/contract';
 import type { Page } from '../../src/navigation';
-import { HeldPictures, Toasts } from '../../src/shell';
+import { HeldPictures, HeldTransfers, Toasts } from '../../src/shell';
 import { HeldWorkspace } from '../../src/workspaces';
 import type { Reply, SessionReply, StandInShell } from './shell';
 import { capabilities, read, signedIn, startedOn } from './start';
@@ -60,9 +60,11 @@ export async function pageDrawnFor(
     [session],
     <>
       <HeldPictures>
-        <HeldWorkspace>
-          <ShownPage usePage={usePage} />
-        </HeldWorkspace>
+        <HeldTransfers>
+          <HeldWorkspace>
+            <ShownPage usePage={usePage} />
+          </HeldWorkspace>
+        </HeldTransfers>
       </HeldPictures>
       <Toasts />
     </>,

@@ -12,6 +12,7 @@ mod device_tokens;
 mod exchange;
 mod held;
 mod installation;
+mod patience;
 mod picture;
 mod session;
 mod store;
@@ -19,6 +20,7 @@ mod stream;
 mod telemetry;
 mod tries;
 mod unanswered;
+mod upload;
 
 use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
@@ -49,11 +51,13 @@ pub use answer::Refusal;
 pub use picture::PicturePath;
 pub use session::{Ending, TimeLeft};
 pub use stream::{Next, Stream};
+pub use upload::UploadFile;
 
 pub(super) use address::is_loopback;
 use answer::{Success, Unread};
 use device_tokens::DeviceTokens;
 use held::DeviceFields;
+use patience::Patience;
 use session::Session;
 use store::Store;
 use telemetry::Traced;
@@ -168,6 +172,8 @@ enum Body<'a> {
     /// A batch of the shell's telemetry, as the bytes of its body, which the telemetry sent for the
     /// tokens of the stamp.
     Batch(&'a [u8], Stamp),
+    /// The bytes of a file that the person chose.
+    File(&'a Arc<UploadFile>),
     /// No body, as the stream's open, which the shell sends of itself, and a picture's request
     /// have.
     Empty,
@@ -355,7 +361,7 @@ impl Sender {
 
     /// Sends `sent`, and reads its answer as `sent` reads it, in as many tries as [`tries::again`]
     /// says, but each try after the first only where [`Sender::may_try_again`] lets it, each with
-    /// the key of `sent`, all within [`ANSWER_WAIT`] of the first try's start, through `device`.
+    /// the key of `sent`, all for as long as [`Patience::of`] says, through `device`.
     /// The log gets the line of each try that [`answer::log`] says, and the telemetry each try that
     /// [`Sender::tried`] says.
     async fn attempt<T: Success>(
@@ -365,7 +371,7 @@ impl Sender {
         log: &Arc<Log>,
     ) -> Attempted<T> {
         let operation = sent.operation;
-        let mut deadline = device.wait(ANSWER_WAIT);
+        let mut patience = Patience::of(&sent.body, device.as_ref());
         let mut tried = 1;
         loop {
             let carried = (operation.access != OperationAccess::Public)
@@ -379,8 +385,8 @@ impl Sender {
             let span = begun.map(|(ids, _)| ids);
             let traceparent = begun.and_then(|(ids, sending)| sending.then(|| ids.traceparent()));
             let started = device.now();
-            let exchange = self.exchange(sent, token, traceparent.as_deref());
-            let Some(exchanged) = within(exchange, deadline.as_mut()).await else {
+            let exchange = self.exchange(sent, token, traceparent.as_deref(), device.as_ref());
+            let Some(exchanged) = patience.lets(exchange).await else {
                 let ended = Err(Unread::NoAnswer(FailureKind::of(&Unanswered::Waited)));
                 answer::log(log, sent, tried, &ended, None, span);
                 let traced = Traced { span, link: None };
@@ -399,7 +405,12 @@ impl Sender {
                     None,
                     true,
                 ),
-                Err(NoAnswer::Lost(kind)) => (Err(Unread::NoAnswer(kind)), None, None, false),
+                Err(NoAnswer::Lost(kind)) => {
+                    if let Body::File(file) = sent.body {
+                        file.broke();
+                    }
+                    (Err(Unread::NoAnswer(kind)), None, None, false)
+                }
                 Err(NoAnswer::Unsent(kind)) => (Err(Unread::Unsent(kind)), None, None, false),
             };
             answer::log(log, sent, tried, &ended, traced.as_deref(), span);
@@ -409,9 +420,7 @@ impl Sender {
             else {
                 return (ended, stamp);
             };
-            if within(device.wait(wait), deadline.as_mut()).await.is_none()
-                || !self.may_try_again(sent)
-            {
+            if patience.lets(device.wait(wait)).await.is_none() || !self.may_try_again(sent) {
                 return (ended, stamp);
             }
             tried += 1;
@@ -448,10 +457,11 @@ pub async fn send_of<R: Runtime>(
     app.state::<Sender>().send(request, &device, &log).await
 }
 
-/// The operation that `request` names, and its parts as JSON: its `path`, `query`, `body` and
-/// `if_match`, where it has them. `None` where the request can't be written as JSON, or names
-/// no operation of the copy, which no request that the window's command parsed does.
-fn parts(request: &OperationRequest) -> Option<(&'static Operation, Value)> {
+/// The operation that `request` names, a request or an upload of the window's, and its parts as JSON:
+/// its `path`, `query`, `body` and `if_match`, where it has them. `None` where the request can't be
+/// written as JSON, or names no operation of the copy, which no request that the window's command
+/// parsed does.
+fn parts(request: &impl Serialize) -> Option<(&'static Operation, Value)> {
     let parts = serde_json::to_value(request).ok()?;
     let name = parts.get("operation").and_then(Value::as_str)?;
     let operation = OPERATIONS.iter().find(|operation| operation.name == name)?;

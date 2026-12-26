@@ -16,6 +16,7 @@ import {
   type Chosen,
   chosen,
   HeldPictures,
+  HeldTransfers,
   HeldUpdate,
   region,
   type SendFailure,
@@ -136,8 +137,8 @@ function WindowFrameOnceRead(): ReactNode {
  * email, where the account owes the proof of the address that it names and the capabilities have
  * the feature `email` on, Accept terms, where the account owes their acceptance and neither the
  * proof nor the setup, while the capabilities name terms of service, and the window's frame,
- * whose areas read what it shows as it is drawn, in the pictures that the window holds while it is
- * drawn (SHELL-091), where the account owes none of the three.
+ * whose areas read what it shows as it is drawn, in the pictures and the uploads that the window
+ * holds while it is drawn (SHELL-091, SHELL-117), where the account owes none of the three.
  */
 function Screens(): ReactNode {
   const held = useSession();
@@ -158,9 +159,13 @@ function Screens(): ReactNode {
       HeldPictures,
       null,
       createElement(
-        HeldAccount,
+        HeldTransfers,
         null,
-        createElement(HeldWorkspace, null, createElement(WindowFrameOnceRead, null)),
+        createElement(
+          HeldAccount,
+          null,
+          createElement(HeldWorkspace, null, createElement(WindowFrameOnceRead, null)),
+        ),
       ),
     );
   }

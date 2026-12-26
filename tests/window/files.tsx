@@ -27,17 +27,20 @@ export const FILE = 'GET /v1/workspaces/{workspace_id}/files/{file_id}';
 /** The operation that deletes a file of a workspace. */
 export const DELETE_FILE = 'DELETE /v1/workspaces/{workspace_id}/files/{file_id}';
 
-/** Acme, whose person may read its files and its members, and delete its files. */
+/** The operation that uploads a file to a workspace. */
+export const UPLOAD_FILE = 'POST /v1/workspaces/{workspace_id}/files';
+
+/** Acme, whose person may read its files and its members, and upload and delete files. */
 export const ACME_WITH_FILES: WorkspaceItem = {
   ...ACME,
-  permissions: [...ACME.permissions, 'files.read', 'files.delete'],
+  permissions: [...ACME.permissions, 'files.read', 'files.upload', 'files.delete'],
 };
 
-/** Acme, whose person is a member, who may read its files and its members, and delete no file. */
+/** Acme, whose person is a member, who may read its files and its members and upload files, and delete no file. */
 export const ACME_AS_A_MEMBER: WorkspaceItem = {
   ...ACME,
   role: 'member',
-  permissions: [...ACME.permissions, 'files.read'],
+  permissions: [...ACME.permissions, 'files.read', 'files.upload'],
 };
 
 /** Capabilities of a deployment that offers files. */
@@ -208,6 +211,11 @@ export function fileRead(file: File, changed: Partial<File> = {}): Extract<Reply
 
 /** The answer to a read of a file, or to its deletion, that says that the workspace holds no such file. */
 export const NO_SUCH_FILE = { kind: 'refusal', status: 404, code: 'files.not_found' } as const;
+
+/** The answer of 201 to an upload, {@link UPLOAD_FILE}, which made `file`. */
+export function fileUploaded(file: File): Extract<Reply, { kind: 'success' }> {
+  return { kind: 'success', status: 201, body: file };
+}
 
 /** The answer of 204 to {@link DELETE_FILE}. */
 export const DELETED = { kind: 'success', status: 204, body: null } as const;

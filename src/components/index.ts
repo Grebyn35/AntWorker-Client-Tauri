@@ -112,7 +112,7 @@ export { SearchField } from './search-field';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
 export { Sidebar } from './sidebar';
 export { firstLetterOf, initialsOf } from './sidebar-parts';
-export { formatSize } from './sizes';
+export { formatPercent, formatSize } from './sizes';
 export { Spinner, type SpinnerProps } from './spinner';
 export { StatusPill } from './status-pill';
 export { Switch, type SwitchProps } from './switch';

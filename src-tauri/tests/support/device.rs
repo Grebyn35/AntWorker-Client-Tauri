@@ -6,10 +6,12 @@
 //! numbers are written that the test gives, a store of secrets in memory, whose calls the test can
 //! make fail, a directory of the device store of the test's own, a device's name that the test
 //! gives, a clipboard that records what the shell copied, and what it emptied the clipboard of,
-//! whose copies, mark of its changes and emptyings the test can make fail, and an opener of
-//! addresses that records each address that the shell gave it, which the test can make fail.
+//! whose copies, mark of its changes and emptyings the test can make fail, an opener of addresses
+//! that records each address that the shell gave it, which the test can make fail, and a file
+//! picker in which the person chooses what the test says.
 
 mod clipboard;
+mod files;
 mod left;
 mod pages;
 mod prints;
@@ -17,7 +19,7 @@ mod secrets;
 mod waits;
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -25,7 +27,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use client::{Cleared, Device, FailureKind};
+use client::{Choice, Cleared, Device, FailureKind, Kinds, Over};
 use serde_json::Value;
 use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
@@ -171,6 +173,12 @@ struct State {
     opened: Vec<String>,
     /// Whether the system's opener takes no address.
     opens_fail: bool,
+    /// What the person chooses in each file picker that the shell opens from here on, in turn, and
+    /// nothing in each after the last.
+    choices: VecDeque<PathBuf>,
+    /// The kinds of file that each file picker offered, its words and its extensions, in the order
+    /// in which the shell opened them.
+    offered: Vec<(String, Vec<&'static str>)>,
 }
 
 impl TestDevice {
@@ -465,5 +473,12 @@ impl Device for TestDevice {
         }
         state.opened.push(address.to_string());
         Ok(())
+    }
+
+    fn choose_file(&self, _over: &dyn Over, kinds: Kinds) -> Choice {
+        let mut state = self.state();
+        state.offered.push((kinds.words, kinds.extensions));
+        let chosen = state.choices.pop_front();
+        Box::pin(async move { chosen })
     }
 }

@@ -64,6 +64,10 @@ pub const JSON: &str = "application/json";
 /// Patch, whose `null` removes a field.
 pub const BODIES: [&str; 2] = [JSON, "application/merge-patch+json"];
 
+/// The media type of a request's body that is the bytes of a file, which the shell reads of the file
+/// that the person chose.
+pub const BYTES: &str = "application/octet-stream";
+
 /// The header that carries the `etag` of what a change is sent against (ARCH-13), which the
 /// window's request holds.
 pub const IF_MATCH: &str = "If-Match";
@@ -75,6 +79,10 @@ pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 /// beside [`IF_MATCH`]: the key of an action ([`IDEMPOTENCY_KEY`]) and the trace context of a try,
 /// `traceparent`, which the sender makes, and `If-None-Match`, which no request carries.
 pub const SENDERS_HEADERS: [&str; 3] = [IDEMPOTENCY_KEY, "traceparent", "If-None-Match"];
+
+/// The header that names the file of an upload, which the sender writes from the name of the file
+/// that it sends, and the window's upload ([`Operation::upload`]) doesn't hold.
+pub const CONTENT_DISPOSITION: &str = "Content-Disposition";
 
 /// An operation of the copy.
 pub struct Operation {
@@ -103,20 +111,41 @@ impl Operation {
     /// media type [`JSON`]. The others, such as an upload, a download and the stream, take or
     /// give bytes that are no JSON.
     pub fn window(&self) -> bool {
-        let body = self.body.as_ref().is_none_or(|body| body.json.is_some());
-        let answers = self
-            .successes
+        self.body.as_ref().is_none_or(|body| body.json.is_some()) && self.answers_json()
+    }
+
+    /// Whether the window sends it through the shell as an upload, whose body is a file that the
+    /// person chose: the operations whose request's body has the one media type [`BYTES`], and
+    /// whose answers that are no problem are as those of [`Self::window`].
+    pub fn upload(&self) -> bool {
+        self.body.as_ref().is_some_and(|body| body.media == [BYTES]) && self.answers_json()
+    }
+
+    /// Whether each of its answers that are no problem has no body, or one of the one media type
+    /// [`JSON`].
+    fn answers_json(&self) -> bool {
+        self.successes
             .iter()
-            .all(|success| success.media.is_empty() || success.json.is_some());
-        body && answers
+            .all(|success| success.media.is_empty() || success.json.is_some())
     }
 
     /// Whether it takes the header [`IDEMPOTENCY_KEY`], whose key the sender makes and sends again
     /// with each try of a request.
     pub fn keyed(&self) -> bool {
+        self.takes(IDEMPOTENCY_KEY)
+    }
+
+    /// Whether it takes the header [`CONTENT_DISPOSITION`], in which the sender names the file of an
+    /// upload.
+    pub fn named(&self) -> bool {
+        self.takes(CONTENT_DISPOSITION)
+    }
+
+    /// Whether it takes the header `name`.
+    fn takes(&self, name: &str) -> bool {
         self.parameters
             .iter()
-            .any(|parameter| parameter.place == Place::Header && parameter.name == IDEMPOTENCY_KEY)
+            .any(|parameter| parameter.place == Place::Header && parameter.name == name)
     }
 }
 
@@ -397,10 +426,11 @@ fn operation(
     let unsent = read.parameters.iter().find(|parameter| {
         parameter.place == Place::Header
             && parameter.name != IF_MATCH
+            && !(read.upload() && parameter.name == CONTENT_DISPOSITION)
             && !SENDERS_HEADERS.contains(&parameter.name.as_str())
     });
     match unsent {
-        Some(parameter) if read.window() => Err(Unread::at(
+        Some(parameter) if read.window() || read.upload() => Err(Unread::at(
             at,
             format!(
                 "takes the header `{}`, which the window's request doesn't hold",

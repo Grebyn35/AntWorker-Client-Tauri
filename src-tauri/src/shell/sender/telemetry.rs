@@ -78,7 +78,7 @@ impl Sender {
     pub(super) fn may_try_again<T: Success>(&self, sent: &Sent<'_, T>) -> bool {
         match sent.body {
             Body::Batch(_, stamp) => self.telemetry.sends_for(stamp),
-            Body::Request { .. } | Body::Empty => true,
+            Body::Request { .. } | Body::File(_) | Body::Empty => true,
         }
     }
 

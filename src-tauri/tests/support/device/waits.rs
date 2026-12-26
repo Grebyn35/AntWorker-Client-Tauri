@@ -57,6 +57,14 @@ impl TestDevice {
         })
     }
 
+    /// The length of each wait that the shell is in, but of the lengths of `but`, in the order in
+    /// which it began them.
+    pub fn wait_lengths_but(&self, but: &[Duration]) -> Vec<Duration> {
+        let state = self.live_waits();
+        let lengths = state.waits.iter().map(|(time, _)| *time);
+        lengths.filter(|time| !but.contains(time)).collect()
+    }
+
     /// Ends the wait of none of the lengths of `but` that the shell began last, of those that it is
     /// in.
     ///

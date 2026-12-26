@@ -11,6 +11,7 @@ import {
   operations,
   type Permission,
   type Session,
+  type UploadRequest,
 } from '../contract';
 
 /** An update that is downloaded and ready to install. */
@@ -241,7 +242,7 @@ export async function send<R extends OperationRequest>(request: R): Promise<Answ
  * as it is (SHELL-082, SHELL-085).
  */
 async function answered(
-  request: OperationRequest,
+  request: OperationRequest | UploadRequest,
   operation: Operation,
   failure: unknown,
 ): Promise<string | null> {
@@ -300,8 +301,58 @@ function sent<R extends OperationRequest>(request: R): Promise<AnswerTo<R['opera
   return invoke<AnswerTo<R['operation']>>('plugin:shell|send', { request });
 }
 
+/**
+ * A file that the person chose in the system's file picker, by the number by which the shell knows
+ * it, with its name and its size in bytes: where it is on the device, the window isn't told.
+ */
+export interface ChosenFile {
+  readonly file: number;
+  readonly name: string;
+  readonly size: number;
+}
+
+/**
+ * Asks the shell to open the system's file picker, which offers the kinds of file that the API takes
+ * under the words `words` (SHELL-111). Resolves with the file that the person chose, or `null` where
+ * they chose none. Rejects with `unreadable` where the file can't be read, of which the shell's log
+ * has a line.
+ */
+export function chooseFile(words: string): Promise<ChosenFile | null> {
+  return invoke<ChosenFile | null>('plugin:shell|choose_file', { words });
+}
+
+/**
+ * How an upload ends where it doesn't succeed: as a request ends, or since the shell can't read the
+ * file any more, or since the window stopped it.
+ */
+export type UploadFailure = SendFailure | { readonly kind: 'unreadable' } | { readonly kind: 'stopped' };
+
+/**
+ * Asks the shell to send `request` with the bytes of the file `file`, the one that the person chose
+ * last (SHELL-112), under the number `transfer`, by which {@link onTransfer} hears how far it is and
+ * {@link stopTransfer} ends it. Resolves with the answer, and rejects with an {@link UploadFailure}. A
+ * refusal of a permission and of a workspace that isn't found is answered as {@link send} says.
+ */
+export async function upload<R extends UploadRequest>(
+  request: R,
+  file: number,
+  transfer: number,
+): Promise<AnswerTo<R['operation']>> {
+  try {
+    return await invoke<AnswerTo<R['operation']>>('plugin:shell|upload', { request, file, transfer });
+  } catch (failure) {
+    const code = await answered(request, operations[request.operation], failure);
+    throw code === null ? failure : ({ kind: 'answered', code } satisfies SendFailure);
+  }
+}
+
+/** Asks the shell to end the transfer that the window numbered `transfer`, where it is under way (SHELL-116). */
+export function stopTransfer(transfer: number): Promise<void> {
+  return invoke<void>('plugin:shell|stop_transfer', { transfer });
+}
+
 /** The ID of the workspace that `request` names in its path, or `null` where it names none. */
-function workspaceOf(request: OperationRequest): string | null {
+function workspaceOf(request: OperationRequest | UploadRequest): string | null {
   return 'path' in request && 'workspace_id' in request.path ? request.path.workspace_id : null;
 }
 
@@ -421,6 +472,20 @@ export function onFrame(handler: (frame: Frame) => void): Promise<() => Promise<
  */
 export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<() => Promise<void>> {
   return stoppable(listen<ReadyUpdate>('update_ready', (message) => handler(message.payload)));
+}
+
+/** How far a transfer is: its number, and how many percent of its bytes went, whole and rounded down. */
+interface TransferProgress {
+  readonly transfer: number;
+  readonly percent: number;
+}
+
+/**
+ * Calls `handler` each time the shell says how far a transfer is (SHELL-113), until the function that
+ * the promise gives is called. Resolves once the window listens.
+ */
+export function onTransfer(handler: (progress: TransferProgress) => void): Promise<() => Promise<void>> {
+  return stoppable(listen<TransferProgress>('transfer', (message) => handler(message.payload)));
 }
 
 /**

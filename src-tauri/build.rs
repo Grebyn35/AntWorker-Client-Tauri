@@ -14,6 +14,7 @@ const SHELL_COMMANDS: &[&str] = &[
     "copy",
     "copy_secret",
     "choose",
+    "choose_file",
     "chosen",
     "log",
     "open_terms",
@@ -22,7 +23,9 @@ const SHELL_COMMANDS: &[&str] = &[
     "restart",
     "restart_to_update",
     "send",
+    "stop_transfer",
     "update_status",
+    "upload",
     "version",
     "zoom",
 ];
