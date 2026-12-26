@@ -4,6 +4,7 @@ import { act } from 'react';
 import { expect, test } from 'vitest';
 import { answeredOf } from '../../tests/window/answers';
 import {
+  closedFading,
   expectDisabled,
   expectNoPressTaken,
   expectWaiting,
@@ -17,7 +18,6 @@ import { expectAccessible, expectRightUnder, tooltip } from '../../tests/window/
 import {
   APP_LINE,
   cancelButton,
-  closedFading,
   codeAsked,
   codeBoxes,
   continueButton,

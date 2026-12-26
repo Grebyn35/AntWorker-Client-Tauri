@@ -6,6 +6,7 @@ import { INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
 import { moveClock, personWithClock } from '../../tests/window/clock';
 import {
   aFrameDrawn,
+  closedFading,
   expectDisabled,
   expectNoPressTaken,
   expectNoWaitLine,
@@ -25,7 +26,7 @@ import {
   expectToastToGoOnceClosed,
   toastOf,
 } from '../../tests/window/page';
-import { cancelButton, closedFading, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
+import { cancelButton, dialogShown, PROOF, PROVE, proveWith } from '../../tests/window/proof';
 import type { Reply, StandInShell } from '../../tests/window/shell';
 import {
   expectBarsInPlace,

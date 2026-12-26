@@ -21,11 +21,11 @@ const SHOWN: &str = "Xvfb_screen0";
 #[cfg(target_os = "linux")]
 const MANAGED: &str = "managed";
 
-/// How many times [`Display::picks`] types the path of a file at most.
+/// How many times [`Display::answers`] types into a dialog at most.
 #[cfg(target_os = "linux")]
 const TYPED: usize = 3;
 
-/// How long [`Display::picks`] waits for the picker to close, or to say that there is no such file.
+/// How long [`Display::answers`] waits for the dialog to close, or for another over it.
 #[cfg(target_os = "linux")]
 const CLOSES: Duration = Duration::from_secs(10);
 
@@ -154,25 +154,18 @@ impl Display {
     }
 
     /// Types `path`, and then Enter, into the system's file picker or its save panel, which opens over
-    /// the app's window on this display, once it has the keyboard, and waits until it has closed. GTK's opens a field
-    /// for the path of a file at a `/`, and takes no key while it does, so the whole path is typed
-    /// once the `/` was. Where the picker says that there is no such file, or doesn't close within
-    /// 10 seconds, the path is typed again, [`TYPED`] times at most.
+    /// the app's window on this display. GTK's opens a field for the path of a file at a `/`, and takes
+    /// no key while it does, so the whole path is typed once the `/` was. Where the picker says that
+    /// there is no such file, the path is typed again.
     ///
     /// # Panics
     ///
-    /// Panics where `xdotool` doesn't run, where no picker opens within the bound, and where it stays
-    /// after the last time.
+    /// Panics where `xdotool` doesn't run, where no dialog opens within the bound, and where it stays
+    /// after the last time that it was typed into.
     #[cfg(target_os = "linux")]
     pub fn picks(&self, path: &std::path::Path) {
-        super::wait_for("the picker is over the app's window", || {
-            let windows = self.windows();
-            let active = self.property(&["-root", "_NET_ACTIVE_WINDOW"]);
-            let picker = windows.get(1)?;
-            active.trim_end().ends_with(picker.as_str()).then_some(())
-        });
         let path = path.to_str().expect("the path is text");
-        for _ in 0..TYPED {
+        self.answers(|| {
             if self.windows().len() > 2 {
                 // What the picker says of a path that it doesn't find, over it.
                 self.keys(&["key", "Return"]);
@@ -181,6 +174,39 @@ impl Display {
             self.keys(&["key", "ctrl+a"]);
             self.keys(&["type", "--delay", "20", path]);
             self.keys(&["key", "Return"]);
+        });
+    }
+
+    /// Presses Enter in the system's save panel, which opens over the app's window on this display, so
+    /// that the file is saved in the folder and by the name that the panel shows.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xdotool` doesn't run, where no dialog opens within the bound, and where it stays
+    /// after the last time that it was typed into.
+    #[cfg(target_os = "linux")]
+    pub fn saves(&self) {
+        self.answers(|| self.keys(&["key", "Return"]));
+    }
+
+    /// Has `types` type into the system's dialog that opens over the app's window on this display, once
+    /// the dialog has the keyboard, and waits until it has closed: where it doesn't within 10 seconds,
+    /// or another opens over it, `types` types again, [`TYPED`] times at most.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `xdotool` doesn't run, where no dialog opens within the bound, and where it stays
+    /// after the last time that it was typed into.
+    #[cfg(target_os = "linux")]
+    fn answers(&self, types: impl Fn()) {
+        super::wait_for("the dialog is over the app's window", || {
+            let windows = self.windows();
+            let active = self.property(&["-root", "_NET_ACTIVE_WINDOW"]);
+            let dialog = windows.get(1)?;
+            active.trim_end().ends_with(dialog.as_str()).then_some(())
+        });
+        for _ in 0..TYPED {
+            types();
             let closed = try_for(CLOSES, || {
                 let windows = self.windows().len();
                 (windows != 2).then_some(windows)
@@ -189,7 +215,7 @@ impl Display {
                 return;
             }
         }
-        panic!("the picker stays, of {TYPED} times that the path was typed");
+        panic!("the dialog stays, of {TYPED} times that it was typed into");
     }
 
     /// Has the keyboard of this display do as `arguments` of `xdotool` say.

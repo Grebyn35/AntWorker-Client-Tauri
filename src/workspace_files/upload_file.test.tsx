@@ -30,7 +30,7 @@ import {
   UPLOAD_FILE,
 } from '../../tests/window/files';
 import type { Reply, StandInShell } from '../../tests/window/shell';
-import { chooses, dialogsButton, goes, picks, uploadsOf } from '../../tests/window/uploads';
+import { chooses, dialogsButton, goes, picks, SETUP, uploadsOf } from '../../tests/window/uploads';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
 import { ACME } from '../../tests/window/workspaces';
@@ -140,6 +140,19 @@ test('workspace_files_021_an_upload_is_a_row_over_the_files_with_its_name_how_fa
   expect(files.map(([name]) => name)).toEqual(['Q3 report.pdf', 'logo.png']);
   expect(fileRows()[0]?.classList.contains('motion-row-in')).toBe(true);
   await waitFor(() => expect(fileRows()[0]?.classList.contains('motion-row-in')).toBe(false));
+});
+
+test('workspace_files_021_of_two_uploads_each_has_a_row_the_one_that_began_last_first', async () => {
+  const shell = await uploadingToTheList();
+  picks(shell, SETUP);
+  await userEvent.click(uploadButtons()[0] as HTMLElement);
+  await screen.findByRole('dialog');
+  await chooses(SETUP);
+
+  await userEvent.click(dialogsButton('Upload'));
+  await goes(shell, 1, 7);
+
+  expect(await filesShown(4)).toEqual(['setup.exe7%', 'plan.pdf0%', 'Q3 report.pdf', 'logo.png']);
 });
 
 test('workspace_files_021_in_a_workspace_of_no_file_the_table_of_the_upload_takes_the_place_of_the_words', async () => {
@@ -267,4 +280,25 @@ test('workspace_files_024_where_the_button_of_the_place_with_no_file_goes_while_
 
   await filesShown(1);
   expect(document.activeElement).toBe(field());
+});
+
+test('workspace_files_024_where_the_button_of_the_place_with_no_file_goes_while_it_holds_no_focus_the_search_field_takes_none', async () => {
+  for (const cancelled of [false, true]) {
+    const shell = await filesDrawn(filesRead());
+    await screen.findByText('No files yet');
+    shell.replies(FILE, { kind: 'success', status: 200, body: LOGO });
+    const button = uploadButtons()[1] as HTMLElement;
+    if (cancelled) {
+      await userEvent.click(button);
+      await screen.findByRole('dialog');
+      await userEvent.click(dialogsButton('Cancel'));
+      await focusComesBackTo(() => button);
+      act(() => button.blur());
+    }
+
+    await sends(shell, fileFrame('file.uploaded', LOGO));
+
+    await filesShown(1);
+    expect(document.activeElement).toBe(document.body);
+  }
 });

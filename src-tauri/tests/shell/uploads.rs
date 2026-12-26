@@ -1,7 +1,8 @@
 //! The upload of a file that the person chose (SHELL-112 to SHELL-116).
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener};
+use std::sync::mpsc::Receiver;
 use std::thread;
 
 use serde_json::{Value, json};
@@ -10,7 +11,7 @@ use test_support::{Reply, problem_body};
 use crate::support::{
     ANSWER_WAIT, FILE_WAIT, HELD_BACK, Start, Started, UPLOAD, answer, chosen_file, file, joined,
     keys, next_message, overloaded, quiet, refusal, refused, start, started, started_with_a_file,
-    upload, upload_aside, upload_request, uploaded, wait_for,
+    upload, upload_aside, upload_request, uploaded, wait_for, write_at,
 };
 
 /// The bytes of a file.
@@ -115,6 +116,31 @@ fn shell_112_each_try_sends_the_whole_file() {
 }
 
 #[test]
+fn shell_137_of_a_file_that_grew_since_the_upload_began_what_it_held_then_goes() {
+    let (started, _) = started_taking("report.pdf");
+    let path = file(&started, "growing.pdf", BYTES);
+    let number = chosen_file(&started, path.clone());
+    started.api.replies(
+        UPLOAD,
+        vec![overloaded(), Reply::json(201, &uploaded("growing.pdf"))],
+    );
+    let told = started.messages("transfer");
+
+    let sent = upload_aside(&started, number);
+    started
+        .device
+        .wait_until_shell_is_in_waits_but(1, &[FILE_WAIT]);
+    write_at(&path, b"twelve bytes, and more");
+    started.device.pass_the_last_wait_but(&[FILE_WAIT]);
+
+    joined("the upload ends", sent).expect("the upload succeeds");
+    let requests = started.api.requests();
+    let bodies: Vec<&[u8]> = requests.iter().map(|sent| sent.body.as_slice()).collect();
+    assert_eq!(bodies, [BYTES, BYTES]);
+    assert_eq!(percents(&told, 4), [0, 100, 0, 100]);
+}
+
+#[test]
 fn shell_112_a_refusal_ends_the_upload_as_it_ends_any_request() {
     let (started, number) = started_with_a_file("setup.exe", BYTES);
     started
@@ -193,9 +219,9 @@ fn shell_112_the_shell_sends_nothing_of_an_upload_that_names_none_or_gives_what_
 }
 
 /// Reads the head of a request from the next connection of `listener`, answers it with the refusal of
-/// a body that is too large, and closes the connection, as an API that turns a file away by its
-/// length may, which reads nothing of the file.
-fn turn_a_file_away(listener: &TcpListener) {
+/// `status` and `code`, and closes the connection, as an API that turns a file away by its length may,
+/// which reads nothing of the file.
+fn turn_a_file_away(listener: &TcpListener, status: u16, code: &str) {
     let (mut stream, _) = listener.accept().expect("the shell connects");
     let mut head = BufReader::new(stream.try_clone().expect("the stream is held twice"));
     let mut line = String::new();
@@ -203,24 +229,66 @@ fn turn_a_file_away(listener: &TcpListener) {
         line.clear();
         head.read_line(&mut line).expect("the head is read");
     }
-    let body = problem_body(413, "request.payload_too_large").to_string();
+    let body = problem_body(status, code).to_string();
     let head = format!(
-        "HTTP/1.1 413 Reply\r\nContent-Type: application/problem+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status} Reply\r\nContent-Type: application/problem+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     // The connection of a try that broke takes no more.
     drop(stream.write_all((head + &body).as_bytes()));
 }
 
-#[test]
-fn shell_112_an_answer_to_the_head_of_a_try_whose_file_was_still_going_is_read() {
+/// An app whose API is `answers`, on a thread of its own, which takes the app's connections.
+fn started_on(
+    answers: impl FnOnce(&TcpListener) + Send + 'static,
+) -> (Started, thread::JoinHandle<()>) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port is free");
     let port = listener.local_addr().expect("it listens").port();
     let address: &'static str = Box::leak(format!("http://127.0.0.1:{port}").into_boxed_str());
-    let answers = thread::spawn(move || (0..2).for_each(|_| turn_a_file_away(&listener)));
+    let answers = thread::spawn(move || answers(&listener));
     let started = start(Start {
         api_address: Some(address),
         ..quiet()
+    });
+    (started, answers)
+}
+
+#[test]
+fn shell_137_a_file_that_got_shorter_since_the_upload_began_ends_it_with_no_answer() {
+    let (started, answers) = started_on(|listener| {
+        turn_a_file_away(listener, 503, "request.overloaded");
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().expect("the shell connects");
+            // What of a try reaches the API that ends before its file does, the system decides.
+            drop(stream.read_to_end(&mut Vec::new()));
+        }
+    });
+    let path = file(&started, "shrinking.pdf", BYTES);
+    let number = chosen_file(&started, path.clone());
+    let sent = upload_aside(&started, number);
+    started
+        .device
+        .wait_until_shell_is_in_waits_but(1, &[FILE_WAIT]);
+    write_at(&path, b"twelve");
+    started.device.pass_the_last_wait_but(&[FILE_WAIT]);
+    started
+        .device
+        .wait_until_shell_is_in_waits_but(1, &[FILE_WAIT]);
+    started.device.pass_the_last_wait_but(&[FILE_WAIT]);
+    started.device.wait_until_shell_waits_for(HELD_BACK);
+    started.device.pass_the_wait_of(HELD_BACK);
+
+    assert_eq!(
+        joined("the upload ends", sent),
+        Err(json!({ "kind": "no_answer" }))
+    );
+    joined("each try is read", answers);
+}
+
+#[test]
+fn shell_112_an_answer_to_the_head_of_a_try_whose_file_was_still_going_is_read() {
+    let (started, answers) = started_on(|listener| {
+        (0..2).for_each(|_| turn_a_file_away(listener, 413, "request.payload_too_large"));
     });
     let bytes = vec![b'a'; 32 * 1024 * 1024];
     let number = chosen_file(&started, file(&started, "film.csv", &bytes));
@@ -262,6 +330,13 @@ fn shell_112_a_try_after_one_that_broke_holds_the_file_back_for_2_seconds_after_
 
     joined("the upload ends", sent).expect("the upload succeeds");
     assert_eq!(started.api.requests()[1].body, BYTES);
+}
+
+/// The next `count` percents that the messages `told` hold.
+fn percents(told: &Receiver<Value>, count: usize) -> Vec<Value> {
+    (0..count)
+        .map(|_| next_message(told, "transfer")["percent"].clone())
+        .collect()
 }
 
 #[test]
@@ -310,10 +385,7 @@ fn shell_113_a_try_after_the_first_is_told_from_0_and_a_file_of_no_bytes_as_100(
         .wait_until_shell_is_in_waits_but(1, &[FILE_WAIT]);
     started.device.pass_the_last_wait_but(&[FILE_WAIT]);
     joined("the upload ends", sent).expect("the upload succeeds");
-    let percents: Vec<Value> = (0..4)
-        .map(|_| next_message(&told, "transfer")["percent"].clone())
-        .collect();
-    assert_eq!(percents, [0, 100, 0, 100]);
+    assert_eq!(percents(&told, 4), [0, 100, 0, 100]);
 
     let empty = chosen_file(&started, file(&started, "empty.txt", b""));
     upload(&started, empty).expect("the upload succeeds");

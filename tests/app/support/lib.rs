@@ -27,6 +27,8 @@ pub use app::{
 #[cfg(any(target_os = "linux", windows))]
 pub use desktop::Desktop;
 pub use dev::{Dev, dev_server_port};
+#[cfg(target_os = "linux")]
+pub use display::Display;
 pub use driver::{Driver, Key};
 pub use installed::{Builds, Installed, Release, end_all};
 pub use press::Pressing;

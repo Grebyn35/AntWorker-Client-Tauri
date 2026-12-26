@@ -2,16 +2,13 @@
 // refuses for a fresh proof, with that refusal and the request's answer, which this file gives from
 // `answers.ts`, where the shell's tests of the bridge's ask for a proof take them, the answers of the
 // proof that they give, a control that holds focus as the dialog opens, the dialog's fields, buttons
-// and lines, the dialog shown on a signed-in window, with or without the field of a code, and its fade
-// as it closes.
+// and lines, and the dialog shown on a signed-in window, with or without the field of a code.
 
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
-import { act } from 'react';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { send } from '../../src/shell';
 import { ENDED, OTHERS, PROOF } from './answers';
-import { deferred } from './page';
 import type { Reply } from './shell';
 import { labeledInput, PASSWORD, refusal, signedInShown } from './sign_in';
 import { aSession } from './start';
@@ -136,18 +133,4 @@ export async function recoveryAsked(proofs: Reply[]) {
   await userEvent.click(within(dialog()).getByRole('link', { name: 'Use a recovery code' }));
   await waitFor(() => expect(document.activeElement).toBe(recoveryField()));
   return drawn;
-}
-
-/**
- * Has `close` close the dialog, whose fade the page of a window test, which runs no animation, then
- * holds as a webview does: gives what ends the fade, with which the dialog leaves the page.
- */
-export async function closedFading(close: () => Promise<unknown>): Promise<() => Promise<void>> {
-  const fade = deferred<void>();
-  const animations = vi
-    .spyOn(Element.prototype, 'getAnimations')
-    .mockReturnValue([{ playState: 'running', finished: fade.promise } as never]);
-  await close();
-  animations.mockRestore();
-  return () => act(async () => fade.resolve());
 }

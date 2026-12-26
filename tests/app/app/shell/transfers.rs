@@ -2,7 +2,7 @@
 //! into the place that they choose in its save panel, on Linux, whose display is the tests' own to type
 //! on.
 
-use app_support::{App, downloading, file, uploading};
+use app_support::{App, downloading, file, files_shown, four_files, identifier, uploading};
 use test_support::Reply;
 
 #[test]
@@ -50,4 +50,47 @@ fn shell_124_the_systems_save_panel_opens_over_the_window_and_the_file_is_saved_
     let saved =
         std::fs::read(folder.path().join("Downloads/saved.pdf")).expect("the file is saved");
     assert_eq!(saved, b"twelve bytes");
+}
+
+#[test]
+fn shell_124_the_first_save_panel_shows_the_folder_for_downloads_with_the_files_name_filled_in() {
+    let app = App::built();
+    let downloads = app.home().join("Fetched");
+    std::fs::create_dir_all(app.home().join(".config")).expect("the directory is made");
+    std::fs::create_dir(&downloads).expect("the folder is made");
+    std::fs::write(
+        app.home().join(".config/user-dirs.dirs"),
+        "XDG_DOWNLOAD_DIR=\"$HOME/Fetched\"\n",
+    )
+    .expect("the folder for downloads is named");
+    let window = files_shown(app, four_files);
+    window.api.reply(
+        "GET /v1/workspaces/{workspace_id}/files/{file_id}/content",
+        Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec()),
+    );
+
+    window.driver.click("[aria-label='Download Q3 report.pdf']");
+    window.driver.display().saves();
+
+    window
+        .driver
+        .wait_until("document.body.textContent.includes('In Fetched.')");
+    let saved = std::fs::read(downloads.join("Q3 report.pdf")).expect("the file is saved");
+    assert_eq!(saved, b"twelve bytes");
+}
+
+#[test]
+fn shell_129_a_download_isnt_saved_where_a_file_stands_in_the_place_of_the_apps_own_directory_of_its_cache()
+ {
+    let app = App::built();
+    let cache = app.home().join(".cache");
+    std::fs::create_dir(&cache).expect("the directory is made");
+    std::fs::write(cache.join(identifier()), "").expect("the file is written");
+
+    let whole = Reply::bytes(200, "application/pdf", b"twelve bytes".to_vec());
+    let (window, _folder) = downloading(app, "saved.pdf", whole);
+
+    window
+        .driver
+        .wait_until("document.body.textContent.includes(\"Couldn't save Q3 report.pdf\")");
 }

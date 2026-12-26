@@ -321,6 +321,6 @@ test('shell_136_the_copy_of_a_link_says_so_in_a_toast_or_that_it_failed', async 
   expect(shell.inputsOf('copy_public_link')).toEqual([{ file: '/v1/public/workspace-files/a' }]);
   shell.answer('copy_public_link', () => Promise.reject('not_copied'));
   act(() => copyLink('/v1/public/workspace-files/a'));
-  const failed = await screen.findByRole('alertdialog', { name: "Couldn't copy the link" });
+  const failed = await screen.findByRole('alertdialog', { name: "Couldn't copy the public link" });
   expect(within(failed).getByText('Nothing was changed. Try again.')).toBeDefined();
 });

@@ -88,7 +88,7 @@ pub fn file_chosen(
     let path = directory.path().join("budget.xlsx");
     std::fs::write(&path, bytes).expect("the file is written");
     window.driver.click("[role=dialog] button");
-    window.driver.picks(&path);
+    window.driver.display().picks(&path);
     window
         .driver
         .wait_until("document.querySelector('[role=dialog]').textContent.includes('budget.xlsx')");
@@ -145,7 +145,7 @@ pub fn downloading(app: App, name: &str, reply: Reply) -> (SignIn, tempfile::Tem
     let downloads = folder.path().join("Downloads");
     std::fs::create_dir(&downloads).expect("the folder is made");
     window.driver.click("[aria-label^='Download ']");
-    window.driver.picks(&downloads.join(name));
+    window.driver.display().picks(&downloads.join(name));
     (window, folder)
 }
 

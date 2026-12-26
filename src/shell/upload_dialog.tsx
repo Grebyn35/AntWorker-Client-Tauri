@@ -34,7 +34,7 @@ export function UploadDialog({ isOpen, onClose, ...form }: UploadDialogProps) {
     >
       <Modal.Container>
         <Modal.Dialog>
-          <Form {...form} onClose={onClose} />
+          <Form {...form} isOpen={isOpen} onClose={onClose} />
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
@@ -42,7 +42,7 @@ export function UploadDialog({ isOpen, onClose, ...form }: UploadDialogProps) {
 }
 
 /** What the dialog holds: the file, the choice of who can download it, and the two buttons. */
-function Form({ title, privateLine, onClose, onUpload }: Omit<UploadDialogProps, 'isOpen'>) {
+function Form({ isOpen, title, privateLine, onClose, onUpload }: UploadDialogProps) {
   const [chosen, setChosen] = useState<ChosenFile | null>(null);
   const [visibility, setVisibility] = useState<Visibility>('private');
   return (
@@ -74,7 +74,8 @@ function Form({ title, privateLine, onClose, onUpload }: Omit<UploadDialogProps,
           variant="primary"
           isDisabled={chosen === null}
           onPress={() => {
-            if (chosen !== null) {
+            // The dialog still takes a press as it fades out, such as the second of a double-click.
+            if (isOpen && chosen !== null) {
               onUpload(chosen, visibility);
               onClose();
             }

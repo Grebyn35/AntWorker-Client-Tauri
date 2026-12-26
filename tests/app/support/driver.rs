@@ -199,15 +199,11 @@ impl Driver {
         themes
     }
 
-    /// Chooses the file, or the place, at `path` in the system's file picker, or its save panel, which
-    /// opens over the app's window.
-    ///
-    /// # Panics
-    ///
-    /// Panics where no picker opens within the bound, or it stays.
+    /// The display that the app's window is on, into whose dialogs of the system's a test types.
     #[cfg(target_os = "linux")]
-    pub fn picks(&self, path: &Path) {
-        self.display.picks(path);
+    #[must_use]
+    pub const fn display(&self) -> &Display {
+        &self.display
     }
 
     /// The red, the green and the blue of the point of the app's display that is `x` from its left

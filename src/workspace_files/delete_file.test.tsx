@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import { DENIED, INTERNAL_ERROR, TOO_MANY } from '../../tests/window/answers';
-import { expectNoWaitLine, expectWaiting, expectWorking, tabTo, waitLine } from '../../tests/window/controls';
+import {
+  closedFading,
+  expectNoWaitLine,
+  expectWaiting,
+  expectWorking,
+  tabTo,
+  waitLine,
+} from '../../tests/window/controls';
 import { undrawAndRemoveStandInShell } from '../../tests/window/draw';
 import {
   ACME_AS_A_MEMBER,
@@ -116,6 +123,25 @@ test('workspace_files_016_delete_file_deletes_it_and_closes_the_confirmation_wit
   expect(shell.requestsOf(DELETE_FILE)).toEqual([askedOf(DELETE_FILE, REPORT)]);
 });
 
+test('workspace_files_016_a_press_of_delete_file_as_the_confirmation_fades_out_sends_nothing_and_the_next_files_works', async () => {
+  for (const gone of [DELETED, NO_SUCH_FILE]) {
+    const shell = await deletingTheReport({ kind: 'waits' });
+    await confirmTheDeletion();
+    const pressed = confirmationsButton('Delete file');
+
+    const endTheFade = await closedFading(() => act(async () => shell.answerWaiting(DELETE_FILE, gone)));
+    await userEvent.click(pressed);
+    await endTheFade();
+
+    expect(shell.requestsOf(DELETE_FILE)).toEqual([askedOf(DELETE_FILE, REPORT)]);
+    await askToDelete(LOGO);
+    expectWorking(confirmationsButton('Delete file'), false);
+    await userEvent.click(confirmationsButton('Cancel'));
+    await waitFor(() => expect(confirmation()).toBeNull());
+    undrawAndRemoveStandInShell();
+  }
+});
+
 test('workspace_files_016_once_the_row_has_gone_focus_is_on_the_search_field', async () => {
   for (const reduced of [false, true]) {
     await deletingTheReport(DELETED);
@@ -166,6 +192,17 @@ test('workspace_files_017_a_refusal_is_said_above_the_buttons_and_the_file_stays
     expect(shell.requestsOf(DELETE_FILE)).toHaveLength(2);
     undrawAndRemoveStandInShell();
   }
+});
+
+test('workspace_files_017_the_line_of_a_refusal_goes_with_the_next_press', async () => {
+  await deletingTheReport(INTERNAL_ERROR, { kind: 'waits' });
+  await confirmTheDeletion();
+  await within(confirmation() as HTMLElement).findByRole('alert');
+
+  await confirmTheDeletion();
+
+  expectWorking(confirmationsButton('Delete file'), true);
+  expect(within(confirmation() as HTMLElement).queryByRole('alert')).toBeNull();
 });
 
 test('workspace_files_017_too_many_requests_have_the_button_wait_with_a_line_that_says_when', async () => {

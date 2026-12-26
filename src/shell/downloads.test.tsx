@@ -18,12 +18,11 @@ function requestOf(id: string): DownloadRequest {
   return { operation: 'GET /v1/users/me/files/{file_id}/content', path: { file_id: id } };
 }
 
-/** A page of the files of the place `place`, as an area draws one: each file's name with its button. */
-function Files({ place }: { readonly place: string }) {
-  const { downloads, begin, resume, stop } = useDownloads(place);
+/** A page of files, as an area draws one: each file's name with its button. */
+function Files() {
+  const { downloads, begin, resume, stop } = useDownloads();
   return (
     <main>
-      <h1>{place}</h1>
       <ul>
         {[REPORT, NOTES].map(({ id, name, size }) => (
           <li key={id}>
@@ -42,28 +41,28 @@ function Files({ place }: { readonly place: string }) {
   );
 }
 
-/** What the window draws while the page of `place` shows, or another page of no files. */
-function drawing(place: string | null) {
+/** What the window draws while the page of the files shows, or `another` page. */
+function drawing(another?: 'another') {
   return (
     <>
-      <HeldTransfers>{place === null ? <main>Another page</main> : <Files place={place} />}</HeldTransfers>
+      <HeldTransfers>{another ? <main>Another page</main> : <Files />}</HeldTransfers>
       <Toasts />
     </>
   );
 }
 
-/** The page of the files of `Acme`, drawn on a stand-in for the shell. */
+/** The page of the files, drawn on a stand-in for the shell. */
 interface Page {
   readonly shell: StandInShell;
   readonly ends: Ends;
   readonly redraw: Drawn['redraw'];
 }
 
-/** Draws the page of the files of `Acme`, whose person chooses `places` in the save panels, in turn. */
+/** Draws the page of the files, whose person chooses `places` in the save panels, in turn. */
 function drawnFor(...places: (typeof PLACE | null)[]): Page {
   const shell = shellTakingLines();
   const ends = holdsDownloads(shell, ...places);
-  return { shell, ends, redraw: draw(drawing('Acme')).redraw };
+  return { shell, ends, redraw: draw(drawing()).redraw };
 }
 
 /** The button named `name`, whichever file it is of. */
@@ -82,6 +81,11 @@ function theReport(): string | null | undefined {
   return screen.getAllByRole('listitem')[0]?.textContent;
 }
 
+/** The words that the page shows of the notes, without their button's. */
+function theNotes(): string | null | undefined {
+  return screen.getAllByRole('listitem')[1]?.textContent;
+}
+
 test('shell_132_a_download_asks_for_its_place_first_and_sends_nothing_where_none_is_chosen', async () => {
   const { shell } = drawnFor(null, PLACE);
   await userEvent.click(button('Download Q3 report.pdf'));
@@ -97,31 +101,29 @@ test('shell_132_a_download_asks_for_its_place_first_and_sends_nothing_where_none
   expect(button('Download notes.txt')).toBeDefined();
 });
 
-test('shell_132_a_file_is_asked_for_once_while_its_panel_is_open', async () => {
+test('shell_132_while_a_save_panel_is_open_no_other_is_asked_for', async () => {
   const { shell } = drawnFor(PLACE);
   let choose = (_place: typeof PLACE | null): void => undefined;
   shell.answer('choose_place', () => new Promise((chosen) => (choose = chosen)));
 
   await userEvent.click(button('Download Q3 report.pdf'));
-  await userEvent.click(button('Download Q3 report.pdf'));
-  expect(shell.inputsOf('choose_place')).toHaveLength(1);
+  await userEvent.click(button('Download notes.txt'));
+  expect(shell.inputsOf('choose_place')).toEqual([{ name: REPORT.name }]);
   choose(null);
   await settled();
-  await userEvent.click(button('Download Q3 report.pdf'));
+  await userEvent.click(button('Download notes.txt'));
 
-  expect(shell.inputsOf('choose_place')).toHaveLength(2);
+  expect(shell.inputsOf('choose_place')).toEqual([{ name: REPORT.name }, { name: NOTES.name }]);
 });
 
-test('shell_132_a_download_goes_on_while_another_page_shows_and_the_page_of_its_place_shows_it_again', async () => {
+test('shell_132_a_download_goes_on_while_another_page_shows_and_the_page_of_the_files_shows_it_again', async () => {
   const { shell, redraw } = await downloadingTheReport();
 
-  redraw(drawing(null));
+  redraw(drawing('another'));
   await comes(shell, 0, 70);
-  redraw(drawing('Hooli'));
-  const elsewhere = theReport();
-  redraw(drawing('Acme'));
+  redraw(drawing());
 
-  expect([elsewhere, theReport()]).toEqual(['Q3 report.pdf', 'Q3 report.pdf70%']);
+  expect(theReport()).toBe('Q3 report.pdf70%');
   expect(shell.inputsOf('stop_transfer')).toEqual([]);
 });
 
@@ -136,6 +138,16 @@ test('shell_132_once_the_windows_frame_goes_each_download_is_stopped_one_that_br
 
   const numbers = downloadsOf(shell).map(({ transfer }) => ({ transfer }));
   expect(shell.inputsOf('stop_transfer')).toEqual(numbers);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('shell_132_once_the_windows_frame_has_gone_a_download_that_is_refused_says_nothing', async () => {
+  const { ends, redraw } = await downloadingTheReport();
+
+  redraw(<Toasts />);
+  await ends.failed(0, REFUSED);
+  await settled();
+
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
@@ -186,6 +198,28 @@ test('shell_133_a_file_shows_how_far_its_download_is_and_its_button_stops_it_wit
   expect(shell.inputsOf('stop_transfer')).toEqual([{ transfer: downloadsOf(shell)[0]?.transfer }]);
 });
 
+test('shell_133_of_two_downloads_each_shows_how_far_it_is', async () => {
+  const { shell } = await downloadingTheReport();
+  await userEvent.click(button('Download notes.txt'));
+
+  await comes(shell, 1, 12);
+
+  expect([theReport(), theNotes()]).toEqual(['Q3 report.pdf58%', 'notes.txt12%']);
+});
+
+test('shell_133_a_download_that_was_stopped_ends_nothing_of_the_files_next_one', async () => {
+  const { shell, ends } = await downloadingTheReport();
+  await userEvent.click(button('Stop downloading Q3 report.pdf'));
+  await userEvent.click(button('Download Q3 report.pdf'));
+  await comes(shell, 1, 3);
+
+  await ends.failed(0, REFUSED);
+  await settled();
+
+  expect(theReport()).toBe('Q3 report.pdf3%');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
 test('shell_133_a_download_that_broke_says_where_and_its_button_resumes_it', async () => {
   const { shell, ends } = await downloadingTheReport();
 
@@ -231,6 +265,17 @@ test('shell_134_a_download_that_is_refused_ends_with_a_toast_and_nothing_to_resu
   const { ends } = await downloadingTheReport();
 
   await ends.failed(0, REFUSED);
+
+  expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
+  expect(button('Download Q3 report.pdf')).toBeDefined();
+});
+
+test('shell_134_a_download_that_is_refused_as_it_is_resumed_has_nothing_left_to_resume', async () => {
+  const { ends } = await downloadingTheReport();
+  await ends.failed(0, { kind: 'broke' });
+  await userEvent.click(button('Resume downloading Q3 report.pdf'));
+
+  await ends.failed(1, REFUSED);
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(button('Download Q3 report.pdf')).toBeDefined();

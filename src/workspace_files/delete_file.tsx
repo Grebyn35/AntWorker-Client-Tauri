@@ -26,11 +26,10 @@ interface Workspace {
   readonly name: string;
 }
 
-/** A file whose deletion the person was asked to confirm, whether they still are, and which ask it is. */
+/** A file whose deletion the person was asked to confirm, and whether they still are. */
 interface Asked {
   readonly file: File;
   readonly open: boolean;
-  readonly ask: number;
 }
 
 /** The deletion of the files of a workspace, as its page draws it. */
@@ -56,8 +55,8 @@ export function useDeletion(workspace: Workspace, onDeleted: (file: File) => voi
   const dialog =
     asked === null ? null : (
       <DeleteFile
-        // Each ask draws a confirmation of its own, also while the one before still fades out.
-        key={asked.ask}
+        // Each file has a confirmation of its own: that of a file that is gone works until its end.
+        key={asked.file.id}
         workspace={workspace}
         file={asked.file}
         isOpen={asked.open}
@@ -68,9 +67,7 @@ export function useDeletion(workspace: Workspace, onDeleted: (file: File) => voi
         }}
       />
     );
-  const ask = mayDelete
-    ? (file: File) => setAsked((last) => ({ file, open: true, ask: (last?.ask ?? 0) + 1 }))
-    : null;
+  const ask = mayDelete ? (file: File) => setAsked({ file, open: true }) : null;
   return { ask, dialog };
 }
 
@@ -125,11 +122,13 @@ function Question({ workspace, file, working, onWorking, onDeleted }: QuestionPr
   const [until, waitOn] = useWait();
   const title = say.couldntDelete(file.name);
   const failed = (failure: SendFailure): void => {
-    onWorking(false);
     if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
       // Someone else deleted it meanwhile, so what the person asked for holds.
       onDeleted();
-    } else if (failure.kind === 'no_answer') {
+      return;
+    }
+    onWorking(false);
+    if (failure.kind === 'no_answer') {
       toastFailure(title, failure);
     } else if (!waitOn(failure)) {
       setFailure(failure);
@@ -138,10 +137,11 @@ function Question({ workspace, file, working, onWorking, onDeleted }: QuestionPr
   const press = (): void => {
     onWorking(true);
     setFailure(null);
-    send({ operation: DELETE, path: { workspace_id: workspace.id, file_id: file.id } }).then(() => {
-      onWorking(false);
-      onDeleted();
-    }, failed);
+    // Once the file is gone, the button goes on working, so that it takes no press as the confirmation fades out.
+    send({ operation: DELETE, path: { workspace_id: workspace.id, file_id: file.id } }).then(
+      onDeleted,
+      failed,
+    );
   };
   return (
     <>

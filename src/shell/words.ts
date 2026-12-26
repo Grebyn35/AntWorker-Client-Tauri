@@ -78,7 +78,7 @@ export const say = words({
     inFolder: (folder: string) => `In ${folder}.`,
     showInFolder: 'Show in folder',
     linkCopied: 'Link copied',
-    couldntCopyLink: "Couldn't copy the link",
+    couldntCopyLink: "Couldn't copy the public link",
     couldntDownload: (name: string) => `Couldn't download ${name}`,
     couldntSave: (name: string) => `Couldn't save ${name}`,
     couldntShow: (name: string) => `Couldn't show ${name} in its folder`,

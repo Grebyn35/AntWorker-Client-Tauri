@@ -131,12 +131,14 @@ type NoteProps = Pick<
 function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }: NoteProps): ReactNode {
   if (shown.kind === 'failed') {
     return (
-      <FailureNote
-        title={say.couldntLoad}
-        failure={shown.failure}
-        onTryAgain={list.again}
-        focus={focus.note}
-      />
+      <ListCard>
+        <FailureNote
+          title={say.couldntLoad}
+          failure={shown.failure}
+          onTryAgain={list.again}
+          focus={focus.note}
+        />
+      </ListCard>
     );
   }
   const { rows, next_cursor, asks } = shown;
@@ -144,16 +146,22 @@ function noteOf({ list, shown, uploads, clearSearch, onUpload, focus, rowFocus }
     return null;
   }
   if (asks.search !== '') {
-    return <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} />;
+    return (
+      <ListCard>
+        <NoneMatch title={say.noneMatch(asks.search)} onClear={clearSearch} />
+      </ListCard>
+    );
   }
   return uploads.length > 0 ? null : (
-    <NoFilesYet>
-      {onUpload === null ? null : (
-        <span className="mt-3 flex">
-          <UploadFirst onPress={onUpload} focus={rowFocus} />
-        </span>
-      )}
-    </NoFilesYet>
+    <ListCard>
+      <NoFilesYet>
+        {onUpload === null ? null : (
+          <span className="mt-3 flex">
+            <UploadFirst onPress={onUpload} focus={rowFocus} />
+          </span>
+        )}
+      </NoFilesYet>
+    </ListCard>
   );
 }
 
@@ -189,7 +197,7 @@ function Place({ workspace, moving, downloading, onDelete, ...of }: PlaceProps) 
           foot={(read?.next_cursor ?? null) === null ? undefined : foot}
         />
       )}
-      {note === null ? null : <ListCard>{note}</ListCard>}
+      {note}
     </>
   );
 }

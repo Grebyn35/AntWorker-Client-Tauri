@@ -6,7 +6,10 @@ import { settled } from '../../tests/window/draw';
 import {
   ACME_WITH_FILES,
   ADAM,
+  FILE,
   FILES,
+  fileFrame,
+  fileRead,
   fileRows,
   filesDrawn,
   filesDrawnFor,
@@ -93,14 +96,32 @@ test('workspace_files_003_a_still_bar_stands_there_while_they_are_read_and_nothi
 test('workspace_files_003_where_the_read_of_an_uploader_failed_they_are_read_again_as_the_rows_change', async () => {
   const shell = await filesWithNextPage([REPORT], filesRead(LOGO));
   await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner']));
-  shell.replies(MEMBER, { kind: 'no_answer' }, memberRead(ADAM));
+  shell.replies(MEMBER, { kind: 'no_answer' });
   await userEvent.click(document.querySelector('.table__footer button') as HTMLElement);
   await waitFor(() => expect(uploadersNow()).toEqual(['Olivia Owner', '']));
-  shell.replies(FILES, filesRead(REPORT, LOGO));
+  shell.replies(FILE, fileRead(PLAN));
+  shell.replies(MEMBER, { kind: 'waits' });
 
-  await sends(shell, opened(true));
+  await sends(shell, fileFrame('file.uploaded', PLAN));
 
-  await waitFor(() => expect(uploadersNow()).toEqual(['Adam Admin', 'Adam Admin']));
+  await waitFor(() => expect(uploadersNow()).toHaveLength(3));
+  expect(cellAt(2).querySelector('.skeleton')).not.toBeNull();
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+  expect(uploadersNow()).toEqual(['Olivia Owner', 'Olivia Owner', 'Adam Admin']);
+  expect(shell.requestsOf(MEMBER)).toEqual([OLIVIA, ADAM, ADAM].map(readOfMember));
+});
+
+test('workspace_files_019_where_a_frame_comes_during_a_first_read_and_the_one_more_fails_nothing_shows', async () => {
+  const shell = await filesDrawn({ kind: 'waits' });
+  shell.replies(MEMBER, { kind: 'waits' }, { kind: 'no_answer' });
+  await act(async () => shell.answerWaiting(FILES, filesRead(LOGO)));
+
+  await sends(shell, memberFrame('member.updated', ADAM));
+  await act(async () => shell.answerWaiting(MEMBER, memberRead(ADAM)));
+
+  await waitFor(() => expect(shell.requestsOf(MEMBER)).toHaveLength(2));
+  await waitFor(() => expect(cellAt(0).querySelector('.skeleton')).toBeNull());
+  expect(uploadersNow()).toEqual(['']);
 });
 
 test('workspace_files_003_someone_who_left_the_workspace_reads_so_and_one_who_may_not_read_the_members_sees_nobody', async () => {

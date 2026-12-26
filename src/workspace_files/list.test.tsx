@@ -112,7 +112,7 @@ test('workspace_files_004_the_focus_that_try_again_held_goes_to_the_one_that_sho
 test('workspace_files_005_load_more_adds_the_next_page_read_with_the_search_and_focus_goes_to_its_first_row', async () => {
   const shell = await filesDrawn(filesRead(REPORT), filesPage(SECOND, REPORT), filesRead(LOGO, NOTES));
   await filesShown(1);
-  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(document.querySelector('.table__footer')).toBeNull();
   await searchFor('o');
   const more = await screen.findByRole('button', { name: 'Load more' });
   expect(more.closest('.table__footer')).not.toBeNull();
@@ -125,7 +125,7 @@ test('workspace_files_005_load_more_adds_the_next_page_read_with_the_search_and_
     filesAsked({ search: 'o', cursor: SECOND }),
   ]);
   expect(document.activeElement).toBe(rowOf(LOGO));
-  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(document.querySelector('.table__footer')).toBeNull();
 });
 
 test('workspace_files_006_a_change_of_the_search_reads_the_first_page_with_it_and_searching_stands_beside_the_field', async () => {

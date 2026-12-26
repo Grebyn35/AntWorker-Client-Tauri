@@ -1,11 +1,12 @@
 // The controls of a window test's page: how a test walks to one by the keyboard and presses it, reads
-// that it works, waits or is disabled and that it then takes no press, and waits for the focus that
-// comes back to one.
+// that it works, waits or is disabled and that it then takes no press, waits for the focus that
+// comes back to one, and holds the fade of the dialog that one closes.
 
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { deferred } from './page';
 
 /** Presses Tab until `control` has focus, as a person walks the page, and fails where it hasn't after 10 presses. */
 export async function tabTo(control: HTMLElement): Promise<void> {
@@ -50,6 +51,20 @@ export async function focusComesBackTo(control: () => HTMLElement): Promise<void
 /** Waits until the page has drawn a frame, in which React Aria gives focus back as a dialog goes. */
 export async function aFrameDrawn(): Promise<void> {
   await act(() => new Promise<void>((drawn) => requestAnimationFrame(() => drawn())));
+}
+
+/**
+ * Has `close` close the dialog, whose fade the page of a window test, which runs no animation, then
+ * holds as a webview does: gives what ends the fade, with which the dialog leaves the page.
+ */
+export async function closedFading(close: () => Promise<unknown>): Promise<() => Promise<void>> {
+  const fade = deferred<void>();
+  const animations = vi
+    .spyOn(Element.prototype, 'getAnimations')
+    .mockReturnValue([{ playState: 'running', finished: fade.promise } as never]);
+  await close();
+  animations.mockRestore();
+  return () => act(async () => fade.resolve());
 }
 
 /**

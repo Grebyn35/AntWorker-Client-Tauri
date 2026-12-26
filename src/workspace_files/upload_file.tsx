@@ -39,27 +39,24 @@ interface Does {
 export function useUploading({ id, name }: Workspace, { onBegun, onUploaded }: Does): Uploading {
   const { underWay, refused, begin, dismiss } = useUploads(`workspace_files ${idOf(id)}`);
   const mayUpload = useMaySend()(UPLOAD);
-  const [asked, setAsked] = useState({ open: false, ask: 0 });
-  const close = (): void => setAsked(({ ask }) => ({ open: false, ask }));
-  if (asked.open && !mayUpload) {
+  const [isOpen, setOpen] = useState(false);
+  if (isOpen && !mayUpload) {
     // The dialog goes with the permission, and doesn't come back with it.
-    close();
+    setOpen(false);
   }
   const dialog = (
     <UploadDialog
-      // Each ask draws a dialog of its own, also while the one before still fades out.
-      key={asked.ask}
-      isOpen={asked.open}
+      isOpen={isOpen}
       title={say.uploadTo(name)}
       privateLine={say.onlyMembers(name)}
-      onClose={close}
+      onClose={() => setOpen(false)}
       onUpload={(chosen, visibility) => {
         const request = { operation: UPLOAD, path: { workspace_id: id }, query: { visibility } } as const;
         onBegun(begin(request, chosen, ({ body }) => onUploaded(body)));
       }}
     />
   );
-  const ask = mayUpload ? () => setAsked(({ ask }) => ({ open: true, ask: ask + 1 })) : null;
+  const ask = mayUpload ? () => setOpen(true) : null;
   return { underWay, refused, dismiss, ask, dialog };
 }
 

@@ -1,6 +1,7 @@
 //! The uploads: a file that the person chose, sent as the body of a request that the window names
 //! (SHELL-112), whose bytes the sender reads as they go, so that it holds no file whole.
 
+use std::convert::Infallible;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -133,6 +134,7 @@ impl UploadFile {
             .map_err(|error| FailureKind::of(&error))?
             .map_err(|error| FailureKind::of(&error.kind()))?;
         let (gives, pieces) = mpsc::channel(AHEAD);
+        let size = self.size;
         let held_back = self.broke.load(Ordering::SeqCst);
         let wait = held_back.then(|| device.wait(HELD_BACK));
         tauri::async_runtime::spawn(async move {
@@ -143,7 +145,7 @@ impl UploadFile {
                 return;
             }
             // Where it panics, the pieces end before the file does, which fails the try.
-            drop(tauri::async_runtime::spawn_blocking(move || read(file, &gives)).await);
+            drop(tauri::async_runtime::spawn_blocking(move || read(file, size, &gives)).await);
         });
         (self.tells)(percent(0, self.size));
         Ok(reqwest::Body::wrap(FileBody {
@@ -163,57 +165,42 @@ fn opened(path: &Path) -> io::Result<File> {
     File::open(path)
 }
 
-/// Gives `gives` the bytes of `file`, a piece at a time, until its end, its first failure, or the
-/// end of the try that takes them.
-fn read(mut file: File, gives: &mpsc::Sender<io::Result<Bytes>>) {
+/// Gives `gives` the first `size` bytes of `file`, a piece at a time, until the file's end, its first
+/// failure, or the end of the try that takes them.
+fn read(file: File, size: u64, gives: &mpsc::Sender<Bytes>) {
+    let mut file = file.take(size);
     loop {
         let mut piece = vec![0; CHUNK];
-        let read = file.read(&mut piece).map(|length| {
-            piece.truncate(length);
-            Bytes::from(piece)
-        });
-        let ends = read.as_ref().map_or(true, Bytes::is_empty);
-        if gives.blocking_send(read).is_err() || ends {
+        let Ok(length @ 1..) = file.read(&mut piece) else {
+            return;
+        };
+        piece.truncate(length);
+        if gives.blocking_send(piece.into()).is_err() {
             return;
         }
     }
 }
 
 /// The body of a try of an upload: as many bytes as the file held when the upload began, which is
-/// the `Content-Length` that the request names. A file that grew since is cut there, and one that
-/// got shorter fails the try.
+/// the `Content-Length` that the request names. Where the file got shorter since, or can't be read to
+/// there, the body ends before them, and hyper fails the try.
 struct FileBody {
     file: Arc<UploadFile>,
-    pieces: Receiver<io::Result<Bytes>>,
+    pieces: Receiver<Bytes>,
     gone: u64,
-}
-
-impl FileBody {
-    /// How many bytes are left to go.
-    fn left(&self) -> u64 {
-        self.file.size - self.gone
-    }
 }
 
 impl Body for FileBody {
     type Data = Bytes;
-    type Error = io::Error;
+    type Error = Infallible;
 
     fn poll_frame(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, io::Error>>> {
-        if self.left() == 0 {
+    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        let Some(piece) = ready!(self.pieces.poll_recv(context)) else {
             return Poll::Ready(None);
-        }
-        let mut piece = match ready!(self.pieces.poll_recv(context)) {
-            Some(Ok(piece)) if !piece.is_empty() => piece,
-            Some(Err(error)) => return Poll::Ready(Some(Err(error))),
-            Some(Ok(_)) | None => {
-                return Poll::Ready(Some(Err(io::ErrorKind::UnexpectedEof.into())));
-            }
         };
-        piece.truncate(usize::try_from(self.left()).unwrap_or(usize::MAX));
         let before = percent(self.gone, self.file.size);
         let length = u64::try_from(piece.len()).unwrap_or(u64::MAX);
         self.gone += length;
@@ -225,12 +212,8 @@ impl Body for FileBody {
         Poll::Ready(Some(Ok(Frame::data(piece))))
     }
 
-    fn is_end_stream(&self) -> bool {
-        self.left() == 0
-    }
-
     fn size_hint(&self) -> SizeHint {
-        SizeHint::with_exact(self.left())
+        SizeHint::with_exact(self.file.size - self.gone)
     }
 }
 

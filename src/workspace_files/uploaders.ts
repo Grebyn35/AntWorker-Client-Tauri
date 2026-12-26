@@ -23,7 +23,6 @@ class Uploaders {
   private readonly held = new Map<string, Uploader>();
   /** Whose read is under way, by their ID, each with whether a frame asked for another meanwhile. */
   private readonly under = new Map<string, boolean>();
-  private drawn = true;
 
   constructor(
     private readonly workspace: string,
@@ -45,26 +44,24 @@ class Uploaders {
    * where the replay of the stream was cut short (WORKSPACE_FILES-019).
    */
   readonly frame = (frame: Frame): void => {
-    if (frame.event === 'stream.opened') {
-      if (frame.data.truncated) {
-        [...this.held.keys()].forEach(this.read);
-      }
-    } else if (
-      'user_id' in frame.data &&
-      'workspace_id' in frame.data &&
-      idOf(frame.data.workspace_id) === idOf(this.workspace) &&
-      this.held.has(idOf(frame.data.user_id))
-    ) {
-      this.read(idOf(frame.data.user_id));
+    switch (frame.event) {
+      case 'stream.opened':
+        if (frame.data.truncated) {
+          [...this.held.keys()].forEach(this.read);
+        }
+        break;
+      case 'member.updated':
+      case 'member.joined':
+      case 'member.left':
+      case 'member.removed':
+        if (
+          idOf(frame.data.workspace_id) === idOf(this.workspace) &&
+          this.held.has(idOf(frame.data.user_id))
+        ) {
+          this.read(idOf(frame.data.user_id));
+        }
+        break;
     }
-  };
-
-  /** Draws what comes from here on, until the function that this gives is called, as the page goes. */
-  readonly attach = (): (() => void) => {
-    this.drawn = true;
-    return () => {
-      this.drawn = false;
-    };
   };
 
   /** Reads the member `id`, once the read of them under way has ended where one is (ARCH-13). */
@@ -93,9 +90,6 @@ class Uploaders {
   private ended(id: string, uploader: Uploader): void {
     const again = this.under.get(id) === true;
     this.under.delete(id);
-    if (!this.drawn) {
-      return;
-    }
     if (again) {
       this.read(id);
     } else {
@@ -120,7 +114,6 @@ export function useUploaders(
   const [held, draw] = useState<ReadonlyMap<string, Uploader>>(new Map());
   const [uploaders] = useState(() => new Uploaders(workspace, draw));
   const mayRead = useMaySend()(MEMBER);
-  useEffect(() => uploaders.attach(), [uploaders]);
   useEffect(() => {
     if (mayRead) {
       uploaders.need([...new Set(files.flatMap(({ uploader_id: id }) => (id === null ? [] : [idOf(id)])))]);

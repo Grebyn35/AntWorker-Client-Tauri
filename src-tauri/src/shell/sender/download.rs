@@ -198,7 +198,7 @@ fn part(text: &str) -> Option<u64> {
         is_number.then(|| digits.parse::<u64>().ok()).flatten()
     };
     let (from, to, whole) = (number(from)?, number(to)?, number(whole)?);
-    (from > 0 && from <= to && to.checked_add(1)? == whole).then_some(from)
+    (from <= to && to.checked_add(1)? == whole).then_some(from)
 }
 
 impl Sender {

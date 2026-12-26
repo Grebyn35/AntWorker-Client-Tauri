@@ -21,7 +21,7 @@ export interface Downloading {
 
 /** The downloads of the files of the workspace whose ID is `workspace`. */
 export function useDownloading(workspace: string): Downloading {
-  const { downloads, begin, resume, stop } = useDownloads(`workspace_files ${idOf(workspace)}`);
+  const { downloads, begin, resume, stop } = useDownloads();
   const mayDownload = useMaySend()(CONTENT);
   const downloadOf = ({ id }: File): Download | null => downloads.get(idOf(id)) ?? null;
   const buttonOf = (file: File): ReactNode => {

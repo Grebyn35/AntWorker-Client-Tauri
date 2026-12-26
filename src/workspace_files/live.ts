@@ -4,7 +4,7 @@
 // held of one beside its row is that it was read, or that it is gone.
 
 import type { File, Frame } from '../contract';
-import { type List, type ListPage, type Moving, RowMoves, type SendFailure, send } from '../shell';
+import { type List, type ListPage, type Moving, RowMoves, send } from '../shell';
 
 /** The operation that reads the files of a workspace. */
 export const FILES = 'GET /v1/workspaces/{workspace_id}/files';
@@ -54,7 +54,7 @@ export class Live {
   private underWay = 0;
   /**
    * The time in milliseconds at which the last file of the last page that the rows are of was
-   * uploaded, down to which the list holds each file, `Infinity` while it holds no page, or
+   * uploaded, down to which the list holds each file, `Infinity` until a page held one, or
    * `-Infinity` once it holds the last page, under which there is none.
    */
   private end = Infinity;
@@ -98,13 +98,7 @@ export class Live {
           ...(cursor === null ? {} : { cursor }),
         },
       });
-      const settle = (rows: readonly File[]): readonly File[] => {
-        if (cursor === null) {
-          this.end = Infinity;
-        }
-        return this.settled(rows, body, search);
-      };
-      return { ...body, settle };
+      return { ...body, settle: (rows) => this.settled(rows, body, search) };
     } finally {
       this.underWay -= 1;
     }
@@ -188,18 +182,12 @@ export class Live {
     send({
       operation: 'GET /v1/workspaces/{workspace_id}/files/{file_id}',
       path: { workspace_id: this.workspace, file_id: id },
-    }).then(
-      ({ body }) => {
-        this.reading.delete(id);
-        this.comes(id, body, false);
-      },
-      (failure: SendFailure) => {
-        this.reading.delete(id);
-        if (failure.kind === 'refusal' && failure.code === 'files.not_found') {
-          this.deleted(id);
-        }
-      },
-    );
+    })
+      .then(
+        ({ body }) => this.comes(id, body, false),
+        () => undefined,
+      )
+      .finally(() => this.reading.delete(id));
   }
 
   /**

@@ -86,6 +86,19 @@ test('workspace_files_008_while_there_is_a_next_page_a_file_uploaded_before_the_
   expect(await filesShown(5)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png', 'notes.txt', 'handbook.pdf']);
 });
 
+test('workspace_files_008_while_there_is_a_next_page_a_file_shows_that_was_uploaded_no_earlier_than_the_last_row', async () => {
+  const shell = await filesWithNextPage([PLAN, REPORT, LOGO]);
+  const [asLate, later] = [
+    { ...NOTES, created_at: LOGO.created_at },
+    { ...HANDBOOK, created_at: '2026-11-29T10:00:00Z' },
+  ];
+  shell.replies(FILE, fileRead(asLate), fileRead(later));
+
+  await sends(shell, fileFrame('file.uploaded', NOTES), fileFrame('file.uploaded', HANDBOOK));
+
+  expect(await filesShown(5)).toEqual(['plan.pdf', 'Q3 report.pdf', 'handbook.pdf', 'notes.txt', 'logo.png']);
+});
+
 test('workspace_files_008_where_the_read_of_the_file_fails_the_list_stays_as_it_was', async () => {
   const shell = await filesOfTwo();
   for (const [index, failure] of [...FAILURES, NO_SUCH_FILE].entries()) {
@@ -137,6 +150,19 @@ test('workspace_files_009_while_the_system_reduces_motion_the_row_goes_at_once',
   await sends(shell, fileFrame('file.deleted', REPORT));
 
   expect(screen.getByText('No files yet')).toBeDefined();
+});
+
+test('workspace_files_009_a_file_that_a_frame_brought_and_another_took_doesn_t_come_back_with_the_next_page', async () => {
+  const shell = await filesWithNextPage([REPORT, LOGO], filesRead(NOTES));
+  reduceMotion();
+  shell.replies(FILE, fileRead(PLAN));
+  await sends(shell, fileFrame('file.uploaded', PLAN));
+  expect(await filesShown(3)).toEqual(['plan.pdf', 'Q3 report.pdf', 'logo.png']);
+
+  await sends(shell, fileFrame('file.deleted', PLAN));
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+  await waitFor(() => expect(filesNow()).toEqual(['Q3 report.pdf', 'logo.png', 'notes.txt']));
 });
 
 test('workspace_files_009_a_row_that_is_going_goes_also_where_a_next_page_comes_meanwhile', async () => {

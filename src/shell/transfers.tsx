@@ -5,7 +5,7 @@
 import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState } from 'react';
 import type { AnswerTo, UploadRequest } from '../contract';
 import { type ChosenFile, onTransfer, stopTransfer, type TransferProgress } from './bridge';
-import { type DownloadableFile, type Downloads, HeldDownloads, NO_DOWNLOADS } from './downloads';
+import { type DownloadableFile, type Downloads, HeldDownloads } from './downloads';
 import { write } from './logger';
 import { listened } from './told';
 import { HeldUploads, NO_UPLOADS, type Uploads } from './uploads';
@@ -37,7 +37,7 @@ function stops(transfer: number): void {
 /** What `HeldTransfers` holds, with what begins and ends a transfer. */
 const Held = createContext<{
   readonly uploads: ReadonlyMap<string, Uploads>;
-  readonly downloads: ReadonlyMap<string, Downloads>;
+  readonly downloads: Downloads;
   readonly heldUploads: HeldUploads;
   readonly heldDownloads: HeldDownloads;
 } | null>(null);
@@ -49,7 +49,7 @@ const Held = createContext<{
  */
 export function HeldTransfers({ children }: { readonly children: ReactNode }) {
   const [uploads, drawUploads] = useState<ReadonlyMap<string, Uploads>>(new Map());
-  const [downloads, drawDownloads] = useState<ReadonlyMap<string, Downloads>>(new Map());
+  const [downloads, drawDownloads] = useState<Downloads>(new Map());
   const [heldUploads] = useState(() => new HeldUploads(drawUploads, nextNumber));
   const [heldDownloads] = useState(() => new HeldDownloads(drawDownloads, nextNumber, stops));
   useLayoutEffect(() => {
@@ -108,21 +108,16 @@ export function useUploads(place: string): UploadsThere {
   };
 }
 
-/** The downloads from one place, by the ID that the area gives each file, with what begins, resumes and stops one. */
-interface DownloadsThere {
+/** The downloads by the ID of each file, with what begins, resumes and stops one. */
+interface DownloadsHeld {
   readonly downloads: Downloads;
   readonly begin: (id: string, file: DownloadableFile) => void;
   readonly resume: (id: string) => void;
   readonly stop: (id: string) => void;
 }
 
-/** The downloads from `place`, a name that the area gives where its files are, in what `HeldTransfers` draws. */
-export function useDownloads(place: string): DownloadsThere {
+/** The downloads, by the ID that the API gave each file, in what `HeldTransfers` draws. */
+export function useDownloads(): DownloadsHeld {
   const { downloads, heldDownloads: held } = useHeld();
-  return {
-    downloads: downloads.get(place) ?? NO_DOWNLOADS,
-    begin: (id, file) => held.begin(place, id, file),
-    resume: (id) => held.resume(place, id),
-    stop: (id) => held.stop(place, id),
-  };
+  return { downloads, begin: held.begin, resume: held.resume, stop: held.stop };
 }

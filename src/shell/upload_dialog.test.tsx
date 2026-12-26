@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
 import { act, useState } from 'react';
 import { expect, test } from 'vitest';
-import { expectWorking, focusComesBackTo } from '../../tests/window/controls';
-import { draw } from '../../tests/window/draw';
+import { closedFading, expectWorking, focusComesBackTo } from '../../tests/window/controls';
+import { draw, settled } from '../../tests/window/draw';
 import { deferred, expectAccessible } from '../../tests/window/page';
 import { type StandInShell, shellTakingLines } from '../../tests/window/shell';
 import { BUDGET, chooses, dialogsButton, picks, SETUP, uploadDialog } from '../../tests/window/uploads';
@@ -81,13 +81,41 @@ test('shell_121_upload_waits_for_a_file_then_closes_the_dialog_and_gives_the_are
   await focusComesBackTo(opener);
 });
 
-test('shell_121_a_file_that_the_person_says_nothing_of_is_private', async () => {
+test('shell_121_a_file_is_private_that_the_person_says_nothing_of_or_makes_private_again', async () => {
+  for (const says of [[], ['Public', 'Private']]) {
+    await opened(BUDGET);
+    await chooses(BUDGET);
+    for (const name of says) {
+      await userEvent.click(choice(name));
+    }
+
+    await userEvent.click(dialogsButton('Upload'));
+
+    expect(uploaded).toEqual([[BUDGET, 'private']]);
+  }
+});
+
+test('shell_121_a_second_press_of_upload_as_the_dialog_fades_out_uploads_nothing_more', async () => {
+  await opened(BUDGET);
+  await chooses(BUDGET);
+  const upload = dialogsButton('Upload');
+
+  const endTheFade = await closedFading(() => userEvent.click(upload));
+  await userEvent.click(upload);
+  await endTheFade();
+
+  expect(uploaded).toHaveLength(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('shell_121_a_press_outside_the_dialog_closes_nothing', async () => {
   await opened(BUDGET);
   await chooses(BUDGET);
 
-  await userEvent.click(dialogsButton('Upload'));
+  await userEvent.click(document.body);
+  await settled();
 
-  expect(uploaded).toEqual([[BUDGET, 'private']]);
+  expect(within(uploadDialog()).getByText('budget.xlsx')).toBeDefined();
 });
 
 test('shell_121_cancel_and_esc_close_the_dialog_with_nothing_uploaded', async () => {
@@ -138,6 +166,7 @@ test('shell_122_while_the_picker_is_open_the_button_works', async () => {
 test('shell_122_a_file_that_can_t_be_read_is_an_alert_until_the_person_picks_again', async () => {
   const shell = await opened(BUDGET);
   shell.answer('choose_file', () => Promise.reject('unreadable'));
+  expect(within(uploadDialog()).queryByRole('alert')).toBeNull();
 
   await userEvent.click(dialogsButton('Choose a file'));
 
