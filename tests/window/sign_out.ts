@@ -8,10 +8,11 @@ import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { INTERNAL_ERROR, TOO_MANY } from './answers';
 import { expectWaiting } from './controls';
-import { undrawAndRemoveStandInShell } from './draw';
+import { settled, undrawAndRemoveStandInShell } from './draw';
 import { NOTHING_CHANGED } from './reference';
 import type { Reply, StandInShell } from './shell';
 import { SIGN_OUT, signOutAnswered, signOutLink } from './sign_in';
+import { menuSignOut } from './window_frame';
 
 /** The sign-out's failure of the kind `answered`, as where the session ended on its way (STARTUP-007). */
 export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
@@ -26,6 +27,14 @@ export const signOutEndedOnItsWay: Extract<Reply, { kind: 'answered' }> = {
 export async function expectSignInWithNoLine(): Promise<void> {
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeDefined();
   expect(screen.queryByRole('alert', { hidden: true })).toBeNull();
+}
+
+/** Signs out of the whole window by its account menu, which `shell` answers with the 204, and waits until Sign in shows. */
+export async function signOutOfTheWindow(shell: StandInShell): Promise<void> {
+  shell.replies(SIGN_OUT, signOutAnswered);
+  await userEvent.click(await menuSignOut());
+  await expectSignInWithNoLine();
+  await settled();
 }
 
 /** What gives the `Sign out` that a test presses, once it shows. */

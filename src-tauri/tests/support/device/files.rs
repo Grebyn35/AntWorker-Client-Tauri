@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 
 use client::{Choice, FailureKind, Kinds};
 
+use super::hold::Hold;
 use super::{TestDevice, TestFailure};
-use crate::support::wait_for;
 
 /// What the tests say and read of the system's dialogs and of its folders.
 #[derive(Default)]
@@ -30,13 +30,8 @@ pub(super) struct Files {
     /// Whether each save of a download fails once its first byte is at the place, as on a device that is
     /// full.
     saves_fail: bool,
-    /// Whether each save of a download waits once its first byte is at the place, until the test lets it
-    /// go on.
-    holds_saves: bool,
-    /// How many saves have waited so.
-    held_saves: usize,
-    /// How many of them the test let go on, in the order in which they came.
-    let_go: usize,
+    /// The hold of each save of a download, once its first byte is at the place.
+    saves: Hold,
 }
 
 /// What a save panel showed: the name that was filled in, and the folder that was open.
@@ -93,35 +88,24 @@ impl TestDevice {
         if self.state().files.saves_fail {
             return Err(FailureKind::of(&TestFailure));
         }
-        if self.state().files.holds_saves {
-            let held = {
-                let files = &mut self.state().files;
-                files.held_saves += 1;
-                files.held_saves
-            };
-            wait_for("the test lets the save go on", || {
-                (self.state().files.let_go >= held).then_some(())
-            });
-        }
+        self.waits_in(|state| &mut state.files.saves);
         std::io::copy(from, to).map(drop).map_err(kind)
     }
 
     /// Holds each save of a download from here on, once its first byte is at the place, until
     /// [`Self::let_a_save_go`].
     pub fn hold_saves(&self) {
-        self.state().files.holds_saves = true;
+        self.hold(|state| &mut state.files.saves);
     }
 
     /// Waits until `count` saves in all have been held.
     pub fn wait_until_saves_are_held(&self, count: usize) {
-        wait_for("the saves are held", || {
-            (self.state().files.held_saves >= count).then_some(())
-        });
+        self.wait_until_held(|state| &mut state.files.saves, count);
     }
 
     /// Lets the save that has been held the longest go on.
     pub fn let_a_save_go(&self) {
-        self.state().files.let_go += 1;
+        self.let_one_go(|state| &mut state.files.saves);
     }
 
     /// Has each save of a download fail from here on, once its first byte is at the place, as on a device

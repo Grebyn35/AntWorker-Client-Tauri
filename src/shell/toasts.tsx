@@ -1,8 +1,7 @@
 // The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
 // an action that failed, of which the person can fix nothing, with the trace reference and the
 // button that copies the whole trace ID, the one toast that says there is no connection, the toast
-// of an action that is done, which leaves by itself, and the toast of something that happened to the
-// person. With them, what every button that copies a value does, which says so in place for a while,
+// of an action that is done, and the toast of something that happened to the person. With them, what every button that copies a value does, which says so in place for a while,
 // and shows a toast where the copy fails, and what the item of a menu that copies a file's public link
 // does, which goes as it is pressed and says so in a toast.
 

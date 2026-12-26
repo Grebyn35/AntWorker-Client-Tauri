@@ -1,6 +1,6 @@
 // The `workspace_files` area's words (UI-03): those of `App-05-Files.dc.html`,
-// `App-06-Files-states.dc.html`, `Dlg-06-Confirmations.dc.html` and `Dlg-08-Upload.dc.html`, and the
-// owner's names of what the boards draw with no words, as the spec's Design says.
+// `App-06-Files-states.dc.html`, `Dlg-06-Confirmations.dc.html` and `Dlg-08-Upload.dc.html`, those of what
+// these draw with no words, as the spec's Design says, and the line of too many tries (WORKSPACE_FILES-017).
 
 import { words } from '../components';
 

@@ -452,6 +452,9 @@ test('test_04_a_page_of_a_workspaces_files_that_its_request_cant_get_is_refused'
   expect([await checked(null, logo, report), await checked('LOGO', logo)]).toEqual([null, null]);
   expect(await checked(null, report, logo)).toContain('logo.png came after the one above');
   expect(await checked('logo', report)).toContain("report.pdf doesn't contain the search");
+  expect(await checked(null, { ...logo, workspace_id: SIDE_PROJECT.id })).toContain(
+    'logo.png is a file of another workspace',
+  );
 });
 
 test('test_04_a_page_of_a_workspaces_members_that_its_request_cant_get_is_refused', async () => {

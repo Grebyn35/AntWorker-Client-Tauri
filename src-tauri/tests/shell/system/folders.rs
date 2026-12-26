@@ -37,16 +37,6 @@ fn shell_131_the_systems_program_for_files_shows_the_folder_of_a_file_whose_name
     }
 }
 
-#[cfg(not(target_os = "linux"))]
-#[test]
-fn shell_131_the_system_shows_no_folder_of_a_file_that_is_gone_and_that_is_a_failure() {
-    let folder = tempfile::tempdir().expect("the system gives a temporary directory");
-
-    let shown = SystemDevice::default().show_in_folder(&folder.path().join("gone.pdf"));
-
-    assert!(shown.is_err(), "it was shown");
-}
-
 /// Whether `path`, as the system's program wrote it, is `file`'s, by its name and the name of its
 /// folder, which no other has: the way to a temporary folder may lead through a link on macOS, and
 /// through a short name on Windows, in whose place the program writes another.

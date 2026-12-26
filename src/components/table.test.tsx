@@ -28,9 +28,9 @@ function actionsMenu(name: string) {
 
 /**
  * A table of the files `names`, between the buttons `Before` and `After`: each row has the disabled
- * button `Share` and the menu of its actions, but where `controls` is false.
+ * button `Share` and the menu of its actions, but those of `without`, which have no control.
  */
-function filesTable(names: readonly string[], controls = true) {
+function filesTable(names: readonly string[], without: readonly string[] = []) {
   return (
     <>
       <button type="button">Before</button>
@@ -45,15 +45,15 @@ function filesTable(names: readonly string[], controls = true) {
               <Table.Row key={name} id={name} textValue={name}>
                 <Table.Cell>{name}</Table.Cell>
                 <Table.Cell>
-                  {controls ? (
+                  {without.includes(name) ? (
+                    'None'
+                  ) : (
                     <>
                       <button type="button" disabled={true}>
                         Share
                       </button>
                       {actionsMenu(name)}
                     </>
-                  ) : (
-                    'None'
                   )}
                 </Table.Cell>
               </Table.Row>
@@ -92,21 +92,31 @@ async function walked(count: number, shift = false): Promise<string[]> {
 const menuOf = (name: string) => screen.getByRole('button', { name: `Actions for ${name}` });
 
 test('components_047_tab_walks_from_the_first_row_to_each_control_of_the_rows_and_out_and_shift_tab_back', async () => {
-  draw(filesTable(['report', 'logo']));
+  draw(filesTable(['report', 'logo', 'notes']));
   act(() => screen.getByRole('button', { name: 'Before' }).focus());
 
-  expect(await walked(3)).toEqual([
+  expect(await walked(4)).toEqual([
     expect.stringMatching(/^row report/),
     'Actions for report',
     'Actions for logo',
+    'Actions for notes',
   ]);
-  expect(await walked(3, true)).toEqual([
+  expect(await walked(4, true)).toEqual([
+    'Actions for logo',
     'Actions for report',
     expect.stringMatching(/^row report/),
     'Before',
   ]);
-  await walked(3);
+  await walked(4);
   expect(await walked(1)).toEqual(['After']);
+});
+
+test('components_047_shift_tab_from_the_first_control_goes_to_its_own_row_under_one_that_holds_none', async () => {
+  draw(filesTable(['budget', 'report'], ['budget']));
+  act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  expect(await walked(2)).toEqual([expect.stringMatching(/^row budget/), 'Actions for report']);
+
+  expect(await walked(1, true)).toEqual([expect.stringMatching(/^row report/)]);
 });
 
 test('components_047_from_a_row_that_the_arrows_reached_tab_goes_to_its_own_control', async () => {
@@ -158,7 +168,7 @@ test('components_047_tab_stops_at_a_link_a_field_and_what_has_the_role_of_a_butt
 });
 
 test('components_047_a_table_whose_rows_hold_no_control_is_one_stop', async () => {
-  draw(filesTable(['report', 'logo'], false));
+  draw(filesTable(['report', 'logo'], ['report', 'logo']));
   act(() => screen.getByRole('button', { name: 'Before' }).focus());
 
   expect(await walked(2)).toEqual([expect.stringMatching(/^row report/), 'After']);

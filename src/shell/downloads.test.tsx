@@ -166,6 +166,18 @@ test('shell_132_once_the_windows_frame_goes_each_download_is_stopped_one_that_br
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
+test('shell_132_a_download_of_a_frame_that_went_says_nothing_under_the_next_one', async () => {
+  const { ends, redraw } = await downloadingTheReport();
+  redraw(<Toasts />);
+  redraw(drawing());
+
+  await ends.saved(0);
+  await settled();
+
+  expect(theReport()).toBe('Q3 report.pdf');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
 test('shell_132_once_the_windows_frame_has_gone_a_download_that_is_refused_says_nothing', async () => {
   const { ends, redraw } = await downloadingTheReport();
 
@@ -279,6 +291,16 @@ test('shell_134_a_file_that_is_saved_has_a_toast_that_names_it_and_its_folder_wh
   expect(screen.queryByRole('alertdialog', { name: /^Couldn't/ })).toBeNull();
 });
 
+test('shell_134_a_file_that_took_its_place_before_the_stop_has_the_toast_of_a_saved_file_too', async () => {
+  const { ends } = await downloadingTheReport();
+  await userEvent.click(button('Stop downloading Q3 report.pdf'));
+
+  await ends.saved(0);
+
+  expect(within(toastOf('Q3.pdf saved')).getByRole('button', { name: 'Show in folder' })).toBeDefined();
+  expect(theReport()).toBe('Q3 report.pdf');
+});
+
 test('shell_134_where_the_system_doesn_t_show_the_folder_a_toast_says_so', async () => {
   const { shell, ends } = await downloadingTheReport();
   shell.answer('show_in_folder', () => Promise.reject('not_shown'));
@@ -308,6 +330,18 @@ test('shell_134_of_a_file_that_is_gone_the_area_hears_beside_the_toast', async (
 
   expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined();
   expect(gone).toEqual([REPORT.id]);
+});
+
+test('shell_134_of_a_refusal_that_the_copy_documents_for_no_download_the_area_hears_nothing', async () => {
+  const { shell } = drawnFor(PLACE);
+  // TEST-04's exception: the copy lists the code for no operation (ARCH-07).
+  const refused = { ...REFUSED, status: 404, code: 'quotas.plan_not_found' };
+  shell.answer('download', () => Promise.reject(refused));
+
+  await userEvent.click(button('Download Q3 report.pdf'));
+
+  await waitFor(() => expect(toastOf("Couldn't download Q3 report.pdf")).toBeDefined());
+  expect(gone).toEqual([]);
 });
 
 test('shell_134_of_a_file_that_is_gone_the_page_hears_that_is_drawn_then_and_none_that_has_gone', async () => {

@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use test_support::Reply;
 
-use crate::support::telemetry::{sending, sent_after_a_read, spans};
+use crate::support::telemetry::{attributes, sending, sent_after_a_read, spans, text};
 use crate::support::{
     ANSWER_WAIT, BYTES, FILE_WAIT, UPLOAD, answer, chosen_file, file, joined, lines_so_far,
     next_message, next_try, overloaded, percents, refusal, refused, started, started_taking,
@@ -278,6 +278,31 @@ fn shell_116_a_stop_of_a_number_that_is_not_under_way_ends_no_other_upload() {
     started.api.release();
 
     joined("the upload ends", sent).expect("the upload succeeds");
+}
+
+#[test]
+fn shell_052_an_upload_that_ends_since_nothing_of_its_file_went_is_a_timeout() {
+    let started = sending();
+    let number = chosen_file(&started, file(&started, "report.pdf", BYTES));
+    started.api.reply(UPLOAD, Reply::silent());
+    let told = started.messages("transfer");
+    let sent = upload_aside(&started, number);
+    while next_message(&told, "transfer")["percent"] != 100 {}
+
+    // The first look finds that the file went, and the second that nothing did since. The wait to send
+    // the telemetry, which began before, is as long.
+    for _ in 0..2 {
+        wait_for("the shell waits for the file", || {
+            (started.device.waits_of(FILE_WAIT) == 2).then_some(())
+        });
+        started.device.pass_the_last_wait_of(FILE_WAIT);
+    }
+
+    joined("the upload ends", sent).expect_err("no answer came");
+    let spans = spans(&sent_after_a_read(&started)[0]);
+    let span = spans.iter().find(|span| span["name"] == UPLOAD);
+    let attributes = attributes(span.expect("the try is a span"));
+    assert_eq!(attributes["error.type"], text("timeout"));
 }
 
 #[test]

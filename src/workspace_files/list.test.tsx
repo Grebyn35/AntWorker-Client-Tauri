@@ -73,6 +73,8 @@ test('workspace_files_002_the_page_shows_its_title_over_a_row_of_each_file_in_th
     ]),
   );
   expect(columnsOf(table())).toEqual(COLUMNS);
+  const hidden = [...table().querySelectorAll('[role="columnheader"] .sr-only')];
+  expect(hidden.map((words) => words.textContent)).toEqual(['Actions']);
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Files');
   expect(shell.requestsOf(FILES)).toEqual([filesAsked()]);
 });

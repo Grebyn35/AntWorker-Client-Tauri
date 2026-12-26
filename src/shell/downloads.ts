@@ -2,7 +2,8 @@
 // under way, and one whose connection broke until the person resumes it, by the ID that the API gave
 // the file (`App-06-Files-states.dc.html`, SHELL-132, SHELL-134).
 
-import type { DownloadRequest } from '../contract';
+import { type DownloadRequest, operations } from '../contract';
+import { documented } from './answers';
 import {
   type ChosenPlace,
   choosePlace,
@@ -33,10 +34,16 @@ export interface DownloadableFile {
   readonly size: number;
 }
 
-/** Whether `failure` says that the file is gone: a refusal that is not general, and whose code ends so (UI-06). */
-function saysGone(failure: DownloadFailure): boolean {
+/**
+ * Whether `failure`, which the download `request` ended with, says that the file is gone: a refusal that the
+ * copy documents for it (ARCH-07), that is not general, and whose code ends so (UI-06).
+ */
+function saysGone({ operation }: DownloadRequest, failure: DownloadFailure): boolean {
   return (
-    failure.kind === 'refusal' && !failure.code.startsWith('request.') && failure.code.endsWith('not_found')
+    failure.kind === 'refusal' &&
+    !failure.code.startsWith('request.') &&
+    failure.code.endsWith('not_found') &&
+    documented(operations[operation], failure, failure.code)
   );
 }
 
@@ -54,8 +61,8 @@ export class HeldDownloads implements Transfers {
   private held: ReadonlyMap<string, Held> = new Map();
   /** Whether the system's save panel is open. */
   private asking = false;
-  /** Whether the window's frame is drawn, after which a download that ends says nothing. */
-  private drawn = false;
+  /** The window's frame that is drawn, or `null` where none is: a download that ends once its own went says nothing. */
+  private frame: symbol | null = null;
   /** What each page that is drawn does with the ID of a file that the API says is gone. */
   private readonly takers = new Set<(id: string) => void>();
 
@@ -66,12 +73,12 @@ export class HeldDownloads implements Transfers {
   ) {}
 
   readonly comes = (): void => {
-    this.drawn = true;
+    this.frame = Symbol();
   };
 
   readonly goes = (): number[] => {
     const held = [...this.held.values()];
-    this.drawn = false;
+    this.frame = null;
     this.held = new Map();
     return held.map(({ transfer }) => transfer);
   };
@@ -104,7 +111,7 @@ export class HeldDownloads implements Transfers {
     choosePlace(file.name)
       .then(
         (chosen) => {
-          if (chosen !== null && this.drawn) {
+          if (chosen !== null && this.frame !== null) {
             this.run(id, { transfer: this.nextNumber(), percent: 0, broke: false, file, chosen }, false);
           }
         },
@@ -138,6 +145,7 @@ export class HeldDownloads implements Transfers {
    */
   private run(id: string, begun: Held, resumed: boolean): void {
     const { transfer, file, chosen } = begun;
+    const { frame } = this;
     /** What the window holds of this download, or `null` once a stop of it, or the frame's end, took it away. */
     const stays = (): Held | null => {
       const held = this.held.get(id);
@@ -148,6 +156,9 @@ export class HeldDownloads implements Transfers {
       () => {
         if (stays() !== null) {
           this.hold(id, null);
+        }
+        // Also of one that the person stopped once its file took its place, where the stop changes nothing (SHELL-130).
+        if (this.frame === frame) {
           saidSaved(chosen, transfer);
         }
       },
@@ -157,7 +168,7 @@ export class HeldDownloads implements Transfers {
           const broke = failure.kind === 'broke' || (resumed && failure.kind === 'no_answer');
           this.hold(id, broke ? { ...held, broke } : null);
           saidFailed(file.name, failure);
-          if (saysGone(failure)) {
+          if (saysGone(file.request, failure)) {
             for (const taker of this.takers) {
               taker(id);
             }

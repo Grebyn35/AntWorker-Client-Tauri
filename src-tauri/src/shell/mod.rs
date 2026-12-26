@@ -218,8 +218,8 @@ fn leave<R: Runtime>(app: &AppHandle<R>) {
 
 /// Clears up as [`leave`] does before what may end the process, or leave it running where it fails, once
 /// each download whose file came whole is saved (SHELL-125). One whose file comes whole from there on
-/// waits until what this gives is dropped, which the caller does as that has failed. It may block its
-/// thread.
+/// waits until what this gives is dropped, which the caller does once that has ended and the process
+/// still runs. It may block its thread.
 fn leave_once_saved<R: Runtime>(app: &AppHandle<R>) -> Leaving {
     let leaving = app.state::<Saves>().wait_and_hold();
     leave(app);

@@ -40,6 +40,7 @@ import {
 } from '../../tests/window/files';
 import { expectAccessible, expectInOrder, toastOf, tooltip } from '../../tests/window/page';
 import type { Reply, StandInShell } from '../../tests/window/shell';
+import { refusal } from '../../tests/window/sign_in';
 import { reduceMotion } from '../../tests/window/system';
 import { workspaceRead, workspaceUpdated } from '../../tests/window/window_frame_reads';
 import { BY_ID } from '../../tests/window/workspace_again';
@@ -53,7 +54,7 @@ async function deletingTheReport(...replies: Reply[]): Promise<StandInShell> {
   return shell;
 }
 
-test('workspace_files_014_a_row_has_the_menu_of_its_actions_only_where_the_person_may_delete_the_files', async () => {
+test('workspace_files_014_a_private_files_row_has_the_menu_of_its_actions_only_where_the_person_may_delete_the_files', async () => {
   await filesOfTwo();
   const menu = await openMenuOf(REPORT);
   expect(
@@ -213,6 +214,10 @@ test('workspace_files_016_a_file_that_someone_else_deleted_meanwhile_goes_as_one
 test('workspace_files_017_a_refusal_is_said_above_the_buttons_and_the_file_stays', async () => {
   for (const [failure, line] of [
     [INTERNAL_ERROR, "Couldn't delete Q3 report.pdf. Try again, or quote reference 4bf92f."],
+    [
+      refusal(429, 'request.rate_limited'),
+      "Couldn't delete Q3 report.pdf. Try again, or quote reference 4bf92f.",
+    ],
     [{ kind: 'undocumented' }, "Couldn't delete Q3 report.pdf. Try again."],
   ] as const) {
     const shell = await deletingTheReport(failure, DELETED);
@@ -267,7 +272,7 @@ test('workspace_files_017_with_no_answer_the_toast_of_no_connection_shows_and_th
   expectNoWaitLine();
 });
 
-test('workspace_files_014_where_the_permission_to_delete_goes_the_menus_and_the_confirmation_go', async () => {
+test('workspace_files_014_where_the_permission_to_delete_goes_a_private_files_menu_and_the_confirmation_go', async () => {
   const shell = await deletingTheReport(DENIED);
   shell.replies(BY_ID, workspaceRead(ACME_AS_A_MEMBER), workspaceRead(ACME_WITH_FILES));
 

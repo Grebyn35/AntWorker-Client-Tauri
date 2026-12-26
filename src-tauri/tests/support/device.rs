@@ -11,10 +11,11 @@
 //! a save panel in which the person chooses what the test says, a directory of the files that the app
 //! may lose and a folder for downloads of the test's own, the save of a download at its place, which
 //! the test can hold and make fail, and what records each file that the shell had it show in its
-//! folder, which the test can make fail. The test can hold an install too.
+//! folder, which the test can make fail. The test can hold an install, and the opening of the app again, too.
 
 mod clipboard;
 mod files;
+mod hold;
 mod left;
 mod pages;
 mod prints;
@@ -131,8 +132,8 @@ struct State {
     /// The version and the package of each update that the shell gave to install.
     installs: Vec<(String, Vec<u8>)>,
     install_fails: bool,
-    /// Whether each install waits until the test lets it go on.
-    holds_installs: bool,
+    /// The hold of each install and of each opening of the app again.
+    endings: hold::Hold,
     /// How many of the next writes to the standard output fail.
     prints_to_fail: usize,
     /// Whether the next write to the standard output panics.
@@ -363,9 +364,7 @@ impl Device for TestDevice {
             .installs
             .push((update.version.clone(), package.to_vec()));
         drop(state);
-        super::wait_for("the test lets the install go on", || {
-            (!self.state().holds_installs).then_some(())
-        });
+        self.waits_in(|state| &mut state.endings);
         if self.state().install_fails {
             Err(FailureKind::of(&TestFailure))
         } else {
@@ -374,6 +373,7 @@ impl Device for TestDevice {
     }
 
     fn restart(&self, _env: &Env) {
+        self.waits_in(|state| &mut state.endings);
         // The panic comes with no lock of the state held: the shell's hook of a panic waits for its
         // line, whose write to the standard output takes the lock.
         let panics = std::mem::take(&mut self.state().restart_panics);

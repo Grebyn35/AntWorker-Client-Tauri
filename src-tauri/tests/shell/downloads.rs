@@ -2,7 +2,7 @@
 //! is in `broken_downloads.rs`.
 
 use std::path::PathBuf;
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
 use test_support::Reply;
@@ -185,34 +185,66 @@ fn shell_125_a_file_that_failed_to_be_saved_holds_back_no_restart() {
     assert_eq!(started.device.restarts(), 1);
 }
 
-#[test]
-fn shell_125_a_file_that_comes_whole_during_a_restart_is_saved_once_that_failed() {
-    let started = started_with_an_update_ready();
-    started.device.fail_installs();
-    started.device.hold_installs();
+/// Has the window ask for the restart `command` of `started`, of which the test holds each step that may
+/// end the app, and a file come whole during the first of them. Fails unless the file isn't saved until
+/// that step went on, and then is. Gives the thread on which the restart was asked for.
+fn saved_once_a_step_went_on(
+    started: &Started,
+    command: &'static str,
+) -> JoinHandle<Result<Value, Value>> {
+    started.device.hold_endings();
     let window = started.window();
-    let restart =
-        thread::spawn(move || command_in(&window, "plugin:shell|restart_to_update", json!({})));
-    wait_for("the install is held", || {
-        (started.device.installs().len() == 1).then_some(())
-    });
+    let restart = thread::spawn(move || command_in(&window, command, json!({})));
+    started.device.wait_until_endings_are_held(1);
     started.api.reply(DOWNLOAD, whole(FILE));
     let told = started.messages("transfer");
-    let path = place(&started, "report.pdf");
-    let sent = download_aside(&started, chosen_place(&started, path.clone()));
+    let path = place(started, "report.pdf");
+    let sent = download_aside(started, chosen_place(started, path.clone()));
     while next_message(&told, "transfer")["percent"] != 100 {}
 
     // A turn of the event loop in which the file would be saved.
     started.command("version", json!({})).expect("the version");
-    assert_eq!(saved_names(&started), Vec::<String>::new());
-    started.device.let_installs_go();
+    assert_eq!(saved_names(started), Vec::<String>::new());
+    started.device.let_an_ending_go();
 
-    assert_eq!(
-        joined("the restart fails", restart),
-        Err(json!("install_failed"))
-    );
     assert_eq!(joined("the download ends", sent), Ok(Value::Null));
     assert_eq!(bytes_at(&path), FILE);
+    restart
+}
+
+#[test]
+fn shell_125_a_file_that_comes_whole_as_an_update_is_put_in_place_is_saved_once_that_failed() {
+    let started = started_with_an_update_ready();
+    started.device.fail_installs();
+
+    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart_to_update");
+
+    let ended = joined("the restart fails", restart);
+    assert_eq!(ended, Err(json!("install_failed")));
+}
+
+#[test]
+fn shell_125_a_file_that_comes_whole_as_an_update_is_put_in_place_is_saved_before_the_app_is_opened_again()
+ {
+    let started = started_with_an_update_ready();
+
+    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart_to_update");
+
+    assert_eq!(started.device.restarts(), 0);
+    started.device.let_an_ending_go();
+    assert_eq!(joined("the restart ends", restart), Ok(Value::Null));
+    assert_eq!(started.device.restarts(), 1);
+}
+
+#[test]
+fn shell_125_a_file_that_comes_whole_as_the_app_is_opened_again_is_saved_once_that_failed() {
+    let started = started();
+    started.device.panic_next_restart();
+
+    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart");
+
+    let ended = joined("the restart fails", restart);
+    assert_eq!(ended, Err(json!("not_opened_again")));
 }
 
 #[test]

@@ -119,7 +119,7 @@ function workspaceOf(request: AnyRequest): string | null {
  * Whether `failure`, which a request of `operation` was rejected with, is a refusal of `code` whose
  * status the copy documents for that code of the operation.
  */
-function documented(operation: Operation, failure: unknown, code: string): boolean {
+export function documented(operation: Operation, failure: unknown, code: string): boolean {
   if (typeof failure !== 'object' || failure === null) {
     return false;
   }

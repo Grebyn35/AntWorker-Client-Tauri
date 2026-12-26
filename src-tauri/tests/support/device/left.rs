@@ -34,14 +34,20 @@ impl TestDevice {
         self.state().install_fails = true;
     }
 
-    /// Holds each install from here on, until [`Self::let_installs_go`].
-    pub fn hold_installs(&self) {
-        self.state().holds_installs = true;
+    /// Holds each install, and each opening of the app again, from here on, until
+    /// [`Self::let_an_ending_go`].
+    pub fn hold_endings(&self) {
+        self.hold(|state| &mut state.endings);
     }
 
-    /// Lets the installs that are held go on, and holds none from here on.
-    pub fn let_installs_go(&self) {
-        self.state().holds_installs = false;
+    /// Waits until `count` installs and openings of the app again in all have been held.
+    pub fn wait_until_endings_are_held(&self, count: usize) {
+        self.wait_until_held(|state| &mut state.endings, count);
+    }
+
+    /// Lets the install, or the opening of the app again, that has been held the longest go on.
+    pub fn let_an_ending_go(&self) {
+        self.let_one_go(|state| &mut state.endings);
     }
 
     /// The version and the package of each update that the shell gave to install.

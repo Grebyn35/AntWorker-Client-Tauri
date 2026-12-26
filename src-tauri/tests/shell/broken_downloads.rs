@@ -48,6 +48,7 @@ fn shell_127_a_download_whose_connection_broke_goes_on_where_it_stopped() {
         (&line["level"], &line["operation"], &line["trace_id"]),
         (&json!("warn"), &json!(DOWNLOAD), &json!(TRACE_ID))
     );
+    assert_eq!(line["kind"], "Body");
     download(&started, number).expect("the file is saved");
     assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
     assert_eq!(

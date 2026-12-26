@@ -22,7 +22,7 @@ pub struct Saves(Arc<Shared>);
 #[derive(Default)]
 struct Shared {
     hand: Mutex<InHand>,
-    /// Told as a file is saved no more, and as what might have ended the app has failed.
+    /// Told as a file is saved no more, and as what might have ended the app has ended without that.
     changed: Condvar,
 }
 
@@ -99,8 +99,8 @@ impl Saves {
     }
 
     /// Waits until each file that came whole is saved, or failed to be, and has each that comes whole from
-    /// here on wait until what this gives is dropped, as where what might have ended the app has failed. It
-    /// blocks its thread.
+    /// here on wait until what this gives is dropped, as where what might have ended the app has ended
+    /// without that. It blocks its thread.
     pub fn wait_and_hold(&self) -> Leaving {
         let mut hand = self.0.hand.lock().held();
         while hand.copies.values().any(|copy| copy.is_whole) {

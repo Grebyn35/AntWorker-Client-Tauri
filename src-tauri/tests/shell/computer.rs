@@ -1,6 +1,7 @@
 //! What the shell reads of the system that the app runs on: the computer's name, the setting of how
-//! dates and numbers are written, and random numbers. Each test asks the system itself, through the
-//! `Device` that the app has, and the shell's stand-in takes no part.
+//! dates and numbers are written, and random numbers, with what the system answers to the showing of a
+//! file that is gone. Each test asks the system itself, through the `Device` that the app has, and
+//! changes nothing of it, and the shell's stand-in takes no part.
 
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -281,4 +282,14 @@ fn shell_047_the_bytes_of_an_id_are_others_at_another_read() {
     }
 
     assert_ne!(ids[0], ids[1]);
+}
+
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn shell_131_the_system_shows_no_folder_of_a_file_that_is_gone_and_that_is_a_failure() {
+    let folder = tempfile::tempdir().expect("the system gives a temporary directory");
+
+    let shown = SystemDevice::default().show_in_folder(&folder.path().join("gone.pdf"));
+
+    assert!(shown.is_err(), "it was shown");
 }

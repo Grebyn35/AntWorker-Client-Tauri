@@ -1,16 +1,13 @@
 import { screen, waitFor } from '@testing-library/dom';
-import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { SIGN_OUT } from '../../tests/window/answers';
 import { isHeld, settled } from '../../tests/window/draw';
 import { AVATAR_PATH, pictureBytes, pictureShownIn } from '../../tests/window/pictures';
 import type { StandInShell } from '../../tests/window/shell';
-import { signOutAnswered } from '../../tests/window/sign_in';
-import { expectSignInWithNoLine } from '../../tests/window/sign_out';
+import { signOutOfTheWindow } from '../../tests/window/sign_out';
 import { owingTheProof, read, signedIn } from '../../tests/window/start';
 import { shellOfTheWindow, startTheWindow } from '../../tests/window/window';
-import { accountControlShown, menuSignOut } from '../../tests/window/window_frame';
+import { accountControlShown } from '../../tests/window/window_frame';
 import { accountReadWith } from '../../tests/window/window_frame_reads';
 
 /**
@@ -29,12 +26,9 @@ async function pictureOfTheFrame(shell: StandInShell): Promise<string> {
 test('shell_091_the_window_drops_the_pictures_of_the_window_s_frame_once_a_sign_out_takes_it_away', async () => {
   const shell = shellOfTheWindow(read(), signedIn);
   const address = await pictureOfTheFrame(shell);
-  shell.replies(SIGN_OUT, signOutAnswered);
 
-  await userEvent.click(await menuSignOut());
+  await signOutOfTheWindow(shell);
 
-  await expectSignInWithNoLine();
-  await settled();
   expect(isHeld(address)).toBe(false);
 });
 

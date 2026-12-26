@@ -179,8 +179,8 @@ pub trait Device: Send + Sync + 'static {
 
     /// Opens the system's save panel over the window `over`, with the file's name `name` filled in and
     /// the folder `folder` open, where one is given, and completes with the path that the person
-    /// chose, once they said that a file which stands there may go, or with `None` where they chose
-    /// none. It is called on the thread that runs the window, from which the system opens it.
+    /// chose, or with `None` where they chose none. It is called on the thread that runs the window, from
+    /// which the system opens it.
     fn choose_place(&self, over: &dyn Over, name: &str, folder: Option<&Path>) -> Choice;
 
     /// Copies the bytes of `from`, a file that came whole, from where it stands, into `to`, a new file
