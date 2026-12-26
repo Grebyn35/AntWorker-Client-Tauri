@@ -2,17 +2,17 @@
 //! the key that its next upload takes (SHELL-115).
 
 use std::fs::File;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use serde_json::json;
+use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
     BYTES, FILE_WAIT, HELD_BACK, REFRESH, Started, UPLOAD, answer, chosen_file, expired, file,
     joined, keys, lines_so_far, next_try, overloaded, percents, refusal, refused, renewed,
     signed_in, started, started_taking, started_with_no_api, unreadable, upload, upload_aside,
-    uploaded, wait_for, write_at,
+    upload_request, upload_with_aside, uploaded, wait_for, write_at,
 };
 
 /// The body of each request that the API got, in their order.
@@ -210,24 +210,28 @@ fn changed_at(started: &Started, name: &str, bytes: &[u8], after: u64) -> PathBu
     path
 }
 
+/// Sends the file at `path` with `request`, whose tries the API answers with a refusal for its time, and
+/// gives the key of each try.
+fn keys_sent(started: &Started, request: &Value, path: PathBuf) -> Vec<Option<String>> {
+    let number = chosen_file(started, path);
+    let before = started.api.requests().len();
+    let sent = upload_with_aside(started, request, number);
+    next_try(started);
+    next_try(started);
+    joined("the upload ends", sent).expect_err("the upload is refused");
+    keys(started).split_off(before)
+}
+
 #[test]
 fn shell_115_the_key_of_an_upload_that_got_no_answer_is_the_same_files_and_no_other_files() {
     let started = started();
     started.api.reply(UPLOAD, refused(503, "request.timed_out"));
-    let sends = |path: &Path| {
-        let number = chosen_file(&started, path.to_owned());
-        let before = started.api.requests().len();
-        let sent = upload_aside(&started, number);
-        next_try(&started);
-        next_try(&started);
-        joined("the upload ends", sent).expect_err("the upload is refused");
-        keys(&started).split_off(before)
-    };
+    let sends = |path: PathBuf| keys_sent(&started, &upload_request(), path);
     let one = || changed_at(&started, "report.pdf", BYTES, 1_000);
 
-    let first = sends(&one());
+    let first = sends(one());
     assert!(first.windows(2).all(|two| two[0] == two[1]));
-    assert_eq!(sends(&one()), first);
+    assert_eq!(sends(one()), first);
     // Each differs from the file of the kept key in one of the three alone.
     let others: [(&str, &[u8], u64); 3] = [
         ("other.pdf", BYTES, 1_000),
@@ -235,8 +239,8 @@ fn shell_115_the_key_of_an_upload_that_got_no_answer_is_the_same_files_and_no_ot
         ("report.pdf", BYTES, 2_000),
     ];
     for (name, bytes, after) in others {
-        let kept = sends(&one());
-        let other = sends(&changed_at(&started, name, bytes, after));
+        let kept = sends(one());
+        let other = sends(changed_at(&started, name, bytes, after));
         assert_ne!(
             other[0],
             kept[0],
@@ -244,4 +248,18 @@ fn shell_115_the_key_of_an_upload_that_got_no_answer_is_the_same_files_and_no_ot
             bytes.len()
         );
     }
+}
+
+#[test]
+fn shell_115_the_same_file_goes_with_another_request_under_a_key_of_its_own() {
+    let started = started();
+    started.api.reply(UPLOAD, refused(503, "request.timed_out"));
+    let one = || changed_at(&started, "report.pdf", BYTES, 1_000);
+    let public = keys_sent(&started, &upload_request(), one());
+
+    let mut request = upload_request();
+    request["query"]["visibility"] = json!("private");
+    let private = keys_sent(&started, &request, one());
+
+    assert_ne!(private[0], public[0]);
 }

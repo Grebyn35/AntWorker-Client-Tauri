@@ -199,7 +199,7 @@ The foundation is what more than one area stands on (ADR-0023). The table holds 
 | The answers to the general refusals | The areas that UI-06 names, which the composition file of each half joins to the code that sends requests (ARCH-12) | The area that UI-06 names for each |
 | The components, the kit's tokens and the motion classes | `src/components/` (UI-01, UI-02, UI-09) | `components` |
 | What the tests of more than one area share, such as the stand-ins | The directories of support that [Tests](#tests) names | None: TEST-03 and TEST-07 hold it |
-| Dates and times, how far off a time is, and how large a file is | `src/components/`, the one function of UI-12 for each, and the device's region in `src-tauri/src/shell/`, which reads it of the system, and which reaches the function through the window's composition file before the file draws the window (ARCH-12) | `components`, and `shell` for the region |
+| Dates and times, how far off a time is, how large a file is, and how much of it went | `src/components/`, the one function of UI-12 for each, and the device's region in `src-tauri/src/shell/`, which reads it of the system, and which reaches the function through the window's composition file before the file draws the window (ARCH-12) | `components`, and `shell` for the region |
 | The words of the window | `src/components/`, the one function of UI-03, and each area's words in its directory. `WindowLocale`, in `src/components/`, in which the window's composition file draws everything, gives React Aria's parts the locale of the one function of UI-12, for the words that React Aria writes itself (ADR-0029) | `components` for the function and `WindowLocale`, and each area for its words |
 
 ## Tests
@@ -295,6 +295,7 @@ The documents assume that a developer knows these acronyms, and don't spell them
 | Token of the kit | A named value of the design, such as a color or a radius, which the components and the screens use by its name |
 | Trace ID | The ID of a trace: the one that the API gives each request, which a problem, a frame and an answer's `Server-Timing` carry, and the one that the shell gives the span of a try of a request (SHELL-047), which the API's trace of the try takes where the try carries the span's `traceparent` (SHELL-056) |
 | Trace reference | A refusal's trace ID as a screen shows it, shortened, for a person to quote |
+| Transfer | Of a file, its upload or its download, as both halves of the app and the message `transfer` name the two (ADR-0070). Of a workspace, its handing over to another owner |
 | Webview | The part of a system that draws web content inside an app's window, in which the window's code runs |
 | Window | The half of the app that draws the screens, written in TypeScript, and the one window of the system that shows it |
 | Window's frame | What the window shows around every screen: the sidebar, and what opens from it |

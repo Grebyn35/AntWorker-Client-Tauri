@@ -156,3 +156,8 @@ pub fn unanswered(started: &Started, place: u64) {
     started.device.pass_the_wait_of(ANSWER_WAIT);
     assert_eq!(joined("the download ends", asked), failure("no_answer"));
 }
+
+/// Has the shell show the file that the transfer `transfer` saved in its folder.
+pub fn shown(started: &Started, transfer: u32) -> Result<Value, Value> {
+    started.command("show_in_folder", json!({ "transfer": transfer }))
+}

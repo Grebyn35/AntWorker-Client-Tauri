@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/dom';
 import userEvent from '@testing-library/user-event';
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { focusByKeyboard } from '../../tests/window/controls';
 import { comes, downloadsOf, type Ends, holdsDownloads, PLACE } from '../../tests/window/downloads';
 import { type Drawn, draw, settled, undrawAndRemoveStandInShell } from '../../tests/window/draw';
-import { toastOf, tooltip } from '../../tests/window/page';
+import { deferred, toastOf, tooltip } from '../../tests/window/page';
 import { REFUSED, type StandInShell, shellTakingLines } from '../../tests/window/shell';
+import { giveSystemTheme, reduceMotion } from '../../tests/window/system';
 import { Icons } from '../components';
 import type { DownloadRequest } from '../contract';
 import { DownloadButton, FileName, HeldTransfers, Toasts, useDownloads, useLostFocus } from './index';
@@ -164,6 +166,22 @@ test('shell_132_once_the_windows_frame_goes_each_download_is_stopped_one_that_br
   const numbers = downloadsOf(shell).map(({ transfer }) => ({ transfer }));
   expect(shell.inputsOf('stop_transfer')).toEqual(numbers);
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('shell_132_a_folder_that_isn_t_shown_once_the_windows_frame_has_gone_says_nothing', async () => {
+  giveSystemTheme(window, false);
+  reduceMotion();
+  const { shell, ends, redraw } = await downloadingTheReport();
+  const shows = deferred<null>();
+  shell.answer('show_in_folder', () => shows.promise);
+  await ends.saved(0);
+  await userEvent.click(button('Show in folder'));
+  redraw(<Toasts />);
+
+  await act(async () => shows.reject('not_shown'));
+  await settled();
+
+  expect(screen.queryByRole('alertdialog', { name: /^Couldn't/ })).toBeNull();
 });
 
 test('shell_132_a_download_of_a_frame_that_went_says_nothing_under_the_next_one', async () => {

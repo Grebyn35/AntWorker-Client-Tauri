@@ -5,8 +5,8 @@ use test_support::{Reply, TRACE_ID};
 
 use crate::support::{
     ANSWER_WAIT, DOWNLOAD, ETAG, FILE, FILE_WAIT, Started, bytes_at, chosen_place, download,
-    download_as, download_aside, failure, joined, next_message, overloaded, place, refused, rest,
-    saved_names, started, started_with_a_place, stop, unanswered, whole,
+    download_as, download_aside, failure, joined, next_message, place, refused, rest, saved_names,
+    started, started_with_a_place, stop, unanswered, whole,
 };
 
 /// The value of the header `name` of each request that the API got, in their order.
@@ -221,10 +221,7 @@ fn shell_127_an_answer_of_another_part_than_the_rest_is_one_that_the_copy_doesnt
 
 #[test]
 fn shell_127_what_came_stays_where_the_next_ask_gets_no_answer_and_goes_where_it_is_refused() {
-    let (started, number) = started_with_a_place(vec![
-        whole(FILE).closed_in_body(),
-        overloaded().header("Retry-After", "60"),
-    ]);
+    let (started, number) = started_with_a_place(vec![whole(FILE).closed_in_body()]);
     download(&started, number).expect_err("the connection breaks");
     started.api.reply(DOWNLOAD, Reply::silent());
     unanswered(&started, number);

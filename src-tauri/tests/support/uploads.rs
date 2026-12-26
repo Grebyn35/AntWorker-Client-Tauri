@@ -101,22 +101,31 @@ pub fn upload_request() -> Value {
     })
 }
 
-/// The input of the command `upload` of the file numbered `file`, as the transfer 7.
-fn input(file: u64) -> Value {
-    json!({ "request": upload_request(), "file": file, "transfer": 7 })
+/// The input of the command `upload` of the file numbered `file` with `request`, as the transfer 7.
+fn input(request: &Value, file: u64) -> Value {
+    json!({ "request": request, "file": file, "transfer": 7 })
 }
 
 /// Sends the shell the upload of the file numbered `file`, as the transfer 7, and gives its answer,
 /// or its failure.
 pub fn upload(started: &Started, file: u64) -> Result<Value, Value> {
-    started.command("upload", input(file))
+    started.command("upload", input(&upload_request(), file))
 }
 
 /// Sends the shell the upload of the file numbered `file`, as [`upload`] does, on a thread of its
 /// own, which ends with the answer, or the failure.
 pub fn upload_aside(started: &Started, file: u64) -> JoinHandle<Result<Value, Value>> {
-    let window = started.window();
-    thread::spawn(move || command_in(&window, "plugin:shell|upload", input(file)))
+    upload_with_aside(started, &upload_request(), file)
+}
+
+/// Sends the shell the upload of the file numbered `file` with `request`, as [`upload_aside`] does.
+pub fn upload_with_aside(
+    started: &Started,
+    request: &Value,
+    file: u64,
+) -> JoinHandle<Result<Value, Value>> {
+    let (window, input) = (started.window(), input(request, file));
+    thread::spawn(move || command_in(&window, "plugin:shell|upload", input))
 }
 
 /// Has the shell stop the transfer `transfer`, an upload or a download, as the window asks it.

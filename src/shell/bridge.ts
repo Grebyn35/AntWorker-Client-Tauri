@@ -419,15 +419,15 @@ export function onUpdateReady(handler: (update: ReadyUpdate) => void): Promise<(
   return stoppable(listen<ReadyUpdate>('update_ready', (message) => handler(message.payload)));
 }
 
-/** How far a transfer is: its number, and how many percent of its bytes went, whole and rounded down. */
+/** How far a transfer is: its number, and how many percent of its bytes went, or came, whole and rounded down. */
 export interface TransferProgress {
   readonly transfer: number;
   readonly percent: number;
 }
 
 /**
- * Calls `handler` each time the shell says how far a transfer is (SHELL-113), until the function that
- * the promise gives is called. Resolves once the window listens.
+ * Calls `handler` each time the shell says how far a transfer is (SHELL-113, SHELL-126), until the function
+ * that the promise gives is called. Resolves once the window listens.
  */
 export function onTransfer(handler: (progress: TransferProgress) => void): Promise<() => Promise<void>> {
   return stoppable(listen<TransferProgress>('transfer', (message) => handler(message.payload)));

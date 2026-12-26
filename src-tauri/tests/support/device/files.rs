@@ -8,6 +8,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use client::{Choice, FailureKind, Kinds};
+use tempfile::NamedTempFile;
 
 use super::hold::Hold;
 use super::{TestDevice, TestFailure};
@@ -27,11 +28,13 @@ pub(super) struct Files {
     shown: Vec<PathBuf>,
     /// Whether the system shows no file in its folder.
     shows_fail: bool,
-    /// Whether each save of a download fails once its first byte is at the place, as on a device that is
+    /// Whether each save of a download fails once its first byte is beside the place, as on a device that is
     /// full.
     saves_fail: bool,
-    /// The hold of each save of a download, once its first byte is at the place.
+    /// The hold of each save of a download, once its first byte is beside the place.
     saves: Hold,
+    /// The hold of each file as it takes its place.
+    places: Hold,
 }
 
 /// What a save panel showed: the name that was filled in, and the folder that was open.
@@ -92,7 +95,7 @@ impl TestDevice {
         std::io::copy(from, to).map(drop).map_err(kind)
     }
 
-    /// Holds each save of a download from here on, once its first byte is at the place, until
+    /// Holds each save of a download from here on, once its first byte is beside the place, until
     /// [`Self::let_a_save_go`].
     pub fn hold_saves(&self) {
         self.hold(|state| &mut state.files.saves);
@@ -108,7 +111,29 @@ impl TestDevice {
         self.let_one_go(|state| &mut state.files.saves);
     }
 
-    /// Has each save of a download fail from here on, once its first byte is at the place, as on a device
+    /// Has `whole` take the name of the place at `path`, once the test lets it ([`Self::hold_places`]).
+    pub(super) fn place_taken(&self, whole: NamedTempFile, path: &Path) -> Result<(), FailureKind> {
+        self.waits_in(|state| &mut state.files.places);
+        let taken = whole.persist(path).map(drop);
+        taken.map_err(|failure| FailureKind::of(&failure.error.kind()))
+    }
+
+    /// Holds each file as it takes its place from here on, until [`Self::let_a_place_go`].
+    pub fn hold_places(&self) {
+        self.hold(|state| &mut state.files.places);
+    }
+
+    /// Waits until `count` files in all have been held as they take their places.
+    pub fn wait_until_places_are_held(&self, count: usize) {
+        self.wait_until_held(|state| &mut state.files.places, count);
+    }
+
+    /// Lets the file that has been held the longest take its place.
+    pub fn let_a_place_go(&self) {
+        self.let_one_go(|state| &mut state.files.places);
+    }
+
+    /// Has each save of a download fail from here on, once its first byte is beside the place, as on a device
     /// that is full.
     pub fn fail_saves(&self) {
         self.state().files.saves_fail = true;

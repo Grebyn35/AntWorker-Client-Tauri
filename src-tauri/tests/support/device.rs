@@ -10,7 +10,7 @@
 //! that records each address that the shell gave it, which the test can make fail, a file picker and
 //! a save panel in which the person chooses what the test says, a directory of the files that the app
 //! may lose and a folder for downloads of the test's own, the save of a download at its place, which
-//! the test can hold and make fail, and what records each file that the shell had it show in its
+//! the test can hold, before the file takes the place and as it does, and make fail, and what records each file that the shell had it show in its
 //! folder, which the test can make fail. The test can hold an install, and the opening of the app again, too.
 
 mod clipboard;
@@ -19,6 +19,7 @@ mod hold;
 mod left;
 mod pages;
 mod prints;
+mod reads;
 mod secrets;
 mod waits;
 
@@ -36,6 +37,7 @@ use client::{Choice, Cleared, Device, FailureKind, Kinds, Over};
 use serde_json::Value;
 use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
+use tempfile::NamedTempFile;
 use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
@@ -240,17 +242,6 @@ impl TestDevice {
         serde_json::from_slice(&bytes).expect("the store is JSON")
     }
 
-    /// Makes the name that the system gives the computer `name`, or none, which it is
-    /// [`DEVICE_NAME`] until a test sets it.
-    pub fn set_device_name(&self, name: Option<&str>) {
-        self.state().device_name = name.map(str::to_owned);
-    }
-
-    /// Makes each read of the device's name fail from here on.
-    pub fn fail_device_name(&self) {
-        self.state().device_name_fails = true;
-    }
-
     /// What the device holds, whole also after a thread panicked while it held the lock. Each
     /// change under the lock is one step of one field. A push, an insert and a count's step can
     /// panic, and change nothing where they do; an assignment, a `take`, a `retain` and a removal
@@ -267,29 +258,6 @@ impl TestDevice {
     )]
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Makes the number that the generator of random numbers gives `number`, or none, where it
-    /// fails. It is 0 until a test sets it.
-    pub fn set_random(&self, number: Option<u32>) {
-        self.state().random = number;
-    }
-
-    /// Makes the generator of random numbers give no bytes from here on, where `fails`, and the
-    /// system's otherwise, as it does until a test sets it.
-    pub fn fail_random_bytes(&self, fails: bool) {
-        self.state().random_bytes_fail = fails;
-    }
-
-    /// Makes the setting of how dates and numbers are written `setting`, or none, which it is
-    /// until a test sets it.
-    pub fn set_region_setting(&self, setting: Option<&str>) {
-        self.state().region_setting = setting.map(str::to_owned);
-    }
-
-    /// Makes each read of the setting of how dates and numbers are written fail from here on.
-    pub fn fail_region_setting(&self) {
-        self.state().region_setting_fails = true;
     }
 }
 
@@ -491,6 +459,10 @@ impl Device for TestDevice {
 
     fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind> {
         self.bytes_copied(from, to)
+    }
+
+    fn take_place(&self, whole: NamedTempFile, path: &Path) -> Result<(), FailureKind> {
+        self.place_taken(whole, path)
     }
 
     fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {

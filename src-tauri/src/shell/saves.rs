@@ -34,8 +34,9 @@ struct InHand {
     /// How far the copy to its place is of each download, by the number of its transfer, from when its
     /// file came whole or from the window's stop of the transfer.
     copies: BTreeMap<u32, Copying>,
-    /// Whether what may end the app is under way, which each copy that hasn't begun waits for.
-    is_leaving: bool,
+    /// How many of what may end the app are under way, such as an update's install and a restart that a
+    /// screen which threw asks for meanwhile, all of which each copy that hasn't begun waits for.
+    leaving: usize,
 }
 
 /// The copy of a download to its place.
@@ -78,6 +79,8 @@ impl Saves {
     /// transfer: not where its file takes its place, or has.
     pub fn stop(&self, transfer: u32) -> bool {
         let mut hand = self.0.hand.lock().held();
+        // A file is saved a moment before its command ends, in which a stop would end that as stopped. No
+        // test can hold the shell there.
         let is_saved = hand.saved.contains_key(&transfer);
         let stage = &mut hand.copies.entry(transfer).or_default().stage;
         if is_saved || matches!(stage, Stage::TakesPlace) {
@@ -106,7 +109,7 @@ impl Saves {
         while hand.copies.values().any(|copy| copy.is_whole) {
             hand = self.0.changed.wait(hand).held();
         }
-        hand.is_leaving = true;
+        hand.leaving += 1;
         Leaving(self.clone())
     }
 
@@ -136,7 +139,7 @@ pub struct Leaving(Saves);
 
 impl Drop for Leaving {
     fn drop(&mut self) {
-        self.0.0.hand.lock().held().is_leaving = false;
+        self.0.0.hand.lock().held().leaving -= 1;
         self.0.0.changed.notify_all();
     }
 }
@@ -163,7 +166,7 @@ impl Saving {
     ) -> Result<bool, FailureKind> {
         let Saves(shared) = &self.saves;
         let mut hand = shared.hand.lock().held();
-        while hand.is_leaving {
+        while hand.leaving > 0 {
             hand = shared.changed.wait(hand).held();
         }
         drop(hand);
@@ -175,8 +178,7 @@ impl Saving {
             // Dropped, the file beside the place goes.
             return Ok(false);
         }
-        let taken = whole.persist(path);
-        taken.map_err(|failure| FailureKind::of(&failure.error.kind()))?;
+        device.take_place(whole, path)?;
         let mut hand = shared.hand.lock().held();
         hand.saved.insert(self.transfer, path.to_owned());
         Ok(true)

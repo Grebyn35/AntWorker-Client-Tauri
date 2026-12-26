@@ -2,23 +2,16 @@
 //! is in `broken_downloads.rs`.
 
 use std::path::PathBuf;
-use std::thread::{self, JoinHandle};
 
 use serde_json::{Value, json};
 use test_support::Reply;
 
 use crate::support::{
-    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, Started, WORKSPACE, authorization, bytes_at,
-    chosen_place, command_in, download, download_as_aside, download_aside, download_of, failure,
-    joined, lines_so_far, next_message, percents, place, refusal, refused, rest, saved_names,
-    signed_in, started, started_with_a_place, started_with_an_update_ready, stop, unanswered,
-    wait_for, whole, write_at,
+    DOWNLOAD, FILE, FILE_ID, FILE_WAIT, Panel, WORKSPACE, authorization, bytes_at, chosen_place,
+    download, download_aside, download_of, failure, joined, lines_so_far, next_message, percents,
+    place, refusal, refused, rest, saved_names, shown, signed_in, started, started_with_a_place,
+    stop, unanswered, wait_for, whole, write_at,
 };
-
-/// Has the shell show the file that the transfer `transfer` saved in its folder.
-fn shown(started: &Started, transfer: u32) -> Result<Value, Value> {
-    started.command("show_in_folder", json!({ "transfer": transfer }))
-}
 
 #[test]
 fn shell_124_the_panel_opens_with_the_files_name_in_the_folder_for_downloads_and_then_in_the_one_chosen_last()
@@ -111,140 +104,6 @@ fn shell_125_a_download_carries_the_sessions_access_token() {
     download(&started, number).expect("the file is saved");
 
     assert_eq!(authorization(&started), Some("Bearer A1".to_owned()));
-}
-
-/// Has the window ask for the restart `command` of `started` while two files that came whole are copied
-/// to their places, the first of which is there first, and fails unless `untouched` holds until both
-/// are. Gives how the restart ended.
-fn restarted_during_two_copies(
-    started: &Started,
-    command: &'static str,
-    untouched: impl Fn() -> bool,
-) -> Result<Value, Value> {
-    started.api.reply(DOWNLOAD, whole(FILE));
-    started.device.hold_saves();
-    // The shell holds the number of a transfer that was stopped before, whose file never came.
-    stop(started, 1);
-    let paths = ["first.pdf", "second.pdf"].map(|name| place(started, name));
-    let sent = [(0, 7), (1, 8)].map(|(at, transfer)| {
-        let number = chosen_place(started, paths[at].clone());
-        let sent = download_as_aside(started, number, transfer);
-        started.device.wait_until_saves_are_held(at + 1);
-        sent
-    });
-    let window = started.window();
-    let restart = thread::spawn(move || command_in(&window, command, json!({})));
-    started.wait_for_line(match command {
-        "plugin:shell|restart" => "app.restarting",
-        _ => "update.installing",
-    });
-
-    for (sent, path) in sent.into_iter().zip(paths) {
-        assert!(untouched());
-        started.device.let_a_save_go();
-        assert_eq!(joined("the download ends", sent), Ok(Value::Null));
-        assert_eq!(bytes_at(&path), FILE);
-    }
-    joined("the restart ends", restart)
-}
-
-#[test]
-fn shell_125_a_restart_to_an_update_waits_until_each_file_that_came_whole_is_at_its_place() {
-    let started = started_with_an_update_ready();
-    started.device.fail_installs();
-
-    let ended = restarted_during_two_copies(&started, "plugin:shell|restart_to_update", || {
-        started.device.installs().is_empty()
-    });
-
-    assert_eq!(ended, Err(json!("install_failed")));
-}
-
-#[test]
-fn shell_125_a_restart_of_the_app_waits_until_each_file_that_came_whole_is_at_its_place() {
-    let started = started();
-
-    let ended = restarted_during_two_copies(&started, "plugin:shell|restart", || {
-        started.device.restarts() == 0
-    });
-
-    assert_eq!(ended, Ok(Value::Null));
-    assert_eq!(started.device.restarts(), 1);
-}
-
-#[test]
-fn shell_125_a_file_that_failed_to_be_saved_holds_back_no_restart() {
-    let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    started.device.fail_saves();
-    assert_eq!(download(&started, number), failure("unwritable"));
-
-    let window = started.window();
-    let restart = thread::spawn(move || command_in(&window, "plugin:shell|restart", json!({})));
-
-    assert_eq!(joined("the restart ends", restart), Ok(Value::Null));
-    assert_eq!(started.device.restarts(), 1);
-}
-
-/// Has the window ask for the restart `command` of `started`, of which the test holds each step that may
-/// end the app, and a file come whole during the first of them. Fails unless the file isn't saved until
-/// that step went on, and then is. Gives the thread on which the restart was asked for.
-fn saved_once_a_step_went_on(
-    started: &Started,
-    command: &'static str,
-) -> JoinHandle<Result<Value, Value>> {
-    started.device.hold_endings();
-    let window = started.window();
-    let restart = thread::spawn(move || command_in(&window, command, json!({})));
-    started.device.wait_until_endings_are_held(1);
-    started.api.reply(DOWNLOAD, whole(FILE));
-    let told = started.messages("transfer");
-    let path = place(started, "report.pdf");
-    let sent = download_aside(started, chosen_place(started, path.clone()));
-    while next_message(&told, "transfer")["percent"] != 100 {}
-
-    // A turn of the event loop in which the file would be saved.
-    started.command("version", json!({})).expect("the version");
-    assert_eq!(saved_names(started), Vec::<String>::new());
-    started.device.let_an_ending_go();
-
-    assert_eq!(joined("the download ends", sent), Ok(Value::Null));
-    assert_eq!(bytes_at(&path), FILE);
-    restart
-}
-
-#[test]
-fn shell_125_a_file_that_comes_whole_as_an_update_is_put_in_place_is_saved_once_that_failed() {
-    let started = started_with_an_update_ready();
-    started.device.fail_installs();
-
-    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart_to_update");
-
-    let ended = joined("the restart fails", restart);
-    assert_eq!(ended, Err(json!("install_failed")));
-}
-
-#[test]
-fn shell_125_a_file_that_comes_whole_as_an_update_is_put_in_place_is_saved_before_the_app_is_opened_again()
- {
-    let started = started_with_an_update_ready();
-
-    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart_to_update");
-
-    assert_eq!(started.device.restarts(), 0);
-    started.device.let_an_ending_go();
-    assert_eq!(joined("the restart ends", restart), Ok(Value::Null));
-    assert_eq!(started.device.restarts(), 1);
-}
-
-#[test]
-fn shell_125_a_file_that_comes_whole_as_the_app_is_opened_again_is_saved_once_that_failed() {
-    let started = started();
-    started.device.panic_next_restart();
-
-    let restart = saved_once_a_step_went_on(&started, "plugin:shell|restart");
-
-    let ended = joined("the restart fails", restart);
-    assert_eq!(ended, Err(json!("not_opened_again")));
 }
 
 #[test]
@@ -435,37 +294,6 @@ fn shell_130_a_download_that_the_window_stops_ends_as_stopped_and_leaves_nothing
     assert_eq!(download(&started, number), failure("unwritable"));
     // The try that the stop ended is no line, and no other line says what came of it.
     assert!(lines_so_far(&started, "request.unanswered").is_empty());
-}
-
-#[test]
-fn shell_130_a_stop_while_the_file_is_copied_to_its_place_leaves_what_stands_there() {
-    let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    let path = place(&started, "report.pdf");
-    write_at(&path, b"what stood there before");
-    started.device.hold_saves();
-    let sent = download_aside(&started, number);
-    started.device.wait_until_saves_are_held(1);
-
-    stop(&started, 7);
-    assert_eq!(joined("the download ends", sent), failure("stopped"));
-    started.device.let_a_save_go();
-
-    wait_for("the copy has gone", || {
-        (saved_names(&started) == ["report.pdf"]).then_some(())
-    });
-    assert_eq!(bytes_at(&path), b"what stood there before");
-    assert_eq!(shown(&started, 7), Err(json!("not_shown")));
-}
-
-#[test]
-fn shell_130_a_stop_of_a_download_whose_file_took_its_place_changes_nothing() {
-    let (started, number) = started_with_a_place(vec![whole(FILE)]);
-    download(&started, number).expect("the file is saved");
-
-    stop(&started, 7);
-
-    assert_eq!(bytes_at(&place(&started, "report.pdf")), FILE);
-    assert_eq!(shown(&started, 7), Ok(Value::Null));
 }
 
 #[test]

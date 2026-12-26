@@ -33,7 +33,7 @@ import {
   sends,
 } from '../../tests/window/files';
 import { FAILURES } from '../../tests/window/list';
-import type { StandInShell } from '../../tests/window/shell';
+import type { Reply, StandInShell } from '../../tests/window/shell';
 import { opened } from '../../tests/window/start';
 import { reduceMotion } from '../../tests/window/system';
 import { ACME, SIDE_PROJECT } from '../../tests/window/workspaces';
@@ -113,16 +113,34 @@ test('workspace_files_008_where_the_read_of_the_file_fails_the_list_stays_as_it_
   }
 });
 
-test('workspace_files_008_where_the_api_says_that_the_file_is_gone_a_row_that_a_page_brought_meanwhile_goes', async () => {
+/** The list of the report and the plan, whose row a page brought while the read of the plan is under way, and whose rows go at once. */
+async function planBroughtDuringItsRead(): Promise<StandInShell> {
   const shell = await filesOf([REPORT], filesRead(PLAN, REPORT));
   reduceMotion();
   shell.replies(FILE, { kind: 'waits' });
   await sends(shell, fileFrame('file.uploaded', PLAN), opened(true));
   expect(await filesShown(2)).toEqual(['plan.pdf', 'Q3 report.pdf']);
+  return shell;
+}
+
+test('workspace_files_008_where_the_api_says_that_the_file_is_gone_a_row_that_a_page_brought_meanwhile_goes', async () => {
+  const shell = await planBroughtDuringItsRead();
 
   await act(async () => shell.answerWaiting(FILE, NO_SUCH_FILE));
 
   expect(filesNow()).toEqual(['Q3 report.pdf']);
+});
+
+test('workspace_files_008_after_another_failure_of_the_read_a_row_that_a_page_brought_meanwhile_stays', async () => {
+  for (const failure of FAILURES) {
+    const shell = await planBroughtDuringItsRead();
+
+    await act(async () => shell.answerWaiting(FILE, failure));
+    await settled();
+
+    expect(filesNow()).toEqual(['plan.pdf', 'Q3 report.pdf']);
+    undrawAndRemoveStandInShell();
+  }
 });
 
 test('workspace_files_008_a_file_that_a_row_shows_or_whose_read_is_under_way_is_not_read_again', async () => {
@@ -208,12 +226,31 @@ test('workspace_files_010_while_the_search_field_holds_words_an_uploaded_file_ha
   expect(shell.requestsOf(FILE)).toEqual([]);
 });
 
-test('workspace_files_010_a_file_whose_read_ends_once_a_search_holds_enters_no_row_and_one_that_was_deleted_goes_with_no_read', async () => {
-  const shell = await filesOfTwo(filesRead(REPORT, LOGO));
+/**
+ * The report and the logo, which a search for `o` found, while the read of the plan, which was uploaded before
+ * it, is under way, and whose later reads of the list the stand-in answers with `later`, in turn.
+ */
+async function searchedDuringTheRead(...later: Reply[]): Promise<StandInShell> {
+  const shell = await filesOfTwo(filesRead(REPORT, LOGO), ...later);
   shell.replies(FILE, { kind: 'waits' });
   await sends(shell, fileFrame('file.uploaded', PLAN));
   await searchFor('o');
   await waitFor(() => expect(shell.requestsOf(FILES)).toHaveLength(2));
+  return shell;
+}
+
+test('workspace_files_010_a_file_whose_read_ended_during_a_search_stands_on_no_page_of_the_next_one', async () => {
+  const shell = await searchedDuringTheRead(filesRead(LOGO));
+  await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));
+
+  await searchFor('g');
+
+  await waitFor(() => expect(shell.requestsOf(FILES)).toHaveLength(3));
+  expect(await filesShown(1)).toEqual(['logo.png']);
+});
+
+test('workspace_files_010_a_file_whose_read_ends_once_a_search_holds_enters_no_row_and_one_that_was_deleted_goes_with_no_read', async () => {
+  const shell = await searchedDuringTheRead();
   await settled();
 
   await act(async () => shell.answerWaiting(FILE, fileRead(PLAN)));

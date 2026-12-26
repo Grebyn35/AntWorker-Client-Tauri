@@ -13,6 +13,7 @@ import {
   type TransferProgress,
 } from './bridge';
 import { write } from './logger';
+import type { Says } from './said';
 import { toastDone, toastFailed, toastFailure } from './toasts';
 import type { Transfers } from './transfers';
 import { say } from './words';
@@ -61,8 +62,8 @@ export class HeldDownloads implements Transfers {
   private held: ReadonlyMap<string, Held> = new Map();
   /** Whether the system's save panel is open. */
   private asking = false;
-  /** The window's frame that is drawn, or `null` where none is: a download that ends once its own went says nothing. */
-  private frame: symbol | null = null;
+  /** Whether the window's frame is drawn, after which a place that is chosen begins nothing. */
+  private drawn = false;
   /** What each page that is drawn does with the ID of a file that the API says is gone. */
   private readonly takers = new Set<(id: string) => void>();
 
@@ -70,15 +71,16 @@ export class HeldDownloads implements Transfers {
     private readonly draw: (downloads: Downloads) => void,
     private readonly nextNumber: () => number,
     private readonly stops: (transfer: number) => void,
+    private readonly says: Says,
   ) {}
 
   readonly comes = (): void => {
-    this.frame = Symbol();
+    this.drawn = true;
   };
 
   readonly goes = (): number[] => {
     const held = [...this.held.values()];
-    this.frame = null;
+    this.drawn = false;
     this.held = new Map();
     return held.map(({ transfer }) => transfer);
   };
@@ -111,7 +113,7 @@ export class HeldDownloads implements Transfers {
     choosePlace(file.name)
       .then(
         (chosen) => {
-          if (chosen !== null && this.frame !== null) {
+          if (chosen !== null && this.drawn) {
             this.run(id, { transfer: this.nextNumber(), percent: 0, broke: false, file, chosen }, false);
           }
         },
@@ -130,7 +132,7 @@ export class HeldDownloads implements Transfers {
     }
   };
 
-  /** Stops the download of the file `id`, of which nothing stays. */
+  /** Stops the download of the file `id`, which the window holds no more: nothing of it stays, but where its file took its place already (SHELL-130). */
   readonly stop = (id: string): void => {
     const held = this.held.get(id);
     if (held !== undefined) {
@@ -145,7 +147,6 @@ export class HeldDownloads implements Transfers {
    */
   private run(id: string, begun: Held, resumed: boolean): void {
     const { transfer, file, chosen } = begun;
-    const { frame } = this;
     /** What the window holds of this download, or `null` once a stop of it, or the frame's end, took it away. */
     const stays = (): Held | null => {
       const held = this.held.get(id);
@@ -158,16 +159,14 @@ export class HeldDownloads implements Transfers {
           this.hold(id, null);
         }
         // Also of one that the person stopped once its file took its place, where the stop changes nothing (SHELL-130).
-        if (this.frame === frame) {
-          saidSaved(chosen, transfer);
-        }
+        this.saidSaved(chosen, transfer);
       },
       (failure: DownloadFailure) => {
         const held = stays();
         if (held !== null) {
           const broke = failure.kind === 'broke' || (resumed && failure.kind === 'no_answer');
           this.hold(id, broke ? { ...held, broke } : null);
-          saidFailed(file.name, failure);
+          this.saidFailed(file.name, failure);
           if (saysGone(file.request, failure)) {
             for (const taker of this.takers) {
               taker(id);
@@ -189,28 +188,28 @@ export class HeldDownloads implements Transfers {
     this.held = downloads;
     this.draw(downloads);
   }
-}
 
-/** Says that the download `transfer` saved its file at the place `chosen`, with the button that shows it in its folder. */
-function saidSaved({ name, folder }: ChosenPlace, transfer: number): void {
-  toastDone(say.saved(name), say.inFolder(folder), {
-    words: say.showInFolder,
-    onPress: () => {
-      showInFolder(transfer).catch(() => toastFailed(say.couldntShow(name), say.tryAgain));
-    },
-  });
-}
+  /** Says that the download `transfer` saved its file at the place `chosen`, with the button that shows it in its folder. */
+  private saidSaved({ name, folder }: ChosenPlace, transfer: number): void {
+    const show = (): void => {
+      showInFolder(transfer).catch(() => this.says(() => toastFailed(say.couldntShow(name), say.tryAgain)));
+    };
+    this.says(() =>
+      toastDone(say.saved(name), say.inFolder(folder), { words: say.showInFolder, onPress: show }),
+    );
+  }
 
-/** Says how the download of the file named `name` failed, but where its connection broke, which its row says, and where it was stopped. */
-function saidFailed(name: string, failure: DownloadFailure): void {
-  switch (failure.kind) {
-    case 'broke':
-    case 'stopped':
-      return;
-    case 'unwritable':
-      toastFailed(say.couldntSave(name), say.tryAgain);
-      return;
-    default:
-      toastFailure(say.couldntDownload(name), failure);
+  /** Says how the download of the file named `name` failed, but where its connection broke, which its row says, and where it was stopped. */
+  private saidFailed(name: string, failure: DownloadFailure): void {
+    switch (failure.kind) {
+      case 'broke':
+      case 'stopped':
+        return;
+      case 'unwritable':
+        this.says(() => toastFailed(say.couldntSave(name), say.tryAgain));
+        return;
+      default:
+        this.says(() => toastFailure(say.couldntDownload(name), failure));
+    }
   }
 }

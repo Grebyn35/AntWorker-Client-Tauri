@@ -1,9 +1,10 @@
 // The uploads that the window holds for each area that has one (`transfers.tsx`): each while it is
-// under way, and one that the API refused for its file until the person dismisses it
+// under way, and one whose file is at fault, as the API or the shell says, until the person dismisses it
 // (`App-06-Files-states.dc.html`, SHELL-117, SHELL-119, SHELL-120, SHELL-123).
 
 import type { AnswerTo, UploadRequest } from '../contract';
 import { type ChosenFile, type TransferProgress, type UploadFailure, upload } from './bridge';
+import type { Says } from './said';
 import { toastFailure } from './toasts';
 import type { Transfers } from './transfers';
 import { say } from './words';
@@ -66,6 +67,7 @@ export class HeldUploads implements Transfers {
   constructor(
     private readonly draw: (places: ReadonlyMap<string, Uploads>) => void,
     private readonly nextNumber: () => number,
+    private readonly says: Says,
   ) {}
 
   readonly comes = (): void => {
@@ -125,7 +127,7 @@ export class HeldUploads implements Transfers {
             refused: [{ transfer, name, why }, ...refused],
           }));
         } else if (failure.kind !== 'unreadable') {
-          toastFailure(say.couldntUpload(name), failure);
+          this.says(() => toastFailure(say.couldntUpload(name), failure));
         }
       },
     );

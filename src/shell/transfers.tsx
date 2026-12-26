@@ -7,6 +7,7 @@ import type { AnswerTo, UploadRequest } from '../contract';
 import { type ChosenFile, onTransfer, stopTransfer, type TransferProgress } from './bridge';
 import { type DownloadableFile, type Downloads, HeldDownloads } from './downloads';
 import { write } from './logger';
+import { SaidOfTransfers } from './said';
 import { listened } from './told';
 import { HeldUploads, NO_UPLOADS, type Uploads } from './uploads';
 
@@ -45,13 +46,15 @@ const Held = createContext<{
 /**
  * Holds the uploads and the downloads of what it draws, `children`, while it is drawn: the window's
  * composition file draws the window's frame in it, so that one goes on as the person opens another
- * page or another workspace, and stops where the session ends (SHELL-117, SHELL-132).
+ * page or another workspace, and stops where the session ends, with the toasts that name a file
+ * (SHELL-117, SHELL-132).
  */
 export function HeldTransfers({ children }: { readonly children: ReactNode }) {
   const [uploads, drawUploads] = useState<ReadonlyMap<string, Uploads>>(new Map());
   const [downloads, drawDownloads] = useState<Downloads>(new Map());
-  const [heldUploads] = useState(() => new HeldUploads(drawUploads, nextNumber));
-  const [heldDownloads] = useState(() => new HeldDownloads(drawDownloads, nextNumber, stops));
+  const [said] = useState(() => new SaidOfTransfers());
+  const [heldUploads] = useState(() => new HeldUploads(drawUploads, nextNumber, said.says));
+  const [heldDownloads] = useState(() => new HeldDownloads(drawDownloads, nextNumber, stops, said.says));
   useLayoutEffect(() => {
     const held: readonly Transfers[] = [heldUploads, heldDownloads];
     const { stop } = listened(
@@ -62,16 +65,18 @@ export function HeldTransfers({ children }: { readonly children: ReactNode }) {
         }
       }),
     );
+    said.comes();
     for (const { comes } of held) {
       comes();
     }
     return () => {
       stop();
+      said.goes();
       for (const transfer of held.flatMap(({ goes }) => goes())) {
         stops(transfer);
       }
     };
-  }, [heldUploads, heldDownloads]);
+  }, [said, heldUploads, heldDownloads]);
   const given = useMemo(
     () => ({ uploads, downloads, heldUploads, heldDownloads }),
     [uploads, downloads, heldUploads, heldDownloads],

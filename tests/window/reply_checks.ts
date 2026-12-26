@@ -44,7 +44,7 @@ interface Item {
   readonly name: string;
   readonly email?: string;
   readonly role?: string;
-  /** When a workspace or a member was joined, or joined. */
+  /** When the person joined a workspace, or when a member did. */
   readonly joined_at?: string;
   /** When a file was uploaded. */
   readonly created_at?: string;

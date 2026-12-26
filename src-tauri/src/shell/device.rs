@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use tauri::{Env, Url};
 use tauri_plugin_updater::Update;
+use tempfile::NamedTempFile;
 use zeroize::Zeroizing;
 
 use super::computer::Computer;
@@ -192,6 +193,14 @@ pub trait Device: Send + Sync + 'static {
     /// Fails, with the kind of the failure, where the system doesn't take them.
     fn copy_bytes(&self, from: &mut File, to: &mut File) -> Result<(), FailureKind>;
 
+    /// Has `whole`, the file beside the place at `path` into which a download was copied, take the place's
+    /// name, in the place of what stands there. It may block its thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails, with the kind of the failure, where the system doesn't let it.
+    fn take_place(&self, whole: NamedTempFile, path: &Path) -> Result<(), FailureKind>;
+
     /// Shows the file at `path` in its folder, in the system's own program for files: with the file
     /// marked on macOS, and on Windows where Explorer has shown the folder before, and the folder alone on
     /// Linux, where no one way marks it on every desktop. It may block its thread.
@@ -370,6 +379,11 @@ impl Device for SystemDevice {
         io::copy(from, to)
             .and_then(|_| to.sync_all())
             .map_err(|error| FailureKind::of(&error.kind()))
+    }
+
+    fn take_place(&self, whole: NamedTempFile, path: &Path) -> Result<(), FailureKind> {
+        let taken = whole.persist(path).map(drop);
+        taken.map_err(|failure| FailureKind::of(&failure.error.kind()))
     }
 
     fn show_in_folder(&self, path: &Path) -> Result<(), FailureKind> {

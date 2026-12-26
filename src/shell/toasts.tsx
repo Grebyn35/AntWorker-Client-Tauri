@@ -1,9 +1,10 @@
 // The toasts that the shell shows for the areas (UI-05): the region that holds them, the toast of
 // an action that failed, of which the person can fix nothing, with the trace reference and the
 // button that copies the whole trace ID, the one toast that says there is no connection, the toast
-// of an action that is done, and the toast of something that happened to the person. With them, what every button that copies a value does, which says so in place for a while,
-// and shows a toast where the copy fails, and what the item of a menu that copies a file's public link
-// does, which goes as it is pressed and says so in a toast.
+// of an action that is done, and the toast of something that happened to the person. With them, what
+// every button that copies a value does, which says so in place for a while, and shows a toast where the
+// copy fails, and what the item of a menu that copies a file's public link does, which goes as it is
+// pressed and says so in a toast.
 
 import { useSyncExternalStore } from 'react';
 import { formatDate, Icons, Toast, toast } from '../components';
@@ -68,26 +69,23 @@ export function Toasts() {
  * the words of the control (SHELL-059), and which says when the person can try again after a
  * refusal of `request.rate_limited` that holds a `Retry-After` (SHELL-064), or the one toast that
  * says there is no connection (SHELL-060). A failure of the kind `answered` shows nothing, but one
- * of `request.feature_disabled`.
+ * of `request.feature_disabled`. Gives back what closes a toast of `title`, and changes nothing where
+ * none shows it.
  */
-export function toastFailure(title: string, failure: SendFailure): void {
+export function toastFailure(title: string, failure: SendFailure): () => void {
   const until = waitAfter(failure);
   if (until !== null) {
-    failed(title, say.tooManyTries(formatDate(until, 'until')), null);
-    return;
+    return failed(title, say.tooManyTries(formatDate(until, 'until')), null);
   }
   switch (failure.kind) {
     case 'refusal':
-      failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
-      return;
+      return failed(title, say.quoteReference(failure.trace_id.slice(0, REFERENCE_LENGTH)), failure.trace_id);
     case 'undocumented':
-      failed(title, say.tryAgain, null);
-      return;
+      return failed(title, say.tryAgain, null);
     case 'answered':
-      if (failure.code === 'request.feature_disabled') {
-        failed(title, say.noLongerAvailable, null);
-      }
-      return;
+      return failure.code === 'request.feature_disabled'
+        ? failed(title, say.noLongerAvailable, null)
+        : () => undefined;
     case 'no_answer':
       if (noConnection === null) {
         noConnection = toast.danger(say.noConnection, {
@@ -99,7 +97,7 @@ export function toastFailure(title: string, failure: SendFailure): void {
           },
         });
       }
-      return;
+      return () => undefined;
   }
 }
 
@@ -107,9 +105,10 @@ export function toastFailure(title: string, failure: SendFailure): void {
  * Shows a toast that stays until it is closed, with no trace reference, of `title`, which names
  * what was tried, or is the heading that UI-05 gives the toast of a read of the session again that
  * failed, and `line`, of a failure that is no failure of a request that the area sent (SHELL-070).
+ * Gives back what closes it.
  */
-export function toastFailed(title: string, line: string): void {
-  failed(title, line, null);
+export function toastFailed(title: string, line: string): () => void {
+  return failed(title, line, null);
 }
 
 /**
@@ -144,10 +143,10 @@ interface ToastAction {
  * names what was done, with `line` under it, where one is given, and the button of `action`, where one
  * is. It leaves by itself once {@link DONE_FOR} has passed, counted as the region of the toasts counts it
  * (COMPONENTS-033), or once it is closed, but one with a button stays until it is closed, since the
- * button is nowhere else (SHELL-065).
+ * button is nowhere else (SHELL-065). Gives back what closes it.
  */
-export function toastDone(title: string, line?: string, action?: ToastAction): void {
-  toast.success(title, {
+export function toastDone(title: string, line?: string, action?: ToastAction): () => void {
+  const key = toast.success(title, {
     ...(line === undefined ? {} : { description: line }),
     ...(action === undefined
       ? {}
@@ -161,19 +160,20 @@ export function toastDone(title: string, line?: string, action?: ToastAction): v
         }),
     timeout: action === undefined ? DONE_FOR : 0,
   });
+  return () => toast.close(key);
 }
 
 /**
  * Shows a toast that stays until it is closed, of `title` and `line`, with the button that copies
- * `traceId` where it is given (SHELL-059, SHELL-061).
+ * `traceId` where it is given (SHELL-059, SHELL-061). Gives back what closes it.
  */
-function failed(title: string, line: string, traceId: string | null): void {
+function failed(title: string, line: string, traceId: string | null): () => void {
   if (traceId === null) {
-    toast.danger(title, { description: line, timeout: 0 });
-    return;
+    const key = toast.danger(title, { description: line, timeout: 0 });
+    return () => toast.close(key);
   }
   const copied = new Copied(traceId, say.couldntCopyReference);
-  toast.danger(title, {
+  const key = toast.danger(title, {
     description: line,
     timeout: 0,
     actionProps: {
@@ -184,6 +184,7 @@ function failed(title: string, line: string, traceId: string | null): void {
     },
     onClose: copied.end,
   });
+  return () => toast.close(key);
 }
 
 /**

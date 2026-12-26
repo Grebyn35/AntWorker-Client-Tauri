@@ -82,8 +82,9 @@ impl Sender {
         self.again(sent, device, log).await
     }
 
-    /// Sends the request `sent` again, once, as a request of its own, with its own tries and its
-    /// own [`super::ANSWER_WAIT`], and the key of the first (SHELL-045). It ends as it ends, but where its
+    /// Sends the request `sent` again, once, as a request of its own, with its own tries and a
+    /// [`super::patience::Patience`] of its own, and the key of the first (SHELL-045). It ends as it
+    /// ends, but where its
     /// last try was refused with a code of [`Told`] that the copy documents for the operation with
     /// the refusal's status, as answered once the sender told its answers (SHELL-055), and where it
     /// was refused with a code of [`Asked`] that the copy documents for the operation with the

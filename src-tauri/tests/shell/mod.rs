@@ -25,6 +25,7 @@ mod pictures;
 mod region;
 mod request_lines;
 mod restart;
+mod saves;
 mod sender;
 mod server_timing;
 mod session;

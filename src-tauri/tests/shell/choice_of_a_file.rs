@@ -75,14 +75,16 @@ fn shell_111_the_picker_offers_the_kinds_of_file_that_the_copy_documents_under_t
             .map(String::as_str)
             .collect();
 
-    assert_eq!(asked(&started), Ok(Value::Null));
+    let input = json!({ "words": "What the API takes" });
+    assert_eq!(started.command("choose_file", input), Ok(Value::Null));
 
     let extensions: Vec<&str> = documented
         .iter()
         .flat_map(|media| extensions_of(media))
         .copied()
         .collect();
-    assert_eq!(started.device.offered(), [("Files".to_owned(), extensions)]);
+    let offered = [("What the API takes".to_owned(), extensions)];
+    assert_eq!(started.device.offered(), offered);
 }
 
 #[test]

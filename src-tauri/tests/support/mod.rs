@@ -41,7 +41,7 @@ pub use device_store::{
 };
 pub use downloads::{
     DOWNLOAD, ETAG, FILE, FILE_ID, bytes_at, chosen_place, download, download_as,
-    download_as_aside, download_aside, download_of, failure, place, rest, saved_names,
+    download_as_aside, download_aside, download_of, failure, place, rest, saved_names, shown,
     started_with_a_place, unanswered, whole,
 };
 pub use lines::{
@@ -88,6 +88,6 @@ pub use system::mode;
 pub use system::printed_by;
 pub use uploads::{
     BYTES, FILE_WAIT, HELD_BACK, UPLOAD, chosen_file, file, next_try, percents, started_taking,
-    started_with_a_file, stop, unreadable, upload, upload_aside, upload_request, uploaded,
-    write_at,
+    started_with_a_file, stop, unreadable, upload, upload_aside, upload_request, upload_with_aside,
+    uploaded, write_at,
 };
